@@ -106,7 +106,7 @@ test('the safe move is offered only from a position that is not bad for him, and
 });
 test('every sentence is plain English and has no empty slot', () => {
   for (const s of allSamples()) assert.ok(s && !/undefined|NaN|\[object/.test(s), s);
-  assert.match(T.rightSafe, /it is safe/);
+  assert.match(T.rightSafe, /^It is safe/);
 });
 
 const seed = JSON.parse(readFileSync(new URL('../data/games-seed.json', import.meta.url), 'utf8')).filter((g, i) => i % 6 === 0 && g.ev && g.color);

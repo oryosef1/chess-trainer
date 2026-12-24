@@ -257,6 +257,10 @@ html.rtl .rvopen{unicode-bidi:isolate}
 html.rtl .back svg{transform:scaleX(-1)}
 a.tag[href]{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 6px}
 html.rtl p,html.rtl small,html.rtl .helpbox,html.rtl .prompt,html.rtl .msg,html.rtl h2,html.rtl h3,html.rtl .item span{unicode-bidi:plaintext}
+/* A list row's lines are made of pieces (spans). If each piece is a run of its own the line has no letter to take its direction from
+   and is laid out left to right: pieces in the wrong order, flush left. So the pieces stay in the line, and the column is flush right. */
+html.rtl .item :is(span,small,b) span:not([data-notr]){unicode-bidi:normal}
+html.rtl .item>span,html.rtl .item>a>span{text-align:right}
 /* wide screens: the action bar sits under the text column, so the board can be taller */
 @media (min-width:760px),(orientation:landscape) and (min-width:560px){
   body.session main:has(> .boardwrap) ~ * {}
@@ -566,6 +570,11 @@ body.roasting main{padding:0}
 .opn{margin:8px 0}.opn p{margin:4px 0}.opn .opnk{color:var(--soft);text-transform:uppercase;letter-spacing:.06em;font-size:calc(12px*var(--desk-scale,1))}.opn .opnname{font-size:calc(16px*var(--desk-scale,1))}.opn small{color:var(--soft)}.opn1{padding:2px 2px;margin:6px 0}.opn1 .opnname{margin:0;font-size:calc(15px*var(--desk-scale,1))}
 .opn .opnleft{padding-top:4px;border-top:1px solid var(--line)}.opn .opnseen{all:unset;cursor:pointer;color:var(--brand);text-decoration:underline;text-underline-offset:3px;min-height:32px;display:inline-block}.opn .opnseen:focus-visible{outline:2px solid var(--brand);outline-offset:2px}.opn .opnlist{margin-top:6px}.opn .opngo{display:inline-block;text-decoration:none}
 html.rtl .opn bdi{unicode-bidi:isolate}
+/* the panel's Hebrew lines start at the right: the label is a line of its own, an explanation under a move gives its line its direction,
+   and an opening's name (English) and the practice link sit under the label */
+html.rtl .opn .opnk{display:block}
+html.rtl .opn p>small{unicode-bidi:normal}
+html.rtl .opn p{text-align:right}   /* (also the practice link, alone on its line) */
 @media (max-width:700px){.opn a,.opn button{scroll-margin-top:58vh;scroll-margin-bottom:14vh}} /* the sticky board above and the action bar below: a scrolled-to link or tap lands in the free band between them */
 /* fair play (js/fairplay.js): a game against an account Chess.com closed for cheating: the badge, its result greyed, the notice */
 .fpbadge{display:inline-block;margin-top:3px;font-size:calc(12px*var(--desk-scale,1));font-weight:700;line-height:1.3;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad);white-space:normal}
@@ -790,7 +799,7 @@ html.rtl .sktr{justify-content:flex-start}
 .explwrap{margin-top:12px}.explwrap:empty{display:none}
 .exp{margin:0;padding:12px 12px 10px}.exp .exph{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}.exp .exph b{font-size:calc(15px*var(--desk-scale,1))}
 .exp .expsrc{font-size:calc(12.5px*var(--desk-scale,1));unicode-bidi:isolate}
-.exp .expbands{margin:8px 0 6px;gap:6px}.exp .expbands button{min-height:36px;padding:0 12px;font-size:calc(13px*var(--desk-scale,1))}
+.exp .expbands{margin:8px 0 6px;gap:6px}.exp .expbands button{min-height:40px;padding:0 12px;font-size:calc(13px*var(--desk-scale,1))}
 .exp .explist{display:flex;flex-direction:column;gap:6px;margin:4px 0}
 .exp .expm{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:5px;padding:7px 10px 8px;min-height:44px;border-radius:10px;background:var(--tonal);cursor:pointer;width:100%}
 .exp .expm:hover{filter:brightness(1.06)}.exp .expm:focus-visible{outline:3px solid var(--acc);outline-offset:2px}.exp .expm:active{transform:scale(.99)}

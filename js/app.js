@@ -3438,7 +3438,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       if (st === 'pass') {
         { const h = $('#holdinfo'); if (h) h.textContent = goal.practice ? CT.holdPractice : CT.holdMove(done, hold.floor); }   // "Move 10 of 10", not the stale "Move 9 of 10" under the pass message
         busy = false; finish(true, CT.holdPass);
-        $('#help').innerHTML = `<div class="helpbox"><p>${esc(CT.holdMoreNote)}</p><div class="row"><button type="button" id="holdmore">${esc(CT.holdMore)}</button></div></div>`;
+        $('#help').innerHTML = `<div class="helpbox"><p>${esc(CT.holdMoreNote)}</p><div class="row"><button type="button" class="alt" id="holdmore">${esc(CT.holdMore)}</button></div></div>`;
         $('#holdmore').onclick = () => { goal = { ...goal, stage2: true }; ended = false; $('#help').innerHTML = ''; say(''); const h = $('#holdinfo'); if (h) h.textContent = CT.holdMoreNote; engineMove(reply, after); };
         return;
       }
@@ -5646,7 +5646,7 @@ function convertPlay(x) {
     <p class="note">${esc(CT.holdWas((x.cp / 100).toFixed(1)))}</p><div class="row" id="actions"></div></section>`;
   board = new Board($('#b'), { fen, orientation: g.color });
   playOut({
-    startFen: fen, color: g.color, lastUci: x.ply > 0 ? g.uci[x.ply - 1] : null, title: CT.holdPrompt, exitLabel: 'Back',
+    startFen: fen, color: g.color, lastUci: x.ply > 0 ? g.uci[x.ply - 1] : null, title: CT.holdPrompt, exitLabel: 'Back', skipLabel: 'Back',   // quiet while the game is on, the main button once there is a result
     onExit: () => go('convert'),
     goal: { type: 'hold',
       onHold: pass => { // the position counts once he has kept the win for 10 moves; the daily count rises on a pass only
@@ -6310,16 +6310,16 @@ async function vRookEnd(idArg) {
     <section class="hero" style="margin-top:8px"><h2>Rook endings from real games</h2><p>${esc(CT.rookHero)}</p>
     <button type="button" id="go">Play the next one</button></section>
     <section class="card"><h2>The rules</h2><p class="note">${esc(ROOK_RULES)}</p></section>
-    <section class="card"><h2>Positions</h2><div class="list">${all.map((x, i) => x.off ? '' : `<a class="item" href="#rookend-${i}"><span><b>${x.goal === 'convert' ? CT.rookConvert : 'Hold the draw'}</b><br><small>${x.src === 'master' ? vsHtml(x.title) : esc(ownGames() && mineOpp(x) ? 'Your game against ' + mineOpp(x) : 'A real game')}</small></span><span class="tag ${done.has(i) ? 'win' : ''}">${done.has(i) ? 'Done' : x.me === 'w' ? 'White' : 'Black'}</span></a>`).join('')}</div></section>`;
+    <section class="card"><h2>Positions</h2><div class="list">${all.map((x, i) => x.off ? '' : `<a class="item" href="#rookend-${i}"><span><b>${x.goal === 'convert' ? CT.rookConvert : 'Hold the draw'}</b><br><small>${x.src === 'master' ? vsHtml(x.title) : ownGames() && mineOpp(x) ? `<span>Your game against</span> ${nm(mineOpp(x))}` : 'A real game'}</small></span><span class="tag ${done.has(i) ? 'win' : ''}">${done.has(i) ? 'Done' : x.me === 'w' ? 'White' : 'Black'}</span></a>`).join('')}</div></section>`;
   $('#go').onclick = () => { const i = rookNext(all, done); go('rookend-' + (i < 0 ? rookNext(all, new Set()) : i)); };
 }
 function rookPlay(all, i) {
   const x = all[i], fromPlan = S.fromPlan, played = () => { const d = daily(); d.rookend = (d.rookend || 0) + 1; saveMeta(); };   // one a day in Today's Endgames block
   paceStart('rookend', 1);
-  view.innerHTML = `${topbar(x.goal === 'convert' ? CT.rookConvert : CT.rookHold, { sub: ownGames() && mineOpp(x) ? 'Your game against ' + mineOpp(x) : 'A real game', subHtml: x.src === 'master' ? vsHtml(x.title) : '', close: 'rookend' })}
+  view.innerHTML = `${topbar(x.goal === 'convert' ? CT.rookConvert : CT.rookHold, { sub: ownGames() && mineOpp(x) ? 'Your game against' : 'A real game', subName: ownGames() && mineOpp(x) || '', subHtml: x.src === 'master' ? vsHtml(x.title) : '', close: 'rookend' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div>
-    <p class="note"><span>${x.goal === 'convert' ? CT.rookNote : 'You are worse. Hold for 30 moves without dropping below 25%.'}</span> <span>${esc(ROOK_RULES)}</span></p><div class="row" id="actions"></div></section>`;
+    <p class="note">${x.goal === 'convert' ? '' : '<span>You are worse. Hold for 30 moves without dropping below 25%.</span> '}<span>${esc(ROOK_RULES)}</span></p><div class="row" id="actions"></div></section>`;
   board = new Board($('#b'), { fen: x.fen, orientation: x.me });
   playOut({ startFen: x.fen, color: x.me, title: x.goal === 'convert' ? CT.holdPrompt : 'Your move: hold it', strength: x.goal === 'convert' ? null : 'full', exitLabel: fromPlan ? 'Next in plan' : 'Next', skipLabel: 'Skip',
     // Skip (no result yet) counts nothing; inside the plan the step is dropped for today, or "next" would open the same position again
@@ -6467,7 +6467,7 @@ async function visionRun(kind) {
   const head = () => {
     if (sid !== SID) { clearInterval(timer); return; }
     const left = D.secs ? Math.max(0, Math.ceil((end - Date.now()) / 1000)) : null;
-    const c = $('.topbar .cnt'); if (c) c.textContent = left != null ? `${left} s · ${score}` : `${round} / 5 · ${score}`;
+    const c = $('.topbar .cnt'); if (c) c.textContent = left != null ? `${left} sec · ${score}` : `${round} / 5 · ${score}`;
     if (left === 0 && !over) finish();
   };
   if (D.secs) timer = setInterval(head, 250);
@@ -8922,7 +8922,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
       <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances" hidden></div>
       <div class="moves" id="mv" style="margin-top:10px"></div><p class="note" id="mvempty" style="margin-top:10px"></p><p class="note rvhint" id="vhint" hidden>${LT.tryVar}</p>
       ${PHONEQ.matches ? '' : '<div id="expl" class="explwrap"></div>'}
-      <h3 id="lh" style="margin:12px 0 6px;font-size:calc(15px*var(--desk-scale,1));color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:32px;padding:0 10px;font-size:calc(13px*var(--desk-scale,1))">${DESKQ.matches ? 'Show one line' : 'Show 3 lines'}</button></h3><div class="list" id="lines"></div>
+      <h3 id="lh" style="margin:12px 0 6px;font-size:calc(15px*var(--desk-scale,1));color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:40px;padding:0 10px;font-size:calc(13px*var(--desk-scale,1))">${DESKQ.matches ? 'Show one line' : 'Show 3 lines'}</button></h3><div class="list" id="lines"></div>
       <div id="pos" style="margin-top:12px"></div>
       ${PHONEQ.matches ? '<div id="alower"><div id="opening"></div><div id="expl" class="explwrap"></div></div>' : ''}
     </section>

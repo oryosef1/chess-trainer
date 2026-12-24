@@ -196,6 +196,7 @@ export async function settings6({ url, browser: given } = {}) {
       check(he ? /קלאסי/.test(vals.board) : /Classic/.test(vals.board), `the Board row says the set (${vals.board})`);
       check(/sample/.test(vals.games), `the accounts row says the usernames (${vals.games})`);
       await rules('settings-changed');
+      if (he) { await open('training'); const sp = await page.evaluate(() => [...document.querySelectorAll('#speedcard .aa')].map(e => e.textContent).join(' ')); check(/שנ׳/.test(sp) && !/s/i.test(sp), `the speed chips say seconds in Hebrew (${sp})`); }
 
       /* save them, reload, bring the file back: everything is still there, and marked in its place */
       const before = await kept(page);

@@ -109,6 +109,19 @@ export async function shot(page, name) {
   return path;
 }
 
+// A name (an opponent, a site) is cut out of the line and the rest is still read: "Your game against <name>" is an English
+// line, not a name. -> true when English words are left (moves and numbers masked).
+export function englishLeft(s, ignore = []) {
+  let t = s;
+  for (const n of [...ignore].filter(Boolean).sort((a, b) => b.length - a.length))
+    t = t.replace(new RegExp('(?<![\\p{L}\\p{N}_-])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}_-])', 'giu'), '');
+  t = t.replace(/\b(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?|[a-h]x[a-h][1-8][+#]?|[a-h][1-8][+#]?)\b/g, '').replace(/\d+/g, '');
+  return /[A-Za-z]{3}/.test(t);
+}
+
+// The names of the opponents in the games the app holds now (a loaded backup has more than the seed file).
+export const loadedOpponents = page => page.evaluate(() => [...new Set((window.__ct?.S?.games || []).map(g => String(g.opp || '')).filter(n => n.length >= 3))]);
+
 // The English sentences still showing on the current screen in Hebrew mode (moves and numbers masked, board/move lists skipped).
 export async function visibleEnglish(page, ignore = [], root = 'body') {
   const list = await page.evaluate(rootSel => {
@@ -116,13 +129,14 @@ export async function visibleEnglish(page, ignore = [], root = 'body') {
     const out = []; const w = document.createTreeWalker(document.querySelector(rootSel) || document.body, NodeFilter.SHOW_TEXT);
     while (w.nextNode()) {
       const n = w.currentNode, el = n.parentElement; if (!el || el.closest(SKIP)) continue;
-      const s = n.nodeValue.trim(); if (!s) continue;
-      const t = s.replace(/\b(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?|[a-h]x[a-h][1-8][+#]?|[a-h][1-8][+#]?)\b/g, '').replace(/\d+/g, '');
-      if (/[A-Za-z]{3}/.test(t) && !/[֐-׿]/.test(s)) out.push(s.slice(0, 120));
+      const s = n.nodeValue.trim(); if (!s || /[֐-׿]/.test(s)) continue;
+      if (/[A-Za-z]{3}/.test(s)) out.push(s);
     }
     return out;
   }, root);
-  return list.filter(s => !ignore.some(n => n && s.toLowerCase().includes(n))); // (an empty name would hide every string)
+  if (!list.length) return [];
+  const ign = [...ignore, ...await loadedOpponents(page)];
+  return list.filter(s => englishLeft(s, ign)).map(s => s.slice(0, 120));
 }
 
 // The seed files name no opponent. A test about named games serves them with invented names, which the app takes as the games' own.

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HE } from '../js/i18n-he.js';
-import { isolateMoves, unmaskHe, mask, heHours } from '../js/i18n.js';
+import { isolateMoves, unmaskHe, mask, heHours, rtlStart } from '../js/i18n.js';
 import { BANNED, badPlural } from './he-glossary.mjs';
 
 test('no banned chess word is in any Hebrew string', () => {
@@ -45,6 +45,14 @@ test('a move in Hebrew text is one left-to-right unit, with its ? and ! and with
   assert.equal(unmaskHe('שיחק ⟦0⟧ ו־⟦1⟧', keep), `שיחק ${I('9...Qd5')} ו־${I('15.Qf3')}`);
   assert.equal(unmaskHe('שיחק ⟦0⟧? ⟦1⟧', keep), `שיחק ${I('9...Qd5?')} ${I('15.Qf3')}`);
   assert.ok(t.includes('⟦0⟧?'));
+});
+
+test('the question mark that ends a Hebrew sentence is not the move\'s mark', () => {
+  const I = a => `\u2066${a}\u2069`, { keep } = mask('Is it safe to play Qg5?');
+  assert.equal(unmaskHe('האם בטוח לשחק ⟦0⟧?', keep), `האם בטוח לשחק ${I('Qg5')}?`);
+  assert.equal(unmaskHe('אחרי ⟦0⟧!', keep), `אחרי ${I('Qg5!')}`);          // a "!" is the move's
+  assert.equal(unmaskHe('⟦0⟧?', keep), I('Qg5?'));                          // a move alone keeps its mark
+  assert.equal(unmaskHe('⟦0⟧?? מפסיד', keep), `${I('Qg5??')} מפסיד`);
 });
 
 test('the queen is feminine: the predicate after her takes its feminine form, the others stay masculine', () => {
@@ -134,4 +142,28 @@ test('the voice checks themselves: commands are found where they start a clause,
   assert.ok(startsInImperative('בחר מסע') && !startsInImperative('תבחר'));
   assert.equal(IMPERATIVE_TO_FUTURE['בחר'], 'תבחר');
   assert.ok(isSentenceKey('Pick a move.') && isSentenceKey('Pick a move, then think about what he wants to do next') && !isSentenceKey('Pick a move') && !isSentenceKey('Play on · You are White. The engine plays Black.'));
+});
+
+test('no number is followed by a Latin unit in Hebrew: right to left shows it backwards ("MB 100")', () => {
+  const bad = Object.values(HE).filter(v => /(\d|⟦\d+⟧) ?(KB|MB|GB|ms|s|min|px)(?![A-Za-z0-9])/.test(v));
+  assert.deepEqual(bad, []);
+});
+
+test('a black move keeps its dots inside its isolate, and the sentence\'s full stop stays outside', () => {
+  const { keep } = mask('Hit the knight with ...Nf6.');
+  assert.equal(unmaskHe('תתקוף את ה⟦0⟧ עם ...⟦1⟧.', keep), 'תתקוף את הפרש עם \u2066...Nf6\u2069.');
+  assert.equal(isolateMoves('תתקוף עם ...Bf5.'), 'תתקוף עם \u2066...Bf5\u2069.');
+});
+
+test('a Hebrew line that starts with a move begins with a right-to-left mark (Safari lays it out from the left otherwise)', () => {
+  assert.equal(rtlStart('\u2066...Nf6\u2069, תוקף את הפרש'), '\u200f\u2066...Nf6\u2069, תוקף את הפרש');
+  assert.equal(rtlStart(rtlStart('\u2066...Nf6\u2069 מיד')), rtlStart('\u2066...Nf6\u2069 מיד'));
+  assert.equal(rtlStart('תשחק \u2066...Nf6\u2069'), 'תשחק \u2066...Nf6\u2069');   // Hebrew first: nothing to add
+  assert.equal(rtlStart('\u2066...Nf6\u2069'), '\u2066...Nf6\u2069');               // a move alone stays as it is
+});
+
+test('moves joined by a hyphen share one isolate (apart, "d4-e5" shows as "e5-d4" in Hebrew)', () => {
+  assert.equal(isolateMoves('השרשרת d4-e5 שלו'), 'השרשרת \u2066d4-e5\u2069 שלו');
+  assert.equal(isolateMoves('שוב \u2066...Nh6\u2069-\u2066f7\u2069, ואז'), 'שוב \u2066...Nh6-f7\u2069, ואז');
+  assert.equal(isolateMoves('אלכסון b8-h2.'), 'אלכסון \u2066b8-h2\u2069.');
 });

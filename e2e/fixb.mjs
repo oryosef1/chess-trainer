@@ -4,7 +4,7 @@
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
 import { collector } from './hecheck.mjs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, opponentNames } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, opponentNames, englishLeft, loadedOpponents } from './helpers.mjs';
 
 const go = async (page, h, wait = 1200) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
 
@@ -19,13 +19,13 @@ async function english(page, ign) {
     const out = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (w.nextNode()) {
       const n = w.currentNode, el = n.parentElement; if (!el || el.closest(SKIP)) continue;
-      const s = n.nodeValue.trim(); if (!s) continue;
-      const t = s.replace(/\b(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?|[a-h]x[a-h][1-8][+#]?|[a-h][1-8][+#]?)\b/g, '').replace(/\d+/g, '');
-      if (/[A-Za-z]{3}/.test(t) && !/[֐-׿]/.test(s)) out.push(s);
+      const s = n.nodeValue.trim(); if (!s || /[֐-׿]/.test(s)) continue;
+      if (/[A-Za-z]{3}/.test(s)) out.push(s);
     }
     return out;
   });
-  return list.filter(s => !isName(s) && !ign.some(n => s.toLowerCase().includes(n)));
+  const names = [...ign, ...await loadedOpponents(page)];
+  return list.filter(s => !isName(s) && englishLeft(s, names));
 }
 
 // play a legal move through the board's own move handler (the test reads and drives the board through window.__tb)
@@ -229,7 +229,7 @@ export async function fixb({ url, browser }) {
       const col = collector(opponentNames()); HOOK.fn = where => col.see(page, where);   // the same screens, read for moves, banned words and plurals (e2e/hecheck.mjs)
       const found = await hebrewSweep(page, backup ? (phone ? {} : { games: 3, steps: 6, parts: 'lessons,review' }) : { games: 0 });
       HOOK.fn = null;
-      for (const [name, m] of [['move not isolated left-to-right', col.bares], ['glossary word or wrong plural', col.bad]]) { const l = col.fmt(m); if (l.length) console.log(`Hebrew sweep (${dev}): ${name}: ${l.length}`); for (const x of l.slice(0, 30)) console.log('   ' + x); check(`B6 ${dev}: no ${name} on the lesson, endgame and review screens`, m.size === 0, l.slice(0, 5).join(' | ')); }
+      for (const [name, m] of [['move not isolated left-to-right', col.bares], ['glossary word or wrong plural', col.bad], ['Hebrew line laid out left to right', col.ltr]]) { const l = col.fmt(m); if (l.length) console.log(`Hebrew sweep (${dev}): ${name}: ${l.length}`); for (const x of l.slice(0, 30)) console.log('   ' + x); check(`B6 ${dev}: no ${name} on the lesson, endgame and review screens`, m.size === 0, l.slice(0, 5).join(' | ')); }
       const list = [...found.entries()].map(([s, w]) => `${s}   <=  ${[...w].slice(0, 2).join(', ')}`);
       console.log(`Hebrew sweep (${dev}): ${found.size} English sentences left`); for (const l of list) console.log('   ' + l);
       check(`B6 ${dev}: the Hebrew sweep finds no English sentence (${found.size} left)`, found.size === 0, list.slice(0, 5).join(' | '));
