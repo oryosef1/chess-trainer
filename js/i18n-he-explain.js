@@ -176,6 +176,8 @@ add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you losing.', '⟦0�
 // ---- what the board itself shows (js/facts.js, 2026-12-24). The subject of each is the move, so no word has to agree with a piece. A castling
 // move that gives check keeps its "+" outside the placeholder, so the move-first keys exist in that form too.
 add(`He answers ${ph(0)}, threatening mate.`, `הוא עונה ${ph(0)} ומאיים במט.`);
+add(`He answers ${ph(0)}, pinning your ${ph(1)} on ${ph(2)} to your ${ph(3)}.`, `הוא עונה ${ph(0)} ומרתק את ה${ph(1)} שלך ב־${ph(2)} ל${ph(3)} שלך.`);
+add(`He answers ${ph(0)}, and his ${ph(1)} is one step from queening.`, `הוא עונה ${ph(0)}, וה${ph(1)} שלו במרחק צעד אחד מהכתרה.`);
 for (const [en, he, moveFirst] of [
   [`${ph(0)} threatens mate.`, `${ph(0)} מאיים במט.`],
   [`${ph(0)} moves your ${ph(1)} out of danger.`, `${ph(0)} מוציא את ה${ph(1)} שלך מסכנה.`],

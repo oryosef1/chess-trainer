@@ -57,7 +57,9 @@ function mistakes() {
   // every mistake of the backup, the rest shared between the two public sets, in a fixed pseudo-random order
   for (const k in by) by[k].sort((a, b) => a.key - b.key);
   const mine = by.backup || [], rest = Math.max(0, N - mine.length);
-  return [...mine, ...(by.seed || []).slice(0, Math.ceil(rest / 2)), ...(by.seed2 || []).slice(0, Math.floor(rest / 2))];
+  // --skip K: pass over the first K public mistakes of the order, for a set nobody has looked at
+  const off = +arg('skip', 0) / 2;
+  return [...(off ? [] : mine), ...(by.seed || []).slice(off, off + Math.ceil(rest / 2)), ...(by.seed2 || []).slice(off, off + Math.floor(rest / 2))];
 }
 
 /* ---------- engines (cached) ---------- */
@@ -75,11 +77,11 @@ function parse(fen, infos) {
 }
 const pool = { app: [], ref: [] };
 async function search(kind, fen, multipv = 1) {
-  const nodes = kind === 'app' ? APP_NODES : REF_NODES, key = `${kind}|${nodes}|${multipv}|${fen}`;
+  const app = kind.startsWith('app'), nodes = app ? +(kind.split(':')[1] || APP_NODES) : REF_NODES, key = `${app ? 'app' : 'ref'}|${nodes}|${multipv}|${fen}`;
   if (cache.has(key)) return cache.get(key);
   const c = new Chess(fen);
   if (c.isGameOver() && !c.moves().length) return { b: null, l: [] };
-  const p = pool[kind]; const e = p.pop() || await startEngine(kind === 'app' ? 'lite' : 'native', { hash: kind === 'app' ? 32 : 128 });
+  const p = pool[app ? 'app' : 'ref']; const e = p.pop() || await startEngine(app ? 'lite' : 'native', { hash: app ? 32 : 128 });
   const { infos } = await e.go(fen, nodes, multipv, { fresh: true });
   p.push(e);
   const r = parse(fen, infos);
@@ -423,6 +425,16 @@ async function fact(eat, ctx, claim, better) {
   if ((m = eat(new RegExp(`^He answers (${S}), threatening mate\\.`)))) {
     const r = await refAfterMove(ctx, m[1]); if (claim(`reply ${m[1]} is legal`, r)) { claim('threatens mate', mateNext(r.c, him)); claim('good for him', holdsFor(r, ctx)); } return true;
   }
+  if ((m = eat(new RegExp(`^He answers (${S}), pinning your ${PC} on ([a-h][1-8]) to your ${PC}\\.`)))) {
+    const r = await refAfterMove(ctx, m[1]); if (claim(`reply ${m[1]} is legal`, r)) {
+      const front = r.c.get(m[3]), bare = new Chess(r.c.fen()); bare.remove(m[3]);
+      const behind = bare.board().flat().filter(p => p && p.color === me && p.type === TYPE[m[4]] && bare.attackers(p.square, him).includes(r.m.to) && !r.c.attackers(p.square, him).includes(r.m.to));
+      claim('pins it', front && front.color === me && front.type === TYPE[m[2]] && behind.length); claim('good for him', holdsFor(r, ctx));
+    } return true;
+  }
+  if ((m = eat(new RegExp(`^He answers (${S}), and his pawn is one step from queening\\.`)))) {
+    const r = await refAfterMove(ctx, m[1]); if (claim(`reply ${m[1]} is legal`, r)) { claim('a pawn on his seventh', r.m.piece === 'p' && r.m.to[1] === (him === 'w' ? '7' : '2')); claim('good for him', holdsFor(r, ctx)); } return true;
+  }
   if ((m = eat(new RegExp(`^(${S}) threatens mate\\.`)))) { const a = named(m[1]); if (a) claim('threatens mate', mateNext(a.c, me)); return true; }
   if ((m = eat(new RegExp(`^(${S}) (?:moves your ${PC} out of danger|keeps your ${PC} on ([a-h][1-8]) safe)\\.`)))) {
     const a = named(m[1]); if (!a) return true;
@@ -640,6 +652,40 @@ punish drill: ${P.length} positions; "quiet" said of ${q.length}, of which the a
   for (const x of qw.slice(0, +arg('examples', 0))) console.log(`  quiet but wins: ${x.fen} | ${x.answer} | ${x.shown}`);
 }
 
+/* ---------- the wrong-move sentence alone, searched several ways (--only wrong --ways 150,300,600,150e) ---------- */
+// --only wrong: the wrong-move sentence alone, with the position after the move searched at several node counts (--ways 150,300,600, in
+// thousands), to see what depth alone buys.
+async function wrongOnly() {
+  const ways = String(arg('ways', '150,300,600')).split(','), items = mistakes(), rows = [];
+  let next = 0, done = 0;
+  await Promise.all(Array.from({ length: JOBS }, async () => {
+    while (next < items.length) {
+      const it = items[next++];
+      try {
+        const { g, e } = it, fens = fensOf(g), p = e.ply, me = g.color, fenBefore = fens[p], fenAfter = fens[p + 1], uci = g.uci[p];
+        if (new Chess(fenAfter).isGameOver()) continue;
+        const refBefore = await search('ref', fenBefore, 2), refAfter = await search('ref', fenAfter);
+        if (!refBefore.l.length || !refAfter.l.length || winFor(refBefore.l[0], me) - winFor(refAfter.l[0], me) < 5) continue;
+        const base = { g, e, me, fenBefore, fenAfter, uci, best: e.best, ref: { before: refBefore, after: refAfter, prev: null } };
+        const row = { id: `${it.src}:${g.id}:${p}`, src: it.src, fen: fenBefore, san: g.san[p], best: g.ev[p].l[0].pv.slice(0, 8), ways: {} };
+        for (const way of ways) {
+          const reply = (await search(`app:${parseInt(way, 10) * 1000}`, fenAfter)).l[0]; if (!reply) continue;
+          row.ways[way] = await judge(X.wrongWhy({ before: fenBefore, uci, me, san: g.san[p], after: fenAfter, reply, mine: g.ev[p] }), { ...base, appReply: reply });
+        }
+        rows.push(row);
+      } catch (err) { console.error('failed', it.g.id, it.e.ply, err.stack); }
+      if (++done % 100 === 0) console.error(`  ${done}`);
+    }
+  }));
+  rows.sort((a, b) => hash(a.id) - hash(b.id));
+  writeFileSync(arg('out', join(CACHE, `wrong-${SET}${+arg('skip', 0) ? '-unseen' : ''}.json`)), JSON.stringify(rows));
+  console.log(`${rows.length} mistakes (${SET})\n${'way'.padEnd(8)}${'false'.padStart(7)}${'vague'.padStart(7)}${'none'.padStart(7)}${'reason'.padStart(7)}`);
+  for (const way of ways) {
+    const js = rows.map(r => r.ways[way]).filter(Boolean);
+    console.log(way.padEnd(8) + ['false', 'vague', 'none', 'reason'].map(s => (100 * js.filter(j => j.status === s).length / js.length).toFixed(1).padStart(6) + '%').join(''));
+  }
+}
+
 /* ---------- report ---------- */
 if (arg('only', '') === 'punish') {
   const P = await punish();
@@ -648,6 +694,7 @@ if (arg('only', '') === 'punish') {
   punishReport(P);
   process.exit(0);
 }
+if (arg('only', '') === 'wrong') { await wrongOnly(); for (const p of [...pool.app, ...pool.ref]) p.quit(); process.exit(0); }
 const items = mistakes();
 console.error(`${items.length} mistakes (${SET})`);
 const results = [];

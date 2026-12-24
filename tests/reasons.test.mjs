@@ -3,11 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
-const { threatLine, betterFact, missedFact, threatStands, punSay, punFacts, extendLine, winLine } = await import('../js/facts.js');
+const { threatLine, betterFact, missedFact, threatStands, punSay, punFacts, extendLine, winLine, winsSurely, shapeLine } = await import('../js/facts.js');
 const { T: CT } = await import('../js/convtext.js');
 const { HE } = await import('../js/i18n-he.js'); // the whole dictionary: a trade named by piece has its Hebrew in another file
 const { Chess } = await import('../lib/chess.js');
-const { _answerLine, narrate, whyNotText, explainBetter, laterSteps } = await import('../js/explain.js');
+const { _answerLine, narrate, whyNotText, wrongWhy, explainBetter, laterSteps } = await import('../js/explain.js');
 const { puzzleWhy } = await import('../js/bscreen.js');
 const { bcShownLine } = await import('../js/bc.js');
 const { HE_EXPLAIN } = await import('../js/i18n-he-explain.js');
@@ -168,4 +168,34 @@ test('punish: a win is claimed only when it stands on the board at the end of th
   assert.deepEqual([now.words, now.pv], ['a rook', ['d1d5']]);
   const push = punSay(CT, '7k/8/8/8/8/1p6/6K1/8 b - - 0 1', { loose: null }, ['b3b2'], null);
   assert.ok(!push.rows.includes(CT.isQuiet()), push.rows.join(' '));
+});
+
+// the wrong-move sentence, as the screens ask for it: my move, his answer searched after it, and the best move of the position before
+const wrong = (before, uci, replyPv, bestPv, v = -300, bestV = 30) => {
+  const c = new Chess(before), me = c.turn(), m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4) }), w = me === 'w' ? 1 : -1;
+  return wrongWhy({ before, after: c.fen(), uci, me, san: m.san, reply: { t: 'c', v: w * v, pv: replyPv }, mine: { b: bestPv[0], l: [{ t: 'c', v: w * bestV, pv: bestPv }] } });
+};
+
+test('winning material is proved on the board against every answer', () => {
+  assert.equal(winsSurely('r3k3/8/8/1N6/8/8/8/4K3 w q - 0 1', 'b5c7', 4), true);    // the knight forks king and rook
+  assert.equal(winsSurely('4k3/8/8/3n4/8/2P5/8/4K3 b - - 0 1', 'd5c3', 1), true);   // the pawn is not defended
+  assert.equal(winsSurely('4k3/8/8/3n4/8/2P5/1P6/4K3 b - - 0 1', 'd5c3', 1), false); // it is: the knight is lost for it
+});
+
+test('a pawn is not "won" because the searched line happens not to take back', () => {
+  assert.doesNotMatch(wrong('4k3/8/8/3n4/8/2P5/1P4P1/4K3 w - - 0 1', 'g2g3', ['d5c3', 'e1f1', 'e8e7', 'f1e1'], ['e1d2']), /wins|lose/);
+  assert.match(wrong('4k3/8/8/3n4/8/2P5/6P1/4K3 w - - 0 1', 'g2g3', ['d5c3', 'e1f2', 'e8e7'], ['c3c4']), /He answers Nxc3 and wins a pawn\./);
+});
+
+test('an even trade is named only when he takes back on the same square', () => {
+  assert.doesNotMatch(wrong('7k/8/2n5/1B2p3/5N2/8/8/4K3 w - - 0 1', 'b5c6', ['e5f4', 'e1e2', 'h8g7'], ['f4d5'], -20, 90), /even trade/);
+});
+
+test('a pin and a pawn one step from queening are said, with their Hebrew', () => {
+  const pin = wrong('2b1k3/8/8/8/8/5N2/P7/3QK3 w - - 0 1', 'a2a3', ['c8g4', 'e1f2'], ['d1d4'], -20, 90);
+  assert.equal(pin, 'He answers Bg4, pinning your knight on f3 to your queen.');
+  assert.equal(shapeLine('2b1k3/8/8/8/8/5N1P/8/3QK3 b - - 0 1', 'c8g4', 'w'), ''); // a bishop I can take pins nothing
+  const run = shapeLine('4k3/8/8/8/8/p7/8/5K2 b - - 0 1', 'a3a2', 'w');
+  assert.equal(run, 'He answers a2, and his pawn is one step from queening.');
+  hasHebrew(pin); hasHebrew(run);
 });
