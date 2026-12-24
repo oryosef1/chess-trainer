@@ -8791,7 +8791,14 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   loadOpenings().then(() => { if (alive()) paintOpening(); });
   // what people play here: tapping a move plays it on this board
   const exOn = () => PREF.anaExplorer !== false; // the ⚙ option "Opening explorer": off hides the panel at once (and nothing is fetched)
-  const paintExpl = () => { const el = $('#expl'); if (el) el.style.display = exOn() ? '' : 'none'; if (exOn()) explorerAt(el, { fen: line[cur].fen, onPlay: san => { const u = sanToUci(line[cur].fen, san); if (u) play(u); }  }); };
+  const paintExpl = () => { const el = $('#expl'); if (el) el.style.display = exOn() ? '' : 'none'; if (exOn()) explorerAt(el, { fen: line[cur].fen, onPlay: san => { const u = sanToUci(line[cur].fen, san); if (u) { play(u); expFromTop(el); } }  }); };
+  // a move tapped far down the list: on a phone the new position's most played moves would be behind the board, so the panel is shown from its top
+  const expFromTop = el => {
+    const bw = root.querySelector('.boardwrap'); if (!bw) return;
+    const r = el.getBoundingClientRect(), b = bw.getBoundingClientRect();
+    if (r.left >= b.right - 1 || r.top >= b.bottom) return; // beside the board, or its top is in sight already
+    el.style.scrollMarginTop = `${Math.round(b.bottom) + 8}px`; el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
   // the eval bar and number of position h (keyed on its FEN, never on the one before): its search result when it is in, mate/draw at the end of a game, else "…" on an even bar
   function paintEv(h) {
     const w = $('#evw'), t = $('#evt'); if (!w || !t) return;
