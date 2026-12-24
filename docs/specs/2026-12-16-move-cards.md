@@ -40,23 +40,26 @@ across the five trees) line reviews cannot scale.
 - A piece counts as **learned** when its `k-<id>` item exists. That item is now only a marker (its
   `due/step` are no longer used for scheduling).
 
-## Scheduling: FSRS-4.5, requested retention 0.9
+## Scheduling: FSRS-4.5, a next look at 0.95 recall
 
 Weights w0..w16 = 0.4872, 1.4003, 3.7145, 13.8206, 5.1618, 1.2298, 0.8975, 0.031, 1.6474, 0.1367, 1.0461,
 2.1072, 0.0793, 0.3246, 1.587, 0.2272, 2.8755. Grades G: 1 Again, 3 Good (2 Hard and 4 Easy unused).
 - Elapsed `t` = whole days between the local dates of `last` and today (not milliseconds).
-- `R(t,S) = (1 + (19/81)·t/S)^(-0.5)`. At retention 0.9 the interval is `S` days.
+- `R(t,S) = (1 + (19/81)·t/S)^(-0.5)`: `S` is the days until recall is 0.9. The next look is earlier, when
+  recall is 0.95 (2026-12-24, `2026-12-24-remembering-openings.md`): `S·(81/19)·(0.95^-2 − 1)` = `S·0.4606`
+  days. A move always answered right is asked on days 1, 4, 11, 26 and 56.
 - New card: `S0 = w[G-1]`, `D0(G) = w4 − (G−3)·w5`, clamped to [1, 10].
 - Difficulty: `D' = w7·D0(3) + (1−w7)·(D − w6·(G−3))`, clamped to [1, 10].
 - Success: `S' = S·(e^w8·(11−D)·S^(−w9)·(e^(w10·(1−R)) − 1) + 1)`.
 - Lapse: `S' = min(S, w11·D^(−w12)·((S+1)^w13 − 1)·e^(w14·(1−R)))`.
 - Worked values (unit test, tolerance 1%): new Good → S 3.7145, D 5.1618; after 4 days Good → R 0.8935,
   S' ≈ 14.80, D' = 5.1618; after 4 days Again → S' ≈ 1.43, D' ≈ 6.90.
-- Interval = round(S'), min 1, max 365, with a deterministic fuzz of ±5% for intervals of 3 days or more
-  (from the hash of id + reps), so cards learned together do not all fall due together.
+- Interval = round(S'·0.4606), min 1, max 365, with a deterministic fuzz of ±5% for intervals of 3 days or more
+  (from the hash of id + reps), so cards learned together do not all fall due together. A saved `due` stays
+  until the card's next review.
 - **Learning state**: a card created by learning gets `S0`, `D0(3)`, `due = today`, `at = now + 30 min`
   (a second look the same day), `learnedAt = now`. Its first success is the one exception to
-  "interval = S": due tomorrow. A lapse → due tomorrow, and asked once more at the end of that session.
+  the gap: due tomorrow. A lapse → due tomorrow, and asked once more at the end of that session.
 - **Wrong first try = Again**, whatever happens after (a right retry is shown, not graded better).
 - **Due now** = `due < today`, or `due == today` and (`!at` or `at <= now`). Cards waiting on `at` are not
   in due totals or budget thresholds; the tree page says "8 new moves ready again at 14:10 · Check now"

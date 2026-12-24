@@ -61,14 +61,44 @@ test('intervals grow on Good, Again is one day, ranges hold, fuzz is determinist
     assert.ok(c.S > 0 && c.D >= 1 && c.D <= 10 && gap >= 1 && gap <= 365);
   }
   assert.ok(last > 30);
+  assert.ok(Math.abs(last - c.S * CD.GAP) <= c.S * CD.GAP * 0.05 + 1 || last === 365, 'the gap is where recall is 0.95');
   const slip = CD.review(c, 1, { today: c.due, now, id: 'x' });
   assert.equal(CD.daysBetween(c.due, slip.due), 1); assert.ok(slip.lapses === 1 && slip.S <= c.S);
   for (let i = 0; i < 30; i++) c = CD.review(c, 1, { today: c.due, now, id: 'x' });
   assert.ok(c.D <= 10 && c.S >= 0.1);
   assert.equal(CD.interval(20, 'abc', 3), CD.interval(20, 'abc', 3));
-  for (const id of ['a', 'b', 'c', 'd']) { const n = CD.interval(100, id, 4); assert.ok(n >= 95 && n <= 105); }
+  for (const id of ['a', 'b', 'c', 'd']) { const n = CD.interval(100, id, 4); assert.ok(n >= 44 && n <= 48, `100 * 0.4606 = 46, give or take 5%: ${n}`); }
   assert.ok(new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(id => CD.interval(100, id, 4))).size > 1, 'fuzz spreads cards');
-  assert.ok(CD.interval(2, 'a', 1) === 2 && CD.interval(1000, 'a', 1) === 365);
+  near(CD.GAP, 0.4606, 0.0001); near(CD.retrievability(100 * CD.GAP, 100), 0.95, 0.0001);
+  assert.ok(CD.interval(2, 'a', 1) === 1 && CD.interval(10, 'a', 1) === 5);
+  for (const S of [0.1, 1, 3.7, 40, 800, 5000, 100000]) { const n = CD.interval(S, 'a', 1); assert.ok(n >= 1 && n <= 365, `${S}: ${n}`); }
+  assert.ok(CD.interval(0.1, 'a', 1) === 1 && CD.interval(1000, 'a', 1) === 365);
+});
+
+test('a taught move always right from the next day on is asked on days 1, 4, 11, 26 and 56', () => {
+  const noon = d => new Date(CD.addDays(TODAY, d) + 'T12:00').getTime();
+  for (const second of [false, true]) for (let k = 0; k < 200; k++) { // second: the look 30 minutes after it was taught, too
+    const id = `c-caro-${k.toString(36)}`;
+    let c = CD.learningCard({ today: TODAY, now: noon(0) }), day = 1;
+    if (second) c = CD.review(c, 3, { today: TODAY, now: noon(0) + 31 * 60000, id });
+    for (const want of [1, 4, 11, 26, 56]) {
+      assert.ok(Math.abs(day - want) <= Math.round(want * 0.05), `asked on day ${day}, want ${want} (${id})`);
+      c = CD.review(c, 3, { today: CD.addDays(TODAY, day), now: noon(day), id });
+      day = CD.daysBetween(TODAY, c.due);
+    }
+  }
+});
+
+test('a card saved with a due date keeps it until its next review', () => {
+  const [caro] = TREES, id = caro.reg.byPos.values().next().value[0], P = caro.reg.cards.get(id).pieces[0].P;
+  const saved = { S: 40, D: 5, due: CD.addDays(TODAY, 40), reps: 4, lapses: 0, last: NOW - 2 * 864e5, learnedAt: NOW - 90 * 864e5 }; // a date from the longer gaps
+  const cards = { [caro.key]: { [id]: { ...saved } } };
+  CD.ensureCards({ trees: TREES, deck: { ['k-' + P.id]: { id: 'k-' + P.id, kind: 'caro2', piece: P.id, step: 3, due: TODAY, learnedAt: saved.learnedAt } }, cards, cardsV: 1, today: TODAY, now: NOW });
+  assert.deepEqual(cards[caro.key][id], saved);
+  assert.ok(!CD.isDue(cards[caro.key][id], CD.addDays(TODAY, 39), NOW + 39 * 864e5));
+  const day = CD.addDays(TODAY, 40), next = CD.review(cards[caro.key][id], 3, { today: day, now: NOW + 40 * 864e5, id });
+  const gap = CD.daysBetween(day, next.due);
+  assert.ok(Math.abs(gap - next.S * CD.GAP) <= next.S * CD.GAP * 0.05 + 1, `the new gap starts at its next review: ${gap}`);
 });
 
 test('due now and waiting cards', () => {

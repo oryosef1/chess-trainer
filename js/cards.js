@@ -21,7 +21,7 @@ export const LEARN_WAIT = 30 * 60 * 1000; // the second look the same day
 export const MAX_RUN_CARDS = 60;
 export const STEPS_OLD = [1, 3, 7, 14, 30, 60]; // the old line ladder (days), used only to move progress over
 
-/* ---- FSRS-4.5, requested retention 0.9 ---- */
+/* ---- FSRS-4.5 (S is the days until recall is 0.9); the next look is when recall is 0.95 (docs/specs/2026-12-24-remembering-openings.md) ---- */
 export const W = [0.4872, 1.4003, 3.7145, 13.8206, 5.1618, 1.2298, 0.8975, 0.031, 1.6474, 0.1367, 1.0461, 2.1072, 0.0793, 0.3246, 1.587, 0.2272, 2.8755];
 export const retrievability = (t, S) => (1 + (19 / 81) * t / S) ** -0.5;
 export const d0 = G => clamp(W[4] - (G - 3) * W[5], 1, 10);
@@ -29,10 +29,11 @@ export const s0 = G => W[G - 1];
 export const nextD = (D, G) => clamp(W[7] * d0(3) + (1 - W[7]) * (D - W[6] * (G - 3)), 1, 10);
 export const successS = (S, D, R) => S * (Math.exp(W[8]) * (11 - D) * S ** -W[9] * (Math.exp(W[10] * (1 - R)) - 1) + 1);
 export const lapseS = (S, D, R) => Math.min(S, W[11] * D ** -W[12] * ((S + 1) ** W[13] - 1) * Math.exp(W[14] * (1 - R)));
-// days until the next look: round(S), at least 1, at most 365, with a fixed +-5% spread for 3 days or more
+export const GAP = 81 / 19 * (0.95 ** -2 - 1); // the days until recall is 0.95, as a part of S (0.4606)
+// days until the next look: round(S * GAP), at least 1, at most 365, with a fixed +-5% spread for 3 days or more
 export function interval(S, id, reps) {
-  let n = Math.round(S);
-  if (n >= 3) { const u = (fnvNum(id + ':' + reps) % 1000) / 1000; n = Math.round(S * (1 + (u - 0.5) * 0.1)); }
+  const d = S * GAP; let n = Math.round(d);
+  if (n >= 3) { const u = (fnvNum(id + ':' + reps) % 1000) / 1000; n = Math.round(d * (1 + (u - 0.5) * 0.1)); }
   return clamp(n, 1, 365);
 }
 
@@ -62,7 +63,7 @@ export function review(c, G, { today, now, id = '', dueToday = false }) {
     out.S = r4(Math.max(0.1, lapseS(c.S, c.D, R))); out.lapses = (c.lapses || 0) + 1; out.due = dueToday ? today : addDays(today, 1);
   } else {
     out.S = r4(successS(c.S, c.D, R)); out.reps = (c.reps || 0) + 1;
-    // the first success of a card made by learning is the one exception to "interval = S": tomorrow
+    // the first success of a card made by learning is the one exception to the gap: tomorrow
     out.due = addDays(today, c.reps === 0 && t === 0 ? 1 : interval(out.S, id, out.reps));
   }
   return out;
