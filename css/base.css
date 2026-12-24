@@ -115,7 +115,7 @@ body.session .boardwrap{top:var(--top-h)}
 .board{width:min(100%,560px);margin:0 auto;aspect-ratio:1}
 @media (min-width:601px){.board{border-radius:8px;overflow:hidden}}
 .panel{padding:2px 0}
-.prompt{font-size:calc(18px*var(--desk-scale,1));font-weight:600;margin:4px 0 6px;line-height:1.35}
+.prompt{font-size:calc(18px*var(--desk-scale,1));font-weight:600;margin:4px 0 6px;line-height:1.35}.prompt:empty{display:none}
 .msg{min-height:1.4em;margin:4px 0 8px;line-height:1.4}
 .msg:empty{min-height:0;margin:0}
 .msg.ok{color:var(--ok);font-weight:600}.msg.bad{color:var(--bad);font-weight:600}.msg.warn{color:var(--warn);font-weight:600}

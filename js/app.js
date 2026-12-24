@@ -5645,7 +5645,7 @@ function convertPlay(x) {
     <p class="note">${esc(CT.holdWas((x.cp / 100).toFixed(1)))}</p><div class="row" id="actions"></div></section>`;
   board = new Board($('#b'), { fen, orientation: g.color });
   playOut({
-    startFen: fen, color: g.color, lastUci: x.ply > 0 ? g.uci[x.ply - 1] : null, title: CT.holdPrompt, exitLabel: 'Back', skipLabel: 'Back',   // quiet while the game is on, the main button once there is a result
+    startFen: fen, color: g.color, lastUci: x.ply > 0 ? g.uci[x.ply - 1] : null, title: '', exitLabel: 'Back', skipLabel: 'Back',   // quiet while the game is on, the main button once there is a result
     onExit: () => go('convert'),
     goal: { type: 'hold',
       onHold: pass => { // the position counts once he has kept the win for 10 moves; the daily count rises on a pass only
@@ -6320,7 +6320,7 @@ function rookPlay(all, i) {
     <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div>
     <p class="note">${x.goal === 'convert' ? '' : '<span>You are worse. Hold for 30 moves without dropping below 25%.</span> '}<span>${esc(ROOK_RULES)}</span></p><div class="row" id="actions"></div></section>`;
   board = new Board($('#b'), { fen: x.fen, orientation: x.me });
-  playOut({ startFen: x.fen, color: x.me, title: x.goal === 'convert' ? CT.holdPrompt : 'Your move: hold it', strength: x.goal === 'convert' ? null : 'full', exitLabel: fromPlan ? 'Next in plan' : 'Next', skipLabel: 'Skip',
+  playOut({ startFen: x.fen, color: x.me, title: x.goal === 'convert' ? '' : 'Your move: hold it', strength: x.goal === 'convert' ? null : 'full', exitLabel: fromPlan ? 'Next in plan' : 'Next', skipLabel: 'Skip',
     // Skip (no result yet) counts nothing; inside the plan the step is dropped for today, or "next" would open the same position again
     onExit: judged => { if (fromPlan) { if (!judged) { daily().rookSkip = 1; saveMeta(); } S.autoNext = true; return go('today'); } const nx = rookNext(all, new Set(S.meta.rookDone || []), i); go(nx >= 0 ? 'rookend-' + nx : 'rookend'); },
     // a convert position is played as the hold goal (data/rookend.json is unchanged): the position counts once he has kept the win for 10 moves

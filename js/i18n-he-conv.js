@@ -69,7 +69,6 @@ export const HE_CONV = {
   'This try is practice. Tap Restart for one that counts.': 'הניסיון הזה הוא אימון. תלחץ על התחל מחדש בשביל ניסיון שנספר.',
   'Your chances fell below your floor of ⟦0⟧.': 'הסיכויים שלך ירדו מתחת לרצפה שלך, ⟦0⟧.',
   'Forty moves and still not finished. The position stays converted.': 'ארבעים מסעים ועדיין לא סיימת. העמדה נשארת כמומרת.',
-  'Keep the win': 'שמור על הניצחון',
   'You were +⟦0⟧ here in the game.': 'במשחק היית כאן על +⟦0⟧.',
   'position from your games': 'עמדה מהמשחקים שלך',
   'Half of all endings have rooks on the board. Keep the win in the good ones, and hold the bad ones against full-strength Stockfish.': 'חצי מכל הסיומים הם סיומי צריחים. תשמור על הניצחון בטובים, ותחזיק את הגרועים מול סטוקפיש בעוצמה מלאה.',
