@@ -100,7 +100,9 @@ export async function slowpz({ url, browser: given } = {}) {
           await state('1-ask', 'ask', false);
           await solve(sol); await state('2-right', 'right');
           await sleep(1800); check((await cnt()) === '1 / 5' && await page.$('#nx'), 'it waits for Next');
-          if (await page.$('#show')) { await page.click('#show'); await page.waitForSelector('#showback'); await state('3-show', 'show'); await step(); }
+          if (await page.$('#show')) { await page.click('#show'); await page.waitForSelector('#showback'); await state('3-show', 'show');
+            check(await page.$eval('#showback', e => e.textContent === (document.documentElement.lang === 'he' ? 'המסע הקודם' : 'Previous move')), 'the bar button says where it goes', await page.$eval('#showback', e => e.textContent));
+            await step(); }
           // (a double tap on Next: the second tap lands on the next position's Hint, which must not take it)
           await page.dblclick('#nx');
           // 2: wrong, then right
@@ -114,7 +116,9 @@ export async function slowpz({ url, browser: given } = {}) {
           // 3: a hint, then the answer
           sol = await asked(3); ids.push(await id());
           await page.click('#hintb'); await state('6-hint', 'hint', false);
+          check(await page.$eval('#hintb', e => e.textContent === (document.documentElement.lang === 'he' ? 'הראה את המסע' : 'Show move')), 'the second Hint says it shows the move', await page.$eval('#hintb', e => e.textContent));
           await page.click('#hintb'); await state('7-answer', 'answer', false);
+          check(await page.$eval('#hintb', e => e.disabled), 'the move is on the board: Hint is off', 'still alive and does nothing');
           await solve(sol); await next();
           // 4: leave halfway and come back, then the shown answer
           sol = await asked(4); const at = await id(); ids.push(at);

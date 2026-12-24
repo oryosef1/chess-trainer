@@ -265,7 +265,7 @@ export async function spar({ url, browser }) {
     await page.evaluate(() => { const t = document.querySelector('details.sptree[data-t="dragon"]'); t.open = true; const g = t.querySelector('details[data-g="dragon-g1"]'); g.open = true; g.querySelector('details.splearn').open = true; }); await sleep(page, 300);
     // (ad-bb3, 7.Bc4 O-O 8.Bb3 a5: the next main line after ad-nc3; it was ad-bc4 before the Dragon's 7.Bc4 lines were renamed in 4f39f2e)
     const fix = await page.evaluate(() => document.querySelector('[data-learn="ad-bb3"]')?.textContent || '');
-    check(dev, `12. with ${nDue} Dragon moves due the button offers the review`, new RegExp(`^Review first: ${nDue} due in this tree\\.$`).test(fix), fix);
+    check(dev, `12. with ${nDue} Dragon moves due the button offers the review`, new RegExp(`^Review first: ${nDue} due in this opening\\.$`).test(fix), fix);
     await page.click('[data-learn="ad-bb3"]'); await sleep(page, 1500);
     check(dev, '12. it runs that review', await page.evaluate(() => !!document.querySelector('#hint') || /Opening moves/.test(document.querySelector('.topbar')?.textContent || '')), await page.evaluate(() => document.querySelector('.topbar')?.textContent || ''));
     // 17. links: #spar-dragon-g1; the tree screen's group Spar button; the line screen's Spar it

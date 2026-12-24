@@ -78,7 +78,7 @@ export function playHtml(o) {
     ${played ? `<p><a class="t2link" href="${esc(o.url)}" target="_blank" rel="noopener">${esc(`Rated, on ${o.site}`)}</a></p>` : ''}
     ${o.state === 'waiting' ? '<p class="t2dots" data-notr aria-hidden="true"><i></i><i></i><i></i></p>' : ''}
     ${o.state === 'checking' ? o.pill || '' : ''}</section>`;
-  const how = o.state === 'ready' ? `<ol class="t2how"><li>${esc(`Open ${o.site}.`)}</li><li><span>Play one game:</span> <b data-notr>${esc(o.tc)}</b></li><li>Come back to fix it.</li></ol>`
+  const how = o.state === 'ready' ? `<ol class="t2how"><li>${esc(`Open ${o.site}.`)}</li><li><span>Play one game:</span> <b data-notr>${esc(o.tc)}</b></li><li>After the game, come back here to fix your mistakes.</li></ol>`
     : o.state === 'waiting' ? '<p class="t2hint">Finish your game, then come back here.</p>' : '';
   const msg = `<p class="note t2msg" id="dpmsg" role="status">${esc(o.msg || '')}</p>`;
   const main = o.state === 'checking' ? mainBtn('Back to Today', 'dpback')

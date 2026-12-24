@@ -58,12 +58,18 @@ export async function explorer({ url, browser }) {
       check(dev, 'All ratings has the most games (more than any one band)', nAll > n0 && nAll > n2, `${n0} ${n2} ${nAll}`);
       // a tap on a move plays it on the board; then the panel is for the new position
       await band(page, '#expl');
+      // on the phone he has scrolled on into the list: the panel's heading is behind the board
+      if (phone) await page.evaluate(() => window.scrollBy(0, document.querySelector('#expl').getBoundingClientRect().top - document.querySelector('.boardwrap').getBoundingClientRect().bottom + 60));
       await page.click('#expl .expm[data-san="c5"]'); await sleep(page, 900);
       await page.waitForSelector('#expl .expm[data-san="Nf3"]', { timeout: 20000 });
       const st = await page.evaluate(() => ({ moves: [...document.querySelectorAll('#mv button')].map(b => b.textContent.replace(/\s+/g, '')), cur: document.querySelector('#mv .cur')?.textContent.replace(/\s+/g, '') }));
       const r3 = await rows(page);
       check(dev, 'tapping c5 plays it on the analysis board (2 moves in the list, c5 current)', st.moves.length === 2 && /c5/.test(st.cur || ''), JSON.stringify(st));
       check(dev, 'after 1.e4 c5 the panel is for the new position and 2.Nf3 is the most played move', r3[0] && r3[0].san === 'Nf3', JSON.stringify(r3.slice(0, 3)));
+      if (phone) {
+        const at = await page.evaluate(() => ({ top: Math.round(document.querySelector('#expl').getBoundingClientRect().top), board: Math.round(document.querySelector('.boardwrap').getBoundingClientRect().bottom) }));
+        check(dev, 'after the tap the new position\'s moves are read from the top, under the board', at.top >= at.board - 2, JSON.stringify(at));
+      }
       // the ⚙ option "Opening explorer": off hides the panel at once, on shows it again
       await page.evaluate(() => window.scrollTo(0, 0)); await barClick(page, '.topbar .aopt'); await sleep(page, 300);
       await page.click('#aopts [data-ao="anaExplorer"]'); await sleep(page, 400);

@@ -27,7 +27,7 @@ const DICT = {
   'Weekly report': 'דוח שבועי', 'Villains': 'נבלים', 'Villains to watch': 'נבלים שצריך לשים לב אליהם', 'All villains': 'כל הנבלים',
   'Ratings': 'דירוגים', 'puzzles': 'חידות', 'calculation': 'חישוב', 'level': 'רמה', 'This week': 'השבוע',
   'The tree': 'העץ', 'Your games': 'המשחקים שלך', 'The plan from here': 'התוכנית מכאן', 'Not learned yet': 'עוד לא נלמד', 'Auto': 'אוטומטי', 'Board: auto size': 'לוח: גודל אוטומטי', 'Board: large': 'לוח: גדול', 'Board: medium': 'לוח: בינוני', 'Board: small': 'לוח: קטן', 'Natural moves that are wrong': 'מסעים טבעיים ושגויים',
-  'A trap to know': 'מלכודת שכדאי להכיר', 'Review it': 'חזור עליו', 'Play on from here': 'המשך לשחק מכאן', 'Back to the tree': 'חזרה לעץ',
+  'A trap to know': 'מלכודת שכדאי להכיר', 'Review it': 'חזור עליו', 'Play on from here': 'המשך לשחק מכאן', 'Back to the opening': 'חזרה לפתיחה',
   'Learn the next one': 'למד את הבא', 'The idea': 'הרעיון', 'Key moments': 'רגעים חשובים', 'Your move.': 'המסע שלך.',
   'Yes, take': 'כן, קח', 'No, it loses material': 'לא, זה מפסיד חומר', 'Yes, trade': 'כן, החלף', 'No, keep them': 'לא, השאר',
   "I don't see it": 'אני לא רואה', 'Show me': 'הראה לי', 'Now stop it': 'עכשיו עצור את זה', 'End run': 'סיים ריצה',

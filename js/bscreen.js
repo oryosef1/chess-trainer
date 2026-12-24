@@ -114,6 +114,33 @@ export function barFit(root) {
   }
 }
 
+/* ---------------- a button that turns into another one ---------------- */
+// Where a button stood, another one comes up (Next move -> Next, Skip -> Next, Hint -> Show move): for a moment it takes no tap,
+// so the second of two quick taps doesn't press what he never read. A Next that just appeared waits too, wherever it is. Only the
+// pointer waits: keys and el.click() go through, and a test's click waits as a finger would.
+const BAR_BUTTONS = ':is(#act, #actions, .actions) button, #nx, #next', HOLD = 350;
+export function barGuard(root) {
+  let was = [], gone = []; // the buttons on screen at the last change, and the ones that left in the last moment
+  const over = (o, r) => { const x = r.left + r.width / 2, y = r.top + r.height / 2; return x >= o.r.left && x <= o.r.right && y >= o.r.top && y <= o.r.bottom; };
+  new MutationObserver(() => {
+    const t = performance.now(), now = [];
+    for (const el of root.querySelectorAll(BAR_BUTTONS)) { const r = el.getBoundingClientRect(); if (r.width) now.push({ el, name: `${el.id}|${el.textContent}`, r }); }
+    gone = [...gone.filter(o => t - o.t < HOLD), ...was.filter(o => !now.some(b => b.el === o.el && b.name === o.name)).map(o => ({ ...o, t }))];
+    for (const b of now) {
+      if (was.some(o => o.el === b.el && o.name === b.name)) continue;
+      const under = [...was, ...gone].filter(o => over(o, b.r));
+      const changed = under.length && !under.some(o => o.name === b.name); // (the same button drawn again takes every tap)
+      if (!changed && !((b.el.id === 'nx' || b.el.id === 'next') && !was.some(o => o.el === b.el))) continue;
+      b.el.style.pointerEvents = 'none'; clearTimeout(b.el.holdT); b.el.holdT = setTimeout(() => { b.el.style.pointerEvents = ''; }, HOLD);
+    }
+    was = now;
+  }).observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+}
+
+/* ---------------- a second Hint ---------------- */
+// After the first Hint the same button shows the answer, and it says so before it is pressed (keep the label in the screen's ask() too)
+export const hintNext = (label = 'Show move') => { const b = document.querySelector('#hintb, #hint'); if (b) b.textContent = label; };
+
 /* ---------------- the screen ---------------- */
 // header: the top bar; before: what stands above the board on every state; nav: the step buttons under it; extra: above the task
 export const bsHtml = (header, { before = '', nav = '', extra = '', small = '' } = {}) => `${header}<div class="boardwrap">${before}<div class="board" id="b"></div>${nav}</div>
@@ -150,7 +177,7 @@ export async function showLine(root, { demo, start, moves, me, done = ['nx', 'Ne
     const mine = k ? fens[k - 1].split(' ')[1] === me : false;
     bsSet(root, 'show', {
       msg: '', say: k ? moveSay(fens[k - 1], ucis[k - 1], mine) || (k === 1 ? first : '') : '', why: '', small: `<span data-notr>${k ? `${moveNo(fens[k - 1])}${sans[k - 1]} · ` : ''}${k} / ${ucis.length}</span>${tail ? ` · ${tail}` : ''}`,
-      act: btns(['showback', 'Back', 'alt', k === 0 && !onBack ? ' disabled' : ''], k < ucis.length ? ['shownext', 'Next move'] : done),
+      act: btns(['showback', k === 0 && onBack ? 'Back to the answer' : 'Previous move', 'alt', k === 0 && !onBack ? ' disabled' : ''], k < ucis.length ? ['shownext', 'Next move'] : done), // (named for where it goes: the top arrow leaves the session)
     });
     q(root, '#why').appendChild(host);
     q(root, '#showback').onclick = () => (k === 0 ? onBack && onBack() : step(k - 1));

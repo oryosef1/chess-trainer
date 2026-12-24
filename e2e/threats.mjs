@@ -142,7 +142,14 @@ export async function threats({ url, browser }) {
       const asked = [], seenStep2 = [];
       const step1Of = () => page.evaluate(() => document.body.dataset.thr || '');
       // the answer: one word (#msg), one sentence (#say); "Show me" (#more) opens the rows
-      const settled = async () => { const ok = await waitFor(page, () => !!document.querySelector('#nx, #nx2') && !!document.querySelector('#msg.ok, #msg.bad'), 30000); if (await page.$('#more')) await page.click('#more'); return ok; };
+      // the ◀ ▶ that play the line come before the story (which can be long), so on the phone they are not under the bottom bar
+      const stepperSeen = async () => {
+        await sleep(900);
+        const r = await page.evaluate(() => { const d = document.querySelector('.bmore .demo'); if (!d) return null; const before = [...d.closest('.helpbox').querySelectorAll('p')].filter(p => !d.contains(p) && p.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING).length;
+          return { before, bottom: Math.round(d.getBoundingClientRect().bottom), bar: Math.round(document.querySelector('#act').getBoundingClientRect().top) }; });
+        if (r) check(r.before === 0 && r.bottom <= r.bar, tag('after "Show me" the ◀ ▶ of the line come first, above the bottom bar: ' + JSON.stringify(r)));
+      };
+      const settled = async () => { const ok = await waitFor(page, () => !!document.querySelector('#nx, #nx2') && !!document.querySelector('#msg.ok, #msg.bad'), 30000); if (await page.$('#more')) { await page.click('#more'); if (phone) await stepperSeen(); } return ok; };
       const msg = () => page.evaluate(() => document.querySelector('#say')?.textContent || '');
       const prompt = () => page.evaluate(() => document.querySelector('#prompt')?.textContent || '');
       let firstAsk = true, shotRight = false, shotNone = false, a2 = 0, c2 = 0, cnt = '';
@@ -224,6 +231,7 @@ export async function threats({ url, browser }) {
         const w2 = await page.evaluate(() => { const m = document.querySelector('#msg').getBoundingClientRect(), b = document.querySelector('.boardwrap').getBoundingClientRect(); return { t: document.querySelector('.bmore').innerText, steppers: document.querySelectorAll('.bmore .demo').length, clear: b.right <= m.left + 1 || b.left >= m.right - 1 || m.top >= b.bottom, m: m.top, b: b.bottom }; });
         check(w2.steppers === 2 && w2.clear, tag('"Show me": both lines, and the answer starts below the board: ' + JSON.stringify(w2))); if (full) check(/Why \S+ was better/.test(w2.t) && /winning chances are \d+%/.test(w2.t), tag('"Show me" says why the best move was better: ' + w2.t));
         await look('step 2 why', `threats-why2-${sfx}`);
+        if (phone) await stepperSeen(); // (this is the long story: two lines and the reasons)
         const nz = await page.evaluate(() => { const e = document.getElementById('savestate') || document.body.appendChild(Object.assign(document.createElement('p'), { id: 'savestate' })); const was = [e.className, e.textContent]; e.className = 'savestate'; e.textContent = 'Saving…'; const quiet = !e.getClientRects().length; e.className = 'savestate bad'; const loud = !!e.getClientRects().length; [e.className, e.textContent] = was; return { quiet, loud }; });
         check(nz.quiet && nz.loud, tag('a normal save covers nothing in a session, a failed one shows: ' + JSON.stringify(nz)));
         await page.click('#nx'); await sleep(500);

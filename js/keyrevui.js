@@ -3,7 +3,7 @@
 // the store) come in as `ctx`. The move he played is named only after he answers.
 import { Chess } from '../lib/chess.js';
 import { fensOf } from './core.js';
-import { bsHtml, bsSet, btns, showLine, menuAdd } from './bscreen.js';
+import { bsHtml, bsSet, btns, showLine, menuAdd, hintNext } from './bscreen.js';
 import { momentPlies, keyState, nextMoment, markAnswered, accepted, moveNo, resultWord, startLines, reason, biggestOf, rememberSay } from './keyrev.js';
 import { reviewStructure, fitWords } from './gamestruct.js';
 
@@ -95,12 +95,12 @@ export function keyReview(ctx) {
       });
     };
     const ask = () => {
-      bsSet(view, 'ask', { prompt: 'Find a better move.', msg: '', say: '', small, act: btns(['hint', 'Hint', 'alt']) });
+      bsSet(view, 'ask', { prompt: 'Find a better move.', msg: '', say: '', small, act: btns(['hint', hinted ? 'Show move' : 'Hint', 'alt']) });
       menuAdd(view, menuRows([])); wireMenu();
       $('#hint').onclick = () => {
         if (finished) return;
         if (hinted) return giveUp(); // the second tap shows the answer
-        hinted = true; ctx.board().mark(best.slice(0, 2), 'hint');
+        hinted = true; ctx.board().mark(best.slice(0, 2), 'hint'); hintNext();
         bsSet(view, 'ask', { prompt: '', msg: 'The marked piece moves. It counts as a miss.' });
       };
     };

@@ -140,6 +140,23 @@ export async function rookend({ url, browser }) {
       const ev = await page.evaluate(() => document.querySelector('#sk-rookc')?.textContent || '');
       check(dev, 'the Endgames skill shows the course as evidence: lessons done and positions solved', /2/.test(ev) && ev.length > 20 && !!(await page.$('#sk-rookc a[href="#rookc"]')), ev);
       if (!en) { const e = await visibleEnglish(page, opponentNames()); check(dev, 'no English left on the skill page', e.length === 0, e.join(' | ')); }
+      // 5b. a real rook ending from the plan: before a result the way out is a quiet Skip that counts nothing; after one it is Next
+      const exitBtn = () => page.evaluate(() => { const b = document.querySelector('#exit'); return b ? `${b.textContent.trim()}${b.classList.contains('alt') ? ':alt' : ''}` : ''; });
+      await page.evaluate(() => { window.__ct.S.fromPlan = true; });
+      await go(page, 'rookend-0', 1500);
+      const skip = await exitBtn();
+      check(dev, 'before a result the rook ending\'s way out is a quiet Skip', skip === (en ? 'Skip:alt' : 'דלג:alt'), skip);
+      await page.click('#exit'); await sleep(page, 1800);
+      const after = await page.evaluate(() => ({ hash: location.hash, d: window.__ct.S.meta.daily, done: window.__ct.S.meta.rookDone || [] }));
+      check(dev, 'Skip counts nothing and does not open the same position again', !after.d.rookend && after.d.rookSkip === 1 && !after.done.includes(0) && after.hash !== '#rookend-0', JSON.stringify({ hash: after.hash, rookend: after.d.rookend, done: after.done }));
+      await go(page, 'rookend-1', 1500); // a "keep the win" position: hanging the rook ends it
+      await waitFor(page, () => document.body.dataset.poReady === '1', 150000);
+      const fenE = await page.evaluate(() => window.__tb.fen()), side = fenE.split(' ')[1];
+      const hang = new Chess(fenE).moves({ verbose: true }).find(m => { if (m.piece !== 'r' || m.captured) return false; const c = new Chess(fenE); c.move(m.san); return c.moves({ verbose: true }).some(r => r.to === m.to) && !c.isAttacked(m.to, side); });
+      await playUci(page, hang.from + hang.to);
+      const judged = await waitFor(page, () => /\bbad\b/.test(document.querySelector('#msg')?.className || ''), 150000);
+      const nx = await exitBtn();
+      check(dev, 'after a result it is the main button, Next in plan', judged && !nx.endsWith(':alt') && (en ? nx === 'Next in plan' : HE.test(nx) && nx !== 'דלג'), `${hang.san} ${nx} ${await msg(page)}`);
       // 6. a card from a game: a wrong move is told why, and on the last try the reason stays with the answer under it
       await go(page, 'rookc-mine-1', 1500);
       const cardUp = await waitFor(page, () => !!window.__ct.rookcPlay?.card && window.__tb.inputOn, 30000);

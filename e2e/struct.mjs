@@ -84,7 +84,17 @@ export async function struct({ url, browser }) {
     // the course screen (days 1, 4, 7 and the review): answer the step that is on screen. right: give the right answer. -> false at the end
     const step = async (k, right = true) => {
       const st = await page.evaluate(() => { const s = __ct.step; return s && { t: s.t, options: s.options && s.options.map(o => !!o.ok), accept: s.accept, key: s.key }; });
-      if (st.t === 'pick') await page.click(`#qopts [data-k="${st.options.indexOf(right)}"]`);
+      // the answer comes under the options: the page scrolls only by what the answer lacks above the bar, so they stay near his finger
+      if (st.t === 'pick') {
+        const y0 = right ? await page.evaluate(() => scrollY) : 0;
+        await page.click(`#qopts [data-k="${st.options.indexOf(right)}"]`);
+        if (right) {
+          await page.waitForTimeout(700);
+          const m = await page.evaluate(() => ({ y: scrollY, why: document.querySelector('#why').getBoundingClientRect().bottom, bar: document.querySelector('#view .actions').getBoundingClientRect().top }));
+          check(m.why <= m.bar + 1, tag(`step ${k + 1}: the answer is above the bar`));
+          check(m.y - y0 <= Math.max(0, m.why + m.y - y0 - m.bar) + 10, tag(`step ${k + 1}: the options move no more than the answer needs (${Math.round(m.y - y0)} px)`));
+        }
+      }
       if (st.t === 'pick' && !right) await page.click(`#qopts [data-k="${st.options.indexOf(true)}"]`);
       if (st.t === 'find') {
         const m = right ? st.accept[0] : await page.evaluate(ok => window.__tb.chess.moves().find(m => !ok.includes(m) && !/[x+#=]/.test(m)), st.accept);

@@ -73,7 +73,7 @@ export const HE_TODAY = {
   'Open Chess.com.': 'תפתח את Chess.com.',
   'Open Lichess.': 'תפתח את Lichess.',
   'Play one game:': 'תשחק משחק אחד:',
-  'Come back to fix it.': 'תחזור לכאן כדי לתקן.',
+  'After the game, come back here to fix your mistakes.': 'אחרי המשחק תחזור לכאן כדי לתקן את הטעויות.',
   'Finish your game, then come back here.': 'תסיים את המשחק ואז תחזור לכאן.',
   'I am going to play': 'אני הולך לשחק',
   'Check for my game': 'תבדוק אם המשחק הגיע',

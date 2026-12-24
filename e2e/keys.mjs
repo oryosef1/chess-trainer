@@ -44,6 +44,20 @@ export async function keys({ url, browser }) {
       await page.keyboard.press('Escape'); await sleep(page, 1800);
       check(dev, 'Esc goes back (the top bar back shows Esc)', backT === 'Esc' && (await page.evaluate(() => location.hash)) === '#today', `${backT} ${await page.evaluate(() => location.hash)}`);
 
+      // a button that turns into another one where it stood ignores the pointer for a moment (js/bscreen.js barGuard); keys do not wait
+      const g = await page.evaluate(async () => {
+        const d = document.createElement('div'); d.className = 'actions'; document.querySelector('#view').prepend(d);
+        const wait = ms => new Promise(r => setTimeout(r, ms));
+        const put = async (id, label) => { d.innerHTML = `<button type="button" id="${id}">${label}</button>`; await wait(0); return d.firstChild; };
+        const held = b => getComputedStyle(b).pointerEvents === 'none';
+        await put('ta', 'One'); await wait(500);
+        const b = await put('tb', 'Two'), changed = held(b); let keys = 0; b.onclick = () => keys++; b.click();
+        await wait(450); const freed = !held(b);
+        const same = held(await put('tb', 'Two'));
+        d.remove(); return { changed, keys, freed, same };
+      });
+      check(dev, 'a button that changed where it stood waits a moment for the pointer; the same one drawn again does not', g.changed && g.keys === 1 && g.freed && !g.same, JSON.stringify(g));
+
       // a puzzle: Enter is nothing while he is to move, H marks the piece then shows the move, Enter after solving is Next puzzle
       await go(page, 'tr-tactics', 1200); await page.click('[data-act="mix"]');
       await page.waitForFunction(() => document.body.dataset.puzzle && window.__tb && window.__tb.inputOn, null, { timeout: 60000 });
