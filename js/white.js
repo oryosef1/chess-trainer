@@ -6433,6 +6433,498 @@ export const WPIECES = [
   "group": "Other replies to 1...e5"
  }
 // END-NEW
+,
+// the Max Lange gaps (2026-12-24): 5...Be7, 5...d5, 6...Ne4 and 6...Ng8
+ {
+  "id": "w-ml-be7",
+  "name": "Two Knights: 5...Be7 6.Nxd4",
+  "requires": [
+   "w-tk-d4"
+  ],
+  "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O Be7 Nxd4 Nxd4 Qxd4 O-O Nc3 d6 Bf4 Be6 Rad1 Bxc4 Qxc4",
+  "from": 9,
+  "why": {
+   "Nxd4": "Take the d4 pawn back. Material is level and your knight stands in the centre.",
+   "Qxd4": "Take back with the queen. With his knight gone from c6, nothing attacks it here.",
+   "Nc3": "Develop the knight and guard e4.",
+   "Bf4": "Develop the bishop and hit the d6 pawn.",
+   "Rad1": "Bring the rook to the d-file, behind your queen and facing the d6 pawn.",
+   "Qxc4": "Take back with the queen. You have more space and your rooks are ready."
+  },
+  "quiz": {
+   "before": "Nxd4",
+   "q": "Black played 5...Be7 and keeps quiet. What do you do?",
+   "options": [
+    {
+     "san": "Nxd4",
+     "t": "Nxd4, taking the pawn back",
+     "why": "Right. Material is level, your knight is in the centre and your pieces come out easily (engine: about +0.4)."
+    },
+    {
+     "san": "e5",
+     "t": "e5, chasing the knight",
+     "why": "...Ne4 and the knight is well placed there. Your edge is gone."
+    },
+    {
+     "san": "c3",
+     "t": "c3, offering a second pawn",
+     "why": "...Nxe4 takes your e4 pawn and you do not get enough for it."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "You have more space and he has to defend d6. Put your rooks on d1 and e1 and keep e4 safe. If 9...c5, step back with Qd3: no black pawn guards d5 then. If 7...d6 before castling, play Nc3 and Bf4 just the same.",
+   "q": "Where do your rooks belong here?",
+   "options": [
+    "On d1 and e1",
+    "On a1 and h1",
+    "Traded off at once"
+   ],
+   "answer": 0
+  },
+  "group": "The start, and the Max Lange (3...Nf6)"
+ },
+ {
+  "id": "w-ml-be7-oo",
+  "name": "Two Knights: 5...Be7 6.Nxd4 O-O 7.Nc3",
+  "requires": [
+   "w-ml-be7"
+  ],
+  "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O Be7 Nxd4 O-O Nc3 Ne5 Bb3 d6 Bf4 Bg4 f3 Bd7 a4",
+  "from": 11,
+  "why": {
+   "Nc3": "Develop the knight and guard e4.",
+   "Bb3": "Step back, so that his knight cannot trade your good bishop.",
+   "Bf4": "Develop the bishop and hit the knight on e5.",
+   "f3": "Hit the bishop on g4 and make the e4 pawn solid.",
+   "a4": "Take space on the queenside. The a2 square is now free for your bishop."
+  },
+  "quiz": {
+   "before": "Nc3",
+   "q": "Black castled with 6...O-O. What is your next move?",
+   "options": [
+    {
+     "san": "Nc3",
+     "t": "Nc3, developing and guarding e4",
+     "why": "Right. Simple and strong: your pawn is safe and you keep more space."
+    },
+    {
+     "san": "e5",
+     "t": "e5, chasing the knight",
+     "why": "...Nxe5 just takes your pawn, and he has an easy game."
+    },
+    {
+     "san": "Nxc6",
+     "t": "Nxc6, trading knights",
+     "why": "...dxc6 and his pieces come out freely. Your edge is nearly gone."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "You have more space. Play Re1 and keep your pieces on the board. If 7...Nxd4, take with the queen: it is the same position as after 6...Nxd4. If 7...d6, play Bf4.",
+   "q": "Who has more space here?",
+   "options": [
+    "White",
+    "Black",
+    "Nobody"
+   ],
+   "answer": 0
+  },
+  "group": "The start, and the Max Lange (3...Nf6)"
+ },
+ {
+  "id": "w-ml-be7-nxe4",
+  "name": "Two Knights: 5...Be7 6.Nxd4 Nxe4 7.Nf5",
+  "requires": [
+   "w-ml-be7"
+  ],
+  "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O Be7 Nxd4 Nxe4 Nf5 Bf6 Qd5 O-O Qxe4 d5 Bxd5 Bxf5 Qxf5 Ne7 Bxf7+ Rxf7 Qe4",
+  "from": 11,
+  "why": {
+   "Nf5": "Jump at the bishop on e7 and the g7 pawn. This is much stronger than Re1.",
+   "Qd5": "Attack the knight on e4 and keep your own knight on f5.",
+   "Qxe4": "Win the knight back.",
+   "Bxd5": "Take the pawn. Your bishop now aims at f7 and b7.",
+   "Qxf5": "Take back with the queen.",
+   "Bxf7+": "Your bishop is attacked twice. Give it for the f7 pawn, with check.",
+   "Qe4": "Move the queen to safety. Material is now a pawn in your favour."
+  },
+  "quiz": {
+   "before": "Nf5",
+   "q": "Black took your e4 pawn with 6...Nxe4. What is the strongest answer?",
+   "options": [
+    {
+     "san": "Nf5",
+     "t": "Nf5, hitting e7 and g7",
+     "why": "Right. He has to deal with that first, and you win the knight on e4 back."
+    },
+    {
+     "san": "Re1",
+     "t": "Re1, pinning the knight",
+     "why": "...d5 and the knight is well defended. You stay a pawn down with little for it."
+    },
+    {
+     "san": "Nxc6",
+     "t": "Nxc6, trading knights",
+     "why": "...bxc6 and you are just a pawn down."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "You are a pawn up: develop Nc3 and trade pieces. If 7...O-O, Qg4 threatens mate on g7 and hits the knight. If 7...d5, take on g7 with check first.",
+   "q": "What do you want now that you are a pawn up?",
+   "options": [
+    "Trade pieces calmly",
+    "Sacrifice another piece",
+    "Keep the king in the centre"
+   ],
+   "answer": 0
+  },
+  "group": "The start, and the Max Lange (3...Nf6)"
+ },
+ {
+  "id": "w-ml-be7-c5",
+  "name": "Two Knights: 5...Be7 6.Nxd4, 8...c5",
+  "requires": [
+   "w-ml-be7"
+  ],
+  "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O Be7 Nxd4 Nxd4 Qxd4 O-O Nc3 c5 Qd3 d6 Bf4 Be6 Rad1 Bxc4 Qxc4",
+  "from": 15,
+  "why": {
+   "Qd3": "Step back to d3. His pawn has gone past d5, and now no black pawn guards that square.",
+   "Bf4": "Develop the bishop and aim at the d6 pawn.",
+   "Rad1": "Rook to the d-file. His d6 pawn has no pawn left to protect it.",
+   "Qxc4": "Take back with the queen. It stays active and your rooks keep their good files."
+  },
+  "quiz": {
+   "before": "Qd3",
+   "q": "Black pushed 8...c5 at your queen. Where does it go?",
+   "options": [
+    {
+     "san": "Qd3",
+     "t": "Qd3, keeping an eye on the d-file",
+     "why": "Right. From d3 the queen watches d5 and d6, and your rook can come to d1."
+    },
+    {
+     "san": "Qd2",
+     "t": "Qd2, stepping further back",
+     "why": "Safe, but the queen does less there and the d6 pawn is left in peace."
+    },
+    {
+     "san": "Qe5",
+     "t": "Qe5, towards the centre",
+     "why": "...d6 hits your queen at once, so you lose a move."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "His d6 pawn is weak and no black pawn guards d5. Bring your other rook to e1 and look for Nd5.",
+   "q": "Which square is weak in his camp?",
+   "options": [
+    "d5",
+    "a2",
+    "g1"
+   ],
+   "answer": 0
+  },
+  "group": "The start, and the Max Lange (3...Nf6)"
+ },
+ {
+  "id": "w-ml-be7-b6",
+  "name": "Two Knights: 5...Be7 6.Nxd4, 8...b6",
+  "requires": [
+   "w-ml-be7"
+  ],
+  "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O Be7 Nxd4 Nxd4 Qxd4 O-O Nc3 b6 e5 Ne8 Bf4 d6 Qe4 Rb8 Rad1",
+  "from": 15,
+  "why": {
+   "e5": "Push at once. The knight on f6 is attacked and has to go back.",
+   "Bf4": "Develop the bishop and hold your pawn on e5.",
+   "Qe4": "Your queen goes to e4 and now attacks the rook on a8.",
+   "Rad1": "Bring the last rook to the middle. All your pieces are playing."
+  },
+  "quiz": {
+   "before": "e5",
+   "q": "Black played 8...b6, to put his bishop on b7. What now?",
+   "options": [
+    {
+     "san": "e5",
+     "t": "e5, chasing the knight",
+     "why": "Right. The knight has to go all the way back to e8, and your pieces take over (engine: about +2)."
+    },
+    {
+     "san": "Bf4",
+     "t": "Bf4, developing",
+     "why": "A good move, but it gives him time for ...d6. The push was much stronger."
+    },
+    {
+     "san": "Bg5",
+     "t": "Bg5, pinning the knight",
+     "why": "...d6 and Black gets organised. You missed the push."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "He is squeezed: his knight sits on e8 in the way of his rooks. Keep the pawn on e5 and bring your other rook to e1.",
+   "q": "What makes his position hard?",
+   "options": [
+    "His knight is stuck on e8",
+    "He has no queen",
+    "His king is in the centre"
+   ],
+   "answer": 0
+  },
+  "group": "The start, and the Max Lange (3...Nf6)"
+ },
+ {
+  "id": "w-ml-be7-c6",
+  "name": "Two Knights: 5...Be7 6.Nxd4, 8...c6",
+  "requires": [
+   "w-ml-be7"
+  ],
+  "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O Be7 Nxd4 Nxd4 Qxd4 O-O Nc3 c6 Bf4 d6 Rad1",
+  "from": 15,
+  "why": {
+   "Bf4": "Develop the bishop. If he plays ...d6, your bishop and queen both look at that pawn.",
+   "Rad1": "His d6 pawn is now a target. Bring a rook to face it."
+  },
+  "quiz": {
+   "before": "Rad1",
+   "q": "Black played 9...d6. How do you go on?",
+   "options": [
+    {
+     "san": "Rad1",
+     "t": "Rad1, a rook behind the queen",
+     "why": "Right. Queen, rook and bishop all look at the d6 pawn and he has to defend it."
+    },
+    {
+     "san": "e5",
+     "t": "e5, breaking through at once",
+     "why": "...d5 and your bishop has to move. Your edge is gone."
+    },
+    {
+     "san": "Qd2",
+     "t": "Qd2, stepping back",
+     "why": "There is no need: nothing is attacking your queen."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Keep the pressure on d6 and bring the other rook to e1. If 9...b5 instead, go back with Bd3: the game is about level there.",
+   "q": "What is the target in his position?",
+   "options": [
+    "The d6 pawn",
+    "The a7 pawn",
+    "The f8 rook"
+   ],
+   "answer": 0
+  },
+  "group": "The start, and the Max Lange (3...Nf6)"
+ },
+ {
+  "id": "w-ml-d5",
+  "name": "Two Knights: 5...d5 6.exd5 Nxd5 7.Ng5",
+  "requires": [
+   "w-tk-d4"
+  ],
+  "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O d5 exd5 Nxd5 Ng5 Be7 Nxf7 Kxf7 Qf3+ Bf6 Bxd5+ Be6 Bxe6+ Kxe6 Nd2",
+  "from": 9,
+  "why": {
+   "exd5": "Take the pawn. His centre opens while his king is still on e8.",
+   "Ng5": "Your knight goes after the f7 pawn.",
+   "Nxf7": "Sacrifice the knight and pull his king into the open.",
+   "Qf3+": "A check that also attacks the knight on d5.",
+   "Bxd5+": "Take the knight back with check.",
+   "Bxe6+": "Trade the bishops with check and keep his king in the middle.",
+   "Nd2": "Bring out your last knight. It is heading for e4."
+  },
+  "quiz": {
+   "before": "Nxf7",
+   "q": "Black played 7...Be7 against your knight. What is the point of your attack?",
+   "options": [
+    {
+     "san": "Nxf7",
+     "t": "Nxf7, sacrificing",
+     "why": "Right. You get the piece back with a check on f3, and his king is stuck in the middle (engine: about +3)."
+    },
+    {
+     "san": "Nf3",
+     "t": "Nf3, going back",
+     "why": "...Bg4 pins your knight, and he keeps an extra pawn. The chance is gone."
+    },
+    {
+     "san": "Ne4",
+     "t": "Ne4, a calm square",
+     "why": "...Nb6 hits your bishop, and he is simply a pawn up."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Material is level but his king stands on e6. Play Ne4 and bring the rooks to the middle. If 7...h6, check with Re1 first. If 9...Ke6, check with Re1 too.",
+   "q": "Why are you much better here?",
+   "options": [
+    "His king is in the open",
+    "You are a rook up",
+    "He has no pawns"
+   ],
+   "answer": 0
+  },
+  "group": "The start, and the Max Lange (3...Nf6)"
+ },
+ {
+  "id": "w-ml-d5-be6",
+  "name": "Two Knights: 5...d5 6.exd5 Nxd5 7.Ng5 Be6",
+  "requires": [
+   "w-ml-d5"
+  ],
+  "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O d5 exd5 Nxd5 Ng5 Be6 Re1 Qd7 Nxf7 Qxf7 Bxd5 Nd8 Qxd4",
+  "from": 13,
+  "why": {
+   "Re1": "Pin: the bishop on e6 stands between your rook and his king.",
+   "Nxf7": "Now take the f7 pawn.",
+   "Bxd5": "Win the knight back. The pinned bishop cannot take.",
+   "Qxd4": "Take the d4 pawn. You are a pawn up and the pin is still there."
+  },
+  "quiz": {
+   "before": "Re1",
+   "q": "Black defended with 7...Be6. How do you use it?",
+   "options": [
+    {
+     "san": "Re1",
+     "t": "Re1, pinning the bishop",
+     "why": "Right. The bishop cannot move, so f7 and d5 are both in trouble."
+    },
+    {
+     "san": "Nxf7",
+     "t": "Nxf7 at once",
+     "why": "...Bxf7 takes the knight back. You gave a whole knight for one pawn."
+    },
+    {
+     "san": "Nxe6",
+     "t": "Nxe6, trading",
+     "why": "...fxe6. You are still a bit better, but the pin was worth much more."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "You are a pawn up and the bishop on e6 is pinned. Develop with Nc3 and Bg5. Do not hurry: his king is still in the middle.",
+   "q": "Which black piece is pinned?",
+   "options": [
+    "The bishop on e6",
+    "The knight on d8",
+    "The queen"
+   ],
+   "answer": 0
+  },
+  "group": "The start, and the Max Lange (3...Nf6)"
+ },
+ {
+  "id": "w-ml-ne4",
+  "name": "Max Lange: 6...Ne4 7.Qe2",
+  "requires": [
+   "w-ml5-fxg7"
+  ],
+  "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O Bc5 e5 Ne4 Qe2 d5 exd6 O-O Qxe4 Bxd6 Bg5",
+  "from": 11,
+  "why": {
+   "Qe2": "Attack the knight with your queen. It has no good square to run to.",
+   "exd6": "Take en passant. The d5 pawn was holding his knight.",
+   "Qxe4": "Take the knight. You are a piece up.",
+   "Bg5": "Develop and hit his queen."
+  },
+  "quiz": {
+   "before": "Qe2",
+   "q": "His knight jumped to e4. How do you punish it?",
+   "options": [
+    {
+     "san": "Qe2",
+     "t": "Qe2, hitting the knight",
+     "why": "Right. The knight has nowhere good to go, and you are winning a piece (engine: about +6)."
+    },
+    {
+     "san": "Re1",
+     "t": "Re1, hitting it with the rook",
+     "why": "Still strong, but it lets him grab the f2 pawn and the game gets messy. The queen is simpler and stronger."
+    },
+    {
+     "san": "Nbd2",
+     "t": "Nbd2, offering a trade",
+     "why": "...Nxd2 and he trades his problem knight away."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "You are a knight up: develop, trade pieces and keep your king safe. If 7...Nxf2, just take with the queen. If 8...f5, Bg5 hits his queen.",
+   "q": "What do you do with an extra knight?",
+   "options": [
+    "Trade pieces",
+    "Sacrifice it back",
+    "Stop developing"
+   ],
+   "answer": 0
+  },
+  "group": "The start, and the Max Lange (3...Nf6)"
+ },
+ {
+  "id": "w-ml-ng8",
+  "name": "Max Lange: 6...Ng8 7.Ng5",
+  "requires": [
+   "w-ml5-fxg7"
+  ],
+  "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O Bc5 e5 Ng8 Ng5 Nh6 Re1 Be7 Qh5 O-O Nxh7 Kxh7 Bd3+ Kh8 Bxh6 g6 Qh3",
+  "from": 11,
+  "why": {
+   "Ng5": "His knight went all the way home. Aim your knight and bishop at the f7 pawn.",
+   "Re1": "Guard your e5 pawn, so your knight and queen are free to attack.",
+   "Qh5": "Bring in the queen. It hits the f7 pawn and the knight on h6.",
+   "Nxh7": "Break open the king. This sacrifice works because of the check that follows.",
+   "Bd3+": "Check along the diagonal. After the king moves, the knight on h6 falls.",
+   "Bxh6": "Take the knight. You have your piece back.",
+   "Qh3": "Step back on the h-file. Your queen still protects your bishop."
+  },
+  "quiz": {
+   "before": "Nxh7",
+   "q": "Black has castled. How do you break through?",
+   "options": [
+    {
+     "san": "Nxh7",
+     "t": "Nxh7, a sacrifice",
+     "why": "Right. After ...Kxh7, Bd3 is check and you win the knight on h6 (engine: about +5)."
+    },
+    {
+     "san": "Bd3",
+     "t": "Bd3, lining up on h7",
+     "why": "...d6 and he starts to fight back. You are still better, but much less."
+    },
+    {
+     "san": "Nxf7",
+     "t": "Nxf7, forking",
+     "why": "...Nxf7 takes it back and you do not get enough for your knight."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "His king is bare and your bishop hits the rook on f8. Bring the b1 knight in. If 7...d5, play exd6. If 7...Nxe5, play Re1.",
+   "q": "What should you keep on the board?",
+   "options": [
+    "The queens",
+    "Nothing, trade everything",
+    "Only the pawns"
+   ],
+   "answer": 0
+  },
+  "group": "The start, and the Max Lange (3...Nf6)"
+ }
 ];
 // learning order: the Max Lange first (where he loses most), then the French and Sicilian
-export const WORDER = ["w-trunk","w-hung","w-tk-d4","w-tk-d6","w-tk-nxe4-d5","w-tk-nxe4-d6","w-ml-nxe4","w-ml-qg6","w-ml-qa5","w-ml-qa5-be7","w-ml-qc4","w-ml-qd7","w-ml5-fxg7","w-ml5-be7","w-ml5-be7-bg4","w-ml5-f6","w-ml5-f6-kg6","w-ml5-qd5","w-ml5-ne7","w-ml-ng4","w-ml-ng4-nf6","w-bc5-ml","w-fr-adv","w-fr-cxd4","w-fr-nh6","w-fr-nf3bd7","w-al-d5","w-al-d5-qd6","w-ml-qh5","w-ml-qd8","w-bc5-bxd4","w-bc5-bxd4-h6","w-fr-c4","w-fr-c4-ne7","w-fr-bd7","w-fr-bd7-nc4","w-fr-c5","w-al-nf6","w-al-nf6-nc3","w-al-nf6-e6","w-al-nf6-bg4","w-al-nc6","w-al-nc6-qa5","w-al-d6","w-al-d6-nb8","w-al-d6-ne7","w-al-e6","w-al-g6","w-al-g6-f6","w-al-nc6-g6","w-al-nc6-g6-bg7","w-al-g6-bg7","w-al-g6-bg7-e6","w-al-g6-d5"];
+export const WORDER = ["w-trunk","w-hung","w-tk-d4","w-tk-d6","w-ml-be7","w-ml-be7-oo","w-tk-nxe4-d5","w-tk-nxe4-d6","w-ml-nxe4","w-ml-qg6","w-ml-qa5","w-ml-qa5-be7","w-ml-qc4","w-ml-qd7","w-ml5-fxg7","w-ml5-be7","w-ml5-be7-bg4","w-ml5-f6","w-ml5-f6-kg6","w-ml5-qd5","w-ml5-ne7","w-ml-ng4","w-ml-ng4-nf6","w-ml-d5","w-ml-ne4","w-ml-ng8","w-ml-be7-nxe4","w-ml-be7-c5","w-ml-be7-b6","w-ml-be7-c6","w-ml-d5-be6","w-bc5-ml","w-fr-adv","w-fr-cxd4","w-fr-nh6","w-fr-nf3bd7","w-al-d5","w-al-d5-qd6","w-ml-qh5","w-ml-qd8","w-bc5-bxd4","w-bc5-bxd4-h6","w-fr-c4","w-fr-c4-ne7","w-fr-bd7","w-fr-bd7-nc4","w-fr-c5","w-al-nf6","w-al-nf6-nc3","w-al-nf6-e6","w-al-nf6-bg4","w-al-nc6","w-al-nc6-qa5","w-al-d6","w-al-d6-nb8","w-al-d6-ne7","w-al-e6","w-al-g6","w-al-g6-f6","w-al-nc6-g6","w-al-nc6-g6-bg7","w-al-g6-bg7","w-al-g6-bg7-e6","w-al-g6-d5"];
