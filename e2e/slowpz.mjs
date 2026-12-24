@@ -100,7 +100,9 @@ export async function slowpz({ url, browser: given } = {}) {
           await state('1-ask', 'ask', false);
           await solve(sol); await state('2-right', 'right');
           await sleep(1800); check((await cnt()) === '1 / 5' && await page.$('#nx'), 'it waits for Next');
-          if (await page.$('#show')) { await page.click('#show'); await page.waitForSelector('#showback'); await state('3-show', 'show'); await step(); }
+          if (await page.$('#show')) { await page.click('#show'); await page.waitForSelector('#showback'); await state('3-show', 'show');
+            check(await page.$eval('#showback', e => e.textContent === (document.documentElement.lang === 'he' ? 'המסע הקודם' : 'Previous move')), 'the bar button says where it goes', await page.$eval('#showback', e => e.textContent));
+            await step(); }
           // (a double tap on Next: the second tap lands on the next position's Hint, which must not take it)
           await page.dblclick('#nx');
           // 2: wrong, then right

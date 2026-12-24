@@ -171,7 +171,7 @@ export async function showLine(root, { demo, start, moves, me, done = ['nx', 'Ne
     const mine = k ? fens[k - 1].split(' ')[1] === me : false;
     bsSet(root, 'show', {
       msg: '', say: k ? moveSay(fens[k - 1], ucis[k - 1], mine) || (k === 1 ? first : '') : '', why: '', small: `<span data-notr>${k ? `${moveNo(fens[k - 1])}${sans[k - 1]} · ` : ''}${k} / ${ucis.length}</span>${tail ? ` · ${tail}` : ''}`,
-      act: btns(['showback', 'Back', 'alt', k === 0 && !onBack ? ' disabled' : ''], k < ucis.length ? ['shownext', 'Next move'] : done),
+      act: btns(['showback', k === 0 && onBack ? 'Back to the answer' : 'Previous move', 'alt', k === 0 && !onBack ? ' disabled' : ''], k < ucis.length ? ['shownext', 'Next move'] : done), // (named for where it goes: the top arrow leaves the session)
     });
     q(root, '#why').appendChild(host);
     q(root, '#showback').onclick = () => (k === 0 ? onBack && onBack() : step(k - 1));
