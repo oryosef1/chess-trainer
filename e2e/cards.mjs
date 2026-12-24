@@ -128,6 +128,11 @@ async function sessionLoop(page, fn) {
     const k = whichCard(s.fen); asked.push(k); await fn(k, s);
   }
 }
+// miss a card that has a note: two wrong moves, then the move is shown and the note waits under "Show me"
+async function missNote(page, fen) {
+  const bad = await wrongSan(page, fen); await playSan(page, fen, bad); await sleep(500); await playSan(page, fen, bad);
+  await page.waitForSelector('#note', { state: 'attached', timeout: 8000 }); await sleep(300);
+}
 const text = (page, sel) => page.evaluate(sel => document.querySelector(sel)?.innerText || '', sel);
 
 export async function book({ url, browser }) {
@@ -148,16 +153,17 @@ export async function book({ url, browser }) {
       await page.click('#rev'); await until(page, ['ask']);
       const seen = {};
       const asked = await sessionLoop(page, async (k, s) => {
-        const prompt = await text(page, '#note');
-        if (s.redo) { check(!prompt, k + ': the note is not repeated when the missed card comes back in the same session'); await playSan(page, s.fen, NOTE_BOOK[k]); await sleep(500); return; }
-        if (k === 'tk') { check(prompt.startsWith('In your game against Charlie_Barry on ') && prompt.includes('you played Bf5 here.') && !/in \d+ games/.test(prompt), 'the Two Knights prompt names the game: ' + prompt); await shot(page, 'book-note-computer'); }
+        check(!(await page.$('#note')), k + ': no note before the answer');
+        if (s.redo) { await playSan(page, s.fen, NOTE_BOOK[k]); await sleep(500); check(!(await page.$('#note')), k + ': the note is not repeated when the missed card comes back in the same session'); return; }
+        // a wrong answer first: hint, then the move is shown with the note, then right
+        await missNote(page, s.fen);
+        const prompt = await page.evaluate(() => document.querySelector('#note').textContent);
+        if (k === 'tk') check(prompt.startsWith('In your game against Charlie_Barry on ') && prompt.includes('you played Bf5 here.') && !/in \d+ games/.test(prompt), 'the Two Knights prompt names the game: ' + prompt);
         if (k === 'adv') check(prompt.includes('Dana_Fox') && prompt.includes('you played h6 here, in 3 games.'), 'the Advance prompt counts the games: ' + prompt);
-        if (k === 'adv' || k === 'trunk') { // a wrong answer first: hint, then the move is shown, then right
-          const bad = await wrongSan(page, s.fen); await playSan(page, s.fen, bad); await sleep(500); await playSan(page, s.fen, bad); await sleep(600);
-          check(!!(await page.$('#note')), k + ': the prompt stays after a wrong answer (revealed)');
-        }
         await playSan(page, s.fen, NOTE_BOOK[k]);
         await until(page, ['continue'], 8000);
+        check((await text(page, '#note')).includes('In your game against '), k + ': the answer says which game');
+        if (k === 'tk') await shot(page, 'book-note-computer');
         if (await page.$('#more')) await page.click('#more'); // "Show me": the rest of the note
         const box = await text(page, '#notebox'); seen[k] = box;
         check(!(await page.$('#hint')), k + ': no auto-advance, Continue is on screen: ' + !!(await page.$('#nx')));
@@ -176,17 +182,24 @@ export async function book({ url, browser }) {
         if (k === 'trunk') check(/^e6 is not your line here\. Your line is d5:/.test(box.replace(/\s+/g, ' ')) && !box.includes('is your move in'), 'trunk: not your line, and no look-alike: ' + box.slice(0, 160));
         await page.click('#nx'); await sleep(500);
       });
-      check(asked.length === 5 && ['tk', 'adv', 'trunk'].every(k => asked.includes(k)), 'the session asked the 3 cards, and the 2 slipped ones again: ' + asked);
+      check(asked.length === 6 && ['tk', 'adv', 'trunk'].every(k => asked.includes(k)), 'the session asked the 3 cards, and again after the slips: ' + asked);
       const sh = await ct(page, ids => Object.values(__ct.S.meta.devs).map(n => n.shown), ids);
       check(sh.every(x => x === 1), 'each note counts as shown once: ' + sh);
-      // session 2: still there (shown 1 -> 2). Session 3: gone.
-      for (const round of [2, 3]) {
+      // session 2: right first time: nothing stops him and no note shows. Session 3: a miss shows it again (1 -> 2). Session 4: gone.
+      for (const round of [2, 3, 4]) {
         await injectNotesDue(page, ids);
         await page.evaluate(() => { location.hash = 'today'; }); await page.waitForTimeout(300); await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(900);
         await page.click('#rev'); await until(page, ['ask']);
-        let withNote = 0;
-        await sessionLoop(page, async (k, s) => { if (await page.$('#note')) withNote++; await playSan(page, s.fen, NOTE_BOOK[k]); await sleep(500); });
-        check(withNote === (round === 2 ? 3 : 0), `session ${round}: ${withNote} prompts (want ${round === 2 ? 3 : 0})`);
+        let withNote = 0, stops = 0;
+        await sessionLoop(page, async (k, s) => {
+          if (round > 2 && !s.redo) { const bad = await wrongSan(page, s.fen); await playSan(page, s.fen, bad); await sleep(500); await playSan(page, s.fen, bad); await sleep(1500); }
+          if (await page.$('#note')) withNote++;
+          await playSan(page, s.fen, NOTE_BOOK[k]);
+          if (round === 2) for (let i = 0; i < 6; i++) { if (await page.$('#nx, #note, #notebox')) { stops++; break; } await sleep(50); }
+          await sleep(400);
+        });
+        check(withNote === (round === 3 ? 3 : 0), `session ${round}: ${withNote} notes (want ${round === 3 ? 3 : 0})`);
+        check(stops === 0, `session ${round}: a right answer goes on by itself (${stops} stops)`);
       }
       check(errs.list.length === 0, 'errors in the note review: ' + errs.list.join(' | '));
       rows.push({ test: '6 note review', asked: asked.join(',') });
@@ -211,10 +224,13 @@ export async function book({ url, browser }) {
       await openChapters(page); await sweep('tree page (game rows)');
       await page.click('#rev'); await until(page, ['ask']);
       await sessionLoop(page, async (k, s) => {
-        await sweep(k + ' prompt');
-        if (lang === 'en' && k === 'tk') await shot(page, `book-note-${dev}`);
+        if (s.redo) { await playSan(page, s.fen, NOTE_BOOK[k]); await sleep(500); return; }
+        await missNote(page, s.fen); if (await page.$('#more')) await page.click('#more');
+        await sweep(k + ' missed');
+        if (k === 'tk') await shot(page, `book-note-${dev}-${lang}`);
         await playSan(page, s.fen, NOTE_BOOK[k]); await until(page, ['continue'], 8000); await sleep(400);
-        await sweep(k + ' box');
+        await sweep(k + ' box'); if (k === 'tk') await shot(page, `book-answer-${dev}-${lang}`);
+        if (await page.$('#more')) { await page.click('#more'); await sweep(k + ' box open'); }
         if (lang === 'en' && k === 'tk') await shot(page, `book-lookalike-${dev}`);
         if (lang === 'en' && k === 'adv') await shot(page, `book-cost-${dev}`);
       });
@@ -543,9 +559,9 @@ export async function cards({ url, browser }) {
         await injectNotes(page, ['adv']);
         await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1200);
         await page.click('#rev'); let s = await until(page, ['ask']);
-        check(!!(await page.$('#note')), `${where}: the note card has its prompt`);
+        await missNote(page, s.fen);
         await page.click('#lm span[data-n="0"]'); await sleep(500);
-        check(await page.evaluate(() => !!window.__tb.snap && !window.__tb.inputOn) && await page.$('#note') !== null, `${where}: viewing a note card (prompt stays, input off)`);
+        check(await page.evaluate(() => !!window.__tb.snap && !window.__tb.inputOn) && await page.$('#note') !== null, `${where}: viewing a missed note card (the note stays, input off)`);
         await page.click('#lm span.last'); await sleep(500);
         check(await page.evaluate(() => !window.__tb.snap && window.__tb.inputOn) && await piecesNow(page) === await liveNow(page), `${where}: back to live on a note card`);
         await playSan(page, s.fen, NOTE_BOOK.adv); await until(page, ['continue'], 8000);
