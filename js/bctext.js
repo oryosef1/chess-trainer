@@ -14,7 +14,7 @@ export const T = {
   wrongSafe: san => `It was not safe. His best reply is ${san}.`,
   safeRight: 'Yes, it is safe.', safeWrong: 'It was safe: no reply of his hurts you.',
   replyIs: (san, label) => pick(label, { check: `His reply ${san} is a check.`, capture: `His reply ${san} is a capture.`, quiet: `His reply ${san} is not a check or a capture.` }),
-  finds: (san, label) => pick(label, { check: `The blunder check finds it: his reply ${san} is a check.`, capture: `The blunder check finds it: his reply ${san} is a capture.`, quiet: `Look past checks and captures: his reply ${san} is neither.` }),
+  finds: (san, label) => pick(label, { check: `The blunder check finds it: his reply ${san} is a check.`, capture: `The blunder check finds it: his reply ${san} is a capture.`, quiet: `The blunder check finds it: his reply ${san} is not a check or a capture.` }),
   temptStory: (t, label, y, w) => pick(label, { check: `He can try ${t}. It is a check. If he does, you answer ${y}, and your winning chances rise to ${w}%.`, capture: `He can try ${t}. It is a capture. If he does, you answer ${y}, and your winning chances rise to ${w}%.`, quiet: `He can try ${t}. If he does, you answer ${y}, and your winning chances rise to ${w}%.` }),
   verdict: (b, a) => `Your move is safe. Your winning chances stay about the same: ${b}% before, ${a}% after.`,
   bestOnly: san => `His best reply is ${san}, and your winning chances stay about the same.`,

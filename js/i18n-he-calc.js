@@ -99,7 +99,7 @@ export const HE_CALC = {
   'You are thinking about ⟦0⟧.': 'אתה חושב על ⟦0⟧.',
   "Find his best answer, or tap It is safe.": "תמצא את התשובה הטובה ביותר שלו, או תלחץ על זה בטוח.",
   'His reply ⟦0⟧ is not a check or a capture.': 'התשובה שלו ⟦0⟧ היא לא שח ולא לקיחה.',
-  'Look past checks and captures: his reply ⟦0⟧ is neither.': 'תחפש מעבר לשחים וללקיחות: התשובה שלו ⟦0⟧ היא לא זה ולא זה.',
+  'The blunder check finds it: his reply ⟦0⟧ is not a check or a capture.': 'בדיקת הטעויות מוצאת את זה: התשובה שלו ⟦0⟧ היא לא שח ולא לקיחה.',
   'His best reply is ⟦0⟧, and your winning chances stay about the same.': 'התשובה הטובה ביותר שלו היא ⟦0⟧, וסיכויי הניצחון שלך נשארים בערך אותו דבר.',
   'It leads to mate.': 'זה מוביל למט.',
   'Checking…': 'בודק…',
