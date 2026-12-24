@@ -300,7 +300,7 @@ export async function cards({ url, browser }) {
       await page.click('#nx'); await sleep(500);
       await page.click('.topbar .x'); await page.waitForTimeout(900); // (with a next line to learn the finish offers it and "Play it out": the close button goes back to the tree)
       const t1 = await page.innerText('#view');
-      check(/2 new moves ready again at 10:3\d/.test(t1) && t1.includes('Check now'), 'the tree page says 2 new moves are ready again at 10:3x: ' + t1.slice(0, 200));
+      check(/2 new moves come back at 10:3\d/.test(t1) && t1.includes('Review now'), 'the tree page says 2 new moves come back at 10:3x: ' + t1.slice(0, 200));
       check(!/moves? to review/.test(t1), 'the waiting moves are not counted as due');
       // the budget: 15 a day, 15 already learned
       await page.evaluate(() => { location.hash = 'settings-training'; }); await page.waitForTimeout(500);
@@ -314,7 +314,7 @@ export async function cards({ url, browser }) {
       await page.waitForTimeout(400);
       check(await page.locator('#view .lblock').innerText().then(t => t.includes('Daily limit reached'), () => false), 'opening an unlearned line at the limit shows the message');
       await shot(page, 'cards-limit-phone');
-      // "Check now" starts the review of the waiting moves early (leave it before answering: nothing is graded)
+      // "Review now" starts the review of the waiting moves early (leave it before answering: nothing is graded)
       await page.evaluate(() => { __ct.daily().newMoves = 0; location.hash = 'caro'; }); await page.waitForTimeout(500);
       await page.click('#chk'); await until(page, ['ask']);
       check(await page.evaluate(() => /^1 \/ 2$/.test(document.querySelector('.topbar .cnt').textContent)), 'Review now asks the 2 waiting moves');
@@ -325,7 +325,7 @@ export async function cards({ url, browser }) {
       await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(700);
       const t3 = await page.innerText('#view');
       check(/2 moves to review/.test(t3), 'after 31 minutes the 2 new moves are due: ' + t3.slice(0, 160));
-      // and "Check now" works before that: review them
+      // and "Review now" works before that: review them
       await page.click('#rev'); await until(page, ['ask']);
       const r = await answerAll(page);
       check(r.asked.length === 2, 'the two new moves were asked: ' + r.asked.length);

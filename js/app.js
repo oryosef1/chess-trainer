@@ -4415,13 +4415,13 @@ function ensureCards() {
 // Why a new piece cannot be started in this tree now ('' when it can)
 function learnBlock(T) {
   const dueT = treeDue(T).length;
-  if (dueT) return `Review first: ${dueT} due in this tree.`;
+  if (dueT) return `Review first: ${dueT} due in this opening.`;
   if (!planTrees().includes(T)) return ''; // a prep that is switched off is outside the daily budget
   const dueAll = allDueN(), b = treeBudget(T);
   if (b.left > 0) return '';
   const dl = daily(), by = (dl.newBy || {})[T.key] || 0;
   if (b.prep && b.daysLeft <= 1) return 'The day before your game is for review: no new moves.';
-  if (!b.prep && by >= b.cap && b.cap < b.eff) return `A new tree: ${b.cap} new moves a day for its first 30 days. More tomorrow.`;
+  if (!b.prep && by >= b.cap && b.cap < b.eff) return `A new opening: ${b.cap} new moves a day for its first 30 days. More tomorrow.`;
   if (!b.prep && !T.prep && (dl.newMoves || 0) < b.eff && prepPending(b.eff) > 0) return "Your prep's new moves come first today.";
   return dueAll >= 120 ? `Review first: ${dueAll} moves are due.` : `Daily limit reached: ${b.prep ? b.cap : b.eff} new moves today. More tomorrow.`;
 }
@@ -4515,8 +4515,8 @@ function vTree(T, { show = '' } = {}) {
   const quiet = dueN && next ? { id: 'learn', label: 'Learn the next line' } : null;
   const reason = dueN ? textReason('Each one comes as a position on the board. Play your move from memory.')
     : next ? nextReason(next.name) : textReason(step.kind === 'blocked' ? step.why : 'Moves come back on their own schedule: the better you know one, the later.');
-  const pendHtml = pendN ? `<p class="oppend" id="pend">${pendN} new move${pendN > 1 ? 's' : ''} ready again at ${hhmm(pendAt)} · <a href="#${T.route}" id="chk"><b>Check now</b></a></p>` : '';
-  // at most 12 actions before a chapter is opened: back, the chapters, More, the buttons, and Check now where it fits
+  const pendHtml = pendN ? `<p class="oppend" id="pend">${pendN} new move${pendN > 1 ? 's come' : ' comes'} back at ${hhmm(pendAt)} · <a href="#${T.route}" id="chk"><b>Review now</b></a></p>` : '';
+  // at most 12 actions before a chapter is opened: back, the chapters, More, the buttons, and Review now where it fits
   const pendInline = 2 + chapters.length + (main ? 1 : 0) + (quiet ? 1 : 0) + 1 <= 12;
   const parked = T.parked ? `<details class="tgroup" id="parked"><summary><b>The Alapin (2.c3)</b><span class="tag">Off</span></summary><p class="note" style="margin:8px 0">Nothing from these lines comes up. Your progress is saved. To switch them back on: <a href="#openings">Openings</a>.</p><div class="list">${T.parked.map(P => `<a class="item" href="#${T.line}-${P.id}"><span><b>${esc(P.name)}</b></span>${pieceItem(P) ? '<span class="tag win">Learned</span>' : ''}</a>`).join('')}</div></details>` : '';
   const facts = trees.map(t => `<p class="opfacts">${trees.length > 1 ? `<b>${esc(t.name)}</b>` : ''}<span>you play ${t.you}</span>${treeCost(t).map(x => `<span>${esc(x)}</span>`).join('')}</p>`).join('');
@@ -4764,7 +4764,7 @@ function runPieces(queue, { onDone = null } = {}) {
       resultScreen(T.name, T.route, 'Done',
         `<p>${treeLearned(T).length} of ${T.P.length} lines learned.${nx ? ` <span>Next:</span> <span>${esc(nx.name)}</span>.` : ''}</p>${block ? `<p class="note">${esc(block)}</p>` : ''}`,
         more ? '<button type="button" class="alt" id="sparit">Play it out</button><button type="button" id="more">Learn the next one</button>'
-          : '<button type="button" class="alt" id="totree">Back to the tree</button><button type="button" id="sparit">Play it out</button>');
+          : '<button type="button" class="alt" id="totree">Back to the opening</button><button type="button" id="sparit">Play it out</button>');
       if (more) $('#more').onclick = () => startLearn(nx);
       else $('#totree').onclick = () => go(T.route);
       $('#sparit').onclick = () => go(`spar-${T.key}-p-${last.id}`);
@@ -9508,9 +9508,9 @@ function lessonExample(L) { const all = PZ.themeList(L.theme).slice().sort((a, b
 async function vLesson(id, part) {
   if (id === 'safetake') return location.replace('#lesson-swap');
   if (id === 'ctrades' || id === 'simplify') return location.replace('#lesson-finish');
-  const L = LESSONS.find(x => x.id === id); if (!L) return go('lessons');
   const inPlan = id === 'finish' && part === 'day'; // #lesson-finish-day, Today's way into the long lesson: PLAN_STEPS a day (lessonPlace)
   if (inPlan && S.deck['l-finish']) return location.replace('#lesson-finish');
+  const L = LESSONS.find(x => x.id === id); if (!L) return go('lessons');
   // at most 2 new lessons a day (learning review 2026-12-17, finding 8: 12 lessons in 35 minutes); reviews are never held back
   if (!lessonItem(L) && !L.build && !PL.newLessonsLeft(daily().lessonNew)) {
     resultScreen(L.name, 'lessons', '2 new lessons today', '<p>Ideas stick better spaced out: this one is first in line tomorrow. Your lesson reviews are open any time.</p>', '<button type="button" id="hub">All lessons</button>');
@@ -9544,7 +9544,6 @@ async function vLesson(id, part) {
   $('#start').onclick = () => lessonSession(L, ex.id);
 }
 
-/* ---- step-by-step lessons (courses.js): show on the board, then you find the move or pick the idea ---- */
 /* ---- the long warm-up lesson inside the training plan (#lesson-finish-day, L.inParts): PLAN_STEPS steps a day, on from there the next
    day. Its place is S.meta.lessonAt[id] = { step, by } (synced; js/merge.js: the furthest step wins), forgotten when the lesson is
    finished. Opened from Lessons it runs in full. ---- */
@@ -9556,6 +9555,7 @@ function partDone(L, i, score) {
   resultScreen(L.name, 'lessons', 'Done for today', `<p>${esc(`You did ${i} of ${L.steps.length} steps. The lesson goes on from here tomorrow.`)}</p>`, '', { cheer: false });
 }
 
+/* ---- step-by-step lessons (courses.js): show on the board, then you find the move or pick the idea ---- */
 function vCourse(L, i, score) {
   const flow = 'course:' + location.hash, cid = contentId(L.steps.map(s => `${s.t}|${s.fen || ''}`));
   if (i === undefined) { // opened (or reloaded): at the step he was on
@@ -9698,8 +9698,8 @@ function lessonFinish(L, right, total, extra = '') {
   if (!it) { it = { id: 'l-' + L.id, kind: 'lesson', lesson: L.id, due: addDays(localDate(), ok ? 3 : 1), step: ok ? 1 : -1, reps: 1, lapses: ok ? 0 : 1, learnedAt: Date.now() }; S.deck[it.id] = it; store.put('deck', it.id, it).catch(() => {}); if (!L.build) dl0.lessonNew = (dl0.lessonNew || 0) + 1; }
   else grade(it, ok);
   if (L.id === 'finish') for (const id of ['l-ctrades', 'l-simplify']) { const d = S.deck[id]; if (d && !d.retired) { d.retired = true; store.put('deck', d.id, d).catch(() => {}); } } // the old lessons it replaces never come due again (as l-safetake)
-  const dl = daily(); dl.lesson = (dl.lesson || 0) + 1; saveMeta();
   if (S.meta.lessonAt) delete S.meta.lessonAt[L.id];
+  const dl = daily(); dl.lesson = (dl.lesson || 0) + 1; saveMeta();
   const nx = lessonDue().filter(x => x !== L)[0] || (PL.newLessonsLeft(dl.lessonNew) ? lessonNext() : null);
   resultScreen(L.name, 'lessons', `${right} of ${total} solved`,
     `<p>${ok ? 'You have the idea. It comes back in a few days so it stays.' : 'Not solid yet: this lesson comes back tomorrow.'} ${extra}</p>`,

@@ -111,7 +111,7 @@ export const HE_PLAN = {
   'You know these already: they come back as a review in ⟦0⟧ days.': 'את אלה אתה כבר יודע: הם חוזרים לחזרה בעוד ⟦0⟧ ימים.',
   'These lessons stay new: they come one or two a day.': 'השיעורים האלה נשארים חדשים: הם מגיעים אחד או שניים ביום.',
   'The day before your game is for review: no new moves.': 'היום שלפני המשחק מוקדש לחזרה: אין מסעים חדשים.',
-  'A new tree: ⟦0⟧ new moves a day for its first ⟦1⟧ days. More tomorrow.': 'עץ חדש: ⟦0⟧ מסעים חדשים ביום ב־⟦1⟧ הימים הראשונים שלו. עוד מחר.',
+  'A new opening: ⟦0⟧ new moves a day for its first ⟦1⟧ days. More tomorrow.': 'פתיחה חדשה: ⟦0⟧ מסעים חדשים ביום ב־⟦1⟧ הימים הראשונים שלה. עוד מחר.',
   'Not started · ⟦0⟧ moves · about ⟦1⟧ days to learn at ⟦2⟧ a day': 'לא התחלת · ⟦0⟧ מסעים · בערך ⟦1⟧ ימים ללמוד, ⟦2⟧ ביום',
   'Started ⟦0⟧ · ⟦1⟧ of ⟦2⟧ moves known · about ⟦3⟧ days left at ⟦4⟧ a day': 'התחלת ב־⟦0⟧ · ⟦1⟧ מתוך ⟦2⟧ מסעים ידועים · נשארו בערך ⟦3⟧ ימים, ⟦4⟧ ביום',
   'Started ⟦0⟧ · ⟦1⟧ of ⟦2⟧ moves known': 'התחלת ב־⟦0⟧ · ⟦1⟧ מתוך ⟦2⟧ מסעים ידועים',
