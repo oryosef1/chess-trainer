@@ -110,7 +110,7 @@ export async function threats({ url, browser }) {
 
       /* 9. the drill: a chosen session (two step-2 items and two no-threat items) with the engine stubbed for the moves that need a search */
       const plan = await page.evaluate(async LINEsrc => {
-        const LINE = eval(LINEsrc), { S } = __ct, P = __ct.thrPoolNow(), { fensOf, winFor, threatOf } = await import('/js/core.js'), { Chess } = await import('/lib/chess.js'), { threatAt } = await import('/js/threat.js');
+        const LINE = eval(LINEsrc), { S } = __ct, P = __ct.thrPoolNow(), { fensOf, winFor, threatOf } = await import('/js/core.js'), { Chess } = await import('/lib/chess.js'), { threatAt, smallerThreat } = await import('/js/threat.js');
         const key = f => f.split(' ').slice(0, 4).join(' '), fresh = x => !S.deck[x.id];
         const step2 = P.threats.filter(x => x.step2 && fresh(x) && x.cost >= 22 && x.src !== 'missed');
         const A = step2[0], C = step2.find(x => x.gameId !== A.gameId) || step2[1], nones = P.nones.filter(fresh), B = nones[0], D = nones[1];
@@ -124,9 +124,21 @@ export async function threats({ url, browser }) {
         // C: step 1 half right (a smaller real threat), then step 2 an unlisted move made good by its own search; on the replay, step 1 wrong
         const gC = S.byId[C.gameId], meC = gC.color, fC = fensOf(gC)[C.ply], TC = threatAt(gC, C.ply), wbC = winFor(gC.ev[C.ply].l[0], meC), topC = winFor(gC.thr.p[C.ply].nm[0], meC);
         const opp = new Chess(TC.nm).moves({ verbose: true }).map(m => m.from + m.to).filter(u => !TC.accepted.includes(u));
-        const H = opp[0], W = opp[1], afterNm = u => { const c = new Chess(TC.nm); c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: 'q' }); return c.fen(); };
+        // H: a smaller threat that really wins something within two of his moves (hPv: my reply, his capture); W: a move that wins nothing
+        const winsNow = (u, pv) => smallerThreat(TC.nm, u, { t: 'c', v: 0, pv }, meC);
+        let H = opp.find(u => winsNow(u, [])), hPv = [];
+        const uciOf = m => m.from + m.to + (m.promotion || '');
+        for (const u of H ? [] : opp) {
+          const c = new Chess(TC.nm); c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: 'q' });
+          for (const r of c.moves({ verbose: true })) {
+            c.move(r); const k = c.moves({ verbose: true }).find(x => x.captured && winsNow(u, [uciOf(r), uciOf(x)])); c.undo();
+            if (k) { H = u; hPv = [uciOf(r), uciOf(k)]; break; }
+          }
+          if (H) break;
+        }
+        const W = opp.find(u => u !== H && !winsNow(u, [])), afterNm = u => { const c = new Chess(TC.nm); c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: 'q' }); return c.fen(); };
         const half = Math.max(topC + 7, Math.min(wbC - 11, (topC + wbC) / 2));
-        window.__thrTable[key(afterNm(H))] = { b: null, l: [LINE(meC, half, ['a1a1'].slice(0, 0))] };
+        window.__thrTable[key(afterNm(H))] = { b: null, l: [LINE(meC, half, hPv)] };
         window.__thrTable[key(afterNm(W))] = { b: null, l: [LINE(meC, wbC, [])] };
         gC.thr.p[C.ply].r = [LINE(meC, 60, [gC.ev[C.ply].l[0].pv[0]])]; window.__thrTable[key(fC)] = { b: null, l: gC.thr.p[C.ply].r };
         const legalC = new Chess(fC).moves({ verbose: true }).map(m => m.from + m.to + (m.promotion || '')), Z = legalC.find(u => u.slice(0, 4) !== gC.ev[C.ply].l[0].pv[0].slice(0, 4));
