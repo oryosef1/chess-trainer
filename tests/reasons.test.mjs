@@ -49,7 +49,8 @@ test('an answer that threatens mate is said to', () => {
 test('what the better move does, only when the board shows it and the played move does not do it too', () => {
   const danger = '4k3/8/8/3p4/4N3/8/8/4K3 w - - 0 1';
   assert.equal(betterFact(danger, 'e4c3', 'e1d2'), 'Nc3 moves your knight out of danger.');
-  assert.equal(betterFact(danger, 'e4c3', 'e4g3'), '');
+  assert.equal(betterFact(danger, 'e4c3', 'e4g3'), 'Nc3 attacks his pawn on d5.'); // both get away: that is not said, what only c3 does is
+  assert.equal(betterFact(danger, 'e4c3', 'e4f6'), ''); // Nf6+ gets away and hits d5 too
   assert.equal(betterFact(CASTLE, 'e1g1', 'a2a3'), 'O-O takes your king out of the centre.');
   const file = '6k1/pp3pp1/7p/8/8/8/PP3PPP/R5K1 w - - 0 1';
   assert.equal(betterFact(file, 'a1e1', 'b2b3'), 'Re1 puts your rook on an open file.');
@@ -223,4 +224,28 @@ test('a trap is said only when no square is safe: proved for the punishment, the
   // the knight was pinned before h4: the pawn traps it, it does not pin it
   assert.deepEqual(trapped('r4r1k/ppp3p1/2nb1nq1/2N4p/3p4/PB1P2NP/1PQ2P1K/R1B2R2 b - - 1 19', 'h5h4'), { piece: 'n', square: 'g3', pinned: false });
   for (const s of ['He answers b6, trapping your knight on c5.', 'He answers Bg5, pinning your queen on f4 to your king.', 'After Nc5, b6 traps your knight on c5.', 'After Qf4, Bg5 pins your queen on f4 to your king.', 'b6 traps his knight on c5.', 'Bg5 pins his queen on f4 to his king.']) hasHebrew(s);
+});
+
+test('a better move with nothing to take, check or fork still says what it does on the board, and only when the move made does not', () => {
+  const cases = [
+    // the knight goes to c3 and guards the e4 pawn his knight hits
+    ['4k3/8/5n2/8/4P3/3P4/N7/4K3 w - - 0 30', 'a2c3', 'e1d2', 'Nc3 adds a defender to your pawn on e4.'],
+    // the move made took the guard away from e4; this one leaves it there
+    ['4k3/8/5n2/8/4P3/2N5/8/4K3 w - - 0 30', 'e1d2', 'c3a2', 'Kd2 keeps your pawn on e4 defended.'],
+    // a level trade on offer, not wanted: the knight leaves
+    ['4k3/8/4n3/8/3N4/2P5/8/4K3 w - - 0 30', 'd4f3', 'e1d2', 'Nf3 moves your knight away from his knight.'],
+    ['3rk3/8/8/8/8/8/5PPP/6K1 w - - 0 30', 'h2h3', 'g1h1', 'h3 gives your king an escape square.'],
+    ['4k3/3p4/8/8/8/8/P7/R3K2R w - - 0 30', 'a1d1', 'e1f2', 'Rd1 puts your rook on a half-open file.'],
+    ['4k3/8/8/8/8/8/6K1/R2B3R w - - 0 30', 'd1e2', 'a1b1', 'Be2 connects your rooks.'],
+  ];
+  for (const [fen, best, played, want] of cases) { assert.equal(betterFact(fen, best, played), want); hasHebrew(want); }
+  // the move made guards e4 as well: that is not why the other one is better
+  assert.notEqual(betterFact('4k3/8/5n2/8/4P3/3P4/N7/4K3 w - - 0 30', 'a2c3', 'e1e2'), '');
+  assert.equal(betterFact('3rk3/8/8/8/8/8/5PPP/6K1 w - - 0 30', 'h2h3', 'g2g3'), '');
+  // the rook steps in front of the queen that guarded f3: no defender more than before
+  assert.equal(betterFact('3r3k/p4Bp1/5qQp/4r3/1b6/2N2n2/PP3PPP/R4RK1 b - - 0 1', 'e5f5', 'f6h4'), '');
+  // a bishop back at home in an endgame is not being "brought out"
+  assert.equal(betterFact('5b2/2R2kp1/8/p5PK/P2r4/8/8/8 b - - 0 31', 'f8e7', 'f7g8'), '');
+  // an f-pawn is pushed for other things than the king's air
+  assert.equal(betterFact('3rk3/8/8/8/8/8/5PPP/6K1 w - - 0 30', 'f2f3', 'g1h1'), '');
 });

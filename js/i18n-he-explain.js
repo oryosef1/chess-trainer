@@ -181,6 +181,12 @@ add(`After ${ph(0)}, ${ph(1)} traps your ${ph(2)} on ${ph(3)}.`, `אחרי ${ph(
 add(`After ${ph(0)}, ${ph(1)} pins your ${ph(2)} on ${ph(3)} to your ${ph(4)}.`, `אחרי ${ph(0)}, ${ph(1)} מרתק את ה${ph(2)} שלך ב־${ph(3)} ל${ph(4)} שלך.`);
 add(`${ph(0)} traps his ${ph(1)} on ${ph(2)}.`, `${ph(0)} לוכד את ה${ph(1)} שלו ב־${ph(2)}.`);
 add(`${ph(0)} pins his ${ph(1)} on ${ph(2)} to his ${ph(3)}.`, `${ph(0)} מרתק את ה${ph(1)} שלו ב־${ph(2)} ל${ph(3)} שלו.`);
+add(`${ph(0)} adds a defender to your ${ph(1)} on ${ph(2)}.`, `${ph(0)} מוסיף מגן ל${ph(1)} שלך ב־${ph(2)}.`);
+add(`${ph(0)} puts your ${ph(1)} on a half-open file.`, `${ph(0)} שם את ה${ph(1)} שלך בטור חצי פתוח.`);
+add(`${ph(0)} connects your rooks.`, `${ph(0)} מחבר את הצריחים שלך.`);
+add(`${ph(0)} keeps your ${ph(1)} on ${ph(2)} defended.`, `${ph(0)} שומר על ה${ph(1)} שלך ב־${ph(2)} מוגן.`);
+add(`${ph(0)} moves your ${ph(1)} away from his ${ph(2)}.`, `${ph(0)} מרחיק את ה${ph(1)} שלך מה${ph(2)} שלו.`);
+add(`${ph(0)} gives your ${ph(1)} an escape square.`, `${ph(0)} נותן ל${ph(1)} שלך משבצת בריחה.`);
 add(`He answers ${ph(0)}, pinning your ${ph(1)} on ${ph(2)} to your ${ph(3)}.`, `הוא עונה ${ph(0)} ומרתק את ה${ph(1)} שלך ב־${ph(2)} ל${ph(3)} שלך.`);
 add(`He answers ${ph(0)}, and his ${ph(1)} is one step from queening.`, `הוא עונה ${ph(0)}, וה${ph(1)} שלו במרחק צעד אחד מהכתרה.`);
 for (const [en, he, moveFirst] of [

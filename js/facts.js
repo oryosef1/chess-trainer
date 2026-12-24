@@ -70,7 +70,21 @@ export function betterFact(fen, best, played = null) {
     if (otherFen) { const q = new Chess(otherFen).get(then); if (!q || q.color !== me || seeGain(otherFen, then) < 1) continue; }
     return mv.from === p.square ? `${mv.san} moves your ${PIECE_NAME[p.type]} out of danger.` : `${mv.san} keeps your ${PIECE_NAME[p.type]} on ${p.square} safe.`;
   }
+  const him = me === 'w' ? 'b' : 'w';
+  // what the move made leaves for him to win (a piece neither move touched) and this one does not, though he hits it here too
+  const kept = !other ? null : pieces(c).filter(p => p.color === me && p.type !== 'k' && ![mv.to, other.from, other.to].includes(p.square)
+    && d.get(p.square)?.type === p.type && d.get(p.square).color === me && c.attackers(p.square, him).length && seeGain(after, p.square) < 1 && seeGain(otherFen, p.square) >= 1)
+    .sort((a, b) => VAL[b.type] - VAL[a.type])[0];
+  if (kept) return `${mv.san} keeps your ${PIECE_NAME[kept.type]} on ${kept.square} defended.`;
   if (castles(mv)) return other && castles(other) ? '' : `${mv.san} takes your king out of the centre.`;
+  const pass = nullMoveFen(after);
+  // what the move newly threatens to win (it could not be won before it, and the other move does not hit it)
+  const threat = pawn => !pass ? null : pieces(c).filter(p => p.color === him && p.type !== 'k' && (p.type === 'p') === pawn
+    && c.attackers(p.square, me).includes(mv.to) && !start.attackers(p.square, me).includes(mv.from)
+    && seeGain(pass, p.square) >= 1 && seeGain(fen, p.square) < 1 && !(other && d.attackers(p.square, me).includes(other.to)))
+    .sort((a, b) => VAL[b.type] - VAL[a.type])[0];
+  const hit = threat(false);
+  if (hit) return `${mv.san} attacks his ${PIECE_NAME[hit.type]} on ${hit.square}.`;
   const pawnFiles = new Set(pieces(c).filter(p => p.type === 'p').map(p => p.square[0]));
   if (mv.piece === 'p' && relRank(mv.to, me) >= 5 && !pieces(c).some(p => p.type === 'p' && p.color !== me && Math.abs(p.square.charCodeAt(0) - mv.to.charCodeAt(0)) <= 1 && relRank(p.square, me) > relRank(mv.to, me))) return `${mv.san} pushes your passed pawn.`;
   if (mv.piece === 'r' && !mv.captured) {
@@ -79,9 +93,34 @@ export function betterFact(fen, best, played = null) {
     if (!pawnFiles.has(mv.to[0]) && !(wasOpen && mv.from[0] === mv.to[0]) && !(other && other.piece === 'r' && !pawnFiles.has(other.to[0]))) return `${mv.san} puts your rook on an open file.`;
   }
   const develops = m => m && 'nb'.includes(m.piece) && relRank(m.from, me) === 1 && relRank(m.to, me) > 1;
-  if (develops(mv) && !mv.captured && +fen.split(' ')[5] <= 12 && !develops(other)) return `${mv.san} brings out your ${PIECE_NAME[mv.piece]}.`;
   const endgame = !pieces(c).some(p => p.type === 'q') && pieces(c).filter(p => !'kp'.includes(p.type)).length <= 4;
+  // (after the opening only from its own starting square: a piece that went back home once is not "brought out")
+  if (develops(mv) && !mv.captured && (+fen.split(' ')[5] <= 12 || (!endgame && (mv.piece === 'n' ? 'bg' : 'cf').includes(mv.from[0]))) && !develops(other)) return `${mv.san} brings out your ${PIECE_NAME[mv.piece]}.`;
   if (mv.piece === 'k' && endgame && centreDist(mv.to) < centreDist(mv.from) && !(other && other.piece === 'k' && centreDist(other.to) < centreDist(other.from))) return `${mv.san} brings your king towards the centre.`;
+  // a piece of mine he could take where it stands (at a price), out of his reach after the move; the move made leaves it there
+  const before = 'nbrq'.includes(mv.piece) && !start.inCheck() && !c.attackers(mv.to, him).length && nullMoveFen(fen);
+  const hunter = !before || (other && (other.from === mv.from || !d.attackers(mv.from, him).length)) ? null
+    : new Chess(before).moves({ verbose: true }).filter(m => m.to === mv.from && m.captured).sort((a, b) => VAL[a.piece] - VAL[b.piece])[0];
+  if (hunter) return `${mv.san} moves your ${PIECE_NAME[mv.piece]} away from his ${PIECE_NAME[hunter.piece]}.`;
+  const weak = threat(true);
+  if (weak) return `${mv.san} attacks his pawn on ${weak.square}.`;
+  // a piece of mine he attacks, with no more defenders than attackers, gets one more: proved by taking back after his capture
+  const held = pieces(c).filter(p => p.color === me && p.type !== 'k' && p.square !== mv.to && c.attackers(p.square, me).includes(mv.to)
+    && c.attackers(p.square, me).length > start.attackers(p.square, me).length && start.attackers(p.square, him).length
+    && start.attackers(p.square, him).length >= start.attackers(p.square, me).length && !(other && d.attackers(p.square, me).includes(other.to)))
+    .sort((a, b) => VAL[b.type] - VAL[a.type])
+    .find(p => { const e = new Chess(after), take = e.moves({ verbose: true }).filter(m => m.to === p.square && m.captured).sort((a, b) => VAL[a.piece] - VAL[b.piece])[0];
+      return !!take && !!e.move(take.san) && e.moves({ verbose: true }).some(m => m.from === mv.to && m.to === p.square); });
+  if (held) return `${mv.san} adds a defender to your ${PIECE_NAME[held.type]} on ${held.square}.`;
+  // the king on its own back rank with nowhere to step forward, and he still has a rook or a queen: the move opens a square
+  const boxed = b => { const k = pieces(b).find(p => p.type === 'k' && p.color === me).square; return relRank(k, me) === 1 && ![-1, 0, 1].some(x => {
+    const f = String.fromCharCode(k.charCodeAt(0) + x), sq = f + (me === 'w' ? 2 : 7); return f >= 'a' && f <= 'h' && b.get(sq)?.color !== me && !b.attackers(sq, him).length; }); };
+  // (a knight's- or rook's-pawn move only: an f- or c-pawn is moved for other things)
+  if (mv.piece === 'p' && 'abgh'.includes(mv.from[0]) && !start.inCheck() && pieces(c).some(p => p.color === him && 'rq'.includes(p.type)) && boxed(start) && !boxed(c) && !(other && !boxed(d))) return `${mv.san} gives your king an escape square.`;
+  const mine = (b, file, col) => pieces(b).some(p => p.type === 'p' && p.color === col && p.square[0] === file);
+  if (mv.piece === 'r' && !mv.captured && !mine(c, mv.to[0], me) && mine(c, mv.to[0], him) && mine(start, mv.from[0], me) && !(other && other.piece === 'r' && !mine(d, other.to[0], me))) return `${mv.san} puts your rook on a half-open file.`;
+  const joined = b => { const r = pieces(b).filter(p => p.type === 'r' && p.color === me); return r.length === 2 && b.attackers(r[0].square, me).includes(r[1].square); };
+  if (joined(c) && !joined(start) && !(other && joined(d))) return `${mv.san} connects your rooks.`;
   return '';
 }
 

@@ -453,6 +453,44 @@ async function fact(eat, ctx, claim, better) {
   if ((m = eat(new RegExp(`^(${S}) puts your rook on (the seventh rank|an open file)\\.`)))) {
     const a = named(m[1]); if (a) claim(`rook on ${m[2]}`, a.x.piece === 'r' && (m[2] === 'an open file' ? !mine(a.c).some(q => q.type === 'p' && q.square[0] === a.x.to[0]) : rank(a.x.to, me) === 7)); return true;
   }
+  if ((m = eat(new RegExp(`^(${S}) adds a defender to your ${PC} on ([a-h][1-8])\\.`)))) {
+    const a = named(m[1]); if (!a) return true;
+    claim('it is that piece', a.c.get(m[3])?.color === me && a.c.get(m[3])?.type === TYPE[m[2]] && a.x.to !== m[3]);
+    const before = otherToMove(ctx.fenBefore); claim('it was attacked', !before || before.moves({ verbose: true }).some(x => x.to === m[3]) || new Chess(ctx.fenBefore).attackers(m[3], him).length);
+    // whatever he takes it with (when anything may), the move's piece may take back: tried with each of his captures
+    const takes = a.c.moves({ verbose: true }).filter(x => x.to === m[3] && x.captured);
+    claim('one more than before', a.c.attackers(m[3], me).length > new Chess(ctx.fenBefore).attackers(m[3], me).length);
+    claim('it may take back', takes.some(x => { const d = new Chess(a.c.fen()); d.move(x.san); return d.moves({ verbose: true }).some(y => y.from === a.x.to && y.to === m[3]); }));
+    return true;
+  }
+  if ((m = eat(new RegExp(`^(${S}) puts your rook on a half-open file\\.`)))) {
+    const a = named(m[1]); if (a) { const f = mine(a.c).filter(q => q.type === 'p' && q.square[0] === a.x.to[0]); claim('a half-open file', a.x.piece === 'r' && f.length && f.every(q => q.color === him)); } return true;
+  }
+  if ((m = eat(new RegExp(`^(${S}) keeps your ${PC} on ([a-h][1-8]) defended\\.`)))) {
+    const a = named(m[1]); if (!a) return true;
+    claim('it is that piece, and he hits it', a.c.get(m[3])?.color === me && a.c.get(m[3])?.type === TYPE[m[2]] && a.c.attackers(m[3], him).length);
+    claim('it cannot be won', exchange(a.c, m[3]) < 1);
+    const d = after(ctx.fenBefore, ctx.uci); claim('after the move made it can', d && d.get(m[3])?.color === me && exchange(d, m[3]) >= 1);
+    return true;
+  }
+  if ((m = eat(new RegExp(`^(${S}) moves your ${PC} away from his ${PC}\\.`)))) {
+    const a = named(m[1]); if (!a) return true;
+    const before = otherToMove(ctx.fenBefore);
+    claim('that piece moves', a.x.piece === TYPE[m[2]]);
+    claim('his piece could take it', before && before.moves({ verbose: true }).some(x => x.to === a.x.from && x.piece === TYPE[m[3]]));
+    claim('nothing of his hits it after', !a.c.attackers(a.x.to, him).length);
+    return true;
+  }
+  if ((m = eat(new RegExp(`^(${S}) gives your king an escape square\\.`)))) {
+    const a = named(m[1]); if (!a) return true;
+    // his turn after the move: could the king step forward if it were mine? (a null move from the position after)
+    const ways = fen => { const c = new Chess(fen); return c.moves({ verbose: true }).filter(x => x.piece === 'k' && rank(x.from, me) === 1 && rank(x.to, me) === 2).length; };
+    const was = ways(ctx.fenBefore), now = otherToMove(a.c.fen());
+    claim('no step forward before, one after', was === 0 && now && ways(now.fen()) > 0); return true;
+  }
+  if ((m = eat(new RegExp(`^(${S}) connects your rooks\\.`)))) {
+    const a = named(m[1]); if (a) { const r = mine(a.c).filter(q => q.type === 'r' && q.color === me); claim('the rooks see each other', r.length === 2 && a.c.attackers(r[0].square, me).includes(r[1].square)); } return true;
+  }
   if ((m = eat(new RegExp(`^(${S}) brings out your ${PC}\\.`)))) { const a = named(m[1]); if (a) claim('develops it', a.x.piece === TYPE[m[2]] && rank(a.x.from, me) === 1); return true; }
   if ((m = eat(new RegExp(`^(${S}) brings your king towards the centre\\.`)))) { const a = named(m[1]); if (a) claim('the king comes in', a.x.piece === 'k' && centre(a.x.to) < centre(a.x.from)); return true; }
   // what the move made gave up: a move that keeps it must be a clearly better one
