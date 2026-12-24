@@ -35,7 +35,8 @@ test('deck items: the later graded wins, ours on a tie, a retired one beats an e
 });
 test('reviews: the steps of both devices count, and a finished one stays finished', () => {
   const a = { id: 'g', flags: {}, done: false, sum: true, seen: [3, 9] }, b = { id: 'g', flags: { 5: 1 }, done: true, at: 70, seen: [5, 3], v: 1 };
-  assert.deepEqual(mergeReview(a, b), { id: 'g', flags: { 5: 1 }, done: true, sum: true, seen: [3, 9, 5], at: 70, v: 1 });
+  assert.deepEqual(mergeReview(a, b), { id: 'g', flags: { 5: 1 }, done: true, sum: true, seen: [3, 5, 9], at: 70, v: 1 });
+  const c = { ...b, seen: [9, 5], at: 60 }; assert.ok(equalDoc(mergeReview(b, c), mergeReview(c, b)), 'either way round the same review');
   assert.ok(mergeReview(b, a).done && mergeReview(b, a).at === 70 && mergeReview(b, a).sum);
   assert.ok(equalDoc(mergeReview(b, b), b));
   assert.deepEqual(mergeReview(undefined, b), b);
