@@ -1103,7 +1103,7 @@ function xp() {
   if (!S.meta.xp) {
     // first time: credit what was already done before XP existed
     const P = S.meta.puz || {}, C = S.meta.calc || {}, d = Object.values(S.deck);
-    const start = (P.solved || 0) * 5 + (C.solved || 0) * 12 + d.filter(x => x.kind === 'caro2').length * 25 + d.filter(x => x.kind === 'lesson').length * 20
+    const start = S.meta.madeAt ? 0 : (P.solved || 0) * 5 + (C.solved || 0) * 12 + d.filter(x => x.kind === 'caro2').length * 25 + d.filter(x => x.kind === 'lesson').length * 20
       + d.filter(x => x.kind === 'eg').length * 30 + d.filter(x => x.kind === 'pos' && x.reps > 0).length * 10 + (S.meta.bossBeaten || []).length * 40 + S.imported.size * 10
       + Object.values(S.reviews).filter(r => r.done).length * 15;
     S.meta.xp = { total: start, day: localDate(), today: 0 };
@@ -1115,10 +1115,13 @@ function toastAt(t) {
   const bar = document.querySelector('.topbar'), head = !bar && document.querySelector('.pagehead'), r = (bar || head) && (bar || head).getBoundingClientRect();
   t.style.top = Math.round(r && r.bottom > 0 ? r.bottom + 6 : 12) + 'px';
 }
+// the day a new profile was made: no XP toast and no rank card over what he is doing (the rank shows once a step of the day ends)
+const firstDay = () => !!S.meta.madeAt && localDate(S.meta.madeAt) === localDate();
 function addXP(n, why = '') {
   if (!n) return;
   const X = xp(), before = xpLevel(X.total);
   X.total += n; X.today += n; saveMeta();
+  if (firstDay()) return;
   const up = xpLevel(X.total) > before; // a new rank shows its card on Today or Me (rankCheck), not in the middle of a drill
   const t = document.createElement('div'); t.className = 'xptoast' + (up ? ' up' : '');
   t.textContent = up ? `Level ${xpLevel(X.total)}! +${n} XP` : `+${n} XP${why ? ' · ' + why : ''}`;
@@ -1138,10 +1141,11 @@ function ladderToCurrent() {
   const a = l.getBoundingClientRect(), b = c.getBoundingClientRect(); l.scrollLeft += (b.left + b.width / 2) - (a.left + a.width / 2);
 }
 // a new rank (not just a new level) shows a card once, kept in S.meta.rankSeen; the first look only records the rank
-function rankCheck() {
-  if (S.meta.rankSeen === undefined) { S.meta.rankSeen = rankOf(xpLevel(xp().total)).index; saveMeta(); return; }
+function rankCheck(stepEnded = false) {
+  if (firstDay() && !stepEnded) return;
+  if (S.meta.rankSeen === undefined && !S.meta.madeAt) { S.meta.rankSeen = rankOf(xpLevel(xp().total)).index; saveMeta(); return; }
   const rk = rankOf(xpLevel(xp().total));
-  if (rk.index > S.meta.rankSeen) { S.meta.rankSeen = rk.index; saveMeta(); showRankUp(rk); }
+  if (rk.index > (S.meta.rankSeen ?? 0)) { S.meta.rankSeen = rk.index; saveMeta(); showRankUp(rk); }
 }
 function showRankUp(rk) {
   if (document.getElementById('rankup')) return;
@@ -1888,6 +1892,7 @@ function vToday() {
   skillWeekCheck();
   caroCheckGames(); surScanOnce(); if (!ROOKEND) loadRookEnd().catch(() => {});
   const { D, X } = dayState();
+  if (!needsPicker(PREF) && firstDay() && (D.five.done || D.steps.some(s => s.done))) rankCheck(true);
   const legacy = S.meta.legacy && !S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size;
   const notices = `${syncPill()}${chkLine()}${legacy ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
     ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
@@ -11523,7 +11528,7 @@ async function bootWarm(rep, url) {
   }
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { store, setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, engineRequests: () => engine.requests(), ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, startOver, bringBack, resetOf, oldLeft, dayLimit, mergeServer, startLearn, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { store, addXP, setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, engineRequests: () => engine.requests(), ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, startOver, bringBack, resetOf, oldLeft, dayLimit, mergeServer, startLearn, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { RC: RCD, resultScreen, lessonList: () => LESSONS, navState: () => ({ inSession, guard: !!S.guard, ana: !!ANA, depth: S.navDepth || 0 }) }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { skillData: () => skillData(), skillFacts: () => S.skf, SKQ, setSkill, skillWeekCheck, skillClear: () => { S.skf = {}; skillDirty(); for (const g of S.games) setSkill(g); }, skillSetWeek: sw => { S.meta.skillWeek = sw; saveMeta(); }, skillPlanEntry: () => skillPlanEntry(focusSpots()) }); // dev only: the skills (e2e/skills.mjs)
   if (!USER) await decideUser();

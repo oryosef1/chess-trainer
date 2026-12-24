@@ -163,6 +163,22 @@ export async function newuser({ url, browser }) {
     await d.close();
   });
 
+  // the first day: XP counts, but no toast and no rank card over the page; the rank shows when a step of the day ends
+  await run('first day', async () => {
+    const d = await device();
+    await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo'); await d.page.waitForTimeout(1500);
+    const shown = () => d.page.evaluate(() => ({ xp: (window.__ct.S.meta.xp || {}).total || 0, toast: !!document.querySelector('.xptoast'), sheet: !!document.querySelector('#rankup') }));
+    await d.page.evaluate(() => window.__ct.addXP(900, 'test')); await d.go('me-ratings', 300); await d.go('today', 900);
+    let got = await shown();
+    check('first day: XP counts with no toast and no rank card', got.xp === 900 && !got.toast && !got.sheet, JSON.stringify(got));
+    await d.page.evaluate(() => { window.__ct.S.meta.madeAt -= 2 * 86400000; });
+    await d.go('train', 300); await d.go('today', 900);
+    got = await shown();
+    check('first day: from the next day the rank card shows as before', got.sheet, JSON.stringify(got));
+    check('first day: no errors', d.errs.list.length === 0, d.errs.list.join(' | '));
+    await d.close();
+  });
+
   return fails;
 }
 
