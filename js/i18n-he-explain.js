@@ -177,6 +177,8 @@ add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you losing.', '⟦0�
 // move that gives check keeps its "+" outside the placeholder, so the move-first keys exist in that form too.
 add(`He answers ${ph(0)}, threatening mate.`, `הוא עונה ${ph(0)} ומאיים במט.`);
 add(`He answers ${ph(0)}, trapping your ${ph(1)} on ${ph(2)}.`, `הוא עונה ${ph(0)} ולוכד את ה${ph(1)} שלך ב־${ph(2)}.`);
+add(`${ph(0)}? He answers ${ph(1)}, trapping your ${ph(2)} on ${ph(3)}.`, `${ph(0)}? הוא עונה ${ph(1)} ולוכד את ה${ph(2)} שלך ב־${ph(3)}.`);
+add(`${ph(0)}? He answers ${ph(1)}, pinning your ${ph(2)} on ${ph(3)} to your ${ph(4)}.`, `${ph(0)}? הוא עונה ${ph(1)} ומרתק את ה${ph(2)} שלך ב־${ph(3)} ל${ph(4)} שלך.`);
 add(`After ${ph(0)}, ${ph(1)} traps your ${ph(2)} on ${ph(3)}.`, `אחרי ${ph(0)}, ${ph(1)} לוכד את ה${ph(2)} שלך ב־${ph(3)}.`);
 add(`After ${ph(0)}, ${ph(1)} pins your ${ph(2)} on ${ph(3)} to your ${ph(4)}.`, `אחרי ${ph(0)}, ${ph(1)} מרתק את ה${ph(2)} שלך ב־${ph(3)} ל${ph(4)} שלך.`);
 add(`${ph(0)} traps his ${ph(1)} on ${ph(2)}.`, `${ph(0)} לוכד את ה${ph(1)} שלו ב־${ph(2)}.`);

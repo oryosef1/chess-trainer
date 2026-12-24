@@ -223,7 +223,7 @@ test('a trap is said only when no square is safe: proved for the punishment, the
   assert.equal(_answerLine(pin, 'e7g5', 'w'), 'He answers Bg5, pinning your queen on f4 to your king.');
   // the knight was pinned before h4: the pawn traps it, it does not pin it
   assert.deepEqual(trapped('r4r1k/ppp3p1/2nb1nq1/2N4p/3p4/PB1P2NP/1PQ2P1K/R1B2R2 b - - 1 19', 'h5h4'), { piece: 'n', square: 'g3', pinned: false });
-  for (const s of ['He answers b6, trapping your knight on c5.', 'He answers Bg5, pinning your queen on f4 to your king.', 'After Nc5, b6 traps your knight on c5.', 'After Qf4, Bg5 pins your queen on f4 to your king.', 'b6 traps his knight on c5.', 'Bg5 pins his queen on f4 to his king.']) hasHebrew(s);
+  for (const s of ['He answers b6, trapping your knight on c5.', 'He answers Bg5, pinning your queen on f4 to your king.', 'After Nc5, b6 traps your knight on c5.', 'After Qf4, Bg5 pins your queen on f4 to your king.', 'b6 traps his knight on c5.', 'Bg5 pins his queen on f4 to his king.', 'Nc5? He answers b6, trapping your knight on c5.', 'Qf4? He answers Bg5, pinning your queen on f4 to your king.']) hasHebrew(s);
 });
 
 test('a better move with nothing to take, check or fork still says what it does on the board, and only when the move made does not', () => {
