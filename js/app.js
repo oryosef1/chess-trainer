@@ -94,7 +94,7 @@ import { T } from './bctext.js';
 import { swapOf } from './see.js';
 import { swapId, staticId, gameItem, staticItem, itemAt as swapItemAt, swapChips, swapRating, swapCandidates, pickItems, playoutNew, playoutMoves, playoutPlay, playoutStop, playoutRight, needsTakeKeep, takeKeepAnswer, swapFacts } from './swap.js';
 import { T as ST, swapSteps, swapExplain } from './swaptext.js';
-import { servedByDrill, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, legalCount, convNumbers, convRating, pickConv, looseFree, looseOf, holdFloor, holdStep, HOLD_MOVES, capturesOfMoved } from './conv.js';
+import { servedByDrill, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, legalCount, convNumbers, convRating, pickConv, looseFree, looseOf, holdFloor, holdStep, HOLD_MOVES, capturesOfMoved, holdTB, holdFloorAfter } from './conv.js';
 import { T as CT } from './convtext.js';
 import { convLessonSteps } from './convlesson.js';
 import { threatStands, punSay, extendLine } from './facts.js';
@@ -3258,8 +3258,10 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   // does not count (Restart plays it for real).
   function holdWhy() {
     const last = holdLog[holdLog.length - 1]; if (!last || !last.reply.l.length || !last.mine.l.length) return;
-    const top = holdLog.reduce((a, b) => (b.w0 - b.w1 > a.w0 - a.w1 ? b : a), last), x = top.w0 - top.w1 >= last.w0 - last.w1 + 8 ? top : last;
-    const { why, pv, better, bestSan } = moveWhy({ before: x.before, after: x.after, uci: x.uci, san: x.san, mine: x.mine, reply: x.reply.l[0], me: color });
+    const top = holdLog.reduce((a, b) => (!b.best && b.w0 - b.w1 > a.w0 - a.w1 ? b : a), last), x = !last.tbNote && top.w0 - top.w1 >= last.w0 - last.w1 + 8 ? top : last;
+    // (the tablebase can end it on the quick search's own first move: then only its own words are said)
+    let { why, pv, better, bestSan } = x.best ? { why: [], pv: [], better: [], bestSan: '' } : moveWhy({ before: x.before, after: x.after, uci: x.uci, san: x.san, mine: x.mine, reply: x.reply.l[0], me: color });
+    if (x.tbNote) why = [x.tbNote, ...why];
     $('#help').innerHTML = `<div class="helpbox warn">${x === last ? '' : `<p>${esc(CT.holdCost(x.san, Math.round(x.w0), Math.round(x.w1)))}</p>`}<p><b>Why ${esc(x.san)} doesn't work</b></p>${why.map(sentences).join('')}${pv.length ? '<div id="demoBad"></div>' : ''}</div>
       ${better.length ? `<div class="helpbox"><p><b>Why ${esc(bestSan)} was better</b></p>${better.map(l => `<p>${esc(l)}</p>`).join('')}<div id="demoGood"></div></div>` : ''}
       <div class="row"><button type="button" class="alt" id="holdretry">${esc(CT.holdRetry(x.san))}</button></div>`;
@@ -3296,7 +3298,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       if (!goal.stage2) return false;
       const cp2 = line.t === 'm' ? (w > 50 ? 9999 : -9999) : (color === 'w' ? line.v : -line.v);
       if (cp2 >= 600) { finish(true, CT.holdEndWin); return true; }
-      if (hold && Math.round(w) < hold.floor) { finish(false, CT.holdEndLost(hold.floor)); return true; }
+      if (hold && Math.round(w) < hold.floor && !holdLog.at(-1)?.best) { finish(false, CT.holdEndLost(hold.floor)); return true; }
       if (myMoves() >= 40) { finish(false, CT.holdLimit); return true; }
       return false;
     }
@@ -3400,11 +3402,31 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       return engineMove(reply, after);
     }
     if (goal && goal.type === 'hold') { // no takeback: the floor decides, after each of his moves
-      const w1h = Math.round(winFor(reply.l[0], color));
-      holdLog.push({ before, after, uci, san, mine, reply, at: hist.length, w0: winFor(mine.l[0], color), w1: winFor(reply.l[0], color) });
+      let w0 = winFor(mine.l[0], color), w1 = winFor(reply.l[0], color), tb = null, tbNote = '';
+      // 7 pieces or fewer: the tablebase knows whether the win is still there
+      if (TB.pieces(before) <= 7) {
+        const [tb0, tb1] = await Promise.all([TB.probe(before), TB.probe(after)]);
+        if (gone()) return;
+        if (tb0 && tb1) tb = holdTB(tb0.cat, tb1.cat);
+        if (tb === false) { w0 = 100; w1 = tb1.cat === 'draw' ? 50 : 0; tbNote = `Endgame tablebase (perfect play): before your move this was ${TB.word(tb0.cat)}. After ${san} it is ${TB.word(tb1.cat === 'draw' ? 'draw' : 'loss')}.`; }
+      }
+      // a quick search can be wrong near the floor: look again, deeper, before the try is ended (a clear blunder needs no second look)
+      if (tb === null && Math.round(w1) < hold.floor && !(w0 - w1 >= 30 && w1 <= 50)) {
+        say('Checking your move…', '');
+        try {
+          const [m2, r2] = await Promise.all([engine.search(before, { nodes: engine.budget('recheck'), multipv: 2 }), engine.search(after, { nodes: engine.budget('recheck'), multipv: 1 })]);
+          if (gone()) return;
+          if (m2.l.length && r2.l.length) { mine = m2; reply = { ...reply, l: [r2.l[0], ...reply.l.slice(1)] }; w0 = winFor(mine.l[0], color); w1 = winFor(r2.l[0], color); }
+        } catch (e) { /* keep the quick verdict */ }
+        if (gone()) return;
+        say('', '');
+      }
+      const w1h = Math.round(w1), best = uci === mine.l[0].pv[0];
+      if (tb === null) hold.floor = holdFloorAfter(hold.floor, w1h, best);
+      holdLog.push({ before, after, uci, san, mine, reply, at: hist.length, w0, w1, best, tbNote });
       hist.push({ fen: after, uci }); movesText(); setBar(reply.l[0]);
       const done = myMoves();
-      const st = goal.stage2 ? (w1h < hold.floor ? 'fail' : 'continue') : holdStep({ startWin: hold.startWin, floor: hold.floor, movesDone: done, w: w1h });
+      const st = holdStep({ startWin: hold.startWin, floor: hold.floor, movesDone: goal.stage2 ? 0 : done, w: w1h, tb });
       if (window.__ct) window.__ct.lastHold = { start: hold.startWin, floor: hold.floor, w: w1h, moves: done, st };   // dev only: the e2e checks the decision against these numbers
       if (st === 'fail') { busy = false; finish(false, CT.holdFail(w1h, hold.floor, san)); return; }
       if (st === 'pass') {

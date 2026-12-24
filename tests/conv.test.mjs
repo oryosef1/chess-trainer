@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { fensOf, classifyGame, winFor, cpOf } from '../js/core.js';
-import { servedByDrill, looseOf, controlKind, punishItem, controlItem, controlCandidates, punishPool, convItemAt, acceptedOf, judgeMove, recordOk, holdFloor, holdStep, HOLD_MOVES, convStats, pickConv, convRating, legalCount, X } from '../js/conv.js';
+import { servedByDrill, looseOf, controlKind, punishItem, controlItem, controlCandidates, punishPool, convItemAt, acceptedOf, judgeMove, recordOk, holdFloor, holdStep, holdTB, holdFloorAfter, HOLD_MOVES, convStats, pickConv, convRating, legalCount, X } from '../js/conv.js';
 
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const BACKUP = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
@@ -117,6 +117,16 @@ test('holdStep: fails on the first win chance under the floor, passes at HOLD_MO
   assert.equal(holdStep({ startWin: 84, floor: f, movesDone: 9, w: 80 }), 'continue'); assert.equal(holdStep({ startWin: 84, floor: f, movesDone: 10, w: 80 }), 'pass');
   assert.equal(holdStep({ startWin: 84, floor: f, movesDone: 10, w: 70 }), 'fail', 'a fail on the last move is still a fail');
   assert.equal(holdStep({ startWin: 90, floor: holdFloor(90), movesDone: 4, w: 80 }), 'continue', 'a 10-point drop above the floor continues');
+});
+test('hold: the tablebase outranks the engine: a kept win never fails the try, a lost win always does', () => {
+  assert.equal(holdTB('win', 'loss'), true); assert.equal(holdTB('win', 'draw'), false); assert.equal(holdTB('win', 'win'), false);
+  assert.equal(holdTB('draw', 'draw'), null, 'not a tablebase win to begin with'); assert.equal(holdTB('win', null), null); assert.equal(holdTB(null, 'loss'), null);
+  assert.equal(holdStep({ floor: 75, movesDone: 3, w: 60, tb: true }), 'continue'); assert.equal(holdStep({ floor: 75, movesDone: 3, w: 90, tb: false }), 'fail');
+  assert.equal(holdStep({ floor: 75, movesDone: 10, w: 60, tb: true }), 'pass');
+});
+test('hold: the engine\'s own first move is never the failing move: the floor comes down to what it leaves', () => {
+  assert.equal(holdFloorAfter(70, 66, true), 66); assert.equal(holdStep({ floor: holdFloorAfter(70, 66, true), movesDone: 2, w: 66 }), 'continue');
+  assert.equal(holdFloorAfter(70, 66, false), 70); assert.equal(holdFloorAfter(70, 80, true), 70);
 });
 test('difficulty and the 2 : 1 mix', () => {
   assert.equal(convRating({ kind: 'punish', swing: 40, label: 'capture' }), 1580); assert.equal(convRating({ kind: 'punish', swing: 90, label: 'quiet' }), 1520); assert.equal(convRating({ kind: 'control' }), 1500);

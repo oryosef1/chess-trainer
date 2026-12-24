@@ -18,10 +18,15 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 /* ---------- the hold goal (pure) ---------- */
 // The floor of the hold goal: 8 points below where he started, but never under 52 nor over 75, and never above the start itself.
 export const holdFloor = w => Math.min(w, clamp(w - 8, 52, 75));
+// The tablebase on one move of a won position (categories from the side to move: his before the move, the opponent's after it):
+// true the win is kept, false it is gone, null nothing to say (no answer, or not a tablebase win to begin with). It outranks the engine.
+export const holdTB = (before, after) => (before !== 'win' || !after ? null : after === 'loss');
+// The engine's own first move is never the mistake: when it lands under the floor the position was worth less than first thought, and the floor comes down to it
+export const holdFloorAfter = (floor, w, best) => (best && w < floor ? w : floor);
 // One look at the position after his move: w = his win chance after the opponent's best reply search. -> 'continue' | 'pass' | 'fail'
-export function holdStep({ startWin, floor, movesDone, w }) {
+export function holdStep({ startWin, floor, movesDone, w, tb = null }) {
   void startWin;
-  if (w < floor) return 'fail';
+  if (tb === false || (tb === null && w < floor)) return 'fail';
   return movesDone >= HOLD_MOVES ? 'pass' : 'continue';
 }
 

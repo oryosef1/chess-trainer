@@ -129,7 +129,11 @@ page card, the key-moments conversion line, a threat hint, play-out replays.
     Undo and hint buttons are not shown. After his move the app has the opponent's reply search; its win chance for him `w1` is
     passed to `holdStep`: below the floor ends the attempt at once ("The advantage fell to 58%, below your floor of 67%. Your
     last move was Qh4."); a move that drops 8 or more but stays above the floor is allowed.
-  - `holdStep({ startWin, floor, movesDone, w }) -> 'continue' | 'pass' | 'fail'` (pure, `js/conv.js`): `fail` when `w < floor`;
+  - Before an attempt is ended (2026-12-24): a `w1` under the floor is searched again, deeper (not for a clear blunder); the
+    engine's own first move is never the failing move (the floor comes down to what it leaves, `holdFloorAfter`); with 7
+    pieces or fewer the tablebase decides (`holdTB`): a kept win never fails, a lost win always does, and its sentence is shown.
+  - `holdStep({ startWin, floor, movesDone, w, tb }) -> 'continue' | 'pass' | 'fail'` (pure, `js/conv.js`): `fail` when `tb` is false,
+    or `tb` is unset and `w < floor`;
     `pass` when `movesDone >= HOLD_MOVES` and not failed; else `continue`. `movesDone` is `myMoves()` (app.js:1083).
   - Passing calls the goal's own `onHold(true)` (the position counts: `S.meta.converted`, +30 XP; `daily().convert` increments
     on a pass only, today it counts every attempt); failing calls `onHold(false)`. `onEnd` fires only for the optional second
