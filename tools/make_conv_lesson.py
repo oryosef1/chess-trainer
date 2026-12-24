@@ -34,8 +34,8 @@ def win(score, turn):
     return 50 + 50 * (2 / (1 + math.exp(-0.00368208 * cp)) - 1)
 
 
-def lines_of(eng, board, depth=22, secs=40):
-    info = eng.analyse(board, chess.engine.Limit(depth=depth, time=secs), multipv=6)
+def lines_of(eng, board, depth=22, secs=40, n=6):
+    info = eng.analyse(board, chess.engine.Limit(depth=depth, time=secs), multipv=n)
     return [{'move': i['pv'][0], 'win': win(i['score'], board.turn), 'pv': i['pv'][:8]} for i in info if i.get('pv')]
 
 
@@ -82,7 +82,11 @@ def main():
                 sys.exit(f'REFUSED: {key}: the game has {g["san"][ply]} at move {mv}, not {played_san}')
             L = lines_of(eng, b)
             top = L[0]['win']
-            accept = [l for l in L if l['win'] >= top - X and (top < MIN_WIN or l['win'] >= MIN_WIN)]
+            fair = lambda l: l['win'] >= top - X and (top < MIN_WIN or l['win'] >= MIN_WIN)
+            if len(L) == 6 and fair(L[-1]):   # the sixth line is still fair: more moves may be; an accept list cut there marks right answers wrong
+                L = lines_of(eng, b, depth=18, secs=300, n=b.legal_moves.count())
+                top = L[0]['win']
+            accept = [l for l in L if fair(l)]
             sans = [b.san(l['move']) for l in accept]
             if best_san is None:
                 if len(sans) < 4:
@@ -131,7 +135,7 @@ def main():
         print('simplify items kept', len(simp), 'of', sum(1 for x in pos if x['concept'] == 'simplify'), flush=True)
     finally:
         eng.quit()
-    json.dump({'about': 'tools/make_conv_lesson.py: Stockfish depth 22, MultiPV 6; win = his win chance; accepted = within 5 of the best and at least 55', 'examples': out, 'simplify': simp}, open(OUT, 'w'), indent=1)
+    json.dump({'about': 'tools/make_conv_lesson.py: Stockfish depth 22, MultiPV 6; win = his win chance; accepted = within 5 of the best and at least 55; every legal move when the sixth line was still within 5', 'examples': out, 'simplify': simp}, open(OUT, 'w'), indent=1)
 
 
 if __name__ == '__main__':

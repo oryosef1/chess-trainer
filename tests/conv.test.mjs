@@ -208,7 +208,11 @@ test('data/conv-lesson.json: legal examples, the best beats the played move, two
     const l = new Chess(e.fen); for (const m of e.line) assert.ok(l.move(m), `${e.key}: ${m} in the line is legal`);
     assert.ok(new Chess(e.fen).moves({ verbose: true }).length > 0);
   }
-  assert.equal(D.examples.find(e => e.key === 'safe2').many, 6);
+  const ex = k => D.examples.find(e => e.key === k), ok = k => ex(k).accept.map(a => a.san);
+  assert.equal(ex('safe2').many, ex('safe2').accept.filter(a => a.win >= 90).length, 'the number the lesson says');
+  // a list cut at the engine's six lines called quiet moves that keep the win wrong
+  for (const m of ['Rf7', 'Kh8', 'h5']) assert.ok(ok('safe2').includes(m), 'safe2 ' + m);
+  for (const m of ['h3', 'g3', 'a4']) assert.ok(ok('safe1').includes(m), 'safe1 ' + m);
   assert.ok(D.simplify.length >= 20, 'practice trades ' + D.simplify.length);
   for (const x of D.simplify) {
     const c = new Chess(x.fen), m = c.move(x.accept[0]); assert.ok(m && m.captured, 'a capture ' + x.id);
