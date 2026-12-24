@@ -67,7 +67,7 @@ export const meta = () => manifest || (manifest = fetch(new URL('data/explorer/m
 let picked = null; // the band he chose (kept across positions and screens until the app reloads)
 const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
 const LABELS = ['1000–1400', '1400–1800', '1800–2300'];
-const mon = m => { if (!m || !m.month) return ''; const [y, mo] = m.month.split('-'); return new Date(Date.UTC(+y, +mo - 1, 1)).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }); };
+const mon = (m, lang) => { if (!m || !m.month) return ''; const [y, mo] = m.month.split('-'); return new Date(Date.UTC(+y, +mo - 1, 1)).toLocaleDateString(lang === 'he' ? 'he-IL' : 'en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }); };
 
 // o: { fen, rating (the profile's, for the default band), onPlay(san), mark: { san } (the move his own tree plays here), tr (translate a word: the app's trNow), esc, lang, man (manifest, once loaded) }
 function panelHtml(o, res, band, man) {
@@ -88,7 +88,7 @@ function panelHtml(o, res, band, man) {
     const note = mk ? (hit ? `<p class="expmark">${esc(`${o.markSays || 'Your line plays'} ${hit.san}, chosen in ${hit.share}% of games here.`)}</p>` : `<p class="expmark">${esc(`${o.markSays || 'Your line plays'} ${mk}, which almost nobody plays here.`)}</p>`) : '';
     body = `${note}<div class="explist">${rows}</div><p class="note expfoot"><bdi dir="ltr" data-notr>${res.n.toLocaleString('en')}</bdi> <span>games reached this position</span></p>`;
   }
-  const src = man ? `<small class="soft expsrc" dir="ltr" data-notr>lichess.org · ${esc(mon(man))}</small>` : '';
+  const src = man ? `<small class="soft expsrc" dir="ltr" data-notr>lichess.org · ${esc(mon(man, o.lang))}</small>` : '';
   return `<div class="exph"><b>What people play here</b>${src}</div>${chips ? `<div class="chips expbands" role="group" aria-label="${esc(tr('Rating'))}">${chips}</div>` : ''}${body}`;
 }
 // Fills `el` (a container the app keeps for it) with the panel for o.fen. Nothing is fetched until the container is on screen (IntersectionObserver),

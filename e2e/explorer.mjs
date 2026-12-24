@@ -42,6 +42,8 @@ export async function explorer({ url, browser }) {
       check(dev, 'the rows are sorted most played first', r.every((x, i) => !i || r[i - 1].share >= x.share), r.map(x => x.share).join(','));
       const low = await page.evaluate(() => [...document.querySelectorAll('#expl .expbands button')].filter(b => b.getBoundingClientRect().height < 39.5).map(b => b.textContent));
       check(dev, 'the rating chips are at least 40 px high', low.length === 0, low.join(' | '));
+      const src = await page.evaluate(() => (document.documentElement.dir === 'rtl' ? document.querySelector('#expl .expsrc')?.textContent || '' : ''));
+      check(dev, 'in Hebrew the date of the opening data is in Hebrew', !/\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/.test(src), src);
       const n0 = await foot(page);
       const panel = await page.evaluate(() => document.querySelector('#expl').innerText);
       check(dev, en ? 'English: heading, band chips, games count' : 'Hebrew: heading, band chips, games count', en ? /What people play here/.test(panel) && /1000–1400/.test(panel) && /games reached this position/.test(panel) : HE.test(panel) && /1000–1400/.test(panel), panel.replace(/\n/g, ' | '));
