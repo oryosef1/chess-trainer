@@ -1,10 +1,10 @@
 // The review's Retry (js/retry.js): his tried move against the best one, both values from one search at one depth (the stored lines at the
 // floor, else one search of the two moves together), right within 5 win % (the rule of goodMoves); a failed search is "couldn't check";
-// two moves of his own the engine must reject; the deep check's search goes on through a Retry; the retry moments and Next mistake.
+// two moves of his own the engine must reject; the retry moments and Next mistake. (The deep check going on through a Retry: resumesearch.test.mjs.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gradeTry, gradeMove, sameMove, retryPlies, nextPly, nearestPly, TOL, MARGIN } from '../js/retry.js';
-import { LiteWorker, haveLite, uci } from '../tools/sfnode.mjs';
+import { LiteWorker, haveLite } from '../tools/sfnode.mjs';
 import { readFileSync } from 'node:fs';
 import { after } from 'node:test';
 import { winFor, goodMoves } from '../js/core.js';
@@ -138,37 +138,6 @@ test('deeper(): of two runs of one search, the one whose exact first line went d
   assert.equal(deeper(a, b), b, '13 exact beats 12 exact (a bound line and a second line do not count)');
   assert.equal(deeper(b, a.slice(0, 1)), b); assert.equal(deeper(null, a), a); assert.equal(deeper(a, []), a);
 });
-// The review's deep check through a Retry (js/engine.js requeue, `resume`): stopped about halfway for a screen's search, it goes on with what
-// it has left. Not restarted, two ways: it ends at least as deep as the same search run once, uninterrupted, on a fresh engine, and all its
-// runs together search at most 1.3x the nodes of that run. Without `resume` (every other background caller) a stopped search starts over.
-test('a background search with resume, stopped for a screen\'s search, goes on where it stopped; without resume it starts over', { skip: !haveLite() && 'no engine' }, async () => {
-  const engine = await import('../js/engine.js');
-  await engine.search('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', { nodes: 20000 }); // the engine is up
-  const N = 1500000, FEN = 'r1bq1rk1/pp2bppp/2n1pn2/3p4/2PP4/2N2N2/PP2BPPP/R2QKB1R w KQ - 0 9', FEN2 = 'r2q1rk1/1b2bppp/p2ppn2/1p6/3NP3/1BN1B3/PPP2PPP/R2Q1RK1 w - - 0 11';
-  const once = await uci('lite', { hash: 32 }); const u = await once.go(FEN, N, 1, { fresh: true }); once.quit();
-  const uDepth = engine.infoDepth(u.infos), uNodes = +/ nodes (\d+) /.exec(u.infos[u.infos.length - 1])[1];
-  // stop it once it has searched 40-70 % of its nodes, with a screen's search
-  const interrupt = async fen => {
-    for (let i = 0; i < 3000; i++) { const p = engine.waiting().progress; if (p && p.bg && p.fen === fen && p.est >= 0.5 * N) break; await new Promise(r => setTimeout(r, 5)); }
-    const p = engine.waiting().progress; assert.ok(p && p.bg && p.fen === fen && p.at < 0.8 * N, `stopped while running: ${JSON.stringify(p)}`);
-    const fg = await engine.search(RJ.hang.fen, { nodes: 60000, multipv: 2, only: [RJ.hang.uci, RJ.hang.best] });
-    assert.equal(fg.l.length, 2, 'the screen\'s search answers first');
-  };
-  const c0 = engine.waiting().resumes;
-  const bg = engine.search(FEN, { nodes: N, multipv: 1, bg: true, resume: true });
-  await interrupt(FEN);
-  const r = await bg, w = engine.waiting(), rec = w.resumed[w.resumed.length - 1];
-  assert.ok(r.l.length === 1 && r.l[0].pv.length >= 2, 'the background search answers with its line');
-  assert.equal(w.resumes, c0 + 1, 'it went on once');
-  assert.ok(rec && rec.fen === FEN && rec.runs === 2 && rec.first >= 0.3 * N, `stopped after 30 % or more of its nodes (so a restart would cost 1.3x or more): ${JSON.stringify(rec)}`);
-  assert.ok(rec.depth >= uDepth, `at least as deep as one uninterrupted run: ${rec.depth} vs ${uDepth}`);
-  assert.ok(rec.spent <= 1.3 * uNodes, `its runs together: ${rec.spent} nodes, at most 1.3x the uninterrupted ${uNodes}`);
-  // without resume: it starts over (no resume counted), as before
-  const bg2 = engine.search(FEN2, { nodes: N, multipv: 1, bg: true });
-  await interrupt(FEN2); const r2 = await bg2;
-  assert.ok(r2.l.length === 1); assert.equal(engine.waiting().resumes, c0 + 1, 'a search without resume is not resumed');
-});
-
 test('the retry moments: his inaccuracies and worse; the next one; the nearest from the move shown', () => {
   const LB = [{ color: 'w', label: 'best' }, { color: 'b', label: 'blunder' }, { color: 'w', label: 'mistake' }, null, { color: 'w', label: 'inaccuracy' }, { color: 'w', label: 'good' }, { color: 'w', label: 'miss' }];
   const ps = retryPlies(LB, 'w');

@@ -186,8 +186,9 @@ export async function startBackground() { await backgroundReady(); return start(
 export function release() { held = Math.max(0, held - 1); kick(); }
 export const holds = () => held;
 // For checking from a distance: resumes counts the background searches that went on after a stop (it only grows); resumed: the last of
-// them once answered ({ fen, nodes, multipv, runs, first: the nodes of its first run, spent: of all its runs, depth }); progress: the running
-// search's nodes so far (at: by its last info line; est: that and its speed since).
+// them once answered ({ fen, nodes, multipv, runs, first: the nodes of its first run, spent: of all its runs, asked: the nodes the last run was
+// given, firstDepth: the depth the first run reached, depth: of the answer }); progress: the running search's nodes so far (at: by its last
+// info line; est: that and its speed since).
 let resumes = 0;
 const resumed = [];
 export const waiting = () => ({ screen: fgQ.length, background: bgQ.length, running: running ? (running.bg ? 'background' : 'screen') : null,
@@ -207,15 +208,15 @@ function kick() {
 // them fails, the search answers with what it had.
 // only: [uci, ...] searches those moves alone (UCI searchmoves); depth (with movetime, its cap in ms) searches to that depth instead of a node
 // count: the review's Retry grades his move and the best one in one search, both to the same depth.
-// resume (a background search): stopped for a screen's search, it goes on later with the nodes it has left instead of starting again
-// (requeue); the review's deep check asks for it, so a Retry never sends it back to the start. Without it a stopped search starts over.
+// resume (a background search): stopped for a screen's search, it goes on later with the engine's hash and its lines so far instead of
+// starting over (requeue); the review's deep check asks for it, so a Retry never sends it back to the start. Without it it starts over.
 // how many searches screens asked for (not the background ones): the analysis board's Engine switch says it asks for none (e2e/anaopts.mjs)
 let reqs = 0; export const requests = () => reqs;
 export function search(fen, { nodes = 60000, multipv = 1, keep = false, bg = false, full = false, front = false, owner = null, only = null, depth = 0, movetime = 0, resume = false } = {}) {
   if (typeof fen !== 'string' || fen.split(' ').length < 4) return Promise.reject(new Error('No position to analyse'));
   if (!bg) reqs++;
   const p = new Promise((resolve, reject) => {
-    const q = bg ? bgQ : fgQ, job = { fen, nodes, multipv, keep, bg, gen, resolve, reject, preempt: false, sent: false, owner, drop: false, only: Array.isArray(only) && only.length ? only : null, depth, movetime, resume: !!(bg && resume), done: 0, spent: 0, runs: 0, prev: null };
+    const q = bg ? bgQ : fgQ, job = { fen, nodes, multipv, keep, bg, gen, resolve, reject, preempt: false, sent: false, owner, drop: false, only: Array.isArray(only) && only.length ? only : null, depth, movetime, resume: !!(bg && resume), spent: 0, runs: 0, prev: null };
     if (front) q.unshift(job); else q.push(job);
     if (!bg) stopBg();
     kick();
@@ -230,15 +231,19 @@ export function search(fen, { nodes = 60000, multipv = 1, keep = false, bg = fal
     try { return { ...r, l: await fillLines(fen, r.l, more) }; } catch (e) { return r; }
   });
 }
-// A background search stopped for a screen (or a hold) goes back to the front of its queue. With `resume` it goes on later: the nodes it
-// searched count (the engine's hash keeps their work, so the rest goes on from about where it stopped; 90 % of them, the rest paying for
-// the shallow iterations searched again) and its deepest lines so far are kept (deeper()), so a Retry never sends the review's deep check
-// back to the start (2026-12-18, the Retry review). Without it, its half answer is thrown away and it starts over.
+// A background search stopped for a screen (or a hold) goes back to the front of its queue. With `resume` it goes on later: its deepest lines
+// so far are kept (deeper()) and the engine's hash still holds its work, so a Retry never sends the review's deep check back to the start
+// (2026-12-18, the Retry review). Without it, its half answer is thrown away and it starts over.
+// The hash does not stand in for all the nodes searched before the stop: Stockfish deepens from depth 1 again and redoes some of them.
+// Measured (lite, one thread, 30 positions, 1.5M nodes, stopped at 35-78 %), against the same search run once: giving only what was left
+// (90 % of the first run counted) ended 0.7 ply shallower on average; giving all its nodes again, at most RESUME_TOTAL x in all, 0.3 ply.
+// (One search with 15 % more or fewer nodes differs by about 0.5 ply on average, by up to 3 on one position.)
+const RESUME_TOTAL = 1.25; // (a little under 1.3x: the engine runs past a node limit by some)
 const requeue = (job, infos = null, nodesDone = 0) => {
   job.preempt = false; job.sent = false;
-  if (!job.spent) job.first = nodesDone;
+  if (!job.spent) { job.first = nodesDone; job.firstDepth = infoDepth(infos); }
   job.spent += nodesDone;
-  if (job.resume && infos && infos.length) { job.prev = deeper(job.prev, infos); job.done = Math.min(job.nodes * 0.8, job.done + nodesDone * 0.9); }
+  if (job.resume && infos && infos.length) job.prev = deeper(job.prev, infos);
   bgQ.unshift(job);
 };
 // the depth of a run's info lines: its last exact first line
@@ -259,9 +264,10 @@ async function run(job) {
     listeners.push(f);
     const done = waitFor(l => l.startsWith('bestmove'));
     send('setoption name MultiPV value ' + multipv);
-    const left = Math.max(Math.round(nodes * 0.2), Math.round(nodes - job.done)); // (a resumed background search: what it has not searched yet)
-    if (job.done > 0) resumes++;
-    job.runs++; job.at = 0; job.nps = 0; job.atT = Date.now();
+    const again = job.resume && job.spent > 0; // (a resumed background search: all its nodes, within RESUME_TOTAL; at least a fifth of them)
+    const left = again ? Math.round(Math.max(nodes * 0.2, Math.min(nodes, nodes * RESUME_TOTAL - job.spent))) : nodes;
+    if (again) resumes++;
+    job.runs++; job.at = 0; job.nps = 0; job.atT = Date.now(); job.asked = left;
     send('position fen ' + fen); send((job.depth ? 'go depth ' + job.depth + (job.movetime ? ' movetime ' + job.movetime : '') : 'go nodes ' + left) + (job.only ? ' searchmoves ' + job.only.join(' ') : ''));
     job.sent = true;
     if (job.preempt || job.drop) send('stop');
@@ -280,7 +286,7 @@ async function run(job) {
     if (job.preempt) { const nm = / nodes (\d+) /.exec(infos[infos.length - 1] || ''); return requeue(job, infos, nm ? +nm[1] : 0); } // stopped for a screen (or a hold): it goes on later
     if (job.drop) return job.resolve({ b: null, l: [] }); // its owner is gone (cancelOwner)
     const use = job.prev ? deeper(job.prev, infos) : infos; // (a resumed search: the deeper of its runs)
-    if (job.runs > 1 && job.resume) { resumed.push({ fen, nodes, multipv, runs: job.runs, first: job.first, spent: job.spent + (job.at || 0), depth: infoDepth(use) }); if (resumed.length > 10) resumed.shift(); }
+    if (job.runs > 1 && job.resume) { resumed.push({ fen, nodes, multipv, runs: job.runs, first: job.first, spent: job.spent + (job.at || 0), asked: job.asked, firstDepth: job.firstDepth, depth: infoDepth(use) }); if (resumed.length > 10) resumed.shift(); }
     job.resolve({ b: use === infos ? bm.split(' ')[1] : (pickLines(use, fen, 1)[0] || {}).pv?.[0] || bm.split(' ')[1], l: pickLines(use, fen, multipv) });
   } catch (e) { job.reject(e); }
 }

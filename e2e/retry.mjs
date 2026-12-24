@@ -193,8 +193,10 @@ export async function retry({ url, browser }) {
           const late = await waitFor(page, () => window.__ct.review.lateDeep(), 240000);
           await sleep(page, 600);
           const after = await st(page), W = await page.evaluate(() => { window.__rw.stop(); return { n: window.__rw.n, what: window.__rw.what.slice(0, 6), same: window.__ct.review.labels() === window.__lb0 }; });
-          // not restarted, two ways: the stopped search ends at least as deep as the same search run once without a stop (the same engine
-          // file, hash and threads, a fresh hash, beside the app), and all its runs together search at most 1.3x that run's nodes
+          // not restarted: the last run was given less than all its nodes again (at most 1.25x in all), the answer is at least as deep as
+          // the first run reached, and all its runs together search at most 1.3x the nodes of the same search run once without a stop (the
+          // same engine file, hash and threads, a fresh hash, beside the app). The two depths are only printed: after a timed stop they differ
+          // by several plies either way (tests/resumesearch.test.mjs compares them where every run ends at a node count)
           const w1 = await page.evaluate(() => window.__ct.engineWaiting()), rec = w1.resumed.filter(x => stopped && x.fen === stopped.fen).sort((a, b) => b.first - a.first)[0] || null;
           const once = rec ? await page.evaluate(async ([rec, sp]) => {
             const w = new Worker(sp.file); let ls = []; w.onmessage = e => { const l = String(e.data); for (const f of [...ls]) f(l); };
@@ -209,8 +211,8 @@ export async function retry({ url, browser }) {
             const E = await import('./js/engine.js');
             return { depth: E.infoDepth(infos), nodes: +(/ nodes (\d+) /.exec(infos[infos.length - 1] || '') || [0, 0])[1] };
           }, [rec, await page.evaluate(async () => (await import('./js/engine.js')).spec())]) : null;
-          check(dev, `the deep check, stopped at ${rec ? Math.round(rec.first / rec.nodes * 100) : '?'} % of its nodes for his move's search, went on where it stopped: depth ${rec?.depth} (once, without a stop: ${once?.depth}), ${rec?.spent} nodes in all (once: ${once?.nodes}; ≤ 1.3x)`,
-            busy && at && w1.resumes > c0 && !!rec && rec.runs >= 2 && rec.first >= 0.3 * rec.nodes && !!once && rec.depth >= once.depth && rec.spent <= 1.3 * once.nodes,
+          check(dev, `the deep check, stopped at ${rec ? Math.round(rec.first / rec.nodes * 100) : '?'} % of its nodes for his move's search, went on where it stopped: then given ${rec?.asked} of ${rec?.nodes} nodes, depth ${rec?.firstDepth} → ${rec?.depth} (once, without a stop: ${once?.depth}), ${rec?.spent} nodes in all (once: ${once?.nodes}; ≤ 1.3x)`,
+            busy && at && w1.resumes > c0 && !!rec && rec.runs >= 2 && rec.first >= 0.3 * rec.nodes && rec.asked < rec.nodes && rec.asked <= Math.max(0.2 * rec.nodes, 1.25 * rec.nodes - rec.first) + 1 && rec.depth >= rec.firstDepth && !!once && rec.spent <= 1.3 * once.nodes,
             JSON.stringify({ busy, at, c0, resumes: w1.resumes, stopped, rec, once }));
           check(dev, `its result came while the Retry was open (${pick.n} key moments) and did not redraw the Retry panel, the board or the labels`,
             late && W.n === 0 && W.same && after.state === q.state && after.p === q.p && after.fen === q.fen && after.coach === q.coach, JSON.stringify({ late, W, q: q.state, after: after.state }).slice(0, 300));
