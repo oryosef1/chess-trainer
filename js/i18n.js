@@ -46,7 +46,7 @@ const SKIP = '.board, .moves, .linemoves, #seq, #lm, svg, textarea, input, scrip
 let lang = 'en', sample = null, cache = {}, queue = new Map(), timer = null, busy = false;
 const orig = new WeakMap();
 const touched = new Set();
-const setv = (node, v) => { v = isolateMoves(isolateSigns(v)); touched.add(node); if (touched.size > 4000) for (const n of touched) if (!n.isConnected) touched.delete(n); if (node.nodeValue !== v) node.nodeValue = v; };
+const setv = (node, v) => { v = rtlStart(isolateMoves(isolateSigns(v))); touched.add(node); if (touched.size > 4000) for (const n of touched) if (!n.isConnected) touched.delete(n); if (node.nodeValue !== v) node.nodeValue = v; };
 const KEY = 'trHE1';
 try { cache = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { cache = {}; }
 const save = () => { try { const ks = Object.keys(cache); if (ks.length > 8000) for (const k of ks.slice(0, ks.length - 8000)) delete cache[k]; localStorage.setItem(KEY, JSON.stringify(cache)); } catch (e) { /* storage full or blocked */ } };
@@ -120,14 +120,19 @@ const latin = s => /[A-Za-z]{2}/.test(s) && !/[֐-׿]/.test(s);
 // and puts the commas of a list of moves on the wrong side. Text that is already isolated (the dictionary path does it) is left alone.
 const MV2 = `${MV}(?:[?!]{1,2})?`;
 const MVRUN = new RegExp(`${MV2}(?:\\s+${MV2})*`, 'g');
-export const isolateMoves = v => v.includes('\u2066') ? v.split(/(\u2066[^\u2069]*\u2069)/).map((p, i) => i % 2 ? p : p.replace(MVRUN, '\u2066$&\u2069')).join('') : v.replace(MVRUN, '\u2066$&\u2069');
+// Two moves joined by a hyphen or an arrow ("...Nh6-f7", the pawn chain "d4-e5") share one isolate: apart, right to left shows them backwards.
+const joinMoves = v => v.replace(/\u2069([-–→])\u2066/g, '$1');
+export const isolateMoves = v => joinMoves(v.includes('\u2066') ? v.split(/(\u2066[^\u2069]*\u2069)/).map((p, i) => i % 2 ? p : p.replace(MVRUN, '\u2066$&\u2069')).join('') : v.replace(MVRUN, '\u2066$&\u2069'));
+// A Hebrew line that STARTS with a move or a name ("...Nf6, ..."): Safari takes the Latin inside the isolate as the line's first strong letter and
+// lays the whole line out from the left. A right-to-left mark in front settles it (Chrome skips isolates and needs nothing).
+export const rtlStart = v => /^\s*\u2066/.test(v) && /[\u05d0-\u05ea]/.test(v) ? '\u200f' + v : v;
 export const isolateSigns = v => v.replace(/(^|[^\w\u2066])([+−]\d+(?:[.,:]\d+)*%?)/g, '$1\u2066$2\u2069');
 function apply(node) {
   const raw = orig.get(node) ?? node.nodeValue; const s = raw.trim();
   if (!s) return;
   if (!latin(s)) { // already Hebrew, or only numbers and moves: nothing to translate, but keep signs with their numbers
     const el = node.parentElement; if (!el || el.closest(SKIP)) return;
-    const w = isolateMoves(isolateSigns(node.nodeValue)); if (w !== node.nodeValue) { if (!orig.has(node)) orig.set(node, node.nodeValue); setv(node, w); }
+    const w = rtlStart(isolateMoves(isolateSigns(node.nodeValue))); if (w !== node.nodeValue) { if (!orig.has(node)) orig.set(node, node.nodeValue); setv(node, w); }
     return;
   }
   const el = node.parentElement; if (!el || el.closest(SKIP)) return;

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HE } from '../js/i18n-he.js';
-import { isolateMoves, unmaskHe, mask, heHours } from '../js/i18n.js';
+import { isolateMoves, unmaskHe, mask, heHours, rtlStart } from '../js/i18n.js';
 import { BANNED, badPlural } from './he-glossary.mjs';
 
 test('no banned chess word is in any Hebrew string', () => {
@@ -147,4 +147,23 @@ test('the voice checks themselves: commands are found where they start a clause,
 test('no number is followed by a Latin unit in Hebrew: right to left shows it backwards ("MB 100")', () => {
   const bad = Object.values(HE).filter(v => /(\d|⟦\d+⟧) ?(KB|MB|GB|ms|s|min|px)(?![A-Za-z0-9])/.test(v));
   assert.deepEqual(bad, []);
+});
+
+test('a black move keeps its dots inside its isolate, and the sentence\'s full stop stays outside', () => {
+  const { keep } = mask('Hit the knight with ...Nf6.');
+  assert.equal(unmaskHe('תתקוף את ה⟦0⟧ עם ...⟦1⟧.', keep), 'תתקוף את הפרש עם \u2066...Nf6\u2069.');
+  assert.equal(isolateMoves('תתקוף עם ...Bf5.'), 'תתקוף עם \u2066...Bf5\u2069.');
+});
+
+test('a Hebrew line that starts with a move begins with a right-to-left mark (Safari lays it out from the left otherwise)', () => {
+  assert.equal(rtlStart('\u2066...Nf6\u2069, תוקף את הפרש'), '\u200f\u2066...Nf6\u2069, תוקף את הפרש');
+  assert.equal(rtlStart(rtlStart('\u2066...Nf6\u2069 מיד')), rtlStart('\u2066...Nf6\u2069 מיד'));
+  assert.equal(rtlStart('תשחק \u2066...Nf6\u2069'), 'תשחק \u2066...Nf6\u2069');   // Hebrew first: nothing to add
+  assert.equal(rtlStart('\u2066...Nf6\u2069'), '\u2066...Nf6\u2069');               // a move alone stays as it is
+});
+
+test('moves joined by a hyphen share one isolate (apart, "d4-e5" shows as "e5-d4" in Hebrew)', () => {
+  assert.equal(isolateMoves('השרשרת d4-e5 שלו'), 'השרשרת \u2066d4-e5\u2069 שלו');
+  assert.equal(isolateMoves('שוב \u2066...Nh6\u2069-\u2066f7\u2069, ואז'), 'שוב \u2066...Nh6-f7\u2069, ואז');
+  assert.equal(isolateMoves('אלכסון b8-h2.'), 'אלכסון \u2066b8-h2\u2069.');
 });
