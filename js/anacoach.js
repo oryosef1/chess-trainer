@@ -16,7 +16,7 @@ const GOOD = ['best', 'excellent', 'good'], SET = { brilliant: () => RT.brillian
 export function moveWords({ fenBefore, fenAfter, uci, san, before, after, label, loss, wb, wa, best, mine = true, top = false }) {
   const mover = fenBefore.split(' ')[1], bestSan = uciToSan(fenBefore, best), differs = best.slice(0, 4) !== uci.slice(0, 4);
   const bad = !GOOD.includes(label) && !SET[label], over = new Chess(fenAfter).isGameOver();
-  const mate = mateWords({ fenBefore, fenAfter, uci, me: mover, best: before.l[0], reply: after && after.l[0] });
+  const mate = mateWords({ fenBefore, fenAfter, uci, me: mover, best: before.l[0], reply: after && after.l[0], bad });
   let lines = [], warn = bad && label !== 'inaccuracy';
   if (mate) {
     lines = [mate.allows || mate.misses];

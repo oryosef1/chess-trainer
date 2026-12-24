@@ -107,3 +107,16 @@ test('Hebrew for every new sentence, with the same placeholders', async () => {
     assert.ok(HE[t], `no Hebrew for: ${t}`); assert.equal(ph(HE[t]), ph(t), t); assert.match(HE[t], /[א-ת]/);
   }
 });
+
+test('a far mate never hides a piece left to be taken, and is not held against a good move', () => {
+  const at = (fenBefore, uci, best, reply, label) => { // (searches given: a rook ending won by mate in 7 or in 12)
+    const c = new Chess(fenBefore), san = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4) }).san;
+    return moveWords({ fenBefore, fenAfter: c.fen(), uci, san, before: { b: best.pv[0], l: [best] }, after: { b: reply.pv[0], l: [reply] }, label, loss: label === 'blunder' ? 40 : 1, wb: 100, wa: label === 'blunder' ? 60 : 99, best: best.pv[0] }).lines.flat().join(' ');
+  };
+  const hung = at('8/8/p3k2p/P3p1pP/1p2Pp2/1Pp2P2/2R4r/4K3 b - - 11 52', 'e6d7', { t: 'm', v: -7, pv: ['h2c2'] }, { t: 'c', v: 300, pv: ['c2h2'] }, 'blunder');
+  assert.match(hung, /your rook on h2 can be taken/); assert.doesNotMatch(hung, /forced mate/);
+  const fine = at('8/8/p4k1p/P3p1pP/1p2Pp2/1Pp2P1K/3r4/2R5 b - - 3 48', 'd2d3', { t: 'm', v: -12, pv: ['c3c2'] }, { t: 'c', v: -900, pv: ['h3g2'] }, 'excellent');
+  assert.doesNotMatch(fine, /mate/);
+  const near = at('8/8/p4k1p/P3p1pP/1p2Pp2/1Pp2P1K/3r4/2R5 b - - 3 48', 'd2d3', { t: 'm', v: -3, pv: ['c3c2'] }, { t: 'c', v: -900, pv: ['h3g2'] }, 'excellent');
+  assert.match(near, /misses a forced mate in 3/);
+});

@@ -1,6 +1,6 @@
 // Turns checked facts into short sentences. Every sentence states a computed fact.
 import { Chess } from '../lib/chess.js';
-import { PIECE_NAME, takenOf, nullMoveFen, goodMoves, fensOf, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain, winFor, visibleLoss, cpDropOf, cpFor, classifyGame } from './core.js';
+import { PIECE_NAME, takenOf, nullMoveFen, goodMoves, fensOf, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain, winFor, visibleLoss, captureNet, cpDropOf, cpFor, classifyGame } from './core.js';
 import { tradeOf, heldTrade, settledTrade, surer, lower, wonWords, endWords, isEven, amountWords, worthWords } from './trade.js';
 import { threatLine, betterFact, missedFact, winsSurely, shapeLine, trapsMine } from './facts.js';
 import { swapOf } from './see.js';
@@ -220,7 +220,8 @@ const mmss = s => { s = Math.round(s); return `${Math.floor(s / 60)}:${String(s 
 
 // Mate goes before every other description. -> { allows } (the move lets him mate: said only when it was not already forced before it),
 // { misses, n } (a forced mate was there and the move lets it go), or null. `best`, `reply`: the first lines of the position before and after.
-export function mateWords({ fenBefore, fenAfter, uci, me, best, reply }) {
+// A mate of 4 moves or more is no use to him when the move is fine (`bad`: false) or simply leaves a piece to be taken: then that is told instead.
+export function mateWords({ fenBefore, fenAfter, uci, me, best, reply, bad = true }) {
   const c = new Chess(fenAfter); if (c.isCheckmate()) return null; // (a stalemate can still be a mate missed)
   const mates = (l, col) => !!l && l.t === 'm' && l.v !== 0 && (l.v > 0) === (col === 'w'), him = me === 'w' ? 'b' : 'w';
   const san = uciToSan(fenBefore, uci), now = c.isGameOver() ? null : c.moves().find(m => m.endsWith('#')); // (a mate in one is read off the board)
@@ -228,8 +229,9 @@ export function mateWords({ fenBefore, fenAfter, uci, me, best, reply }) {
     const t = tacticOf(fenAfter, reply && reply.pv && uciToSan(fenAfter, reply.pv[0]) === now ? reply.pv[0] : uciOf(c, now), me);
     return { allows: t.type === 'back-rank mate' ? `${san} allows a back-rank mate: ${now}.` : `${san} allows checkmate: ${now}.` };
   }
-  if (mates(reply, him) && !mates(best, him) && reply.pv && reply.pv[0]) return { allows: `${san} allows mate in ${Math.abs(reply.v)}: ${uciToSan(fenAfter, reply.pv[0])} starts it.` };
-  if (mates(best, me) && !mates(reply, me) && best.pv && best.pv[0] && best.pv[0] !== uci) {
+  const far = n => n >= 4 && (!bad || (!!reply && !!reply.pv && !!reply.pv[0] && captureNet(fenAfter, reply.pv[0]) >= 2));
+  if (mates(reply, him) && !mates(best, him) && reply.pv && reply.pv[0] && !far(Math.abs(reply.v))) return { allows: `${san} allows mate in ${Math.abs(reply.v)}: ${uciToSan(fenAfter, reply.pv[0])} starts it.` };
+  if (mates(best, me) && !mates(reply, me) && best.pv && best.pv[0] && best.pv[0] !== uci && !far(Math.abs(best.v))) {
     const n = Math.abs(best.v);
     return { misses: n === 1 ? `${san} misses checkmate: ${uciToSan(fenBefore, best.pv[0])}.` : `${san} misses a forced mate in ${n}.`, n };
   }
