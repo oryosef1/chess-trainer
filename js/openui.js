@@ -46,7 +46,7 @@ const rowsHtml = (rows, gambits) => { const at = rows.findIndex(r => r.key === '
 // a gambit not started (or put away): what it is, and the one button that starts it
 // o: { key, title, backLabel, line (its first moves), about: [sentences], lines (how many), kept (the sentence about his saved progress, or ''), main }
 export const gambitStartHtml = o => `<div class="t2 op" data-page="gambit" data-open="${o.key}"><div class="t2head">${backButton(o.backLabel)}<h1>${esc(o.title)}</h1></div>
-  <div class="t2one"><p class="opline"><bdi data-notr>${esc(o.line)}</bdi></p>${o.about.map(t => `<p class="opabout">${esc(t)}</p>`).join('')}
+  <div class="t2one"><p class="opline">${esc(o.line)}</p>${o.about.map(t => `<p class="opabout">${esc(t)}</p>`).join('')}
   <p class="opline">${spans([o.lines === 1 ? '1 short line' : `${o.lines} short lines`, o.kept])}</p>
   ${act({ id: 'gstart', label: o.main }, '')}</div></div>`;
 // (in an opening's More) putting a gambit away
