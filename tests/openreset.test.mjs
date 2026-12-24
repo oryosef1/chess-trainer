@@ -40,9 +40,10 @@ test('two devices: the later reset wins whole, bringing the same one back wins o
   assert.deepEqual(m(r, undone, later), later); assert.deepEqual(m(r, later, undone), later);
   assert.deepEqual(m({}, r, { white: { at: AT } }), { ...r, white: { at: AT } });
 });
-test('the sheet\'s words have Hebrew; the file is in the service worker\'s list', async () => {
+test('the sheet\'s words and the line\'s menu item have Hebrew; the file is in the service worker\'s list', async () => {
   await loadHe();
   for (const s of Object.values(T)) assert.ok(hasHebrew(s), s);
+  assert.ok(hasHebrew('I remember it: play it from memory'));
   assert.ok(!hasHebrew('No such sentence here'));
   assert.ok(readFileSync(new URL('../sw.js', import.meta.url), 'utf8').includes("'./js/openreset.js'"));
 });

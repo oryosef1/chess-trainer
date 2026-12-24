@@ -62,15 +62,17 @@ No new screen, no new setting, no new question.
   `last` is today). It joins the session's slips, so it is asked again at the end and is in "back tomorrow". A move that belongs to another of
   his lines is still no slip. A right lead-in move is still not graded, or every run would push all its moves away.
 - Screen: the review, unchanged but for that list. Saved: the card. Two devices: the later `last` wins, as now.
-- Lines being taught keep their rule (a lead-in slip costs nothing), and a line known before a reset keeps its one-run check. "Played for me" shows no slips and stays as it is.
+- Lines being taught keep their rule (a lead-in slip costs nothing), and a line played from memory after a reset ("I remember it", change 3) keeps its one-run check. "Played for me" shows no slips and stays as it is.
 - Effect on top of change 1: 0 to 4 points at day 30, too small to be sure of. It is here because without it change 4 would count a line as remembered
   just after he got it wrong.
 
 ### 3. After starting over: the normal limit
 - `RELEARN_TIMES` goes and `dayLimit()` is his setting. The young-opening cap stays off while old lines are left, so it is 25 and not 10.
-- The rest of starting over stays: a line he knew starts from memory, one clean run and the plan question teach it again with new cards, its moves count as new.
-- Screen: one sentence in the reset sheet. The one on quick lines becomes "A line you still remember is quick: play it once
-  from memory, then again tomorrow." (`וריאנט שאתה עדיין זוכר הולך מהר: תשחק אותו פעם אחת מהזיכרון, ושוב מחר.`)
+- A line he had learned before the reset is taught like any new one (guided, two clean runs from memory, the plan): people start over because they do not
+  remember. For one he does remember, the line's ⋮ menu has "I remember it: play it from memory" during the guided step: from memory at once, one clean run
+  and the plan question, and a slip goes back to the three steps. Its moves count as new either way, with new cards.
+- Screen: that menu item, and one sentence in the reset sheet: "Every line is taught from the start. One you still remember can be played from memory, from
+  its menu."
 - Saved: nothing new. Two devices: nothing to merge; the count of new moves in the day's record merges as now.
 
 ### 4. "Learned" becomes "you remember"

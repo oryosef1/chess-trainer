@@ -4448,7 +4448,8 @@ function pruneResets(spl) {
 }
 // a line this device dropped with a reset and the other device has learned again since
 const relearned = d => { if (d.kind !== 'caro2' || !hasRep()) return false; const P = pieceById(d.piece), r = P && resetOf(treeOf(P)); return !!r && !OR.isOld(d, r.at); };
-// the lines he had learned before he started the opening over
+// The lines he had learned before he started the opening over. They are not known any more: they only offer "I remember it" (piece) and keep
+// the young-opening cap off (oldLeft, treeAge)
 const undoDoc = T => S.deck[OR.undoId(resetKey(T))];
 const oldCache = new Map();
 function oldLines(T) {
@@ -5293,11 +5294,12 @@ function fullWhy(P, seen = new Set()) {
 const sharesMoves = T => !!T.gambit || (T.side === 'w' && activeTrees().some(U => U.gambit));
 // said when he plays the other opening's move: which one that is, and which one is asked
 const otherOpeningHtml = (U, T) => `<span>That move is from your other opening:</span> <b>${esc(U.name)}</b><span>. This one is</span> <b>${esc(T.name)}</b><span>: try again.</span>`;
-function piece(P0, mode, done) {
+// fromMemory: he said "I remember it" in the menu of a line learned before a reset (the screen is drawn again, from memory)
+function piece(P0, mode, done, fromMemory = false) {
   const T = treeOf(P0), mine = T.side === 'w' ? 0 : 1;
   // if the earlier part of this line isn't learned yet, teach every move from move 1 (the quiz stays where it was)
   const P = { ...P0, why: fullWhy(P0), qFrom: P0.from, from: treeUnlocked(T, P0) ? P0.from : 0 };
-  const sidP = SID; if (mode === 'learn') paceStart('newmove', 1);
+  const sidP = SID; if (mode === 'learn' && !fromMemory) paceStart('newmove', 1); // (drawn again: the same session, its time runs on)
   const moves = P.moves.split(' ');
   const ucis = []; { const c = new Chess(); for (const m of moves) ucis.push(c.move(m).lan); }
   const fenAt = n => { const c = new Chess(); for (let j = 0; j < n; j++) c.move(moves[j]); return c.fen(); };
@@ -5311,13 +5313,16 @@ function piece(P0, mode, done) {
   let round = 'guided', k = 0, errors = 0, quizDone = false, quizOn = false, asking = false; // asking: a question is open (no analysis meanwhile)
   // after any slip, the new moves have to be played clean twice in a row
   let slipped = false, streak = 0, leadSlips = 0;
-  // a line he had learned before he started the opening over: from memory at once, and one clean run is enough; after a slip it is taught as a new one
-  let knew = mode === 'learn' && oldLines(T).has(P0.id); if (knew) round = 'memory';
+  // A line he had learned before he started the opening over is taught like any new one. Its menu has, in the guided step only, "I remember it":
+  // from memory at once, and one clean run is enough; after a slip it is taught as a new one
+  let knew = fromMemory; if (knew) round = 'memory';
+  const offer = !fromMemory && mode === 'learn' && oldLines(T).has(P0.id);
   const NEED = 2;
   view.innerHTML = bsHtml(topbar(P.name, { sub: `You play ${T.you}`, ...(sharesMoves(T) ? { subHtml: `<span>${esc(T.name)}</span><i data-notr> · </i><span>You play ${T.you}</span>` } : {}), close: T.route }),
     { nav: navHtml(), extra: `<p class="linemoves br" id="lm">${moves.map((m, n) => `<span data-n="${n}"></span>`).join(' ')}</p>`, small: '<span id="phase"></span>' });
-  menuAdd(view, [['rp', '▶ Replay from move 1'], newFirst >= 2 && ['leadtog', `Lead-in moves: <span>${leadLabel()}</span>`, 'data-leadtog']]);
+  menuAdd(view, [offer && ['irem', 'I remember it: play it from memory'], ['rp', '▶ Replay from move 1'], newFirst >= 2 && ['leadtog', `Lead-in moves: <span>${leadLabel()}</span>`, 'data-leadtog']]);
   $('#rp').hidden = true;
+  if (offer) $('#irem').onclick = () => { cleanup(); piece(P0, mode, done, true); };
   board = new Board($('#b'), { fen: fenAt(0), orientation: T.side, onMove: uci => onMove(uci) });
   const startAt = () => (round === 'guided' ? 0 : memStart());
   const br = lineBrowser({ board, fenAt, ucis, heLabel, getK: () => k, repaint: () => paint() });
@@ -5330,6 +5335,7 @@ function piece(P0, mode, done) {
   const toStart = async () => { k = round === 'guided' ? 0 : memStart(); await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); };
   const phase = () => {
     if ($('#leadtog')) $('#leadtog').hidden = round === 'guided'; // the toggle matters from the memory round on
+    if ($('#irem')) $('#irem').hidden = round !== 'guided';
     $('#phase').textContent = knew ? 'You learned this line before: play it from memory.' : round === 'guided' ? 'Step 1 of 3: learn it.'
       : slipped || streak ? `From memory: ${streak} of ${NEED} clean in a row.` : 'Step 2 of 3: from memory.';
   };

@@ -43,7 +43,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 export const T = {
   title: 'Start openings over', close: 'Close',
   what: 'The openings you pick go back to zero, and you learn their lines again.',
-  fast: 'A line you still remember is quick: play it once from memory, then again tomorrow.',
+  fast: 'Every line is taught from the start. One you still remember can be played from memory, from its menu.',
   go: 'Start over', none: 'Pick an opening', back: 'Bring back', gone: 'Started over', kept: 'You can bring your old progress back for three months.',
   row: 'Start over', rowSub: 'Forget what you learned here and learn it again', undo: 'Undo',
 };
