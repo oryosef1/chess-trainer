@@ -209,6 +209,11 @@ test('a trap is said only when no square is safe: proved for the punishment, the
   assert.deepEqual(trapped(pin, 'e7g5'), { piece: 'q', square: 'f4', pinned: true });
   // a pawn hits the knight, and it has squares to go to
   assert.equal(trapped('4k3/8/8/2n5/8/8/1P6/4K3 w - - 0 1', 'b2b4'), null);
+  // the bishop was held before h3 and the queen before the king stepped out of check: neither move traps it
+  assert.equal(trapped('1R3bk1/2R5/6p1/p7/7p/n7/P1P2PPP/6K1 w - - 0 29', 'h2h3'), null);
+  assert.equal(trapped('8/pk1qR3/2p5/1p6/5P1P/1P4P1/P3RP2/3r2K1 w - - 4 35', 'g1g2'), null);
+  // ...while d5-d6 only opens the bishop's line to the rook, and that traps it
+  assert.equal(trapped('r5k1/1ppb1rp1/p6p/3P1p1q/P1B1pQ2/7P/1PP2PP1/R3R1K1 w - - 0 22', 'd5d6')?.square, 'f7');
   const P = punSay(CT, trap, { loose: null }, ['b7b6'], null);
   assert.ok(P.rows.includes('b6 traps his knight on c5.'), P.rows.join(' '));
   assert.ok(!P.rows.includes(CT.isQuiet()));

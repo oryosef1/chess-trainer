@@ -241,7 +241,7 @@ export function trapped(fen, uci) {
 }
 function findTrap(fen, uci) {
   const c = new Chess(fen), me = c.turn(), before = new Chess(fen), mv = play(c, uci);
-  if (!mv || c.isCheck()) return null;
+  if (!mv || c.isCheck() || before.isCheck()) return null; // (a move out of check is not what traps anything)
   const taken = mv.captured ? WORTH[mv.captured] : 0, after = c.fen();
   if (taken >= 3 || !nullMoveFen(after)) return null;
   const targets = pieces(c).filter(p => p.color !== me && 'nbrq'.includes(p.type) && c.isAttacked(p.square, me))
@@ -251,6 +251,9 @@ function findTrap(fen, uci) {
     if (before.get(t.square)?.type === t.type && seeGain(fen, t.square) >= 1) continue;
     const at = (8 - +t.square[1]) * 16 + t.square.charCodeAt(0) - 97;
     if (!lost(new Chess(after), at, taken, taken + 2, 1, me, budget)) continue;
+    // lost just as well with my move skipped: it was so already, and this move did not trap it
+    const idle = { left: 2500 };
+    if (lost(new Chess(nullMoveFen(fen)), at, 0, 2, 1, me, idle) || idle.left < 0) continue;
     const d = new Chess(after), king = pieces(d).find(p => p.type === 'k' && p.color !== me).square;
     d.remove(t.square);
     return { piece: t.type, square: t.square, pinned: d.attackers(king, me).includes(mv.to) }; // (pinned by this move, not before it)
