@@ -210,6 +210,7 @@ export const HE_SCANDI = {
  "Attack the base of White's chain, the ⟦0⟧ ⟦1⟧.": "תתקוף את בסיס השרשרת של הלבן, ה⟦1⟧ ב־⟦0⟧.",
  "The ⟦0⟧ hits ⟦1⟧, and after ...⟦2⟧ it hits ⟦3⟧ too (engine: equal).": "ה⟦0⟧ תוקף את ⟦1⟧, ואחרי ...⟦2⟧ גם את ⟦3⟧ (המנוע: שקול).",
  "White pushed past with ⟦0⟧. Which move uses your ⟦1⟧ best?": "הלבן דחף קדימה עם ⟦0⟧. איזה מסע מנצל הכי טוב את ה⟦1⟧ שלך?",
+"White pushed past with ⟦0⟧. Your ⟦1⟧ ⟦2⟧ is still at home. What do you play?":"הלבן דחף קדימה עם ⟦0⟧. ה⟦2⟧ ב־⟦1⟧ שלך עדיין בבית. מה תשחק?",
  "⟦0⟧, the ⟦1⟧ out first": "⟦0⟧, קודם להוציא את ה⟦1⟧",
  "Right. After ...⟦0⟧ the ⟦1⟧ would be stuck behind your pawns. (⟦2⟧ is also good.)": "נכון. אחרי ...⟦0⟧ ה⟦1⟧ היה נתקע מאחורי הרגלים שלך. (גם ⟦2⟧ טוב.)",
  "The ⟦0⟧ blocks your ⟦1⟧ and does nothing: White takes space with ⟦2⟧ and ⟦3⟧.": "ה⟦0⟧ חוסמת לך את ה⟦1⟧ ולא עושה כלום: הלבן תופס מרחב עם ⟦2⟧ ו־⟦3⟧.",

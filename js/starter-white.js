@@ -309,7 +309,7 @@ export const SW_PIECES = [
       Re1: 'Support e4 and prepare to push the centre.',
     },
     quiz: {
-      before: 'Nxd4', q: 'Black took on d4. How do you take back?', mark: ['d4', 'f3'],
+      before: 'Nxd4', q: 'Black took on d4. What do you play?', mark: ['d4', 'f3'],
       ok: ['Nxd4, with the knight', 'Right. Your knight lands on a great central square and you keep your pawn structure.'],
       bad: [['Qxd4', 'Qxd4, with the queen', '...Nc6 attacks the queen and Black gets a free move for development.'],
         ['Bc4', 'Bc4, ignoring the pawn', 'You leave Black\'s pawn on d4. ...Nf6 attacks e4 and he has an easy game.']],
@@ -404,7 +404,7 @@ export const SW_PIECES = [
       Bd3: 'Attack the knight on f5 and keep the bishop active.',
     },
     quiz: {
-      before: 'Na3', q: 'Black is putting pressure on d4. Which knight move helps you hold it?', mark: ['b1', 'a3', 'c2', 'd4'],
+      before: 'Na3', q: 'Black is putting pressure on d4. Which move helps you hold it?', mark: ['b1', 'a3', 'c2', 'd4'],
       ok: ['Na3, heading for c2', 'Right. The knight reaches c2, where it guards d4 and e3 and is out of the way.'],
       bad: [['b4', 'b4, grabbing space', '...cxb4 cxb4 Nxb4 and Black has simply won a pawn.'],
         ['Be3', 'Be3, guarding d4', 'The bishop is in the way of your knight and ...Nf5 attacks it with tempo.']],

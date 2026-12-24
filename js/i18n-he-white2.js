@@ -529,6 +529,7 @@ export const HE_WHITE2 = {
  "Put the ⟦0⟧ on a great diagonal, aiming at the ⟦1⟧ ⟦2⟧.": "תשים את ה⟦0⟧ על אלכסון מצוין, מכוון אל ה⟦2⟧ ב־⟦1⟧.",
  "Develop with a threat: ⟦0⟧ ideas and the c-file.": "תתפתח עם איום: רעיונות של ⟦0⟧ וטור c.",
  "Black took on ⟦0⟧ with the ⟦1⟧. How do you take back?": "השחור לקח ב־⟦0⟧ עם ה⟦1⟧. איך לוקחים בחזרה?",
+"Black took on ⟦0⟧ with the ⟦1⟧. What do you play?":"השחור לקח ב־⟦0⟧ עם ה⟦1⟧. מה תשחק?",
  "⟦0⟧, taking back with the ⟦1⟧": "⟦0⟧, לוקח בחזרה עם ה⟦1⟧",
  "Right. You keep the ⟦0⟧ pair and your pawns stay healthy.": "נכון. אתה שומר על זוג הרצים והרגלים שלך נשארים בריאים.",
  "Your pawns are wrecked and your ⟦0⟧ is open. Black is better.": "הרגלים שלך הרוסים וה⟦0⟧ שלך פתוח. השחור במצב טוב יותר.",

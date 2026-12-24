@@ -276,6 +276,7 @@ export const HE_DRAGON = {
  "Take the ⟦0⟧. After ⟦1⟧ the c-file is yours.": "תיקח את ה⟦0⟧. אחרי ⟦1⟧ הטור c שלך.",
  "A fine square for the ⟦0⟧. It hits the ⟦1⟧ on ⟦2⟧ and ties White down.": "משבצת טובה ל⟦0⟧. הוא תוקף את ה⟦1⟧ ב־⟦2⟧ וקושר את הלבן.",
  "White played ⟦0⟧. The ⟦1⟧ chain is closed. Where does your ⟦2⟧ ⟦3⟧ go?": "הלבן שיחק ⟦0⟧. שרשרת הרגלים סגורה. לאן הולך ה⟦3⟧ שלך ב־⟦2⟧?",
+"White played ⟦0⟧. The ⟦1⟧ chain is closed. Your ⟦2⟧ ⟦3⟧ is still at home. What do you play?":"הלבן שיחק ⟦0⟧. שרשרת הרגלים סגורה. ה⟦3⟧ ב־⟦2⟧ שלך עדיין בבית. מה תשחק?",
  "Right. You free the ⟦0⟧ before ...⟦1⟧. White has no good way to attack it.": "נכון. אתה משחרר את ה⟦0⟧ לפני ...⟦1⟧. אין ללבן דרך טובה לתקוף אותו.",
  "This loses a piece for nothing. After ⟦0⟧ Black has no compensation.": "זה מפסיד כלי בחינם. אחרי ⟦0⟧ אין לשחור פיצוי.",
  "This loses a ⟦0⟧. After ⟦1⟧ you are a ⟦2⟧ down.": "זה מפסיד ⟦0⟧. אחרי ⟦1⟧ אתה בפיגור של ⟦2⟧.",
