@@ -1,5 +1,6 @@
 // Shared by e2e/he.mjs and the Hebrew sweep of e2e/fixb.mjs: read a screen as text and keep what is wrong with it.
 import { BANNED, badPlural } from '../tests/he-glossary.mjs';
+import { englishLeft, loadedOpponents } from './helpers.mjs';
 const isName = s => /^[\p{L}.'’ -]+ vs [\p{L}.'’ -]+(, \d{4})?$/u.test(s) || /^vs [\p{L}0-9_.-]+( \(\d+\))?$/u.test(s);
 
 // what the screen shows right now: the lines of text (a line per text node), the English ones, the moves that are not isolated left-to-right
@@ -25,7 +26,8 @@ export const scanScreen = (cheap = false) => {
     return { lines, english, bare };
   };
 export async function readScreen(page, ign = []) {
-  return page.evaluate(scanScreen, false).then(r => ({ ...r, english: r.english.filter(s => !isName(s) && !ign.some(n => s.toLowerCase().includes(n))) }));
+  const names = [...ign, ...await loadedOpponents(page)];   // names are cut out of a line, the rest of it is still read
+  return page.evaluate(scanScreen, false).then(r => ({ ...r, english: r.english.filter(s => !isName(s) && englishLeft(s.replace(/Chess\.com|Lichess/g, ''), names)) }));
 }
 
 // Passive watch for every Hebrew session of every e2e file (helpers.mjs launch() installs it when lang is 'he'): the page scans itself every two seconds

@@ -4,7 +4,7 @@
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
 import { collector } from './hecheck.mjs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, opponentNames } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, opponentNames, englishLeft, loadedOpponents } from './helpers.mjs';
 
 const go = async (page, h, wait = 1200) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
 
@@ -19,13 +19,13 @@ async function english(page, ign) {
     const out = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (w.nextNode()) {
       const n = w.currentNode, el = n.parentElement; if (!el || el.closest(SKIP)) continue;
-      const s = n.nodeValue.trim(); if (!s) continue;
-      const t = s.replace(/\b(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?|[a-h]x[a-h][1-8][+#]?|[a-h][1-8][+#]?)\b/g, '').replace(/\d+/g, '');
-      if (/[A-Za-z]{3}/.test(t) && !/[֐-׿]/.test(s)) out.push(s);
+      const s = n.nodeValue.trim(); if (!s || /[֐-׿]/.test(s)) continue;
+      if (/[A-Za-z]{3}/.test(s)) out.push(s);
     }
     return out;
   });
-  return list.filter(s => !isName(s) && !ign.some(n => s.toLowerCase().includes(n)));
+  const names = [...ign, ...await loadedOpponents(page)];
+  return list.filter(s => !isName(s) && englishLeft(s, names));
 }
 
 // play a legal move through the board's own move handler (the test reads and drives the board through window.__tb)
