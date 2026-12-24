@@ -113,7 +113,7 @@ export function barFit(root) {
 }
 
 /* ---------------- a button that turns into another one ---------------- */
-// Where a button stood, another one comes up (Next move -> Next, Skip -> Next, Hint -> Show the move): for a moment it takes no tap,
+// Where a button stood, another one comes up (Next move -> Next, Skip -> Next, Hint -> Show move): for a moment it takes no tap,
 // so the second of two quick taps doesn't press what he never read. A Next that just appeared waits too, wherever it is. Only the
 // pointer waits: keys and el.click() go through, and a test's click waits as a finger would.
 const BAR_BUTTONS = ':is(#act, #actions, .actions) button, #nx, #next', HOLD = 350;
@@ -134,6 +134,10 @@ export function barGuard(root) {
     was = now;
   }).observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
 }
+
+/* ---------------- a second Hint ---------------- */
+// After the first Hint the same button shows the answer, and it says so before it is pressed (keep the label in the screen's ask() too)
+export const hintNext = (label = 'Show move') => { const b = document.querySelector('#hintb, #hint'); if (b) b.textContent = label; };
 
 /* ---------------- the screen ---------------- */
 // header: the top bar; before: what stands above the board on every state; nav: the step buttons under it; extra: above the task

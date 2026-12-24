@@ -10,7 +10,7 @@ import { Chess } from '../lib/chess.js';
 import * as R from './rookc.js';
 import { LESSONS, CARDS_LESSON } from './rookcdata.js';
 import { T } from './rookctext.js';
-import { bsHtml, bsSet, btns, showLine, menuAdd, moveSay, oneSentence } from './bscreen.js';
+import { bsHtml, bsSet, btns, showLine, menuAdd, moveSay, oneSentence, hintNext } from './bscreen.js';
 import { contentId } from './resume.js';
 
 const NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
@@ -124,11 +124,11 @@ export function makeRookCUI(env) {
       menuAdd(view, [back && !failed && ['undo', esc(T.takeBack)], back && !ended && ['restart', esc(T.restart)], open && ['exit', esc(k + 1 < n ? T.skip : T.finish)]]);
       on('#undo', undo); on('#restart', restart); if (open) on('#exit', next);
     };
-    const ask = () => { bsSet(view, 'ask', { msg: '', say: '', why: '', prompt: task, small: note(), act: btns(['hintb', esc(T.hint), 'alt']) }); on('#hintb', hint); };
+    const ask = () => { bsSet(view, 'ask', { msg: '', say: '', why: '', prompt: task, small: note(), act: btns(['hintb', hints ? 'Show move' : esc(T.hint), 'alt']) }); on('#hintb', hint); };
     // the first tap: the lesson's hint (free, as before). The second: the move, and the position no longer counts as a first try
     const hint = async () => {
       if (busy || ended || gone()) return;
-      if (!hints++) return bsSet(view, 'ask', { prompt: '', why: hintHtml(L), small: '' });
+      if (!hints++) return hintNext(), bsSet(view, 'ask', { prompt: '', why: hintHtml(L), small: '' });
       const fen = top().fen, best = await bestFor(fen); if (gone() || busy || !best || top().fen !== fen) return;
       helped = true; keep(); board.arrow(best, 'good');
       bsSet(view, 'ask', { why: '', prompt: '', say: T.bestWas(env.uciToSan(fen, best)), act: '' });
@@ -292,8 +292,8 @@ export function makeRookCUI(env) {
       menu(); await board.set(C.fen, false); if (gone()) return;
       await showLine(view, { demo: env.demo, start: C.fen, moves: [uci], me: C.me, done: ['exit', label()], onDone: next });
     };
-    const ask = () => { bsSet(view, 'ask', { msg: '', say: '', why: '', prompt: own ? T.cardAsk : T.cardAskG, small: spans(own ? T.cardFrom : T.cardFromReal), act: btns(['hintb', esc(T.hint), 'alt']) }); on('#hintb', hint); };
-    const hint = () => { if (busy || over) return; if (!hints++) return keep(), bsSet(view, 'ask', { prompt: '', why: hintHtml(L), small: '' }); show(best); };
+    const ask = () => { bsSet(view, 'ask', { msg: '', say: '', why: '', prompt: own ? T.cardAsk : T.cardAskG, small: spans(own ? T.cardFrom : T.cardFromReal), act: btns(['hintb', hints ? 'Show move' : esc(T.hint), 'alt']) }); on('#hintb', hint); };
+    const hint = () => { if (busy || over) return; if (!hints++) return keep(), hintNext(), bsSet(view, 'ask', { prompt: '', why: hintHtml(L), small: '' }); show(best); };
     board.onMove = async uci => {
       if (busy || over) return; busy = true; board.disable(); board.clearArrows && board.clearArrows();
       if (ok.has(uci)) { env.sfx.good(); end(true); verdict(true, oneSentence([moveSay(C.fen, uci, true), T.cardRight], 12), uci); busy = false; return; }

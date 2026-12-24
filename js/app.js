@@ -13,7 +13,7 @@ import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, lab
 import { stat as RSTAT } from './roasttext.js';
 import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, replayLine } from './core.js';
 import { keyReview } from './keyrevui.js'; // the game review's start, key moments and end (js/keyrevui.js)
-import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, onMore, oneLine, words, barGuard } from './bscreen.js';
+import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, onMore, oneLine, words, barGuard, hintNext } from './bscreen.js';
 import { dropLine, dangerOf, winningWords, refuteOk, quizPly, otherLineWith } from './truth.js';
 import { ANAV, repairGame } from './pv.js';
 import { narrate, explain, explainBetter, lessBest, whyNotText, tellsWhy } from './explain.js';
@@ -2930,11 +2930,11 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
     if (e.ply > 0) board.lastMove(g.uci[e.ply - 1]);
   };
   const ask = () => {
-    bsSet(view, 'ask', { prompt: task, msg: '', say: '', small, act: btns(['hint', 'Hint', 'alt']) });
+    bsSet(view, 'ask', { prompt: task, msg: '', say: '', small, act: btns(['hint', hinted ? 'Show move' : 'Hint', 'alt']) });
     $('#hint').onclick = () => {
       if (finished) return;
       if (hinted) return giveUp(); // the second tap shows the answer
-      hinted = true; board.mark(e.best.slice(0, 2), 'hint');
+      hinted = true; board.mark(e.best.slice(0, 2), 'hint'); hintNext();
       bsSet(view, 'ask', { prompt: '', msg: 'The marked piece moves. It counts as a miss.' });
     };
   };
@@ -5008,13 +5008,13 @@ function pieceRun(run, sess, done) {
   let askNote = '';
   // the question: one sentence and a quiet Hint
   const askScreen = () => {
-    bsSet(view, 'ask', { msg: curNote ? 'Your move.' : `${played()}Your move.`, say: '', why: curNote ? notePrompt(curNote) : '', small: askNote ? `<span id="asknote">${esc(askNote)}</span>` : '', act: btns(['hint', 'Hint', 'alt']) });
+    bsSet(view, 'ask', { msg: curNote ? 'Your move.' : `${played()}Your move.`, say: '', why: curNote ? notePrompt(curNote) : '', small: askNote ? `<span id="asknote">${esc(askNote)}</span>` : '', act: btns(['hint', slipped ? 'Show move' : 'Hint', 'alt']) });
     $('#hint').onclick = hint;
   };
   // the first tap marks the piece (a miss, as a wrong move is), the second shows the move
   const hint = () => {
     if (slipped) return reveal('Answer');
-    slip(); board.mark(ucis[k].slice(0, 2), 'hint'); say('The marked piece moves. It counts as a miss.');
+    slip(); board.mark(ucis[k].slice(0, 2), 'hint'); hintNext(); say('The marked piece moves. It counts as a miss.');
   };
   const grade = sess.grade || gradeCard; // the prep's drill grades a card at most once a day (docs/specs/2026-12-18-prep.md D7)
   const slip = () => {
@@ -5186,7 +5186,7 @@ function piece(P0, mode, done) {
   let hinted = false;
   // from memory: the first tap marks the piece (a miss, as a wrong move is), the second shows the move
   const hint = () => {
-    if (!hinted) { hinted = true; if (isLead()) leadSlips++; else errors++; board.mark(ucis[k].slice(0, 2), 'hint'); say('The marked piece moves. It counts as a miss.'); return; }
+    if (!hinted) { hinted = true; if (isLead()) leadSlips++; else errors++; board.mark(ucis[k].slice(0, 2), 'hint'); hintNext(); say('The marked piece moves. It counts as a miss.'); return; }
     board.clearMarks('hint'); board.arrow(ucis[k], 'good'); say(`The move is ${moves[k]}. Play it.`);
     $('#act').innerHTML = '';
   };
@@ -5370,7 +5370,7 @@ function refuteSession(list, i, right) {
       const res = (await best) || stored; if (sid !== SID || done) return;
       const u = res.l[0].pv[0];
       if (++hints > 1) return finish(false, null);
-      board.clearArrows(); board.mark(u.slice(0, 2)); $('#prompt').textContent = ''; $('#msg').textContent = 'The marked piece moves. It counts as a miss.';
+      board.clearArrows(); board.mark(u.slice(0, 2)); hintNext(); $('#prompt').textContent = ''; $('#msg').textContent = 'The marked piece moves. It counts as a miss.';
     };
   };
   // the engine starts at once, so the answer is ready when he moves
@@ -5645,7 +5645,7 @@ function surStep(list, i, right, after = null) {
     $('#hintb').onclick = () => {
       if (!best || done) return;
       if (hinted) return finish(false, null); // the second tap shows the answer
-      hinted = true; board.mark(best[0].uci.slice(0, 2), 'hint');
+      hinted = true; board.mark(best[0].uci.slice(0, 2), 'hint'); hintNext();
       bsSet(view, 'ask', { prompt: '', msg: 'The marked piece moves. It counts as a miss.' });
     };
   };
@@ -7091,13 +7091,13 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext, task = '', auto =
   // a hint marks the piece to move, a second one shows the move; it counts as a miss for the rating
   let hintAt = -1, replying = false, hinted = false, busy = false;
   const ask = (msg = '') => {
-    bsSet(view, 'ask', { msg, prompt: msg ? '' : task, say: '', small: '', act: btns(['hintb', 'Hint', 'alt']) });
+    bsSet(view, 'ask', { msg, prompt: msg ? '' : task, say: '', small: '', act: btns(['hintb', hintAt === k ? 'Show move' : 'Hint', 'alt']) });
     $('#hintb').onclick = () => {
       if (finished || busy || replying) return;
       fail(); hinted = true; board.clearMarks();
       $('#prompt').textContent = '';
       if (hintAt === k) { board.clearArrows(); board.arrow(sol[k], 'good'); $('#msg').textContent = 'Play the move on the arrow.'; $('#hintb').disabled = true; return; } // (there is nothing further to hint)
-      hintAt = k; board.mark(sol[k].slice(0, 2));
+      hintAt = k; board.mark(sol[k].slice(0, 2)); hintNext();
       $('#msg').textContent = 'The marked piece moves. It counts as a miss.';
     };
   };
@@ -7339,8 +7339,8 @@ function calcPuzzle(p, { header, onResult, onNext }) {
   // the question: Hint until he enters a move, then Undo and Check; the rest is in the "..." menu. note: a short word in place of the task
   const ask = (note = null) => {
     $('#seq').textContent = entered.length ? pvToSan(startFen, entered, 40).join(' ') : '';
-    bsSet(view, 'ask', { prompt: note === null ? task : '', msg: note ?? (entered.length ? '' : 'The pieces stay still.'), say: '', small: '', act: entered.length ? btns(['undo', 'Undo', 'alt'], ['check', 'Check']) : btns(['hintb', 'Hint', 'alt']) });
-    menuAdd(view, [entered.length && ['mhint', 'Hint'], ['peek', esc(T.peek)], ['reset', 'Reset'], ['chk', esc(T.before)], ['how', 'How it works']]);
+    bsSet(view, 'ask', { prompt: note === null ? task : '', msg: note ?? (entered.length ? '' : 'The pieces stay still.'), say: '', small: '', act: entered.length ? btns(['undo', 'Undo', 'alt'], ['check', 'Check']) : btns(['hintb', hinted ? 'Show move' : 'Hint', 'alt']) });
+    menuAdd(view, [entered.length && ['mhint', hinted ? 'Show move' : 'Hint'], ['peek', esc(T.peek)], ['reset', 'Reset'], ['chk', esc(T.before)], ['how', 'How it works']]);
     if ($('#hintb')) $('#hintb').onclick = hint;
     if ($('#mhint')) $('#mhint').onclick = hint;
     if ($('#undo')) { $('#undo').onclick = () => { if (!accepting || peeking) return; entered.pop(); unpick(); ask(); }; $('#check').onclick = () => check(); }
@@ -7365,7 +7365,7 @@ function calcPuzzle(p, { header, onResult, onNext }) {
   function hint() {
     if (!accepting || peeking) return;
     if (hinted) return result(false, 'Answer', `The first move is ${pvToSan(startFen, sol, 1)[0]}.`, onResult(false, p, { peeked }));
-    hinted = true; unpick();
+    hinted = true; unpick(); hintNext();
     let k = 0; while (k < entered.length && k < sol.length - 1 && entered[k] === sol[k]) k++;
     board.mark(sol[k].slice(0, 2), 'hint');
     ask('The marked piece moves. It counts as a miss.');
@@ -7761,7 +7761,7 @@ function bForceStep1(run) {
     if (finished) return;
     const next = !hint && pairs.find(q => !found.has(q));
     if (!next) return done(); // the second tap shows the answer
-    hint = next; mark(); note('The marked piece has one.');
+    hint = next; mark(); hintNext('Show the answer'); note('The marked piece has one.');
   };
 }
 function bForceStep2(run, nFound, nAll) {
@@ -8267,7 +8267,7 @@ function swapAsk(it, { header, replay, onGraded, onNext }) {
   $('#hintb').onclick = () => {
     if (done) return;
     if (hinted) return choose(null);
-    hinted = true;
+    hinted = true; hintNext('Show the answer');
     const from = [...new Set(F.seq.slice(1).map(s => s.from))];
     for (const f of from.length ? from : [sq]) board.mark(f, 'hint');
     $('.bs #why .line').hidden = true;
@@ -9770,7 +9770,7 @@ function threatStep(L, list, i, right) {
     $('#hintb').onclick = () => { // the first tap marks the piece that moves, the second shows the answer: both count as a miss
       if (hinted) return stage === 1 ? finish1(false, null) : finish2(false, null);
       hinted = true; okAll = false;
-      board.mark((stage === 1 ? x.threatPv[0] : x.defendPv[0]).slice(0, 2), 'hint');
+      board.mark((stage === 1 ? x.threatPv[0] : x.defendPv[0]).slice(0, 2), 'hint'); hintNext();
       bsSet(view, 'ask', { prompt: '', msg: 'The marked piece moves. It counts as a miss.' });
     };
   };

@@ -116,6 +116,7 @@ export async function slowpz({ url, browser: given } = {}) {
           // 3: a hint, then the answer
           sol = await asked(3); ids.push(await id());
           await page.click('#hintb'); await state('6-hint', 'hint', false);
+          check(await page.$eval('#hintb', e => e.textContent === (document.documentElement.lang === 'he' ? 'הראה את המסע' : 'Show move')), 'the second Hint says it shows the move', await page.$eval('#hintb', e => e.textContent));
           await page.click('#hintb'); await state('7-answer', 'answer', false);
           check(await page.$eval('#hintb', e => e.disabled), 'the move is on the board: Hint is off', 'still alive and does nothing');
           await solve(sol); await next();
