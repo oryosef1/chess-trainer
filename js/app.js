@@ -4310,23 +4310,25 @@ const newLimit = () => S.meta.newMoves || 25;
 // the starter repertoire's trees use the same keys as his own, so a reset is kept per repertoire
 const resetKey = T => T.key + (SR.useStarter(S.meta) ? '-s' : '');
 const resetOf = T => { const r = (S.meta.opReset || {})[resetKey(T)]; return r && !r.undone ? r : null; };
-// the cards of every line of the tree, the parked ones too
-const treeCardIds = T => [...regOf(T).cards.keys(), ...(T.parked ? regOf({ key: T.key, side: T.side, P: T.parked }).cards.keys() : [])];
+// what the reset r takes of the tree (js/openreset.js takes): the lines and card ids, less those it spared
+const cardIdsOf = (T, lines) => (lines.length ? [...CD.buildRegistry({ key: T.key, side: T.side, P: lines }).cards.keys()] : []);
+const takenBy = (T, r) => OR.takes(linesOf(T), r, lines => cardIdsOf(T, lines));
 // Old progress in an opening that was started over is dropped here and never deleted in the database: the server's copy may already hold the line
 // learned again under the same id.
 function applyResets() {
   if (!S.meta.opReset || !hasRep()) return;
   for (const T of allTrees()) {
     const r = resetOf(T); if (!r) continue;
-    for (const P of linesOf(T)) if (OR.isOld(pieceItem(P), r.at)) delete S.deck['k-' + P.id];
-    const m = cardsOf(T); for (const id of Object.keys(OR.splitOld(m, treeCardIds(T), r.at).gone)) delete m[id];
+    const { lines, ids } = takenBy(T, r);
+    for (const P of lines) if (OR.isOld(pieceItem(P), r.at)) delete S.deck['k-' + P.id];
+    const m = cardsOf(T); for (const id of Object.keys(OR.splitOld(m, ids, r.at).gone)) delete m[id];
   }
 }
 // the same for what the server sent ({ deck, cards }: js/store.js splitCards)
 function pruneResets(spl) {
   if (!S.meta.opReset || !hasRep()) return spl;
   const drop = new Map();
-  for (const T of allTrees()) { const r = resetOf(T); if (!r) continue; for (const P of linesOf(T)) drop.set('k-' + P.id, r.at); if (spl.cards[T.key]) spl.cards[T.key] = OR.splitOld(spl.cards[T.key], treeCardIds(T), r.at).map; }
+  for (const T of allTrees()) { const r = resetOf(T); if (!r) continue; const { lines, ids } = takenBy(T, r); for (const P of lines) drop.set('k-' + P.id, r.at); if (spl.cards[T.key]) spl.cards[T.key] = OR.splitOld(spl.cards[T.key], ids, r.at).map; }
   return { deck: spl.deck.filter(d => !(drop.has(d.id) && OR.isOld(d, drop.get(d.id)))), cards: spl.cards };
 }
 // a line this device dropped with a reset and the other device has learned again since
@@ -4344,10 +4346,11 @@ const dayLimit = () => newLimit(); // the setting; after starting over too (only
 function startOver(keys) {
   const at = Date.now();
   for (const T of allTrees().filter(t => keys.includes(t.key))) {
-    const k = resetKey(T), start = treeStart(T), { map, gone } = OR.splitOld(cardsOf(T), treeCardIds(T), at), items = linesOf(T).map(pieceItem).filter(Boolean);
-    const doc = OR.keepDoc({ key: k, at, cards: gone, items, prev: resetOf(T) ? undoDoc(T) : null });
+    const k = resetKey(T), start = treeStart(T), prev = resetOf(T), keep = OR.spare(T.parked, prev, pieceItem), r = { at, ...(start ? { start } : {}), ...(keep.length ? { keep } : {}) };
+    const { lines, ids } = takenBy(T, r), { map, gone } = OR.splitOld(cardsOf(T), ids, at), items = lines.map(pieceItem).filter(Boolean);
+    const doc = OR.keepDoc({ key: k, at, cards: gone, items, prev: prev ? undoDoc(T) : null });
     S.deck[doc.id] = doc; store.put('deck', doc.id, doc).catch(() => {});
-    (S.meta.opReset ||= {})[k] = { at, ...(start ? { start } : {}) };
+    (S.meta.opReset ||= {})[k] = r;
     for (const it of items) { delete S.deck[it.id]; store.remove('deck', it.id).catch(() => {}); }
     replaceInPlace(cardsOf(T), map); saveCards(T);
   }
@@ -4365,7 +4368,9 @@ function bringBack(keys) {
   S.opJust = null; saveMeta(); resetRedraw();
 }
 const resetRedraw = () => { ensureCards(); route(); };
-const canReset = T => !T.prep && (linesOf(T).some(pieceItem) || (treeStart(T) != null && !resetOf(T)));
+// (lines switched off are not his to reset: nothing of theirs offers the opening)
+const parkedCards = T => (T.parked ? regOf({ key: T.key, side: T.side, P: T.parked }).cards : new Map());
+const canReset = T => !T.prep && (T.P.some(pieceItem) || (!resetOf(T) && [...regOf(T).cards.keys()].some(id => cardsOf(T)[id] && !parkedCards(T).has(id))));
 const goneTrees = (trees = allTrees()) => trees.filter(T => resetOf(T) && undoDoc(T));
 // on: the openings ticked when it opens
 function resetSheet(on) {

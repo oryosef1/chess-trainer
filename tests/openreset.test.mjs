@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { splitOld, keepDoc, readDoc, expired, isOld, undoId, KEEP_DAYS, T } from '../js/openreset.js';
+import { spare, takes, splitOld, keepDoc, readDoc, expired, isOld, undoId, KEEP_DAYS, T } from '../js/openreset.js';
 import { mergeMeta } from '../js/merge.js';
 import { loadHe, hasHebrew } from '../js/i18n.js';
 
@@ -45,4 +45,47 @@ test('the sheet\'s words have Hebrew; the file is in the service worker\'s list'
   for (const s of Object.values(T)) assert.ok(hasHebrew(s), s);
   assert.ok(!hasHebrew('No such sentence here'));
   assert.ok(readFileSync(new URL('../sw.js', import.meta.url), 'utf8').includes("'./js/openreset.js'"));
+});
+
+/* ---- lines switched off when the opening is started over (the Alapin) stay ---- */
+const { WPIECES } = await import('../js/white.js');
+const { buildRegistry } = await import('../js/cards.js');
+const { mergeCards } = await import('../js/merge.js');
+const off = WPIECES.filter(P => /^w-al-/.test(P.id)), on = WPIECES.filter(P => !off.includes(P)), offIds = off.map(P => P.id);
+const idsOf = lines => (lines.length ? [...buildRegistry({ key: 'white', side: 'w', P: lines }).cards.keys()] : []);
+const all = () => Object.fromEntries(idsOf(WPIECES).map(id => [id, card(AT - 9, AT - 5)]));
+
+test('a switched-off opening keeps its lines and every card of theirs, a shared one too', () => {
+  assert.ok(off.length > 3 && on.length > 3);
+  const own = new Set(idsOf(off)), shared = idsOf(on).filter(id => own.has(id));
+  assert.ok(shared.length >= 1, 'the first move is shared');
+  const r = { at: AT, keep: spare(off, null, () => false) };
+  assert.deepEqual(r.keep, offIds);
+  // whether it is still switched off (lines = the others and then it) or back on (one list): the same is taken
+  for (const lines of [[...on, ...off], WPIECES]) {
+    const t = takes(lines, r, idsOf);
+    assert.deepEqual(t.lines.map(P => P.id).sort(), on.map(P => P.id).sort());
+    const { map, gone } = splitOld(all(), t.ids, AT);
+    assert.deepEqual(Object.keys(map).sort(), [...own].sort(), 'what is left is what the switched-off lines use');
+    assert.equal(Object.keys(gone).length + Object.keys(map).length, Object.keys(all()).length);
+  }
+  // a record without the list (made before this rule) takes everything, as it did, so that Undo's copy and the progress agree
+  const old = takes(WPIECES, { at: AT }, idsOf);
+  assert.equal(old.lines.length, WPIECES.length);
+  assert.deepEqual(splitOld(all(), old.ids, AT).map, {});
+});
+
+test('a second reset leaves what the one before took, and spares what was learned again', () => {
+  assert.deepEqual(spare(off, { at: AT }, () => false), [], 'taken, nothing learned again');
+  assert.deepEqual(spare(off, { at: AT }, P => P.id === offIds[1]), [offIds[1]]);
+  assert.deepEqual(spare(off, { at: AT, keep: [offIds[0]] }, () => false), [offIds[0]]);
+  assert.deepEqual(spare(undefined, null, () => true), []);
+});
+
+test('the list goes with the record through a merge, and the other device\'s cards of those lines stay', () => {
+  const r = { white: { at: AT, keep: offIds } };
+  for (const [o, t] of [[r, {}], [{}, r], [r, { white: { at: AT - 9 } }], [r, { white: { ...r.white, undone: true } }]]) assert.deepEqual(mergeMeta({ opReset: {} }, { opReset: o }, { opReset: t }).opReset.white.keep, offIds);
+  const stale = all(), here = splitOld(all(), takes(WPIECES, r.white, idsOf).ids, AT).map;
+  const merged = splitOld(mergeCards(here, stale), takes(WPIECES, r.white, idsOf).ids, AT).map;
+  assert.deepEqual(Object.keys(merged).sort(), idsOf(off).sort());
 });

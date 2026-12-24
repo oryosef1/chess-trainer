@@ -10,6 +10,17 @@ export const undoId = key => 'opundo-' + key;
 const num = x => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
 export const isOld = (x, at) => !!x && num(x.learnedAt) <= at;
 
+// Lines that are switched off when the opening is started over (the Alapin) are spared: the record keeps their ids (keep), so they stay on every
+// device, also after they are switched on again. prev: the reset in force before this one; a line that one took, and that was not learned again
+// since, stays taken. has: does the line have progress now
+export const spare = (parked, prev, has) => (parked || []).filter(P => !prev || (prev.keep || []).includes(P.id) || has(P)).map(P => P.id);
+// what the reset r takes of a tree. lines: every line of it; idsOf(lines): their card ids. A card a spared line shares with the others (1.e4) stays
+// -> { lines, ids }
+export function takes(lines, r, idsOf) {
+  const keep = new Set(r.keep || []), spared = new Set(idsOf(lines.filter(P => keep.has(P.id))));
+  return { lines: lines.filter(P => !keep.has(P.id)), ids: idsOf(lines).filter(id => !spared.has(id)) };
+}
+
 // a card map without the tree's old cards (ids: the cards of the tree's lines; another repertoire's cards under the same key are left alone)
 // -> { map, gone }: a new map, and the dropped cards by id
 export function splitOld(cards, ids, at) {

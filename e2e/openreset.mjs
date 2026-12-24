@@ -23,7 +23,8 @@ export async function openreset({ url, browser }) {
     const more = async () => { if (!(await page.$eval('#opmore', d => d.open))) { await tap('#opmore > summary'); await sleep(300); } };
     const noEnglish = async (what, root) => { if (en) return; const left = (await visibleEnglish(page, ign, root)).filter(x => !/^[\w-]+$/.test(x)); check(`${dev} ${what}: no English left`, !left.length, JSON.stringify(left.slice(0, 6))); };
     // per tree: lines learned, cards, lines known before and still to learn again
-    const state = () => page.evaluate(() => { const c = window.__ct; return Object.fromEntries(c.allTrees().filter(t => !t.prep).map(t => [t.key, { lines: t.P.filter(c.pieceItem).length, cards: Object.keys(c.cardsOf(t)).length, old: c.oldLeft(t), reset: !!c.resetOf(t) }])); });
+    // (off, offCards: the lines of an opening that is switched off and the cards they use: the Alapin)
+    const state = () => page.evaluate(() => { const c = window.__ct; return Object.fromEntries(c.allTrees().filter(t => !t.prep).map(t => { const own = t.parked ? c.CD.buildRegistry({ key: t.key, side: t.side, P: t.parked }).cards : new Map(), ids = Object.keys(c.cardsOf(t)); return [t.key, { lines: t.P.filter(c.pieceItem).length, cards: ids.filter(id => !own.has(id)).length, old: c.oldLeft(t), reset: !!c.resetOf(t), off: (t.parked || []).filter(c.pieceItem).length, offCards: ids.filter(id => own.has(id)).length }]; })); });
     try {
       await openApp(page, 'today'); await loadBackup(page, backup); errs.clear();
       await page.evaluate(async () => { window.__Chess = (await import('/lib/chess.js')).Chess; });
@@ -41,6 +42,10 @@ export async function openreset({ url, browser }) {
       const sh = await page.evaluate(() => { const s = document.querySelector('#orsheet'), b = s.querySelector('#orgo').getBoundingClientRect(); return { rows: [...s.querySelectorAll('[data-or]')].map(x => [x.dataset.or, x.checked]), role: s.getAttribute('role'), side: s.querySelector('.sheet').scrollWidth > s.querySelector('.sheet').clientWidth + 1, go: b.height, dir: getComputedStyle(s.querySelector('.sheet')).direction }; });
       check(`${dev} the sheet lists the openings with progress, all ticked`, sh.role === 'dialog' && sh.rows.length === keys.length && sh.rows.every(r => r[1] && keys.includes(r[0])) && !sh.side && sh.go >= 44 && sh.dir === (en ? 'ltr' : 'rtl'), JSON.stringify(sh));
       await snap('sheet'); await noEnglish('the sheet', '#orsheet');
+      if (keys.includes('white')) { // the switched-off lines are not counted there
+        const w = await page.evaluate(() => { const T = window.__ct.TREES.white; return { text: document.querySelector('#orsheet [data-or="white"]').closest('label').innerText, on: T.P.length, off: (T.parked || []).length }; });
+        check(`${dev} the sheet counts White without the switched-off lines`, w.off > 0 && w.text.includes(String(w.on)) && !w.text.includes(String(w.on + w.off)), JSON.stringify(w));
+      }
       await page.keyboard.press('Escape'); await sleep(200);
       check(`${dev} Esc closes it and nothing changed`, !(await page.$('#orsheet')) && JSON.stringify(await state()) === JSON.stringify(s0));
       await tap('#opreset'); await sleep(200);
@@ -65,6 +70,22 @@ export async function openreset({ url, browser }) {
       // and a line learned again there does come in, though this device deleted its old item
       const again = await page.evaluate(([sv, k]) => { const c = window.__ct, T = c.TREES[k], P = T.P[0], now = Date.now() + 1000; c.mergeServer({ meta: sv.meta, games: [], reviews: [], deck: [{ id: 'k-' + P.id, kind: 'caro2', piece: P.id, due: '2030-01-01', step: -1, reps: 0, lapses: 0, learnedAt: now }] }); const ok = !!c.pieceItem(P); delete c.S.deck['k-' + P.id]; return ok; }, [saved, K]);
       check(`${dev} a line learned again on the other device comes in`, again);
+
+      if (K === 'white') {
+        const off = () => page.evaluate(() => { const c = window.__ct, T = c.TREES.white, L = T.alapin, own = c.CD.buildRegistry({ key: 'white', side: 'w', P: L }).cards; return { lines: L.filter(c.pieceItem).length, cards: Object.keys(c.cardsOf(T)).filter(id => own.has(id)).length, on: !T.parked }; });
+        const flip = async () => { await go('openings'); await more(); await tap('#alapinsw'); await sleep(500); };
+        const before = await off();
+        check(`${dev} the switched-off opening kept its lines and cards`, s0[K].off >= 2 && s1[K].off === s0[K].off && s1[K].offCards === s0[K].offCards && !before.on, JSON.stringify([s0[K], s1[K]]));
+        // switched on again, and the old progress arriving from the other device: still there
+        await flip();
+        await page.evaluate(sv => { const c = window.__ct; c.mergeServer({ meta: { ...c.S.meta }, games: [], reviews: [], deck: [...sv.deck, ...Object.entries(sv.cards).map(([k, m]) => c.store.packCards(k, m))] }); }, saved);
+        const after = await off();
+        check(`${dev} switched on again and merged, they are still there`, after.on && after.lines === before.lines && after.cards >= before.cards, JSON.stringify([before, after]));
+        await flip();
+        // a move White shares with a taught line of the switched-off opening stays, and may still be due: only such moves are. Reviewed here (dated on), before a new line
+        const left = await page.evaluate(() => { const c = window.__ct, T = c.TREES.white, own = c.CD.buildRegistry({ key: 'white', side: 'w', P: T.parked }).cards, due = c.treeDue(T); for (const id of due) c.cardsOf(T)[id].due = '2030-01-01'; return { due: due.length, other: due.filter(id => !own.has(id)).length }; });
+        check(`${dev} what White still has due is shared with the switched-off opening`, left.other === 0 && left.due <= 3, JSON.stringify(left));
+      }
 
       // 4. a line he knew: from memory at once; a slip teaches it, a clean run is enough
       const open = () => page.evaluate(k => { const c = window.__ct; c.startLearn(c.treeNext(c.TREES[k])); }, K);
@@ -104,6 +125,14 @@ export async function openreset({ url, browser }) {
       check(`${dev} its page is at zero, with Undo`, (await state())[K].lines === 0 && !!(await page.$('#opundo')));
       await tap('#opundo'); await sleep(500);
       const s4 = await state(); check(`${dev} Undo gives it all back`, JSON.stringify(s4[K]) === JSON.stringify(s3[K]) && !(await page.$('#opundo')), JSON.stringify(s4[K]));
+      if (K === 'white') { // a reset that did take the switched-off lines (made with them on, or by an older version): Undo gives them back
+        const flip = async () => { await go('openings'); await more(); await tap('#alapinsw'); await sleep(500); };
+        const had = () => page.evaluate(() => window.__ct.TREES.white.alapin.filter(window.__ct.pieceItem).length);
+        const n0 = await had(); await flip(); await page.evaluate(() => window.__ct.startOver(['white'])); await sleep(400); await flip();
+        const n1 = await had(); await page.evaluate(() => window.__ct.bringBack(['white'])); await sleep(400);
+        const n2 = await had();
+        check(`${dev} Undo of a reset that took them gives them back`, n0 >= 2 && n1 === 0 && n2 === n0, JSON.stringify([n0, n1, n2]));
+      }
       check(`${dev} no errors`, !errs.list.length, JSON.stringify(errs.list.slice(0, 3)));
     } catch (e) { check(`${dev} ran to the end`, false, e.stack || e); await snap('crash'); }
     await close();

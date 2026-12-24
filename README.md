@@ -53,6 +53,9 @@ Starting an opening over ("Start over" under More; `js/openreset.js`, wiring in 
 a stale device cannot bring it back and nothing learned again is deleted. What went is kept 90 days in the deck document `opundo-<tree>` ("Undo" right after,
 "Bring back" in the sheet). The day's new moves stay his setting; while lines he knew are left the young-opening cap is off. Such a line starts from memory, one
 clean run and the plan question learn it again, and a slip teaches it as a new line.
+Lines that are switched off at that moment (the Alapin, under More) are not part of it: they keep their lines and cards, and so does a card they share with the
+others (the first move, a few transpositions), which may then still be due there. The record lists them (`keep`), so they also stay on the other device and after they are switched on again; the sheet does not count
+them. A record made before this rule has no list and took them; Undo and Bring back give them back.
 
 ## The starter repertoire
 
