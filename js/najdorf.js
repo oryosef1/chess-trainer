@@ -41,7 +41,7 @@ export const NPIECES = [
       Bb3: 'Step back now. With the bishop on c4, ...Nxe4 and then ...d5 would fork two of your pieces. On b3 it is safe and still aims at f7.',
       f3: 'Guard e4 and take the g4 square from his knight, so your e3 bishop stays. Now Qd2 and long castling come.',
     },
-    quiz: { before: 'Bc4', q: 'He plays ...g6 and ...Bg7 with his knight on c6. Where does your light bishop go?', mark: ['f7', 'd5'],
+    quiz: { before: 'Bc4', q: 'He plays ...g6 and ...Bg7 with his knight on c6. Your light bishop is still at home. What do you play?', mark: ['f7', 'd5'],
       options: [
         { san: 'Bc4', t: 'Bc4, watching d5', why: 'Right. The bishop aims at f7 and makes ...d5 hard for him (engine: about +0.3).' },
         { san: 'f3', t: 'f3, the usual set-up at once', why: 'Not yet: ...O-O and then ...d5 open the centre at once and he is equal (engine: about equal). Bc4 watches d5 first.' },
@@ -114,7 +114,7 @@ export const NPIECES = [
       Be3: 'Develop and give your d4 knight a second guard: his knight and his g7 bishop both aim at it.',
       Bc4: 'Aim at f7 and watch d5, the square his freeing move ...d5 needs.',
     },
-    quiz: { before: 'Nxd4', q: 'He played 2...g6 and took on d4. How do you take back?', mark: ['d4'],
+    quiz: { before: 'Nxd4', q: 'He played 2...g6 and took on d4. What do you play?', mark: ['d4'],
       options: [
         { san: 'Nxd4', t: 'Nxd4, with the knight', why: 'Right. You reach the same set-up as against 2...Nc6 (engine: about +0.5).' },
         { san: 'Qxd4', t: 'Qxd4, with the queen', why: 'Playable, and you have won with it (engine: about +0.4). But ...Nc6 then hits your queen, and it is a different set-up to learn.' },
@@ -132,7 +132,7 @@ export const NPIECES = [
       Qd2: 'Get ready for Bh6, to trade his strong g7 bishop, and for long castling.',
       'O-O-O': 'Castle long. Then g4 and h4 against his king, and Bh6.',
     },
-    quiz: { before: 'O-O-O', q: 'Both sides have developed. Where does your king go?', mark: ['e1', 'c1'],
+    quiz: { before: 'O-O-O', q: 'Both sides have developed. What do you play?', mark: ['e1', 'c1'],
       options: [
         { san: 'O-O-O', t: 'O-O-O, castle long', why: 'Right. Your king is safe and the attack with g4, h4 and Bh6 can start (engine: about +0.55).' },
         { san: 'Nd5', t: 'Nd5, into the centre', why: '...Nxd5 exd5 and the trades help him: your attack loses its pieces (engine: about equal).' },
@@ -262,7 +262,7 @@ export const NPIECES = [
       'O-O-O': 'Castle long. Your king leaves the centre, and his pawn on b4 is still undefended.',
       Qxb4: 'Take the pawn. He gets some play for it, but you are a pawn up and your knight comes back to c3 next (engine: about equal).',
     },
-    quiz: { before: 'Na4', q: 'His ...b4 attacks your c3 knight. Where does it go?', mark: ['b4', 'c3'],
+    quiz: { before: 'Na4', q: 'His ...b4 attacks your c3 knight. What do you play?', mark: ['b4', 'c3'],
       options: [
         { san: 'Na4', t: 'Na4, to the side', why: 'Right. The knight is safe on a4 and your queen now attacks b4.' },
         { san: 'O-O-O', t: 'O-O-O, castling first', why: '...bxc3 just takes your knight: it was attacked. Move it first (engine: Black about +4).' },
@@ -295,7 +295,7 @@ export const NPIECES = [
       Nce2: 'The knight steps away from ...b4 and can go on to g3.',
       Nf5: 'His ...e5 attacks your d4 knight. On f5 it is a strong attacker: it hits d6 and g7, and ...Bxf5 gxf5 opens your g-file.',
     },
-    quiz: { before: 'Nf5', q: 'His ...e5 attacks your d4 knight. Where does it go?', mark: ['e5', 'd4', 'f5'],
+    quiz: { before: 'Nf5', q: 'His ...e5 attacks your d4 knight. What do you play?', mark: ['e5', 'd4', 'f5'],
       options: [
         { san: 'Nf5', t: 'Nf5, forward', why: 'Right. The knight is strong on f5. If he takes it with ...Bxf5, gxf5 opens the g-file for your rooks (engine: about equal, with play for you).' },
         { san: 'Nb3', t: 'Nb3, back', why: 'Playable (engine: about equal), but passive: ...h6 and ...d5 come and he gets the centre.' },
@@ -441,7 +441,7 @@ export const NPIECES = [
       Qe2: 'A second guard for e4, and your queen also covers the d3 bishop.',
       f4: 'Take space on the kingside and get e5 ready.',
     },
-    quiz: { before: 'Bd3', q: 'He plays the Kan: ...a6 and ...Qc7. Where does your light bishop go?', mark: ['e4', 'c4'],
+    quiz: { before: 'Bd3', q: 'He plays the Kan: ...a6 and ...Qc7. Which bishop move do you play?', mark: ['e4', 'c4'],
       options: [
         { san: 'Bd3', t: 'Bd3, guarding e4', why: 'Right. e4 is safe and your bishop has a good post (engine: about +0.5).' },
         { san: 'Be3', t: 'Be3, the usual set-up', why: 'Not here: ...Nf6 with ...b5 or ...Bb4 gives him an easy game (engine: about equal). Bd3 guards e4 first.' },
@@ -572,7 +572,7 @@ export const NPIECES = [
       Qd2: 'The queen backs up your g5 bishop and you get ready to castle long.',
       'O-O-O': 'Castle long. Your rook comes to the d-file, behind your queen.',
     },
-    quiz: { before: 'Bg5', q: 'He plays ...Nc6, ...Nf6 and ...d6. Where does your dark bishop go?', mark: ['g5', 'f6'],
+    quiz: { before: 'Bg5', q: 'He plays ...Nc6, ...Nf6 and ...d6. Which bishop move do you play?', mark: ['g5', 'f6'],
       options: [
         { san: 'Bg5', t: 'Bg5, hitting the knight', why: 'Right. This is the Richter-Rauzer (engine: about +0.4).' },
         { san: 'Be3', t: 'Be3, as against the Najdorf', why: '...Ng4 comes at once and your bishop has to give way or be traded (engine: about equal).' },

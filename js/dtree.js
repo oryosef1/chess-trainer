@@ -529,7 +529,7 @@ export const DPIECES = [
   },
   "quiz": {
    "before": "c5",
-   "q": "White played the London: Bf4 and e3. Which pawn move hits his centre straight away?",
+   "q": "White played the London: Bf4 and e3. Which move hits his centre straight away?",
    "mark": [
     "d4",
     "c5"
@@ -580,7 +580,7 @@ export const DPIECES = [
   },
   "quiz": {
    "before": "Bf5",
-   "q": "The pawns are traded. Where does your c8 bishop go?",
+   "q": "The pawns are traded. Your c8 bishop is still at home. What do you play?",
    "mark": [
     "c8",
     "f5"
@@ -783,7 +783,7 @@ export const DPIECES = [
   },
   "quiz": {
    "before": "Bg6",
-   "q": "The knight on h4 attacks your bishop. Where does it go?",
+   "q": "The knight on h4 attacks your bishop. What do you play?",
    "mark": [
     "f5",
     "h4"
@@ -836,7 +836,7 @@ export const DPIECES = [
   },
   "quiz": {
    "before": "Bg4",
-   "q": "White built the Stonewall: c3, d4, e3, f4. Where does your c8 bishop belong?",
+   "q": "White built the Stonewall: c3, d4, e3, f4. Your c8 bishop is still at home. What do you play?",
    "mark": [
     "g4",
     "c8"
@@ -1198,7 +1198,7 @@ export const DPIECES = [
   },
   "quiz": {
    "before": "Bg4",
-   "q": "White plays quietly with b3. Your c8 bishop?",
+   "q": "White plays quietly with b3. Your c8 bishop is still at home. What do you play?",
    "mark": [
     "c8",
     "g4"
@@ -1304,7 +1304,7 @@ export const DPIECES = [
   },
   "quiz": {
    "before": "Nbd7",
-   "q": "Which piece hasn't moved yet and supports ...e5 later?",
+   "q": "Which move gets ready for ...e5 later?",
    "mark": [
     "b8",
     "d7"
@@ -1662,7 +1662,7 @@ export const DPIECES = [
   },
   "quiz": {
    "before": "Bf5",
-   "q": "White's bishop is on g2. Where does your c8 bishop go?",
+   "q": "White's bishop is on g2. Your c8 bishop is still at home. What do you play?",
    "mark": [
     "c8",
     "g2"
@@ -1715,7 +1715,7 @@ export const DPIECES = [
   },
   "quiz": {
    "before": "Qb6",
-   "q": "White's dark bishop is on g5, not on c1. Which pawn is now weak?",
+   "q": "White's dark bishop is on g5, not on c1. Which move uses that?",
    "mark": [
     "b2",
     "g5"
@@ -1923,7 +1923,7 @@ export const DPIECES = [
   },
   "quiz": {
    "before": "Bb7",
-   "q": "White won the pawn back with Bxc4. Which move develops your bishop best?",
+   "q": "White won the pawn back with Bxc4. Which move is best?",
    "mark": [
     "c8",
     "b7"

@@ -71,7 +71,7 @@ window.__appStarted = true;
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'histhreats', track: TT.lessonTrack, name: TT.lesson, kind: 'course', idea: [TT.lessonIdea], steps: [], practice: 'thrdrill', build: true, calc: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
 import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, resolveSet, classicBoard, LOOK_SET, skinOf, skinFontHref, skinBg } from './looks.js';
 import { initI18n, setLang, getLang, setNames, trNow, heHours, setName, oppName } from './i18n.js';
-import { day as planDay, weekFocus, learnedFirst, gameStart, FIVE_ITEMS } from './day.js';
+import { day as planDay, weekFocus, learnedFirst, gameStart, wantsReview, FIVE_ITEMS } from './day.js';
 import { todayHtml, playHtml, doneHtml, profileButton, backButton } from './todayui.js';
 import * as GU from './gamesui.js';
 import * as LU from './learnui.js';
@@ -1793,9 +1793,12 @@ const newLessonsN = () => LESSONS.filter(L => !lessonItem(L) && !L.calc).length;
 const prepLine = (n, d) => (d == null ? `Prep: ${n} new today` : `Prep: ${n} new today (game in ${d} days)`);
 /* ---- Today (docs/specs/2026-12-22-ui-plan.md): the app's state handed to js/day.js, and the pages of js/todayui.js ---- */
 // his rated games: of his time controls (bullet, and blitz on a rapid profile, never count), not cut short or abandoned
-const ratedGames = () => [...S.games.filter(g => S.imported.has(g.id)), ...S.queue.filter(g => !S.byId[g.id])]
-  .filter(g => g.end && !beforeProfile(g) && !PL.reviewsItself(g) && (!g.tc || wantGame(g.tc, gamesMode())));
-const dayGame = g => ({ id: g.id, rid: g.rid, start: gameStart(g), end: g.end * 1000, pending: !!g.pending, reviewed: !g.pending && !!(S.reviews[g.id] && S.reviews[g.id].done) });
+const isRated = g => g.end && !beforeProfile(g) && !PL.reviewsItself(g) && (!g.tc || wantGame(g.tc, gamesMode()));
+const ratedGames = () => [...S.games.filter(g => S.imported.has(g.id)), ...S.queue.filter(g => !S.byId[g.id])].filter(isRated);
+// does a game still ask for its review? Today's steps and the Games list's marks both ask here (js/day.js, wantsReview)
+const reviewedGame = g => !!(S.reviews[g.id] && S.reviews[g.id].done);
+const asksReview = (g, wait) => wantsReview({ reviewed: reviewedGame(g), self: PL.reviewsItself(g), loss: !!S.cls[g.id] && S.cls[g.id].score === 0, gate: !!wait && wait.id === g.id, today: isRated(g) && localDate(g.end * 1000) === localDate() });
+const dayGame = g => ({ id: g.id, rid: g.rid, start: gameStart(g), end: g.end * 1000, pending: !!g.pending, reviewed: !g.pending && !asksReview(g) });
 const itemsToday = dl => Object.values(dl.blockItems || {}).reduce((a, n) => a + n, 0);
 function dayState() {
   const dl = daily(), v = topVillain();
@@ -1856,7 +1859,7 @@ function dayState() {
   const gate = PL.ratedGate({ rules: RULES, lossRun: lossRunToday(), breakUntil, mustLeft: 0, lastUnreviewed: !!unrev });
   const skill = skillPlanEntry(must);
   const input = () => ({ hours, queues, pace, mustDos: mustOpen, done: dl.blockSecs || {}, reviewSecs: dl.reviewSecs || 0, prepNeed, skill,
-    games, last: unrev ? dayGame(unrev) : null, gate, breakUntil, learnedAt: (S.meta.learnDays || {})[today] || null,
+    games, last: unrev ? { ...dayGame(unrev), reviewed: false } : null, gate, breakUntil, learnedAt: (S.meta.learnDays || {})[today] || null,
     five: { on: (dl.five || 0) > (dl.full || 0), from: dl.fiveFrom || 0, items: itemsToday(dl) },
     waitFrom: (dl.waitFrom || 0) > (dl.waitStop || 0) && !games.some(g => g.end >= dl.waitFrom) ? dl.waitFrom : 0,   // (two stamps: daily counters merge by max)
     week: weekReview(), noGames: noOnline(), now: Date.now() });
@@ -2122,8 +2125,7 @@ const rapidOnlyHtml = () => '<p class="note" id="rapidonly"><span>Only games of 
 function vGames() {
   const F = S.gameFilter || 'all', q = S.gameQ || '', panel = !!S.gamePanel || F !== 'all' || !!q;
   const wait = lastGameUnreviewed() || oldGameToReview();
-  const reviewed = g => !!(S.reviews[g.id] && S.reviews[g.id].done);
-  const keep = g => { const f = S.gameFilter || 'all', score = S.cls[g.id].score; return f === 'all' || (f === 'loss' && score === 0) || (f === 'unrev' && score === 0 && S.imported.has(g.id) && !reviewed(g)) || (f === 'bl' && nBl(g) > 0); };
+  const keep = g => { const f = S.gameFilter || 'all', score = S.cls[g.id].score; return f === 'all' || (f === 'loss' && score === 0) || (f === 'unrev' && score === 0 && S.imported.has(g.id) && asksReview(g, wait)) || (f === 'bl' && nBl(g) > 0); };
   const opening = g => openingName(g, S.openings);
   const list = () => gameList(GU.searchGames(S.games.filter(keep), S.gameQ, opening), S.gameShown || GU.PAGE, wait);
   view.innerHTML = GU.gamesHtml({ notices: `${syncPill()}${chkLine()}${fpTodayHtml()}`, review: wait && { rid: wait.rid, opp: oppName(wait.opp) }, f: F, q, qLabel: trNow('Opponent or opening'), panel, list: list(), empty: !S.games.length, alone: noOnline(), analysing: !!S.queue.length && !S.sync.err,
@@ -2152,7 +2154,7 @@ function gameList(games, shown, wait = lastGameUnreviewed()) {
   const dayName = d => d === today ? '<span>Today</span>' : d === yest ? '<span>Yesterday</span>' : `<span data-notr>${shortDateL(new Date(d + 'T12:00').getTime())}</span>`; // the date stays as the phone writes it
   const row = g => {
     const score = S.cls[g.id].score, r = score === 1 ? 'win' : score === 0 ? 'loss' : 'draw';
-    const status = S.reviews[g.id] && S.reviews[g.id].done ? 'reviewed' : S.imported.has(g.id) && (score === 0 || (wait && g.id === wait.id)) ? 'review' : '';
+    const status = reviewedGame(g) ? 'reviewed' : S.imported.has(g.id) && asksReview(g, wait) ? 'review' : '';
     return GU.gameRow({ rid: g.rid, res: r + (voidRes(g) ? ' void' : ''), letter: wld(r), opp: oppName(g.opp), elo: g.oppElo, color: g.color, tc: blitzOf(g) ? fmtTc(g.tc) : '', opening: GU.shortOpening(openingName(g, S.openings)), status, badge: fpBadge(g) });
   };
   const { groups, more } = GU.byDay(games, shown, g => localDate(g.end * 1000));
@@ -5238,7 +5240,7 @@ function pieceRun(run, sess, done) {
       { const dn = sess.redo ? sess.redoDone : sess.answered, pb = view.querySelector('.topbar .progress i'); if (pb) pb.style.width = Math.round(dn / total * 100) + '%'; }   // the counter and the bar move with each answer
       k++; paint(); board.clearArrows(); board.clearMarks('hint');
       if (k > lastAsk) { tally(); const tt = view.querySelector('.topbar .tt b'); if (tt) { tt.textContent = P.name; barFit(view); } } // the line's name only once its last move is answered
-      // a missed card with a note says what he played in his game and what it allowed ("Show me": the rest), and Next goes on; right first time moves on by itself
+      // a missed card with a note says what he played in his game and what it allowed ("Show me": the rest), and Next goes on; every other right move goes on by itself
       const next = () => { $('#nx').onclick = async () => { bsSet(view, 'ask', { msg: '', say: '', why: '', act: '' }); board.clearArrows(); board.clearMarks('zone'); await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); step(); }; };
       if (curNote && slipped) {
         const nb = noteBox(T, reg, id, curNote), said = notePrompt(curNote); curNote = null;
@@ -5249,9 +5251,7 @@ function pieceRun(run, sess, done) {
           next(); return;
         }
       }
-      if (!slipped) { bsSet(view, 'right', { say: '', why: '', small: '', act: '' }); await new Promise(r => setTimeout(r, 350)); return step(); }
-      bsSet(view, 'right', { say: 'Remember it.', why: '', small: '', act: btns(['nx', 'Next']) }); next();
-      return;
+      bsSet(view, 'right', { say: '', why: '', small: '', act: '' }); await new Promise(r => setTimeout(r, 350)); return step(); // "Right" stays up while the reply plays
     }
     sfx.bad(); board.disable();
     await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]);
@@ -5314,13 +5314,16 @@ function piece(P0, mode, done, fromMemory = false) {
   const label = n => `${n % 2 === 0 ? (n / 2 + 1) + '.' : ''}${moves[n]}`;
   const heLabel = n => `${n % 2 === 0 ? (n / 2 + 1) + '.' : (n - 1) / 2 + 1 + '...'}${moves[n]}`;
   const played = () => (k > 0 ? `${T.him} played ${heLabel(k - 1)}. ` : '');
-  // from memory, only the new moves are played by you: the known start plays itself, from two of your moves before the first new one
+  // from memory the run starts at the first new move: the known start plays itself, from two of your moves before it
   let newFirst = P.from; while (newFirst < moves.length && newFirst % 2 !== mine) newFirst++;
-  const memStart = () => (leadMe() ? 0 : Math.max(0, newFirst - 4)); // "I play them": the memory round starts at move 1 and he plays his lead-in moves too
+  const memStart = () => Math.max(0, newFirst - 4); // "I play them": he plays those two too; "Played for me": they play themselves
   const isLead = () => round !== 'guided' && leadMe() && k < newFirst && k % 2 === mine; // one of his moves before the new part, in the memory round: lightly graded
   let round = 'guided', k = 0, errors = 0, quizDone = false, quizOn = false, asking = false; // asking: a question is open (no analysis meanwhile)
-  // after any slip, the new moves have to be played clean twice in a row
-  let slipped = false, streak = 0, leadSlips = 0;
+  // From memory: two clean runs in a row. A run with a slip is followed by the missed moves alone, then one last run: three runs at most
+  // (docs/specs/2026-12-16-move-cards.md, "Learning a new piece")
+  let streak = 0, leadSlips = 0, redo = null, last = false, missedHere = false; // redo: the plies being asked again
+  const weak = new Set(); // plies of the new part whose last answer from memory in this sitting was wrong
+  const miss = () => { if (isLead()) { leadSlips++; return; } errors++; if (round !== 'guided') { missedHere = true; weak.add(k); } };
   // A line he had learned before he started the opening over is taught like any new one. Its menu has, in the guided step only, "I remember it":
   // from memory at once, and one clean run is enough; after a slip it is taught as a new one
   let knew = fromMemory; if (knew) round = 'memory';
@@ -5332,20 +5335,20 @@ function piece(P0, mode, done, fromMemory = false) {
   $('#rp').hidden = true;
   if (offer) $('#irem').onclick = () => { cleanup(); piece(P0, mode, done, true); };
   board = new Board($('#b'), { fen: fenAt(0), orientation: T.side, onMove: uci => onMove(uci) });
-  const startAt = () => (round === 'guided' ? 0 : memStart());
+  const startAt = () => (round === 'guided' ? 0 : redo ? Math.max(0, redo[0] - 2) : memStart()); // a missed move: from one move before it
   const br = lineBrowser({ board, fenAt, ucis, heLabel, getK: () => k, repaint: () => paint() });
   anaHere(() => (asking ? null : { moves: lineShown({ ucis, k, at: br.at() }), color: T.side }));
   // ◀ ▶: in the learn step ▶ on the move he is to play plays it for him (walk the whole line with ▶); from memory it stops there
   const showable = () => round === 'guided' && !asking && !quizOn && k < ucis.length && k % 2 === mine && board.inputOn && br.at() == null;
   boardNav({ at: () => br.at(), n: () => k, go: p => br.go(p), live: () => br.live(), yieldToDemo: true,
     more: showable, show: async () => { if (!showable()) return; const u = ucis[k]; board.disable(); await board.play(u, true); return onMove(u); } });
-  if (window.__ct) window.__ct.line = { k: () => k, errors: () => errors, leadSlips: () => leadSlips, lead: () => isLead(), moves, newFirst, round: () => round, streak: () => streak, id: P0.id, tree: T.key };
-  const toStart = async () => { k = round === 'guided' ? 0 : memStart(); await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); };
+  if (window.__ct) window.__ct.line = { k: () => k, errors: () => errors, leadSlips: () => leadSlips, lead: () => isLead(), moves, newFirst, round: () => round, streak: () => streak, redo: () => redo, last: () => last, weak: () => [...weak], id: P0.id, tree: T.key };
+  const toStart = async () => { k = startAt(); await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); };
   const phase = () => {
     if ($('#leadtog')) $('#leadtog').hidden = round === 'guided'; // the toggle matters from the memory round on
     if ($('#irem')) $('#irem').hidden = round !== 'guided';
     $('#phase').textContent = knew ? 'You learned this line before: play it from memory.' : round === 'guided' ? 'Step 1 of 3: learn it.'
-      : slipped || streak ? `From memory: ${streak} of ${NEED} clean in a row.` : 'Step 2 of 3: from memory.';
+      : redo ? 'Step 2 of 3: the ones you missed.' : last ? 'Step 2 of 3: the last run.' : streak ? `From memory: ${streak} of ${NEED} clean in a row.` : 'Step 2 of 3: from memory.';
   };
   const paint = () => {
     $('#rp').hidden = !(startAt() > 0 && k > 0);
@@ -5363,7 +5366,7 @@ function piece(P0, mode, done, fromMemory = false) {
   let hinted = false;
   // from memory: the first tap marks the piece (a miss, as a wrong move is), the second shows the move
   const hint = () => {
-    if (!hinted) { hinted = true; if (isLead()) leadSlips++; else errors++; board.mark(ucis[k].slice(0, 2), 'hint'); hintNext(); say('The marked piece moves. It counts as a miss.'); return; }
+    if (!hinted) { hinted = true; miss(); board.mark(ucis[k].slice(0, 2), 'hint'); hintNext(); say('The marked piece moves. It counts as a miss.'); return; }
     board.clearMarks('hint'); board.arrow(ucis[k], 'good'); say(`The move is ${moves[k]}. Play it.`);
     $('#act').innerHTML = '';
   };
@@ -5377,16 +5380,18 @@ function piece(P0, mode, done, fromMemory = false) {
     board.disable(); // no input while his moves and the known start play by themselves: a tap there is not a slip (enabled again below)
     // his moves play by themselves; you play your own moves (from memory: only the new ones)
     await br.idle(); if (sidP !== SID) return;
-    while (k < ucis.length && (k % 2 !== mine || (round !== 'guided' && k < newFirst && !leadMe()))) {
+    const jump = redo ? redo.find(n => n >= k) - 2 : 0;
+    if (jump > k) { k = jump; await board.set(fenAt(k), false); if (sidP !== SID) return; board.lastMove(ucis[k - 1]); }
+    const plays = () => k % 2 !== mine || (round !== 'guided' && (redo ? !redo.includes(k) : k < newFirst && !leadMe()));
+    const over = () => k >= ucis.length || (!!redo && k > redo[redo.length - 1]);
+    while (!over() && plays()) {
       paint(); await new Promise(r => setTimeout(r, round !== 'guided' && k < newFirst ? leadWait() : moveWait())); if (sidP !== SID) return; await br.idle(); if (sidP !== SID) return; await board.play(ucis[k], true); sfx.move(); k++;
     }
     await br.idle(); if (sidP !== SID) return;
     paint();
-    if (k >= ucis.length) return endRound();
+    if (over()) return endRound();
     board.cb.removeArrows();
-    // the question comes once, before its move
-    if (!quizDone && k >= P.qFrom && moves[k] === P.quiz.before) return quiz(P.quiz, () => { quizDone = true; step(); }, true);
-    hinted = false;
+    hinted = false; missedHere = false;
     if (round === 'guided' && k < P.from) say(`${played()}Your move: you know this part already.`);
     else if (round === 'guided') { board.arrow(ucis[k], 'good'); showWhy(k); say(`${played()}Play ${moves[k]} (green arrow).`); }
     else {
@@ -5398,6 +5403,7 @@ function piece(P0, mode, done, fromMemory = false) {
   async function onMove(uci) {
     if (uci === ucis[k]) {
       sfx.move();
+      if (round !== 'guided' && !missedHere) weak.delete(k);
       // reasons only while learning the new moves; from memory it stays quiet unless you go wrong
       bsSet(view, 'ask', { say: '', act: '' }); board.clearMarks('hint'); phase();
       if (round === 'guided' && k < P.from && P.why[moves[k]]) showWhy(k, true);
@@ -5416,7 +5422,7 @@ function piece(P0, mode, done, fromMemory = false) {
       // the move of my other opening from here (a gambit beside my White lines): not a miss, and the move asked for stays unsaid
       const U = san && otherOpening(activeTrees(), T, fenAt(k), san);
       if (U && san !== moves[k]) { await board.set(fenAt(k), false); if (sidP !== SID) return; $('#msg').className = 'msg warn'; $('#msg').innerHTML = otherOpeningHtml(U, T); board.enable(T.side); if (NAVP) NAVP(); return; }
-      sfx.bad(); if (isLead()) leadSlips++; else errors++; // a lead-in slip shows the move and counts for nothing
+      sfx.bad(); miss(); // a lead-in slip shows the move and counts for nothing
       const why = P.why[moves[k]], one = oneLine(trNow(why || '')), rest = why && trNow(why) !== one ? `<div class="helpbox"><p>${esc(why)}</p></div>` : '';
       bsSet(view, 'wrong', { say: one || `The move is ${moves[k]}. Play it.`, why: moreBox(rest), act: btns(rest && ['more', 'Show me', 'alt']) });
       if (one) $('#phase').textContent = `Play ${moves[k]}.`; // the small line names the move when the sentence does not
@@ -5449,9 +5455,23 @@ function piece(P0, mode, done, fromMemory = false) {
       }
     };
   }
+  // The line's question comes after the line, never in the middle of it: the board goes back to the position it is about
+  function ask(then) {
+    const n = quizDone ? -1 : moves.findIndex((m, i) => i >= P.qFrom && i % 2 === mine && m === P.quiz.before);
+    if (n < 0) return false;
+    board.disable(); asking = true;
+    (async () => {
+      await new Promise(r => setTimeout(r, moveWait())); if (sidP !== SID) return; await br.idle(); if (sidP !== SID) return;
+      k = n; await board.set(fenAt(k), false); if (sidP !== SID) return; if (k > 0) board.lastMove(ucis[k - 1]);
+      $('#why').innerHTML = '';
+      quiz(P.quiz, () => { quizDone = true; then(); }, true);
+    })();
+    return true;
+  }
   async function endRound() {
     board.disable();
     if (round === 'guided') {
+      if (ask(endRound)) return;
       round = 'memory'; errors = 0; phase();
       bsSet(view, 'ask', { say: '', why: '', act: btns(['go2', 'Start']) }); say('Now play it again, from memory.', 'ok');
       $('#go2').onclick = async () => { $('#act').innerHTML = ''; await toStart(); step(); };
@@ -5464,25 +5484,33 @@ function piece(P0, mode, done, fromMemory = false) {
       $('#go2').onclick = async () => { $('#act').innerHTML = ''; $('#why').innerHTML = ''; await toStart(); step(); };
       await toStart();
     };
+    if (redo) { redo = null; last = true; return again('One last run, then the plan.', 'ok'); }
     if (knew && errors) { // not remembered: the usual three steps
-      const n = errors; knew = false; round = 'guided'; errors = 0; leadSlips = 0; phase();
+      const n = errors; knew = false; round = 'guided'; errors = 0; leadSlips = 0; weak.clear(); phase();
       bsSet(view, 'ask', { say: '', why: '', act: btns(['go2', 'Start']) }); say(`${n} slip${n > 1 ? 's' : ''}. Learn it again.`, 'bad');
       $('#go2').onclick = async () => { $('#act').innerHTML = ''; await toStart(); step(); };
       await toStart();
       return;
     }
-    if (errors) { slipped = true; streak = 0; return again(`Once more: ${NEED} clean runs in a row.`, 'bad'); }
-    streak++; sfx.good();
-    if (!knew && streak < NEED) return again(`Clean! ${streak} of ${NEED} in a row.`, 'ok');
-    planStep();
+    if (errors && !last) { // only what was missed, then one last run
+      streak = 0; redo = [...weak].sort((a, b) => a - b);
+      return again(redo.length > 1 ? `Now only the ${redo.length} moves you missed.` : 'Now only the move you missed.', 'bad');
+    }
+    if (!errors) sfx.good();
+    if (!last && ++streak < NEED && !knew) return again(`Clean! ${streak} of ${NEED} in a row.`, 'ok');
+    if (!ask(planStep)) planStep();
   }
   function planStep() {
     $('#phase').textContent = knew ? 'Last: the plan.' : 'Step 3 of 3: the plan.';
-    bsSet(view, 'ask', { say: '', why: `<div class="helpbox"><p>${esc(P.plan.text)}</p></div>`, act: btns(['pq', 'Check the plan']) }); bare(true); say('Clean from memory!', 'ok');
+    bsSet(view, 'ask', { say: '', why: `<div class="helpbox"><p>${esc(P.plan.text)}</p></div>`, act: btns(['pq', 'Check the plan']) }); bare(true);
+    if (errors) say('The moves you missed will be asked more often.'); else say('Clean from memory!', 'ok');
     $('#pq').onclick = () => quiz({ q: P.plan.q, options: P.plan.options, answer: P.plan.answer }, () => {
       // the marker says the piece is learned; the moves of its whole line that are not cards yet become cards (a second look in 30 minutes)
       const ctx = nowCtx(), made = CD.learnPiece({ reg: regOf(T), cards: cardsOf(T), P: P0, ...ctx });
-      if (made.length) saveCards(T);
+      // what was still wrong at its last try takes the usual slip: a new card keeps its second look in 30 minutes, an older one is due by tomorrow
+      const cards = cardsOf(T), slips = [...weak].map(n => CD.cardIdAt(regOf(T), CD.posKey(fenAt(n)), moves[n])).filter(id => cards[id]);
+      for (const id of slips) { const c = cards[id], x = CD.review(c, 1, { ...ctx, id }); cards[id] = made.includes(id) ? { ...x, due: c.due, at: c.at } : { ...x, due: c.due < x.due ? c.due : x.due }; }
+      if (made.length || slips.length) saveCards(T);
       paceStop(made.length); const dl = daily(); if (planTrees().includes(T)) { dl.newMoves = (dl.newMoves || 0) + made.length; (dl.newBy ||= {})[T.key] = (dl.newBy[T.key] || 0) + made.length; } saveMeta(); // a prep that is off is outside the budget
       const item = { id: 'k-' + P.id, kind: 'caro2', piece: P.id, due: addDays(ctx.today, 1), step: -1, reps: 0, lapses: 0, learnedAt: ctx.now };
       addXP(2 * made.length, 'new moves');

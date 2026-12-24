@@ -301,7 +301,7 @@ export const SB_DPIECES = [
       Be6: 'Develop the bishop with a good diagonal. Your position is solid and safe.',
     },
     quiz: {
-      before: 'Qxe7', q: 'White took your bishop on e7. How do you take back?', mark: ['e7', 'd8'],
+      before: 'Qxe7', q: 'White took your bishop on e7. What do you play?', mark: ['e7', 'd8'],
       ok: ['...Qxe7, with the queen', 'Right. The queen takes back and your pieces stay together. Then Nxd5 exd5 gives you an easy game.'],
       bad: [['Nxc3', '...Nxc3, an in-between move', 'Bxd8 and White takes your queen. You cannot ignore the bishop on e7.'],
         ['Bb7', '...Bb7, developing', 'Bxd8 and White takes your queen for nothing.']],
@@ -324,7 +324,7 @@ export const SB_DPIECES = [
       c6: 'Solidify the pawn on d5. You are very solid.',
     },
     quiz: {
-      before: 'exd5', q: 'White took on d5. How do you take back?', mark: ['d5', 'e6'],
+      before: 'exd5', q: 'White took on d5. What do you play?', mark: ['d5', 'e6'],
       ok: ['...exd5, with the pawn', 'Right. Your bishop on c8 is free and you control e4.'],
       bad: [['Qxd5', '...Qxd5, with the queen', 'Nc3 hits the queen and White gains time.'],
         ['Nf6', '...Nf6, ignoring it', 'dxe6 and White wins a pawn.']],

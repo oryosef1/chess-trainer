@@ -180,7 +180,7 @@ export const VPIECES = [
       bxc3: 'Take towards the centre, so the c-pawn can support d4.',
       d4: 'A big centre: pawns on d4 and e5 give you room.',
     },
-    quiz: { before: 'bxc3', q: 'He took your knight. How do you take back?', mark: ['c3', 'd4'], answer: 0, options: [
+    quiz: { before: 'bxc3', q: 'He took your knight. What do you play?', mark: ['c3', 'd4'], answer: 0, options: [
       O('bxc3', 'bxc3, towards the centre', 'Right. d4 is next, with a pawn on c3 behind it.'),
       O('dxc3', 'dxc3, opening the d-file', 'Also playable, but then you have no pawn left to push to d4.'),
       O('Qe2', 'Qe2, not taking yet', '...Nxe2 takes your queen.'),
