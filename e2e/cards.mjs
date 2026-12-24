@@ -26,7 +26,7 @@ async function state(page) {
   return page.evaluate(() => {
     const tb = window.__tb; if (!tb) return { kind: 'none' };
     const txt = document.querySelector('#view')?.innerText || '';
-    if (document.querySelector('#hub') && document.querySelector('.hero h2') && !document.querySelector('#hint, #show')) return { kind: 'end' };
+    if (document.querySelector('#hub, #sursee') && document.querySelector('.hero h2') && !document.querySelector('#hint, #show')) return { kind: 'end' };
     if (document.querySelector('#nx') && document.querySelector('#msg.ok')) return { kind: 'continue' };
     // asking: the quiet Hint is there; or a wrong answer, with the move still his to make
     if (document.querySelector('#hint, #retry, .bs[data-bs=wrong]') && tb.inputOn) return { kind: 'ask', fen: tb.fen(), redo: !!document.querySelector('.topbar.redo'), msg: document.querySelector('#msg')?.textContent || '' };
@@ -45,6 +45,8 @@ async function playSan(page, fen, san) { const m = new Chess(fen).move(san); awa
 // a legal move that is none of your cards here
 async function wrongSan(page, fen) { const cs = (await cardsAt(page, posOf(fen))).map(c => c.san); const all = new Chess(fen).moves().filter(m => !cs.includes(m) && !/[+#]/.test(m)); return all.find(m => hangs(fen, m)) || all[0]; }
 
+// a move that is not the line's is looked at before it counts (the engine, at most about 1.5 s): wait for that
+const judged = page => page.waitForFunction(() => !document.querySelector('.bs[data-bs="checking"]'), null, { timeout: 10000 });
 // does the move put a piece where a pawn takes it?
 const hangs = (fen, san) => { const c = new Chess(fen), m = c.move(san); return !m.captured && 'nbrq'.includes(m.piece) && c.moves({ verbose: true }).some(r => r.to === m.to && r.piece === 'p' && r.captured); };
 
@@ -63,12 +65,12 @@ async function answerAll(page, { slipAt = -1, onSlip = null, onAsk = null, tag =
     const cs = (await cardsAt(page, posOf(s.fen))).filter(c => c.due);
     if (onAsk && n === 0 && !s.redo) await onAsk(s);
     if (n === slipAt && !s.redo) {
-      const bad = await wrongSan(page, s.fen); await playSan(page, s.fen, bad); await sleep(500);
+      const bad = await wrongSan(page, s.fen); await playSan(page, s.fen, bad); await sleep(500); await judged(page);
       const hint = await page.evaluate(() => !!document.querySelector('.mk-hint') && !!document.querySelector('#msg.bad'));
       if (!hint) throw new Error('no hint after the first wrong move');
       if (hangs(s.fen, bad) && !(await page.waitForSelector('#why > .lead', { timeout: 30000 }).catch(() => null))) throw new Error(`a move that hangs a piece (${bad}) is not told why`);
       if (onSlip) await onSlip('hint');
-      await playSan(page, s.fen, bad); await sleep(600);
+      await playSan(page, s.fen, bad); await sleep(600); await judged(page);
       await page.waitForSelector('.ar-good', { timeout: 10000 }).catch(() => {}); // (the engine looks at the move first)
       const shown = await page.evaluate(() => !!document.querySelector('.ar-good') && !!document.querySelector('#msg.bad') && !document.querySelector('.mk-hint'));
       if (!shown) throw new Error('the move was not shown after the second wrong move');
@@ -130,7 +132,7 @@ async function sessionLoop(page, fn) {
 }
 // miss a card that has a note: two wrong moves, then the move is shown and the note waits under "Show me"
 async function missNote(page, fen) {
-  const bad = await wrongSan(page, fen); await playSan(page, fen, bad); await sleep(500); await playSan(page, fen, bad);
+  const bad = await wrongSan(page, fen); await playSan(page, fen, bad); await sleep(500); await judged(page); await playSan(page, fen, bad);
   await page.waitForSelector('#note', { state: 'attached', timeout: 8000 }); await sleep(300);
 }
 const text = (page, sel) => page.evaluate(sel => document.querySelector(sel)?.innerText || '', sel);
@@ -192,7 +194,7 @@ export async function book({ url, browser }) {
         await page.click('#rev'); await until(page, ['ask']);
         let withNote = 0, stops = 0;
         await sessionLoop(page, async (k, s) => {
-          if (round > 2 && !s.redo) { const bad = await wrongSan(page, s.fen); await playSan(page, s.fen, bad); await sleep(500); await playSan(page, s.fen, bad); await sleep(1500); }
+          if (round > 2 && !s.redo) { const bad = await wrongSan(page, s.fen); await playSan(page, s.fen, bad); await sleep(500); await judged(page); await playSan(page, s.fen, bad); await sleep(1500); }
           if (await page.$('#note')) withNote++;
           await playSan(page, s.fen, NOTE_BOOK[k]);
           if (round === 2) for (let i = 0; i < 6; i++) { if (await page.$('#nx, #note, #notebox')) { stops++; break; } await sleep(50); }
