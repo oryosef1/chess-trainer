@@ -1145,4 +1145,6 @@ export const HE_WHITE2 = {
  "Only the pawns": "רק את הרגלים",
  "...⟦0⟧ wins your ⟦1⟧: the ⟦2⟧ ⟦3⟧ was guarding that ⟦4⟧.": "...⟦0⟧ לוקח את ה⟦1⟧ שלך: ה⟦3⟧ ב־⟦2⟧ שמר על ה⟦4⟧ הזה.",
  "Bring a ⟦0⟧ to the d-file, facing his ⟦1⟧ ⟦2⟧. Your other ⟦3⟧ can go to ⟦4⟧ next.": "תביא ⟦0⟧ לטור d, מול ה⟦2⟧ שלו ב־⟦1⟧. ה⟦3⟧ השני שלך יכול לעבור ל־⟦4⟧ אחר כך.",
+ "Black played ...⟦0⟧, attacking your ⟦1⟧. What do you play?": "השחור שיחק ...⟦0⟧ ותוקף את ה⟦1⟧ שלך. מה תשחק?",
+ "Black's ⟦0⟧ went to ⟦1⟧. Look at his ⟦2⟧ on ⟦3⟧. What do you play?": "ה⟦0⟧ של השחור הלכה ל־⟦1⟧. תסתכל על ה⟦2⟧ שלו ב־⟦3⟧. מה תשחק?",
 };

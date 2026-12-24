@@ -772,7 +772,7 @@ export const WPIECES = [
   },
   "quiz": {
    "before": "Bb5",
-   "q": "Black played ...d5, attacking your bishop. Where should the bishop go?",
+   "q": "Black played ...d5, attacking your bishop. What do you play?",
    "mark": [
     "c4",
     "d5",
@@ -3524,7 +3524,7 @@ export const WPIECES = [
   },
   "quiz": {
    "before": "Nxd4",
-   "q": "Black took on d4. How do you take back?",
+   "q": "Black took on d4. What do you play?",
    "mark": [
     "d4"
    ],
@@ -3674,7 +3674,7 @@ export const WPIECES = [
   },
   "quiz": {
    "before": "Nxe4",
-   "q": "Black's queen went to d6. Who defends the knight on e4 now?",
+   "q": "Black's queen went to d6. Look at his knight on e4. What do you play?",
    "mark": [
     "e4",
     "d6"

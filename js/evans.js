@@ -385,7 +385,7 @@ export const EPIECES = [
       e5: 'Hit the queen again and take d6 and f6 away.',
       Qxc3: 'Now take the pawn. Your pieces are far ahead.',
     },
-    quiz: { before: 'Nxc3', q: 'He took on c3 with the bishop. What do you take back with?', mark: ['c3'], answer: 0, options: [
+    quiz: { before: 'Nxc3', q: 'He took on c3 with the bishop. What do you play?', mark: ['c3'], answer: 0, options: [
       O('Nxc3', 'Nxc3, developing', 'Right. A knight comes out, and if ...dxc3 your queen goes to b3 with a big attack.'),
       O('Qb3', 'Qb3, aiming at f7 first', '...Bxa1 takes your rook. You get something back, but much less than with Nxc3.'),
       O('Ng5', 'Ng5, going after f7', '...Nh6 covers f7 and the attack stalls.'),
@@ -401,7 +401,7 @@ export const EPIECES = [
       e5: 'Chase the f6 knight before he castles.',
       d5: 'Now the other knight has to move too.',
     },
-    quiz: { before: 'e5', q: 'His bishop is on b6 and his knight on f6. How do you use your centre?', mark: ['e5', 'f6'], answer: 0, options: [
+    quiz: { before: 'e5', q: 'His bishop is on b6 and his knight on f6. What do you play?', mark: ['e5', 'f6'], answer: 0, options: [
       O('e5', 'e5, chasing the knight', 'Right. The knight has to leave, and d5 comes next against the other one.'),
       O('Nc3', 'Nc3, developing', 'Good, but it lets him castle. e5 is much stronger.'),
       O('Ng5', 'Ng5, going after f7', '...O-O, and your knight has little to do on g5.'),
@@ -437,7 +437,7 @@ export const EPIECES = [
       Qa4: 'Attack the knight on a5 and get your queen out of its way.',
       Qxa5: 'Win the piece back. Material is level.',
     },
-    quiz: { before: 'Bxd5', q: 'He blocked your bishop with ...d5. How do you take?', mark: ['d5', 'f7'], answer: 0, options: [
+    quiz: { before: 'Bxd5', q: 'He blocked your bishop with ...d5. What do you play?', mark: ['d5', 'f7'], answer: 0, options: [
       O('Bxd5', 'Bxd5, with the bishop', 'Right. Queen and bishop still aim at f7.'),
       O('exd5', 'exd5, with the pawn', '...Na5 hits your queen and bishop, and the attack is over.'),
       O('Bb5', 'Bb5, pinning the knight', '...a6 and Black wins the fight in the centre.'),

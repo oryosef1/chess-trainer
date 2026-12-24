@@ -43,14 +43,10 @@ function limit(q) {
   return null;
 }
 
-// the Max Lange lines are being written in their own change; these two questions are fixed there
-const ELSEWHERE = new Set(['w-ml-bb4', 'w-tk-4d6']);
-
 test('every option of every opening question can answer it', () => {
   assert.ok(pieces.length > 500, `${pieces.length} questions read`);
   const bad = [];
   for (const P of pieces) {
-    if (ELSEWHERE.has(P.id)) continue;
     const ok = limit(P.quiz.q);
     if (!ok) continue;
     const wrong = P.quiz.options.filter(o => !ok(o)).map(o => o.san);
