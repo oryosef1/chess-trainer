@@ -56,6 +56,8 @@ const HUT = { loading: 'Loading the human opponent…', failed: "Couldn't load t
 import { installKeys, mainButtons } from './keys.js';
 import { gradeMove, retryPlies, nextPly, nearestPly, sameMove } from './retry.js';
 import * as RVL from './rvlines.js';
+import { openSetup } from './setupview.js';
+import { seedVars } from './setup.js';
 import { T as LT } from './rvlinestext.js';
 import * as PGN from './pgn.js'; // PGN export (a game or the analysis board as text)
 import { openShare, closeShare } from './pgnshare.js';
@@ -3140,7 +3142,7 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
 
 /* ---- step through a line on the board: green arrows for your moves, red for his ---- */
 // from: { start, moves } leading to start (the line from move 1, for "Analyze from here"), when the screen's own line does not
-function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks = null, from = null, onStep = null, quiet = false, named = false }) { // quiet: no arrows ("Show me"); named: the words around it name the first move
+function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks = null, mk = 'zone', from = null, onStep = null, quiet = false, named = false }) { // quiet: no arrows ("Show me"); named: the words around it name the first move
   const steps = [start], played = [];
   const c = new Chess(start);
   for (const u of moves) { try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); steps.push(c.fen()); played.push(u); } catch (err) { break; } }
@@ -3154,7 +3156,7 @@ function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks
     if (onStep) onStep(k); // (a screen's heading and bar follow at once, before the board turns)
     await board.set(steps[k], true);
     board.lastMove(k === 0 ? firstLast : played[k - 1]);
-    for (const sq of marks || []) board.mark(sq, 'zone');
+    for (const sq of marks || []) board.mark(sq, mk);
     const note = k > 0 && notes && notes[k - 1] ? `<b>${esc(notes[k - 1])}</b><br>` : '';
     if (k < played.length) {
       const mine = steps[k].split(' ')[1] === me;
@@ -9054,6 +9056,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
         for (const u of am) { let mv; try { mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); } catch (e) { break; } prev = { fen: c.fen(), uci: mv.lan, san: mv.san, over: c.isGameOver(), prev, k: prev.k + 1 }; main.push(prev); }
         if (main.length) { rec = kept; rec.R = R; rec.main = main; }
       }
+      for (const v of rec.vars) link(v); // (a pasted game's side lines come without their back links)
       free = !main.length; line = pathOf(null);
       cur = Math.max(0, Math.min(line.length - 1, ap == null ? line.length - 1 : ap));
     }
@@ -9069,12 +9072,10 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
     <div class="boardwrap"><div class="board" id="b" style="position:relative"></div></div>
     <section class="panel${compact ? ' ana1' : ''}">
       <div class="evalrow" id="evrow"><div class="evalbar" role="img" aria-label="White's winning chances"><i id="evw"></i></div><b id="evt" style="font-size:calc(14px*var(--desk-scale,1))">…</b></div>
-      ${compact ? `${moveList}${bestMove}` : ''}${PHONEQ.matches ? '' : compact ? '' : '<div id="opening"></div>'}<div id="coach"></div>
+      ${compact ? `${moveList}${bestMove}` : bestMove}${PHONEQ.matches ? '' : compact ? '' : '<div id="opening"></div>'}<div id="coach"></div>
       <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances" hidden></div>
       ${compact ? '' : moveList}${vHint}
       ${PHONEQ.matches ? '' : `${compact ? '<div id="opening"></div>' : ''}<div id="expl" class="explwrap"></div>`}
-      ${compact ? '' : bestMove}
-      <div id="pos" style="margin-top:12px"></div>
       ${PHONEQ.matches ? '<div id="alower"><div id="opening"></div><div id="expl" class="explwrap"></div></div>' : ''}
     </section>
     <div class="actions" id="aact"><button type="button" class="alt" id="aprev" aria-label="Back">◀</button><button type="button" class="alt" id="anext" aria-label="Forward">▶</button><button type="button" id="aback" data-key="enter" data-esc hidden>Back to the game</button><button type="button" class="alt" id="aflip">Flip</button><button type="button" class="alt" id="apos">Set up position</button></div>`;
@@ -9296,26 +9297,23 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
   $('#anext').onclick = () => { if (cur < line.length - 1) { cur++; show(); } };
   const turnTo = o => { orient = o; evSide(); bd.destroy(); setBd(new Board($('#b'), { fen: line[cur].fen, orientation: orient, onMove: uci => moved(uci), noFlip: true })); ensureLayer(); bd.lastMove(line[cur].uci); bd.enable(null); paintMark(); };
   $('#aflip').onclick = () => turnTo(orient === 'w' ? 'b' : 'w');
+  // the set-up screen (js/setupview.js) covers this page until Analyse, a game of his, or Back
+  let closeSetup = null;
+  const reset = (fen, o) => { R = { fen, uci: null, san: null, k: 0, prev: null }; main = []; rec = { vars: [], seq: 0 }; free = true; sel = null; line = [R]; cur = 0; if (orient !== o) turnTo(o); show(); window.scrollTo(0, 0); };
   $('#apos').onclick = () => {
-    const recent = S.games.slice(0, 8);
-    $('#pos').innerHTML = `${recent.length ? `<div class="helpbox"><p><b>Review one of your games</b></p><div class="list">${recent.map(x => `<button type="button" class="item" data-rv="${x.rid}"><span><b>${nm(oppName(x.opp))}</b> <small>${shortDate(x.end * 1000)} · ${S.cls[x.id].score === 1 ? 'won' : S.cls[x.id].score === 0 ? 'lost' : 'draw'}</small>${fpBadge(x) ? `<br>${fpBadge(x)}` : ''}</span></button>`).join('')}</div></div>` : ''}<div class="helpbox"><p><b>Set up a position</b></p><div class="row"><button type="button" class="alt" id="pstart">Start position</button><button type="button" class="alt" id="pcopy">Copy position</button></div>
-      <p class="note" style="margin-top:8px">Or paste a position (FEN) or a game (PGN):</p><textarea id="pfen" style="min-height:60px"></textarea><div class="row" style="margin-top:6px"><button type="button" id="pset">Use it</button></div><p class="msg" id="pmsg"></p></div>`;
-    showBelowBoard($('#pos'));
-    const reset = fen => { R = { fen, uci: null, san: null, k: 0, prev: null }; main = []; rec = { vars: [], seq: 0 }; free = true; sel = null; line = [R]; cur = 0; $('#pos').innerHTML = ''; if (orient !== color) turnTo(color); show(); }; // (a set-up position: its own orientation again)
-    for (const b of $('#pos').querySelectorAll('[data-rv]')) b.onclick = () => openReview(b.dataset.rv);
-    $('#pstart').onclick = () => reset(new Chess().fen());
-    $('#pcopy').onclick = async () => { try { await navigator.clipboard.writeText(line[cur].fen); $('#pmsg').textContent = 'Copied.'; } catch (e) { $('#pmsg').textContent = line[cur].fen; } };
-    $('#pset').onclick = () => {
-      const f = $('#pfen').value.trim();
-      try { new Chess(f); reset(f); return; } catch (e) { /* not a FEN: maybe a PGN */ }
-      // a PGN (his game, a study, a Chess.com analysis with side lines): its main line opens here from its start (Or, 2026-12-19)
-      try {
-        const g = new Chess(); g.loadPgn(f);
-        const h = g.history({ verbose: true }); if (!h.length) throw new Error('no moves');
-        openAnalysis(h[0].before, color, back, { moves: h.map(m => m.from + m.to + (m.promotion || '')), ply: h.length });
-      } catch (e) { $('#pmsg').className = 'msg bad'; $('#pmsg').textContent = 'That isn\'t a valid position or game.'; }
-    };
+    closeSetup = openSetup(root, {
+      fen: line[cur].fen, orientation: orient, onGame: openReview,
+      games: S.games.slice(0, 8).map(x => `<button type="button" class="item" data-rv="${x.rid}"><span><b>${nm(oppName(x.opp))}</b> <small>${shortDate(x.end * 1000)} · ${S.cls[x.id].score === 1 ? 'won' : S.cls[x.id].score === 0 ? 'lost' : 'draw'}</small>${fpBadge(x) ? `<br>${fpBadge(x)}` : ''}</span></button>`).join(''),
+      onAnalyse: ({ fen, orientation, pgn, same }) => {
+        if (pgn) { // a pasted game (his, a study, an analysis with side lines): its main line from its start, its side lines in the move list
+          seedVars(RVL.recOf('ana:' + pgn.start + ':' + pgn.moves.join(',')), pgn.vars);
+          openAnalysis(pgn.start, orientation, back, { moves: pgn.moves, ply: pgn.moves.length });
+        } else if (!same) reset(fen, orientation);
+        else if (orientation !== orient) turnTo(orientation);
+      },
+    });
   };
+  const shutSetup = () => { if (closeSetup) closeSetup(); closeSetup = null; };
   /* ----- the options (the ⚙ in the top bar): what the board shows of the engine; each switch is a pref, applied at once ----- */
   $('.topbar .bsz').insertAdjacentHTML('beforebegin', `<button type="button" class="aopt" aria-haspopup="true" aria-label="${esc(trNow(LT.options))}" title="${esc(trNow(LT.options))}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg><em class="lbl">${esc(LT.options)}</em></button>`);
   const applyOpts = () => {
@@ -9367,11 +9365,11 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
   })();
   const prevShare = SHARE; SHARE = mineShare;
   const unshare = () => { if (SHARE === mineShare) SHARE = own ? prevShare : null; };
-  if (!own) LEAVERS.add(() => { unshare(); closeShare(); });
+  if (!own) LEAVERS.add(() => { shutSetup(); unshare(); closeShare(); });
   applyOpts();
   // (only a failed start says the engine could not start: an error of the board's own drawing is not the engine's)
   if (engOn()) startEngine(); else show();
-  return () => { engine.cancelOwner(owner); closeOpts(); unshare(); closeShare(); if (ro) ro.disconnect(); if (bd) bd.destroy(); };
+  return () => { engine.cancelOwner(owner); shutSetup(); closeOpts(); unshare(); closeShare(); if (ro) ro.disconnect(); if (bd) bd.destroy(); };
 }
 // moves (UCI from fen) and ply: the board opens with that game in its move list, at that ply (sparring's Analyse: the game from move 1, so the opening panel names it)
 const openAnalysis = (fen, color = 'w', back = here(), { moves = null, ply = null, src = null } = {}) => { S.analysisFen = fen; S.analysisColor = color; S.analysisBack = back; S.analysisMoves = moves; S.analysisPly = ply; S.analysisSrc = src; go('analysis'); };
@@ -10321,7 +10319,7 @@ function vEg(id) {
     <p class="prompt">The idea</p>${L.idea.map(t => `<p>${esc(t)}</p>`).join('')}</section>
     <div class="actions"><button type="button" id="start">Play ${L.positions.length} position${L.positions.length === 1 ? '' : 's'}</button></div>`;
   board = new Board($('#b'), { fen: L.demo.fen, orientation: me });
-  boardDemo($('#demo'), { start: L.demo.fen, moves: L.demo.moves.split(' '), me: L.demo.fen.split(' ')[1], notes: L.demo.notes, marks: L.marks })(0);
+  boardDemo($('#demo'), { start: L.demo.fen, moves: L.demo.moves.split(' '), me: L.demo.fen.split(' ')[1], notes: L.demo.notes, marks: L.marks, mk: 'key' })(0);
   $('#start').onclick = () => egResume(L, AT.load('eg:' + L.id, egContent(L)));   // Play goes on from the one he was on
 }
 const egContent = L => contentId(L.positions.map(p => p.fen));
@@ -11921,6 +11919,7 @@ async function bootWarm(rep, url) {
     if ([...ANA.ov.querySelectorAll('[role="dialog"]')].some(d => d.childElementCount > 0 && !d.closest('.tmenu'))) return; // the promotion picker keeps its keys (not the "..." menu)
     if (document.getElementById('shsheet')) return; // (the Share sheet has its own keys)
     e.stopImmediatePropagation();
+    if (ANA.ov.classList.contains('su-on')) { if (e.key === 'Escape' && !e.repeat) { e.preventDefault(); ANA.ov.querySelector('.su-top .x').click(); } return; } // (the set-up screen is open: Esc closes it)
     { const so = ANA.ov.querySelector('#aopts'); if (so) { if (e.key === 'Escape' && !e.repeat) { e.preventDefault(); so.querySelector('#aoptx').click(); } return; } } // (the options sheet is open: Esc closes it)
     if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test((e.target && e.target.tagName) || '')) return;
     const click = q => { const b = ANA.ov.querySelector(q); if (b && !b.disabled) { e.preventDefault(); b.click(); } };

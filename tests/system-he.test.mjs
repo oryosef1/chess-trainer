@@ -7,7 +7,8 @@ globalThis.localStorage = { getItem: () => null, setItem: () => {} };
 globalThis.document = { documentElement: { classList: { toggle() {} } }, addEventListener() {} };
 const { hasHebrew, mask, unmaskHe } = await import('../js/i18n.js');
 const { HE } = await import('../js/i18n-he.js');
-const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+// the screens' words: app.js, and the set-up screen (its title lives there)
+const app = ['app', 'setupview'].map(f => readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8')).join('\n');
 
 // [a sentence as it is shown, the text the source must hold]
 const SAID = [
