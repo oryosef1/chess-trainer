@@ -73,7 +73,7 @@ const S_PIECES = [
     },
     quiz: { before: 'Qxd5', q: 'White took back on e2 with the knight. The d5 pawn is loose. What now?', mark: ['d5'],
       options: [
-        { san: 'Qxd5', t: 'Qxd5, the queen takes', why: 'Right. The pawn comes back and your queen is safe: no knight on c3 can chase it yet.' },
+        { san: 'Qxd5', t: 'Qxd5, the queen takes', why: 'Right. The pawn comes back, and if Nc3 hits the queen it has a safe retreat to d7.' },
         { san: 'Nxd5', t: 'Nxd5, the knight takes', why: 'Playable, but White gets c4 with tempo and a nicer centre.' },
         { san: 'c6', t: 'c6, a gambit', why: 'You don\'t need to give anything: after dxc6 Nxc6 you are simply a pawn down.' },
       ], answer: 0 },
@@ -235,7 +235,7 @@ const S_PIECES = [
         { san: 'Qd8', t: 'Qd8, the queen goes home', why: 'Too passive: you lose time and White develops with Nf3 and Bd3.' },
         { san: 'Qf5', t: 'Qf5, the queen to f5', why: 'The queen blocks your own bishop and gets hit by Bd3.' },
       ], answer: 0 },
-    plan: { text: 'Equal and easy. Castle after ...Be7 or ...Bb4+. If White takes on e5, trade queens: the endgame is fine for you.',
+    plan: { text: 'Equal and easy. Castle after ...Be7 or ...Bb4+. If White takes on e5, castle long at once: the game stays equal.',
       q: 'Why is your queen safe on d5 here?', options: ['No knight can chase it, and c4 would leave d4 weak', 'The bishop protects it', 'It can\'t be attacked'], answer: 0 },
   },
   {
@@ -255,7 +255,7 @@ const S_PIECES = [
         { san: 'e6', t: 'e6, a gambit', why: 'Not needed here: after dxe6 Bxe6 you are just a pawn down.' },
         { san: 'g6', t: 'g6, the bishop to g7', why: 'Too slow: c4 holds the d5 pawn and White stays a pawn up.' },
       ], answer: 0 },
-    plan: { text: 'Finish with ...O-O. The d4 pawn is your target: knights on c6 and b6, bishop on g4. If White pushes d5, take it.',
+    plan: { text: 'Finish with ...O-O. The d4 pawn is your target: the c6 knight hits it, the g4 bishop presses its defender and the b6 knight watches c4. If White pushes d5, take it.',
       q: 'What do your pieces aim at here?', options: ['The d4 pawn', 'The f2 pawn', 'The b2 pawn'], answer: 0 },
   },
   {
@@ -348,12 +348,12 @@ const S_PIECES = [
       options: [
         { san: 'e5', t: 'e5, take the centre', why: 'Right. White wins e4 back, but you get the centre for free.' },
         { san: 'Qd5', t: 'Qd5, hold the pawn', why: 'The queen gets chased: Nc3 and d3 and White is fine.' },
-        { san: 'f5', t: 'f5, hold the pawn', why: 'This weakens your king: d3 and Qh5+ ideas are dangerous.' },
+        { san: 'f5', t: 'f5, hold the pawn', why: 'This weakens your king: after Bc4, the knight and bishop both hit f7.' },
       ], answer: 0 },
     plan: { text: 'You are better: develop with ...Nf6, ...Be7 and ...O-O. The e5 pawn gives you space.',
       q: 'Why is ...e5 good here?', options: ['It takes the centre while White spends moves winning back e4', 'It wins a piece', 'It protects f7'], answer: 0 },
   },
-  {"id": "s-port-bb5c", "group": "Against 3.d4: the Portuguese (3...Bg4)", "name": "Portuguese: 4.f3 Bf5 5.Bb5+", "requires": ["s-port"], "moves": "e4 d5 exd5 Nf6 d4 Bg4 f3 Bf5 Bb5+ c6 dxc6 Nxc6 Bxc6+ bxc6 Ne2 e6 c4 Be7 O-O O-O", "from": 8, "why": {"c6": "Gambit style: give the d5 pawn back with interest. Your pieces come out fast and the f3 pawn has weakened White's king.", "Nxc6": "Take back with development. The knight hits d4.", "bxc6": "Take back towards the centre. The b-file opens for your rook.", "e6": "Free the f8 bishop and keep the d5 square.", "Be7": "Develop and castle. You are a pawn down, with the bishop pair and open lines.", "O-O": "King safe; next ...Qb6, ...Rab8 and ...c5 against White's centre. White is a little better, but your play is easy."}, "quiz": {"before": "e6", "q": "You are a pawn down for development. Which quiet move keeps the compensation?", "mark": ["e6", "f8"], "options": [{"san": "e6", "t": "...e6, freeing the bishop", "why": "Right. ...Be7 and ...O-O come next, and White still has to fix f3."}, {"san": "Bxc2", "t": "...Bxc2, winning the pawn back", "why": "After Qxc2 you have lost the bishop."}], "answer": 0}, "plan": {"text": "Pawn down for the bishop pair and open lines; White is a little better with exact play. Play ...Qb6, ...Rab8, ...c5 and ...Rfd8. White's f3 weakened his king.", "q": "What did you get for the pawn?", "options": ["Development, the bishop pair and open lines", "Nothing", "A better pawn structure"], "answer": 0}},
+  {"id": "s-port-bb5c", "group": "Against 3.d4: the Portuguese (3...Bg4)", "name": "Portuguese: 4.f3 Bf5 5.Bb5+", "requires": ["s-port"], "moves": "e4 d5 exd5 Nf6 d4 Bg4 f3 Bf5 Bb5+ c6 dxc6 Nxc6 Bxc6+ bxc6 Ne2 e6 c4 Be7 O-O O-O", "from": 8, "why": {"c6": "Gambit style: let the pawn go. Your pieces come out fast and the f3 pawn has weakened White's king.", "Nxc6": "Take back with development. The knight hits d4.", "bxc6": "Take back towards the centre. The b-file opens for your rook.", "e6": "Free the f8 bishop and keep the d5 square.", "Be7": "Develop and castle. You are a pawn down, with the bishop pair and open lines.", "O-O": "King safe; next ...Qb6, ...Rab8 and ...c5 against White's centre. White is a little better, but your play is easy."}, "quiz": {"before": "e6", "q": "You are a pawn down for development. Which quiet move keeps the compensation?", "mark": ["e6", "f8"], "options": [{"san": "e6", "t": "...e6, freeing the bishop", "why": "Right. ...Be7 and ...O-O come next, and White still has to fix f3."}, {"san": "Bxc2", "t": "...Bxc2, winning the pawn back", "why": "After Qxc2 you have lost the bishop."}], "answer": 0}, "plan": {"text": "Pawn down for the bishop pair and open lines; White is a little better with exact play. Play ...Qb6, ...Rab8, ...c5 and ...Rfd8. White's f3 weakened his king.", "q": "What did you get for the pawn?", "options": ["Development, the bishop pair and open lines", "Nothing", "A better pawn structure"], "answer": 0}},
   {"id": "s-bb5-bxd7", "group": "Against 3.Nc3, 3.Nf3 and 3.Bb5+", "name": "3.Bb5+ Bd7 4.Bxd7+", "requires": ["s-bb5"], "moves": "e4 d5 exd5 Nf6 Bb5+ Bd7 Bxd7+ Qxd7 c4 c6 d4 cxd5", "from": 6, "why": {"Qxd7": "Take with the queen. Your knights stay flexible, and the queen eyes d5.", "c6": "Hit the d5 pawn again. If White keeps it with c4, you open the centre.", "cxd5": "Win the pawn back. Equal, and your pieces are easy to develop."}, "quiz": {"before": "Qxd7", "q": "White traded on d7. How do you take back?", "mark": ["d7"], "options": [{"san": "Qxd7", "t": "...Qxd7", "why": "Right. You keep the d5 pawn under fire and get it back. Equal."}, {"san": "Nbxd7", "t": "...Nbxd7", "why": "Natural, but after c4 the d5 pawn stays: you are just a pawn down."}, {"san": "Nfxd7", "t": "...Nfxd7", "why": "This knight stops guarding d5. White is clearly better."}], "answer": 0}, "plan": {"text": "Win the d5 pawn back with ...c6, then develop ...Nc6, ...e6 and ...Be7. An equal, comfortable game.", "q": "Which white pawn do you win back?", "options": ["d5", "c4", "b2"], "answer": 0}},
   {"id": "s-nc3-nf3", "group": "Against 3.Nc3, 3.Nf3 and 3.Bb5+", "name": "3.Nc3 Nxd5 4.Nf3 (or 4.d4)", "requires": ["s-nc3"], "moves": "e4 d5 exd5 Nf6 Nc3 Nxd5 Nf3 Nxc3 bxc3 g6 d4 Bg7", "from": 6, "why": {"Nxc3": "Trade knights. White gets a big centre, but it is a target: a Grunfeld structure you know.", "g6": "Fianchetto. The bishop on g7 will hit c3 and d4.", "Bg7": "Bishop on the long diagonal. Next ...O-O, ...c5 and ...Nc6 against d4."}, "quiz": {"before": "Nxc3", "q": "White played 4.Nf3 and lets your knight stay on d5. What is your plan?", "mark": ["d5", "c3"], "options": [{"san": "Nxc3", "t": "...Nxc3 and ...g6", "why": "Right. A Grunfeld setup: you attack White's centre with ...Bg7 and ...c5. Equal."}, {"san": "Nb6", "t": "...Nb6, retreating", "why": "After d4 and Bf5 White has a free centre and you have nothing to hit. White is better."}, {"san": "Nf4", "t": "...Nf4, active", "why": "After d4 the knight has to go back. White gains time and is clearly better."}], "answer": 0}, "plan": {"text": "Against 4.d4 play 4...Nxc3 5.bxc3 g6 too: same plan. Then ...O-O, ...c5, ...Nc6 and ...Qa5 against c3 and d4.", "q": "What does your g7 bishop attack?", "options": ["c3 and d4", "b2 and a1 only", "Nothing"], "answer": 0}},
 ];
