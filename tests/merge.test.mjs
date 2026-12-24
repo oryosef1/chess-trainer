@@ -1,7 +1,7 @@
 // The merge of two devices' progress (js/merge.js): cards, deck items, settings.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { same, equalDoc, cardWins, mergeCards, itemWins, mergeItem, mergeMeta } from '../js/merge.js';
+import { same, equalDoc, cardWins, mergeCards, itemWins, mergeItem, mergeMeta, mergeReview } from '../js/merge.js';
 
 const T0 = 1_700_000_000_000;
 const card = (last, reps = 1, extra = {}) => ({ S: 3, D: 5, due: '2026-12-25', reps, lapses: 0, learnedAt: T0, ...(last ? { last } : {}), ...extra });
@@ -32,6 +32,13 @@ test('deck items: the later graded wins, ours on a tie, a retired one beats an e
   assert.equal(mergeItem(a, b), b); assert.equal(mergeItem(b, a), b); assert.equal(mergeItem(a, { ...a }).last, a.last);
   assert.ok(itemWins({ ...a, retired: true }, a) && !itemWins(a, { ...a, retired: true }));
   assert.ok(itemWins(a, undefined));
+});
+test('reviews: the steps of both devices count, and a finished one stays finished', () => {
+  const a = { id: 'g', flags: {}, done: false, sum: true, seen: [3, 9] }, b = { id: 'g', flags: { 5: 1 }, done: true, at: 70, seen: [5, 3], v: 1 };
+  assert.deepEqual(mergeReview(a, b), { id: 'g', flags: { 5: 1 }, done: true, sum: true, seen: [3, 9, 5], at: 70, v: 1 });
+  assert.ok(mergeReview(b, a).done && mergeReview(b, a).at === 70 && mergeReview(b, a).sum);
+  assert.ok(equalDoc(mergeReview(b, b), b));
+  assert.deepEqual(mergeReview(undefined, b), b);
 });
 test('settings: a field only one side changed takes that side (three-way)', () => {
   const base = { a: 1, look: 'club', list: ['x'] };
