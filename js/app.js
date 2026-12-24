@@ -2040,6 +2040,8 @@ function endWord(g, score) {
   return '';
 }
 // Games: the newest first, by day, GU.PAGE at a time; one main button only when a game waits for review (js/gamesui.js)
+// said where a new account finds nothing: a blitz player's games do not come in unless he asks for them
+const rapidOnlyHtml = () => '<p class="note" id="rapidonly"><span>Only games of 10 minutes or more come in.</span> <a href="#settings-games">Bring in blitz too</a></p>';
 function vGames() {
   const F = S.gameFilter || 'all', q = S.gameQ || '', panel = !!S.gamePanel || F !== 'all' || !!q;
   const wait = lastGameUnreviewed();
@@ -2047,7 +2049,8 @@ function vGames() {
   const keep = g => { const f = S.gameFilter || 'all', score = S.cls[g.id].score; return f === 'all' || (f === 'loss' && score === 0) || (f === 'unrev' && score === 0 && S.imported.has(g.id) && !reviewed(g)) || (f === 'bl' && nBl(g) > 0); };
   const opening = g => openingName(g, S.openings);
   const list = () => gameList(GU.searchGames(S.games.filter(keep), S.gameQ, opening), S.gameShown || GU.PAGE, wait);
-  view.innerHTML = GU.gamesHtml({ notices: `${syncPill()}${chkLine()}${fpTodayHtml()}`, review: wait && { rid: wait.rid, opp: wait.opp }, f: F, q, qLabel: trNow('Opponent or opening'), panel, list: list(), empty: !S.games.length, profileLabel: trNow('Profile') });
+  view.innerHTML = GU.gamesHtml({ notices: `${syncPill()}${chkLine()}${fpTodayHtml()}`, review: wait && { rid: wait.rid, opp: wait.opp }, f: F, q, qLabel: trNow('Opponent or opening'), panel, list: list(), empty: !S.games.length, analysing: !!S.queue.length && !S.sync.err,
+    hint: !isBlitz() && LI.sitesOf(S.meta).some(k => (k === 'lichess' ? liUser() : USER)) ? rapidOnlyHtml() : '', profileLabel: trNow('Profile') });
   // (the handlers hold the page's own element: on a computer the list is moved beside a game)
   const root = view.querySelector('[data-page="games"]'), $r = sel => root.querySelector(sel);
   const redraw = () => { $r('#glist').innerHTML = list(); wireMore(); };
@@ -11083,7 +11086,7 @@ function vImport() {
     if (errs.length < (cc ? 1 : 0) + (li ? 1 : 0)) { chkSet({ at: Date.now(), tried: Date.now() }); refreshChk(); }
     const pr = $('#prog'); if (!pr) return;
     if (!text.trim() && !(liGames && liGames.length)) {
-      pr.innerHTML = errs.join('') + (errs.length === (cc ? 1 : 0) + (li ? 1 : 0) ? '' : [cc && !text.trim() ? `<p class="msg">${isBlitz() ? 'No rapid or blitz games this month yet.' : 'No rapid games this month yet.'}</p>` : '', li ? '<p class="msg" id="linone">No new games on Lichess.</p>' : ''].join(''));
+      pr.innerHTML = errs.join('') + (errs.length === (cc ? 1 : 0) + (li ? 1 : 0) ? '' : [cc && !text.trim() ? `<p class="msg">${isBlitz() ? 'No rapid or blitz games this month yet.' : 'No rapid games this month yet.'}</p>` : '', li ? '<p class="msg" id="linone">No new games on Lichess.</p>' : '', !isBlitz() && !S.games.length ? rapidOnlyHtml() : ''].join(''));
       return;
     }
     runImport(text, liGames);
@@ -11339,7 +11342,9 @@ function pumpQueue() {
         }
         dropFromQueue(g);
         if (Y.skip.has(g.id)) { adoptStored(Y.skip.get(g.id)); Y.skip.delete(g.id); continue; }
+        const first = !S.games.length;
         finishGame(g, { scan: false }); any = true; if (thrAuto()) thrCatchUp(); // its threat searches, in the background
+        if (first && listPage(['today', 'games'])) routeIdle(); // the very first game shows at once, not when the whole run ends
         if (g.end >= (Y.doneEnd || 0)) { Y.doneEnd = g.end; Y.ready = { rid: g.rid, opp: g.opp }; } // ("ready" names the newest game of the run: they come newest first, an older one finishing later does not take its place)
       }
     } catch (e) { Y.err = e.message || String(e); Y.errAt = Date.now(); }
@@ -11400,7 +11405,7 @@ async function runImport2(text, li = null) {
       <div class="list">${dups.slice(0, 5).map(g => `<a class="item" href="#game-${g.rid}"><span><b>${nm(g.opp)}</b><br><small>${shortDate(g.end * 1000)} · open its review</small></span></a>`).join('')}</div>`;
     else if (S.queue.length) { prog.innerHTML = '<div id="qprog"></div>'; tickImport(); }
     else if (/https?:\/\//.test(text) && !/\[Event /.test(text)) prog.innerHTML = `<p class="msg bad">That's a link, not the game itself.</p><p>The app can't open Chess.com. In the Chess.com app, open the game, tap Share, choose PGN and copy it, then paste it here.${S.meta.legacy ? ' Or send the link to Claude in your chat, and Claude can import it for you.' : ''}</p>`;
-    else if (skipped) prog.innerHTML = isBlitz() ? `<p class="msg bad">No rapid or blitz games in this text.</p><p>Only your own games at 3 minutes or longer are imported; bullet is skipped.</p>` : `<p class="msg bad">No rapid games in this text.</p><p>Only your own games at 10 minutes or longer are imported; blitz and bullet are skipped.</p>`;
+    else if (skipped) prog.innerHTML = isBlitz() ? `<p class="msg bad">No rapid or blitz games in this text.</p><p>Only your own games at 3 minutes or longer are imported; bullet is skipped.</p>` : `<p class="msg bad">No rapid games in this text.</p><p>Only your own games at 10 minutes or longer are imported; blitz and bullet are skipped.</p>${S.games.length ? '' : rapidOnlyHtml()}`;
     else prog.innerHTML = `<p class="msg bad">No game found in this text.</p><p>Paste the full PGN: it starts with lines like [Event "Live Chess"] followed by the moves.</p>`;
     return;
   }

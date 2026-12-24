@@ -63,9 +63,9 @@ export function daysHtml(m) {
   return m.days.map(d => `<section class="p5day"><h2>${d.name}${d.n ? ` <small data-notr>${esc(d.pts)}/${esc(d.n)}</small>` : ''}</h2>${listHtml(d.rows)}</section>`).join('')
     + (m.more ? '<button type="button" class="item p5row p5more" id="gmore"><span class="p5tx"><b>Show more</b></span></button>' : '');
 }
-// o: { notices (HTML), review: { opp, label } | null, panel, f, q, list: daysHtml(), empty }
+// o: { notices (HTML), review: { opp, label } | null, panel, f, q, list: daysHtml(), empty, analysing (empty, with games on their way), hint (HTML, when empty) }
 export function gamesHtml(o) {
-  const act = o.empty ? actHtml('Import your games', '', 'id="gimport"')
+  const act = o.empty ? (o.analysing ? '<p class="note" id="firstana">Your first game is being analysed. It shows here when it is ready.</p>' : actHtml('Import your games', '', 'id="gimport"') + (o.hint || ''))
     : o.review ? actHtml('Review your last game', `<span>Your game vs</span> <bdi data-notr>${esc(o.review.opp)}</bdi> <span>is not reviewed yet.</span>`, `id="greview" data-rid="${esc(o.review.rid)}"`) : '';
   const board = listHtml([rowHtml({ href: '#analysis', title: 'Analysis board' })]);
   const tools = o.empty ? board : `<div class="p5tools">${board}<button type="button" class="alt p5find" id="gfind" aria-expanded="${o.panel}" aria-controls="gpanel">${sv('<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>')}<span>Filter and search</span></button></div>

@@ -81,6 +81,18 @@ export async function newuser({ url, browser }) {
     await d.close();
   });
 
+  // a player with nothing that counts (blitz only): Games says why it is empty, and where to change it
+  await run('empty games', async () => {
+    const d = await device(u => (/\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync');
+    await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo'); await d.page.waitForTimeout(1500);
+    await d.go('games', 1200);
+    const note = await d.page.textContent('#rapidonly').catch(() => '');
+    check('empty games: says only longer games come in', /10 minutes or more.*Bring in blitz too/.test(note), note);
+    await d.page.evaluate(() => { window.__ct.S.meta.games = 'blitz'; }); await d.go('today', 300); await d.go('games', 900);
+    check('empty games: not said to a blitz profile', !(await d.page.$('#rapidonly')), '');
+    await d.close();
+  });
+
   return fails;
 }
 
