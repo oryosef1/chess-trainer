@@ -5721,7 +5721,7 @@ export const WPIECES = [
   "why": {
    "a4": "Stop ...b5.",
    "h3": "Stop ...Bg4 and ...Ng4.",
-   "Re1": "Rook behind the e5 pawn. It supports f4.",
+   "Re1": "Rook behind the e5 pawn. It supports e5.",
    "Bf1": "The bishop hits the c4 pawn and watches b5 while staying safe."
   },
   "quiz": {

@@ -6,7 +6,7 @@ export const HE_CARO2 = {
  "White pushed ⟦0⟧. His pawns on ⟦1⟧ and ⟦2⟧ form a chain. Which ⟦3⟧ do you attack, to break the chain?": "הלבן דחף ⟦0⟧. הרגלים שלו ב־⟦1⟧ וב־⟦2⟧ יוצרים שרשרת. איזה ⟦3⟧ אתה תוקף כדי לשבור את השרשרת?",
  "Right. Take away ⟦0⟧ and the ⟦1⟧ ⟦2⟧ has no support. If he takes on ⟦3⟧, you win the ⟦4⟧ back with ...⟦5⟧ and ...⟦6⟧.": "נכון. תוריד את ⟦0⟧ ול⟦2⟧ ב־⟦1⟧ אין תמיכה. אם הוא לוקח ב־⟦3⟧, אתה מחזיר את ה⟦4⟧ עם ...⟦5⟧ ו־...⟦6⟧.",
  "...⟦0⟧ hits the top of the chain, but it weakens your ⟦1⟧ and ⟦2⟧ before your pieces are out. The base of the chain is the better target.": "...⟦0⟧ תוקף את ראש השרשרת, אבל זה מחליש את ה⟦1⟧ שלך ואת ⟦2⟧ לפני שהכלים שלך יצאו. בסיס השרשרת הוא מטרה טובה יותר.",
- "...⟦0⟧, developing with a pin-style idea": "...⟦0⟧, פיתוח עם רעיון של ריתוק",
+ "...⟦0⟧, developing and hitting the ⟦1⟧": "...⟦0⟧, מתפתח ותוקף את ה⟦1⟧",
  "The ⟦0⟧ is not protected, and the white ⟦1⟧ on ⟦2⟧ sees ⟦3⟧: ⟦4⟧ just wins a piece.": "ה⟦0⟧ לא מוגן, וה⟦1⟧ הלבנה ב־⟦2⟧ רואה את ⟦3⟧: ⟦4⟧ פשוט זוכה בכלי.",
  "You hit the base of the chain. After ⟦0⟧ you win the ⟦1⟧ back with ...⟦2⟧, and then ⟦3⟧ is weak: attack it with ...⟦4⟧ and ...⟦5⟧.": "אתה תוקף את בסיס השרשרת. אחרי ⟦0⟧ אתה מחזיר את ה⟦1⟧ עם ...⟦2⟧, ואז ⟦3⟧ חלש: תתקוף אותו עם ...⟦4⟧ ו־...⟦5⟧.",
  "Why does ...⟦0⟧ work against the Advance?": "למה ...⟦0⟧ עובד נגד המתקדמת?",
