@@ -8,7 +8,7 @@ export const VABOUT = {
   about: [
     'The knight comes out first, so your f-pawn stays free. Against 2...Nf6 you play f4 at once.',
     'With best play it is about equal. His best answer to 3.f4 is ...d5.',
-    'Against 2...Nc6 f4 at once is not good, and against 2...Bc5 it is weaker, so there you play calmer moves.',
+    'Against 2...Nc6, f4 at once is not good, and against 2...Bc5 it is weaker, so there you play calmer moves.',
     'A typical attack: castle short, put the rook on the open f-file and aim at f7.',
   ],
 };
