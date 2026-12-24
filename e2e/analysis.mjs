@@ -25,6 +25,12 @@ export async function analysis({ url, browser }) {
       await openApp(page, 'today');
       if (backup) await loadBackup(page, backup);
       await go(page, 'analysis', 1500);
+      if (phone) for (const width of [390, 360]) { // "Set up position" stays on one line in the bottom bar
+        await page.setViewportSize({ width, height: 844 }); await sleep(page, 200);
+        const b = await page.$eval('#apos', el => { const r = document.createRange(); r.selectNodeContents(el); return { lines: new Set([...r.getClientRects()].map(x => Math.round(x.top))).size, over: el.scrollWidth - el.clientWidth }; });
+        check(dev, `"Set up position" is one line at ${width} px`, b.lines === 1 && b.over <= 0, JSON.stringify(b));
+      }
+      if (phone) await page.setViewportSize({ width: 390, height: 844 });
       await page.click('#apos'); await sleep(page, 300); await page.fill('#pfen', FEN); await page.click('#pset'); await sleep(page, 800);
       const info = await page.evaluate(async () => { const E = await import('./js/engine.js'); return { budget: E.budget('quick'), ...E.deviceInfo() }; });
       console.log(dev, 'engine', JSON.stringify(info));

@@ -817,6 +817,8 @@ html.rtl .exp .expbar{direction:ltr}
 @media (max-width:420px){.exp .expct{font-size:calc(11.5px*var(--desk-scale,1))}}
 /* ---- the analysis board's variations: Back to the game in the bar while he is in one (a phone's bar has no room for Flip and Set up position then: Flip is in the top bar) ---- */
 #aact #aback{flex:2 1 0}
+#aact #aflip{flex:0 0 auto;padding-inline:10px}            /* Flip takes what it needs, so "Set up position" stays on one line */
+#aact #apos{flex:1 1 0;min-width:0;padding-inline:4px;white-space:nowrap}
 @media (max-width:759px){#aact.invar #aflip,#aact.invar #apos{display:none}}
 /* ---- the analysis board's options: a sheet over the page (a card at the bottom on a phone, centred on a computer) ---- */
 .aopts{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center}
