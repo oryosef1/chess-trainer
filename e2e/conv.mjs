@@ -123,6 +123,8 @@ export async function holdSection(page, { full, heavy, sfx, tag, check, scroll, 
     const done = await waitFor(page, () => /kept the win for 10 moves/.test(document.querySelector('#msg')?.textContent || '') || /שמרת על הניצחון/.test(document.querySelector('#msg')?.textContent || ''), 40000);
     check(/Move 10 of 10|מסע 10 מתוך 10/.test(await page.evaluate(() => document.querySelector('#holdinfo')?.textContent || '')), tag('the info line says move 10 of 10 after the pass'));
     check(done, tag(`ten engine moves pass the hold at ${c.cp}: ${(await text(page)).slice(0, 160).replace(/\n/g, ' ')}`));
+    const mains = await page.evaluate(() => [...document.querySelectorAll('#view button')].filter(b => b.checkVisibility() && !b.closest('.topbar') && (!b.className || b.classList.contains('acc'))).map(b => b.id || b.textContent.trim()));
+    check(mains.join() === 'exit', tag(`one main button after the pass: ${mains.join(', ')}`));
     const after = await page.evaluate(id => ({ conv: (window.__ct.S.meta.converted || []).includes(id), n: (window.__ct.daily().convert || 0) }), c.id);
     check(after.conv && after.n === before + 1, tag(`a pass counts the position and the day: ${JSON.stringify(after)} (was ${before})`));
     if (full) { check(/Keep playing to finish it/.test(await text(page)), tag('the pass offers the second stage')); }
@@ -131,6 +133,7 @@ export async function holdSection(page, { full, heavy, sfx, tag, check, scroll, 
   // the fail: the worst move ends the attempt at once with the floor shown and no Undo
   const worst = near(400), convN = await page.evaluate(() => (window.__ct.S.meta.converted || []).length);
   check(await startHold(page, worst.i), tag('the hold starts for the fail'));
+  check(await page.evaluate(() => !!document.querySelector('#exit.alt')), tag('Back is the quiet button while the position is being played'));
   await ready(page);
   const moves = await allMoves(page), w0 = moves[0].win;
   check(!(await page.$('#undo')) && !!(await page.$('#restart')), tag('no Undo in hold mode, Restart stays'));

@@ -3432,7 +3432,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       if (st === 'pass') {
         { const h = $('#holdinfo'); if (h) h.textContent = goal.practice ? CT.holdPractice : CT.holdMove(done, hold.floor); }   // "Move 10 of 10", not the stale "Move 9 of 10" under the pass message
         busy = false; finish(true, CT.holdPass);
-        $('#help').innerHTML = `<div class="helpbox"><p>${esc(CT.holdMoreNote)}</p><div class="row"><button type="button" id="holdmore">${esc(CT.holdMore)}</button></div></div>`;
+        $('#help').innerHTML = `<div class="helpbox"><p>${esc(CT.holdMoreNote)}</p><div class="row"><button type="button" class="alt" id="holdmore">${esc(CT.holdMore)}</button></div></div>`;
         $('#holdmore').onclick = () => { goal = { ...goal, stage2: true }; ended = false; $('#help').innerHTML = ''; say(''); const h = $('#holdinfo'); if (h) h.textContent = CT.holdMoreNote; engineMove(reply, after); };
         return;
       }
@@ -5649,7 +5649,7 @@ function convertPlay(x) {
     <p class="note">${esc(CT.holdWas((x.cp / 100).toFixed(1)))}</p><div class="row" id="actions"></div></section>`;
   board = new Board($('#b'), { fen, orientation: g.color });
   playOut({
-    startFen: fen, color: g.color, lastUci: x.ply > 0 ? g.uci[x.ply - 1] : null, title: CT.holdPrompt, exitLabel: 'Back',
+    startFen: fen, color: g.color, lastUci: x.ply > 0 ? g.uci[x.ply - 1] : null, title: CT.holdPrompt, exitLabel: 'Back', skipLabel: 'Back',   // quiet while the game is on, the main button once there is a result
     onExit: () => go('convert'),
     goal: { type: 'hold',
       onHold: pass => { // the position counts once he has kept the win for 10 moves; the daily count rises on a pass only
