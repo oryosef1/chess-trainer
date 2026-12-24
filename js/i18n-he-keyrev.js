@@ -6,6 +6,9 @@ const add = (en, he) => { E[en] = he; };
 
 // ---- the screens
 add('Find a better move.', 'תמצא מסע טוב יותר.');
+add(`Find a better move than ${ph(0)}.`, `תמצא מסע טוב יותר מ־${ph(0)}.`);
+add('That is the move you played.', 'זה המסע ששיחקת.');
+add('Better move', 'המסע הטוב יותר');
 add(`Move ${ph(0)}`, `מסע ${ph(0)}`);
 add('Full game', 'המשחק המלא');
 add('Review again', 'סקירה נוספת');
@@ -51,12 +54,23 @@ add(`${ph(0)} was about a ${ph(1)} better than ${ph(2)}.`, `${ph(0)} היה טו
 add(`${ph(0)} was about ${ph(1)} pawns better than ${ph(2)}.`, `${ph(0)} היה טוב מ־${ph(2)} בערך ב־${ph(1)} רגלים.`);
 add(`${ph(0)} was stronger than ${ph(1)}.`, `${ph(0)} היה חזק יותר מ־${ph(1)}.`);
 
+// ---- his answer to the move you played (js/keyrev.js punishOf)
+for (const [b, hb] of BANDS) add(`Now you are ${b}.`, `עכשיו העמדה שלך ${hb}.`);
+add(`After ${ph(0)}, ${ph(1)} forks your ${ph(2)} and ${ph(3)}.`, `אחרי ${ph(0)}, ${ph(1)} עושה מזלג על ה${ph(2)} וה${ph(3)} שלך.`);
+add(`${ph(0)} forks your ${ph(1)} and ${ph(2)}.`, `${ph(0)} עושה מזלג על ה${ph(1)} וה${ph(2)} שלך.`);
+add(`After ${ph(0)}, ${ph(1)} takes the only defender of your ${ph(2)}.`, `אחרי ${ph(0)}, ${ph(1)} לוקח את המגן היחיד של ה${ph(2)} שלך.`);
+add(`${ph(0)} takes the only defender of your ${ph(1)}.`, `${ph(0)} לוקח את המגן היחיד של ה${ph(1)} שלך.`);
+add(`After ${ph(0)} he answers ${ph(1)}, threatening mate.`, `אחרי ${ph(0)} הוא עונה ${ph(1)} ומאיים במט.`);
+add(`After ${ph(0)} he answers ${ph(1)}, attacking your ${ph(2)} on ${ph(3)}.`, `אחרי ${ph(0)} הוא עונה ${ph(1)} ותוקף את ה${ph(2)} שלך ב־${ph(3)}.`);
+add(`After ${ph(0)} he answers ${ph(1)}, pinning your ${ph(2)} on ${ph(3)} to your ${ph(4)}.`, `אחרי ${ph(0)} הוא עונה ${ph(1)} ומרתק את ה${ph(2)} שלך ב־${ph(3)} ל${ph(4)} שלך.`);
+add(`After ${ph(0)} he answers ${ph(1)}, and his ${ph(2)} is one step from queening.`, `אחרי ${ph(0)} הוא עונה ${ph(1)}, וה${ph(2)} שלו במרחק צעד אחד מהכתרה.`);
+
 // ---- what is won (js/keyrev.js WON_PHRASES): a single piece is a placeholder
 const WON = [...['two pawns|שני רגלים', 'the exchange|איכות', 'a piece|כלי', 'a rook\'s worth of material|חומר בשווי צריח', 'a queen\'s worth of material|חומר בשווי מלכה']
   .map(x => { const [en, he] = x.split('|'); return () => [en, he, 0]; }), i => [`a ${ph(i)}`, ph(i), 1]];
 for (const w of WON) {
   { const [en, he] = w(1); add(`${ph(0)} wins ${en}.`, `${ph(0)} מרוויח ${he}.`); add(`${ph(0)} wins back ${en}.`, `${ph(0)} מרוויח בחזרה ${he}.`); }
-  { const [en, he, n] = w(1); add(`After ${ph(0)} he wins ${en}; after ${ph(1 + n)} he does not.`, `אחרי ${ph(0)} הוא מרוויח ${he}; אחרי ${ph(1 + n)} לא.`); }
+  { const [en, he, n] = w(1); add(`After ${ph(0)} he wins ${en}; after ${ph(1 + n)} he does not.`, `אחרי ${ph(0)} הוא מרוויח ${he}; אחרי ${ph(1 + n)} לא.`); add(`After ${ph(0)} he wins ${en}.`, `אחרי ${ph(0)} הוא מרוויח ${he}.`); }
   { const [en, he] = w(2); add(`Look at captures and threats first: on move ${ph(0)}, ${ph(1)} would have won ${en}.`, `קודם תבדוק לקיחות ואיומים: במסע ${ph(0)}, ${ph(1)} היה מרוויח ${he}.`);
     add(`Look at captures and threats first: on move ${ph(0)}, ${ph(1)} would have won back ${en}.`, `קודם תבדוק לקיחות ואיומים: במסע ${ph(0)}, ${ph(1)} היה מרוויח בחזרה ${he}.`); }
   { const [en, he] = w(1); add(`Before you move, ask what he can take: ${ph(0)} gave him ${en}.`, `לפני כל מסע תשאל מה הוא יכול לקחת: ${ph(0)} נתן לו ${he}.`); }

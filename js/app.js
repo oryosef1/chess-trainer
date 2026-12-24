@@ -2946,6 +2946,8 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     header: head, badge: () => fpHead(), bar: topbar, newBoard: (el, o) => { if (board) board.destroy(); board = new Board(el, o); return board; },
     dropBoard: () => { if (board) { board.destroy(); board = null; } }, board: () => board, demo: boardDemo, anaHere,
     full: () => go(`game-${rid}-full`), mode: m => { mode = m; }, whyWrong, soon,
+    // a try the stored lines do not settle is graded as Retry grades it (e2e/keyrev.mjs stands in for the engine with retrySearch)
+    search: (f, o) => ((window.__ct && window.__ct.retrySearch) || ((a, b) => engine.search(a, b)))(f, o), depth: () => engine.retryDepth(),
     // the key moments are a session on the start's own address: Back from one is the start (or Games, where its preview stands beside the list)
     enter: enterSession, sicilian: hasSicilian, go,
     leave: () => {
