@@ -87,7 +87,8 @@ export async function pages5({ url, browser: given } = {}) {
         check(v.res.every(r => ['win', 'loss', 'draw'].includes(r)), 'every row shows its result');
         if (phone && v.more) check(v.moreAt <= 2 * v.vh, `at most 2 phone screens before "Show more" (${v.moreAt} of ${v.vh})`);
         row.screens = +(v.moreAt / v.vh).toFixed(2);
-        if (v.more) { await page.click('#gmore'); await sleep(400); const w = await g(); check(w.n === Math.min(30, w.all), `"Show more" adds 15 (${w.n})`); }
+        if (v.more) { await page.click('#gmore'); await sleep(400); const w = await g(); check(w.n === Math.min(30, w.all), `"Show more" adds 15 (${w.n})`);
+          if (!phone) check(await page.evaluate(() => { const a = document.querySelector('.dsk-list'); return !a || !a.dataset.cur || a.querySelectorAll('.dsk-cur').length === 1; }), 'the open game keeps its mark in the list after "Show more"'); }
         // filters and search
         await page.click('#gfind'); await sleep(300); check((await g()).panel, 'the button opens filters and search');
         await rules('games-filters');

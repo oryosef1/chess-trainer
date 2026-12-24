@@ -1538,7 +1538,7 @@ function deskSplit(h, views) {
   aside.className = 'dsk-list'; aside.dataset.list = sp.list; aside.setAttribute('aria-label', sp.list === 'games' ? 'Games' : sp.list === 'skills' ? 'Skills' : 'Me');
   aside.append(...view.childNodes);
   const href = '#' + (det[0] === 'game' ? det.slice(0, 2) : det[0] === 'settings' ? ['settings'] : det).join('-'); // (the whole game is still that game's row, a page of Settings the Settings row)
-  for (const a of aside.querySelectorAll('a[href]')) if (a.getAttribute('href') === href) { a.setAttribute('aria-current', 'true'); a.classList.add('dsk-cur'); }
+  aside.dataset.cur = href; deskMark(aside);
   // st: where the list is scrolled (an element taken off the page and put back starts at its top: the detail draws itself again)
   // auto: the game Games picked by itself, picked again once if the games were still being classified (S.clsStale) at the first paint
   const S0 = SPLIT = { list: sp.list, hash: h, top: !sp.detail, aside, st: 0, render, stale: false, picked: false,
@@ -1556,13 +1556,17 @@ function deskSplit(h, views) {
 }
 // the game Games opens by itself: the newest loss not reviewed yet, else the newest game (js/desk.js pickGame)
 const deskPick = () => DK.pickGame(S.games, { lost: g => S.cls[g.id] && S.cls[g.id].score === 0, reviewed: g => !S.imported.has(g.id) || !!(S.reviews[g.id] && S.reviews[g.id].done) });
+// the row of the page that is open beside the list; again after every redraw of the rows ("Show more", a search)
+function deskMark(aside) {
+  for (const a of aside.querySelectorAll('a[href]')) if (a.getAttribute('href') === aside.dataset.cur) { a.setAttribute('aria-current', 'true'); a.classList.add('dsk-cur'); }
+}
 // one main button a screen: while the detail has its own, the list's ("Review your last game") is drawn as a secondary one
 function deskOneMain() {
   const b = SPLIT && SPLIT.aside.querySelector('.t2main'); if (!b) return;
   const alt = SPLIT.aside.isConnected && mainButtons(view).some(x => !SPLIT.aside.contains(x)), box = b.closest('.p5act');
   b.classList.toggle('alt', alt);
   // the game it offers is already open beside the list, with its own button: once is enough (set only on a change: the observer watches hidden)
-  const twice = alt && !!b.dataset.rid && SPLIT.aside.querySelector('.dsk-cur')?.getAttribute('href') === '#game-' + b.dataset.rid;
+  const twice = alt && !!b.dataset.rid && SPLIT.aside.dataset.cur === '#game-' + b.dataset.rid;
   if (box && box.hidden !== twice) box.hidden = twice;
 }
 // the aside in the page while its split is the screen; the body's classes: session (a training screen: no tabs, the bottom bar), dsk-split, dsk-top
@@ -1599,12 +1603,12 @@ function deskRefreshList() {
     sp.auto.provisional = false;
     if (!sp.picked && deskPick() !== sp.auto.rid) { route(); return; }
   }
-  const st = sp.aside.scrollTop, y = window.scrollY, cur = sp.aside.querySelector('.dsk-cur'), fk = focusKey(sp.aside);
-  const href = cur && cur.getAttribute('href'), keep = [...view.childNodes].filter(n => n !== sp.aside);
+  const st = sp.aside.scrollTop, y = window.scrollY, fk = focusKey(sp.aside);
+  const keep = [...view.childNodes].filter(n => n !== sp.aside);
   sp.render();
   sp.aside.replaceChildren(...view.childNodes);
   view.replaceChildren(sp.aside, ...keep);
-  if (href) for (const a of sp.aside.querySelectorAll('a[href]')) if (a.getAttribute('href') === href) { a.setAttribute('aria-current', 'true'); a.classList.add('dsk-cur'); }
+  deskMark(sp.aside);
   sp.aside.scrollTop = sp.st = st; if (window.scrollY !== y) window.scrollTo(0, y);
   const fe = fk && sp.aside.querySelector(fk); if (fe) fe.focus({ preventScroll: true }); // (the focus where it was: Enter stays the row's or the chip's)
 }
@@ -2143,7 +2147,7 @@ function vGames() {
     hint: !isBlitz() && LI.sitesOf(S.meta).some(k => (k === 'lichess' ? liUser() : USER)) ? rapidOnlyHtml() : '', profileLabel: trNow('Profile') });
   // (the handlers hold the page's own element: on a computer the list is moved beside a game)
   const root = view.querySelector('[data-page="games"]'), $r = sel => root.querySelector(sel);
-  const redraw = () => { $r('#glist').innerHTML = list(); wireMore(); };
+  const redraw = () => { $r('#glist').innerHTML = list(); wireMore(); if (SPLIT && SPLIT.aside.contains(root)) deskMark(SPLIT.aside); };
   const wireMore = () => { const m = $r('#gmore'); if (m) m.onclick = () => { S.gameShown = (S.gameShown || GU.PAGE) + GU.PAGE; redraw(); }; };
   wireMore();
   // (on a computer the list sits beside a game: both again, the focus back on the chip so Enter stays the chip's, never the summary's primary)
