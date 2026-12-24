@@ -5155,7 +5155,7 @@ function pieceRun(run, sess, done) {
   let askNote = '';
   // the question: one sentence and a quiet Hint
   const askScreen = () => {
-    bsSet(view, 'ask', { msg: curNote ? 'Your move.' : `${played()}Your move.`, say: '', why: curNote ? notePrompt(curNote) : '', small: askNote ? `<span id="asknote">${esc(askNote)}</span>` : '', act: btns(['hint', slipped ? 'Show move' : 'Hint', 'alt']) });
+    bsSet(view, 'ask', { msg: `${played()}Your move.`, say: '', why: '', small: askNote ? `<span id="asknote">${esc(askNote)}</span>` : '', act: btns(['hint', slipped ? 'Show move' : 'Hint', 'alt']) });
     $('#hint').onclick = hint;
   };
   // the first tap marks the piece (a miss, as a wrong move is), the second shows the move
@@ -5166,6 +5166,7 @@ function pieceRun(run, sess, done) {
   const grade = sess.grade || gradeCard; // the prep's drill grades a card at most once a day (docs/specs/2026-12-18-prep.md D7)
   const slip = () => {
     if (slipped) return; slipped = true; dirty = true;
+    if (curNote) { sess.noted.add(asks.get(k)); curNote.shown = (curNote.shown || 0) + 1; saveMeta(); } // the game note is shown only on a miss
     if (!sess.redo) { if (!missed(asks.get(k))) { grade(T, asks.get(k), 1); sess.slips.push({ T, P: run.P, id: asks.get(k), ply: k }); } }
     else (sess.redoSlips ||= []).push({ T, P: run.P, id: asks.get(k), ply: k }); // (the prep's drill asks these again until they come right)
   };
@@ -5200,8 +5201,7 @@ function pieceRun(run, sess, done) {
     tries = 0; slipped = false; wrong = [];
     if (sess.onAsk) sess.onAsk(asks.get(k));
     curNote = noteOf(reg, asks.get(k), sess);
-    if (curNote) { sess.noted.add(asks.get(k)); curNote.shown = (curNote.shown || 0) + 1; saveMeta(); }
-    askNote = !curNote && sess.askNote ? sess.askNote(asks.get(k)) : ''; // (the prep's drill: "Already reviewed today")
+    askNote = sess.askNote ? sess.askNote(asks.get(k)) : ''; // (the prep's drill: "Already reviewed today")
     { const dn = sess.redo ? sess.redoDone : sess.answered, cn = view.querySelector('.topbar .cnt'); if (cn) cn.textContent = `${Math.min(dn + 1, total)} / ${total}`; } // the count moves on with the next card, not while this answer is up
     askScreen();
     board.enable(T.side);
@@ -5232,13 +5232,13 @@ function pieceRun(run, sess, done) {
       { const dn = sess.redo ? sess.redoDone : sess.answered, pb = view.querySelector('.topbar .progress i'); if (pb) pb.style.width = Math.round(dn / total * 100) + '%'; }   // the counter and the bar move with each answer
       k++; paint(); board.clearArrows(); board.clearMarks('hint');
       if (k > lastAsk) { tally(); const tt = view.querySelector('.topbar .tt b'); if (tt) { tt.textContent = P.name; barFit(view); } } // the line's name only once its last move is answered
-      // a card with a note does not move on by itself: one sentence on what his game allowed ("Show me": the rest), and Next goes on
+      // a missed card with a note says what he played in his game and what it allowed ("Show me": the rest), and Next goes on; right first time moves on by itself
       const next = () => { $('#nx').onclick = async () => { bsSet(view, 'ask', { msg: '', say: '', why: '', act: '' }); board.clearArrows(); board.clearMarks('zone'); await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); step(); }; };
-      if (curNote) {
-        const nb = noteBox(T, reg, id, curNote); curNote = null;
+      if (curNote && slipped) {
+        const nb = noteBox(T, reg, id, curNote), said = notePrompt(curNote); curNote = null;
         if (nb) {
           const rest = nb.demo || (nb.html.match(/<p>/g) || []).length > 1;
-          bsSet(view, 'right', { say: slipped ? 'Remember it.' : '', why: nb.html, small: '', act: btns(rest && ['more', 'Show me', 'alt'], ['nx', 'Next']) });
+          bsSet(view, 'right', { say: '', why: said + nb.html, small: '', act: btns(rest && ['more', 'Show me', 'alt'], ['nx', 'Next']) });
           if (rest) $('#more').onclick = () => { $('#more').remove(); $('#notebox').classList.add('open'); $('#say').textContent = ''; if (nb.demo) boardDemo($('#ndemo'), nb.demo)(0); };
           next(); return;
         }
