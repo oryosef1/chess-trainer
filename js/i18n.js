@@ -72,13 +72,17 @@ export function setNames(list) {
   const key = ns.join('\n'); if (key === namesKey) return; namesKey = key;
   namesRe = ns.length ? `(?<![\\w-])(?:${ns.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\w-])|` : ''; TOK = tokRe();
 }
-const tokRe = () => new RegExp(`${namesRe}${DATE}|${MV}(?:\\s+${MV})*|\\b(?:king|queen|rook|bishop|knight|pawn)\\b(?![\\w'’])|\\d+(?:[.:]\\d+)?%?`, 'g');
+// a game whose opponent is not known (yet): one word stands where the name would, marked (U+2060) so the sentence around it translates like
+// one with a name
+const NOOPP = 'Opponent\u2060', NOOPP_HE = 'יריב\u2060';
+export const oppName = n => n || (lang === 'he' ? NOOPP_HE : NOOPP);
+const tokRe = () => new RegExp(`${namesRe}${NOOPP}|${NOOPP_HE}|${DATE}|${MV}(?:\\s+${MV})*|\\b(?:king|queen|rook|bishop|knight|pawn)\\b(?![\\w'’])|\\d+(?:[.:]\\d+)?%?`, 'g');
 let TOK = tokRe();
 // the dots of "...Nf6" stay in the key's text ("Prepares ...⟦0⟧."), so every key still matches, and are kept with the move as well;
 // unmasking writes them once, inside the isolate, whether or not the Hebrew string has them before the placeholder
 const DOTS = /^(?:\.\.\.|…)/;
 export function mask(s) { const keep = []; const t = s.replace(TOK, m => `${(DOTS.exec(m) || [''])[0]}⟦${keep.push(m) - 1}⟧`); return { t, keep }; }
-const heOf = k => { if (PIECE_HE[k]) return PIECE_HE[k]; const d = heDate(k); if (d) return d; return /[A-Za-z]/.test(k) ? `\u2066${k}\u2069` : k; };
+const heOf = k => { if (k === NOOPP || k === NOOPP_HE) return 'יריב'; if (PIECE_HE[k]) return PIECE_HE[k]; const d = heDate(k); if (d) return d; return /[A-Za-z]/.test(k) ? `\u2066${k}\u2069` : k; };
 // The queen is feminine (מלכה), the other pieces are masculine, and the Hebrew sentences are written once with the piece as a placeholder ("ה⟦0⟧ מותקף"):
 // when the piece is the queen, the predicate right after it ("מותקף", "יכול", "הוא", "היה") takes its feminine form. Only the first words after the noun are looked at,
 // skipping "שלך", "של הלבן", "ב־e4", so another subject later in the clause is left alone.
@@ -106,14 +110,15 @@ export const queenFix = (t, keep) => {
   }
   return t;
 };
-// A full stop or colon after a name or a move ("...נגד Mirnuiy.") ends the Hebrew sentence, so it stays outside the isolate and right-to-left text puts
+// A full stop or colon after a name or a move ("...נגד Zorvanu.") ends the Hebrew sentence, so it stays outside the isolate and right-to-left text puts
 // it on the left, where the sentence ends. Inside the isolate it showed on the right, between the Hebrew and the name.
 // a "?" or "!" right after a move is the move's own mark ("9...Qd5?"): it goes inside the isolate, or right-to-left text puts it on the wrong side
 const fill = (t, keep, show) => queenFix(t, keep).replace(/(\.\.\.|…)?⟦(\d+)⟧([?!]{1,2})?/g, (_, d = '', i, mark = '') => { const k = keep[+i]; if (k == null) return d + mark; const mv = /[A-Za-z]/.test(k) && !PIECE_HE[k] && !heDate(k); return (DOTS.test(k) ? '' : d) + show(mv ? k + mark : k) + (mv ? '' : mark); });
 // the Hebrew string with its moves, squares, pieces, names and dates put back (moves isolated left-to-right, pieces and dates in Hebrew)
 export const unmaskHe = (t, keep) => fill(t, keep, heOf);
 const unmask = (t, keep) => fill(t, keep, lang === 'he' ? heOf : k => k);
-const latin = s => /[A-Za-z]{2}/.test(s) && !/[֐-׿]/.test(s);
+const hebrew = s => /[֐-׿]/.test(s.replaceAll(NOOPP_HE, '')); // (the placeholder alone does not make a sentence Hebrew)
+const latin = s => /[A-Za-z]{2}/.test(s) && !hebrew(s);
 // a signed number ("+4", "−56") is one left-to-right unit: in right-to-left text the sign would otherwise land after its number
 // every move or run of moves ("15.Qf3", "3...Bc5 4.O-O", "...Nf6") in Hebrew text is one left-to-right unit, or right-to-left text turns "15.Qf3" into "Qf3.15"
 // and puts the commas of a list of moves on the wrong side. Text that is already isolated (the dictionary path does it) is left alone.
@@ -196,7 +201,7 @@ export function setLang(l) {
 export function initI18n() {
   try { lang = localStorage.getItem('lang') || 'en'; } catch (e) { lang = 'en'; }
   setLang(lang);
-  new MutationObserver(ms => { if (lang !== 'he' || !heReady) return; for (const m of ms) { if (m.type === 'characterData') { const n = m.target; if (!/[֐-׿]/.test(n.nodeValue)) { orig.delete(n); apply(n); } } else for (const n of m.addedNodes) walk(n); } })
+  new MutationObserver(ms => { if (lang !== 'he' || !heReady) return; for (const m of ms) { if (m.type === 'characterData') { const n = m.target; if (!hebrew(n.nodeValue)) { orig.delete(n); apply(n); } } else for (const n of m.addedNodes) walk(n); } })
     .observe(document.body, { childList: true, subtree: true, characterData: true });
   (async () => { try { sample = (await window.claude?.use('sample')) || null; } catch (e) { sample = null; } if (lang === 'he' && heReady) walk(document.body); })();
   return lang === 'he' ? loadHe().catch(() => { heP = null; }) : Promise.resolve();

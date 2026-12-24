@@ -6,13 +6,14 @@
 //   node tools/reclassify_seeds.mjs --skf      (only the skill facts skf and skfv, js/skills.js: no classification or quick search; the seeds' own analysis)
 //   node tools/reclassify_seeds.mjs --thr <thr-cache.json>   His threats (docs/specs/2026-12-18-his-threats.md): first writes g.thr = { v, k, p, done } from the
 //      searches of tools/threat_verify.py (the plies of threatPlies; nm and, where step 2 may need it, r), then classifies with them (the thr and prep fields)
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { classifyGame, CLSV } from '../js/core.js';
 import { threatPlies, thrPool, THR_V } from '../js/threat.js';
 import { labelCounts, LABV } from '../js/review.js';
 import { labelsOf, compactLabels } from '../js/roast.js';
 import { quickEngine, fillQuick } from './quicklib.mjs';
 import { factsOfGame, SKFV } from '../js/skills.js';
+import { writeSeed } from './seedlib.mjs';
 
 const dry = process.argv.includes('--dry'), skfOnly = process.argv.includes('--skf');
 // The skill facts (docs/specs/2026-12-18-skills.md) of every seed game, made from its stored analysis like js/skillwork.js makes them
@@ -21,7 +22,7 @@ if (skfOnly) {
     const path = new URL('../data/' + f, import.meta.url), text = readFileSync(path, 'utf8'), games = JSON.parse(text); let ok = 0;
     for (const g of games) { if (!g.ev || !g.ev.length) continue; g.skf = factsOfGame(g); g.skfv = SKFV; if (g.skf.ok) ok++; }
     console.log(`${f}: ${games.length} games, skill facts ${SKFV}, ${ok} pass R`);
-    if (!dry) writeFileSync(path, '[\n' + games.map(g => JSON.stringify(g)).join(',\n') + '\n]' + (text.endsWith('\n') ? '\n' : ''));
+    if (!dry) writeSeed(path, games, text.endsWith('\n'));
   }
   process.exit(0);
 }
@@ -54,6 +55,6 @@ for (const f of ['games-seed.json', 'games-seed-bi-p.json']) {
     const thr = {}; for (const e of ev) if (e.thr) thr[e.thr] = (thr[e.thr] || 0) + 1;
     console.log(`  threats: events ${JSON.stringify(thr)}, missed blunders ${ev.filter(e => e.thr === 'missed' && e.sev === 'blunder').length}, prep ${ev.filter(e => e.prep).length}; items: ${P.threats.length} threat (${P.threats.filter(x => x.step2).length} with step 2, ${P.threats.filter(x => x.src === 'missed').length} missed), ${P.nones.length} no-threat; games complete ${games.filter(g => g.thr && g.thr.done).length}`);
   }
-  if (!dry) writeFileSync(path, '[\n' + games.map(g => JSON.stringify(g)).join(',\n') + '\n]' + (text.endsWith('\n') ? '\n' : ''));
+  if (!dry) writeSeed(path, games, text.endsWith('\n'));
 }
 qe.quit();

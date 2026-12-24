@@ -14,7 +14,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 
 import { Chess } from '../lib/chess.js';
 import { fensOf, recheckPlies, RECHECK_RULE } from '../js/core.js';
 import { monthUrls, splitPgn, keyIndex, findSame } from '../js/sync.js';
-import { parseGame } from './seedlib.mjs';
+import { parseGame, writeSeed } from './seedlib.mjs';
 import { uci } from './sfnode.mjs';
 import { searchFull, clean } from './analib.mjs'; // (the engine as js/engine.js search({ full }) uses it: shared with tools/cloud/)
 
@@ -99,6 +99,6 @@ else if (cmd === 'merge') {
     g.v = 1; add.push(g);
   }
   const all = [...have, ...add].sort((a, b) => b.end - a.end);
-  writeFileSync(SEED, '[\n' + all.map(g => JSON.stringify(g)).join(',\n') + '\n]\n');
+  writeSeed(SEED, all);
   console.log(`seed: ${have.length} + ${add.length} = ${all.length} games`);
 } else console.log('Usage: see the head of tools/seedgen.mjs');

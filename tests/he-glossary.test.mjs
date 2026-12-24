@@ -66,7 +66,7 @@ test('hours: 1 is שעה, 2 is שעתיים, otherwise N שעות (the Today hou
 });
 
 test('a full stop, colon or comma after a name or move stays outside its isolate, so it shows on the left', () => {
-  assert.equal(unmaskHe('נגד ⟦0⟧.', ['Mirnuiy']), 'נגד \u2066Mirnuiy\u2069.');
+  assert.equal(unmaskHe('נגד ⟦0⟧.', ['Zorvanu']), 'נגד \u2066Zorvanu\u2069.');
   assert.equal(unmaskHe('נגד ⟦0⟧: הדרקון', ['4...g6']), 'נגד \u20664...g6\u2069: הדרקון');
   assert.equal(unmaskHe('שיחקת ⟦0⟧, ואז', ['Qf3']), 'שיחקת \u2066Qf3\u2069, ואז');
 });

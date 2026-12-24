@@ -10,8 +10,8 @@ import json, os, sys, chess, chess.engine
 
 CASES = {
     # three positions of Or's games (fensOf of the game at that ply), and one of his backup games
-    'shinwa': '1rr5/Rp1nkpp1/3qb3/1Q4Np/N3P3/3P3P/5PP1/2R3K1 w - - 4 27',            # 79fd2d56 ply 52: ...Rxc1# is threatened
-    'santino': 'rnbqkb1r/ppp1pppp/8/8/2B5/2P5/PPP2PPP/R1BQK1NR b KQkq - 0 5',        # c1727cba ply 9: Bxf7+ is threatened
+    'sample': '1rr5/Rp1nkpp1/3qb3/1Q4Np/N3P3/3P3P/5PP1/2R3K1 w - - 4 27',            # 79fd2d56 ply 52: ...Rxc1# is threatened
+    'sampler': 'rnbqkb1r/ppp1pppp/8/8/2B5/2P5/PPP2PPP/R1BQK1NR b KQkq - 0 5',        # c1727cba ply 9: Bxf7+ is threatened
     'castle': '1rbqk2r/p2n1ppp/2B5/2b1N3/4P3/2P5/P4PPP/R1BQK2R b KQk - 0 13',        # 1bd14e60 ply 25: the top move is O-O
     'phr8le7': '3r2k1/p1p3pp/8/5q2/3nN1p1/3N2B1/PPP2PP1/R2Q2K1 w - - 2 22',          # backup game phr8le7 ply 42 (an `ignored` event)
     # constructed: four capture threats
