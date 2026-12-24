@@ -2344,7 +2344,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
         let all = x.swap ? [x.headline, ...ls] : bestSan && differs && !named ? [RT.bestWas(bestSan), ...ls] : ls;
         // His threats: a threat was on the board and his move lost to it (it opens the coach); or his last move set the refutation up
         const was = g2 === g && e.thr === 'missed' ? threatAt(g, e.ply) : null, next = g.ev[p + 1] && g.ev[p + 1].l && g.ev[p + 1].l[0];
-        const thr0 = was && threatStands(fens[p + 1], next && next.pv, was.move) ? was : null; // (only a threat his move really lost to)
+        const thr0 = was && threatStands(fens[p + 1], next && next.pv, was.move, uciToSan(was.nm, was.move).endsWith('#')) ? was : null; // (only a threat his move really lost to)
         if (thr0) all = [TT.revMissed(uciToSan(thr0.nm, thr0.move)), ...all];
         d.thr = !!thr0;
         d.prep = g2 === g && e.prep && !thr0 && p > 0 && g.ev[p + 1] && g.ev[p + 1].l.length && g.ev[p + 1].l[0].pv[0] ? TT.revPrep(g.san[p - 1], uciToSan(fens[p + 1], g.ev[p + 1].l[0].pv[0])) : null;
@@ -2993,7 +2993,7 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
     const bw = explainBetter({ fenBefore: before, best: e.best, betterLine: bef.l[0].pv, betterEval: bef.l[0], me: g.color,
       afterBadLine: after && after.l[0], punishFirst: after && after.l[0] ? after.l[0].pv[0] : null, punishSan: x.punish[0], fenAfterBad: fens[e.ply + 1] });
     const shown = solved ? uci : e.best;
-    const say = moveSay(before, shown, true) || (shown === e.best && oneSentence(bw.filter(concrete), 14)) || (solved ? 'That was a good move.' : `The best move was ${uciToSan(before, e.best)}.`);
+    const say = moveSay(before, shown, true, g.uci[e.ply]) || (shown === e.best && oneSentence(bw.filter(concrete), 14)) || (solved ? 'That was a good move.' : `The best move was ${uciToSan(before, e.best)}.`);
     const showMe = async which => {
       const sid = SID;
       board.disable();
@@ -5669,7 +5669,7 @@ function surStep(list, i, right, after = null) {
   // the answer: one word, one sentence, Next. "Show me" plays the line; the rest is in the menu
   function answer(ok, uci, bad = '') {
     const b0 = best[0], bestSan = uciToSan(item.fen, b0.uci), yours = ok ? uciToSan(item.fen, uci) : null, g = S.byId[item.gameId];
-    const why = moveSay(item.fen, ok ? uci : b0.uci, true);
+    const why = moveSay(item.fen, ok ? uci : b0.uci, true, ok ? null : uci);
     // bad: what is wrong with the move that used his last try; the best answer then goes on the small line
     const say = bad || (ok && yours !== bestSan ? `${yours} is good too; the engine's first choice is ${bestSan}.` : (words(why) <= 16 && why) || `The best answer is ${bestSan}.`);
     const about = () => {
@@ -8014,7 +8014,7 @@ function thrStop(it, g, { T0, F, deep, ok1, mult, secs, replay, onGraded, onNext
     bsSet(view, ok2 ? 'right' : 'wrong', { say: said });
     // a worse move: why, at once (the first reason) and in full behind "Show me", each half with its line on the board
     const W = !ok2 && top && reply && reply.pv.length && !m.san.includes('#') ? moveWhy({ before: fen, after: c.fen(), uci, san, mine: { b: bestUci, l: top }, reply, me }) : null;
-    const all = W ? W.why : [], at = all.length ? Math.max(0, all.findIndex(l => concrete([].concat(l).join(' ')))) : -1; // (a reason in two halves stays two text nodes: each has its Hebrew)
+    const all = W ? W.why : [], at = all.length ? Math.max(0, all.findIndex(l => !W.later.has(l) && concrete([].concat(l).join(' ')))) : -1; // (a reason in two halves stays two text nodes: each has its Hebrew)
     const last2 = [...(!ok2 && w != null && bestUci ? [TT.odds(uciToSan(fen, bestUci), Math.round(best), Math.round(w))] : []), thrGameRow(it, F), ...(!ok && !replay ? [TT.comesBack] : [])];
     onGraded(ok, ok1 ? 1 : mult, { s1: ok1, s2: ok2, secs });
     rows.push(...(at === 0 ? all.slice(1) : all)); // (a line told move by move keeps all its steps)

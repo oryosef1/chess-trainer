@@ -5,7 +5,7 @@ import { Chess } from '../lib/chess.js';
 import { PIECE_NAME, attacksFrom, seeGain, pvGain, pvToSan, classifyGame } from './core.js';
 import { tradeOf, wonWords, heldTrade } from './trade.js';
 import { missedFact } from './facts.js';
-import { explain, explainBetter, lessBest } from './explain.js';
+import { explain, explainBetter, lessBest, laterSteps } from './explain.js';
 import { trNow } from './i18n.js';
 
 const q = (root, s) => root.querySelector(s);
@@ -163,12 +163,12 @@ const moveNo = fen => { const f = fen.split(' '); return `${f[5]}${f[1] === 'w' 
 
 /* ---------------- sentences the board proves ---------------- */
 // what a move does, as far as the board shows it: mate, a capture, check, a new attack on a piece that can be won. '' when nothing is certain.
-export function moveSay(fen, uci, mine) {
+export function moveSay(fen, uci, mine, played = null) { // played: the move made instead: what it does too is not said as the better one's point
   const c = new Chess(fen), mv = play(c, uci); if (!mv) return '';
   if (c.isCheckmate()) return `${mv.san} is checkmate.`;
   const me = fen.split(' ')[1];
   if (mine) {
-    const out = explainBetter({ fenBefore: fen, best: uci, betterLine: [uci], betterEval: null, me, afterBadLine: null, punishFirst: null, punishSan: null });
+    const out = explainBetter({ fenBefore: fen, best: uci, betterLine: [uci], betterEval: null, me, afterBadLine: null, punishFirst: null, punishSan: null, played: played === uci ? null : played });
     return out[0] && out[0].startsWith(mv.san + ' ') ? out[0] : '';
   }
   const did = [];
@@ -220,7 +220,8 @@ export function puzzleWhy({ before, after, uci, san, me, mine, reply, hide, w0, 
     const mini = { startFen: before, color: me, san: [san], uci: [uci], clk: [], tc: '0', ev: [mine, { b: reply.pv[0], l: [reply] }] };
     const ev = classifyGame(mini).events[0];
     const x = ev ? explain(mini, ev) : null;
-    if (x && ev.kind !== 'missed') why = lessBest(x, ...hide).filter(l => !/^You were |forced mate|mate in \d/i.test(l));
+    const later = laterSteps(x);
+    if (x && ev.kind !== 'missed') why = lessBest(x, ...hide).filter(l => !later.has(l) && !/^You were |forced mate|mate in \d/i.test(l));
   }
   const pv = reply ? reply.pv || [] : [];
   // his answer in words, but "takes your ..." only when the line ends with me down material (a recapture is no loss)

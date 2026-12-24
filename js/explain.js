@@ -204,6 +204,9 @@ export function lessBest(x, ...sans) {
   return x.lines.filter((l, i) => !names(l) && !(dropStory && i >= x.storyAt && i < x.storyAt + x.storyLen));
 }
 
+// The steps of the refutation's story after his first answer: read alone, one names a piece or a square of a position nobody sees. Whoever
+// picks one sentence out of explain()'s lines leaves these out.
+export const laterSteps = x => new Set(x && x.storyAt != null ? x.lines.slice(x.storyAt + 2, x.storyAt + x.storyLen).filter(l => !/^In the end /.test(l)) : []);
 const pushStory = (out, N) => { out.storyAt = out.lines.length; out.storyLen = N.storyLen; out.lines.push(...N.lines); };
 const mmss = s => { s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
@@ -471,7 +474,7 @@ export function moveWhy({ before, after, uci, san, mine, reply, me }) {
   if (!why.length && lines.length) why = [[`After ${san}, his best answer is ${uciToSan(after, lines[0])}, and your position gets worse:`, `${evalWords(reply)}.`]];
   const nx = narrate(after, lines, me, 16, takenOf(before, uci)), pv = lines.slice(0, nx.loss >= 1 && nx.end >= 0 ? Math.min(12, Math.max(4, nx.end + 2)) : 4);
   const better = isBest ? [] : explainBetter({ fenBefore: before, best, betterLine: mine.l[0].pv, betterEval: mine.l[0], me, afterBadLine: reply, punishFirst: pv[0], punishSan: pv[0] ? uciToSan(after, pv[0]) : '', fenAfterBad: after });
-  return { why, pv, better, bestSan };
+  return { why, pv, better, bestSan, later: laterSteps(t) };
 }
 
 // What is wrong with a move, in a sentence, if it is clearly bad (app.js whyNotMove: the lessons, the threat lesson, model games, the best-move
@@ -535,7 +538,7 @@ export function wrongWhy({ before, uci, me, san, after, reply, mine }) {
   let one = say(false, false);
   if (!one && best && best.pv && best.pv.length && best.pv[0] !== uci) {
     const W = moveWhy({ before, after, uci, san, mine, reply, me });
-    one = W.why.find(s => typeof s === 'string' && tellsWhy(s) && wordsIn(s) <= 17 && !s.includes(W.bestSan)) || // (a reason in two halves has no Hebrew once joined)
+    one = W.why.find(s => typeof s === 'string' && !W.later.has(s) && tellsWhy(s) && wordsIn(s) <= 17 && !s.includes(W.bestSan)) || // (a reason in two halves has no Hebrew once joined)
       missedFact(before, uci, best.pv[0], san);
   }
   return one || say(true, true);

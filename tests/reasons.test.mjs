@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
 const { threatLine, betterFact, missedFact, threatStands } = await import('../js/facts.js');
-const { _answerLine, narrate, whyNotText, explainBetter } = await import('../js/explain.js');
+const { _answerLine, narrate, whyNotText, explainBetter, laterSteps } = await import('../js/explain.js');
 const { puzzleWhy } = await import('../js/bscreen.js');
 const { bcShownLine } = await import('../js/bc.js');
 const { HE_EXPLAIN } = await import('../js/i18n-he-explain.js');
@@ -83,4 +83,12 @@ test('a card that tells his tempting try steps that try and the answer, not his 
   assert.deepEqual(bcShownLine({ kind: 'safe', tempt: 'f7f5' }, { answer: 'e4f5' }, pv, null), ['f7f5', 'e4f5']);
   assert.deepEqual(bcShownLine({ kind: 'safe', tempt: 'f7f5' }, null, pv, null), pv);
   assert.deepEqual(bcShownLine({ kind: 'blunder' }, null, pv, { moves: ['Nf6'] }), ['g8f6']);
+});
+
+test('a later step of the story is never the one sentence alone, and a mate threat stands only while it mates', () => {
+  const x = { storyAt: 0, storyLen: 4, lines: ['Here is what happens:', 'Bb5 gives check.', 'Bd3 attacks your bishop on b5.', 'In the end he wins a pawn.'] };
+  assert.deepEqual([...laterSteps(x)], ['Bd3 attacks your bishop on b5.']);
+  assert.equal(laterSteps(null).size, 0);
+  assert.ok(threatStands('6k1/8/8/8/8/8/5PPP/3r3K b - - 0 1', ['d1d8'], 'd1d8'));
+  assert.ok(!threatStands('6k1/3r4/8/8/8/5P2/6PP/6K1 b - - 0 1', ['d7d1'], 'd7d1', true));
 });

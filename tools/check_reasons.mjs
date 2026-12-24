@@ -480,7 +480,7 @@ async function judge(text, ctx, opts = {}) {
   const parts = [].concat(text), C = { ...ctx, ...opts };
   const res = await check(parts.join(' '), C);
   const failed = res.claims.filter(c => !c.ok).map(c => c.what);
-  return { status: failed.length ? 'false' : res.reason ? 'reason' : res.none ? 'none' : 'vague', failed, text: parts.join(' ') };
+  return { status: failed.length ? 'false' : res.reason ? 'reason' : res.none ? 'none' : 'vague', failed, text: parts.join(' '), parts };
 }
 
 /* ---------- the surfaces, as the app builds them ---------- */
@@ -493,7 +493,7 @@ function reviewSentences({ g, e }, fens) {
   const named = ls.slice(0, 2).some(l => [].concat(l).some(t => t.includes(bestSan)));
   let all = x.swap ? [x.headline, ...ls] : differs && !named ? [RT.bestWas(bestSan), ...ls] : ls;
   const nm = g.thr && g.thr.p && g.thr.p[p] && g.thr.p[p].nm;
-  if (e.thr === 'missed' && nm) { const T = threatOf(fens[p], nm, me, winFor(g.ev[p].l[0], me)); if (T && (!F || F.threatStands(fens[p + 1], g.ev[p + 1].l[0] && g.ev[p + 1].l[0].pv, T.move))) all = [TT.revMissed(uciToSan(T.nm, T.move)), ...all]; }
+  if (e.thr === 'missed' && nm) { const T = threatOf(fens[p], nm, me, winFor(g.ev[p].l[0], me)); if (T && (!F || F.threatStands(fens[p + 1], g.ev[p + 1].l[0] && g.ev[p + 1].l[0].pv, T.move, uciToSan(T.nm, T.move).endsWith('#')))) all = [TT.revMissed(uciToSan(T.nm, T.move)), ...all]; }
   const lines = all.slice(0, 3), bw = RT.bestWas(bestSan);
   const t = lines.filter(l => typeof l === 'string'); // app.js oneOf
   const one = t.find(l => l !== bw && words(l) <= 22) || t.find(l => words(l) <= 22) || t[0] || lines.find(Array.isArray) || '';
@@ -527,7 +527,7 @@ async function run(item) {
   // best: the answer of "find better" (the better move on the board)
   if (mine.l[0].pv[0] === e.best && e.best !== uci) {
     const bw = X.explainBetter({ fenBefore, best: e.best, betterLine: mine.l[0].pv, betterEval: mine.l[0], me, afterBadLine: stored, punishFirst: stored.pv[0], punishSan: stored.pv[0] ? uciToSan(fenAfter, stored.pv[0]) : '', fenAfterBad: fenAfter });
-    const say = B.moveSay(fenBefore, e.best, true) || B.oneSentence(bw.filter(B.concrete), 14) || `The best move was ${uciToSan(fenBefore, e.best)}.`;
+    const say = B.moveSay(fenBefore, e.best, true, uci) || B.oneSentence(bw.filter(B.concrete), 14) || `The best move was ${uciToSan(fenBefore, e.best)}.`;
     out.surfaces.best = await judge(say, { ...base, appReply: stored }, { sentenceIsBetter: true });
     if (out.surfaces.best.status !== 'false') { const b = await judge(`The best move was ${uciToSan(fenBefore, e.best)}.`, base); if (b.status === 'false') out.surfaces.best = { ...out.surfaces.best, status: 'false', failed: b.failed }; }
     out.betterLines = []; for (const l of bw) out.betterLines.push(await judge(l, { ...base, appReply: stored }, { sentenceIsBetter: true }));
@@ -618,11 +618,13 @@ if (+arg('examples', 0)) for (const s of surfaces) for (const st of ['vague', 'n
 }
 if (+arg('sample', 0)) {
   const s = arg('surface', 'wrong'), he = arg('lang', 'en') === 'he';
-  if (he) { mem.lang = 'he'; await I18N.loadLang?.('he'); }
+  // (Hebrew as the page shows it: each part is its own text node, looked up whole)
+  const { HE } = he ? await load('js/i18n-he.js') : {};
+  const inHe = p => { const { t, keep } = I18N.mask(p); return HE[t] ? I18N.unmaskHe(HE[t], keep) : `(NO HEBREW) ${p}`; };
   console.log(`\n${arg('sample')} random ${s} sentences (${he ? 'Hebrew' : 'English'}):`);
   for (const r of results.filter(x => x.surfaces[s]).slice(0, +arg('sample'))) {
     const j = r.surfaces[s], c = new Chess(r.fen);
-    console.log(`\n${j.status}${r.agreed ? '' : ' (engine disagrees)'} | ${r.fen} | played ${r.san}\n${c.ascii()}\n${he ? I18N.trNow(j.text) : j.text}`);
+    console.log(`\n${j.status}${r.agreed ? '' : ' (engine disagrees)'} | ${r.fen} | played ${r.san}\n${c.ascii()}\n${he ? (j.parts || []).map(inHe).join(' ') : j.text}`);
   }
 }
 process.exit(0);

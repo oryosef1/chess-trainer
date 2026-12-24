@@ -77,8 +77,9 @@ export function missedFact(fen, played, best, san) {
 
 // A threat that was on the board before my move (`move`, found in the position with me passing): does it still work after my move? Yes when it
 // is his best answer, when it now mates, or when it is a capture that still wins material. `reply`: the line searched after my move (uci).
-export function threatStands(fenAfter, reply, move) {
-  if (reply && reply[0] && reply[0].slice(0, 4) === move.slice(0, 4)) return true;
+// `mate`: the threat was a mate in one, and only a mate is that threat still.
+export function threatStands(fenAfter, reply, move, mate = false) {
+  if (!mate && reply && reply[0] && reply[0].slice(0, 4) === move.slice(0, 4)) return true;
   const c = new Chess(fenAfter), m = play(c, move);
   if (!m) return false;
   return c.isCheckmate() || (!!m.captured && captureNet(fenAfter, move) >= 1);
