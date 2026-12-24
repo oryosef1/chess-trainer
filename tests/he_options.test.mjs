@@ -55,3 +55,8 @@ test('the choices of one question are in one Hebrew verb form', async () => {
   }
   assert.deepEqual(mixed, []);
 });
+
+test('"you are a piece down" is natural Hebrew, for a pawn and for the queen', () => {
+  assert.match(trNow('After Bxd5 you are just a pawn down.'), /יש לך רק רגלי אחד פחות\.$/);
+  assert.match(trNow('After Bxd5 you are just a queen down.'), /יש לך רק מלכה אחת פחות\.$/);
+});
