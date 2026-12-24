@@ -29,7 +29,6 @@ export const HE_REPLY = {
   '⟦0⟧ takes your ⟦1⟧ on ⟦2⟧, and nothing guards it.': '⟦0⟧ לוקח כלי לא מוגן: ה⟦1⟧ שלך ב־⟦2⟧.',
   '⟦0⟧ threatens ⟦1⟧, which takes your ⟦2⟧ on ⟦3⟧.': '⟦0⟧ מאיים ב־⟦1⟧, שלוקח את ה⟦2⟧ שלך ב־⟦3⟧.',
   '⟦0⟧ threatens ⟦1⟧.': '⟦0⟧ מאיים ב־⟦1⟧.',
-  '⟦0⟧ is a quiet move with a threat.': '⟦0⟧ הוא מסע שקט עם איום.',
   'It wins a ⟦0⟧.': 'זה מרוויח ⟦0⟧.',
   'It wins two pawns.': 'זה מרוויח שני רגלים.',
   'It wins a piece.': 'זה מרוויח כלי.',

@@ -18,9 +18,23 @@ export const T = {
   answerIs: san => `The punishment: ${san}.`,
   looseFree: (piece, sq, san) => `His last move left the ${name(piece)} on ${sq} loose: ${san} wins it.`,
   looseHalf: (piece, sq, san, net) => `His last move lets you win material on ${sq}: ${san} comes out ${net} point${net === 1 ? '' : 's'} ahead in the exchange.`,
-  isCapture: san => `The punishment is a capture: ${san}. After his mistake, look at your captures.`,
-  isCheck: san => `The punishment is a check: ${san}. After his mistake, look at your checks first.`,
-  isQuiet: san => `The punishment is a quiet move: ${san}. Not every punishment is a capture or a check.`,
+  isCapture: () => 'It is a capture. After his mistake, look at your captures.',
+  isCheck: () => 'It is a check. After his mistake, look at your checks first.',
+  // only for a move that takes nothing, gives no check, threatens nothing the board shows and wins nothing by the end of its line
+  isQuiet: () => 'It is a quiet move: not every punishment is a capture or a check.',
+  // what the move does (js/facts.js punFacts), each proved on the board
+  savesStill: (san, piece, p2, sq2) => `${san} moves your ${name(piece)} out of danger, and his ${name(p2)} on ${sq2} is still attacked.`,
+  savesHits: (san, piece, p2, sq2) => `${san} moves your ${name(piece)} out of danger and attacks his ${name(p2)} on ${sq2}.`,
+  keepsStill: (san, piece, sq, p2, sq2) => `${san} keeps your ${name(piece)} on ${sq} safe, and his ${name(p2)} on ${sq2} is still attacked.`,
+  keepsHits: (san, piece, sq, p2, sq2) => `${san} keeps your ${name(piece)} on ${sq} safe and attacks his ${name(p2)} on ${sq2}.`,
+  saves: (san, piece) => `${san} moves your ${name(piece)} out of danger.`,
+  keeps: (san, piece, sq) => `${san} keeps your ${name(piece)} on ${sq} safe.`,
+  stillHit: (san, piece, sq) => `After ${san}, his ${name(piece)} on ${sq} is still attacked.`,
+  hits: (san, piece, sq) => `${san} attacks his ${name(piece)} on ${sq}.`,
+  hitsTwo: (san, p1, s1, p2, s2) => `${san} attacks two pieces: his ${name(p1)} on ${s1} and his ${name(p2)} on ${s2}.`,
+  mates: san => `${san} threatens mate.`,
+  stopsMate: san => `${san} stops his mate threat.`,
+  endsMate: line => `The line ${line} ends in checkmate.`,
   lineWins: (line, w) => `The line ${line} wins ${w}.`, // w: js/trade.js wonWords (a trade is named, never a bare net count)
   yourMove: (san, a, b) => `In the game you played ${san}: your chances fell from ${a}% to ${b}%.`,
   yourMoveNow: (san, a, b) => `${san} drops your chances from ${a}% to ${b}%.`,
@@ -110,7 +124,14 @@ export function allSamples() {
     switch (k) {
       case 'drillDnew': case 'drillDdue': case 'another': add(v(6)); break;
       case 'rating': add(v(1400)); break;
-      case 'want': case 'rightPunish': case 'rightOther': case 'bestWas': case 'rightSound': case 'wrongWeak': case 'wrongTempt': case 'answerIs': case 'isCapture': case 'isCheck': case 'isQuiet': case 'temptHead': case 'bestHere': case 'exFindPunish': add(v('Nxd4')); break;
+      case 'want': case 'rightPunish': case 'rightOther': case 'bestWas': case 'rightSound': case 'wrongWeak': case 'wrongTempt': case 'answerIs': case 'mates': case 'stopsMate': case 'temptHead': case 'bestHere': case 'exFindPunish': add(v('Nxd4')); break;
+      case 'isCapture': case 'isCheck': case 'isQuiet': add(v()); break;
+      case 'savesStill': case 'savesHits': for (const p of ['p', 'n', 'b', 'r', 'q']) add(v('Nxd4', p, 'n', 'g4')); break;
+      case 'keepsStill': case 'keepsHits': for (const p of ['p', 'n', 'b', 'r', 'q']) add(v('Nxd4', p, 'a1', 'n', 'g4')); break;
+      case 'saves': add(v('Nxd4', 'b')); break;
+      case 'keeps': case 'stillHit': case 'hits': add(v('Nxd4', 'r', 'a1')); break;
+      case 'hitsTwo': add(v('Nxd4', 'r', 'a1', 'n', 'g4')); break;
+      case 'endsMate': add(v('Bxd4 exd4 Qxd4#')); break;
       case 'looseFree': case 'looseLine': for (const p of ['p', 'n', 'b', 'r', 'q']) add(v(p, 'd4', 'Bxd4')); break;
       case 'looseHalf': case 'looseLineHalf': add(v('n', 'd4', 'exd4', 1), v('n', 'd4', 'exd4', 2)); break;
       case 'lineWins': for (const w of ['a pawn', 'two pawns', 'a piece', "a rook's worth of material", "a queen's worth of material", 'a knight for a pawn', 'the exchange (a rook for a bishop)']) add(v('Bxd4 exd4 Qxd4', w)); break;

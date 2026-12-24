@@ -3,7 +3,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
-const { threatLine, betterFact, missedFact, threatStands } = await import('../js/facts.js');
+const { threatLine, betterFact, missedFact, threatStands, punSay, punFacts, extendLine } = await import('../js/facts.js');
+const { T: CT } = await import('../js/convtext.js');
+const { HE } = await import('../js/i18n-he.js'); // the whole dictionary: a trade named by piece has its Hebrew in another file
+const { Chess } = await import('../lib/chess.js');
 const { _answerLine, narrate, whyNotText, explainBetter, laterSteps } = await import('../js/explain.js');
 const { puzzleWhy } = await import('../js/bscreen.js');
 const { bcShownLine } = await import('../js/bc.js');
@@ -110,4 +113,49 @@ test('a puzzle miss that he only takes back on the same square does not say he t
   const s = puzzleWhy({ before, after, uci: 'a3b4', san: 'axb4', me: 'w', mine: { b: 'h4h5', l: [{ t: 'c', v: 600, pv: ['h4h5', 'g6h5'] }] },
     reply: { t: 'c', v: -540, pv: ['c5b4', 'c3b4', 'c4c3', 'b2c3', 'a4a3'] }, hide: ['h5'], w0: 90, w1: 12 });
   assert.doesNotMatch(s, /takes your pawn/);
+});
+
+const ucis = (fen, sans) => { const c = new Chess(fen); return sans.split(' ').map(x => { const m = c.move(x); return m.from + m.to; }); };
+const conv = s => assert.ok(HE[mask(s).t], `no Hebrew for: ${mask(s).t}`);
+// his rook came to h5 and hits the bishop on g5; the bishop steps back and the knight on g4 is left to the f3 pawn
+const PUN = 'r3k3/pp3pp1/2p1p1n1/3pP1Br/3P2n1/2N2P2/PPP3P1/R4RK1 w q - 1 17';
+const PUN_SIX = 'Bd2 Nh6 g4 Rh3 Kg2 Rh4', PUN_END = 'Bg5 Nxg4 Bxh4 Ne3+ Kh3 Nxc2';
+
+test('punish: a move that saves a piece and leaves his attacked is not "quiet", and its line runs until the win is on the board', () => {
+  const pv = ucis(PUN, `${PUN_SIX} ${PUN_END}`);
+  const W = punSay(CT, PUN, { loose: null, label: 'quiet' }, pv, null);
+  assert.equal(W.lead, 'Bd2 moves your bishop out of danger, and his knight on g4 is still attacked.');
+  assert.deepEqual(W.rows, ['The punishment: Bd2.', W.lead, `The line ${PUN_SIX} ${PUN_END} wins a rook for two pawns.`]);
+  assert.equal(W.pv.length, 12);
+  for (const s of W.rows) conv(s);
+});
+
+test('punish: nothing is claimed that the shown line does not reach', () => {
+  const W = punSay(CT, PUN, { loose: null, label: 'quiet' }, ucis(PUN, PUN_SIX), null);
+  assert.doesNotMatch(W.rows.join(' '), /wins|quiet/);
+  assert.equal(W.pv.length, 6);
+});
+
+test('punish: a short line is searched on from its end, up to twelve moves', async () => {
+  const seen = [], more = async fen => { seen.push(fen); const c = new Chess(PUN); for (const x of PUN_SIX.split(' ')) c.move(x); assert.equal(fen, c.fen()); return { l: [{ pv: ucis(fen, `${PUN_END} Rad1 Ne3`) }] }; };
+  const long = await extendLine(PUN, ucis(PUN, PUN_SIX), more);
+  assert.equal(long.length, 12);
+  assert.equal(seen.length, 1);
+  assert.deepEqual(await extendLine(PUN, ucis(PUN, PUN_SIX), async () => { throw new Error('busy'); }), ucis(PUN, PUN_SIX));
+});
+
+test('punish: "quiet" is said only of a move with no threat and no win, and a check does not make a piece safe', () => {
+  const fen = '4k3/8/8/8/8/8/P7/4K3 w - - 0 1';
+  const W = punSay(CT, fen, { loose: null, label: 'quiet' }, ucis(fen, 'a3 Kd7'), null);
+  assert.deepEqual(W.rows, ['The punishment: a3.', CT.isQuiet()]);
+  for (const s of [...W.rows, CT.isCapture(), CT.isCheck()]) conv(s);
+  // white's knight on a4 hangs to the rook; a check elsewhere does not save it
+  assert.equal(punFacts('4k3/8/8/8/N6r/8/8/1Q2K3 w - - 0 1', 'b1g6').saved, null);
+});
+
+test('punish: a mate in one is named by its move and said to be a check', () => {
+  const fen = '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1';
+  const W = punSay(CT, fen, { loose: null }, ['d1d8'], null);
+  assert.deepEqual(W.rows, ['The punishment: Rd8#.', CT.isCheck(), 'The line Rd8# ends in checkmate.']);
+  for (const s of W.rows) conv(s);
 });

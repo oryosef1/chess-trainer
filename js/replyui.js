@@ -7,6 +7,7 @@ import * as R from './reply.js';
 import { T } from './replytext.js';
 import { bsSet, btns, showLine, menuAdd } from './bscreen.js';
 import { bcId } from './bc.js';
+import { threatLine } from './facts.js';
 
 export function makeReplyUI(env) {
   const { S, view, $, esc } = env;
@@ -124,7 +125,7 @@ export function makeReplyUI(env) {
     else if (M.type === 'check') rows.push(T.check(M.san));
     else if (M.type === 'threat' && M.follow && M.piece) rows.push(T.threatTake(M.san, M.follow, pn(M.piece), M.sq));
     else if (M.type === 'threat' && M.follow) rows.push(T.threat(M.san, M.follow));
-    else rows.push(T.threatQuiet(M.san));
+    else rows.push(threatLine(fens[it.ply + 1], g.ev[it.ply + 1].l[0].pv[0], me) || T.also(M.san)); // (only a threat the board shows)
     if (M.win && M.type !== 'mate' && M.type !== 'mateThreat') rows.push(T.wins(M.win));
     return rows;
   }

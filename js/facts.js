@@ -1,8 +1,9 @@
 // Facts about a move that the board itself proves, for the one sentence that says why a move is bad or the other one better: what his answer
-// threatens, what the move gave up, what the better move does, and whether an earlier threat still works. Pure (no DOM); no sentence here rests
-// on an evaluation. Hebrew: js/i18n-he-explain.js; tests/reasons.test.mjs; tools/check_reasons.mjs checks every one on real positions.
+// threatens, what the move gave up, what the better move does, whether an earlier threat still works, and what a punishment saves, attacks and
+// wins by the end of its line. Pure (no DOM); no sentence here rests on an evaluation. Hebrew: js/i18n-he-explain.js; tests/reasons.test.mjs; tools/check_reasons.mjs checks every one on real positions.
 import { Chess } from '../lib/chess.js';
-import { PIECE_NAME, attacksFrom, seeGain, nullMoveFen, captureNet } from './core.js';
+import { PIECE_NAME, attacksFrom, seeGain, nullMoveFen, captureNet, pvToSan } from './core.js';
+import { settledTrade, wonWords } from './trade.js';
 
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 const play = (c, u) => { try { return c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { return null; } };
@@ -83,4 +84,81 @@ export function threatStands(fenAfter, reply, move, mate = false) {
   const c = new Chess(fenAfter), m = play(c, move);
   if (!m) return false;
   return c.isCheckmate() || (!!m.captured && captureNet(fenAfter, move) >= 1);
+}
+
+// What the punishing move `uci` does besides taking or checking, each proved on the board: the mate it threatens or stops, the piece of mine it
+// saves (could be won before it, not after), and his pieces I could win if he passed (`still`: I could before the move too).
+// -> { san, mate, stops, saved: { piece, square, moved } | null, hits: [{ piece, square, still }] }, or null when the move is not legal
+export function punFacts(fen, uci) {
+  const c = new Chess(fen), me = c.turn(), mv = play(c, uci);
+  if (!mv || c.isCheckmate()) return null;
+  const after = c.fen(), mate = !c.inCheck() && threatensMate(after), stops = !mate && threatensMate(fen) && !c.moves().some(m => m.endsWith('#'));
+  const start = new Chess(fen);
+  // (not after a check: he has to answer it first, so what he cannot take now is not yet safe)
+  const saved = c.inCheck() ? null : pieces(start).filter(p => p.color === me && p.type !== 'k' && seeGain(fen, p.square) >= (p.type === 'p' ? 1 : 2))
+    .map(p => ({ piece: p.type, square: p.square === mv.from ? mv.to : p.square, moved: p.square === mv.from }))
+    .filter(x => c.get(x.square) && c.get(x.square).color === me && seeGain(after, x.square) < 1)
+    .sort((a, b) => VAL[b.piece] - VAL[a.piece])[0] || null;
+  const pass = nullMoveFen(after), now = start.moves({ verbose: true });
+  const hits = !pass ? [] : pieces(c).filter(p => p.color !== me && p.type !== 'k' && seeGain(pass, p.square) >= 1)
+    .map(p => ({ piece: p.type, square: p.square, still: now.some(m => m.to === p.square && m.captured && captureNet(fen, m.from + m.to + (m.promotion || '')) >= 1) }))
+    .sort((a, b) => VAL[b.piece] - VAL[a.piece]);
+  return { san: mv.san, mate, stops, saved, hits };
+}
+
+// The line cut where its win is on the board. The win is what the whole line (at most `max` moves) keeps once every capture is played out; the
+// cut is the first move from which that much is won and stays won. Nothing won: the first six moves.
+// -> { pv (the moves shown), gain (pawns, 0 when nothing is won), words (what is won, '' when it cannot be named), mated }
+export function winLine(fen, pv, max = 12) {
+  const c = new Chess(fen), me = c.turn(), him = me === 'w' ? 'b' : 'w', line = [], plain = [];
+  const bal = () => pieces(c).reduce((s, p) => s + (p.type === 'k' ? 0 : (p.color === me ? 1 : -1) * VAL[p.type]), 0), start = bal();
+  for (const u of (pv || []).slice(0, max)) { if (!play(c, u)) break; line.push(u); plain.push(bal() - start); }
+  if (c.isCheckmate() && c.turn() === him) return { pv: line, gain: 0, words: '', mated: true };
+  const trades = line.map((u, i) => settledTrade(fen, line, him, i + 1)), n = line.length, gain = n ? trades[n - 1].net : 0;
+  if (gain < 1) return { pv: line.slice(0, 6), gain: 0, words: '', mated: false };
+  let k = n - 1;
+  while (k > 0 && trades[k - 1].net >= gain) k--;
+  // on the board, not merely to come; and a count he later eats into is followed to where it comes down to what stays
+  while (k < n - 1 && (plain[k] < gain || trades[k].net > gain)) k++;
+  if (k < 0 || !(plain[k] >= 1)) return { pv: line.slice(0, 6), gain: 0, words: '', mated: false };
+  return { pv: line.slice(0, k + 1), gain: trades[k].net, words: wonWords(trades[k]), mated: false };
+}
+
+// A stored line shorter than `max` moves is searched on from its end (twice at most). search(fen) -> { l: [{ pv }] }. -> the longer line
+export async function extendLine(fen, pv, search, max = 12) {
+  const line = [...(pv || [])];
+  for (let k = 0; k < 2 && line.length < max; k++) {
+    const c = new Chess(fen);
+    if (!line.every(u => play(c, u)) || c.isGameOver()) break;
+    let more = null; try { const r = await search(c.fen()); more = r && r.l && r.l[0] && r.l[0].pv; } catch (e) { more = null; }
+    if (!more || !more.length) break;
+    line.push(...more.slice(0, max - line.length));
+  }
+  return line;
+}
+
+// The sentences about a punishment (js/convtext.js T), from facts only: the move; what he left loose, else that it is a capture or a check, and
+// what it saves, stops or attacks (quiet: none of that and nothing won by the end of the line); the line cut where its win is on the board.
+// it: { loose }, pv: the engine's line (uci) from `fen`. -> { rows, lead (the one sentence after a miss), pv, san, gain, told (a fact) }
+export function punSay(T, fen, it, pv, lo) {
+  const W = winLine(fen, pv), P = punFacts(fen, pv[0]), san = pvToSan(fen, pv, 1)[0] || pv[0], rows = [], answer = T.answerIs(san);
+  const label = /[+#]/.test(san) ? 'check' : /x/.test(san) ? 'capture' : 'quiet'; // of the move shown (the stored record's best, not always the game's)
+  let fact = '';
+  if (P && !it.loose && label !== 'capture') {
+    const { saved: a, hits: h } = P, x = h[0];
+    if (P.mate) fact = T.mates(san);
+    else if (a && x) fact = a.moved ? (x.still ? T.savesStill : T.savesHits)(san, a.piece, x.piece, x.square) : (x.still ? T.keepsStill : T.keepsHits)(san, a.piece, a.square, x.piece, x.square);
+    else if (a) fact = a.moved ? T.saves(san, a.piece) : T.keeps(san, a.piece, a.square);
+    else if (P.stops) fact = T.stopsMate(san);
+    else if (h.length > 1 && !h[0].still && !h[1].still) fact = T.hitsTwo(san, h[0].piece, h[0].square, h[1].piece, h[1].square);
+    else if (x) fact = (x.still ? T.stillHit : T.hits)(san, x.piece, x.square);
+  }
+  rows.push(answer);
+  if (it.loose) rows.push(lo);
+  else if (label === 'capture') rows.push(T.isCapture());
+  else if (label === 'check') rows.push(T.isCheck());
+  else if (!fact && !W.gain && !W.mated) rows.push(T.isQuiet());
+  if (fact) rows.push(fact);
+  if (!it.loose && (W.words || W.mated)) { const line = pvToSan(fen, W.pv, W.pv.length).join(' '); rows.push(W.mated ? T.endsMate(line) : T.lineWins(line, W.words)); }
+  return { rows, lead: it.loose ? lo : fact || answer, pv: W.pv, san, gain: W.gain, told: !!fact };
 }

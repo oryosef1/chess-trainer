@@ -11,13 +11,12 @@ import { tone as VT, opener as VO, signoff as VS, VOICES, NAME as VNAME, BLURB a
 import { hasClocks, clockAt, spentAt, timeStats, clockText, spentText, spentTone, TROUBLE } from './rvtime.js'; // the review's clocks (js/rvtime.js)
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, labelsOfAsync, labelsReady, compactLabels, primeLabels, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
-import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, replayLine } from './core.js';
+import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, replayLine } from './core.js';
 import { keyReview } from './keyrevui.js'; // the game review's start, key moments and end (js/keyrevui.js)
 import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, onMore, oneLine, words, puzzleWhy } from './bscreen.js';
 import { dropLine, dangerOf, winningWords, refuteOk, quizPly, otherLineWith } from './truth.js';
 import { ANAV, repairGame } from './pv.js';
 import { narrate, explain, explainBetter, lessBest, whyNotText, evalWords, moveWhy, wrongWhy } from './explain.js';
-import { tradeOf, wonWords } from './trade.js';
 import { PIECES } from './caro.js';
 import { WPIECES, WORDER } from './white.js';
 import { DPIECES, DORDER } from './dtree.js';
@@ -96,7 +95,7 @@ import { T as ST, swapSteps, swapExplain } from './swaptext.js';
 import { servedByDrill, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, legalCount, convNumbers, convRating, pickConv, looseFree, looseOf, holdFloor, holdStep, HOLD_MOVES, capturesOfMoved } from './conv.js';
 import { T as CT } from './convtext.js';
 import { convLessonSteps } from './convlesson.js';
-import { threatStands } from './facts.js';
+import { threatStands, punSay, extendLine } from './facts.js';
 import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, ownerOf, thrQueue, refMoves, thrSearchGame, THR_V } from './threat.js';
 import { T as TT } from './thrtext.js';
 import { makeReplyUI } from './replyui.js';
@@ -8596,20 +8595,14 @@ function punRun(o) {
   };
   next();
 }
-// the fixed-set sentences about the best move: loose, capture, check or quiet (a gain only when the line shows it)
-function punWhy(it, g, rec) {
-  const fen = fensOf(g)[it.ply], me = g.color, best = rec.lines[0], san = uciToSan(fen, best.uci), pv = (best.pv && best.pv.length ? best.pv : [best.uci]).slice(0, 6);
-  const rows = [CT.answerIs(san)], lo = it.loose;
-  if (lo) rows.push((looseFree(lo) ? CT.looseFree : CT.looseHalf)(lo.piece, lo.square, lo.san, lo.net));
-  else if (it.label === 'capture') rows.push(CT.isCapture(san));
-  else if (it.label === 'check') rows.push(CT.isCheck(san));
-  else {
-    rows.push(CT.isQuiet(san));
-    const gain = pvGain(fen, pv, me, pv.length).gain; if (gain >= 1) rows.push(CT.lineWins(pvToSan(fen, pv, 6).join(' '), wonWords(tradeOf(fen, pv, me === 'w' ? 'b' : 'w', pv.length))));
-  }
+// the fixed-set sentences about the best move (js/facts.js punSay): loose, capture or check, what it saves or attacks, what the line wins; `line` is
+// the stored line, or that line searched further (punAsk), so its win is on the board
+function punWhy(it, g, rec, line = null) {
+  const fen = fensOf(g)[it.ply], best = rec.lines[0], pv = line || (best.pv && best.pv.length ? best.pv : [best.uci]), lo = it.loose;
+  const W = punSay(CT, fen, it, pv, lo ? (looseFree(lo) ? CT.looseFree : CT.looseHalf)(lo.piece, lo.square, lo.san, lo.net) : null);
   const N = convNumbers(g, it, rec);
-  if (N.after != null && N.before - N.after >= 8) rows.push(CT.yourMove(it.san, N.before, N.after));
-  return { rows, pv, san };
+  if (N.after != null && N.before - N.after >= 8) W.rows.push(CT.yourMove(it.san, N.before, N.after));
+  return W;
 }
 // one question: the board shows the position before his move, the opponent's last move as an arrow
 function punAsk(it, g, rec, { header, replay, onGraded, onShown, onNext }) {
@@ -8623,19 +8616,23 @@ function punAsk(it, g, rec, { header, replay, onGraded, onShown, onNext }) {
   $('#act').innerHTML = `<button type="button" class="alt" id="nothing">${esc(CT.nothingBtn)}</button>`;
   board.enable(me);
   let done = false;
+  // the stored line is searched on while he thinks, so the line shown can reach its win; a search that is late is not waited for
+  const stored = lines[0].pv && lines[0].pv.length ? lines[0].pv : [lines[0].uci];
+  const longer = extendLine(fen, stored, f => engine.search(f, { nodes: 200000 })).catch(() => stored);
   $('#nothing').onclick = () => finish(it.kind === 'control', true, null);
   const answer = uci => finish(it.kind === 'punish' ? judgeMove(lines, uci) : !(it.tempt && uci.slice(0, 4) === it.tempt.slice(0, 4)) && judgeMove(lines, uci), false, uci);
   async function finish(ok, saidNothing, uci) {
     if (done) return; done = true; board.disable();
     onGraded(ok, saidNothing); ok ? sfx.good() : sfx.bad();
     const mv = uci ? (() => { try { return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }).san; } catch (e) { return uci; } })() : null;
-    const W = punWhy(it, g, rec), bestUci = lines[0].uci, bestSan = W.san, rows = [];
+    const long = await Promise.race([longer, new Promise(r => setTimeout(() => r(stored), 1500))]); if (sid !== SID) return;
+    const W = punWhy(it, g, rec, long), bestUci = lines[0].uci, bestSan = W.san, rows = [];
     let msg, demo = null;
     if (it.kind === 'punish') {
       const same4 = uci && uci.slice(0, 4) === bestUci.slice(0, 4);
-      msg = ok ? (same4 ? CT.rightPunish(mv) : CT.rightOther(mv)) : W.rows[it.loose ? 1 : 0]; // after a miss: the most concrete line (what he left loose, else the move)
+      msg = ok ? (same4 ? CT.rightPunish(mv) : CT.rightOther(mv)) : W.lead; // after a miss: the most concrete line (what he left loose, what the move does, else the move)
       if (ok && !same4) rows.push(CT.bestWas(bestSan));
-      rows.push(...W.rows.filter((r, k) => ok ? k > 0 : r !== msg)); demo = { start: fen, moves: W.pv };
+      rows.push(...W.rows.filter((r, k) => r !== msg && (k > 0 || (!ok && !W.told)))); demo = { start: fen, moves: W.pv }; // ("The punishment: X." once, and not beside a sentence that names X)
     } else {
       const N = convNumbers(g, it, rec), tempting = !!it.tempt, tSan = tempting ? uciToSan(fen, it.tempt) : null, tookTempt = tempting && uci && uci.slice(0, 4) === it.tempt.slice(0, 4);
       msg = ok ? (saidNothing ? CT.rightNothing : CT.rightSound(mv)) : (tookTempt ? CT.wrongTempt(mv) : CT.wrongWeak(mv));
@@ -8663,7 +8660,7 @@ function punAsk(it, g, rec, { header, replay, onGraded, onShown, onNext }) {
     // A quiet position got wrong: what is wrong with his move.
     const nx = $('#nx'), say = t => { if (t && sid === SID && nx.isConnected) $('#why').insertAdjacentHTML('afterbegin', `<p class="lead">${esc(t)}</p>`); };
     if (it.kind !== 'punish') { if (uci) whyWrong(fen, uci, me).then(say); return; }
-    const does = it.loose ? '' : moveSay(fen, bestUci, true);
+    const does = it.loose || W.told ? '' : moveSay(fen, bestUci, true);
     if (uci) whyNotMove(fen, uci, me).catch(() => '').then(t => say(t || does)); else say(does);
   }
 }

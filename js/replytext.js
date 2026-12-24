@@ -32,7 +32,6 @@ export const T = {
   check: san => `${san} gives check.`,
   threatTake: (san, follow, piece, sq) => `${san} threatens ${follow}, which takes your ${piece} on ${sq}.`,
   threat: (san, follow) => `${san} threatens ${follow}.`,
-  threatQuiet: san => `${san} is a quiet move with a threat.`,
   wins: a => `It wins ${a}.`,
   // the end of a session and the empty states
   rightOf: (r, n) => `${r} of ${n} right`, done: 'Done', another: n => `Another ${n}`, next: 'Next',
@@ -47,7 +46,7 @@ export const T = {
 export function allSamples() {
   const out = [];
   const one = { drillRating: [1450], askName: ['Nf5'], askSafe: ['Nf5'], also: ['Qxd4'], temptFails: ['Qxd4'], better: ['Nd4'], 
-    mate: ['Qxf7#'], mateBack: ['Rxe8#'], check: ['Qxf7+'], discovered: ['Bxc4'], threatQuiet: ['Qd5'], rightOf: [7, 10], another: [5], dueRow: [4], newRow: [3] };
+    mate: ['Qxf7#'], mateBack: ['Rxe8#'], check: ['Qxf7+'], discovered: ['Bxc4'], rightOf: [7, 10], another: [5], dueRow: [4], newRow: [3] };
   for (const [k, v] of Object.entries(T)) {
     if (k === 'xp') continue; // (only as the toast, below)
     if (typeof v === 'string') { out.push(v); continue; }

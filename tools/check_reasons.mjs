@@ -2,7 +2,7 @@
 // against a stronger engine than the app's (native Stockfish, many more nodes), with its own material count (not js/trade.js or js/see.js).
 //
 //   CT_BACKUP=<backup.json> node tools/check_reasons.mjs --cache <dir outside the repo> [--set tune|fresh|all] [--n 600]
-//        [--app <dir>] [--examples 4] [--sample 60 --surface review|wrong|puzzle|best --lang en|he] [--out <file>] [--jobs 3]
+//        [--only punish] [--app <dir>] [--examples 4] [--sample 60 --surface review|wrong|puzzle|best --lang en|he] [--out <file>] [--jobs 3]
 //
 // Mistakes: the moments classifyGame finds in the games of CT_BACKUP (read at run time, never written) and of data/games-seed*.json.
 // Games are split in two by a hash of their id: "tune" (what a fix may be tuned on) and "fresh". Searches are cached in --cache.
@@ -574,7 +574,77 @@ async function cards() {
   return out;
 }
 
+/* ---------- the punish drill ---------- */
+// Every punish position the two seed games give (js/conv.js punishPool), with the record the drill reads (data/conv-ok.json, else the app engine's
+// line, as for a game the file has not seen). "Quiet" answers are counted against the stronger engine's line: does one win 2 points within 12 moves?
+// Each claim of the new sentences (what the move saves, attacks, threatens or wins) is checked with this file's own board helpers.
+async function punish() {
+  const C = await load('js/conv.js'), { T: CT } = await load('js/convtext.js');
+  const file = JSON.parse(readFileSync(join(ROOT, 'data/conv-ok.json'), 'utf8')), seen = new Set(file.games);
+  const games = sources().filter(s => s[0] !== 'backup').flatMap(s => s[1]), byId = Object.fromEntries(games.map(g => [g.id, g]));
+  const out = [];
+  for (const it of C.punishPool(games, g => classifyGame(g).events)) {
+    const g = byId[it.gameId], fens = fensOf(g), fen = fens[it.ply], me = g.color, him = flip(me);
+    const rec = file.items[it.id]; if (!rec && seen.has(g.id)) continue; // (dropped by the file's check: the drill never asks it)
+    const stored = rec && rec.lines[0].pv && rec.lines[0].pv.length ? rec.lines[0].pv.slice(0, 8) : (await search('app', fen)).l[0].pv.slice(0, 8);
+    const c1 = after(fen, stored[0]), ref = c1.isGameOver() ? { l: [] } : await search('ref', c1.fen());
+    const best = [stored[0], ...(ref.l[0] ? ref.l[0].pv : [])];
+    const wins2 = c1.isCheckmate() || (ref.l[0] && ref.l[0].t === 'm' && (ref.l[0].v > 0) === (me === 'w')) || settled(fen, best, him).down >= 2;
+    const lo = it.loose ? (C.looseFree(it.loose) ? CT.looseFree : CT.looseHalf)(it.loose.piece, it.loose.square, it.loose.san, it.loose.net) : null;
+    const san0 = uciToSan(fen, stored[0]);
+    let rows, shownUci, quietSaid;
+    if (F && F.punSay) {
+      const long = await F.extendLine(fen, stored, f => search('app', f));
+      const W = F.punSay(CT, fen, it, long, lo); rows = W.rows; shownUci = W.pv; quietSaid = rows.includes(CT.isQuiet());
+    } else { // an older checkout: the sentence went by the label alone, the line was six moves
+      shownUci = stored.slice(0, 6); quietSaid = !it.loose && it.label === 'quiet';
+      rows = [CT.answerIs(san0), lo || (it.label === 'capture' ? CT.isCapture(san0) : it.label === 'check' ? CT.isCheck(san0) : CT.isQuiet(san0))];
+    }
+    // the claims, on the board
+    const failed = [], unkept = [], here = new Chess(fen), now = after(fen, stored[0]), pass = otherToMove(now.fen()), m0 = after(fen).move({ from: stored[0].slice(0, 2), to: stored[0].slice(2, 4), promotion: stored[0][4] || 'q' });
+    const is = (c, sq, type, col) => { const x = c.get(sq); return !!x && x.type === type && x.color === col; };
+    for (const r of rows) {
+      let m;
+      if (F && F.punSay && (m = /^\S+ moves your (\w+) out of danger/.exec(r))) { const t = TYPE[m[1]], was = otherToMove(fen); if (!(is(now, m0.to, t, me) && m0.piece === t && !now.inCheck() && exchange(now, m0.to) === 0 && (!was || exchange(was, m0.from) > 0))) failed.push('saves: ' + r); }
+      if (m = /^\S+ keeps your (\w+) on (\w\d) safe/.exec(r)) { const t = TYPE[m[1]], was = otherToMove(fen); if (!(is(now, m[2], t, me) && !now.inCheck() && exchange(now, m[2]) === 0 && (!was || exchange(was, m[2]) > 0))) failed.push('keeps: ' + r); }
+      for (const h of r.matchAll(/his (pawn|knight|bishop|rook|queen) on (\w\d)/g)) if (/is still attacked|attacks/.test(r) && !(pass && is(pass, h[2], TYPE[h[1]], him) && exchange(pass, h[2]) > 0)) failed.push('attacks: ' + r);
+      if (/still attacked/.test(r)) { const h = /his (\w+) on (\w\d) is still/.exec(r); if (h && !(exchange(here, h[2]) > 0)) failed.push('still: ' + r); }
+      if (/threatens mate\.$/.test(r) && !mateNext(now, me)) failed.push('mate threat: ' + r);
+      if (/stops his mate threat/.test(r) && !(mateNext(here, him) && !now.moves().some(x => x.endsWith('#')))) failed.push('stops: ' + r);
+      if (m = /^The line (.+) (?:wins (.+)|ends in checkmate)\.$/.exec(r)) {
+        const c = new Chess(fen), ok = m[1].split(' ').every(x => san(c, x));
+        if (!ok || m[1] !== shownSan(fen, shownUci)) failed.push('line not the one shown: ' + r);
+        else if (!m[2]) { if (!c.isCheckmate()) failed.push('no mate: ' + r); }
+        else {
+          const w = claimed(m[2]), got = balance(c, me) - balance(new Chess(fen), me);
+          if (!w || got < w.value) failed.push(`on the board ${got}: ${r}`);
+          const end = c.isGameOver() ? { l: [] } : await search('ref', c.fen()), kept = settled(fen, [...shownUci, ...(end.l[0] ? end.l[0].pv : [])], him).down;
+          if (w && kept < w.value - 1 && !(end.l[0] && end.l[0].t === 'm')) unkept.push(`the stronger engine keeps ${kept}: ${r}`);
+        }
+      }
+    }
+    out.push({ id: it.id, set: hash(String(g.id)) % 2 ? 'fresh' : 'tune', fen, opp: it.oppSan, answer: san0, label: it.label, loose: !!it.loose, rows, shown: shownSan(fen, shownUci), quietSaid, wins2, failed, unkept });
+  }
+  return out;
+}
+const shownSan = (fen, ucis) => { const c = new Chess(fen), out = []; for (const u of ucis) { const m = mv(c, u); if (!m) break; out.push(m.san); } return out.join(' '); };
+function punishReport(P) {
+  const q = P.filter(x => x.quietSaid), qw = q.filter(x => x.wins2);
+  console.log(`
+punish drill: ${P.length} positions; "quiet" said of ${q.length}, of which the answer wins 2 points or more within 12 moves (stronger engine): ${qw.length}`);
+  console.log(`  lines that say what is won: ${P.filter(x => x.rows.some(r => /^The line /.test(r))).length}; false claims on the board: ${P.filter(x => x.failed.length).length}; wins the stronger engine does not keep: ${P.filter(x => x.unkept.length).length}`);
+  for (const x of P.filter(x => x.failed.length || x.unkept.length).slice(0, +arg('examples', 0))) console.log(`  ${x.fen} | ${[...x.failed, ...x.unkept].join('; ')}`);
+  for (const x of qw.slice(0, +arg('examples', 0))) console.log(`  quiet but wins: ${x.fen} | ${x.answer} | ${x.shown}`);
+}
+
 /* ---------- report ---------- */
+if (arg('only', '') === 'punish') {
+  const P = await punish();
+  for (const p of [...pool.app, ...pool.ref]) p.quit();
+  writeFileSync(arg('out', join(CACHE, 'punish.json')), JSON.stringify(P));
+  punishReport(P);
+  process.exit(0);
+}
 const items = mistakes();
 console.error(`${items.length} mistakes (${SET})`);
 const results = [];
@@ -587,6 +657,7 @@ await Promise.all(Array.from({ length: JOBS }, async () => {
   }
 }));
 const shownCards = await cards();
+const punished = await punish();
 for (const p of [...pool.app, ...pool.ref]) p.quit();
 results.sort((a, b) => hash(a.id) - hash(b.id));
 const out = arg('out', join(CACHE, `results-${SET}.json`));
@@ -604,6 +675,7 @@ table('lines', [['review more', good.flatMap(r => r.more)], ['better why', good.
 table('by kind', [...new Set(good.map(r => r.kind))].sort().map(k => [k, good.filter(r => r.kind === k).map(r => r.surfaces.review)]));
 console.log(`\ncard and line${'n'.padStart(6)}  disagree`);
 for (const k of ['blunder', 'safe, try', 'safe, best']) { const v = shownCards.filter(c => c.kind === k), bad = v.filter(c => c.failed.length); console.log(k.padEnd(13) + String(v.length).padStart(6) + pct(bad.length, v.length).padStart(10)); for (const c of bad.slice(0, +arg('examples', 0))) console.log(`  ${c.fen} | ${c.failed.join('; ')} | ${c.text}`); }
+punishReport(punished);
 for (const s of [...surfaces, 'more', 'betterLines']) {
   const js = good.flatMap(r => s === 'more' || s === 'betterLines' ? (r[s] || []).map(j => [r, j]) : r.surfaces[s] ? [[r, r.surfaces[s]]] : []);
   const why = {};
