@@ -47,17 +47,31 @@ jobs:
           cache: npm
           cache-dependency-path: tools/cloud/package-lock.json
 
-      # Stockfish from Ubuntu's own package (the deep check of the key moments; the quick pass uses the app's own engine in engine/)
+      # Stockfish from Ubuntu's own package (the deep check of the key moments; the quick pass uses the app's own engine in engine/).
+      # Ubuntu's mirror sometimes hangs (2026-12-23 and 12-24), so the package file is kept in GitHub's cache and the mirror is asked only without it.
+      - name: Stockfish package from the cache
+        if: steps.key.outputs.have == 'true'
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/sfdeb
+          key: stockfish-deb-${{ runner.os }}-${{ runner.arch }}-1
+
       - name: Install Stockfish
         if: steps.key.outputs.have == 'true'
         run: |
-          # Ubuntu's mirror sometimes hangs (2026-12-23: 28 minutes, the whole job): each try gets 90 seconds, then it starts over
-          ok=
-          for i in 1 2 3; do
-            if sudo timeout -k 5 90 apt-get update -qq && sudo timeout -k 5 90 apt-get install -y -qq stockfish; then ok=1; break; fi
-            echo "try $i did not finish"; sleep 5
-          done
-          [ -n "$ok" ]
+          mkdir -p ~/sfdeb
+          if ls ~/sfdeb/*.deb >/dev/null 2>&1 && sudo dpkg -i ~/sfdeb/*.deb; then
+            echo "Stockfish installed from the cache"
+          else
+            # each try gets 90 seconds, then it starts over
+            rm -f ~/sfdeb/*.deb
+            ok=
+            for i in 1 2 3; do
+              if sudo timeout -k 5 90 apt-get update -qq && (cd ~/sfdeb && timeout -k 5 90 apt-get download -qq stockfish) && sudo timeout -k 5 90 apt-get install -y -qq ~/sfdeb/*.deb; then ok=1; break; fi
+              echo "try $i did not finish"; rm -f ~/sfdeb/*.deb; sleep 5
+            done
+            [ -n "$ok" ]
+          fi
           printf 'uci\nquit\n' | /usr/games/stockfish | head -n 1
 
       - name: Install the job's packages
