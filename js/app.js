@@ -8893,8 +8893,10 @@ function punAsk(it, g, rec, { header, replay, onGraded, onShown, onNext }) {
       // a right answer says what it wins, as a miss does; one that passed because it wins (js/punwin.js) and is clearly weaker names the stronger move
       const fact = ok ? rightFact(CT, fen, uci, { pv: same4 ? long : J && J.pv, credit: creditFor(g, it.ply), loose: lo, looseSay: lo ? (looseFree(lo) ? CT.looseFree : CT.looseHalf)(lo.piece, lo.square, lo.san, lo.net) : '' }) : null;
       const weaker = ok && !!J && J.gap > 5;
-      msg = !ok ? W.lead : weaker ? CT.stronger(bestSan) : fact || (same4 ? CT.rightPunish(mv) : CT.rightOther(mv)); // after a miss: the most concrete line (what he left loose, what the move does, else the move)
+      const again = !ok && uci && !!it.mine && uci.slice(0, 4) === it.mine.slice(0, 4);   // the move he played in the game: say so, it may look good
+      msg = again ? CT.fromGame(mv, bestSan) : !ok ? W.lead : weaker ? CT.stronger(bestSan) : fact || (same4 ? CT.rightPunish(mv) : CT.rightOther(mv)); // after a miss: the most concrete line (what he left loose, what the move does, else the move)
       if (weaker && fact) rows.push(fact); else if (ok && !same4 && !weaker) rows.push(CT.bestWas(bestSan));
+      if (again && W.lead !== msg && !W.rows.includes(W.lead)) rows.push(W.lead);
       rows.push(...W.rows.filter((r, k) => r !== msg && (k > 0 || !ok || weaker))); demo = { start: fen, moves: W.pv }; // ("The punishment: X." once, after a miss)
     } else {
       const N = convNumbers(g, it, rec), tempting = !!it.tempt, tSan = tempting ? uciToSan(fen, it.tempt) : null, tookTempt = tempting && uci && uci.slice(0, 4) === it.tempt.slice(0, 4);
