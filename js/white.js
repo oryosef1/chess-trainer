@@ -674,7 +674,7 @@ export const WPIECES = [
     {
      "san": "Nbd2",
      "t": "Nbd2, a new attacker",
-     "why": "Right. The knight comes into play, and Nxc4 and Re1 are coming. The pinned knight on e7 cannot move, so Black is in deep trouble (engine: about +4)."
+     "why": "Right. The knight comes into play, and Nxc4 and Re1 are coming. The pinned knight on e7 cannot move, so Black is in deep trouble (engine: about +5)."
     },
     {
      "san": "b4",

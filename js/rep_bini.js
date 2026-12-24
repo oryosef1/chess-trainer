@@ -728,7 +728,7 @@ const D_PIECES = [
       'Qa5+': 'Nb5 left the knight loose: check, and the queen hits the b5 knight too.',
       cxd4: 'Take the pawn. Your queen pins the c3 knight to White\'s king, so it cannot move.',
       Nc6: 'Develop with tempo on the queen.',
-      Qxa4: 'Trade queens. Material is level, but ...e5 and ...Nb4 hit c2 and the loose a4 knight: you win material (engine: Black about +3.5).',
+      Qxa4: 'Trade queens. Material is level, but ...e5 and ...Nb4 hit c2 and the loose a4 knight: you win material (engine: Black about +3).',
     },
     quiz: { before: 'Qa5+', q: 'White played 4.Nb5, threatening Nc7+. What is the strongest answer?', mark: ['b5', 'c7', 'a5'],
       options: [
