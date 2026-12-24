@@ -639,7 +639,7 @@ function vWelcome() {
     const u = $('#ccu').value.trim().toLowerCase(), li = site === 'lichess';
     if (!(li ? LI.LI_NAME : /^[a-z0-9_-]{3,25}$/).test(u)) return say(li ? 'Type your username as it shows on Lichess.' : 'Type your username as it shows on Chess.com.');
     $('#ccgo').disabled = true; say(li ? 'Checking Lichess…' : 'Checking Chess.com…', false);
-    const no = li ? await noLiPlayer(u) : await noCcPlayer(u) && 'missing';
+    const no = li ? syncOn() && await noLiPlayer(u) : await noCcPlayer(u) && 'missing'; // (a test run in memory asks nothing outside: noCcPlayer)
     if (!$('#ccgo')) return; // he left the page meanwhile
     if (no) {
       $('#ccgo').disabled = false;
@@ -670,7 +670,6 @@ async function noCcPlayer(u) {
 const noCcHtml = u => `<span>No Chess.com player called</span> <b data-notr>${esc(u)}</b>.`;
 // the same for Lichess (the welcome, Settings) -> 'missing' | 'closed' | null (there, or it cannot be told)
 async function noLiPlayer(li) {
-  if (!syncOn()) return null;
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), 6000);
   let u = null;
   try { u = await LI.LIQ.run(LI.userUrl(li), { headers: { Accept: 'application/json' }, signal: ac.signal }, async r => (r.status === 404 ? { missing: true } : r.ok ? r.json() : null)); } catch (e) { u = null; }
