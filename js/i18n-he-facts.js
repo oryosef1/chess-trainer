@@ -87,6 +87,13 @@ for (const [en0, he0] of [[`After ${ph(0)}, ${ph(1)} comes with check, and the f
   for (const l of LEAVES) { const [en, he] = l(2); add(`${en0}${en}.`, `${he0}${he}.`); MOVES[`${en0}${en}.`] = 2; }
 }
 
+// ---- the evaluation change on its own (js/reason.js costLine)
+for (const l of LEAVES) { const [en, he] = l(1); add(`After ${ph(0)} you are ${en}.`, `אחרי ${ph(0)} אתה ${he}.`); MOVES[`After ${ph(0)} you are ${en}.`] = 1; }
+for (const st of STATES) {
+  const [en, he, n] = st(1), k = `After ${ph(0)} you are still ${en}, but a little worse off than after ${ph(1 + n)}.`;
+  add(k, `אחרי ${ph(0)} אתה עדיין ${he}, אבל מצבך קצת פחות טוב מאשר אחרי ${ph(1 + n)}.`);
+}
+
 // ---- a missed chance that only limits the damage (no "punishes it" while you stay worse)
 add(`His last move, ${ph(0)}, was a mistake.`, `המסע האחרון שלו, ${ph(0)}, היה טעות.`);
 for (const [w, hw, hwas] of [['answer', 'התשובה הטובה ביותר', 'הייתה'], ['move', 'המסע הטוב ביותר', 'היה']]) {

@@ -345,6 +345,8 @@ async function check(sentence, ctx) {
       const r = await replyLine(m[1]);
       if (r) { if (m[4]) { reason = true; material('the line wins him', m[4], costOf(r.pv)); } else claim(`leaves you ${m[5]}`, stand(m[5], ctx)); }
     } else if ((m = eat(new RegExp(`^The problem only shows a few moves later: ((?:${S} ?)+)\\.`)))) none = true;
+    else if ((m = eat(new RegExp(`^After (${S}) you are still (.+?), but a little worse off than after (${S})\\.`)))) { claim(`leaves you ${m[2]}`, stand(m[2], ctx)); better(m[3]); none = true; }
+    else if ((m = eat(new RegExp(`^After (${S}) you are (.+? instead (?:of )?.+?)\\.(?!\\d)`)))) { claim(`leaves you ${m[2]}`, stand(m[2], ctx)); none = true; }
     else if (eat(/^This one is beyond what you can be expected to see, so it is not counted against you\./)) { /* a note */ }
     else if ((m = eat(new RegExp(`^(His|You) (king walks towards the centre\\. In an endgame an active king is worth a lot|pawn moves forward( with check)?, deep into your half|rook becomes active\\. In rook endings an active rook is often worth a pawn)\\.`)))) { /* a general remark */ }
     else if ((m = eat(/^The better move was (a capture|a check|a pawn move|a king move|a rook move|a queen move|a bishop move|a knight move)\. Before you move, look at what each pawn push, check and capture does\./))) { /* a general rule */ }
