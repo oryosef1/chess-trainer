@@ -3,7 +3,7 @@
 // two moves of his own the engine must reject; the deep check's search goes on through a Retry; the retry moments and Next mistake.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gradeTry, gradeMove, sameMove, retryPlies, nextPly, nearestPly, TOL } from '../js/retry.js';
+import { gradeTry, gradeMove, sameMove, retryPlies, nextPly, nearestPly, TOL, MARGIN } from '../js/retry.js';
 import { LiteWorker, haveLite, uci } from '../tools/sfnode.mjs';
 import { readFileSync } from 'node:fs';
 import { after } from 'node:test';
@@ -94,6 +94,24 @@ test('gradeMove: a result still below the floor after the second search is no gr
   assert.equal((await gradeMove({ fen: 'x', uci: 'g1f3', me: 'w', lines, search: low, total: 3000, start: Date.now() - 5000 })).right, null);
 });
 
+test('a grade from a search has a margin over the rule; the stored lines and the move he played in the game do not', async () => {
+  assert.equal(MARGIN, 2);
+  const at = v => winFor(L(50, []), 'w') - winFor(L(v, []), 'w'); // how far a line at v centipawns is below the best (+50), in win %
+  const border = L(-15, ['g1f3', 'e7e5']), far = L(-60, ['g1f3', 'e7e5']);
+  assert.ok(at(-15) > TOL && at(-15) <= TOL + MARGIN && at(-60) > TOL + MARGIN, `${at(-15)} ${at(-60)}`);
+  const pair = v => async () => ({ l: [L(50, ['e2e4'], 16), { ...v, dp: 16 }] });
+  const ask = o => gradeMove({ fen: 'x', uci: 'g1f3', me: 'w', lines, depth: 16, floor: 14, ...o });
+  assert.equal((await ask({ search: pair(border) })).right, true, 'just past the rule, from a search: right');
+  assert.equal((await ask({ search: pair(far) })).right, false, 'past the margin: wrong');
+  assert.equal((await ask({ search: pair(border), played: 'g1f3' })).right, false, 'the move of the game gets no margin');
+  assert.equal((await ask({ search: pair(border), played: 'e2e3' })).right, true);
+  const stored = await ask({ search: pair(border), lines: [L(50, ['e2e4'], 16), L(-15, ['g1f3'], 16)] });
+  assert.equal(stored.from, 'stored'); assert.equal(stored.right, false, 'stored lines: the rule itself');
+  // the first search of a position with nothing stored grades with the margin too
+  const first = async () => ({ l: [L(50, ['e2e4'], 16), { ...border, dp: 16 }, L(-90, ['c2c4'], 16)] });
+  assert.equal((await ask({ search: first, lines: [] })).right, true);
+});
+
 // Two moves of Or's own (his backup) that must be graded wrong by the app's lite engine at its Retry depth (tests/fixtures/retry-reject.json)
 const RJ = JSON.parse(readFileSync(new URL('./fixtures/retry-reject.json', import.meta.url), 'utf8'));
 const store1 = new Map([['engineKind', 'lite']]);
@@ -103,7 +121,7 @@ after(() => LiteWorker.killAll());
 test('the lite engine at its Retry depth rejects a move that hangs a piece and one that loses to a 6-ply tactic (Or\'s games)', { skip: !haveLite() && 'no engine' }, async () => {
   const engine = await import('../js/engine.js');
   const D = engine.retryDepth();
-  assert.deepEqual(D, { depth: 14, floor: 12, movetime: 1500, total: 4000 });
+  assert.deepEqual(D, { depth: 16, floor: 14, movetime: 1500, total: 4000 });
   for (const k of ['hang', 'tactic']) {
     const x = RJ[k];
     const r = await gradeMove({ fen: x.fen, uci: x.uci, me: x.me, lines: [], search: (f, o) => engine.search(f, o), ...D });
