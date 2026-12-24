@@ -5,11 +5,11 @@ export const HE_CALC = {
   'His checks and captures, before you move': 'השחים והלקיחות שלו, לפני שאתה משחק',
   'Drill rating ⟦0⟧': 'דירוג התרגיל ⟦0⟧',
   'It is safe': 'זה בטוח',
-  'Yes. His best reply is ⟦0⟧.': 'כן. התשובה הטובה ביותר שלו היא ⟦0⟧.',
+  
   "Yes, that works too. The engine's first choice is ⟦0⟧.": 'כן, גם זה עובד. הבחירה הראשונה של המנוע היא ⟦0⟧.',
   'Not his best reply. His best reply is ⟦0⟧.': 'זו לא התשובה הטובה ביותר שלו. התשובה הטובה ביותר שלו היא ⟦0⟧.',
   'It was not safe. His best reply is ⟦0⟧.': 'זה לא היה בטוח. התשובה הטובה ביותר שלו היא ⟦0⟧.',
-  'Yes, it is safe.': 'כן, זה בטוח.',
+  'It is safe.': 'זה בטוח.',
   'It was safe: no reply of his hurts you.': 'זה היה בטוח: אף תשובה שלו לא פוגעת בך.',
   'His reply ⟦0⟧ is a check.': 'התשובה שלו ⟦0⟧ היא שח.',
   'His reply ⟦0⟧ is a capture.': 'התשובה שלו ⟦0⟧ היא לקיחה.',

@@ -160,7 +160,7 @@ export async function calc({ url, browser }) {
         if (!first['he' + info.kind + how]) { first['he' + info.kind + how] = true; await he(`drill A answer ${info.kind} ${how}`); await scroll(`drill A answer ${info.kind} ${how}`); }
         const msg = said;
         if (full) {
-          const want = info.kind === 'blunder' ? (how === 'safe' ? /It was not safe/ : how === 'wrong' ? /Not his best reply/ : /^Yes/) : (how === 'safe' ? /^Yes, it is safe/ : /It was safe/);
+          const want = info.kind === 'blunder' ? (how === 'safe' ? /It was not safe/ : how === 'wrong' ? /Not his best reply/ : /^His best reply is/) : (how === 'safe' ? /^It is safe/ : /It was safe/);
           if (!first[info.id + 'seen']) { first[info.id + 'seen'] = true; check(want.test(msg), tag(`drill A ${info.kind} ${how}: message "${msg}"`)); }
         }
         if (!wrongShot && (how === 'wrong' || how === 'safe') && info.kind === 'blunder') { wrongShot = true; await he('drill A wrong'); await scroll('drill A wrong'); if (full) await shot(page, `drill-a-wrong-${sfx}`); }

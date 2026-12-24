@@ -181,7 +181,7 @@ export async function threats({ url, browser }) {
             check(ov.toast && ov.title && !ov.hit, tag('the XP toast does not cover the title: ' + JSON.stringify(ov)));
           }
           check(await settled(), tag('A: step 1 answer'));
-          if (full) check(/^Yes\. He threatens /.test(await msg()), tag('A: step 1 right says "Yes. He threatens": ' + await msg()));
+          if (full) check(/^He threatens /.test(await msg()), tag('A: step 1 right names the threat, with no second yes: ' + await msg()));
           if (!shotRight) { shotRight = true; await look('step 1 right', `threats-right-${sfx}`); }
           await page.click('#nx2'); await sleep(900);
           check(await waitFor(page, () => !!document.body.dataset.thr2, 10000), tag('A: step 2 opens'));
@@ -196,7 +196,7 @@ export async function threats({ url, browser }) {
         } else if (id === plan.C) {
           await play(page, c2 === 0 ? plan.H : plan.W); check(await settled(), tag('C: step 1 answer'));
           const m1 = await msg();
-          if (full) check(c2 === 0 ? /^That is a threat too, but a smaller one\./.test(m1) : /^No\. He threatens /.test(m1), tag(`C: step 1 ${c2 === 0 ? 'half right' : 'wrong'}: ${m1}`));
+          if (full) check(c2 === 0 ? /^That is a threat too, but a smaller one\./.test(m1) : /^He threatens /.test(m1), tag(`C: step 1 ${c2 === 0 ? 'half right' : 'wrong'}: ${m1}`));
           check(!!(await page.$('#why > .lead')), tag('C: a miss says what his threat does, without "Show me"'));
           await page.click('#nx2'); await sleep(900); await waitFor(page, () => !!document.body.dataset.thr2, 10000);
           await play(page, plan.Z); check(await settled(), tag('C: step 2 answer'));

@@ -11,7 +11,7 @@ export const T = {
   rating: r => `Drill rating ${r}`,
   want: san => `He just played ${san}. Is there a punishment? Find it, or tap Nothing to punish.`,
   nothingBtn: 'Nothing to punish', checking: 'Checking…', checkingSub: 'The engine is looking at this position.',
-  rightPunish: san => `Yes, ${san} punishes it.`, rightOther: san => `Yes, ${san} punishes it too.`, bestWas: san => `The engine's first choice was ${san}.`,
+  rightPunish: san => `${san} punishes it.`, rightOther: san => `${san} punishes it too.`, bestWas: san => `The engine's first choice was ${san}.`,
   rightNothing: 'There was nothing to punish.', rightSound: san => `There was nothing to punish, and ${san} is a sound move.`,
   wrongWeak: san => `${san} is clearly worse than the best moves here.`,
   wrongTempt: san => `${san} is the tempting capture, and it is not the move.`,
