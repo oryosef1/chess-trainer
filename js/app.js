@@ -87,7 +87,7 @@ import { CUES, SOUND_CHOICES, packFor, cueFile } from './sounds.js';
 const applyDir = () => { document.documentElement.dir = getLang() === 'he' ? 'rtl' : 'ltr'; };
 import { nextStep, fixStep, rightToday } from './srs.js';
 import { forcingMoves, forcingPairs } from './forcing.js';
-import { bcActive, bcToRetire, bcId, blunderItem, blunderPool, safeCandidates, safeItem, itemAt, bcFacts, itemRating, drillRate, bcConsequence, amountWords, temptStored, puzzleItem, pzAccepts, pzFacts, pzPick, unsafeSplit, pzRetires, isPzBc, replyRate, bcRows } from './bc.js';
+import { bcActive, bcToRetire, bcId, blunderItem, blunderPool, safeCandidates, safeItem, itemAt, bcFacts, itemRating, drillRate, bcConsequence, amountWords, temptStored, puzzleItem, pzAccepts, pzFacts, pzPick, unsafeSplit, pzRetires, isPzBc, replyRate, bcRows, bcShownLine } from './bc.js';
 import { lineFen, canPick, tapMove, peekDelta, PEEK_MS } from './calcline.js';
 import { T } from './bctext.js';
 import { swapOf } from './see.js';
@@ -96,6 +96,7 @@ import { T as ST, swapSteps, swapExplain } from './swaptext.js';
 import { servedByDrill, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, legalCount, convNumbers, convRating, pickConv, looseFree, looseOf, holdFloor, holdStep, HOLD_MOVES, capturesOfMoved } from './conv.js';
 import { T as CT } from './convtext.js';
 import { convLessonSteps } from './convlesson.js';
+import { threatStands } from './facts.js';
 import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, ownerOf, thrQueue, refMoves, thrSearchGame, THR_V } from './threat.js';
 import { T as TT } from './thrtext.js';
 import { makeReplyUI } from './replyui.js';
@@ -2342,7 +2343,8 @@ function vGame(rid, plyArg, { preview = false } = {}) {
         const named = ls.slice(0, 2).some(l => bestSan && [].concat(l).some(t => t.includes(bestSan)));
         let all = x.swap ? [x.headline, ...ls] : bestSan && differs && !named ? [RT.bestWas(bestSan), ...ls] : ls;
         // His threats: a threat was on the board and his move lost to it (it opens the coach); or his last move set the refutation up
-        const thr0 = g2 === g && e.thr === 'missed' ? threatAt(g, e.ply) : null;
+        const was = g2 === g && e.thr === 'missed' ? threatAt(g, e.ply) : null, next = g.ev[p + 1] && g.ev[p + 1].l && g.ev[p + 1].l[0];
+        const thr0 = was && threatStands(fens[p + 1], next && next.pv, was.move) ? was : null; // (only a threat his move really lost to)
         if (thr0) all = [TT.revMissed(uciToSan(thr0.nm, thr0.move)), ...all];
         d.thr = !!thr0;
         d.prep = g2 === g && e.prep && !thr0 && p > 0 && g.ev[p + 1] && g.ev[p + 1].l.length && g.ev[p + 1].l[0].pv[0] ? TT.revPrep(g.san[p - 1], uciToSan(fens[p + 1], g.ev[p + 1].l[0].pv[0])) : null;
@@ -7623,6 +7625,7 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
     if (done) return; done = true; board.disable();
     const delta = onGraded(ok, saidSafe); ok ? sfx.good() : sfx.bad();
     const best = F.replySan, rows = [], R = it.kind === 'blunder' ? bcRows(pz ? null : g, it) : null;
+    let tv = null;
     if (it.kind === 'safe') { $('#msg').className = 'msg'; $('#msg').textContent = T.checking; }
     if (it.kind === 'blunder') {
       $('#msg').textContent = ok ? (uci && uci.slice(0, 4) !== it.answer.slice(0, 4) ? T.rightAlt(best) : T.rightBlunder(best)) : (saidSafe ? T.wrongSafe(best) : T.wrongTap(best));
@@ -7630,11 +7633,10 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
       const ev0 = !pz && g ? ((S.cls[g.id] || {}).events || []).find(x => x.ply === it.ply) : null;
       if (ev0 && ev0.prep && ev0.thr !== 'missed' && it.ply > 0) rows.push(TT.revPrep(g.san[it.ply - 1], best)); // his last move set it up (His threats)
     } else {
-      const tv = await bcTemptVerdict(g, it, fenAfter, me, sid); if (sid !== SID) return;
+      tv = await bcTemptVerdict(g, it, fenAfter, me, sid); if (sid !== SID) return;
       $('#msg').textContent = ok ? T.safeRight : T.safeWrong;
       if (tv) rows.push(T.verdict(Math.round(winFor(g.ev[it.ply].l[0], me)), Math.round(winFor(g.ev[it.ply + 1].l[0], me))), T.temptStory(F.temptSan, F.temptLabel, uciToSan(tv.fenT, tv.answer), Math.round(tv.winAfter)));
-      else rows.push(T.bestOnly(best));
-      rows.push(T.hisLine);
+      else rows.push(T.bestOnly(best), T.hisLine);
     }
     if (!ok && !replay) rows.push(T.comesBack);
     // a move that was not safe, missed: what his reply does is said at once (the story's first line that points at the board; the line
@@ -7643,7 +7645,7 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
     if (lead && rows[1] === lead) rows.splice(1, 1); // (a story told move by move keeps all its steps)
     bsSet(view, ok ? 'right' : 'wrong', { say: $('#msg').textContent, why: `${lead ? `<p class="lead">${esc(lead)}</p>` : ''}${moreBox(`<div class="helpbox ${ok ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>`)}` });
     await board.set(fenAfter, false); if (sid !== SID) return; board.lastMove(it.mine);
-    boardDemo($('#sd'), { start: fenAfter, moves: pv.slice(0, R ? R.moves.length : 6), me, firstLast: it.mine })(0); // the moves the words count
+    boardDemo($('#sd'), { start: fenAfter, moves: bcShownLine(it, tv, pv, R), me, firstLast: it.mine })(0); // the moves the words tell
     void delta;
     $('#act').innerHTML = btns(['more', 'Show me', 'alt'], ['nx', esc(T.next)]); $('#nx').onclick = onNext; wireMore(view, true);
     showBelowBoard($('#msg'));

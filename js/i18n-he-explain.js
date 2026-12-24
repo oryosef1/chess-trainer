@@ -173,4 +173,21 @@ add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you a bit worse.', '�
 add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you clearly worse.', '⟦0⟧ היא החלפה שווה אחרי ⟦1⟧, אבל היא משאירה אותך גרוע יותר בבירור.');
 add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you losing.', '⟦0⟧ היא החלפה שווה אחרי ⟦1⟧, אבל היא משאירה אותך מפסיד.');
 
+// ---- what the board itself shows (js/facts.js, 2026-12-24). The subject of each is the move, so no word has to agree with a piece. A castling
+// move that gives check keeps its "+" outside the placeholder, so the move-first keys exist in that form too.
+add(`He answers ${ph(0)}, threatening mate.`, `הוא עונה ${ph(0)} ומאיים במט.`);
+for (const [en, he, moveFirst] of [
+  [`${ph(0)} threatens mate.`, `${ph(0)} מאיים במט.`],
+  [`${ph(0)} moves your ${ph(1)} out of danger.`, `${ph(0)} מוציא את ה${ph(1)} שלך מסכנה.`],
+  [`${ph(0)} keeps your ${ph(1)} on ${ph(2)} safe.`, `${ph(0)} שומר על ה${ph(1)} שלך ב־${ph(2)}.`],
+  [`${ph(0)} takes your ${ph(1)} out of the centre.`, `${ph(0)} מוציא את ה${ph(1)} שלך מהמרכז.`],
+  [`${ph(0)} pushes your passed ${ph(1)}.`, `${ph(0)} מקדם את ה${ph(1)} החופשי שלך.`],
+  [`${ph(0)} puts your ${ph(1)} on the seventh rank.`, `${ph(0)} מציב את ה${ph(1)} שלך בשורה השביעית.`],
+  [`${ph(0)} puts your ${ph(1)} on an open file.`, `${ph(0)} מציב את ה${ph(1)} שלך בטור פתוח.`],
+  [`${ph(0)} brings out your ${ph(1)}.`, `${ph(0)} מוציא את ה${ph(1)} שלך למשחק.`],
+  [`${ph(0)} brings your ${ph(1)} towards the centre.`, `${ph(0)} מקרב את ה${ph(1)} שלך למרכז.`],
+  [`${ph(0)} misses a chance to castle.`, `${ph(0)} מפספס הזדמנות להצריח.`],
+  [`${ph(0)} misses a chance to threaten mate.`, `${ph(0)} מפספס הזדמנות לאיים במט.`]]) { add(en, he); add(en.replace(ph(0), `${ph(0)}+`), he.replace(ph(0), `${ph(0)}+`)); }
+add(`After ${ph(0)} you can no longer castle.`, `אחרי ${ph(0)} כבר אי אפשר להצריח.`);
+
 export const HE_EXPLAIN = E;

@@ -3,7 +3,8 @@
 // is never cut, the screen's markup and states, "Show me" on the same board, and the sentences the board proves.
 import { Chess } from '../lib/chess.js';
 import { PIECE_NAME, attacksFrom, seeGain, pvGain, pvToSan, classifyGame } from './core.js';
-import { tradeOf, wonWords } from './trade.js';
+import { tradeOf, wonWords, heldTrade } from './trade.js';
+import { missedFact } from './facts.js';
 import { explain, explainBetter, lessBest } from './explain.js';
 import { trNow } from './i18n.js';
 
@@ -209,7 +210,7 @@ export function wireMore(root, keep = false) {
   b.onclick = () => { b.remove(); q(root, '.bmore').hidden = false; if (!keep) q(root, '#say').textContent = ''; if (opened2) opened2(root); };
 }
 // an explanation line that points at something on the board (a piece, a square, a mate), not only "you are worse"
-export const concrete = s => /\b(pawn|knight|bishop|rook|queen|king|mate|check|fork|pin)|\b[a-h][1-8]\b/i.test(s);
+export const concrete = s => /\b(pawn|knight|bishop|rook|queen|king|mate|check|fork|pin|castle)|\b[a-h][1-8]\b/i.test(s);
 
 // The one sentence of a wrong move in a puzzle, never giving the solution away (`hide`: the moves that must not be named). `mine`: the search
 // of the position before the move ({ b, l }); `reply`: the first line searched after it. (app.js solvePuzzle)
@@ -222,5 +223,10 @@ export function puzzleWhy({ before, after, uci, san, me, mine, reply, hide, w0, 
     if (x && ev.kind !== 'missed') why = lessBest(x, ...hide).filter(l => !/^You were |forced mate|mate in \d/i.test(l));
   }
   const pv = reply ? reply.pv || [] : [];
-  return oneSentence(why.filter(concrete), 16) || (pv.length && moveSay(after, pv[0], false)) || oneSentence(why, 16) || `${san} is a mistake: your winning chances drop from ${Math.round(w0)}% to ${Math.round(w1)}%.`;
+  // his answer in words, but "takes your ..." only when the line ends with me down material (a recapture is no loss)
+  let answer = pv.length ? moveSay(after, pv[0], false) : '';
+  if (/ takes your /.test(answer)) { const c = new Chess(before), m = play(c, uci); if (heldTrade(after, pv, me, 6, (m && m.captured) || '').net < 1) answer = ''; }
+  const missed = mine && mine.l[0] ? missedFact(before, uci, mine.l[0].pv[0], san) : '';
+  return oneSentence(why.filter(concrete), 16) || answer || missed || oneSentence(why, 16) ||
+    (w0 - w1 < 10 ? `${san} is not bad, but there is a stronger move.` : `${san} is a mistake: your winning chances drop from ${Math.round(w0)}% to ${Math.round(w1)}%.`);
 }

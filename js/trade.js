@@ -35,6 +35,47 @@ export function tradeOf(fen, pv, me, plies = 6, credit = '') {
   return { mine, his, net, promo };
 }
 
+// The same count once no capture is left hanging: after the first `plies` moves the captures are played out, either side free to stop. A count at a
+// fixed ply reads an exchange cut in half as material won. -> the shape of tradeOf.
+const balance = (c, col) => { const a = count(c, col), b = count(c, col === 'w' ? 'b' : 'w'); return ORDER.reduce((s, t) => s + VAL[t] * (a[t] - b[t]), 0); };
+function playOut(c, alpha, beta, depth) { // -> { v: the balance of the side to move, at: the counts of the board it is reached on }
+  let best = balance(c, c.turn()), at = { w: count(c, 'w'), b: count(c, 'b') };
+  if (best >= beta || depth >= 8) return { v: best, at };
+  alpha = Math.max(alpha, best);
+  for (const m of c.moves({ verbose: true }).filter(x => x.captured).sort((a, b) => VAL[b.captured] - VAL[a.captured] || (VAL[a.piece] || 10) - (VAL[b.piece] || 10))) {
+    c.move({ from: m.from, to: m.to, promotion: m.promotion }); const r = playOut(c, -beta, -alpha, depth + 1); c.undo();
+    if (-r.v > best) { best = -r.v; at = r.at; }
+    alpha = Math.max(alpha, best);
+    if (alpha >= beta) break;
+  }
+  return { v: best, at };
+}
+export function settledTrade(fen, pv, me, plies = 6, credit = '') {
+  const c = new Chess(fen), him = me === 'w' ? 'b' : 'w';
+  const a0 = count(c, me), b0 = count(c, him);
+  for (const u of (pv || []).slice(0, plies)) { try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { break; } }
+  const { at } = playOut(c, -99, 99, 0), mine = {}, his = {};
+  let net = 0, promo = false;
+  for (const t of ORDER) {
+    mine[t] = a0[t] - at[me][t]; his[t] = b0[t] - at[him][t] + (credit === t ? 1 : 0);
+    net += VAL[t] * (mine[t] - his[t]);
+    if (mine[t] < 0 || his[t] < 0) promo = true;
+  }
+  return { mine, his, net, promo };
+}
+// What `me` is down for certain along the line: the settled count after `plies` moves and four moves on, the smaller of the two.
+export function heldTrade(fen, pv, me, plies = 6, credit = '') {
+  const a = settledTrade(fen, pv, me, plies, credit);
+  if ((pv || []).length < plies + 4) return a; // (the last moves of a short line are its least reliable)
+  const b = settledTrade(fen, pv, me, plies + 4, credit);
+  return b.net < a.net ? b : a;
+}
+
+// The count with the captures played out replaces the plain one when it says nothing is lost, or far less (a pawn more or less either way is
+// not a false sentence, and the plain count follows the line itself).
+export const lower = (net, held) => held < net && (held <= 0 || held <= net - 2);
+export const surer = (t, held) => (t && held && lower(t.net, held.net) ? held : t);
+
 // Pieces that went both ways cancel: the same kind, and a knight against a bishop.
 export function settle(t) {
   const m = { ...t.mine }, h = { ...t.his };
