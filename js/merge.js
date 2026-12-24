@@ -35,6 +35,15 @@ export function itemWins(a, b) {
   return count(a) > count(b);
 }
 // -> the later of two states of one item (ours on a tie)
+// a game's review: what either device went through counts (moves seen, summary opened, finished); any other field is ours where both have it
+export function mergeReview(ours, theirs) {
+  const o = ours || {}, t = theirs || {}, r = { ...t, ...o };
+  if (o.seen || t.seen) r.seen = [...new Set([...(o.seen || []), ...(t.seen || [])])];
+  if (o.flags || t.flags) r.flags = { ...t.flags, ...o.flags };
+  for (const k of Object.keys(t)) if (t[k] === true) r[k] = true;
+  if (t.done && !o.done && t.at) r.at = t.at;
+  return r;
+}
 export const mergeItem = (ours, theirs) => (itemWins(theirs, ours) ? theirs : ours);
 
 // ---- the settings document (S.meta) ----

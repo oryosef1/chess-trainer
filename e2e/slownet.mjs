@@ -138,6 +138,12 @@ async function readsLittle({ url, browser, check }) {
     // a review he stepped through changes the settings' stamp, so the other device looks again
     r = await start(); const at0 = db.data.meta.deckAt || 0; await r.pg.evaluate(() => window.__ct.store.put('reviews', 'rv-t', { id: 'rv-t', seen: [3] }));
     check(await poll(async () => (db.data.meta.deckAt || 0) > at0 && !!db.data.reviews['rv-t'], 5000), 'a saved review stamps the settings'); await sleep(500); await r.pg.close();
+    // the other device went on with that review: this one starts from its copy, gets those steps too, and its next save keeps them
+    db.data.reviews['rv-t'] = { ...db.data.reviews['rv-t'], seen: [3, 7], sum: true }; db.data.meta = { ...db.data.meta, deckAt: Date.now() + 5 };
+    r = await start(); const rvNow = () => r.pg.evaluate(() => JSON.stringify((window.__ct.S.reviews['rv-t'] || {}).seen));
+    check(await poll(async () => await rvNow() === '[3,7]', 8000), `a review went on elsewhere: its steps are here (${await rvNow()})`);
+    await r.pg.evaluate(() => { const { S, store } = window.__ct, v = S.reviews['rv-t']; v.seen.push(11); return store.put('reviews', 'rv-t', v); });
+    await poll(async () => db.data.reviews['rv-t'].seen.includes(11), 5000); const kept = db.data.reviews['rv-t']; check(kept.seen.join() === '3,7,11' && kept.sum === true, `a review went on elsewhere: the next save keeps both (${JSON.stringify(kept)})`); await r.pg.close();
 
     // settings this device never got to send: read back, they are its own, whatever another device saved meanwhile
     r = await start(); await r.pg.evaluate(() => { const { S, store } = window.__ct; window.__fsOffline = true; S.meta.xp = { ...S.meta.xp, total: S.meta.xp.total + 1 }; store.saveMeta(S.meta); }); await sleep(600); await r.pg.close();

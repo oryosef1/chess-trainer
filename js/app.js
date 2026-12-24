@@ -857,7 +857,13 @@ function mergeServer(srv) {
   const n0 = S.games.length;
   ingestGames(sp.finished);
   if (S.games.length !== n0) { S.games.sort((a, b) => b.end - a.end); S.gamesV = (S.gamesV || 0) + 1; }
-  for (const r of srv.reviews) if (!S.reviews[r.id] && !store.wasRemoved('reviews', r.id)) S.reviews[r.id] = r;
+  // reviews: both devices' steps (in place: an open review keeps the live one); saved when the server's lacks some of them
+  for (const r of srv.reviews) {
+    const mine = S.reviews[r.id]; if (store.wasRemoved('reviews', r.id)) continue;
+    if (!mine) { S.reviews[r.id] = r; continue; }
+    const m = MG.mergeReview(mine, r); if (!MG.equalDoc(m, mine)) replaceInPlace(mine, m);
+    if (!MG.equalDoc({ ...m, v: 0 }, { ...r, v: 0 })) store.put('reviews', r.id, mine).catch(() => {});
+  }
   // deck items: the later graded of the two (in place: a drill that holds an item keeps the live one); cards: card by card
   applyResets(); // an opening started over on the other device: its old progress goes first, here and in the server's copy, so it wins over nothing
   const spl = pruneResets(store.splitCards(srv.deck.filter(d => !store.wasRemoved('deck', d.id) || relearned(d)))), srvDeck = new Map(spl.deck.map(d => [d.id, d]));
@@ -2251,7 +2257,8 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   function checkDone(save = false) {
     if (!track) return;
     if (!rev.done && reviewState(g, LB, rev).done) { rev.done = true; rev.at = Date.now(); paceStop(1); addXP(15, 'review'); save = true; }
-    if (save) { S.reviews[id] = rev; store.put('reviews', id, rev).catch(() => {}); }
+    if (save) { const kept = S.reviews[id]; if (kept && kept !== rev) Object.assign(rev, MG.mergeReview(rev, kept)); // (it came from the server after this page opened)
+      S.reviews[id] = rev; store.put('reviews', id, rev).catch(() => {}); }
   }
   const setDeep = t => { deepMsg = t; const n = $('#deepnote'); if (n) { n.hidden = !t; n.textContent = t; } };
   // side lines he plays on this board (js/rvlines.js): kept for the session; the engine's searches are this screen's own (rvOwner), taken down when it closes
