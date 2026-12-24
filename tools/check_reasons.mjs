@@ -327,7 +327,7 @@ async function check(sentence, ctx) {
       const r = await replyLine(m[1]); if (r) { claim('gives check', r.c.inCheck()); claim('good for him', holdsFor(r, ctx)); }
     } else if ((m = eat(new RegExp(`^He answers (${S}), attacking your ${PC} on ([a-h][1-8])\\.`)))) {
       const r = await replyLine(m[1]); reason = true;
-      if (r) { claim('attacks that', r.c.get(m[3]) && attacks(r.c, r.m.to, m[3])); claim('good for him', holdsFor(r, ctx)); }
+      if (r) { claim('attacks that', r.c.get(m[3]) && attacks(r.c, r.m.to, m[3])); const n = otherToMove(r.c.fen()); claim('the attack is a threat', !n || exchange(n, m[3]) >= 1); claim('good for him', holdsFor(r, ctx)); }
     } else if ((m = eat(new RegExp(`^His best answer is (${S})\\.`)))) {
       const r = await replyLine(m[1]); if (r) claim('a good answer', holdsFor(r, ctx)); none = true;
     } else if ((m = eat(new RegExp(`^He answers (${S}), and the line ((?:${S} ?)+?) (wins him (.+?)|leaves you (.+?))\\.(?!\\d)`)))) {
@@ -391,7 +391,7 @@ async function check(sentence, ctx) {
       if (m[2]) claim('it was not possible before my move', !had || !had.captured);
       reason = true;
     } else if ((m = eat(new RegExp(`^Your ${PC} on ([a-h][1-8]) is now safe: taking it no longer wins anything\\.`)))) {
-      reason = true; const c = after(ctx.fenBefore, ctx.best); claim('it is safe', c && exchange(c, m[2]) < 1);
+      reason = true; const c = after(ctx.fenBefore, ctx.best); claim('it is safe', c && exchange(c, m[2]) < 1); claim('it could be won after my move', exchange(new Chess(ctx.fenAfter), m[2]) >= 1);
     } else if ((m = eat(new RegExp(`^The line ((?:${S} ?)+?) leaves you (.+?)\\.(?!\\d)`)))) claim(`leaves you ${m[2]}`, stand(m[2], ctx, true));
     else if (eat(new RegExp(`^(The swap: (${S} ?)+\\.|You take material worth \\d+\\.|He takes material worth \\d+\\.|He takes nothing back\\.|You end (even|\\d+ points? (up|down))\\.|Your chances went from \\d+% to \\d+%\\.|With an edge, trade only if it keeps it\\.|Count the swap finds it\\.|Punish his mistake finds it\\.)`))) reason = reason || /The swap|material worth|points? (up|down)/.test(sentence);
     else if ((m = eat(new RegExp(`^Miscounted capture: (${S}) loses (\\d+) points?\\.`)))) { reason = true; const r = ref.after.l[0]; claim('loses that', r && costOf(r.pv).down >= Math.max(1, +m[2] - 1)); }

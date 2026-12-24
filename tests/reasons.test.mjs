@@ -92,3 +92,22 @@ test('a later step of the story is never the one sentence alone, and a mate thre
   assert.ok(threatStands('6k1/8/8/8/8/8/5PPP/3r3K b - - 0 1', ['d1d8'], 'd1d8'));
   assert.ok(!threatStands('6k1/3r4/8/8/8/5P2/6PP/6K1 b - - 0 1', ['d7d1'], 'd7d1', true));
 });
+
+test('an attack is named only when it is a threat, and "now safe" only when the piece could be won', () => {
+  // Qd5 meets the queen on f3 with a queen that only offers a trade: no "attacking your queen"
+  const queens = '2kr1b1r/pppq1ppp/2n1p3/3B4/3P4/2P2Q1P/PP3PP1/RNB2RK1 b - - 0 10';
+  assert.equal(_answerLine(queens, 'd7d5', 'w', ['d7d5'], 'n'), 'His best answer is Qxd5.');
+  // the bishop on g5 is defended by the queen: taking it won nothing before either
+  const fen = 'r5rk/5ppp/p1p1pb2/6B1/3P1R2/2P3QP/P2q1PP1/4R1K1 w - - 6 23';
+  const bad = 'r5rk/5ppp/p1p1pb2/6B1/3P1R2/2P3QP/P2q1PP1/5RK1 b - - 7 23';
+  const lines = explainBetter({ fenBefore: fen, best: 'e1e3', betterLine: ['e1e3'], betterEval: null, me: 'w', punishFirst: 'f6g5', punishSan: 'Bxg5', fenAfterBad: bad });
+  assert.doesNotMatch(lines.join(' '), /now safe/);
+});
+
+test('a puzzle miss that he only takes back on the same square does not say he takes your pawn', () => {
+  const before = '8/8/6p1/2pkPp2/ppp2P1P/P1P2K2/1P6/8 w - - 0 33';
+  const after = '8/8/6p1/2pkPp2/pPp2P1P/2P2K2/1P6/8 b - - 0 33';
+  const s = puzzleWhy({ before, after, uci: 'a3b4', san: 'axb4', me: 'w', mine: { b: 'h4h5', l: [{ t: 'c', v: 600, pv: ['h4h5', 'g6h5'] }] },
+    reply: { t: 'c', v: -540, pv: ['c5b4', 'c3b4', 'c4c3', 'b2c3', 'a4a3'] }, hide: ['h5'], w0: 90, w1: 12 });
+  assert.doesNotMatch(s, /takes your pawn/);
+});

@@ -108,8 +108,7 @@ function answerLine(fenAfter, reply, me, pv = [reply], credit = '') {
   if (disc) return `He answers ${mv.san}${c.inCheck() ? ' with check' : ''}, and moving that piece uncovers an attack by his ${disc.by} on ${disc.from} against your ${disc.target} on ${disc.sq}: a discovered attack.${disc.extra}`;
   if (mv.captured && target && heldTrade(fenAfter, pv, me, 6, credit).net >= 1) return `He answers ${mv.san}, taking your ${PIECE_NAME[target.type]} on ${mv.to}${c.inCheck() ? ' with check' : ''}.`;
   if (c.inCheck()) return `He answers ${mv.san} with check.`;
-  const hitSq = attacksFrom(c, mv.to).find(sq => { const p = c.get(sq); return p && p.color === me && (p.type === 'q' || p.type === 'r'); });
-  if (hitSq) return `He answers ${mv.san}, attacking your ${PIECE_NAME[c.get(hitSq).type]} on ${hitSq}.`;
+  // a mate threat, or a piece it newly hits and can win; a queen offered for a queen, or a defended rook, is not a reason
   return threatLine(fenAfter, reply, me) || `His best answer is ${mv.san}.`;
 }
 
@@ -433,7 +432,8 @@ export function explainBetter({ fenBefore, best, betterLine, betterEval, me, aft
       try { const nf = nullMoveFen(fenBefore), n = nf && new Chess(nf), m = n && n.move({ from: punishFirst.slice(0, 2), to: punishFirst.slice(2, 4), promotion: punishFirst[4] || 'q' }); had = !!(m && (m.captured || n.inCheck())); } catch (e) { had = false; }
       if (!onPlayed) out.push(had || !punishSan ? `It takes away his idea: ${punishSan || 'his strong reply'} is no longer possible.` : `Your move allowed ${punishSan}. ${mv.san} does not.`);
     }
-    else if (legal.captured && target && target.color === me && seeGain(fenAfterBest, punishFirst.slice(2, 4)) < 1) out.push(`Your ${PIECE_NAME[target.type]} on ${legal.to} is now safe: taking it no longer wins anything.`);
+    // "now safe" only when taking it did win something after the move made
+    else if (legal.captured && target && target.color === me && seeGain(fenAfterBest, punishFirst.slice(2, 4)) < 1 && seeGain(fenAfterBad, punishFirst.slice(2, 4)) >= 1) out.push(`Your ${PIECE_NAME[target.type]} on ${legal.to} is now safe: taking it no longer wins anything.`);
   }
   // 3. where it leads
   const line = pvToSan(fenBefore, betterLine, 6);

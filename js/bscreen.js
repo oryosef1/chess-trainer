@@ -10,6 +10,7 @@ import { trNow } from './i18n.js';
 
 const q = (root, s) => root.querySelector(s);
 // the move as chess.js plays it, or null
+const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 const play = (c, u) => { try { return c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { return null; } };
 
 /* ---------------- the top bar's menu ---------------- */
@@ -226,7 +227,12 @@ export function puzzleWhy({ before, after, uci, san, me, mine, reply, hide, w0, 
   const pv = reply ? reply.pv || [] : [];
   // his answer in words, but "takes your ..." only when the line ends with me down material (a recapture is no loss)
   let answer = pv.length ? moveSay(after, pv[0], false) : '';
-  if (/ takes your /.test(answer)) { const c = new Chess(before), m = play(c, uci); if (heldTrade(after, pv, me, 6, (m && m.captured) || '').net < 1) answer = ''; }
+  // nor when it only takes back, on the same square, no more than my move took there
+  if (/ takes your /.test(answer)) {
+    const c = new Chess(before), m = play(c, uci), took = (m && m.captured) || '';
+    const retake = took && pv[0].slice(2, 4) === m.to && VALUE[c.get(m.to).type] <= VALUE[took];
+    if (retake || heldTrade(after, pv, me, 6, took).net < 1) answer = '';
+  }
   const missed = mine && mine.l[0] ? missedFact(before, uci, mine.l[0].pv[0], san) : '';
   return oneSentence(why.filter(concrete), 16) || answer || missed || oneSentence(why, 16) ||
     (w0 - w1 < 10 ? `${san} is not bad, but there is a stronger move.` : `${san} is a mistake: your winning chances drop from ${Math.round(w0)}% to ${Math.round(w1)}%.`);
