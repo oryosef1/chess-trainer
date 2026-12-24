@@ -117,6 +117,25 @@ export async function resume({ url, browser }) {
       /* a lesson: seven steps, five scored; the first one missed once, before the reload */
       await course({ what: 'lesson', hash: 'lesson-cchain', n: 7, at: 3, gain: 20, list: 'lessons', result: '(^|\\D)4\\D+5(\\D|$)' });
 
+      /* the long warm-up lesson inside the plan: 8 steps a day, on from there the next day; from Lessons it runs in full */
+      {
+        await page.evaluate(() => { delete __ct.S.deck['l-finish']; delete __ct.S.meta.lessonAt; const d = __ct.S.meta.daily; if (d) { delete d.convTo; delete d.convDone; } });
+        const opened = async hash => { await go(page, hash, 2000); await waitFor(page, () => !!document.querySelector('#cnext'), 60000); };
+        await opened('lesson-finish-day');
+        const n = +(await cnt()).split('/')[1];
+        check(n > 16 && (await cnt()) === `1/${n}`, tag(`warm-up part: starts at step 1 (${await cnt()})`));
+        for (let k = 0; k < 8; k++) { await answer(`warm-up step ${k + 1}`); await next(); }
+        check(!(await page.$('#cnext')) && !!(await page.$('#plannext')), tag('warm-up part: after 8 steps the day is done, with "Next in plan"'));
+        check(await page.evaluate(() => __ct.S.meta.lessonAt?.finish?.step === 8 && !__ct.S.deck['l-finish']), tag('warm-up part: the place is kept and the lesson is not finished'));
+        await shot(page, `resume-warmup-done-${name}`);
+        await page.evaluate(() => { const d = __ct.S.meta.daily; delete d.convTo; delete d.convDone; });   // the next day
+        await go(page, 'lessons'); await opened('lesson-finish-day');
+        check((await cnt()) === `9/${n}`, tag(`warm-up part: the next day it goes on at step 9 (${await cnt()})`));
+        await opened('lesson-finish');
+        check((await cnt()) === `1/${n}`, tag(`warm-up part: from Lessons it starts in full (${await cnt()})`));
+        await go(page, 'lessons');
+      }
+
       /* structure days 1 and 4 */
       const d1 = SIC.day1.steps, q = d1.findIndex(s => s.t !== 'show');
       await course({ what: 'day 1', hash: 'structure-d1', n: d1.length, at: q + 1, gain: 30, list: 'structure', result: '(^|\\D)3\\D+4(\\D|$)' });

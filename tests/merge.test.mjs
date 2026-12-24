@@ -159,3 +159,10 @@ test('the stamp of the last deck write: the later one stays, whichever device me
   assert.equal(mergeMeta({ deckAt: 1 }, { deckAt: 5 }, { deckAt: 9 }).deckAt, 9);
   assert.equal(mergeMeta({ deckAt: 1 }, { deckAt: 9 }, { deckAt: 5 }).deckAt, 9);
 });
+
+test('settings: the place in a lesson taken in parts: the furthest step and every answered step of both devices; a finished lesson stays forgotten', () => {
+  const at = (step, by) => ({ lessonAt: { finish: { step, by } } });
+  const m = mergeMeta(at(8, { 2: { f: 1 } }), at(16, { 2: { f: 1 }, 9: { f: 0 } }), at(12, { 2: { f: 1 }, 10: { f: 1 } }));
+  assert.deepEqual(m.lessonAt.finish, { step: 16, by: { 2: { f: 1 }, 9: { f: 0 }, 10: { f: 1 } } });
+  assert.equal(mergeMeta(at(8, {}), { lessonAt: {} }, at(8, {})).lessonAt.finish, undefined);
+});

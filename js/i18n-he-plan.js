@@ -120,4 +120,7 @@ export const HE_PLAN = {
   "Your prep's new moves come first today.": 'המסעים החדשים של ההכנה קודמים היום.',
   'Prep: ⟦0⟧ new today; ⟦1⟧ won\'t fit before the game. Learn the main lines first.': 'הכנה: ⟦0⟧ מסעים חדשים היום; ⟦1⟧ לא ייכנסו לפני המשחק. תלמד קודם את הקווים הראשיים.',
   'Prep: ⟦0⟧ new today (game in ⟦1⟧ days, above your usual ⟦2⟧)': 'הכנה: ⟦0⟧ מסעים חדשים היום (המשחק בעוד ⟦1⟧ ימים, מעל ⟦2⟧ הרגילים שלך)',
+  // the long warm-up lesson, taken in parts inside the plan
+  'Done for today': 'סיימת להיום',
+  'You did ⟦0⟧ of ⟦1⟧ steps. The lesson goes on from here tomorrow.': 'עשית ⟦0⟧ מתוך ⟦1⟧ צעדים. מחר השיעור ימשיך מכאן.',
 };

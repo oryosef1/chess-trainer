@@ -1743,7 +1743,7 @@ function dayState() {
     calc: [{ id: 'bc', kind: 'bc', n: bcDueCount(), act: 'bc' }, { id: 'bclesson', kind: 'calc', n: bcLessonOpen() ? 1 : 0, href: '#lesson-bcheck' }, { id: 'bcnew', kind: 'bc', n: bcNewCount(), act: 'bcnew' }, { id: 'thrlesson', kind: 'calc', n: thrLessonOpen() ? 1 : 0, href: '#lesson-histhreats' }, ...(BL.seeState(S.meta).plan ? [{ id: 'see', kind: 'see', n: BL.seeState(S.meta).days.last !== localDate() ? 1 : 0, act: 'see' }] : []), { id: 'thr', kind: 'thr', n: thrQ.due, act: 'thr' }, { id: 'thrnew', kind: 'thr', n: thrQ.new, act: 'thrnew' }, { id: 'rc', kind: 'rc', n: rcQ.due, act: 'rc' }, { id: 'rcnew', kind: 'rc', n: rcQ.new, act: 'rcnew' }, { id: 'bforce', kind: 'bforce', n: bforceLeft(), act: 'bforce' }, { id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'swaplesson', kind: 'calc', n: swapLessonOpen() ? 1 : 0, href: '#lesson-swap' }, { id: 'swap', kind: 'swap', n: swapDueCount(), act: 'swap' }, { id: 'swapnew', kind: 'swap', n: swapNewCount(), act: 'swapnew' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
     tactics: [{ id: 'missed', kind: 'missed', n: pd, act: 'rev' }, { id: 'weak', kind: 'puzzle', n: v && !must.some(m => m.key === v.k) ? Math.max(0, 20 - pz) : 0, act: 'vil' }, { id: 'rating', kind: 'puzzle', open: true, act: 'puz' }],
     // the warm-up: his own games' positions (reviews are the games steps' work, js/day.js)
-    games: [...(slowNow.waiting ? [{ id: 'slow', kind: 'slow', n: slowNow.left, href: slowNow.href }] : []), { id: 'convlesson', kind: 'convlesson', n: convLessonOpen() ? 1 : 0, href: '#lesson-finish' }, { id: 'pun', kind: 'pun', n: punD, act: 'pun' }, { id: 'punnew', kind: 'pun', n: punN, act: 'punnew' },
+    games: [...(slowNow.waiting ? [{ id: 'slow', kind: 'slow', n: slowNow.left, href: slowNow.href }] : []), { id: 'convlesson', kind: 'convlesson', n: convLessonOpen() && !dl.convDone ? 1 : 0, href: '#lesson-finish-day' }, { id: 'pun', kind: 'pun', n: punD, act: 'pun' }, { id: 'punnew', kind: 'pun', n: punN, act: 'punnew' },
       { id: 'pos', kind: 'position', n: S.games.length ? dueP : 0, href: '#deck' }],
     // the due "Trade or keep?" questions, one real rook ending, then the due endgames or the next one (learning review, finding 11: the
     // quick practice first, so a day with two endgame lessons due still plays them)
@@ -9504,10 +9504,12 @@ async function vLessons() {
 }
 // one easy example for the lesson page: the lowest-rated short puzzle of the theme
 function lessonExample(L) { const all = PZ.themeList(L.theme).slice().sort((a, b) => a.rating - b.rating); const short = all.filter(p => p.moves.length <= 4); return short[Math.min(3, short.length - 1)] || all[0]; }
-async function vLesson(id) {
+async function vLesson(id, part) {
   if (id === 'safetake') return location.replace('#lesson-swap');
   if (id === 'ctrades' || id === 'simplify') return location.replace('#lesson-finish');
   const L = LESSONS.find(x => x.id === id); if (!L) return go('lessons');
+  const inPlan = id === 'finish' && part === 'day'; // #lesson-finish-day, Today's way into the long lesson: PLAN_STEPS a day (lessonPlace)
+  if (inPlan && S.deck['l-finish']) return location.replace('#lesson-finish');
   // at most 2 new lessons a day (learning review 2026-12-17, finding 8: 12 lessons in 35 minutes); reviews are never held back
   if (!lessonItem(L) && !L.build && !PL.newLessonsLeft(daily().lessonNew)) {
     resultScreen(L.name, 'lessons', '2 new lessons today', '<p>Ideas stick better spaced out: this one is first in line tomorrow. Your lesson reviews are open any time.</p>', '<button type="button" id="hub">All lessons</button>');
@@ -9516,7 +9518,7 @@ async function vLesson(id) {
   // the calculation lessons count in the Calculation block, this one in Your games; a lesson of puzzles has its own pace; lessonSkill: the skill it trains
   paceStart(L.id === 'bcheck' || L.id === 'swap' || L.id === 'histhreats' ? 'calc' : L.id === 'finish' ? 'convlesson' : PL.lessonKind(L), 1, lessonSkill(L));
   if (L.build && L.id === 'swap') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}${motion.skeleton('lesson')}`; await ensureSwapStatic(); await ensurePuzzles(); if (location.hash !== '#lesson-swap') return; return vCourse(swapCourse(L)); }
-  if (L.build && L.id === 'finish') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}${motion.skeleton('lesson')}`; const C = await finishCourse(L); if (location.hash !== '#lesson-finish') return; return vCourse(C); }
+  if (L.build && L.id === 'finish') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}${motion.skeleton('lesson')}`; const C = await finishCourse(L); if (location.hash !== (inPlan ? '#lesson-finish-day' : '#lesson-finish')) return; return vCourse(inPlan ? { ...C, inParts: true } : C); }
   if (L.build && L.id === 'bcheck') return vCourse(bcCourse(L));
   if (L.build && L.id === 'histhreats') return vCourse(thrCourse(L));
   if (L.kind === 'course') return vCourse(L);
@@ -9542,11 +9544,31 @@ async function vLesson(id) {
 }
 
 /* ---- step-by-step lessons (courses.js): show on the board, then you find the move or pick the idea ---- */
+/* ---- the long warm-up lesson inside the training plan (#lesson-finish-day, L.inParts): PLAN_STEPS steps a day, on from there the next
+   day. Its place is S.meta.lessonAt[id] = { step, by } (synced; js/merge.js: the furthest step wins), forgotten when the lesson is
+   finished. Opened from Lessons it runs in full. ---- */
+const PLAN_STEPS = 8;
+const lessonPlace = id => (S.meta.lessonAt || {})[id] || { step: 0, by: {} };
+function keepPlace(id, step, by) { S.meta.lessonAt = { ...S.meta.lessonAt, [id]: { step: Math.max(lessonPlace(id).step, step), by: { ...by } } }; saveMeta(); }
+function partDone(L, i, score) {
+  daily().convDone = 1; keepPlace(L.id, i, score.by); AT.clear('course:' + location.hash);
+  resultScreen(L.name, 'lessons', 'Done for today', `<p>${esc(`You did ${i} of ${L.steps.length} steps. The lesson goes on from here tomorrow.`)}</p>`, '', { cheer: false });
+}
+
 function vCourse(L, i, score) {
   const flow = 'course:' + location.hash, cid = contentId(L.steps.map(s => `${s.t}|${s.fen || ''}`));
-  if (i === undefined) { const at = AT.load(flow, cid); i = at ? at.step : 0; score = { by: (at && at.by) || {} }; } // opened (or reloaded): at the step he was on
+  if (i === undefined) { // opened (or reloaded): at the step he was on
+    const at = AT.load(flow, cid); i = at ? at.step : 0; score = { by: (at && at.by) || {} };
+    if (L.inParts) {
+      const p = lessonPlace(L.id), dl = daily();
+      i = Math.max(i, Math.min(p.step, L.steps.length - 1)); score = { by: { ...p.by, ...score.by } };
+      if (dl.convTo === undefined) dl.convTo = i + PLAN_STEPS; // where today's part ends
+      S.fromPlan = true; // (only the plan leads here: after a reload its end still says "Next in plan")
+    }
+  }
   const st = L.steps[i]; if (!st) { AT.clear(flow); return courseFinish(L, score); }
-  const keep = () => AT.save(flow, cid, i, { by: score.by });
+  if (L.inParts && i >= daily().convTo) return partDone(L, i, score);
+  const keep = () => { AT.save(flow, cid, i, { by: score.by }); if (L.inParts) keepPlace(L.id, i, score.by); };
   keep();
   if (window.__ct) window.__ct.step = st;
   const n = L.steps.length;
@@ -9676,6 +9698,7 @@ function lessonFinish(L, right, total, extra = '') {
   else grade(it, ok);
   if (L.id === 'finish') for (const id of ['l-ctrades', 'l-simplify']) { const d = S.deck[id]; if (d && !d.retired) { d.retired = true; store.put('deck', d.id, d).catch(() => {}); } } // the old lessons it replaces never come due again (as l-safetake)
   const dl = daily(); dl.lesson = (dl.lesson || 0) + 1; saveMeta();
+  if (S.meta.lessonAt) delete S.meta.lessonAt[L.id];
   const nx = lessonDue().filter(x => x !== L)[0] || (PL.newLessonsLeft(dl.lessonNew) ? lessonNext() : null);
   resultScreen(L.name, 'lessons', `${right} of ${total} solved`,
     `<p>${ok ? 'You have the idea. It comes back in a few days so it stays.' : 'Not solid yet: this lesson comes back tomorrow.'} ${extra}</p>`,
