@@ -248,7 +248,13 @@ export async function conv({ url, browser }) {
       const recA = await recOf(page, 'punA');
       await playUci(page, recA.lines[0].uci);
       check(await answered(page), tag('a right punishment is answered'));
-      { const t = await text(page); if (full) check(/punishes it/.test(t) && !/comes back/.test(t), tag('right: ' + t.slice(0, 160).replace(/\n/g, ' '))); }
+      // a right answer is told what the move does on the board (js/punwin.js); the short sentence only when nothing can be shown
+      { const t = await text(page), msg = (await page.textContent('#msg')).replace(/\s+/g, ' ').trim(), fact = await page.evaluate(async () => {
+          const P = await import('/js/punwin.js'), { T } = await import('/js/convtext.js'), ct = window.__ct, it = window.__e2e.punA, l = ct.convRecSync(it).lines[0];
+          const g = ct.S.games.find(x => x.id === it.gameId);
+          return P.rightFact(T, window.__tbFen, l.uci, { pv: l.pv, credit: P.creditFor(g, it.ply) });
+        }, await page.evaluate(async () => { const { fensOf } = await import('/js/core.js'), it = window.__e2e.punA; window.__tbFen = fensOf(window.__ct.S.games.find(x => x.id === it.gameId))[it.ply]; }));
+        if (full) check(/Right/.test(msg) && (fact ? t.includes(fact) && !/punishes it/.test(t) : /punishes it/.test(t)) && !/comes back/.test(t), tag(`right: ${t.slice(0, 200).replace(/\n/g, ' ')} (provable: ${fact})`)); }
       await he('drill D right'); await scroll('drill D right');
       await page.click('#nx'); await sleep(900);
       // wrong, with a loose piece: the answer, the loose sentence, the cost, the line on the board; then it comes back
