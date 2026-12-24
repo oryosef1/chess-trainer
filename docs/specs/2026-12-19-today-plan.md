@@ -35,7 +35,8 @@ from puzzles first in Calculation, the still board in calculation, the two-day m
     setting, if lower), counted per tree in `daily().newBy`. The day's total stays within his setting.
   - A line whose own moves start past ply 20 is offered only once his last 200 games reached its parent position (`treeReach`, the
     reach cache). Lines his games asked for (`learnFirst`) and prep trees are exempt. Today this holds back 14 of 237 lines.
-    Every line can still be opened by hand.
+    Every line can still be opened by hand, and the Openings pages offer the deep lines too once nothing else is left (2026-12-24).
+    Both limits are about the plan only: learning by hand is never held back.
   - Block max 45 → 30. New: at 2 h or more a day the block always gets up to 10 minutes. It is funded after the must-dos and the
     last-game review, so due cards still get time now that the block is near the end.
   - **Switching cost**: each tree's card on Openings says "Started Dec 16 · 42 of 349 moves known · about 31 days left at 10 a day".

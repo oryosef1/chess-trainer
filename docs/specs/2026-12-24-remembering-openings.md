@@ -26,6 +26,9 @@ seconds per move and the days missed are assumptions.** Trust the differences be
 5. **Older lines had weaker practice.** Move cards came after the first lines, and playing his own lead-in moves came later still. With
    the lead-in played for him the whole line is 6 to 14 points lower at day 30. This part is already fixed; those lines only need relearning.
 
+(Changed the same day: learning by hand no longer has any limit, so due moves do not stop a new line; only Today's plan still paces new moves. The
+simulation below is of the plan's pace.)
+
 Not a cause: a pile he cannot finish. A line cannot be started while its opening has moves due, so the pile limits itself: about 80 moves
 due on the worst day with 22 minutes a day, about 140 with 45, none a week late at day 30 or 60, and at most 4 moves on average still waiting for their first look.
 

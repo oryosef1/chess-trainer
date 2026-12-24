@@ -112,6 +112,9 @@ Changed:
   today. More tomorrow." / "Review first: 7 due in this tree." (any due card in the tree blocks starting).
   After an opening is started over the limit stays the setting; only the young-opening cap (10 a day) is off
   while lines he knew before are left (2026-12-24, `2026-12-24-remembering-openings.md`; before, it was doubled).
+  **Changed 2026-12-24: the budget paces only what Today's plan hands out.** Learning by hand (Openings, one opening, a line, "Learn this line,
+  then spar it", "Learn the next one") is never stopped: not by due moves, the day's count, a young opening or a game tomorrow. Both
+  pages keep the review as the main button and the next line as the quiet one. The messages above are gone (`learnBlock` removed).
 - **What to learn next** (`treeNext`): `learnFirst` flags first (as now), then pieces ordered by how often
   your games (last 200, both colours) reached the position where the piece's new moves start, then
   `T.order`. The game counts are computed once per load and cached.

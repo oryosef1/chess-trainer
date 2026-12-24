@@ -52,7 +52,7 @@ export const gambitStartHtml = o => `<div class="t2 op" data-page="gambit" data-
 // (in an opening's More) putting a gambit away
 export const gambitAwayHtml = about => `<section id="gambitaway">${about.map(t => `<p class="note">${esc(t)}</p>`).join('')}<div class="list"><button type="button" class="item" id="gaway"><span class="optext"><b>Put it away</b><small>It leaves your plan. Your progress is kept.</small></span></button></div></section>`;
 
-// o: { profileLabel, notices (HTML), ask, away, awayOpen, rows, gambits, preps, main: {id,label}|null, reason (HTML), more (HTML), moreOpen }
+// o: { profileLabel, notices (HTML), ask, away, awayOpen, rows, gambits, preps, main: {id,label}|null, quiet, reason (HTML), more (HTML), moreOpen }
 export function openingsHtml(o) {
   return `<div class="t2 op" data-page="openings"><div class="t2head"><h1>Openings</h1>${profileButton(o.profileLabel)}</div>
     <div class="t2one">${o.notices || ''}${askHtml(o.ask)}
@@ -60,7 +60,7 @@ export function openingsHtml(o) {
     <div class="list" id="opopp">${o.preps.map(prepRow).join('')}<a class="item oprow" id="opnext" href="#scout"><span class="optext"><b>Next opponent</b><small>Scout him, or pick a saved one</small></span></a></div>
     ${awayHtml(o.away, o.awayOpen)}
     ${moreHtml(o.more, { open: o.moreOpen })}
-    ${act(o.main, o.reason)}</div></div>`;
+    ${act(o.main, o.reason, o.quiet)}</div></div>`;
 }
 
 /* ---------- one opening ---------- */

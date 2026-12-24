@@ -302,20 +302,24 @@ export async function cards({ url, browser }) {
       const t1 = await page.innerText('#view');
       check(/2 new moves come back at 10:3\d/.test(t1) && t1.includes('Review now'), 'the tree page says 2 new moves come back at 10:3x: ' + t1.slice(0, 200));
       check(!/moves? to review/.test(t1), 'the waiting moves are not counted as due');
-      // the budget: 15 a day, 15 already learned
+      // no limit by hand: far past the day's 15, and with moves due, the next line is still there and starts
       await page.evaluate(() => { location.hash = 'settings-training'; }); await page.waitForTimeout(500);
       await page.click('[data-nm="15"]');
-      await page.evaluate(() => { __ct.daily().newMoves = 15; location.hash = 'caro'; }); await page.waitForTimeout(700);
+      await page.evaluate(() => { __ct.daily().newMoves = 200; const t = __ct.nowCtx().today; window.__kept = JSON.stringify(__ct.S.cards.caro); for (const c of Object.values(__ct.S.cards.caro)) { c.due = t; delete c.at; } location.hash = 'openings'; }); await page.waitForTimeout(700);
+      check(!!(await page.$('#opgo')) && /Learn the next line/.test(await page.$eval('#oplearn', b => b.textContent).catch(() => '')), 'Openings: the review first, and the next line beside it');
+      await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(700);
       const t2 = await page.innerText('#view');
-      check(t2.includes('Daily limit reached: 15 new moves today. More tomorrow.'), 'the tree page shows the daily limit message: ' + t2.slice(0, 200));
-      check(!(await page.$('#learn')), 'no Learn button at the limit');
+      check(!/limit|tomorrow|Review first/i.test(t2), 'the tree page says nothing about a limit: ' + t2.slice(0, 200));
+      check(!!(await page.$('#rev')) && !!(await page.$('#learn')), 'the review is the main button and the next line can be learned');
       await openChapters(page);
       await page.locator('#view a[data-p]').filter({ has: page.locator('.tag', { hasText: /^(Learn|Next)$/ }) }).first().click();
       await page.waitForTimeout(400);
-      check(await page.locator('#view .lblock').innerText().then(t => t.includes('Daily limit reached'), () => false), 'opening an unlearned line at the limit shows the message');
+      check(!(await page.$('#view .lblock')) && !!(await page.$('.panel.bs')), 'an unlearned line starts, past the limit and with moves due');
       await shot(page, 'cards-limit-phone');
       // "Review now" starts the review of the waiting moves early (leave it before answering: nothing is graded)
-      await page.evaluate(() => { __ct.daily().newMoves = 0; location.hash = 'caro'; }); await page.waitForTimeout(500);
+      await page.click('.topbar .x'); await page.waitForTimeout(500);
+      await page.evaluate(() => { __ct.daily().newMoves = 0; __ct.S.cards.caro = JSON.parse(window.__kept); location.hash = 'openings'; }); await page.waitForTimeout(400);
+      await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(600);
       await page.click('#chk'); await until(page, ['ask']);
       check(await page.evaluate(() => /^1 \/ 2$/.test(document.querySelector('.topbar .cnt').textContent)), 'Review now asks the 2 waiting moves');
       await page.click('.topbar .x'); await page.waitForTimeout(600);

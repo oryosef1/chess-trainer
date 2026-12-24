@@ -43,14 +43,6 @@ export function pickNew(learnable, { parked = false, newMoves = 0, left = () => 
   return sic || learnable[Math.floor(newMoves / 8) % learnable.length];
 }
 
-// The one thing to do next: review what is due, else learn a line. block(t): why that opening takes no new moves now, or ''.
-export function nextStep({ due = 0, learnable = [], block = () => '', ...pick }) {
-  if (due > 0) return { kind: 'review', n: due };
-  const open = learnable.filter(t => !block(t));
-  if (open.length) return { kind: 'learn', tree: pickNew(open, pick) };
-  return learnable.length ? { kind: 'blocked', why: block(learnable[0]) } : { kind: 'done' };
-}
-
 // the first sentence of a plan, for the one line under the board (the whole text stays under "More"); in Hebrew the stop may sit
 // inside a move's isolate. A sentence of one to three words ("The main line.", "Equal.") is a label: the next one goes with it.
 export function firstSentence(text) {

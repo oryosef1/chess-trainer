@@ -222,13 +222,13 @@ export async function fixlearn({ url, browser }) {
     check(!!r.off && !r.due, `OP-1: a surprise of the switched-off tree (${r.off}) is not due`);
 
     // OP-8 (sparring v2, docs/specs/2026-12-18-sparring.md test 19): an unlearned line offers "Learn this line, then spar it", never Train.
-    // The Dragon has no line learned in the backup: every line of it is offered that way (or with the fix when learning is blocked).
+    // The Dragon has no line learned in the backup: every line of it is offered that way (nothing blocks learning).
     await go(page, 'spar', 1500);
     const op8 = await page.evaluate(() => {
       const t = document.querySelector('details.sptree[data-t="dragon"]'); if (!t) return null;
       t.open = true; for (const d of t.querySelectorAll('details')) d.open = true;
-      const block = window.__ct.learnBlock(window.__ct.TREES.dragon), btns = [...t.querySelectorAll('[data-learn]')];
-      return { n: btns.length, lines: window.__ct.TREES.dragon.P.filter(P => !window.__ct.pieceItem(P)).length, want: block || 'Learn this line, then spar it', bad: btns.filter(b => b.textContent !== (block || 'Learn this line, then spar it')).map(b => b.textContent), train: /\bTrain\b/.test(t.innerText) };
+      const btns = [...t.querySelectorAll('[data-learn]')];
+      return { n: btns.length, lines: window.__ct.TREES.dragon.P.filter(P => !window.__ct.pieceItem(P)).length, bad: btns.filter(b => b.disabled || b.textContent !== 'Learn this line, then spar it').map(b => b.textContent), train: /\bTrain\b/.test(t.innerText) };
     });
     check(!!op8 && op8.n === op8.lines && op8.n > 0 && !op8.bad.length && !op8.train, 'OP-8: an unlearned line offers Learn this line, then spar it, never Train: ' + JSON.stringify(op8));
 
