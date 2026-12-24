@@ -143,3 +143,8 @@ test('the voice checks themselves: commands are found where they start a clause,
   assert.equal(IMPERATIVE_TO_FUTURE['בחר'], 'תבחר');
   assert.ok(isSentenceKey('Pick a move.') && isSentenceKey('Pick a move, then think about what he wants to do next') && !isSentenceKey('Pick a move') && !isSentenceKey('Play on · You are White. The engine plays Black.'));
 });
+
+test('no number is followed by a Latin unit in Hebrew: right to left shows it backwards ("MB 100")', () => {
+  const bad = Object.values(HE).filter(v => /(\d|⟦\d+⟧) ?(KB|MB|GB|ms|s|min|px)(?![A-Za-z0-9])/.test(v));
+  assert.deepEqual(bad, []);
+});
