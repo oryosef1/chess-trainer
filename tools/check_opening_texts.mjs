@@ -121,7 +121,8 @@ export function follow(fen, run) {
   let cur = fen;
   for (const san of run) {
     let c = new Chess(cur), m = play(c, san);
-    if (!m) { try { c = new Chess(flipped(cur)); m = play(c, san); } catch (e) { m = null; } }
+    // (never out of a check: the other side would take the king)
+    if (!m && !new Chess(cur).inCheck()) { try { c = new Chess(flipped(cur)); m = play(c, san); } catch (e) { m = null; } }
     if (!m) break;
     cur = c.fen(); out.push(cur);
   }

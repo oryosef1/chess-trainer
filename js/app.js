@@ -4845,7 +4845,7 @@ function vCaroLine(...parts) {
     const o = wrong[+b.dataset.w]; shownU = end.u.slice(0, qk);
     await board.set(qfen, false); if (qk > 0) board.lastMove(sanLine(moves.slice(0, qk).join(' ')).u[qk - 1]);
     try { const m = new Chess(qfen).move(o.san); board.arrow(m.from + m.to, 'bad'); } catch (e) { /* not a move */ }
-    $('#wwhy').innerHTML = `<div class="helpbox warn"><p><b>${qk > 0 ? `After ${esc(label(qk - 1))}: ` : ''}${esc(o.t)}?</b></p><p>${esc(o.why)}</p><p>The right move is ${esc(Q.before)}.</p></div>`;
+    $('#wwhy').innerHTML = `<div class="helpbox warn"><p><b>${qk > 0 ? `<span>After ${esc(label(qk - 1))}:</span> ` : ''}<span>${esc(o.t)}</span>?</b></p><p>${esc(o.why)}</p><p>The right move is ${esc(Q.before)}.</p></div>`;
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   if (trap) {
@@ -5408,7 +5408,7 @@ function piece(P0, mode, done) {
       show(i);
       if (o.ok) {
         sfx.good(); asking = false;
-        bsSet(view, 'right', { say: (o.why || '').replace(/^Right[.!]\s*/, ''), why: '', prompt: '', act: btns(['qnext', 'Next']) });
+        bsSet(view, 'right', { say: trNow(o.why || '').replace(/^(?:Right|נכון)[.!]\s*/, ''), why: '', prompt: '', act: btns(['qnext', 'Next']) });
         $('#qnext').onclick = () => { board.clearArrows && board.clearArrows(); board.clearMarks && board.clearMarks('hint'); if (hide) { quizOn = false; if (title) { title.textContent = P.name; barFit(view); } paint(); } bare(false); bsSet(view, 'ask', { msg: '', say: '', act: '' }); then(); };
       } else {
         sfx.bad(); b.disabled = true; b.hidden = true; // its reason takes its place

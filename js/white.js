@@ -674,7 +674,7 @@ export const WPIECES = [
     {
      "san": "Nbd2",
      "t": "Nbd2, a new attacker",
-     "why": "Right. The knight comes into play, and Nxc4 and Re1 are coming. The pinned knight on e7 cannot move, so Black is in deep trouble (engine: about +4)."
+     "why": "Right. The knight comes into play, and Nxc4 and Re1 are coming. The pinned knight on e7 cannot move, so Black is in deep trouble (engine: about +5)."
     },
     {
      "san": "b4",
@@ -1494,7 +1494,7 @@ export const WPIECES = [
     },
     {
      "san": "Bg5",
-     "t": "Bg5, attacking the queen",
+     "t": "Bg5, pinning the knight",
      "why": "A famous trap: ...Nxe4! Bxd8 Bxf2+ Ke2 Bg4 is mate."
     },
     {
@@ -4729,7 +4729,7 @@ export const WPIECES = [
     {
      "san": "Bd5",
      "t": "Bd5, hitting the knight",
-     "why": "...Nc5 hits your bishop and the knight gets away. You are only a little better (engine: about +0.5)."
+     "why": "...Nc5 and the knight gets away. You are only a little better (engine: about +0.5)."
     }
    ],
    "answer": 0
@@ -4872,7 +4872,7 @@ export const WPIECES = [
     },
     {
      "san": "Qa4",
-     "t": "Qa4, hitting the bishop and c4",
+     "t": "Qa4, hitting c4",
      "why": "...Bxf3 Nxf3 Qd5 and Black keeps his extra pawn (engine: Black about +0.6)."
     }
    ],
@@ -4915,7 +4915,7 @@ export const WPIECES = [
     },
     {
      "san": "Bg5",
-     "t": "Bg5, attacking the queen",
+     "t": "Bg5, hitting f6",
      "why": "...fxg5 and you lost your bishop."
     },
     {
@@ -5721,7 +5721,7 @@ export const WPIECES = [
   "why": {
    "a4": "Stop ...b5.",
    "h3": "Stop ...Bg4 and ...Ng4.",
-   "Re1": "Rook behind the e5 pawn. It supports f4.",
+   "Re1": "Rook behind the e5 pawn. It supports e5.",
    "Bf1": "The bishop hits the c4 pawn and watches b5 while staying safe."
   },
   "quiz": {
@@ -5879,7 +5879,7 @@ export const WPIECES = [
     },
     {
      "san": "h4",
-     "t": "h4, hitting the knight",
+     "t": "h4, chasing the knight",
      "why": "...Nxh4 Nxh4 Qxh4 and Black wins a pawn."
     },
     {
@@ -6024,7 +6024,7 @@ export const WPIECES = [
     },
     {
      "san": "h4",
-     "t": "h4, hitting the knight",
+     "t": "h4, chasing the knight",
      "why": "...Nxh4 Nxh4 Qxh4 and Black wins a pawn."
     },
     {
@@ -6084,7 +6084,7 @@ export const WPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "You have the bishop pair and more space. Black's pieces are not well coordinated. Play Qc2, Rd1 and Bf4, and watch for ...Ne5 hitting your bishop.",
+   "text": "You have the bishop pair and more space. Black's pieces are not well coordinated. Play Qc2, Rd1 and Bf4, and watch Black's knight on e5.",
    "q": "Why take back with the bishop and not the queen?",
    "options": [
     "Ne5 would hit the queen",

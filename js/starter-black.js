@@ -206,7 +206,7 @@ export const SB_E4PIECES = [
     quiz: {
       before: 'd5', q: 'White offered a gambit. You took the pawn on f4. White develops with 3.Nf3. What is a safe plan?', mark: ['d5', 'e4'],
       ok: ['...d5, striking in the centre', 'Right. It gives the pawn back, but you take the centre, and you will not be attacked.'],
-      bad: [['Qf6', '...Qf6, attacking the knight', 'Nc3 and then Nd5 attacks your queen, so White develops and gains time.'],
+      bad: [['Qf6', '...Qf6, developing the queen', 'Nc3 and then Nd5 attacks your queen, so White develops and gains time.'],
         ['Bd6', '...Bd6, guarding the pawn', 'd4 and White takes the centre. Your bishop is in the way of ...d5.']],
     },
     plan: {
