@@ -9610,12 +9610,12 @@ function vCourse(L, i, score) {
     if (st.once) return shownAfter(uci, mv.san);
     $('#msg').className = 'msg bad';
     const own = st.wrong && st.wrong[mv.san];
-    $('#msg').textContent = own || `${mv.san} is not it. Look again.`;
-    if (tries >= 2) $('#msg').insertAdjacentHTML('beforeend', ` <span>The move is ${esc(st.accept[0])} (green arrow).</span>`);
+    $('#msg').textContent = own || (tries >= 2 ? `${mv.san} is not it.` : `${mv.san} is not it. Look again.`);
+    if (tries >= 2) $('#msg').insertAdjacentHTML('beforeend', ` <span>Play ${esc(st.accept[0])} (green arrow).</span>`);
     // a move the lesson has no words for: what the engine sees wrong with it takes the place of "X is not it"
-    if (!own) { const n = tries; whyWrong(st.fen, uci, me).then(why => { if (why && !left() && n === tries && $('#msg.bad')) $('#msg').innerHTML = `<span>${esc(why)}</span> <span>${n >= 2 ? `The move is ${esc(st.accept[0])} (green arrow).` : 'Look again.'}</span>`; }); }
+    if (!own) { const n = tries; whyWrong(st.fen, uci, me).then(why => { if (why && !left() && n === tries && $('#msg.bad')) $('#msg').innerHTML = `<span>${esc(why)}</span> <span>${n >= 2 ? `Play ${esc(st.accept[0])} (green arrow).` : 'Look again.'}</span>`; }); }
     await board.set(st.fen, false); if (left()) return; paint();   // set() clears the arrows and marks, so the green arrow and the hint squares go on after it
-    if (tries >= 2) { const a = new Chess(st.fen).move(st.accept[0]); board.arrow(a.from + a.to, 'good'); open = false; } // the move is shown: the question is over
+    if (tries >= 2) { const a = new Chess(st.fen).move(st.accept[0]); board.arrow(a.from + a.to, 'good'); open = false; if ($('#chint')) $('#chint').disabled = true; } // the move is shown: the question is over
     if (hinted) for (const q of st.hintSq || []) board.mark(q, 'hint');
     board.enable(me);
   }

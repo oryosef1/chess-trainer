@@ -78,7 +78,6 @@ export const HE_GAPS = {
   "move ⟦0⟧ (⟦1⟧ s), and it was a mistake": "מסע ⟦0⟧ (⟦1⟧ שניות), והוא היה טעות",
   "Moves ⟦0⟧–⟦1⟧:": "מסעים ⟦0⟧–⟦1⟧:",
   "(goal: under ⟦0⟧). Moves ⟦1⟧–⟦2⟧: ⟦3⟧. After move ⟦4⟧: ⟦5⟧. Left at the end: ⟦6⟧.": "(יעד: פחות מ־⟦0⟧). מסעים ⟦1⟧–⟦2⟧: ⟦3⟧. אחרי מסע ⟦4⟧: ⟦5⟧. נשאר בסוף: ⟦6⟧.",
-  "The move is ⟦0⟧ (green arrow).": "המסע הוא ⟦0⟧ (החץ הירוק).",
   "Downloading ⟦0⟧ of ⟦1⟧…": "מוריד ⟦0⟧ מתוך ⟦1⟧…",
   "Two Knights and Max Lange": "שני הפרשים ומקס לאנגה",
   "This one comes back tomorrow:": "זה חוזר מחר:",
