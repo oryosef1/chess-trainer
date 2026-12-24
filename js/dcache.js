@@ -1,13 +1,18 @@
 // Derived data kept across starts (the perf pass, docs/notes/2026-12-18-perf.md): the positions of his games (core.js fensOf) and the kept
 // answers of js/memo.js, which every start otherwise works out again before Today can show (most of a warm start on a phone). They are pure:
 // the same moves and the same code give the same answers. So they are kept in IndexedDB ('ct-derived') under a key made from the text of
-// the code that computes them (CODE: lib/chess.js and the modules of the kept functions, read from the browser's cache): any change to that
-// code starts it empty. A game's positions are taken only when its moves are the ones they were made from. No progress is kept here: it
-// is a cache, and a failure anywhere leaves the app working it all out as before.
+// the code that computes them (CODE: lib/chess.js, the modules of the kept functions and of what they call, read from the browser's cache):
+// any change to that code starts it empty, a release that changes none of it (only js/version.js V) keeps it. A game's positions are taken
+// only when its moves are the ones they were made from. No progress is kept here: it is a cache, and a failure anywhere leaves the app
+// working it all out as before.
+// A page may run modules of one version while the browser's cache already holds another's, so: nothing is taken or saved unless the text of
+// js/version.js names the version this page runs; before the first save the network's js/version.js must name it too (no newer release is
+// out); and a snapshot saved by a newer version is never taken by an older page.
 import { memoDump, memoFill } from './memo.js';
 import { V } from './version.js';
 
-export const CODE = ['js/version.js', 'lib/chess.js', 'js/core.js', 'js/see.js', 'js/conv.js', 'js/bc.js', 'js/trade.js', 'js/forcing.js', 'js/swap.js', 'js/memo.js', 'js/dcache.js'];
+export const CODE = ['lib/chess.js', 'js/core.js', 'js/see.js', 'js/conv.js', 'js/bc.js', 'js/trade.js', 'js/forcing.js', 'js/swap.js', 'js/memo.js', 'js/dcache.js'];
+const VERSION = 'js/version.js';
 const DB = 'ct-derived', STORE = 'kv', KEY = 'snap';
 // FNV-1a over a string, as base 36, and its length (the key of the code)
 export function hash(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36) + ':' + s.length; }
@@ -24,11 +29,24 @@ function idb() {
 }
 const tx = (db, mode, f) => new Promise((ok, no) => { const t = db.transaction(STORE, mode), s = t.objectStore(STORE), q = f(s); t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error); t.onabort = () => no(t.error); });
 
+const versionIn = text => (/export const V = '([^']*)'/.exec(text) || [])[1];
+const versionNo = v => +(/\d+$/.exec(v || '') || [0])[0]; // 'ct-v62' -> 62
+const text = (url, cache) => fetch(url, { cache }).then(r => (r.ok ? r.text() : Promise.reject(new Error(url + ' ' + r.status))));
+
 let codeKeyP = null;
-// the key of the code as this page runs it (the modules' text from the HTTP cache: the bytes the page loaded)
+// the key of the code as this page runs it (the modules' text from the HTTP cache: the bytes the page loaded). Rejects when the cache's
+// js/version.js is another version's than the one running: the other texts may then not be this page's code.
 export function codeKey(base = '') {
-  return codeKeyP ||= Promise.all(CODE.map(f => fetch(base + f, { cache: 'force-cache' }).then(r => (r.ok ? r.text() : Promise.reject(new Error(f + ' ' + r.status))))))
-    .then(ts => V + ':' + hash(ts.join('\n\u0000\n'))); // the running code's version (js/version.js), then the text: an older page's key never matches a newer one
+  return codeKeyP ||= Promise.all([...CODE, VERSION].map(f => text(base + f, 'force-cache'))).then(ts => {
+    if (versionIn(ts.pop()) !== V) throw new Error('another version of the code');
+    return hash(ts.join('\n\u0000\n'));
+  });
+}
+let latestP = null;
+// no newer release is out: the network's js/version.js (offline, the service worker's kept copy) names this page's version. Asked once, at
+// the first save (in the background, never while the app starts); a failed request is asked again at the next save.
+function latest(base = '') {
+  return latestP ||= text(base + VERSION, 'no-cache').then(t => versionIn(t) === V, e => { latestP = null; throw e; });
 }
 
 // -> { fens: Map(gameId -> { sig, fens }) } after filling the memo caches, or null (nothing kept, another code, or no storage)
@@ -36,7 +54,7 @@ export async function dcLoad() {
   try {
     const [key, db] = await Promise.all([codeKey(), idb()]);
     const snap = await tx(db, 'readonly', s => s.get(KEY)); db.close();
-    if (!snap || snap.key !== key) return null;
+    if (!snap || snap.key !== key || versionNo(snap.v) > versionNo(V)) return null;
     memoFill(snap.memo || {});
     return { fens: new Map((snap.fens || []).map(([id, sig, fens]) => [id, { sig, fens }])) };
   } catch (e) { return null; }
@@ -45,9 +63,10 @@ export async function dcLoad() {
 export async function dcSave(games) {
   try {
     const key = await codeKey(), fens = [];
+    if (!(await latest())) return false;
     for (const g of games) if (g && g._fens && g.id) fens.push([g.id, movesSig(g), g._fens]);
     const db = await idb();
-    await tx(db, 'readwrite', s => s.put({ key, at: Date.now(), fens, memo: memoDump() }, KEY)); db.close();
+    await tx(db, 'readwrite', s => s.put({ key, v: V, at: Date.now(), fens, memo: memoDump() }, KEY)); db.close();
     return true;
   } catch (e) { return false; }
 }
