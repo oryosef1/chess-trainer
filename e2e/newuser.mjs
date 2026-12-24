@@ -66,6 +66,9 @@ export async function newuser({ url, browser }) {
     const pgn = `[Event "Live Chess"]\n[Site "Chess.com"]\n[Date "${ym.replace('/', '.')}.10"]\n[White "newfriend_demo"]\n[Black "demo_opp_a"]\n[Result "0-1"]\n[WhiteElo "1000"]\n[BlackElo "1010"]\n[TimeControl "600"]\n[EndDate "${ym.replace('/', '.')}.10"]\n[EndTime "10:00:00"]\n[Termination "demo_opp_a won by checkmate"]\n[Link "https://www.chess.com/game/live/9001"]\n\n1. f3 e5 2. g4 Qh4# 0-1`;
     const d = await device(u => (u.endsWith(`/games/${ym}/pgn`) ? { status: 200, body: pgn } : /\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync');
     await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo'); await d.page.waitForTimeout(1500);
+    // (asked for as soon as the name is given: nothing is pressed, and it is sooner than the 20 second tick)
+    await d.page.waitForFunction(() => [...window.__ct.S.games, ...window.__ct.S.queue].some(g => g.opp === 'demo_opp_a'), null, { timeout: 8000 }).catch(() => {});
+    check('first import: the games are asked for as soon as the name is given', await d.page.evaluate(() => [...window.__ct.S.games, ...window.__ct.S.queue].some(g => g.opp === 'demo_opp_a')), JSON.stringify(d.api.map(u => u.split('/pub/player/')[1])));
     await d.go('import', 900); await d.page.click('#fetchcc');
     await d.page.waitForFunction(() => [...window.__ct.S.games, ...window.__ct.S.queue].some(g => g.opp === 'demo_opp_a'), null, { timeout: 30000 }).catch(() => {});
     const got = await d.page.evaluate(() => [...window.__ct.S.games, ...window.__ct.S.queue].map(g => g.opp));

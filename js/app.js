@@ -646,6 +646,7 @@ async function setUsername(u) {
   if (!S.loadError) saveMeta();
   applyConfig(); ensureCards(); // (a stranger's name gives the defaults, a legacy one its own config)
   if (seedUrl() && !S.seedCount) await loadSeed();
+  chkSet({ tried: 0 }); if (syncOn()) fetchNew({ force: true }).then(() => pumpQueue()).catch(() => {}); // his games are asked for at once, not at the next tick
 }
 // The uid this device last signed in with (ctUid): the start goes on with it when Firebase's own sign-in check is slow (store.bootUser)
 function hintUid() { try { return localStorage.getItem('ctUid') || ''; } catch (e) { return ''; } }
