@@ -8632,7 +8632,7 @@ function punAsk(it, g, rec, { header, replay, onGraded, onShown, onNext }) {
       const same4 = uci && uci.slice(0, 4) === bestUci.slice(0, 4);
       msg = ok ? (same4 ? CT.rightPunish(mv) : CT.rightOther(mv)) : W.lead; // after a miss: the most concrete line (what he left loose, what the move does, else the move)
       if (ok && !same4) rows.push(CT.bestWas(bestSan));
-      rows.push(...W.rows.filter((r, k) => r !== msg && (k > 0 || (!ok && !W.told)))); demo = { start: fen, moves: W.pv }; // ("The punishment: X." once, and not beside a sentence that names X)
+      rows.push(...W.rows.filter((r, k) => r !== msg && (k > 0 || !ok))); demo = { start: fen, moves: W.pv }; // ("The punishment: X." once, after a miss)
     } else {
       const N = convNumbers(g, it, rec), tempting = !!it.tempt, tSan = tempting ? uciToSan(fen, it.tempt) : null, tookTempt = tempting && uci && uci.slice(0, 4) === it.tempt.slice(0, 4);
       msg = ok ? (saidNothing ? CT.rightNothing : CT.rightSound(mv)) : (tookTempt ? CT.wrongTempt(mv) : CT.wrongWeak(mv));
