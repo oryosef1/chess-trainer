@@ -47,7 +47,8 @@ export async function finishRedirect() {
 export const signOut = () => fbSignOut(auth);
 
 // --- the small API ---
-const wrapSnap = s => ({ exists: s.exists(), data: () => s.data(), metadata: { fromCache: s.metadata.fromCache } });
+// pending: the document as this device's own unsent write has it, laid over what the server or the copy holds
+const wrapSnap = s => ({ exists: s.exists(), data: () => s.data(), metadata: { fromCache: s.metadata.fromCache, pending: s.metadata.hasPendingWrites } });
 function Doc(path) {
   const ref = fdoc(fs, path);
   return {

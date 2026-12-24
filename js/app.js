@@ -824,12 +824,12 @@ function startRefresh(all, baseMeta) {
 const AWAY_MS = 10 * 60 * 1000;
 let usedAt = Date.now();
 // One try. The saves already on their way are waited for: the server's copy holds them, so what it is measured against must too (store.serverBase
-// moves when one is acknowledged). Then the settings alone are read: as this device knows them, nothing was saved elsewhere that a held write could
-// replace (a deck write stamps them, stampDeck). Otherwise the whole copy is read, to be merged.
+// moves when one is acknowledged). Then the settings and the card maps are read: as this device knows them, nothing was saved elsewhere that a held
+// write could replace (a deck write stamps the settings, stampDeck). Otherwise the whole copy is read, to be merged.
 async function readSince() {
   await store.writesSettled();
   S.metaBase = store.serverBase();
-  if (await store.sameSettings(S.metaBase)) return null;
+  if (await store.nothingNew(S.metaBase, S.cards)) return null;
   syncShow('Syncing…');
   return store.reload(null);
 }

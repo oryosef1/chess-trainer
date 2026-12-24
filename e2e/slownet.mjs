@@ -119,6 +119,22 @@ async function readsLittle({ url, browser, check }) {
     { const last = r.calls.map((c, i) => (c.startsWith('cdocs ') ? i : -1)).reduce((a, b) => Math.max(a, b), -1), first = r.calls.findIndex(c => /^docs .*\/(games|reviews|deck)$/.test(c)); check(last >= 0 && first > last, `the device's copy is read before the server's collections are asked for (${last}, ${first})`); }
     await r.pg.close();
 
+    // two devices wrote the settings over each other's stamp: the settings are the ones this device has, the other's card reviews are on the server
+    const farCard = (n, reps) => { db.data.deck['cards-' + K] = cardsDoc(K, { ...stored(db, K), c1: card(T0 + n, reps) }); };
+    farCard(25000, 5);
+    r = await start(); check(await r.pg.evaluate(K => window.__ct.S.cards[K].c1.reps, K) === 5, `a lost stamp: the start sees the other device's card review all the same (${colls(r.calls)} reads)`);
+    await r.pg.evaluate(async K => { const { S, CD, store } = window.__ct, m = S.cards[K]; m.c2 = CD.review(m.c2, 3, { today: CD.localDate(), now: Date.now(), id: 'c2' }); await store.putCards(K, m); }, K);
+    await sleep(1200); check(stored(db, K).c1.reps === 5 && stored(db, K).c2.reps >= 3, `a lost stamp: a card graded then does not write over it (${JSON.stringify(stored(db, K).c1)})`); await r.pg.close();
+    // the same for an app that stayed open and is used again after a while
+    r = await start('&fsfresh=1'); farCard(26000, 6);
+    await r.pg.evaluate(() => { window.__ct.S.awayMs = 1; }); await sleep(50); await r.pg.evaluate(() => window.dispatchEvent(new Event('pointerdown')));
+    check(await poll(() => r.pg.evaluate(K => window.__ct.S.cards[K].c1.reps === 6, K), 8000), 'a lost stamp, the app open all the while: the next tap brings the other device\'s review'); await r.pg.close();
+
+    // settings this device never got to send: read back, they are its own, whatever another device saved meanwhile
+    r = await start(); await r.pg.evaluate(() => { const { S, store } = window.__ct; window.__fsOffline = true; S.meta.xp = { ...S.meta.xp, total: S.meta.xp.total + 1 }; store.saveMeta(S.meta); }); await sleep(600); await r.pg.close();
+    remote('t-far3', 28000);
+    r = await start(); check(colls(r.calls) >= 3 && await has(r.pg, 't-far3'), `unsent settings: the start reads everything (${colls(r.calls)} reads)`); await sleep(800); await r.pg.close();
+
     // the app is closed after the new settings came and before the rest did: the next start must not take its copy for the server's
     remote('t-far2', 30000);
     const hang = u => u.href.startsWith(db.url) && /\/(games|reviews|deck)\.json/.test(u.pathname), hold = () => new Promise(() => {});
