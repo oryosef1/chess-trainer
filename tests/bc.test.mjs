@@ -247,3 +247,14 @@ test('no drill A or lesson text of the seed games falls back to the amount words
   }
   assert.ok(n > 30, `${n} items`);
 });
+
+test('drill A under "His best reply is X": the opened rows do not name the reply and its kind again', async () => {
+  const { bcRows, bcUnder } = pzMod; let dropped = 0, kind = 0;
+  for (const g of seedGames()) for (const it of blunderPool([g], x => x.cls.events)) {
+    const R = bcRows(g, it), san = R.moves[0], rows = bcUnder(R.rows, san, it.label);
+    assert.ok(!rows.includes(R.rows[0]), rows[0]);
+    if (rows.length < R.rows.length) { dropped++; assert.ok(rows.some(t => t.startsWith(`${san} `) && (it.label === 'check' ? /gives check|is checkmate/ : /takes your/).test(t)), `${it.id}: nothing tells the ${it.label}: ${rows.join(' ')}`); }
+    else { kind++; assert.match(rows[0], /^It is (a check|a capture|not a check or a capture)\.$/); }
+  }
+  assert.ok(dropped > 10 && kind > 0, `${dropped} told by the story, ${kind} by their kind`);
+});

@@ -89,7 +89,7 @@ import { CUES, SOUND_CHOICES, packFor, cueFile } from './sounds.js';
 const applyDir = () => { document.documentElement.dir = getLang() === 'he' ? 'rtl' : 'ltr'; };
 import { nextStep, fixStep, rightToday } from './srs.js';
 import { forcingMoves, forcingPairs } from './forcing.js';
-import { bcActive, bcToRetire, bcId, blunderItem, blunderPool, safeCandidates, safeItem, itemAt, bcFacts, itemRating, drillRate, bcConsequence, amountWords, temptStored, puzzleItem, pzAccepts, pzFacts, pzPick, unsafeSplit, pzRetires, isPzBc, replyRate, bcRows, bcShownLine } from './bc.js';
+import { bcActive, bcToRetire, bcId, blunderItem, blunderPool, safeCandidates, safeItem, itemAt, bcFacts, itemRating, drillRate, bcConsequence, amountWords, temptStored, puzzleItem, pzAccepts, pzFacts, pzPick, unsafeSplit, pzRetires, isPzBc, replyRate, bcRows, bcUnder, bcShownLine } from './bc.js';
 import { lineFen, canPick, tapMove, peekDelta, PEEK_MS } from './calcline.js';
 import { T } from './bctext.js';
 import { swapOf } from './see.js';
@@ -3120,7 +3120,7 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
 
 /* ---- step through a line on the board: green arrows for your moves, red for his ---- */
 // from: { start, moves } leading to start (the line from move 1, for "Analyze from here"), when the screen's own line does not
-function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks = null, from = null, onStep = null, quiet = false }) { // quiet: no arrows ("Show me")
+function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks = null, from = null, onStep = null, quiet = false, named = false }) { // quiet: no arrows ("Show me"); named: the words around it name the first move
   const steps = [start], played = [];
   const c = new Chess(start);
   for (const u of moves) { try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); steps.push(c.fen()); played.push(u); } catch (err) { break; } }
@@ -3139,7 +3139,7 @@ function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks
     if (k < played.length) {
       const mine = steps[k].split(' ')[1] === me;
       if (!quiet) board.arrow(played[k], mine ? 'good' : 'bad');
-      el.querySelector('.dt').innerHTML = `${note}${mine ? 'Your next move' : 'His next move'}: ${esc(sans[k])}`;
+      el.querySelector('.dt').innerHTML = named && !k ? '' : `${note}${mine ? 'Your next move' : 'His next move'}: ${esc(sans[k])}`;
     } else el.querySelector('.dt').innerHTML = `${note}${notes ? '' : `End of the line: ${esc(sans.join(' '))}.`}`;
     el.querySelector('.di').textContent = `${k} of ${played.length}`;
     el.querySelector('.dp').disabled = k <= 0; el.querySelector('.dn').disabled = k >= steps.length - 1; // (at an end a step does nothing: it says so)
@@ -7826,7 +7826,7 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
     if (it.kind === 'safe') { $('#msg').className = 'msg'; $('#msg').textContent = T.checking; }
     if (it.kind === 'blunder') {
       $('#msg').textContent = ok ? (uci && uci.slice(0, 4) !== it.answer.slice(0, 4) ? T.rightAlt(best) : T.rightBlunder(best)) : (saidSafe ? T.wrongSafe(best) : T.wrongTap(best));
-      rows.push(...R.rows); // his reply, the story of the refutation, what it wins and the line (js/bc.js)
+      rows.push(...bcUnder(R.rows, best, it.label)); // what his reply is, the story of the refutation, what it wins and the line (js/bc.js)
       const ev0 = !pz && g ? ((S.cls[g.id] || {}).events || []).find(x => x.ply === it.ply) : null;
       if (ev0 && ev0.prep && ev0.thr !== 'missed' && it.ply > 0) rows.push(TT.revPrep(g.san[it.ply - 1], best)); // his last move set it up (His threats)
     } else {
@@ -7839,10 +7839,11 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
     // a move that was not safe, missed: what his reply does is said at once (the story's first line that points at the board; the line
     // itself, the last row, is not one), the rest behind "Show me"
     const lead = !ok && R ? R.rows.slice(1, R.moves.length > 1 ? -1 : undefined).find(t => concrete(t) && words(t) <= 14) || '' : '';
-    if (lead && rows[1] === lead) rows.splice(1, 1); // (a story told move by move keeps all its steps)
-    bsSet(view, ok ? 'right' : 'wrong', { say: $('#msg').textContent, why: `${lead ? `<p class="lead">${esc(lead)}</p>` : ''}${moreBox(`<div class="helpbox ${ok ? '' : 'warn'}"><div id="sd"></div>${rows.map(t => `<p>${esc(t)}</p>`).join('')}</div>`)}` });
+    const only = lead && R.rows[1] === lead; // the story is that one sentence; a story told move by move keeps all its steps,
+    if (only) rows.splice(rows.indexOf(lead), 1); // and the sentence above it goes when they are opened (.lead.once)
+    bsSet(view, ok ? 'right' : 'wrong', { say: $('#msg').textContent, why: `${lead ? `<p class="lead${only ? '' : ' once'}">${esc(lead)}</p>` : ''}${moreBox(`<div class="helpbox ${ok ? '' : 'warn'}"><div id="sd"></div>${rows.map(t => `<p>${esc(t)}</p>`).join('')}</div>`)}` });
     await board.set(fenAfter, false); if (sid !== SID) return; board.lastMove(it.mine);
-    boardDemo($('#sd'), { start: fenAfter, moves: bcShownLine(it, tv, pv, R), me, firstLast: it.mine })(0); // the moves the words tell
+    boardDemo($('#sd'), { start: fenAfter, moves: bcShownLine(it, tv, pv, R), me, firstLast: it.mine, named: true })(0); // the moves the words tell
     void delta;
     $('#act').innerHTML = btns(['more', 'Show me', 'alt'], ['nx', esc(T.next)]); $('#nx').onclick = onNext; wireMore(view, true);
     showBelowBoard($('#msg'));

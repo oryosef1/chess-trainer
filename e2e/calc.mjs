@@ -157,6 +157,11 @@ export async function calc({ url, browser }) {
         const said = await page.evaluate(() => document.querySelector('#say')?.textContent || '');
         if (info.kind === 'blunder' && how !== 'right') { first.misses = (first.misses || 0) + 1; if (await page.$('#why > .lead')) first.leads = (first.leads || 0) + 1; }
         if (await page.$('#more')) await page.click('#more'); // "Show me": the rows under the one sentence
+        if (full && info.kind === 'blunder') {
+          await waitFor(page, () => !!document.querySelector('#why .demo'), 8000);
+          const o = await page.evaluate(() => ({ dt: document.querySelector('#why .dt')?.textContent || '', box: [...document.querySelectorAll('#why .bmore p')].map(p => p.textContent).join('\n'), lead: !!document.querySelector('#why > .lead.once')?.getClientRects().length }));
+          check(!o.dt && !/^His reply \S+ is /m.test(o.box) && !o.lead, tag(`drill A answer opened says nothing twice: ${JSON.stringify(o)}`));
+        }
         if (!first['he' + info.kind + how]) { first['he' + info.kind + how] = true; await he(`drill A answer ${info.kind} ${how}`); await scroll(`drill A answer ${info.kind} ${how}`); }
         const msg = said;
         if (full) {
