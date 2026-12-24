@@ -5044,6 +5044,7 @@ function pieceRun(run, sess, done) {
     curNote = noteOf(reg, asks.get(k), sess);
     if (curNote) { sess.noted.add(asks.get(k)); curNote.shown = (curNote.shown || 0) + 1; saveMeta(); }
     askNote = !curNote && sess.askNote ? sess.askNote(asks.get(k)) : ''; // (the prep's drill: "Already reviewed today")
+    { const dn = sess.redo ? sess.redoDone : sess.answered, cn = view.querySelector('.topbar .cnt'); if (cn) cn.textContent = `${Math.min(dn + 1, total)} / ${total}`; } // the count moves on with the next card, not while this answer is up
     askScreen();
     board.enable(T.side);
   }
@@ -5070,7 +5071,7 @@ function pieceRun(run, sess, done) {
       sfx.move(); board.disable();
       if (!slipped && !sess.redo) { grade(T, id, 3); sess.right++; addXP(3, 'opening moves'); }
       if (sess.redo) sess.redoDone++; else sess.answered++;
-      { const dn = sess.redo ? sess.redoDone : sess.answered, cn = view.querySelector('.topbar .cnt'), pb = view.querySelector('.topbar .progress i'); if (cn) cn.textContent = `${Math.min(dn + 1, total)} / ${total}`; if (pb) pb.style.width = Math.round(dn / total * 100) + '%'; }   // the counter and the bar move with each answer
+      { const dn = sess.redo ? sess.redoDone : sess.answered, pb = view.querySelector('.topbar .progress i'); if (pb) pb.style.width = Math.round(dn / total * 100) + '%'; }   // the counter and the bar move with each answer
       k++; paint(); board.clearArrows(); board.clearMarks('hint');
       if (k > lastAsk) { const tt = view.querySelector('.topbar .tt b'); if (tt) { tt.textContent = P.name; barFit(view); } } // the line's name only once its last move is answered
       // a card with a note does not move on by itself: one sentence on what his game allowed ("Show me": the rest), and Next goes on

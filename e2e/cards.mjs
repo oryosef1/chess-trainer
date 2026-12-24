@@ -50,10 +50,14 @@ const hangs = (fen, san) => { const c = new Chess(fen), m = c.move(san); return 
 
 // answer every ask until the end screen. opts.slipAt: index of the ask to slip on (wrong, hint, wrong, reveal, right).
 async function answerAll(page, { slipAt = -1, onSlip = null, onAsk = null, tag = '' } = {}) {
-  const asked = [], redo = []; let n = 0, slipped = null;
+  const asked = [], redo = []; let n = 0, slipped = null, asking = null;
+  const count = () => page.evaluate(() => document.querySelector('.topbar .cnt')?.textContent || null);
   for (;;) {
     const s = await until(page, ['ask', 'continue', 'end', 'wait']);
     if (s.kind === 'end') break;
+    // the count belongs to the card on screen: it moves on with the next question, not while this answer is up
+    if (s.kind === 'ask') asking = await count();
+    if (s.kind === 'continue' && asking) { const now = await count(); if (now !== asking) throw new Error(`the counter moved on while the answer was up: ${asking} -> ${now}`); asking = null; }
     if (s.kind === 'continue') { await page.click('#nx', { timeout: 5000 }).catch(async e => { await shot(page, 'cards-debug'); throw new Error('Continue did not click: ' + (await page.evaluate(() => document.querySelector('#view').innerText.slice(0, 300))).replace(/\n/g, ' / ')); }); continue; }
     if (s.kind === 'wait') { await sleep(150); continue; }
     const cs = (await cardsAt(page, posOf(s.fen))).filter(c => c.due);
@@ -313,7 +317,7 @@ export async function cards({ url, browser }) {
       // "Check now" starts the review of the waiting moves early (leave it before answering: nothing is graded)
       await page.evaluate(() => { __ct.daily().newMoves = 0; location.hash = 'caro'; }); await page.waitForTimeout(500);
       await page.click('#chk'); await until(page, ['ask']);
-      check(await page.evaluate(() => /^1 \/ 2$/.test(document.querySelector('.topbar .cnt').textContent)), 'Check now asks the 2 waiting moves');
+      check(await page.evaluate(() => /^1 \/ 2$/.test(document.querySelector('.topbar .cnt').textContent)), 'Review now asks the 2 waiting moves');
       await page.click('.topbar .x'); await page.waitForTimeout(600);
       // 31 minutes later the new moves are due
       await page.clock.fastForward(31 * 60 * 1000);
