@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { launch, openApp, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
+import { hebrewLtrLines } from './hecheck.mjs';
 
 const DB = JSON.parse(readFileSync(new URL('../data/rookc-tb.json', import.meta.url), 'utf8'));
 const key4 = fen => fen.split(' ').slice(0, 4).join(' ');
@@ -43,6 +44,7 @@ export async function rookend({ url, browser }) {
       if (!en) check(dev, 'no English left on the course list', (await visibleEnglish(page, opponentNames())).length === 0, (await visibleEnglish(page, opponentNames())).join(' | '));
       if (phone) { const s = await noHorizontalScroll(page); check(dev, 'the course list: no horizontal scroll', s.ok, `${s.scrollWidth}>${s.clientWidth}`); }
       await shot(page, `rookend-${dev}-list`);
+      if (!en) { const l = await page.evaluate(hebrewLtrLines); check(dev, 'every Hebrew line of the course list is laid out right to left', l.length === 0, l.slice(0, 3).join(' | ')); }
       // Today's plan: with the Endgames skill low, one rook lesson (the next, Cutting off the king) is in the Endgames block
       await page.evaluate(() => { window.__ct.rookcLow = true; });
       await go(page, 'today', 2200);
@@ -149,6 +151,17 @@ export async function rookend({ url, browser }) {
       await page.click('#exit'); await sleep(page, 1800);
       const after = await page.evaluate(() => ({ hash: location.hash, d: window.__ct.S.meta.daily, done: window.__ct.S.meta.rookDone || [] }));
       check(dev, 'Skip counts nothing and does not open the same position again', !after.d.rookend && after.d.rookSkip === 1 && !after.done.includes(18) && after.hash !== '#rookend-18', JSON.stringify({ hash: after.hash, rookend: after.d.rookend, done: after.done }));
+      // 5c. in Hebrew the list and the top bar name the player's own game in Hebrew, and every line reads right to left
+      if (!en) {
+        await page.evaluate(async () => { const all = await (await fetch('data/rookend.json')).json(), S = window.__ct.S; window.__keep = [S.meta.owner, S.seedOpp]; S.meta.owner = 'test'; S.seedOpp = new Map(all.map(x => [x.end || (x.game && x.game.end), 'testrival'])); S.gamesV = (S.gamesV || 0) + 1; });
+        await go(page, 'rookend', 1500);
+        const mine = await page.evaluate(() => [...document.querySelectorAll('#view a.item')].find(a => a.textContent.includes('testrival'))?.getAttribute('href') || '');
+        const e = await visibleEnglish(page, [...opponentNames(), 'testrival']), l = await page.evaluate(hebrewLtrLines);
+        check(dev, 'the real rook endings list: a row from his own game is in Hebrew, every line right to left', !!mine && e.length === 0 && l.length === 0, `${mine} ${[...e, ...l].slice(0, 3).join(' | ')}`);
+        await shot(page, `rookend-${dev}-real`);
+        if (mine) { await go(page, mine.slice(1), 1500); const t = await visibleEnglish(page, [...opponentNames(), 'testrival']); check(dev, 'the top bar of that ending is in Hebrew', t.length === 0, t.join(' | ')); }
+        await page.evaluate(() => { const S = window.__ct.S; [S.meta.owner, S.seedOpp] = window.__keep; S.gamesV = (S.gamesV || 0) + 1; });
+      }
       await go(page, 'rookend-1', 1500); // a "keep the win" position: hanging the rook ends it
       await waitFor(page, () => document.body.dataset.poReady === '1', 150000);
       const fenE = await page.evaluate(() => window.__tb.fen()), side = fenE.split(' ')[1];
