@@ -34,7 +34,7 @@ export const SB_E4PIECES = [
       d5: 'Strike back in the centre. It blocks the bishop\'s line to f7 and attacks e4.',
       Na5: 'Attack the bishop. Do not take back on d5 with the knight: that is the Fried Liver.',
       c6: 'Block the check and attack the bishop.',
-      bxc6: 'Take back with the pawn. It attacks the bishop on b5, and the open b-file is yours.',
+      bxc6: 'Take back with the pawn. It attacks the bishop on b5, and the half-open b-file is yours.',
       h6: 'Kick the knight away from g5. It has no good square to stay.',
       e4: 'Win time: the pawn attacks the knight on f3.',
       Bd6: 'Develop and attack the knight on e5. You are a pawn down, but your pieces come out faster.',
@@ -320,7 +320,7 @@ export const SB_DPIECES = [
       Be7: 'Break the pin and get ready to castle.',
       'O-O': 'Castle. Your king is safe.',
       Nbd7: 'Develop the knight. It guards f6 and e5.',
-      Re8: 'Put the rook on the open e-file, where it helps to control e4.',
+      Re8: 'Put the rook on the half-open e-file, where it helps to control e4.',
       c6: 'Solidify the pawn on d5. You are very solid.',
     },
     quiz: {
@@ -378,7 +378,7 @@ SB_DPIECES.push(
       before: 'c5', q: 'White played the London bishop to f4 and is not threatening much. How do you take advantage?', mark: ['c5', 'd4'],
       ok: ['...c5, striking at the centre', 'Right. White\'s centre has no pawn support at c3, and you open the game for your pieces.'],
       bad: [['c6', '...c6, a quiet move', 'Solid, but passive: White plays e3 and Nbd2 and you have no active plan.'],
-        ['Bg4', '...Bg4, pinning the knight', 'Ne5 and White takes the bishop pair or gets an attack.']],
+        ['Bg4', '...Bg4, attacking the knight', 'Ne5 and White takes the bishop pair or gets an attack.']],
     },
     plan: {
       text: 'Hit the centre with ...c5 and ...Nc6, get your bishop out with ...Bf5, then castle. White\'s plan is slow, so you can equalise easily. The typical mistake is to lock your bishop in with ...e6 before ...Bf5.',

@@ -239,7 +239,7 @@ export const SW_PIECES = [
     quiz: {
       before: 'Nc3', q: 'You have castled, and so has Black. Which move develops a piece and attacks the knight on e4?', mark: ['e4', 'c3'],
       ok: ['Nc3, attacking the knight on e4', 'Right. The knight on e4 is attacked, and ...Nxc3 bxc3 gives you a strong pawn centre.'],
-      bad: [['Bg5', 'Bg5, pinning the knight', 'The bishop on g5 is not protected: ...Nxg5 simply wins it.'],
+      bad: [['Bg5', 'Bg5, developing the bishop', 'The bishop on g5 is not protected: ...Nxg5 simply wins it.'],
         ['Re1', 'Re1, a quiet developing move', '...Bf5 and the knight on e4 is safe. Nc3 is the way to attack it.']],
     },
     plan: {
