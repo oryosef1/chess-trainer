@@ -3,7 +3,7 @@
 // wins by the end of its line. Pure (no DOM); no sentence here rests on an evaluation. Hebrew: js/i18n-he-explain.js; tests/reasons.test.mjs; tools/check_reasons.mjs checks every one on real positions.
 import { Chess } from '../lib/chess.js';
 import { PIECE_NAME, attacksFrom, seeGain, nullMoveFen, captureNet, pvToSan } from './core.js';
-import { settledTrade, wonWords } from './trade.js';
+import { settledTrade, tradeOf, wonWords } from './trade.js';
 
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 const play = (c, u) => { try { return c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { return null; } };
@@ -103,7 +103,8 @@ export function punFacts(fen, uci) {
   const hits = !pass ? [] : pieces(c).filter(p => p.color !== me && p.type !== 'k' && seeGain(pass, p.square) >= 1)
     .map(p => ({ piece: p.type, square: p.square, still: now.some(m => m.to === p.square && m.captured && captureNet(fen, m.from + m.to + (m.promotion || '')) >= 1) }))
     .sort((a, b) => VAL[b.piece] - VAL[a.piece]);
-  return { san: mv.san, mate, stops, saved, hits };
+  const queening = !!pass && new Chess(pass).moves({ verbose: true }).some(m => m.promotion); // (a pawn one step from queening is a threat)
+  return { san: mv.san, mate, stops, saved, hits, queening };
 }
 
 // The line cut where its win is on the board. The win is what the whole line (at most `max` moves) keeps once every capture is played out; the
@@ -114,14 +115,14 @@ export function winLine(fen, pv, max = 12) {
   const bal = () => pieces(c).reduce((s, p) => s + (p.type === 'k' ? 0 : (p.color === me ? 1 : -1) * VAL[p.type]), 0), start = bal();
   for (const u of (pv || []).slice(0, max)) { if (!play(c, u)) break; line.push(u); plain.push(bal() - start); }
   if (c.isCheckmate() && c.turn() === him) return { pv: line, gain: 0, words: '', mated: true };
-  const trades = line.map((u, i) => settledTrade(fen, line, him, i + 1)), n = line.length, gain = n ? trades[n - 1].net : 0;
-  if (gain < 1) return { pv: line.slice(0, 6), gain: 0, words: '', mated: false };
-  let k = n - 1;
-  while (k > 0 && trades[k - 1].net >= gain) k--;
-  // on the board, not merely to come; and a count he later eats into is followed to where it comes down to what stays
-  while (k < n - 1 && (plain[k] < gain || trades[k].net > gain)) k++;
-  if (k < 0 || !(plain[k] >= 1)) return { pv: line.slice(0, 6), gain: 0, words: '', mated: false };
-  return { pv: line.slice(0, k + 1), gain: trades[k].net, words: wonWords(trades[k]), mated: false };
+  const trades = line.map((u, i) => settledTrade(fen, line, him, i + 1)), n = line.length, kept = [];
+  for (let i = n - 1, low = Infinity; i >= 0; i--) kept[i] = low = Math.min(low, trades[i].net);
+  // what stands on the board after a move and is not given back: the plain count, never above the count with the captures played out, there and later
+  let gain = 0, k = -1;
+  for (let i = 0; i < n; i++) if (plain[i] <= kept[i] && plain[i] > gain) { gain = plain[i]; k = i; }
+  // nothing to show: `gain` still says whether the line ends with something to come (then the move is not called quiet)
+  if (k < 0) return { pv: line.slice(0, 6), gain: n ? Math.max(0, trades[n - 1].net) : 0, words: '', mated: false };
+  return { pv: line.slice(0, k + 1), gain, words: wonWords(tradeOf(fen, line, him, k + 1)), mated: false };
 }
 
 // A stored line shorter than `max` moves is searched on from its end (twice at most). search(fen) -> { l: [{ pv }] }. -> the longer line
@@ -157,7 +158,7 @@ export function punSay(T, fen, it, pv, lo) {
   if (it.loose) rows.push(lo);
   else if (label === 'capture') rows.push(T.isCapture());
   else if (label === 'check') rows.push(T.isCheck());
-  else if (!fact && !W.gain && !W.mated) rows.push(T.isQuiet());
+  else if (!fact && !W.gain && !W.mated && !(P && P.queening)) rows.push(T.isQuiet());
   if (fact) rows.push(fact);
   if (!it.loose && (W.words || W.mated)) { const line = pvToSan(fen, W.pv, W.pv.length).join(' '); rows.push(W.mated ? T.endsMate(line) : T.lineWins(line, W.words)); }
   return { rows, lead: it.loose ? lo : fact || answer, pv: W.pv, san, gain: W.gain, told: !!fact };

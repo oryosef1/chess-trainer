@@ -582,10 +582,14 @@ async function punish() {
   const C = await load('js/conv.js'), { T: CT } = await load('js/convtext.js');
   const file = JSON.parse(readFileSync(join(ROOT, 'data/conv-ok.json'), 'utf8')), seen = new Set(file.games);
   const games = sources().filter(s => s[0] !== 'backup').flatMap(s => s[1]), byId = Object.fromEntries(games.map(g => [g.id, g]));
-  const out = [];
-  for (const it of C.punishPool(games, g => classifyGame(g).events)) {
+  const out = [], todo = C.punishPool(games, g => classifyGame(g).events), total = todo.length;
+  let asked = 0;
+  await Promise.all(Array.from({ length: JOBS }, async () => { while (todo.length) await one(todo.shift()); }));
+  return out.sort((a, b) => (a.id < b.id ? -1 : 1));
+  async function one(it) {
+    if (++asked % 50 === 0) console.error(`  punish ${asked}/${total}`);
     const g = byId[it.gameId], fens = fensOf(g), fen = fens[it.ply], me = g.color, him = flip(me);
-    const rec = file.items[it.id]; if (!rec && seen.has(g.id)) continue; // (dropped by the file's check: the drill never asks it)
+    const rec = file.items[it.id]; if (!rec && seen.has(g.id)) return; // (dropped by the file's check: the drill never asks it)
     const stored = rec && rec.lines[0].pv && rec.lines[0].pv.length ? rec.lines[0].pv.slice(0, 8) : (await search('app', fen)).l[0].pv.slice(0, 8);
     const c1 = after(fen, stored[0]), ref = c1.isGameOver() ? { l: [] } : await search('ref', c1.fen());
     const best = [stored[0], ...(ref.l[0] ? ref.l[0].pv : [])];
@@ -625,7 +629,6 @@ async function punish() {
     }
     out.push({ id: it.id, set: hash(String(g.id)) % 2 ? 'fresh' : 'tune', fen, opp: it.oppSan, answer: san0, label: it.label, loose: !!it.loose, rows, shown: shownSan(fen, shownUci), quietSaid, wins2, failed, unkept });
   }
-  return out;
 }
 const shownSan = (fen, ucis) => { const c = new Chess(fen), out = []; for (const u of ucis) { const m = mv(c, u); if (!m) break; out.push(m.san); } return out.join(' '); };
 function punishReport(P) {

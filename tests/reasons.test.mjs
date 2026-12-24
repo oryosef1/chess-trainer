@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
-const { threatLine, betterFact, missedFact, threatStands, punSay, punFacts, extendLine } = await import('../js/facts.js');
+const { threatLine, betterFact, missedFact, threatStands, punSay, punFacts, extendLine, winLine } = await import('../js/facts.js');
 const { T: CT } = await import('../js/convtext.js');
 const { HE } = await import('../js/i18n-he.js'); // the whole dictionary: a trade named by piece has its Hebrew in another file
 const { Chess } = await import('../lib/chess.js');
@@ -158,4 +158,14 @@ test('punish: a mate in one is named by its move and said to be a check', () => 
   const W = punSay(CT, fen, { loose: null }, ['d1d8'], null);
   assert.deepEqual(W.rows, ['The punishment: Rd8#.', CT.isCheck(), 'The line Rd8# ends in checkmate.']);
   for (const s of W.rows) conv(s);
+});
+
+test('punish: a win is claimed only when it stands on the board at the end of the shown line, and a pawn about to queen is not quiet', () => {
+  // the rook falls only after the line: nothing is shown as won yet
+  const later = winLine('6k1/5ppp/8/3r4/8/8/5PPP/3Q2K1 w - - 0 1', ['g1f1']);
+  assert.equal(later.words, '');
+  const now = winLine('6k1/5ppp/8/3r4/8/8/5PPP/3Q2K1 w - - 0 1', ['d1d5']);
+  assert.deepEqual([now.words, now.pv], ['a rook', ['d1d5']]);
+  const push = punSay(CT, '7k/8/8/8/8/1p6/6K1/8 b - - 0 1', { loose: null }, ['b3b2'], null);
+  assert.ok(!push.rows.includes(CT.isQuiet()), push.rows.join(' '));
 });
