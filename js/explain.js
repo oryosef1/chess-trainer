@@ -3,6 +3,7 @@ import { Chess } from '../lib/chess.js';
 import { PIECE_NAME, takenOf, nullMoveFen, goodMoves, fensOf, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain, winFor, visibleLoss, captureNet, cpDropOf, cpFor, classifyGame } from './core.js';
 import { tradeOf, heldTrade, settledTrade, surer, lower, wonWords, endWords, isEven, amountWords, worthWords } from './trade.js';
 import { threatLine, betterFact, missedFact, winsSurely, shapeLine, trapsMine } from './facts.js';
+import { shownLater, costLine, bestWins } from './reason.js';
 import { swapOf } from './see.js';
 import { verify } from './swap.js';
 import { T as ST, swapReview, swapExplain } from './swaptext.js';
@@ -368,13 +369,24 @@ export function explain(g, e) {
     const N = tellLoss(fenAfter, reply, me, credit, cpDrop);
     // (a story whose first loss he sees at once, confirmed by the evaluation, is not "beyond" either, even when the line wins more later)
     if (N.loss >= 1) { pushStory(out, N); if (N.vis) out.lines.push(...laterLine(N.vis)); else if (N.at > 2 && !visibleLoss(fenAfter, reply, me, credit, cpDrop, 0, { more: true, floor: 1 })) out.lines.push('This one is beyond what you can be expected to see, so it is not counted against you.'); return finishOut(); }
-    const ans = answerLine(fenAfter, reply[0], me, reply, credit), fact = tellsWhy(ans) ? '' : betterFact(fenBefore, e.best, e.uci || g.uci[e.ply]);
+    const ans = answerLine(fenAfter, reply[0], me, reply, credit), mine = e.uci || g.uci[e.ply], fact = tellsWhy(ans) ? '' : betterFact(fenBefore, e.best, mine);
     if (fact) out.lines.push(fact);
-    if (ans) out.lines.push(ans);
+    if (tellsWhy(ans)) out.lines.push(ans); // (a bare "His best answer is X." says nothing)
     const pl = loss < 1 ? { loss: 0, at: -1 } : vis ? { loss: vis.loss, at: 0 } : reply.length ? pvLoss(fenAfter, reply, me, 6, VAL[credit] || 0) : { loss: 0, at: -1 };
-    if (pl.loss >= 1 && pl.at >= 0 && pl.at <= 2) out.lines.push(`He answers ${replySan}, and the line ${out.punish.slice(0, 6).join(' ')} ${lossWords ? `wins him ${lossWords}` : `leaves you ${worse()}`}.`);
-    else out.lines.push(`The problem only shows a few moves later: ${out.punish.slice(0, 5).join(' ')}.`);
-    if (!(pl.loss >= 1 && pl.at >= 0 && pl.at <= 2)) out.lines.push('This one is beyond what you can be expected to see, so it is not counted against you.');
+    const atOnce = pl.loss >= 1 && pl.at >= 0 && pl.at <= 2;
+    if (atOnce) out.lines.push(`He answers ${replySan}, and the line ${out.punish.slice(0, 6).join(' ')} ${lossWords ? `wins him ${lossWords}` : `leaves you ${worse()}`}.`);
+    else {
+      // a row of moves only when something shows at its end; else what the best move would have done, if proved, or the evaluation
+      const seen = shownLater(fenAfter, reply, me, credit);
+      if (seen) out.lines.push(`The problem only shows a few moves later: ${pvToSan(fenAfter, seen, seen.length).join(' ')}.`);
+      else {
+        const top = before.l && before.l[0], line = after && after.l && after.l[0];
+        const missed = fact || !line ? '' : missedText(fenBefore, mine, e.san, me, line, top) || bestWins(fenBefore, mine, e.san, me, line, top) || missedFact(fenBefore, mine, e.best, e.san);
+        const said = missed || costLine(e.san, bestSan, top, line, me, worse());
+        if (said) out.lines.push(said);
+      }
+      out.lines.push('This one is beyond what you can be expected to see, so it is not counted against you.');
+    }
   }
   return finishOut();
   function finishOut() {
@@ -543,7 +555,7 @@ function missedText(fen, uci, san, me, line, best) {
 }
 // Is this line of explain() a reason on its own? It must point at the board ("an active king is worth a lot" says nothing about his move) and
 // say what happens: a bare move ("His best answer is h6.", "Then f6.") or a row of moves ("The problem only shows a few moves later: ...") does not.
-export const tellsWhy = s => /\b[a-h][1-8]\b|O-O/.test(s) && !/^(His best answer is|The problem only shows|Then|You play) /.test(s);
+export const tellsWhy = s => /\b[a-h][1-8]\b|O-O/.test(s) && !/^(His best answer is|The problem only shows|Then|You play|After \S+ you are) /.test(s);
 // what his line wins off me: the loss (pawns) and how it is named
 function replyCost(after, line, me, taken, bestW) {
   const loss6 = pvLoss(after, line.pv, me, 6, VAL[taken] || 0).loss;

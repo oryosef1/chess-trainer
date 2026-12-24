@@ -8982,21 +8982,24 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
   const cache = {}, done = {}, quickOf = {}; // the search of each position (a promise), its result, and the quick search's move there (labels)
   loadOpenings(); // the book for the Book label: loaded in a moment; a move labelled before that is not Book
   if (!own && rvRO) { rvRO.disconnect(); rvRO = null; }
+  const compact = !DESKQ.matches && (PHONEQ.matches || !!(window.matchMedia && matchMedia('(orientation:landscape) and (max-height:500px)').matches));
+  const moveList = compact ? '<div class="moves" id="mv"></div><p class="note" id="mvempty"></p>' : '<div class="moves" id="mv" style="margin-top:10px"></div><p class="note" id="mvempty" style="margin-top:10px"></p>', vHint = `<p class="note rvhint" id="vhint" hidden>${LT.tryVar}</p>`;
+  const bestMove = `<h3 id="lh" style="margin:12px 0 6px;font-size:calc(15px*var(--desk-scale,1));color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:40px;padding:0 10px;font-size:calc(13px*var(--desk-scale,1))">${DESKQ.matches ? 'Show one line' : 'Show 3 lines'}</button></h3><div class="list" id="lines"></div>`;
   root.innerHTML = `${topbar('Analysis board', { sub: 'Move pieces for both sides', close: back })}
     <div class="boardwrap"><div class="board" id="b" style="position:relative"></div></div>
-    <section class="panel">
+    <section class="panel${compact ? ' ana1' : ''}">
       <div class="evalrow" id="evrow"><div class="evalbar" role="img" aria-label="White's winning chances"><i id="evw"></i></div><b id="evt" style="font-size:calc(14px*var(--desk-scale,1))">…</b></div>
-      ${PHONEQ.matches ? '' : '<div id="opening"></div>'}<div id="coach"></div>
+      ${compact ? `${moveList}${bestMove}` : ''}${PHONEQ.matches ? '' : compact ? '' : '<div id="opening"></div>'}<div id="coach"></div>
       <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances" hidden></div>
-      <div class="moves" id="mv" style="margin-top:10px"></div><p class="note" id="mvempty" style="margin-top:10px"></p><p class="note rvhint" id="vhint" hidden>${LT.tryVar}</p>
-      ${PHONEQ.matches ? '' : '<div id="expl" class="explwrap"></div>'}
-      <h3 id="lh" style="margin:12px 0 6px;font-size:calc(15px*var(--desk-scale,1));color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:40px;padding:0 10px;font-size:calc(13px*var(--desk-scale,1))">${DESKQ.matches ? 'Show one line' : 'Show 3 lines'}</button></h3><div class="list" id="lines"></div>
+      ${compact ? '' : moveList}${vHint}
+      ${PHONEQ.matches ? '' : `${compact ? '<div id="opening"></div>' : ''}<div id="expl" class="explwrap"></div>`}
+      ${compact ? '' : bestMove}
       <div id="pos" style="margin-top:12px"></div>
       ${PHONEQ.matches ? '<div id="alower"><div id="opening"></div><div id="expl" class="explwrap"></div></div>' : ''}
     </section>
     <div class="actions" id="aact"><button type="button" class="alt" id="aprev" aria-label="Back">◀</button><button type="button" class="alt" id="anext" aria-label="Forward">▶</button><button type="button" id="aback" data-key="enter" data-esc hidden>Back to the game</button><button type="button" class="alt" id="aflip">Flip</button><button type="button" class="alt" id="apos">Set up position</button></div>`;
   setBd(new Board($('#b'), { fen: start, orientation: orient, onMove: uci => moved(uci), noFlip: true }));
-  keepTall($('#coach')); keepTall($('#alower')); // (the coach and the opening panel with the explorer only grow while this board is open)
+  keepTall($('#alower')); // (the opening panel with the explorer, under everything, only grows while this board is open)
   // on a computer the ◀ ▶ Flip Position row sits right under the eval bar, above the boxes that change height with each move, so it never moves while he steps (Or, 2026-12-19)
   if (DESKQ.matches) { const act = $('#aact'), ev = $('#evrow'); if (act && ev) { act.classList.add('anatop'); ev.after(act); } }
   const evSide = () => { const e = $('.evalbar'); if (e) e.classList.toggle('bdown', orient === 'b'); }; evSide(); // White's part on White's side of the board
@@ -9057,6 +9060,8 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
     $('#aprev').disabled = cur <= 0; $('#anext').disabled = cur >= line.length - 1; // (a button at the end of the line does nothing: it says so)
     putCoach(h);
     if (cur > 0 && !h.coach && engOn() && (fbOn() || arOn())) coach(h);
+    const one = compact && !showAll; // a phone: one line with the best move; a tap on it opens the three
+    $('#lines').classList.toggle('one', one); root.querySelector('.panel').classList.toggle('lopen', compact && showAll);
     $('#lines').innerHTML = lnOn() ? '<p class="note" style="padding:12px 14px">Thinking…</p>' : '';
     const c = new Chess(h.fen);
     if (c.isGameOver()) { $('#lines').innerHTML = ''; return; } // (paintEv has said Checkmate or Draw)
@@ -9066,8 +9071,8 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
     if (my !== token) return;
     paintEv(h); paintAGraph();
     if (!lnOn()) return;
-    $('#lines').innerHTML = res.l.slice(0, showAll ? 3 : 1).map((l, k) => `<button type="button" class="item" data-l="${k}"><span><b>${esc(pvToSan(h.fen, l.pv, 1)[0] || '')}</b> <small>${esc(pvToSan(h.fen, l.pv, 6).slice(1).join(' '))}</small></span><span class="tag">${esc(l.t === 'm' ? `M${Math.abs(l.v)}` : `${l.v > 0 ? '+' : ''}${(l.v / 100).toFixed(1)}`)}</span></button>`).join('');
-    for (const b of $('#lines').querySelectorAll('[data-l]')) b.onclick = () => { const u = res.l[+b.dataset.l].pv[0]; play(u); };
+    $('#lines').innerHTML = res.l.slice(0, showAll ? 3 : 1).map((l, k) => `<button type="button" class="item" data-l="${k}"><span>${one ? `<em>${esc(trNow('Engine'))}:</em> <bdi dir="ltr">` : ''}<b>${esc(pvToSan(h.fen, l.pv, 1)[0] || '')}</b> <small>${esc(pvToSan(h.fen, l.pv, 6).slice(1).join(' '))}</small>${one ? '</bdi>' : ''}</span><span class="tag">${esc(l.t === 'm' ? `M${Math.abs(l.v)}` : `${l.v > 0 ? '+' : ''}${(l.v / 100).toFixed(1)}`)}</span></button>`).join('');
+    for (const b of $('#lines').querySelectorAll('[data-l]')) b.onclick = () => { if (one) { showAll = true; show(); return; } play(res.l[+b.dataset.l].pv[0]); };
   }
   // a move on the board (or an engine line's): the main line's next move steps on; at the end of a free main line it goes on; any other
   // move opens a variation (or steps into the one he has already, js/rvlines.js place) and never takes a main move away
