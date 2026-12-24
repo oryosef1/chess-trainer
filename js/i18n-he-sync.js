@@ -68,7 +68,7 @@ export const HE_SYNC = {
   'Your progress is safe: the app saves nothing until it has loaded it.': 'ההתקדמות שלך בטוחה: האפליקציה לא שומרת כלום עד שהיא טוענת אותה.',
   'Train without saving': 'תתאמן בלי לשמור', 'Nothing you do now will be saved.': 'שום דבר שתעשה עכשיו לא יישמר.',
   'Reason:': 'הסיבה:', 'It failed again. Check your connection and try again in a moment.': 'זה נכשל שוב. תבדוק את החיבור ותנסה שוב בעוד רגע.',
-  "This Google account can't use the app yet. Sign in with another account.": 'חשבון Google הזה עוד לא יכול להשתמש באפליקציה. תתחבר עם חשבון אחר.',
+  "This Google account can't use the app yet. Ask the person who invited you to add it, or sign in with another account.": 'חשבון Google הזה עוד לא יכול להשתמש באפליקציה. תבקש ממי שהזמין אותך להוסיף אותו, או תתחבר עם חשבון אחר.',
   "This Google account can't use the app yet. Ask Or to add it, or sign in with another account.": 'חשבון Google הזה עוד לא יכול להשתמש באפליקציה. תבקש מאור להוסיף אותו, או תתחבר עם חשבון אחר.',
   '⟦0⟧ game added.': 'נוסף משחק אחד.', '⟦0⟧ games added.': 'נוספו ⟦0⟧ משחקים.',
   '⟦0⟧ of ⟦1⟧ without a clear blunder.': '⟦0⟧ מתוך ⟦1⟧ בלי טעות גסה ברורה.', 'Blunders to fix: ⟦0⟧.': 'טעויות גסות לתיקון: ⟦0⟧.',

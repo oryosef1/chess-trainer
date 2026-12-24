@@ -11674,7 +11674,7 @@ async function bootWarm(rep, url) {
 // If saved progress didn't load, nothing may be saved (it would overwrite the real progress).
 // Offer to try again; training without saving is allowed, with a reminder on screen.
 function loadFailedScreen() {
-  if (/permission/.test(String(S.loadError))) { signInScreen(legacyNow() ? "This Google account can't use the app yet. Ask Or to add it, or sign in with another account." : "This Google account can't use the app yet. Sign in with another account."); store.signOut(); return Promise.resolve(false); }
+  if (/permission/.test(String(S.loadError))) { signInScreen(legacyNow() ? "This Google account can't use the app yet. Ask Or to add it, or sign in with another account." : "This Google account can't use the app yet. Ask the person who invited you to add it, or sign in with another account."); store.signOut(); return Promise.resolve(false); }
   return new Promise(resolve => {
     const draw = (msg, code) => {
       view.innerHTML = `<section class="hero" style="margin-top:24px"><h2>Your saved progress didn't load</h2>

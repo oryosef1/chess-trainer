@@ -17,7 +17,7 @@ const SAID = [
   'Something went wrong. Send Claude a screenshot of this.', 'Something went wrong. Try again, or reload the app.',
   "Your saved progress didn't load", 'Your progress is safe: the app saves nothing until it has loaded it.', 'Train without saving',
   'Nothing you do now will be saved.', 'Reason:', 'It failed again. Check your connection and try again in a moment.',
-  "This Google account can't use the app yet. Sign in with another account.",
+  "This Google account can't use the app yet. Ask the person who invited you to add it, or sign in with another account.",
   'The engine stopped.', 'Review the newest game', 'Learn the answer', 'Learn the answers', "Your opponent played a move your lines don't cover.",
 ];
 const FILLED = ['1 game added.', '3 games added.', '2 of 3 without a clear blunder.', 'Blunders to fix: 4.',
