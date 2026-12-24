@@ -46,10 +46,11 @@ function stepsHtml(D, { tc, week }) {
 }
 
 /* ---------- Today ---------- */
-// o: { notices (HTML), learned (days), focus (the week's focus, or ''), stopped, until ('14:20' while a break after a loss runs), tc, week, profileLabel }
+// o: { alone (he plays no games online), notices (HTML), learned (days), focus (the week's focus, or ''), stopped, until ('14:20' while a break after a loss runs), tc, week, profileLabel }
 export function todayHtml(D, o) {
   const five = D.five, next = D.next;
-  const streak = o.learned > 0 ? `<p class="t2streak"><span>${esc(o.learned === 1 ? 'Learned first: 1 day' : `Learned first: ${o.learned} days`)}</span></p>` : '';
+  const many = o.alone ? `Trained: ${o.learned} days` : `Learned first: ${o.learned} days`;
+  const streak = o.learned > 0 ? `<p class="t2streak"><span>${esc(o.learned === 1 ? (o.alone ? 'Trained: 1 day' : 'Learned first: 1 day') : many)}</span></p>` : '';
   // one calm line: two losses end the rated games; a break says when it ends (not over a waiting review's line)
   const held = o.until && (next.kind === 'learn' || next.kind === 'break');
   const note = o.stopped ? 'Two losses today. No more rated games.' : held ? `Break after your loss: next rated game after ${o.until}.` : D.note;
@@ -87,18 +88,18 @@ export function playHtml(o) {
   return `<div class="t2" data-page="dayplay"><div class="t2head">${backButton(o.backLabel, true)}<h1>${esc(title)}</h1></div>
     <div class="t2one">${card}${how}${msg}
     ${o.state === 'waiting' ? quietBtn('Not playing now', 'dpstop') : ''}
-    ${act(main, why(o.state === 'review' ? 'no new game before this.' : o.state === 'checking' ? 'the review opens when the check ends.' : 'one game, then its review.'))}</div></div>`;
+    ${act(main, why(o.state === 'review' ? 'review it, then play on.' : o.state === 'checking' ? 'the review opens when the check ends.' : 'one game, then its review.'))}</div></div>`;
 }
 
 /* ---------- Day done ---------- */
 // o: { learned (days), early, five, items: [..what was done], extra (HTML), backLabel }
 export function doneHtml(o) {
   const big = o.early ? `<section class="t2card" id="plandone"><h2>All done</h2><p>Tomorrow, learn before you play.</p></section>`
-    : `<section class="t2card" id="plandone"><h2>Days you learned first</h2><p class="t2big" data-notr>${o.learned}</p></section>`;
+    : `<section class="t2card" id="plandone"><h2>${o.alone ? 'Days you trained' : 'Days you learned first'}</h2><p class="t2big" data-notr>${o.learned}</p></section>`;
   return `<div class="t2" data-page="daydone"><div class="t2head">${backButton(o.backLabel, true)}<h1>Day done</h1></div>
     <div class="t2one">${big}
     <ul class="t2ticks">${o.items.map(t => `<li>${tick}<span>${esc(t)}</span></li>`).join('')}</ul>
-    ${o.five ? '' : '<p class="t2hint">Tomorrow: learn first, then play.</p>'}
+    ${o.five || o.alone ? '' : '<p class="t2hint">Tomorrow: learn first, then play.</p>'}
     ${o.extra || ''}
     ${act(mainBtn('Close', 'ddclose'), `<p class="why"><span>${esc(o.five ? 'That is enough. It counts.' : 'Stop here. Come back tomorrow.')}</span></p>`)}</div></div>`;
 }

@@ -116,7 +116,7 @@ export const HE_PLAN = {
   'Started ⟦0⟧ · ⟦1⟧ of ⟦2⟧ moves known · about ⟦3⟧ days left at ⟦4⟧ a day': 'התחלת ב־⟦0⟧ · ⟦1⟧ מתוך ⟦2⟧ מסעים ידועים · נשארו בערך ⟦3⟧ ימים, ⟦4⟧ ביום',
   'Started ⟦0⟧ · ⟦1⟧ of ⟦2⟧ moves known': 'התחלת ב־⟦0⟧ · ⟦1⟧ מתוך ⟦2⟧ מסעים ידועים',
   'Review your last game before the next one, stop after ⟦0⟧ losses, ⟦1⟧ hour break after a loss. For this profile.': 'תסקור את המשחק האחרון לפני הבא, תעצור אחרי ⟦0⟧ הפסדים, הפסקה של שעה אחת אחרי הפסד. לפרופיל הזה.',
-  'From now on: play rapid games, import them here, and review each game before your next one.': 'מעכשיו: תשחק משחקי ראפיד, תייבא אותם לכאן, ותסקור כל משחק לפני הבא.',
+  'From now on: play your games, and review each one before the next.': 'מעכשיו: תשחק את המשחקים שלך, ותסקור כל משחק לפני הבא.',
   "Your prep's new moves come first today.": 'המסעים החדשים של ההכנה קודמים היום.',
   'Prep: ⟦0⟧ new today; ⟦1⟧ won\'t fit before the game. Learn the main lines first.': 'הכנה: ⟦0⟧ מסעים חדשים היום; ⟦1⟧ לא ייכנסו לפני המשחק. תלמד קודם את הקווים הראשיים.',
   'Prep: ⟦0⟧ new today (game in ⟦1⟧ days, above your usual ⟦2⟧)': 'הכנה: ⟦0⟧ מסעים חדשים היום (המשחק בעוד ⟦1⟧ ימים, מעל ⟦2⟧ הרגילים שלך)',

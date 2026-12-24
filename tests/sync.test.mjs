@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { fensOf } from '../js/core.js';
-import { monthUrls, pickNew, seedFresh, analyseQuick, due, splitPgn, SAVE_EVERY } from '../js/sync.js';
+import { monthUrls, olderUrls, pickNew, seedFresh, analyseQuick, due, splitPgn, SAVE_EVERY } from '../js/sync.js';
 
 /* ---------- the month file ---------- */
 const pgn = (id, opp, moves, end = '2026.12.16') => `[Event "Live Chess"]\n[White "me"]\n[Black "${opp}"]\n[Result "1-0"]\n[TimeControl "900"]\n[Link "https://www.chess.com/game/live/${id}"]\n[EndDate "${end}"]\n[EndTime "10:00:00"]\n\n${moves} 1-0`;
@@ -28,6 +28,10 @@ test('months to fetch and when', () => {
   assert.deepEqual(monthUrls('me', new Date(2026, 11, 16)), ['https://api.chess.com/pub/player/me/games/2026/12/pgn']);
   assert.deepEqual(monthUrls('me', new Date(2026, 0, 2)), ['https://api.chess.com/pub/player/me/games/2025/12/pgn', 'https://api.chess.com/pub/player/me/games/2026/01/pgn']);
   assert.ok(due(0)); assert.ok(!due(Date.now() - 60000)); assert.ok(due(Date.now() - 11 * 60000)); assert.ok(due(Date.now() + 60000), 'a clock set back is due');
+  // a first import looks at the two months before those, the newer first
+  const months = d => olderUrls('me', d).map(u => u.split('/games/')[1]);
+  assert.deepEqual(months(new Date(2026, 11, 16)), ['2026/11/pgn', '2026/10/pgn']);
+  assert.deepEqual(months(new Date(2026, 0, 2)), ['2025/11/pgn', '2025/10/pgn']);
 });
 
 /* ---------- analysis that saves itself and resumes ---------- */

@@ -1,0 +1,227 @@
+// A new account's first days (?dev&fresh: no config, no games). The sites are mocked: no request leaves the machine.
+//   CT_E2E=newuser npm run e2e
+import { chromium } from 'playwright';
+import { launch, errors } from './helpers.mjs';
+
+export async function newuser({ url, browser }) {
+  let fails = 0;
+  const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !extra ? '' : '  <= ' + extra}`); if (!ok) fails++; };
+  // one device with an empty account; chess: (the request's url) -> { status, body }
+  const device = async (chess = () => ({ status: 404 }), query = 'dev&fresh', lichess = () => ({ status: 404 })) => {
+    const { page, ctx, close } = await launch({ phone: true, baseURL: url, browser });
+    const errs = errors(page), api = [];
+    await ctx.route('https://api.chess.com/**', r => {
+      const u = r.request().url(); api.push(u);
+      const a = chess(u);
+      return r.fulfill({ status: a.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: a.body || '' });
+    });
+    await ctx.route('https://lichess.org/**', r => {
+      const a = lichess(r.request().url());
+      return r.fulfill({ status: a.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: a.body || '' });
+    });
+    const go = async (h, ms = 900) => { await page.evaluate(x => { location.hash = x; }, h); await page.waitForTimeout(ms); };
+    await page.goto(`${url}/?${query}#today`);
+    await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 });
+    await page.waitForTimeout(1000);
+    return { page, errs, api, go, close };
+  };
+  const run = async (what, f) => { try { await f(); } catch (e) { check(`${what}: ran`, false, e.message.split('\n')[0]); } };
+
+  // no rating given and no games yet: the puzzle rating is a guess, and it moves to his level as soon as there is one
+  await run('rating', async () => {
+    const d = await device();
+    await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo'); await d.page.waitForTimeout(1500);
+    const read = async () => { await d.go('today', 500); await d.go('me-ratings'); return d.page.textContent('#me-ratings'); };
+    const before = await read();
+    await d.page.evaluate(() => { window.__ct.S.meta.selfRating = 1000; });
+    const after = await read();
+    check('rating: 1500 with nothing to go on, then his level', /1500\D*puzzles/.test(before) && /1000\D*puzzles\D*1000\D*calculation/.test(after), JSON.stringify({ before, after }));
+    await d.page.evaluate(() => { window.__ct.S.meta.puz.games = 3; window.__ct.S.meta.selfRating = 1200; });
+    check('rating: a puzzle rating he has played for stays', /1000\D*puzzles\D*1200\D*calculation/.test(await read()), await read());
+    check('rating: no errors', d.errs.list.length === 0, d.errs.list.join(' | '));
+    await d.close();
+  });
+
+  // a mistyped Chess.com name is said at once, on the welcome and in Settings; a site that does not answer keeps the name
+  await run('name', async () => {
+    const d = await device(u => (/\/pub\/player\/newfriend_demo$/.test(u) ? { status: 200, body: '{}' } : /\/pub\/player\/offline_demo$/.test(u) ? { status: 503 } : { status: 404 }), 'dev&fresh&sync');
+    const user = () => d.page.evaluate(() => window.__ct.S.meta.ccUser || '');
+    await d.page.fill('#ccu', 'newfreind_demo'); await d.page.click('#ccgo'); await d.page.waitForTimeout(1500);
+    const msg = await d.page.textContent('#ccmsg');
+    check('name: a wrong name is refused on the welcome, by name', /No Chess\.com player called newfreind_demo\./.test(msg) && !(await user()) && await d.page.isEnabled('#ccgo'), msg);
+    await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo'); await d.page.waitForTimeout(2000);
+    check('name: the right one is kept', await user() === 'newfriend_demo', await user());
+    await d.go('settings-games', 1200);
+    await d.page.fill('#ccn', 'newfreind_demo'); await d.page.click('#ccnsave'); await d.page.waitForTimeout(1500);
+    const set = await d.page.textContent('#ccnmsg');
+    check('name: Settings refuses it too and keeps the old one', /No Chess\.com player called/.test(set) && await user() === 'newfriend_demo', `${set} / ${await user()}`);
+    await d.page.fill('#ccn', 'offline_demo'); await d.page.click('#ccnsave'); await d.page.waitForTimeout(1500);
+    check('name: Chess.com busy: the name is kept', await user() === 'offline_demo', await user());
+    // (the two refused answers and the busy one are the browser's own console lines)
+    const other = d.errs.list.filter(e => !/Failed to load resource/.test(e));
+    check('name: no errors', other.length === 0, other.join(' | '));
+    await d.close();
+  });
+
+  // nothing played this month yet: a new account gets the newest games of the month before instead of an empty app
+  await run('first import', async () => {
+    const day = new Date(), old = new Date(day.getFullYear(), day.getMonth() - 2, 10), ym = `${old.getFullYear()}/${String(old.getMonth() + 1).padStart(2, '0')}`;
+    const pgn = `[Event "Live Chess"]\n[Site "Chess.com"]\n[Date "${ym.replace('/', '.')}.10"]\n[White "newfriend_demo"]\n[Black "demo_opp_a"]\n[Result "0-1"]\n[WhiteElo "1000"]\n[BlackElo "1010"]\n[TimeControl "600"]\n[EndDate "${ym.replace('/', '.')}.10"]\n[EndTime "10:00:00"]\n[Termination "demo_opp_a won by checkmate"]\n[Link "https://www.chess.com/game/live/9001"]\n\n1. f3 e5 2. g4 Qh4# 0-1`;
+    const d = await device(u => (u.endsWith(`/games/${ym}/pgn`) ? { status: 200, body: pgn } : /\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync');
+    await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo'); await d.page.waitForTimeout(1500);
+    // (asked for as soon as the name is given: nothing is pressed, and it is sooner than the 20 second tick)
+    await d.page.waitForFunction(() => [...window.__ct.S.games, ...window.__ct.S.queue].some(g => g.opp === 'demo_opp_a'), null, { timeout: 8000 }).catch(() => {});
+    check('first import: the games are asked for as soon as the name is given', await d.page.evaluate(() => [...window.__ct.S.games, ...window.__ct.S.queue].some(g => g.opp === 'demo_opp_a')), JSON.stringify(d.api.map(u => u.split('/pub/player/')[1])));
+    await d.go('import', 900); await d.page.click('#fetchcc');
+    await d.page.waitForFunction(() => [...window.__ct.S.games, ...window.__ct.S.queue].some(g => g.opp === 'demo_opp_a'), null, { timeout: 30000 }).catch(() => {});
+    const got = await d.page.evaluate(() => [...window.__ct.S.games, ...window.__ct.S.queue].map(g => g.opp));
+    check('first import: a game from an earlier month comes in', got.includes('demo_opp_a'), JSON.stringify({ got, api: d.api.map(u => u.split('/pub/player/')[1]) }));
+    await d.close();
+  });
+
+  // the first-run pages with nothing to tell: no crash, no "0 of 0"
+  await run('intro', async () => {
+    const d = await device();
+    await d.go('intro-1', 1200);
+    check('intro: with no games the address leads to Today', await d.page.evaluate(() => location.hash) === '#today' && d.errs.list.length === 0, `${await d.page.evaluate(() => location.hash)} ${d.errs.list.join(' | ')}`);
+    await d.close();
+  });
+
+  // a player with nothing that counts (blitz only): Games says why it is empty, and where to change it
+  await run('empty games', async () => {
+    const d = await device(u => (/\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync');
+    await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo'); await d.page.waitForTimeout(1500);
+    await d.go('games', 1200);
+    const note = await d.page.textContent('#rapidonly').catch(() => '');
+    check('empty games: says only longer games come in', /10 minutes or more.*Bring in blitz too/.test(note), note);
+    await d.page.evaluate(() => { window.__ct.S.meta.games = 'blitz'; }); await d.go('today', 300); await d.go('games', 900);
+    check('empty games: not said to a blitz profile', !(await d.page.$('#rapidonly')), '');
+    await d.close();
+  });
+
+  // the welcome asks how long he trains a day: 1 hour unless he says otherwise, and Today fits it
+  await run('day length', async () => {
+    for (const [pick, hours, game] of [[null, 1, true], ['0.5', 0.5, false], ['2', 2, true]]) {
+      const d = await device();
+      if (pick) await d.page.click(`#whours [data-h="${pick}"]`);
+      const on = await d.page.$$eval('#whours button[aria-pressed="true"]', b => b.map(x => x.dataset.h));
+      await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo'); await d.page.waitForTimeout(1500);
+      await d.go('today', 900);
+      const got = await d.page.evaluate(() => [window.__ct.S.meta.dayHours, /\b1 game\b/.test(document.querySelector('#view').innerText)]);
+      check(`day length: ${pick || 'nothing pressed'} gives ${hours} h${game ? ' with a game' : ', learning only'}`, on.join() === String(hours) && got[0] === hours && got[1] === game, JSON.stringify({ on, got }));
+      check(`day length ${hours}: no errors`, d.errs.list.length === 0, d.errs.list.join(' | '));
+      await d.close();
+    }
+  });
+
+  // under 1200 a new profile's day has no structure of the week until he starts a day of one himself
+  await run('structure', async () => {
+    const d = await device();
+    await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo'); await d.page.waitForTimeout(1500);
+    const row = async () => { await d.go('today', 900); return d.page.evaluate(() => /This week:/.test(document.querySelector('#view').innerText)); };
+    check('structure: not in the day of a new profile under 1200', !(await row()), '');
+    await d.go('train', 900);
+    check('structure: open under Learn', !!(await d.page.$('#view a[href="#structure"]')), '');
+    await d.page.evaluate(() => { window.__ct.S.meta.selfRating = 1200; });
+    check('structure: from 1200 the day brings it', await row(), '');
+    await d.page.evaluate(() => { window.__ct.S.meta.selfRating = 1000; });
+    await d.go('structure', 900);
+    check('structure: looking at the page does not start it', !(await row()), '');
+    await d.go('structure-d1', 2500);
+    check('structure: a day he started brings it', await row(), '');
+    check('structure: no errors', d.errs.list.length === 0, d.errs.list.join(' | '));
+    await d.close();
+  });
+
+  // the forcing-moves drill of a new player is at his level, not from 1300
+  await run('forcing', async () => {
+    const d = await device();
+    await d.page.fill('#ccu', 'newfriend_demo'); await d.page.fill('#ccr', '1000'); await d.page.click('#ccgo'); await d.page.waitForTimeout(1500);
+    await d.go('bforce', 600);
+    await d.page.waitForFunction(() => document.body.dataset.puzzle, null, { timeout: 40000 });
+    const r = await d.page.evaluate(() => ({ text: document.querySelector('#view').innerText, id: document.body.dataset.puzzle }));
+    const rating = await d.page.evaluate(async id => (await import('./js/puzzles.js')).byId(id).rating, r.id);
+    check('forcing: a 1000 player starts about 900', rating >= 650 && rating <= 1150, `${rating}`);
+    check('forcing: no errors', d.errs.list.length === 0, d.errs.list.join(' | '));
+    await d.close();
+  });
+
+  // games from before the profile was made are history: in Games, but not today's games, no review to do first, no XP
+  await run('old games', async () => {
+    const end = new Date(Date.now() - 60e3), day = end.toISOString().slice(0, 10).replace(/-/g, '.'), at = end.toISOString().slice(11, 19), ym = day.slice(0, 7).replace('.', '/');
+    const pgn = `[Event "Live Chess"]\n[Site "Chess.com"]\n[Date "${day}"]\n[White "newfriend_demo"]\n[Black "demo_opp_a"]\n[Result "1-0"]\n[UTCDate "${day}"]\n[UTCTime "${at}"]\n[WhiteElo "1000"]\n[BlackElo "1010"]\n[TimeControl "600"]\n[EndTime "${at}"]\n[Termination "newfriend_demo won by resignation"]\n[Link "https://www.chess.com/game/live/9002"]\n\n1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 Nbd7 7. Rc1 c6 8. Bd3 dxc4 9. Bxc4 Nd5 10. Bxe7 Qxe7 11. O-O Nxc3 12. Rxc3 e5 1-0`;
+    const d = await device(u => (u.endsWith(`/games/${ym}/pgn`) ? { status: 200, body: pgn } : /\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync');
+    await d.page.evaluate(() => { for (const k of ['lite', 'full']) localStorage.setItem('enps2:' + k, '2000'); });
+    await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo');
+    await d.page.waitForFunction(() => window.__ct.S.games.length === 1, null, { timeout: 90000 });
+    await d.go('today', 900);
+    const state = () => d.page.evaluate(() => ({ xp: (window.__ct.S.meta.xp || {}).total || 0, wait: !!window.__ct.lastGameUnreviewed() }));
+    const got = await state();
+    check('old games: no XP and no review to do first', got.xp === 0 && !got.wait, JSON.stringify(got));
+    await d.go('games', 900);
+    check('old games: it shows in Games', /demo_opp_a/.test(await d.page.textContent('#view')), '');
+    check('old games: Games still offers it as his first review', !!(await d.page.$('#greview')), '');
+    await d.page.evaluate(() => { window.__ct.S.meta.madeAt = 1; });
+    check('old games: the same game after the profile was made waits for its review', (await state()).wait, '');
+    check('old games: no errors', d.errs.list.length === 0, d.errs.list.join(' | '));
+    await d.close();
+  });
+
+  // the first day: XP counts, but no toast and no rank card over the page; the rank shows when a step of the day ends
+  await run('first day', async () => {
+    const d = await device();
+    await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo'); await d.page.waitForTimeout(1500);
+    const shown = () => d.page.evaluate(() => ({ xp: (window.__ct.S.meta.xp || {}).total || 0, toast: !!document.querySelector('.xptoast'), sheet: !!document.querySelector('#rankup') }));
+    await d.page.evaluate(() => window.__ct.addXP(900, 'test')); await d.go('me-ratings', 300); await d.go('today', 900);
+    let got = await shown();
+    check('first day: XP counts with no toast and no rank card', got.xp === 900 && !got.toast && !got.sheet, JSON.stringify(got));
+    await d.page.evaluate(() => { window.__ct.S.meta.madeAt -= 2 * 86400000; });
+    await d.go('train', 300); await d.go('today', 900);
+    got = await shown();
+    check('first day: from the next day the rank card shows as before', got.sheet, JSON.stringify(got));
+    check('first day: no errors', d.errs.list.length === 0, d.errs.list.join(' | '));
+    await d.close();
+  });
+
+  // the welcome takes a Lichess name too, and a wrong one is refused there
+  await run('welcome lichess', async () => {
+    const d = await device(undefined, 'dev&fresh&sync', u => (/\/api\/user\/newfriend_demo$/.test(u) ? { status: 200, body: '{"id":"newfriend_demo"}' } : /\/api\/user\//.test(u) ? { status: 404 } : { status: 200 }));
+    const meta = () => d.page.evaluate(() => ({ li: window.__ct.S.meta.liUser || '', source: window.__ct.S.meta.source || '', cc: window.__ct.S.meta.ccUser || '', cfg: window.__ct.S.meta.cfg || 0 }));
+    await d.page.click('#wsite [data-site="lichess"]');
+    check('welcome lichess: the field says which site', /Your Lichess username/.test(await d.page.textContent('#ccul')));
+    await d.page.fill('#ccu', 'newfreind_demo'); await d.page.click('#ccgo'); await d.page.waitForTimeout(2500);
+    const msg = await d.page.textContent('#ccmsg');
+    check('welcome lichess: a wrong name is refused by name', /No Lichess player called newfreind_demo\./.test(msg) && !(await meta()).li && await d.page.isEnabled('#ccgo'), msg);
+    await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo'); await d.page.waitForTimeout(2500);
+    const got = await meta();
+    check('welcome lichess: the name and the site are kept, no Chess.com name', got.li === 'newfriend_demo' && got.source === 'lichess' && !got.cc && got.cfg > 0, JSON.stringify(got));
+    const other = d.errs.list.filter(e => !/Failed to load resource/.test(e));
+    check('welcome lichess: no errors', other.length === 0, other.join(' | '));
+    await d.close();
+  });
+
+  // no name at all: the day has no game in it, nothing asks for one, and it lasts over a reload
+  await run('no online', async () => {
+    const d = await device();
+    await d.page.click('#ccno'); await d.page.waitForTimeout(1500);
+    const meta = await d.page.evaluate(() => ({ noSite: window.__ct.S.meta.noSite, rating: window.__ct.S.meta.selfRating, hours: window.__ct.S.meta.dayHours }));
+    check('no online: in at 1000 with no name', meta.noSite === true && meta.rating === 1000 && meta.hours === 1, JSON.stringify(meta));
+    const today = await d.page.innerText('#view');
+    check('no online: Today has two learning steps and no game', /Learn 1/.test(today) && /Learn 2/.test(today) && !/game/i.test(today), today.replace(/\n+/g, ' | '));
+    await d.go('games', 900);
+    check('no online: Games does not ask for an import', !(await d.page.$('#gimport')) && /You play no games online/.test(await d.page.innerText('#view')));
+    await d.go('train', 900);
+    const learn = await d.page.textContent('#view');
+    check('no online: Learn does not ask for an import', !/Import games first/.test(learn) && !/Everything here starts from them/.test(learn), learn.slice(0, 200));
+    check('no online: no errors', d.errs.list.length === 0, d.errs.list.join(' | '));
+    await d.close();
+  });
+
+  return fails;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const { serve } = await import('./serve.mjs');
+  const s = await serve(); const browser = await chromium.launch();
+  const n = await newuser({ url: s.url, browser }); await browser.close(); await s.close(); process.exit(n ? 1 : 0);
+}

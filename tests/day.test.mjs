@@ -29,11 +29,17 @@ test('the hours setting gives fewer or shorter steps', () => {
   assert.deepEqual(run({ hours: 5 }).steps.map(s => s.count || s.min), [75, 2, 75, 1]);
 });
 
+test('a player with no games online: the same time, all of it learning, no game is asked for', () => {
+  assert.deepEqual(run({ hours: 1, noGames: true }).steps.map(s => [s.id, s.min]), [['learn1', 30], ['learn2', 30]]);
+  assert.deepEqual(run({ hours: 2, noGames: true }).steps.map(s => [s.id, s.min]), [['learn1', 60], ['learn2', 60]]);
+  assert.deepEqual(run({ hours: 0.5, noGames: true }).steps.map(s => s.id), ['learn1']);
+});
+
 test('Learn 1: warm-up, tactics, openings, each started from the planner', () => {
   let d = run();
   assert.equal(d.next.label, 'Start warm-up');
   assert.equal(d.next.entry.id, 'pos');   // never a review
-  assert.equal(d.next.why, 'no rated game before learning.');
+  assert.equal(d.next.why, 'learn first, then play.');
   d = run({ done: { games: 15 * 60 } });
   assert.equal(d.next.label, 'Start tactics');
   assert.equal(d.next.why, 'your head is warm now.');
@@ -105,7 +111,7 @@ test('broken rules: playing before learning, and two games without a review', ()
   d = run({ last: game('old', 1) });   // nothing played today: nothing was early
   assert.deepEqual([d.next.kind, d.next.step], ['review', 'learn1']);   // the old game is not one of today's: Today stays on Learn 1
   assert.equal(run({ done: full, learnedAt: at(9), last: game('old', 1) }).next.step, 'games1');
-  assert.deepEqual([d.next.label, d.next.why, d.note], ['Review last game', 'no new game before this.', '']);
+  assert.deepEqual([d.next.label, d.next.why, d.note], ['Review last game', 'review it, then play on.', '']);
 });
 
 test('a game still being analysed: wait for it', () => {

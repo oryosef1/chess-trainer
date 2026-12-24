@@ -108,11 +108,16 @@ test('4 the lessons\' positions from Or\'s games ship without opponents\' names;
 test('5 a profile that is not a legacy one gets the defaults once it has a username or progress; a fresh one gets nothing', () => {
   const fresh = {}; assert.equal(PF.configure(fresh, ''), false); assert.deepEqual(fresh, {}, 'the welcome asks first');
   const named = { ccUser: 'bob123', games: 'blitz' };
-  assert.equal(PF.configure(named, 'bob123'), true);
-  assert.deepEqual(named, { ccUser: 'bob123', games: 'blitz', rep: {}, rules: false, cfg: LEG.CFG_V }, 'no trees, no rules, no seed; his own choice of games kept');
+  assert.equal(PF.configure(named, 'bob123', { now: 5000 }), true);
+  assert.deepEqual(named, { ccUser: 'bob123', games: 'blitz', rep: {}, rules: false, cfg: LEG.CFG_V, madeAt: 5000, dayHours: 1 }, 'no trees, no rules, no seed; his own choice of games kept; a new profile: its day is 1 hour');
   assert.equal(PF.configure(named, 'bob123'), false, 'once');
+  const alone = { noSite: true, selfRating: 1000 }; assert.equal(PF.configure(alone, '', { now: 9 }), true, 'no name, and he says he plays none');
+  assert.deepEqual([alone.madeAt, alone.dayHours, alone.games, alone.rules], [9, 1, 'rapid', false]);
+  assert.equal(PF.cfgCopy(alone).noSite, true);
   const busy = { xp: { total: 40 } }; assert.equal(PF.configure(busy, '', { data: true }), true); assert.equal(busy.cfg, LEG.CFG_V);
   assert.equal(busy.games, 'rapid');
+  assert.deepEqual([busy.madeAt, busy.dayHours], [undefined, undefined], 'a profile with progress from before: nothing of a new profile');
+  const asked = { dayHours: 2 }; PF.configure(asked, 'bob123', { now: 7 }); assert.equal(asked.dayHours, 2, 'the length he chose stays');
   const or = {}; PF.configure(or, 'oryosef2030'); assert.equal(or.owner, 1, 'a legacy name gets its own config'); assert.equal(or.rules, true);
 });
 

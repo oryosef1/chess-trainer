@@ -37,7 +37,7 @@ test('the sentences the hunters found in English have Hebrew', () => {
     'Step 2 of 3: play it from memory.', 'White played 1.e4. Play c5 (green arrow).', 'Now play it again, from memory.', 'Not this one. The move is c5.', 'From memory: 0 of 2 clean in a row.',
     '1 slip. Back to 0 of 2: once more, from memory.', 'Clean! 1 of 2 in a row.', 'Step 3 of 3: the plan.', 'Clean from memory!', 'Check the plan', 'Try another answer.', 'The right move is c5.',
     'Out of your repertoire', 'Blunder check: a4', 'Mistake: one retry', 'Keep my move', 'Your game, played on from here', "Why Ba6 doesn't work", 'Try another move', 'Play the book move',
-    'Your Chess.com rapid games, analyzed move by move', 'Your villains', 'Fix your most painful one', 'Your first trophy', 'Start training', 'Safe', "Na6 isn't your line. Here you play Nf6.", "Na6 isn't your line. Here you play Nf6 or Nc6.",
+    'Your games, analyzed move by move', 'Your villains', 'Fix your most painful one', 'Your first trophy', 'Start training', 'Safe', "Na6 isn't your line. Here you play Nf6.", "Na6 isn't your line. Here you play Nf6 or Nc6.",
     '3 key moments left. Step through, or jump to the next question.', 'The plan in this structure', 'c2: light or dark?', 'Knight from a1 to d1: how many moves?', 'How many white pieces attack the pawn on g6?', '8 right, 4 wrong', 'New best!',
     'You ended the run. Your best: 20.', 'Endgame lessons', 'Win or hold against the engine', "Guess the master's move",
   ]) assert.ok(hasHebrew(s), mask(s).t);

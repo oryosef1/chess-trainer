@@ -39,6 +39,9 @@ const ym = d => `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}
 // this month, and last month too in a month's first 3 days
 export const monthUrls = (user, now = new Date()) => (now.getDate() <= 3 ? [new Date(now.getFullYear(), now.getMonth() - 1, 15), now] : [now])
   .map(d => `https://api.chess.com/pub/player/${user}/games/${ym(d)}/pgn`);
+// the two months before the ones monthUrls reads, the newer first (a first import that found nothing in those looks here)
+export const olderUrls = (user, now = new Date()) => (now.getDate() <= 3 ? [2, 3] : [1, 2])
+  .map(n => `https://api.chess.com/pub/player/${user}/games/${ym(new Date(now.getFullYear(), now.getMonth() - n, 15))}/pgn`);
 export const splitPgn = text => String(text || '').replace(/\r/g, '').split(/\n(?=\[Event )/).map(s => s.trim()).filter(Boolean);
 
 // The games in `text` that are not in `games` (the list) or `queue`: -> { fresh (oldest first), dups (already in the list), read, skipped }.

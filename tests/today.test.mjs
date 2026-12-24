@@ -173,7 +173,7 @@ test('Hebrew for the new Today sentences', () => {
     'Ideas stick better spaced out: this one is first in line tomorrow. Your lesson reviews are open any time.', 'Ideas stick better spaced out. Your lesson reviews are open any time.', 'You know these already: they come back as a review in 3 days.',
     'These lessons stay new: they come one or two a day.', "Your prep's new moves come first today.", "Prep: 40 new today; 23 won't fit before the game. Learn the main lines first.", 'Prep: 32 new today (game in 3 days, above your usual 10)', 'The day before your game is for review: no new moves.', 'A new tree: 10 new moves a day for its first 30 days. More tomorrow.',
     'Not started · 63 moves · about 7 days to learn at 10 a day', 'Started Dec 16 · 42 of 349 moves known · about 31 days left at 10 a day', 'Started Dec 16 · 349 of 349 moves known',
-    'Review your last game before the next one, stop after 2 losses, 1 hour break after a loss. For this profile.', 'From now on: play rapid games, import them here, and review each game before your next one.'];
+    'Review your last game before the next one, stop after 2 losses, 1 hour break after a loss. For this profile.', 'From now on: play your games, and review each one before the next.'];
   const miss = made.map(s => mask(s.trim()).t).filter(t => !HE[t]);
   assert.deepEqual(miss, []);
 });
