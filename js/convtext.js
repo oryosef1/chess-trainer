@@ -75,7 +75,7 @@ export const T = {
   holdPractice: 'This try is practice. Tap Restart for one that counts.',
   holdEndWin: 'You finished it.', holdEndLost: floor => `Your chances fell below your floor of ${floor}%.`,
   holdLimit: 'Forty moves and still not finished. The position stays converted.',
-  holdPrompt: 'Keep the win', holdUnit: 'position from your games',
+  holdUnit: 'position from your games',
   rookHero: 'Half of all endings have rooks on the board. Keep the win in the good ones, and hold the bad ones against full-strength Stockfish.',
   rookConvert: 'Keep the win for 10 moves', rookHold: 'Hold the rook ending',
   convertHero: 'Finish what you started',

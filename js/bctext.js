@@ -14,6 +14,7 @@ export const T = {
   wrongSafe: san => `It was not safe. His best reply is ${san}.`,
   safeRight: 'It is safe.', safeWrong: 'It was safe: no reply of his hurts you.',
   replyIs: (san, label) => pick(label, { check: `His reply ${san} is a check.`, capture: `His reply ${san} is a capture.`, quiet: `His reply ${san} is not a check or a capture.` }),
+  itIs: label => pick(label, { check: 'It is a check.', capture: 'It is a capture.', quiet: 'It is not a check or a capture.' }), // under a sentence that names the move
   finds: (san, label) => pick(label, { check: `The blunder check finds it: his reply ${san} is a check.`, capture: `The blunder check finds it: his reply ${san} is a capture.`, quiet: `The blunder check finds it: his reply ${san} is not a check or a capture.` }),
   temptStory: (t, label, y, w) => pick(label, { check: `He can try ${t}. It is a check. If he does, you answer ${y}, and your winning chances rise to ${w}%.`, capture: `He can try ${t}. It is a capture. If he does, you answer ${y}, and your winning chances rise to ${w}%.`, quiet: `He can try ${t}. If he does, you answer ${y}, and your winning chances rise to ${w}%.` }),
   verdict: (b, a) => `Your move is safe. Your winning chances stay about the same: ${b}% before, ${a}% after.`,
@@ -86,6 +87,7 @@ export function allSamples() {
     if (k === 'bMissed') { out.push(v('Qxd5', true, false), v('Qxd5', false, true), v('Qxd5', true, true)); continue; }
     if (k === 'temptStory') { for (const l of LABEL) out.push(v('Bh7+', l, 'Nxh7', 92)); continue; }
     if (k === 'wins') { for (const a of ['a pawn', 'two pawns', 'a piece', 'a rook', 'a queen', 'a rook and a pawn', 'a bishop for a pawn', 'a rook\'s worth of material', 'a queen\'s worth of material']) out.push(v(a)); continue; }
+    if (k === 'itIs') { for (const l of LABEL) out.push(v(l)); continue; }
     if (['replyIs', 'finds'].includes(k)) { for (const l of LABEL) out.push(v('Qxd5', l)); continue; }
     out.push(v(...args));
   }

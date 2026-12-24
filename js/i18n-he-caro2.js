@@ -699,7 +699,7 @@ export const HE_CARO2 = {
  "Why is ⟦0⟧ a good reply?": "למה ⟦0⟧ תשובה טובה?",
  "His ⟦0⟧ blocks his own pieces and you take the centre": "ה⟦0⟧ שלו חוסם את הכלים של עצמו ואתה לוקח את המרכז",
  "It checks the ⟦0⟧": "הוא נותן שח ל⟦0⟧",
- "⟦0⟧ and the ⟦1⟧ on ⟦2⟧ is guarded by ⟦3⟧: you are a ⟦4⟧ down, and ⟦5⟧ follows.": "⟦0⟧ וה⟦1⟧ ב־⟦2⟧ מוגן על ידי ⟦3⟧: אתה ⟦4⟧ מאחור, ו־⟦5⟧ בא אחר כך.",
+ "⟦0⟧ and the ⟦1⟧ on ⟦2⟧ is guarded by ⟦3⟧: you are a ⟦4⟧ down, and ⟦5⟧ follows.": "⟦0⟧ וה⟦1⟧ ב־⟦2⟧ מוגן על ידי ⟦3⟧: יש לך ⟦4⟧ אחד פחות, ו־⟦5⟧ בא אחר כך.",
  "Develop without allowing ⟦0⟧ with tempo. The ⟦1⟧ leaves ⟦2⟧ free for later.": "תפתח בלי לאפשר ⟦0⟧ עם טמפו. ה⟦1⟧ משאיר את ⟦2⟧ חופשי לאחר כך.",
  "Keep the ⟦0⟧: if ⟦1⟧ it drops to ⟦2⟧.": "תשמור את ה⟦0⟧: אם ⟦1⟧ הוא נופל ל־⟦2⟧.",
  "Trade your ⟦0⟧ for his ⟦1⟧, the piece that guards ⟦2⟧ and ⟦3⟧. Then ...⟦4⟧ or ...⟦5⟧ hit the centre.": "תחליף את ה⟦0⟧ שלך בשל ה⟦1⟧ שלו, הכלי ששומר על ⟦2⟧ ו־⟦3⟧. אחר כך ...⟦4⟧ או ...⟦5⟧ תוקפים את המרכז.",

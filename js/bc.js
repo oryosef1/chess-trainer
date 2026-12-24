@@ -160,6 +160,12 @@ export function bcRows(g, it) {
   if (moves.length > 1) rows.push(T.lineIs(moves.join(' ')));
   return { rows, end: S.end, moves };
 }
+// The rows of drill A's answer, under a sentence that already names his reply (`san`): the row that names it again is left out when the story's
+// step tells the capture or the check itself, else only its kind is said.
+export function bcUnder(rows, san, label) {
+  const told = label !== 'quiet' && rows.some((t, i) => i && t.startsWith(`${san} `) && /takes your|gives check|is checkmate/.test(t));
+  return told ? rows.slice(1) : [T.itIs(label), ...rows.slice(1)];
+}
 // The line's moves (SAN) up to its last capture or promotion in the first 16 plies, 6 at least: the moves the closing words count, so the
 // line he steps through on the board ends where "In the end he wins ..." is true.
 function lineMoves(fen, pv) {

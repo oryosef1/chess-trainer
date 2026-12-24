@@ -433,6 +433,9 @@ export async function cards({ url, browser }) {
         while (!(await page.$('#rp'))) { const cs = (await cardsAt(page, posOf(s.fen))).filter(c => c.due); await playSan(page, s.fen, cs[0].san); skipped++; s = await until(page, ['ask']); await sleep(200); if (skipped > 4) throw new Error('no card starts after move 1'); }
         const live = { fen: s.fen, msg: s.msg, sans: await chipSans(page) }, n = live.sans.length;
         check(n >= 2, `${where}: the card starts after move 1 (${n} moves shown)`);
+        const low = await page.$$eval('#lm span.done', a => a.filter(x => { const r = x.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; return ![cy - 19.5, cy + 19.5].every(y => document.elementFromPoint(cx, y) === x); }).map(x => x.textContent));
+        check(!low.length, `${where}: every chip that can be tapped answers over 40 px of height: ${low}`);
+        check(await page.$eval('#lm', e => e.scrollHeight <= e.clientHeight), `${where}: the line strip does not scroll up and down`);
         const idsHere = (await cardsAt(page, posOf(s.fen))).filter(c => c.due).map(c => c.id);
         // tap an earlier chip: that position, read-only
         await page.click('#lm span[data-n="0"]'); await sleep(500);
