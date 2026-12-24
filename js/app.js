@@ -8655,13 +8655,14 @@ function punGrade(it, ok, saidNothingOnPunish) {
   const dl = daily(); dl.pun = (dl.pun || 0) + 1; saveMeta();
   return delta;
 }
+const PUN_AT = 'pun2'; // what a kept session looks like: [the position, asked again?] each
 async function vPunDrill(mode) {
   setTab('train'); if (!location.hash.startsWith('#pundrill')) enterSession();
   const h0 = location.hash, sid0 = SID;
   await ensureConvOk(); if (location.hash !== h0 || SID !== sid0) return;
   const cap = mode === 'due' || mode === 'new' ? planTake(mode === 'new' ? 'punnew' : 'pun') : null;
   // a kept session can point at a game that ships with the app: after a reload it may not be read yet, and starting over would lose the session
-  if (AT.load('pun:' + location.hash, 'pun') && seedUrl() && !S.seedCount) { await loadSeed().catch(() => {}); if (location.hash !== h0 || SID !== sid0) return; }
+  if (AT.load('pun:' + location.hash, PUN_AT) && seedUrl() && !S.seedCount) { await loadSeed().catch(() => {}); if (location.hash !== h0 || SID !== sid0) return; }
   const at = punKept(), o = { title: CT.drillD, close: mode === 'fz' ? 'today' : 'tr-mine', fz: mode === 'fz', newMode: mode === 'new', again: () => vPunDrill() };
   if (at) return punRun({ ...o, list: at.q.map(x => x.it), at });
   const list = mode === 'due' ? punDue().slice(0, cap ? cap.n : 10) : mode === 'fz' ? punPick(5, { onlyPunish: true }) : punPick(cap ? cap.n : mode === 'new' ? 4 : 6, { newOnly: mode === 'new' });
@@ -8671,20 +8672,19 @@ async function vPunDrill(mode) {
   }
   punRun({ ...o, list });
 }
-// the session a reload cut (js/resume.js): the same positions in the same order; null when one of them cannot be built again (its game is not here)
+// the session a reload cut (js/resume.js): the same positions in the same order. The positions themselves are kept, not found again: the games are
+// classified again in the background after a start, and one position that no longer came out the same threw the whole session away. null when a
+// game is not here
 function punKept() {
-  const at = AT.load('pun:' + location.hash, 'pun'); if (!at) return null;
-  const q = at.q.map(([id, gameId, ply, replay]) => {
-    const g = S.byId[gameId], it = g && S.cls[gameId] && (convItemAt(g, S.cls[gameId].events, ply) || controlItem(g, ply));
-    return it && it.id === id ? { it, replay } : null;
-  });
-  return q.every(Boolean) ? { ...at, q } : null;
+  const at = AT.load('pun:' + location.hash, PUN_AT); if (!at) return null;
+  const q = at.q.map(([it, replay]) => ({ it, replay }));
+  return q.every(({ it }) => S.byId[it.gameId]) ? { ...at, q } : null;
 }
 // one session of drill D: the items, then each one he got wrong again (as an ordinary question, counted once for the rating)
 function punRun(o) {
   const D = punState(), at = o.at, q = at ? at.q : o.list.map(it => ({ it, replay: false })), start = at ? at.start : D.rating, repeated = new Set(at ? at.repeated : []);
   let i = at ? at.step : 0, right = at ? at.right : 0, firsts = at ? at.firsts : 0;
-  const flow = 'pun:' + location.hash, before = firsts, keep = step => AT.save(flow, 'pun', step, { q: q.map(x => [x.it.id, x.it.gameId, x.it.ply, x.replay]), start, right, firsts, repeated: [...repeated] });
+  const flow = 'pun:' + location.hash, before = firsts, keep = step => AT.save(flow, PUN_AT, step, { q: q.map(x => [x.it, x.replay]), start, right, firsts, repeated: [...repeated] });
   paceStart('pun', o.list.length - before); paceCount(() => firsts - before);   // the pace sample is of what is asked now
   const next = async () => {
     cleanup();
@@ -9696,8 +9696,12 @@ function vCourse(L, i, score) {
       if (o.ok) {
         open = false; for (const x of view.querySelectorAll('#qopts button')) x.disabled = true; $('#cnext').disabled = false;
         // (scroll by what the answer lacks under the bar, no more: otherwise the options jumped up under the finger for nothing)
-        const under = $('#why').getBoundingClientRect().bottom - view.querySelector('.actions').getBoundingClientRect().top;
-        if (under > 0) window.scrollBy({ top: under + 8, behavior: 'smooth' });
+        // (measured on the next frame: the Hebrew takes the English text's place after this handler, and its lines are not as many)
+        requestAnimationFrame(() => {
+          const why = $('#why'), bar = view.querySelector('.actions'); if (!why || !bar) return;
+          const under = why.getBoundingClientRect().bottom - bar.getBoundingClientRect().top;
+          if (under > 0) window.scrollBy({ top: under + 8, behavior: 'smooth' });
+        });
       }
     };
   }
