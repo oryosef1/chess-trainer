@@ -130,6 +130,19 @@ export async function newuser({ url, browser }) {
     await d.close();
   });
 
+  // the forcing-moves drill of a new player is at his level, not from 1300
+  await run('forcing', async () => {
+    const d = await device();
+    await d.page.fill('#ccu', 'newfriend_demo'); await d.page.fill('#ccr', '1000'); await d.page.click('#ccgo'); await d.page.waitForTimeout(1500);
+    await d.go('bforce', 600);
+    await d.page.waitForFunction(() => document.body.dataset.puzzle, null, { timeout: 40000 });
+    const r = await d.page.evaluate(() => ({ text: document.querySelector('#view').innerText, id: document.body.dataset.puzzle }));
+    const rating = await d.page.evaluate(async id => (await import('./js/puzzles.js')).byId(id).rating, r.id);
+    check('forcing: a 1000 player starts about 900', rating >= 650 && rating <= 1150, `${rating}`);
+    check('forcing: no errors', d.errs.list.length === 0, d.errs.list.join(' | '));
+    await d.close();
+  });
+
   return fails;
 }
 

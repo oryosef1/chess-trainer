@@ -7731,11 +7731,12 @@ async function vBForce(nArg) {
   paceStart('bforce', list.length); paceCount(() => run.i);
   bForceStep1(run);
 }
-// n puzzles (1300-1800, near his calculation rating) with 2 to 8 checks and captures for the side to move
+// n puzzles (1300-1800, near his calculation rating) with 2 to 8 checks and captures for the side to move. A new profile starts
+// 100 under his level, down to whatever the loaded sets have (no 1300 floor).
 function bForcePick(n) {
-  const P = puzState(), C = S.meta.calc, target = Math.max(1300, Math.min(1800, C.rating)), seen = new Set(P.seen), out = [];
+  const P = puzState(), C = S.meta.calc, floor = S.meta.madeAt ? 0 : 1300, target = Math.max(floor, Math.min(1800, C.rating - (S.meta.madeAt ? 100 : 0))), seen = new Set(P.seen), out = [];
   for (const spread of [150, 300, 500]) {
-    const cands = PZ.pick({ n: 40, target, spread, seen }).filter(p => p.rating >= 1300 && p.rating <= 1800 && !out.includes(p));
+    const cands = PZ.pick({ n: 40, target, spread, seen }).filter(p => p.rating >= floor && p.rating <= 1800 && !out.includes(p));
     for (const p of cands) {
       if (out.length >= n) break;
       const c = new Chess(p.fen); try { c.move({ from: p.moves[0].slice(0, 2), to: p.moves[0].slice(2, 4), promotion: p.moves[0][4] || 'q' }); } catch (e) { continue; }
