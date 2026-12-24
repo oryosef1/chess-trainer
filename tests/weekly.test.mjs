@@ -201,11 +201,11 @@ test('two devices: the later week wins, both ways', () => {
 });
 
 test('Learn 1 takes the goal\'s drill first in its block, after the slow positions, only in its week', () => {
-  const q = () => ({ calc: [{ id: 'bc' }, { id: 'swap' }, { id: 'thr' }, { id: 'swapnew' }], games: [{ id: 'slow' }, { id: 'convlesson' }, { id: 'pun' }, { id: 'pos' }] });
+  const q = () => ({ calc: [{ id: 'bc' }, { id: 'swap' }, { id: 'thr' }, { id: 'swapnew' }], games: [{ id: 'slow' }, { id: 'reply' }, { id: 'pun' }, { id: 'pos' }] });
   const ids = (kind, week = 'W') => { const o = W.goalFirst(q(), kind && { week: 'W', kind }, week); return { calc: o.calc.map(e => e.id).join(), games: o.games.map(e => e.id).join() }; };
-  const same = { calc: 'bc,swap,thr,swapnew', games: 'slow,convlesson,pun,pos' };
-  assert.deepEqual(ids('hung'), { calc: same.calc, games: 'slow,pos,convlesson,pun' });
-  assert.deepEqual(ids('punish'), { calc: same.calc, games: 'slow,convlesson,pun,pos' });
+  const same = { calc: 'bc,swap,thr,swapnew', games: 'slow,reply,pun,pos' };
+  assert.deepEqual(ids('hung'), { calc: same.calc, games: 'slow,pos,reply,pun' });
+  assert.deepEqual(ids('punish'), { calc: same.calc, games: 'slow,pun,reply,pos' });
   assert.deepEqual(ids('miscount'), { calc: 'swap,swapnew,bc,thr', games: same.games });
   assert.deepEqual(ids('ignored'), { calc: 'thr,bc,swap,swapnew', games: same.games });
   for (const k of ['tactic', 'slip', 'endgame', null]) assert.deepEqual(ids(k), same);

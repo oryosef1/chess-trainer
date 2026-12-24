@@ -115,4 +115,5 @@ a.t2week{display:flex;justify-content:space-between;align-items:center;gap:8px;m
   body:not(.session):not(.setup) main#view > .t2[data-page=today]{max-width:calc(1900px*var(--desk-scale,1))}
   .t2[data-page=today] .t2cols{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
   .t2[data-page=today] .t2steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
+  .t2[data-page=today] .t2step.t2review{grid-column:1/-1}
 }

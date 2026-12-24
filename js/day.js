@@ -21,6 +21,11 @@ export function weekFocus({ on, title, task, left }) {
 
 const PART_BLOCKS = { warm: ['games'], tactics: ['calc', 'tactics'], openings: ['openings'], learn2: ['endgames', 'lesson'] };
 const REVIEWS = ['last', 'games'];   // reviews belong to the games steps, never to learning time
+// The answers that finish a part, whatever its minutes say: the pace is learnt slowly, so a quick player got session after session and no part
+// ever ended. The warm-up's 10 is one full session of it (a "Punish his mistake" session is up to 10 due, or 6 mixed; the slow set is 5, then
+// 5 others); tactics' 30 is three sets of ten (its drills and puzzle sets come in tens); openings' 40 cards are 13 minutes at the starting pace
+// of a card. Only Today moves on: every drill stays open, and nothing is taken away.
+export const ENOUGH = { warm: 10, tactics: 30, openings: 40 };
 
 // one part of the day: its queues planned into `budget` minutes
 function part(id, budget, o) {
@@ -41,7 +46,13 @@ function part(id, budget, o) {
   // the session to start: planned work that can be started, else the open-ended one
   // the structure of the week comes first in its step, whatever block plans before it
   const go = todo.find(e => e.id === 'struct') || todo.find(e => !e.open && (e.href || e.act)) || todo.find(e => e.open && (e.href || e.act)) || null;
-  return { id, budget, plan, go, spent, used, empty: !go && spent < 1, done: !go || spent >= budget };
+  // answered today in this part (its reviews are not the warm-up's); new moves of a dated prep are learnt by their minutes, not by a count
+  const answered = Math.max(0, blocks.reduce((a, b) => a + ((o.items || {})[b] || 0), 0) - (id === 'warm' ? o.reviewItems || 0 : 0));
+  const count = id === 'openings' && o.prepNeed > 0 ? 0 : ENOUGH[id] || 0;
+  const done_ = !go || spent >= budget || (count > 0 && answered >= count);
+  // minutes left: by its time, or by the answers still missing at today's speed when that is sooner
+  const left = done_ ? 0 : Math.min(budget - spent, count && answered ? (count - answered) * spent / answered : Infinity);
+  return { id, budget, plan, go, spent, used, left, empty: !go && spent < 1, done: done_ };
 }
 
 // Learn 1: the warm-up (his own positions), openings (more when a dated game needs it), tactics with the rest.
@@ -55,6 +66,7 @@ function learnOne(minutes, o) {
 }
 
 // o: { hours, queues, pace, mustDos, done: { block: secs today }, reviewSecs, prepNeed, skill,
+//      items: { block: answers today }, reviewItems (the reviews among games' ones),
 //      games: [{ id, rid, start, end, reviewed, pending }] his rated games of today, oldest first (ms),
 //      last: the newest unreviewed game of any day, or null, gate: PL.ratedGate(...), breakUntil,
 //      noGames: he plays no games online, learnedAt: when today's learning was done (ms) or null, five: { on, from, items }, waitFrom: ms he went to play, or 0 }
@@ -74,8 +86,8 @@ export function day(o) {
   // started: something in the step was done today; a part that was worked on stays in the list, ticked; left: minutes, from the measured time
   const learnStep = (id, min, parts, done) => {
     const shown = parts.filter(p => !p.empty || p.spent > 0);
-    const left = Math.max(1, Math.round(shown.filter(p => !p.done).reduce((a, p) => a + p.budget - p.spent, 0)));
-    return { id, kind: 'learn', min, done, started: parts.some(p => p.spent > 0), left, parts: shown.map(p => ({ id: p.id, done: p.done })) };
+    const left = Math.max(1, Math.round(shown.reduce((a, p) => a + p.left, 0)));
+    return { id, kind: 'learn', min, done, started: parts.some(p => p.spent > 0), left, parts: shown.map(p => ({ id: p.id, done: p.done, left: Math.max(1, Math.round(p.left)) })) };
   };
   const steps = [learnStep('learn1', shape.learn1, one, learn1Done)];
   if (shape.games1) steps.push(gameStep('games1', 0, shape.games1));

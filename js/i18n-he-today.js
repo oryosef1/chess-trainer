@@ -59,7 +59,7 @@ export const HE_TODAY = {
   '⟦0⟧ games need a review.': '⟦0⟧ משחקים מחכים לסקירה.',
   'Continue warm-up': 'המשך בחימום', 'Continue tactics': 'המשך בטקטיקה', 'Continue openings': 'המשך בפתיחות',
   'Continue the structure': 'המשך במבנה', 'Continue endgames': 'המשך בסיומים', 'Continue lessons': 'המשך בשיעורים',
-  '⟦0⟧ of ⟦1⟧ done': '⟦0⟧ מתוך ⟦1⟧ בוצעו', '⟦0⟧ min left': 'עוד ⟦0⟧ דק׳',
+  '⟦0⟧ of ⟦1⟧ done': '⟦0⟧ מתוך ⟦1⟧ בוצעו', '⟦0⟧ min left': 'עוד ⟦0⟧ דק׳', 'about ⟦0⟧ min left': 'עוד בערך ⟦0⟧ דק׳',
   'Two games need a review.': 'שני משחקים מחכים לסקירה.',
   'You played early. That is OK.': 'שיחקת מוקדם. זה בסדר.',
   'Day done. Good work.': 'סיימת את היום. כל הכבוד.',
