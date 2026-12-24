@@ -20,12 +20,27 @@ const lineState = page => page.evaluate(() => { const r = window.__ct && window.
 
 // a Caro-Kann card at his move 7 (ply 13) of a learned line becomes the only due card of the profile
 async function oneDueCard(page) {
-  return ct(page, () => {
+  return ct(page, async () => {
+    const { Chess } = await import('/lib/chess.js');
     const { CD, TREES, regOf, cardsOf, nowCtx, pieceItem } = __ct, reg = regOf(TREES.caro), cards = cardsOf(TREES.caro), { today } = nowCtx();
     const tomorrow = CD.addDays(today, 1), yesterday = CD.addDays(today, -1);
     for (const Tr of __ct.activeTrees()) for (const c of Object.values(__ct.cardsOf(Tr))) { c.due = tomorrow; delete c.at; }
+    // a card at ply 13, preferably one whose lead-in passes a position where another line of his has a different move
     let pick = null;
-    for (const [id, c] of reg.cards) { const p = c.pieces.find(x => x.ply === 13 && pieceItem(x.P) && cards[id]); if (p) { pick = { id, piece: p.P.id }; break; } }
+    for (const [id, c] of reg.cards) {
+      const p = c.pieces.find(x => x.ply === 13 && pieceItem(x.P) && cards[id]); if (!p) continue;
+      const g = new Chess(), moves = p.P.moves.split(' '), lead = []; let other = null;
+      for (let i = 0; i < 13; i++) {
+        if (i % 2 === 1) {
+          const pos = CD.posKey(g.fen()), cid = CD.cardIdAt(reg, pos, moves[i]), alt = (reg.byPos.get(pos) || []).find(x => x !== cid);
+          lead.push({ ply: i, id: cid });
+          if (alt && !other) other = { ply: i, san: reg.cards.get(alt).san };
+        }
+        g.move(moves[i]);
+      }
+      if (!pick || (other && !pick.other)) pick = { id, piece: p.P.id, lead, other, moves };
+      if (pick.other) break;
+    }
     if (!pick) return null;
     Object.assign(cards[pick.id], { due: yesterday, S: 5, D: 5 }); delete cards[pick.id].at;
     pick.before = JSON.parse(JSON.stringify(cards[pick.id])); pick.tomorrow = tomorrow;
@@ -59,7 +74,7 @@ export async function leadin({ url, browser }) {
       const pick = await oneDueCard(page);
       if (!check(where, 'a Caro-Kann card at move 7 exists in the backup', !!pick)) { await close(); continue; }
 
-      /* 1. default review: his moves 1-6 are asked */
+      /* 1. default review: his moves 1-6 are asked; a forgotten one counts (docs/specs/2026-12-24-remembering-openings.md) */
       await go(page, 'caro', 1200);
       await page.click('#rev');
       check(where, 'the run starts', await waitFor(page, () => !!(window.__ct && window.__ct.run && window.__tb.inputOn)));
@@ -71,6 +86,9 @@ export async function leadin({ url, browser }) {
       await shot(page, `leadin-ask-${where}`);
       await sweep('lead-in ask');
       const t0 = Date.now(); let wrongDone = false, slow = 0;
+      const idAt = ply => pick.lead.find(x => x.ply === ply).id;
+      const slipsNow = () => ct(page, () => __ct.run.sess.slips.map(x => x.id));
+      const before = {}; for (const ply of [1, 5]) before[ply] = await cardNow(page, idAt(ply));
       for (let n = 0; n < 6; n++) {
         const s = await runState(page);
         if (!(s && s.lead && s.on && s.k === 2 * n + 1)) { check(where, `lead-in move ${n + 1} is asked at ply ${2 * n + 1}`, false, JSON.stringify(s && { k: s.k, lead: s.lead, on: s.on })); break; }
@@ -82,12 +100,18 @@ export async function leadin({ url, browser }) {
           check(where, 'a wrong lead-in move shows the right move (message and green arrow)', w && w.k === s.k && w.slips === 1 && arrow && /Not this|לא זה/.test(w.msg) && w.msg.includes(book), JSON.stringify(w && { k: w.k, slips: w.slips, msg: w.msg, arrow }));
           await shot(page, `leadin-wrong-${where}`);
           await sweep('lead-in slip');
+          const c1 = await cardNow(page, idAt(5));
+          check(where, 'the lead-in slip is a slip of its card: due tomorrow, one more lapse', c1.due === pick.tomorrow && c1.lapses === (before[5].lapses || 0) + 1, JSON.stringify([before[5], c1]));
+          check(where, 'and it joins the slips of the session', JSON.stringify(await slipsNow()) === JSON.stringify([idAt(5)]), JSON.stringify(await slipsNow()));
+          await playSan(page, wrongSan(w.fen, book)); await page.waitForTimeout(500);
+          check(where, 'a second slip on it that day changes nothing', JSON.stringify(await cardNow(page, idAt(5))) === JSON.stringify(c1) && (await slipsNow()).length === 1, JSON.stringify(await cardNow(page, idAt(5))));
         }
         const ts = Date.now();
         await playSan(page, book);
         const ok = await waitFor(page, k => window.__ct.run.k() > k && window.__tb.inputOn, 8000, s.k);
         if (!ok) { check(where, `lead-in move ${n + 1} was accepted`, false, JSON.stringify(await runState(page))); break; }
         if (Date.now() - ts > 1500) slow++;
+        if (n === 0) check(where, 'a right lead-in move leaves its card untouched', JSON.stringify(await cardNow(page, idAt(1))) === JSON.stringify(before[1]));
         const a = await runState(page);
         if (n < 5) check(where, `after lead-in move ${n + 1} his reply was played for him`, a.k === 2 * n + 3, `k=${a.k}`);
       }
@@ -97,11 +121,43 @@ export async function leadin({ url, browser }) {
       check(where, 'the counter counts the card, not the lead-in', await page.evaluate(() => document.querySelector('.topbar .cnt')?.textContent) === '1 / 1');
       await shot(page, `leadin-card-${where}`);
       await playSan(page, a13.moves[13]);
+      // the slipped lead-in move is asked once more at the end
+      check(where, 'the second look starts (from move 1, as a lead-in)', await waitFor(page, () => { const r = window.__ct.run; return r.sess.redo && r.k() === 1 && window.__tb.inputOn; }, 10000));
+      for (const k of [1, 3]) { await playSan(page, pick.moves[k]); await waitFor(page, k => window.__ct.run.k() > k && window.__tb.inputOn, 8000, k); }
+      const re = await runState(page);
+      check(where, 'the forgotten move is asked, with "Show me"', re && re.k === 5 && !re.lead && re.show, JSON.stringify(re && { k: re.k, lead: re.lead, show: re.show }));
+      await shot(page, `leadin-again-${where}`);
+      await playSan(page, pick.moves[5]);
       check(where, 'the run ends', await waitFor(page, () => !!document.querySelector('#hub'), 10000));
       const end = await page.innerText('#view');
-      check(where, 'the end says 1 of 1 right first time (the lead-in slip did not fail the card)', /1 (of|מתוך) 1/.test(end), end.slice(0, 120));
+      check(where, 'the end says 1 of 1 right first time (the card asked was right)', /1 (of|מתוך) 1/.test(end), end.slice(0, 120));
+      check(where, 'the forgotten lead-in move is on the list that comes back tomorrow', end.includes(pick.moves[5]) && /back tomorrow|יחזור מחר|מחר/.test(end), end);
+      await shot(page, `leadin-end-${where}`);
+      const day = await ct(page, () => { const d = __ct.daily(); return [d.runs, d.clean]; });
+      check(where, 'the day counts one run, not a clean one', day[0] === 1 && day[1] === 0, JSON.stringify(day));
       const after = await cardNow(page, pick.id);
       check(where, 'the card was graded right: no lapse, one more rep, due later', (after.lapses || 0) === (pick.before.lapses || 0) && after.reps === (pick.before.reps || 0) + 1 && after.due >= pick.tomorrow, JSON.stringify(after));
+
+      /* a run with no slip counts as clean; a move of another line of his is no slip */
+      const again = await oneDueCard(page);
+      await go(page, 'today', 600); await go(page, 'caro', 1200); await page.click('#rev'); // (from the end screen: the same address would not redraw)
+      await waitFor(page, () => !!(window.__ct && window.__ct.run && window.__tb.inputOn));
+      let othered = false;
+      for (let k = 1; k <= 13; k += 2) {
+        if (again.other && again.other.ply === k && k < 13) {
+          const s = await runState(page), c = await cardNow(page, again.lead.find(x => x.ply === k).id);
+          await playSan(page, again.other.san); await page.waitForTimeout(500);
+          const w = await runState(page);
+          check(where, "another line's move is no slip", w.k === k && w.slips === 0 && /too|גם/.test(w.msg) && JSON.stringify(await cardNow(page, again.lead.find(x => x.ply === k).id)) === JSON.stringify(c), JSON.stringify({ k: w.k, slips: w.slips, msg: w.msg, s: s.k }));
+          othered = true;
+        }
+        await playSan(page, again.moves[k]);
+        if (k < 13) await waitFor(page, k => window.__ct.run.k() > k && window.__tb.inputOn, 8000, k);
+      }
+      await waitFor(page, () => !!document.querySelector('#hub'), 10000);
+      const day2 = await ct(page, () => { const d = __ct.daily(); return [d.runs, d.clean]; });
+      check(where, 'a run with no slip is counted as clean', day2[0] === 2 && day2[1] === 1, JSON.stringify(day2));
+      console.log(`      ${where} another line's move in the lead-in: ${othered ? 'checked' : 'no such card in this backup'}`);
 
       /* 2. "Played for me": the lead-in plays itself; the setting persists */
       await go(page, 'settings-training', 900);

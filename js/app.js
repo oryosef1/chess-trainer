@@ -4981,7 +4981,7 @@ function pieceRun(run, sess, done) {
   // (docs/specs/2026-12-24-remembering-openings.md). Only with "I play them" from start to end; no page shows the two numbers.
   let whole = leadMe(), dirty = false;
   const tally = () => { if (!sess.tally || sess.redo || !whole) return; const d = daily(); d.runs = (d.runs || 0) + 1; d.clean = (d.clean || 0) + (dirty ? 0 : 1); saveMeta(); };
-  // one of his own moves before the last card that is not itself a card to ask (the lead-in): he plays it when PREF.leadin is 'me'; a slip there shows the move and costs nothing
+  // one of his own moves before the last card that is not itself a card to ask (the lead-in): he plays it when PREF.leadin is 'me'; a slip there shows the move and counts for its card (leadSlip)
   const isLead = () => leadMe() && k < lastAsk && !asks.has(k) && CD.isMine(T.side, k);
   sess.noted ||= new Set();
   const total = sess.redo ? sess.redoTotal : sess.total, doneN = sess.redo ? sess.redoDone : sess.answered;
@@ -5021,8 +5021,19 @@ function pieceRun(run, sess, done) {
   const grade = sess.grade || gradeCard; // the prep's drill grades a card at most once a day (docs/specs/2026-12-18-prep.md D7)
   const slip = () => {
     if (slipped) return; slipped = true; dirty = true;
-    if (!sess.redo) { grade(T, asks.get(k), 1); sess.slips.push({ T, P: run.P, id: asks.get(k), ply: k }); }
+    if (!sess.redo) { if (!missed(asks.get(k))) { grade(T, asks.get(k), 1); sess.slips.push({ T, P: run.P, id: asks.get(k), ply: k }); } }
     else (sess.redoSlips ||= []).push({ T, P: run.P, id: asks.get(k), ply: k }); // (the prep's drill asks these again until they come right)
+  };
+  // A forgotten lead-in move (docs/specs/2026-12-24-remembering-openings.md): a slip of its card, once a day per move. It joins the session's
+  // slips (asked again at the end, back tomorrow); if a later run of this session asks the card too, its answer there grades nothing.
+  const missed = id => !!sess.missed && sess.missed.has(id);
+  const leadSlip = () => {
+    const id = CD.cardIdAt(reg, CD.posKey(fenAt(k)), moves[k]), c = id && cardsOf(T)[id];
+    if (!c || (c.last && CD.localDate(c.last) === nowCtx().today)) return;
+    (sess.missed ||= new Set()).add(id);
+    grade(T, id, 1);
+    const x = { T, P: run.P, id, ply: k };
+    sess.slips.push(x); if (sess.redo) (sess.redoSlips ||= []).push(x);
   };
   async function step() {
     board.disable(); // no input while his moves and the known start play by themselves: a tap there is not a slip (enabled again below)
@@ -5070,7 +5081,7 @@ function pieceRun(run, sess, done) {
     if (leadNow && uci === ucis[k]) { sfx.move(); board.disable(); bsSet(view, 'ask', { say: '', why: '', act: '' }); $('#msg').className = 'msg'; k++; paint(); board.clearArrows(); board.clearMarks('hint'); return step(); } // quick: no pause, no "Right."
     if (uci === ucis[k]) {
       sfx.move(); board.disable();
-      if (!slipped && !sess.redo) { grade(T, id, 3); sess.right++; addXP(3, 'opening moves'); }
+      if (!slipped && !sess.redo && !missed(id)) { grade(T, id, 3); sess.right++; addXP(3, 'opening moves'); }
       if (sess.redo) sess.redoDone++; else sess.answered++;
       { const dn = sess.redo ? sess.redoDone : sess.answered, cn = view.querySelector('.topbar .cnt'), pb = view.querySelector('.topbar .progress i'); if (cn) cn.textContent = `${Math.min(dn + 1, total)} / ${total}`; if (pb) pb.style.width = Math.round(dn / total * 100) + '%'; }   // the counter and the bar move with each answer
       k++; paint(); board.clearArrows(); board.clearMarks('hint');
@@ -5100,8 +5111,8 @@ function pieceRun(run, sess, done) {
       $('#msg').className = 'msg warn'; $('#msg').innerHTML = `That is your move in <b>${esc(pc.name)}</b> too. This line goes on with ${esc(moves[k])}.`;
       board.enable(T.side); return;
     }
-    if (leadNow) { // a lead-in slip: the right move and its reason, no grade, no card; he plays it to go on
-      leadSlips++; sess.leadSlips = (sess.leadSlips || 0) + 1; dirty = true;
+    if (leadNow) { // a lead-in slip: the right move and its reason, a slip of its card; he plays it to go on
+      leadSlips++; sess.leadSlips = (sess.leadSlips || 0) + 1; dirty = true; leadSlip();
       board.arrow(ucis[k], 'good'); answerShown('Not this', P.why[moves[k]], null);
       board.enable(T.side); return;
     }

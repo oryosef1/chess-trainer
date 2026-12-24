@@ -72,8 +72,10 @@ Weights w0..w16 = 0.4872, 1.4003, 3.7145, 13.8206, 5.1618, 1.2298, 0.8975, 0.031
   moves before its first due card (the earlier moves already in the move strip), plays his moves and
   your not-due moves for you at 250 ms each, and stops at each due card to ask. **Lead-in setting (2026-12-21, Or: "it's faster but much less
   memorising")**: `PREF.leadin`, `'me'` (default, "I play them") or `'auto'` ("Played for me"). With `'me'` a run starts at move 1: he plays
-  every one of his own moves before the cards, his replies play themselves in 250 ms at most, and a wrong lead-in move shows the right one
-  (no grade, no slip, no redo). With `'auto'` it is as described here. The same setting rules the memory round of learning (it starts at move 1
+  every one of his own moves before the cards, his replies play themselves in 250 ms at most, and a wrong lead-in move shows the right one.
+  In a review (and the prep drill) that wrong move, if it has a card, is a slip of the card: due tomorrow, once a day per move (not when its
+  `last` is today), and it joins the session's slips, so it is asked again at the end and is in "back tomorrow"
+  (`2026-12-24-remembering-openings.md`). A move of another of your lines is no slip, and a right lead-in move is not graded. With `'auto'` it is as described here. The same setting rules the memory round of learning (it starts at move 1
   with `'me'`; a lead-in slip is not a slip of the new part), the prep drill (same run) and a toggle on the line, run and learn screens.
   Not affected: the guided round of learning (always from move 1), "Your lines, blind" (always from move 1) and sparring (its start is set
   at once; lines start at their own ply). Remove those cards; repeat.
