@@ -255,12 +255,14 @@ async function comingBack({ check, db, device }) {
     for (const d of devices) await d.close();
   };
 
+  // (the settings alone do not prove the cards: js/store.js holdsCards reads one small document per opening, by its name)
+  const littleRead = r => r[0] === 'get users/u1/data/app' && r.length > 1 && r.slice(1).every(x => /^get users\/u1\/data\/app\/deck\/cards-\w+$/.test(x)) && new Set(r).size === r.length;
   await run('nothing saved elsewhere', [0], async d => {
     await d.open(); await sleep(1500);
     db.data.meta = reversed(db.data.meta); // (a database may hand a map's keys back in another order)
     await watch(d); await comeBack(d); await sleep(2500);
     const c = await cost(d);
-    check(c.reads.length === 1 && c.reads[0] === 'get users/u1/data/app', `coming back, nothing saved elsewhere: one document is read (${c.reads})`);
+    check(littleRead(c.reads), `coming back, nothing saved elsewhere: the settings are read once, then each opening's card map once, and no collection (${c.reads})`);
     check(!c.said.length, `coming back, nothing saved elsewhere: no note (${c.said})`);
     check(c.same, 'coming back, nothing saved elsewhere: the screen is not drawn again');
     await earn(d, 5);
@@ -271,7 +273,7 @@ async function comingBack({ check, db, device }) {
     await watch(d); await d.net(false); await earn(d, 10); await sleep(600); await d.net(true);
     await settled('a short network drop', d, { xp: 910, solved: 4, cards: '' });
     const c = await cost(d);
-    check(c.reads.length === 1 && !c.said.includes('Syncing…') && c.same, `coming back, a short network drop: one read, no "Syncing…", no redraw (${JSON.stringify(c)})`);
+    check(littleRead(c.reads) && !c.said.includes('Syncing…') && c.same, `coming back, a short network drop: the settings and the card maps read once, no "Syncing…", no redraw (${JSON.stringify(c)})`);
   });
   await run('a save still on its way', [1500], async d => {
     await d.open();

@@ -18,7 +18,7 @@ const drawn = page => page.waitForFunction(() => window.__boot === '' && documen
 // the data the page asks for outside the app's code, and the one shared link they cross
 const DATA = [/\/data\/[^/]+\.json$/];
 function link(ctx, db, { kbit = 400, rtt = 400, drop = 0, stall = false }) {
-  const st = { free: 0, n: 0, held: [], stall, kbit, rtt, drop, bytes: 0 };
+  const st = { free: 0, n: 0, held: [], stall, kbit, rtt, drop, bytes: 0, due: 0 }; let up; st.up = new Promise(res => { up = res; });
   const go = async route => {
     const u = route.request().url();
     if (!u.startsWith(db.url) && !DATA.some(r => r.test(u))) return route.fallback();
@@ -27,11 +27,12 @@ function link(ctx, db, { kbit = 400, rtt = 400, drop = 0, stall = false }) {
     let r; try { r = await route.fetch(); } catch (e) { return route.abort().catch(() => {}); }
     let body; try { body = await r.body(); } catch (e) { return route.abort().catch(() => {}); } const now = Date.now();
     st.free = Math.max(st.free, now) + (body.length / (st.kbit * 125)) * 1000; st.bytes += body.length; // (kbit/s -> bytes/ms: 125 per kbit)
-    await sleep(Math.max(0, st.free - now) + st.rtt);
+    const due = st.free + st.rtt; st.due = Math.max(st.due, due);
+    await Promise.race([sleep(due - now), st.up]); // (a link that comes back good brings what it had begun at once: puzzles.json alone is 225 s at 150 kbit/s, and everything asked after it waits behind it)
     await route.fulfill({ response: r, body }).catch(() => {});
   };
   ctx.route('**/*', go);
-  return { st, lift: () => { st.stall = false; for (const f of st.held.splice(0)) f(); } };
+  return { st, good: () => { const left = Math.max(0, st.due - Date.now()); Object.assign(st, { kbit: 4000, rtt: 50, drop: 0, free: 0, due: 0 }); up(); st.up = new Promise(() => {}); return left; }, lift: () => { st.stall = false; for (const f of st.held.splice(0)) f(); } };
 }
 const S = page => page.evaluate(() => { const s = window.__ct && window.__ct.S; return s ? { games: s.games.length, review: !!s.reviews['rv-new'], xp: (s.meta.xp || {}).total, seed: s.seedCount, syncing: !!s.syncing } : null; });
 const note = page => page.evaluate(() => ({ boot: document.getElementById('bootnote')?.textContent || '', stuck: !!document.getElementById('stuckcard'), card: document.getElementById('stuckcard')?.textContent || '', sync: document.getElementById('syncstate')?.textContent || '' }));
@@ -310,7 +311,7 @@ export async function slownet({ url, browser }) {
       check(await pg.evaluate(() => !!document.querySelector('#view .list, #view .item, #view h1')), `${p.name}: another page opens while the network is bad`);
       // 4. the link comes back: the server's copy merges (no wait for the slow ones: the lossy and slow links finish by themselves)
       if (p.stall) check((await note(pg)).sync !== '', `${p.name}: the page says it is syncing or not synced (${JSON.stringify((await note(pg)).sync)})`);
-      lk.st.kbit = 4000; lk.st.rtt = 50; lk.st.drop = 0; lk.st.free = 0; lk.lift(); // (the link comes back, good)
+      const left = lk.good(); lk.lift(); console.log(`    the link is back (the last answer on the old one was ${Math.round(left / 1000)} s away)`);
       await pg.waitForFunction(() => { const s = window.__ct && window.__ct.S; return s && s.reviews['rv-new'] && (s.meta.xp || {}).total === 1500 && !s.syncing; }, null, { timeout: 120000 }).catch(() => {});
       const c = await S(pg);
       check(c && c.review && c.xp === 1500 && !c.syncing, `${p.name}: what another device saved came in after the link was back (${JSON.stringify(c)})`);
