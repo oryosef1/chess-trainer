@@ -441,7 +441,7 @@ export const HE_UI = {
   // the welcome for a profile without its config (vWelcome in js/app.js), and the Openings page before he has trees (vNoRep)
   "Welcome to Chess trainer": "ברוך הבא למאמן השחמט",
   "It trains you on your own games.": "הוא מאמן אותך על המשחקים שלך.",
-  "Tell it your Chess.com username, and your games come in by themselves.": "ספר לה מה שם המשתמש שלך ב־Chess.com, והמשחקים שלך ייכנסו מעצמם.",
+  "Tell it your Chess.com username, and your games come in by themselves.": "ספר לאפליקציה מה שם המשתמש שלך ב־Chess.com, והמשחקים שלך ייכנסו מעצמם.",
   "Your Chess.com username": "שם המשתמש שלך ב־Chess.com",
   "The app uses it to find your side in the games you import (rapid, ⟦0⟧ minutes or more).": "האפליקציה משתמשת בו כדי למצוא את הצד שלך במשחקים שאתה מייבא (ראפיד, ⟦0⟧ דקות או יותר).",
   "Your rapid rating, roughly": "הדירוג שלך בראפיד, בערך",
