@@ -71,7 +71,7 @@ window.__appStarted = true;
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'histhreats', track: TT.lessonTrack, name: TT.lesson, kind: 'course', idea: [TT.lessonIdea], steps: [], practice: 'thrdrill', build: true, calc: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
 import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, resolveSet, classicBoard, LOOK_SET, skinOf, skinFontHref, skinBg } from './looks.js';
 import { initI18n, setLang, getLang, setNames, trNow, heHours, setName, oppName } from './i18n.js';
-import { day as planDay, weekFocus, learnedFirst, gameStart, FIVE_ITEMS } from './day.js';
+import { day as planDay, weekFocus, learnedFirst, gameStart, wantsReview, FIVE_ITEMS } from './day.js';
 import { todayHtml, playHtml, doneHtml, profileButton, backButton } from './todayui.js';
 import * as GU from './gamesui.js';
 import * as LU from './learnui.js';
@@ -1793,9 +1793,12 @@ const newLessonsN = () => LESSONS.filter(L => !lessonItem(L) && !L.calc).length;
 const prepLine = (n, d) => (d == null ? `Prep: ${n} new today` : `Prep: ${n} new today (game in ${d} days)`);
 /* ---- Today (docs/specs/2026-12-22-ui-plan.md): the app's state handed to js/day.js, and the pages of js/todayui.js ---- */
 // his rated games: of his time controls (bullet, and blitz on a rapid profile, never count), not cut short or abandoned
-const ratedGames = () => [...S.games.filter(g => S.imported.has(g.id)), ...S.queue.filter(g => !S.byId[g.id])]
-  .filter(g => g.end && !beforeProfile(g) && !PL.reviewsItself(g) && (!g.tc || wantGame(g.tc, gamesMode())));
-const dayGame = g => ({ id: g.id, rid: g.rid, start: gameStart(g), end: g.end * 1000, pending: !!g.pending, reviewed: !g.pending && !!(S.reviews[g.id] && S.reviews[g.id].done) });
+const isRated = g => g.end && !beforeProfile(g) && !PL.reviewsItself(g) && (!g.tc || wantGame(g.tc, gamesMode()));
+const ratedGames = () => [...S.games.filter(g => S.imported.has(g.id)), ...S.queue.filter(g => !S.byId[g.id])].filter(isRated);
+// does a game still ask for its review? Today's steps and the Games list's marks both ask here (js/day.js, wantsReview)
+const reviewedGame = g => !!(S.reviews[g.id] && S.reviews[g.id].done);
+const asksReview = (g, wait) => wantsReview({ reviewed: reviewedGame(g), self: PL.reviewsItself(g), loss: !!S.cls[g.id] && S.cls[g.id].score === 0, gate: !!wait && wait.id === g.id, today: isRated(g) && localDate(g.end * 1000) === localDate() });
+const dayGame = g => ({ id: g.id, rid: g.rid, start: gameStart(g), end: g.end * 1000, pending: !!g.pending, reviewed: !g.pending && !asksReview(g) });
 const itemsToday = dl => Object.values(dl.blockItems || {}).reduce((a, n) => a + n, 0);
 function dayState() {
   const dl = daily(), v = topVillain();
@@ -1856,7 +1859,7 @@ function dayState() {
   const gate = PL.ratedGate({ rules: RULES, lossRun: lossRunToday(), breakUntil, mustLeft: 0, lastUnreviewed: !!unrev });
   const skill = skillPlanEntry(must);
   const input = () => ({ hours, queues, pace, mustDos: mustOpen, done: dl.blockSecs || {}, reviewSecs: dl.reviewSecs || 0, prepNeed, skill,
-    games, last: unrev ? dayGame(unrev) : null, gate, breakUntil, learnedAt: (S.meta.learnDays || {})[today] || null,
+    games, last: unrev ? { ...dayGame(unrev), reviewed: false } : null, gate, breakUntil, learnedAt: (S.meta.learnDays || {})[today] || null,
     five: { on: (dl.five || 0) > (dl.full || 0), from: dl.fiveFrom || 0, items: itemsToday(dl) },
     waitFrom: (dl.waitFrom || 0) > (dl.waitStop || 0) && !games.some(g => g.end >= dl.waitFrom) ? dl.waitFrom : 0,   // (two stamps: daily counters merge by max)
     week: weekReview(), noGames: noOnline(), now: Date.now() });
@@ -2122,8 +2125,7 @@ const rapidOnlyHtml = () => '<p class="note" id="rapidonly"><span>Only games of 
 function vGames() {
   const F = S.gameFilter || 'all', q = S.gameQ || '', panel = !!S.gamePanel || F !== 'all' || !!q;
   const wait = lastGameUnreviewed() || oldGameToReview();
-  const reviewed = g => !!(S.reviews[g.id] && S.reviews[g.id].done);
-  const keep = g => { const f = S.gameFilter || 'all', score = S.cls[g.id].score; return f === 'all' || (f === 'loss' && score === 0) || (f === 'unrev' && score === 0 && S.imported.has(g.id) && !reviewed(g)) || (f === 'bl' && nBl(g) > 0); };
+  const keep = g => { const f = S.gameFilter || 'all', score = S.cls[g.id].score; return f === 'all' || (f === 'loss' && score === 0) || (f === 'unrev' && score === 0 && S.imported.has(g.id) && asksReview(g, wait)) || (f === 'bl' && nBl(g) > 0); };
   const opening = g => openingName(g, S.openings);
   const list = () => gameList(GU.searchGames(S.games.filter(keep), S.gameQ, opening), S.gameShown || GU.PAGE, wait);
   view.innerHTML = GU.gamesHtml({ notices: `${syncPill()}${chkLine()}${fpTodayHtml()}`, review: wait && { rid: wait.rid, opp: oppName(wait.opp) }, f: F, q, qLabel: trNow('Opponent or opening'), panel, list: list(), empty: !S.games.length, alone: noOnline(), analysing: !!S.queue.length && !S.sync.err,
@@ -2152,7 +2154,7 @@ function gameList(games, shown, wait = lastGameUnreviewed()) {
   const dayName = d => d === today ? '<span>Today</span>' : d === yest ? '<span>Yesterday</span>' : `<span data-notr>${shortDateL(new Date(d + 'T12:00').getTime())}</span>`; // the date stays as the phone writes it
   const row = g => {
     const score = S.cls[g.id].score, r = score === 1 ? 'win' : score === 0 ? 'loss' : 'draw';
-    const status = S.reviews[g.id] && S.reviews[g.id].done ? 'reviewed' : S.imported.has(g.id) && (score === 0 || (wait && g.id === wait.id)) ? 'review' : '';
+    const status = reviewedGame(g) ? 'reviewed' : S.imported.has(g.id) && asksReview(g, wait) ? 'review' : '';
     return GU.gameRow({ rid: g.rid, res: r + (voidRes(g) ? ' void' : ''), letter: wld(r), opp: oppName(g.opp), elo: g.oppElo, color: g.color, tc: blitzOf(g) ? fmtTc(g.tc) : '', opening: GU.shortOpening(openingName(g, S.openings)), status, badge: fpBadge(g) });
   };
   const { groups, more } = GU.byDay(games, shown, g => localDate(g.end * 1000));

@@ -71,7 +71,12 @@ export function day(o) {
 
   const slot = i => { const g = games[i]; return { n: i + 1, state: !g ? (o.waitFrom && i === games.length ? 'waiting' : '') : g.pending ? 'checking' : g.reviewed ? 'reviewed' : 'to review' }; };
   const gameStep = (id, from, count) => ({ id, kind: 'games', count, slots: Array.from({ length: count }, (_, i) => slot(from + i)), done: gamesDone(from, count) });
-  const learnStep = (id, min, parts, done) => ({ id, kind: 'learn', min, done, parts: parts.filter(p => !p.empty).map(p => ({ id: p.id, done: p.done })) });
+  // started: something in the step was done today; a part that was worked on stays in the list, ticked; left: minutes, from the measured time
+  const learnStep = (id, min, parts, done) => {
+    const shown = parts.filter(p => !p.empty || p.spent > 0);
+    const left = Math.max(1, Math.round(shown.filter(p => !p.done).reduce((a, p) => a + p.budget - p.spent, 0)));
+    return { id, kind: 'learn', min, done, started: parts.some(p => p.spent > 0), left, parts: shown.map(p => ({ id: p.id, done: p.done })) };
+  };
   const steps = [learnStep('learn1', shape.learn1, one, learn1Done)];
   if (shape.games1) steps.push(gameStep('games1', 0, shape.games1));
   if (shape.learn2 && !two.every(p => p.empty)) steps.push(learnStep('learn2', shape.learn2, two, learn2Done));
@@ -85,7 +90,7 @@ export function day(o) {
   const allDone = !unrev.length && !checking && (five.on ? fiveDone : steps.every(s => s.done));
 
   const next = nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiveDone, gate, total, checking });
-  const note = unrev.length > 1 ? 'Two games need a review.' : unrev.length && games.length && early ? 'You played early. That is OK.'
+  const note = unrev.length > 2 ? `${unrev.length} games need a review.` : unrev.length > 1 ? 'Two games need a review.' : unrev.length && games.length && early ? 'You played early. That is OK.'
     : allDone ? 'Day done. Good work.' : early ? 'No streak today. The day still counts.' : '';
   if (next.entry && next.entry.id === 'skill') next.why = 'the skill of the week.';
   const offer = !five.on && !unrev.length && next.kind === 'learn' && !learn1Done && one.every(p => !p.spent);
@@ -105,6 +110,10 @@ export function reviewPick(unrev, { week = null, now = 0 } = {}) {
   return { game: newest, week: '' };
 }
 
+// does a game still ask for its review? One rule for Today's steps and the marks of the Games list: a loss, the game the next one waits
+// for, or any rated game of today. self: too short to review (it counts as reviewed by itself).
+export const wantsReview = g => !g.reviewed && !g.self && !!(g.loss || g.gate || g.today);
+
 const step = (kind, label, why, more) => ({ kind, label, why, ...more });
 const gameStepOf = (i, shape) => (i < shape.games1 || !shape.games2 ? 'games1' : 'games2');
 
@@ -122,7 +131,8 @@ function nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiv
   }
   if (five.on) return fiveDone ? step('full', 'Start the full day', 'only if you have time now.') : step('five', 'Start 5 minutes', 'a short day keeps the habit.');
   if (checking) return step('waiting', 'Checking your game', 'the review comes next.', { step: gameStepOf(games.length - 1, shape) });
-  const learn = (stepId, p, label, why) => step('learn', label, why, { step: stepId, part: p.id, entry: p.go });
+  // once something in the step was done today, its button continues with the next part
+  const learn = (stepId, p, label, why) => step('learn', steps.find(x => x.id === stepId)?.started ? label.replace(/^Start /, 'Continue ') : label, why, { step: stepId, part: p.id, entry: p.go });
   if (!learn1Done) {
     const p = one.find(x => !x.done);
     if (p.id === 'warm') return learn('learn1', p, 'Start warm-up', total ? 'learn first, then play.' : p.go.id === 'slow' ? 'a calm start.' : 'your own mistakes first.');
