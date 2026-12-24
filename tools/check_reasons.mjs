@@ -234,7 +234,12 @@ async function check(sentence, ctx) {
   const eat = re => { const x = re.exec(rest); if (x) rest = rest.slice(x[0].length).trim(); return x; };
   while (rest) {
     ctx.betterNamed = null;
-    if (await fact(eat, ctx, claim, better)) reason = true;
+    if ((m = eat(new RegExp(`^(?:${S}\\? )?He answers (${S}), (pinning|trapping) your ${PC} on ([a-h][1-8])(?: to your king)?\\.`))) || (m = eat(new RegExp(`^After ${S}, (${S}) (pins|traps) your ${PC} on ([a-h][1-8])(?: to your king)?\\.`)))) {
+      const r = await replyLine(m[1]); reason = true;
+      // ("pins" claims the pin and no more; "traps" claims the piece is lost)
+      if (r && /^pin/.test(m[2])) { const [there, , , pinned] = trapClaims(r.c, m[4], TYPE[m[3]], me, true); claim(there[0], there[1]); claim(pinned[0], pinned[1]); claim('good for him', holdsFor(r, ctx)); }
+      else if (r) { for (const [what, ok] of trapClaims(r.c, m[4], TYPE[m[3]], me)) claim(what, ok); claim('the trap costs material', (r.line && r.line.t === 'm') || costOf(r.pv).down >= 1); }
+    } else if (await fact(eat, ctx, claim, better)) reason = true;
     else if ((m = eat(new RegExp(`^(${S}) is not bad, but there is (?:a stronger move|something much stronger)\\.`)))) claim('not a big drop', drop >= 0 && drop <= 20);
     else if ((m = eat(new RegExp(`^Best was (${S})\\.`)))) { better(m[1]); none = true; }
     else if ((m = eat(new RegExp(`^The best move was (${S})\\.`)))) { better(m[1]); none = true; }
@@ -289,12 +294,12 @@ async function check(sentence, ctx) {
       reason = true; const n = otherToMove(ctx.fenBefore);
       claim('was attacked before', n && n.moves({ verbose: true }).some(x => x.to === m[2] && x.captured === TYPE[m[1]]));
       claim('can be taken now', exchange(new Chess(ctx.fenAfter), m[2]) >= 1);
-    } else if ((m = eat(new RegExp(`^He captures it with (${S})(, and the line wins him (.+?))?\\.`)))) {
-      const r = await replyLine(m[1]); reason = true;
-      if (r) { claim('it captures', r.m.captured); if (m[3]) material('the line wins him', m[3], costOf(r.pv)); }
     } else if ((m = eat(new RegExp(`^He captures it with (${S})\\. You win some of it back, but (at the end of the line you are (.+?) down|the line wins him (.+?))\\.(?!\\d)`)))) {
       const r = await replyLine(m[1]); reason = true;
       if (r) material('at the end', m[3] || m[4], costOf(r.pv));
+    } else if ((m = eat(new RegExp(`^He captures it with (${S})(, and the line wins him (.+?))?\\.`)))) {
+      const r = await replyLine(m[1]); reason = true;
+      if (r) { claim('it captures', r.m.captured); if (m[3]) material('the line wins him', m[3], costOf(r.pv)); }
     } else if ((m = eat(new RegExp(`^After (${S}), he can take your ${PC} on ([a-h][1-8]), but you take back: (${S}) (${S})\\.`)))) {
       reason = true; const c = new Chess(ctx.fenAfter); claim('the trade is legal', san(c, m[4]) && san(c, m[5])); ctx.lineFen = c.fen(); ctx.tradeSans = [m[4], m[5]];
     } else if ((m = eat(new RegExp(`^Then (${S}) takes your ${PC} on ([a-h][1-8]), and the line wins him (.+?)\\.(?!\\d)`)))) {
@@ -411,6 +416,16 @@ function stand(words, ctx, ofBest = false) {
   const mine = ofBest ? ctx.ref.before.l[0] : ctx.ref.after.l[0], other = ofBest ? ctx.ref.after.l[0] : ctx.ref.before.l[0];
   const a = size ? size[1] : x[1].replace(/^(only|still) /, '');
   return bandHolds(a, mine, ctx.me) && (size || !x[2] || bandHolds(x[2], other, ctx.me));
+}
+// "traps" / "pins to the king", judged here without js/facts.js: `c` is after the move named, `owner` (to move) has the piece on `sq`.
+// Attacked at a profit now, and whichever square it goes to it can be taken at a profit (what it takes on the way counted).
+function trapClaims(c, sq, type, owner, pin) {
+  const p = c.get(sq), out = [['the piece is there', p && p.color === owner && p.type === type]];
+  const n = otherToMove(c.fen());
+  out.push(['it is attacked', !!n && exchange(n, sq) >= 1]);
+  out.push(['nowhere safe to go', c.moves({ square: sq, verbose: true }).every(x => { const d = new Chess(c.fen()); d.move(x.san); return exchange(d, x.to) - (x.captured ? VAL[x.captured] : 0) >= 1; })]);
+  if (pin) { const k = squareOf(c, 'k', owner), bare = new Chess(c.fen()); bare.remove(sq); out.push(['it is pinned to the king', bare.attackers(k, flip(owner)).length > c.attackers(k, flip(owner)).length]); }
+  return out;
 }
 // mate in one for `col` if the other side passed
 const mateNext = (c, col) => { const p = c.fen().split(' '); p[1] = col; p[3] = '-'; let d; try { d = new Chess(p.join(' ')); } catch (e) { return false; } return !c.inCheck() && d.moves().some(x => x.endsWith('#')); };
@@ -662,6 +677,7 @@ async function punish() {
       if (F && F.punSay && (m = /^\S+ moves your (\w+) out of danger/.exec(r))) { const t = TYPE[m[1]], was = otherToMove(fen); if (!(is(now, m0.to, t, me) && m0.piece === t && !now.inCheck() && exchange(now, m0.to) === 0 && (!was || exchange(was, m0.from) > 0))) failed.push('saves: ' + r); }
       if (m = /^\S+ keeps your (\w+) on (\w\d) safe/.exec(r)) { const t = TYPE[m[1]], was = otherToMove(fen); if (!(is(now, m[2], t, me) && !now.inCheck() && exchange(now, m[2]) === 0 && (!was || exchange(was, m[2]) > 0))) failed.push('keeps: ' + r); }
       for (const h of r.matchAll(/his (pawn|knight|bishop|rook|queen) on (\w\d)/g)) if (/is still attacked|attacks/.test(r) && !(pass && is(pass, h[2], TYPE[h[1]], him) && exchange(pass, h[2]) > 0)) failed.push('attacks: ' + r);
+      if ((m = /^\S+ (traps|pins) his (\w+) on (\w\d)(?: to his king)?\.$/.exec(r))) for (const [what, ok] of trapClaims(now, m[3], TYPE[m[2]], him, m[1] === 'pins')) if (!ok) failed.push(`${what}: ${r}`);
       if (/still attacked/.test(r)) { const h = /his (\w+) on (\w\d) is still/.exec(r); if (h && !(exchange(here, h[2]) > 0)) failed.push('still: ' + r); }
       if (/threatens mate\.$/.test(r) && !mateNext(now, me)) failed.push('mate threat: ' + r);
       if (/stops his mate threat/.test(r) && !(mateNext(here, him) && !now.moves().some(x => x.endsWith('#')))) failed.push('stops: ' + r);
