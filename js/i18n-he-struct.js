@@ -115,7 +115,7 @@ export const HE_STRUCT = {
   "From ⟦0⟧ the ⟦1⟧ hits the ⟦2⟧ ⟦3⟧, the ⟦4⟧ ⟦5⟧ and the ⟦6⟧ ⟦7⟧, and the ⟦8⟧ ⟦9⟧ holds it.": "מ־⟦0⟧ ה⟦1⟧ תוקף את ה⟦3⟧ ב־⟦2⟧, את ה⟦5⟧ ב־⟦4⟧ ואת ה⟦7⟧ ב־⟦6⟧, וה⟦9⟧ ב־⟦8⟧ מחזיק אותו.",
   "⟦0⟧ against the ⟦1⟧ ⟦2⟧, a ⟦3⟧ to ⟦4⟧ to keep White’s ⟦5⟧ in the middle, and then the ⟦6⟧ break.": "⟦0⟧ נגד ה⟦2⟧ ב־⟦1⟧, ⟦3⟧ ל־⟦4⟧ כדי להשאיר את ה⟦5⟧ של הלבן במרכז, ואז פריצת ⟦6⟧.",
   "⟦0⟧ hits the ⟦1⟧ ⟦2⟧, a guard of ⟦3⟧ and ⟦4⟧. White jumps to ⟦5⟧ and Black trades it there.": "⟦0⟧ פוגע ב⟦2⟧ ב־⟦1⟧, שהוא שומר של ⟦3⟧ ושל ⟦4⟧. הלבן קופץ ל־⟦5⟧ והשחור מחליף אותו שם.",
-  "A check first. In the game White’s ⟦0⟧ went to ⟦1⟧, and after that he could not castle.": "קודם שח. במשחק ה⟦0⟧ של הלבן הלך ל־⟦1⟧, ואחרי זה הוא כבר לא יכול היה לצרוח.",
+  "A check first. In the game White’s ⟦0⟧ went to ⟦1⟧, and after that he could not castle.": "קודם שח. במשחק ה⟦0⟧ של הלבן הלך ל־⟦1⟧, ואחרי זה הוא כבר לא יכול היה להצריח.",
   "The ⟦0⟧ comes to the half-open c-file. It looks at the ⟦1⟧ ⟦2⟧, with the ⟦3⟧ ⟦4⟧ behind it.": "ה⟦0⟧ בא לטור c החצי־פתוח. הוא מסתכל על ה⟦2⟧ ב־⟦1⟧, שמאחוריו ה⟦4⟧ ב־⟦3⟧.",
   "The ⟦0⟧ comes to ⟦1⟧ to trade off White’s strong ⟦2⟧ ⟦3⟧.": "ה⟦0⟧ בא ל־⟦1⟧ כדי להחליף את ה⟦3⟧ החזק של הלבן ב־⟦2⟧.",
   "Take the ⟦0⟧ ⟦1⟧ now. After the recapture, your ⟦2⟧ goes to ⟦3⟧ and the ⟦4⟧ break is ready.": "תיקח עכשיו את ה⟦1⟧ ב־⟦0⟧. אחרי הלקיחה בחזרה, ה⟦2⟧ שלך הולך ל־⟦3⟧ ופריצת ⟦4⟧ מוכנה.",

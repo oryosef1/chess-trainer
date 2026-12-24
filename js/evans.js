@@ -103,7 +103,7 @@ export const EPIECES = [
       'Bxf7+': 'Pull his king out. After ...Kxf7 you win the c5 bishop back.',
       'Qd5+': 'Give check and attack the c5 bishop at the same time.',
       'Qxc5+': 'Take the bishop, with check again.',
-      Qxc3: 'Take the last pawn. Material is level and his king can never castle.',
+      Qxc3: 'Take the last pawn. You are one pawn down, but his king can never castle.',
     },
     quiz: { before: 'Bxf7+', q: 'He took on c3. What is the strongest move?', mark: ['f7', 'c5'], answer: 0, options: [
       O('Bxf7+', 'Bxf7+, with a queen fork behind it', 'Right. After ...Kxf7, Qd5+ hits the king and the c5 bishop, so you get the piece back.'),
@@ -126,8 +126,8 @@ export const EPIECES = [
       O('e5', 'e5, pushing on', 'The push has no pieces behind it yet: ...Nge7 and Black is better.'),
       O('h3', 'h3, a waiting move', 'Too slow. ...Nf6 comes out and he keeps his extra pawns.'),
     ] },
-    plan: { text: 'He usually guards f7 with ...Qe7. You are a pawn down with much better pieces: bring the c1 bishop to a3 and the rooks to the middle. If 8...Qf6, play 9.Bg5.',
-      q: 'What do you get for the pawn?', options: ['Faster development and pressure on his king', 'An extra piece', 'A passed pawn'], answer: 0 },
+    plan: { text: 'He usually guards f7 with ...Qe7. You are two pawns down with much better pieces: bring the c1 bishop to a3 and the rooks to the middle. If 8...Qf6, play 9.Bg5.',
+      q: 'What do you get for the pawns?', options: ['Faster development and pressure on his king', 'An extra piece', 'A passed pawn'], answer: 0 },
     trap: { start: `${C} Ba5 d4 exd4 O-O dxc3 Qb3 Qe7 Nxc3`, moves: 'Nf6 Nd5 Nxd5 exd5', text: 'If he plays ...Nf6 here, Nd5 jumps in and hits the queen. After ...Nxd5 exd5 your pawn attacks the c6 knight and you are winning (engine: more than +4).' },
   },
   {
@@ -143,7 +143,7 @@ export const EPIECES = [
       O('Bg5', 'Bg5, attacking the queen', '...Qd6, and he castles next.'),
       O('Qb3', 'Qb3, attacking the d5 knight', '...Be6 holds the knight, and he castles soon.'),
     ] },
-    plan: { text: 'The pawns are level again. After ...Be6, Bb5 pins the c6 knight. Keep the bishop on a3, use the e-file with Re1 and do not hurry to trade pieces while his king is stuck.',
+    plan: { text: 'You are one pawn down, but he cannot castle short. After ...Be6, Bb5 pins the c6 knight. Keep the bishop on a3, use the e-file with Re1 and do not hurry to trade pieces while his king is stuck.',
       q: 'What does the bishop on a3 do?', options: ['Stops him castling short', 'Guards your king', 'Attacks his queen'], answer: 0 },
   },
   {
@@ -185,7 +185,7 @@ export const EPIECES = [
     quiz: { before: 'c3', q: 'His knight took on b4. What do you play?', mark: ['b4'], answer: 0, options: [
       O('c3', 'c3, attacking the knight', 'Right. The knight goes back and you have d4 next, with gain of time.'),
       O('d4', 'd4 at once', '...exd4, and your c3 comes too late to hit the knight and keep the centre.'),
-      O('Nxe5', 'Nxe5, taking a pawn', 'He has good answers such as ...Nxc2+ and ...d5, and your attack is gone.'),
+      O('Nxe5', 'Nxe5, taking a pawn', '...Qf6 hits your knight and f2 at once, and you lose material.'),
     ] },
     plan: { text: 'After 6...exd4 this is the same position as in the 5...Bc5 line: castle with 7.O-O, and if he takes on c3, you have Bxf7+ again.',
       q: 'Which other line does this reach?', options: ['The 5...Bc5 line of this gambit', 'The Two Knights', 'The Ruy Lopez'], answer: 0 },

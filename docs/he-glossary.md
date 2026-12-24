@@ -8,7 +8,7 @@ One word per idea, the way Israeli club players say it. `tests/he-glossary.mjs` 
 | line, variation | וריאנט | קו (a line on the board is קו only for geometry) |
 | capture, takes | לקיחה, לוקח | אכילה, אוכל, תופס |
 | check, mate, stalemate, draw | שח, מט, פט, תיקו | |
-| castle | הצרחה, לצרוח | |
+| castle | הצרחה, להצריח | |
 | pin | ריתוק, מרתק | פין, הצמדה, נעיצה |
 | fork, skewer, double check | מזלג, שיפוד, שח כפול | |
 | discovered attack | התקפה נגלית | מגולה |

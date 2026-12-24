@@ -8,7 +8,7 @@ import { looseOf, looseFree } from './conv.js';
 const uciOf = (fen, san) => { try { const m = new Chess(fen).move(san); return m.from + m.to + (m.promotion || ''); } catch (e) { return null; } };
 const q = (qq, a, b, c, aw, bw, cw) => ({ t: 'pick', q: qq, options: [{ t: a, ok: true, why: aw }, { t: b, ok: false, why: bw }, { t: c, ok: false, why: cw }] });
 
-// data = { examples: [{ key, idea, fen, me, opp, moveNo, prev, punish, played, playedWin, accept: [{ san, win }], line: [san], many }], simplify: [{ fen, me, accept: [san], why }] }
+// data = { examples: [{ key, idea, fen, me, moveNo, prev, punish, played, playedWin, accept: [{ san, win }], line: [san], many }], simplify: [{ fen, me, accept: [san], why }] }
 export function convLessonSteps(data, { simplifyHint = T.simplifyAsk } = {}) {
   const steps = [], ex = data.examples || [];
   for (let i = 1; i <= 5; i++) {
