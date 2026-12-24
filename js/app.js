@@ -15,7 +15,7 @@ import { stat as RSTAT } from './roasttext.js';
 import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey } from './core.js';
 import { keyReview } from './keyrevui.js'; // the game review's start, key moments and end (js/keyrevui.js)
 import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, onMore, oneLine, words, puzzleWhy, barGuard, hintNext } from './bscreen.js';
-import { dropLine, dangerOf, winningWords, refuteOk, quizPly, otherLineWith, otherOpening } from './truth.js';
+import { dropLine, dangerOf, refuteOk, quizPly, otherLineWith, otherOpening } from './truth.js';
 import { ANAV, repairGame } from './pv.js';
 import { narrate, explain, explainBetter, lessBest, whyNotText, evalWords, moveWhy, wrongWhy } from './explain.js';
 import { PIECES } from './caro.js';
@@ -99,6 +99,7 @@ import { servedByDrill, convId, punishItem, punishPool, controlCandidates, contr
 import { T as CT } from './convtext.js';
 import { convLessonSteps } from './convlesson.js';
 import { threatStands, punSay, extendLine } from './facts.js';
+import { moveWords, threatWords } from './anacoach.js';
 import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, threatCarried, smallerThreat, ownerOf, thrQueue, refMoves, thrSearchGame, THR_V } from './threat.js';
 import { T as TT } from './thrtext.js';
 import { makeReplyUI } from './replyui.js';
@@ -1717,7 +1718,7 @@ function anaOpen() {
   try { history.pushState({ ana: id, d: (S.navDepth || 0) + 1 }, '', location.href); } catch (e) { /* not allowed here */ }
   navSync();
   window.scrollTo(0, 0);
-  ANA.done = anaBoard(ov, { start: a.fen, color: FLIPPED ? (a.color === 'w' ? 'b' : 'w') : a.color, moves: a.moves, ply: a.ply, back: here(), alive: () => !!ANA && ANA.id === id, own: true });
+  ANA.done = anaBoard(ov, { start: a.fen, color: FLIPPED ? (a.color === 'w' ? 'b' : 'w') : a.color, side: a.color, moves: a.moves, ply: a.ply, back: here(), alive: () => !!ANA && ANA.id === id, own: true });
   { const z = view.querySelector('.bsz span'), oz = ov.querySelector('.bsz span'); if (z && oz) oz.textContent = z.textContent; }
   barPaint();
   if (window.__ct) window.__ct.anaOpenAt = Date.now();
@@ -8893,14 +8894,14 @@ const sanToUci = (fen, san) => { try { const m = new Chess(fen).move(san); retur
 
 /* ---- analysis board with a coach ---- */
 function vAnalysis() {
-  const start = S.analysisFen || new Chess().fen(), startLast = S.analysisLast || null, color = S.analysisColor || 'w', back = S.analysisBack || 'train', moves = S.analysisMoves, ply = S.analysisPly, src = S.analysisSrc;
+  const start = S.analysisFen || new Chess().fen(), startLast = S.analysisLast || null, given = S.analysisColor || null, color = given || 'w', back = S.analysisBack || 'train', moves = S.analysisMoves, ply = S.analysisPly, src = S.analysisSrc;
   S.analysisFen = null; S.analysisColor = null; S.analysisBack = null; S.analysisLast = null; S.analysisMoves = null; S.analysisPly = null; S.analysisSrc = null;
   const sid = SID;
-  anaBoard(view, { start, startLast, color, back, moves, ply, src, alive: () => sid === SID });
+  anaBoard(view, { start, startLast, color, side: given, back, moves, ply, src, alive: () => sid === SID });
 }
 // The analysis board in root: the #analysis page (root = #view, its board the app's `board`), or over a screen ("Analyze from here": root = #anaview,
 // own: its own board and badge observer, so the screen's board stays as it is). alive(): it is still on screen. -> a function that takes it down (own).
-function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', moves: am = null, ply: ap = null, src = null, alive, own = false }) {
+function anaBoard(root, { start, startLast = null, color = 'w', side = null, back = 'train', moves: am = null, ply: ap = null, src = null, alive, own = false }) {
   const $ = q => root.querySelector(q);
   let bd = null, ro = null; const setBd = b => { bd = b; b.free = true; if (!own) board = b; }; // (free: the board takes a move any time, so Enter is Back to the game from a variation)
   // The moves are a tree (js/rvlines.js, as the review's lines): the main line (the game handed over, else the first line he plays) and the variations
@@ -9100,39 +9101,18 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   rvGraphHook($('#rv-graph'), () => line.length - 1, { down: jump, move: jump, up: () => {}, cancel: () => {} });
   // the coach's words on the move that led to position k: the label's heading, the best move, and the explanation
   async function coach(h) {
-    const prev = h.prev, k = h.k, mover = prev.fen.split(' ')[1], who = mover === 'w' ? 'White' : 'Black';
+    const prev = h.prev, k = h.k, mover = prev.fen.split(' ')[1];
     h.coach = `<div class="helpbox rvcoach"><div class="rvhead"><b>${esc(h.san)}</b> <span class="soft">…</span></div></div>`; h.face = 'thinking';
     if (line[cur] === h) putCoach(h);
     const L = await labelAt(h);
     if (!alive() || !L) return;
-    const { before, after, label } = L, bestSan = uciToSan(prev.fen, L.best), differs = L.best.slice(0, 4) !== h.uci.slice(0, 4);
+    const { before, after, label } = L, differs = L.best.slice(0, 4) !== h.uci.slice(0, 4), mine = !side || mover === side; // (side: his colour in the position or game handed over; a free board is all his)
     const rvl = l => Array.isArray(l) ? `<p>${l.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : `<p>${esc(l)}</p>`;
-    let lines = [], extra = '', warn = false, btn = false;
-    if (label === 'brilliant') lines = [RT.brilliantLine];
-    else if (label === 'great') lines = [RT.greatLine];
-    else if (label === 'book') lines = [RT.bookLine];
-    else if (label === 'forced') lines = [RT.forcedLine];
-    else if (['best', 'excellent', 'good'].includes(label)) { if (differs) lines = [RT.altLine(label, bestSan)]; }
-    else { // inaccuracy, mistake, miss, blunder
-      warn = label !== 'inaccuracy'; btn = differs; if (differs) lines = [RT.bestWas(bestSan)];
-      if (after && L.loss >= 8 && !(L.wb > 97 && L.wa > 90)) {
-        const mini = { startFen: prev.fen, color: mover, san: [h.san], uci: [h.uci], clk: [], tc: '0', ev: [before, { b: after.l[0].pv[0], l: [after.l[0]] }] };
-        const ev = classifyGame(mini).events[0], x = ev ? explain(mini, ev) : null;
-        if (x) {
-          const ls = []; x.lines.forEach((l, i) => { if (/not counted against you/.test(l)) return; if (x.storyAt != null && i >= x.storyAt && i < x.storyAt + x.storyLen) { if (i === x.storyAt) ls.push(x.lines.slice(i, i + x.storyLen)); } else ls.push(l); });
-          const named = ls.slice(0, 2).some(l => [].concat(l).some(t => t.includes(bestSan)));
-          lines = (named ? ls : [...lines, ...ls]).slice(0, 3);
-        } else if (differs) {
-          const bw = explainBetter({ fenBefore: prev.fen, best: L.best, betterLine: before.l[0].pv, betterEval: before.l[0], me: mover, afterBadLine: after.l[0], punishFirst: after.l[0].pv[0], punishSan: uciToSan(h.fen, after.l[0].pv[0]), fenAfterBad: h.fen });
-          if (bw.length) lines.push(bw);
-        }
-      }
-    }
-    const over = new Chess(h.fen).isGameOver();
-    if (over) lines.push(new Chess(h.fen).isCheckmate() ? RT.mateLine : RT.drawLine);
-    const vb = voiceBits(label, true, h.san, `an:${h.fen}`);
+    const { lines, warn } = moveWords({ fenBefore: prev.fen, fenAfter: h.fen, uci: h.uci, san: h.san, before, after, label, loss: L.loss, wb: L.wb, wa: L.wa, best: L.best, mine });
+    const btn = differs && ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(label), over = new Chess(h.fen).isGameOver();
+    const vb = voiceBits(label, mine, h.san, `an:${h.fen}`);
     const build = note => `<div class="helpbox rvcoach ${warn ? 'warn' : ''}"><div class="rvhead">${lbIconH(label, '', k)}<b>${esc(RT.head(label, h.san))}</b></div>${vb.open}${lines.map(rvl).join('')}${vb.sign}${btn ? `<div class="row"><button type="button" class="alt" data-best="${L.best}" data-k="${k}">Show the better move</button></div>` : ''}${note}</div>`;
-    h.coach = build(''); h.face = PICS.faceOf(label);
+    h.coach = build(''); h.face = PICS.faceOf(label, mine);
     if (line[cur] === h) { putCoach(h); paintMark(); }
     paintMoves(); paintAGraph();
     if (over || !after) return;
@@ -9141,11 +9121,9 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     if (nf && alive() && engOn()) {
       try {
         const r = await engine.search(nf, { nodes: 60000, multipv: 1, owner });
-        if (!r.l.length) throw 0;
-        const t = r.l[0].pv[0], gain = winFor(r.l[0], mover) - winFor(after.l[0], mover);
-        let tm = null; try { tm = new Chess(nf).move({ from: t.slice(0, 2), to: t.slice(2, 4), promotion: t[4] || 'q' }); } catch (e) { /* none */ }
-        if (tm && gain >= 12 && alive()) {
-          h.coach = build(`<p class="note">Threat: ${who + ' now threatens'} ${esc(tm.san)}${tm.captured ? winningWords(nf, t) : r.l[0].t === 'm' ? ', with mate coming' : ''}.</p>`);
+        const t = alive() ? threatWords({ fenAfter: h.fen, mover, after, line: r.l[0] }) : '';
+        if (t) {
+          h.coach = build(`<p class="note">${esc(t)}</p>`);
           if (line[cur] === h) putCoach(h);
         }
       } catch (e) { /* skip */ }

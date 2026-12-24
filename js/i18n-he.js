@@ -103,7 +103,6 @@ const S = {
   "After ⟦0⟧, ⟦1⟧ comes with check, and the follow-up wins him a queen's worth of material.": 'אחרי ⟦0⟧ בא ⟦1⟧ עם שח, וההמשך מרוויח לו חומר בשווי מלכה.',
   'After ⟦0⟧, ⟦1⟧ comes with check, and the follow-up wins him two pawns.': 'אחרי ⟦0⟧ בא ⟦1⟧ עם שח, וההמשך מרוויח לו שני רגלים.',
   'After ⟦0⟧, ⟦1⟧ comes with check, and the follow-up wins him a piece.': 'אחרי ⟦0⟧ בא ⟦1⟧ עם שח, וההמשך מרוויח לו כלי.',
-  '⟦0⟧ lets him attack your ⟦1⟧: ⟦2⟧.': '⟦0⟧ נותן לו לתקוף את ה⟦1⟧ שלך: ⟦2⟧.',
   'The line wins him a piece.': 'הווריאנט מרוויח לו כלי.',
   'The line wins him two pawns.': 'הווריאנט מרוויח לו שני רגלים.',
   "The line wins him a rook's worth of material.": 'הווריאנט מרוויח לו חומר בשווי צריח.',

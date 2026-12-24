@@ -5,8 +5,8 @@
 // Pure but for the engine, which the screen hands in (search, quick, owner): no DOM, no store. The screen (vGame in js/app.js) keeps the board.
 import { Chess } from '../lib/chess.js';
 import { labelMove } from './review.js';
-import { classifyGame, uciToSan, winFor } from './core.js';
-import { explain, explainBetter } from './explain.js';
+import { winFor } from './core.js';
+import { moveWords } from './anacoach.js';
 import { T as RT } from './reviewtext.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -126,30 +126,9 @@ export function make(o) {
     const v = st.v, k = st.k, fen = fenBefore(v, k), mover = fen.split(' ')[1], L = m.lab;
     const base = { san: m.san, mine: mover === g.color };
     if (!L) return { ...base, pending: true, label: null, head: m.san, lines: [], warn: false };
-    const { before, after, label } = L, bestSan = uciToSan(fen, L.best), differs = L.best.slice(0, 4) !== m.uci.slice(0, 4);
-    let lines = [], warn = false;
-    if (label === 'brilliant') lines = [RT.brilliantLine];
-    else if (label === 'great') lines = [RT.greatLine];
-    else if (label === 'book') lines = [RT.bookLine];
-    else if (label === 'forced') lines = [RT.forcedLine];
-    else if (['best', 'excellent', 'good'].includes(label)) { lines = [differs ? RT.altLine(label, bestSan) : RT.topLine]; }
-    else {
-      warn = label !== 'inaccuracy'; if (differs) lines = [RT.bestWas(bestSan)];
-      if (after && L.loss >= 8 && !(L.wb > 97 && L.wa > 90)) {
-        const mini = { startFen: fen, color: mover, san: [m.san], uci: [m.uci], clk: [], tc: '0', ev: [before, { b: after.l[0].pv[0], l: [after.l[0]] }] };
-        const e0 = classifyGame(mini).events[0], x = e0 ? explain(mini, e0) : null;
-        if (x) {
-          const ls = []; x.lines.forEach((l, i) => { if (/not counted against you/.test(l)) return; if (x.storyAt != null && i >= x.storyAt && i < x.storyAt + x.storyLen) { if (i === x.storyAt) ls.push(x.lines.slice(i, i + x.storyLen)); } else ls.push(l); });
-          const named = ls.slice(0, 2).some(l => [].concat(l).some(t => t.includes(bestSan)));
-          lines = (named ? ls : [...lines, ...ls]).slice(0, 3);
-        } else if (differs) {
-          const bw = explainBetter({ fenBefore: fen, best: L.best, betterLine: before.l[0].pv, betterEval: before.l[0], me: mover, afterBadLine: after.l[0], punishFirst: after.l[0].pv[0], punishSan: uciToSan(m.fen, after.l[0].pv[0]), fenAfterBad: m.fen });
-          if (bw.length) lines.push(bw);
-        }
-      }
-    }
-    if (m.over) lines.push(new Chess(m.fen).isCheckmate() ? RT.mateLine : RT.drawLine);
-    return { ...base, pending: false, label, head: RT.head(label, m.san), lines: lines.slice(0, 3), warn, loss: L.loss };
+    const { before, after, label } = L;
+    const { lines, warn } = moveWords({ fenBefore: fen, fenAfter: m.fen, uci: m.uci, san: m.san, before, after, label, loss: L.loss, wb: L.wb, wa: L.wa, best: L.best, mine: base.mine, top: true });
+    return { ...base, pending: false, label, head: RT.head(label, m.san), lines, warn, loss: L.loss };
   }
   // the evaluation of the position shown, in the bar's and the pill's form { w: White's win %, text }; while its search runs: an even bar and "…",
   // never the number of the position before

@@ -277,9 +277,13 @@ async function check(sentence, ctx) {
       claim('chances fall', drop >= 5 && Math.abs(bestW - +m[2]) <= 20 && Math.abs(playedW - +m[3]) <= 20);
     } else if ((m = eat(new RegExp(`^(${S}) allows a back-rank mate: (${S})\\.`)))) {
       const r = await replyLine(m[2]); reason = true; if (r) claim('is mate', r.c.isCheckmate());
-    } else if ((m = eat(new RegExp(`^(${S}) lets him attack your king: ((?:${S} ?)+)\\.`)))) {
-      reason = true; const l = ref.after.l[0];
-      claim('the attack is real', l && ((l.t === 'm' && (l.v > 0) === (him === 'w')) || (playedW <= 15 && drop >= 15)));
+    } else if ((m = eat(new RegExp(`^(${S}) allows checkmate: (${S})\\.`)))) {
+      const r = await replyLine(m[2]); reason = true; if (r) claim('is mate', r.c.isCheckmate());
+    } else if ((m = eat(new RegExp(`^(${S}) allows mate in (\\d+): (${S}) starts it\\.`)))) {
+      await replyLine(m[3]); reason = true; const l = ref.after.l[0];
+      claim('the mate is forced', l && l.t === 'm' && (l.v > 0) === (him === 'w'));
+    } else if ((m = eat(new RegExp(`^(${S}) misses checkmate: (${S})\\.`)))) {
+      reason = true; const c = new Chess(ctx.fenBefore), x = san(c, m[2]); claim('is mate', !!x && c.isCheckmate());
     } else if ((m = eat(new RegExp(`^(${S}) is checkmate\\.`)))) {
       reason = true; const st = step(m[1]); const c = st ? st.board : new Chess(ctx.lineFen || ctx.fenBefore), x = st ? st.moved : san(c, m[1]); claim('is mate', x ? c.isCheckmate() : /#$/.test(m[1]));
     } else if (eat(/^It ends in checkmate\./)) { reason = true; claim('mate', ref.before.l[0].t === 'm'); }

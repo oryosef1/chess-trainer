@@ -78,7 +78,11 @@ add('This one is beyond what you can be expected to see, so it is not counted ag
 add(`After ${ph(0)}, your ${ph(1)} on ${ph(2)} can be taken.`, `אחרי ${ph(0)} אפשר לקחת את ה${ph(1)} שלך ב־${ph(2)}.`);
 add(`Your ${ph(0)} on ${ph(1)} was already under attack, and ${ph(2)} didn't deal with it.`, `כבר הייתה התקפה על ה${ph(0)} שלך ב־${ph(1)}, ו־${ph(2)} לא טיפל בזה.`);
 add(`${ph(0)} allows a back-rank mate: ${ph(1)}.`, `${ph(0)} מאפשר מט בשורה האחורית: ${ph(1)}.`);
-add(`${ph(0)} lets him attack your ${ph(1)}: ${ph(2)}.`, `${ph(0)} נותן לו לתקוף את ה${ph(1)} שלך: ${ph(2)}.`);
+// mate goes before every other description (explain.js mateWords, 2026-12-24)
+add(`${ph(0)} allows checkmate: ${ph(1)}.`, `${ph(0)} מאפשר מט: ${ph(1)}.`);
+add(`${ph(0)} allows mate in ${ph(1)}: ${ph(2)} starts it.`, `${ph(0)} מאפשר מט ב־${ph(1)} מסעים: זה מתחיל ב־${ph(2)}.`);
+add(`${ph(0)} misses checkmate: ${ph(1)}.`, `${ph(0)} מפספס מט: ${ph(1)}.`);
+for (const [en, he] of [['White', 'הלבן'], ['Black', 'השחור']]) add(`Threat: ${en} now threatens ${ph(0)}, winning material.`, `איום: ${he} מאיים עכשיו ב־${ph(0)}, ומרוויח חומר.`);
 add(`You played ${ph(0)}. Better was ${ph(1)}.`, `שיחקת ${ph(0)}. טוב יותר היה ${ph(1)}.`);
 add(`You spent ${ph(0)} s on ${ph(1)}, with ${ph(2)} left on your clock.`, `השקעת ${ph(0)} שניות ב־${ph(1)}, ונשארו לך ${ph(2)} בשעון.`);
 add(`His last move, ${ph(0)}, was a mistake, and ${ph(1)} punishes it.`, `המסע האחרון שלו, ${ph(0)}, היה טעות, ו־${ph(1)} מעניש אותו.`);

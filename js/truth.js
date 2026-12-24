@@ -1,6 +1,6 @@
 // What the app says about a position must be true on the board (fixes T2-T4, G5, G6 of the 2026-12-17 bug hunt). Pure: chess.js and core.js only.
 import { Chess } from '../lib/chess.js';
-import { PIECE_NAME, captureNet, pvLoss, winFor } from './core.js';
+import { PIECE_NAME, captureNet, pvLoss, winFor, VAL } from './core.js';
 import { walkPiece, posKey } from './cards.js';
 
 // How a win chance (0..100) is worded.
@@ -37,11 +37,12 @@ export function dangerOf(after, top, color) {
   return null;
 }
 
-// "winning the queen on d1" only when the capture really wins it (the retake counted); '' otherwise. `fen` is the position with the capturer to move.
+// "winning the queen on d1" only when the capture really wins all of it (the retake counted), "winning material" when it wins part, '' otherwise. `fen` is the position with the capturer to move.
 export function winningWords(fen, uci) {
   try {
     const m = new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
-    return m && m.captured && captureNet(fen, uci) >= 1 ? `, winning the ${PIECE_NAME[m.captured]} on ${m.to}` : '';
+    const net = m && m.captured ? captureNet(fen, uci) : 0; // (a rook taken for a knight wins material, not a rook)
+    return net >= 1 ? (net >= VAL[m.captured] ? `, winning the ${PIECE_NAME[m.captured]} on ${m.to}` : ', winning material') : '';
   } catch (e) { return ''; }
 }
 
