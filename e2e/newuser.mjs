@@ -73,6 +73,14 @@ export async function newuser({ url, browser }) {
     await d.close();
   });
 
+  // the first-run pages with nothing to tell: no crash, no "0 of 0"
+  await run('intro', async () => {
+    const d = await device();
+    await d.go('intro-1', 1200);
+    check('intro: with no games the address leads to Today', await d.page.evaluate(() => location.hash) === '#today' && d.errs.list.length === 0, `${await d.page.evaluate(() => location.hash)} ${d.errs.list.join(' | ')}`);
+    await d.close();
+  });
+
   return fails;
 }
 

@@ -47,7 +47,7 @@ export const HE_FXHE = {
   'You scored ⟦0⟧ in your last ⟦1⟧ games after ⟦2⟧.': 'השגת ⟦0⟧ ב־⟦1⟧ המשחקים האחרונים שלך אחרי ⟦2⟧.',
   "Keep the routine: Today's plan every day, and review every loss before the next game.": 'תמשיך בשגרה: התוכנית להיום בכל יום, וסקירה של כל הפסד לפני המשחק הבא.',
   // ---- the intro ----
-  'Your Chess.com rapid games, analyzed move by move': 'משחקי הראפיד שלך ב־Chess.com, מנותחים מסע אחרי מסע',
+  'Your games, analyzed move by move': 'המשחקים שלך, מנותחים מסע אחרי מסע',
   '⟦0⟧ games in ⟦1⟧ days': '⟦0⟧ משחקים ב־⟦1⟧ ימים',
   'clear blunders a game': 'טעויות גסות ברורות למשחק',
   'points in games started right after a loss (by rating you should have scored about ⟦0⟧)': 'נקודות במשחקים שהתחילו מיד אחרי הפסד (לפי הדירוג היית אמור לצבור בערך ⟦0⟧)',
@@ -55,7 +55,8 @@ export const HE_FXHE = {
   'This app trains exactly these things, using your own games.': 'האפליקציה הזאת מאמנת בדיוק את הדברים האלה, על סמך המשחקים שלך.',
   'Meet your villains': 'הכר את הנבלים שלך',
   'Your villains': 'הנבלים שלך',
-  'Each is a mistake you keep making. Their meters move every time you import games, and a villain retires after a week without showing up in your games.': 'כל אחד מהם הוא טעות שאתה ממשיך לעשות. המדדים שלהם זזים בכל פעם שאתה מייבא משחקים, ונבל פורש אחרי שבוע שבו הוא לא הופיע במשחקים שלך.',
+  'Each is a mistake you keep making. Their meters move every time new games come in, and a villain retires after a week without showing up in your games.': 'כל אחד מהם הוא טעות שאתה ממשיך לעשות. המדדים שלהם זזים בכל פעם שנכנסים משחקים חדשים, ונבל פורש אחרי שבוע שבו הוא לא הופיע במשחקים שלך.',
+  '⟦0⟧ time': 'פעם אחת',
   '⟦0⟧ times': '⟦0⟧ פעמים',
   'Fix your most painful one': 'תקן את הכואב ביותר',
   'Your most painful game': 'המשחק הכי כואב שלך',

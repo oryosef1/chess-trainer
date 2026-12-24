@@ -1987,25 +1987,28 @@ function introStats() {
   return { n: gs.length, days, perGame: SX.statsOf(saveOf(), gs).perGame, afterLoss, afterLossExp, afterLossN, scandN: scand.length, scandPts: scand.reduce((s, g) => s + S.cls[g.id].score, 0) };
 }
 function vIntro(step = '1') {
+  if (!S.games.length) return go('today'); // (nothing to tell yet: a new account, or an old address)
   const st = introStats();
   const next = n => `<div class="row" style="margin-top:14px"><button type="button" id="next">${n}</button></div>`;
   if (step === '1') {
-    view.innerHTML = `<section class="card"><p class="soft">Your Chess.com rapid games, analyzed move by move</p>
+    view.innerHTML = `<section class="card"><p class="soft">Your games, analyzed move by move</p>
       <p class="big">${st.n} games in ${st.days} days</p>
       <div class="stat"><div><b class="num">${st.perGame.toFixed(1)}</b>clear blunders a game</div>
-      <div><b>${st.afterLoss} of ${st.afterLossN}</b>points in games started right after a loss (by rating you should have scored about ${Math.round(st.afterLossExp)})</div>
+      ${st.afterLossN ? `<div><b>${st.afterLoss} of ${st.afterLossN}</b>points in games started right after a loss (by rating you should have scored about ${Math.round(st.afterLossExp)})</div>` : ''}
       ${S.meta.owner ? `<div><b>${st.scandPts} of ${st.scandN}</b>points with the old 2...Nf6 Scandinavian</div>` : ''}</div>
       <p>This app trains exactly these things, using your own games.</p>${next('Meet your villains')}</section>`;
     $('#next').onclick = () => go('intro-2');
   } else if (step === '2') {
     const v = villainStats().filter(x => x.total);
-    view.innerHTML = `<section class="card"><h2>Your villains</h2><p class="soft">Each is a mistake you keep making. Their meters move every time you import games, and a villain retires after a week without showing up in your games.</p>
-      ${v.map(x => `<div class="item" style="margin:8px 0"><span><b>${esc(x.name)}</b><br><small>${esc(x.you)}</small></span><span class="tag loss">${x.total} times</span></div>`).join('')}
+    if (!v.length) return vIntro('3');
+    view.innerHTML = `<section class="card"><h2>Your villains</h2><p class="soft">Each is a mistake you keep making. Their meters move every time new games come in, and a villain retires after a week without showing up in your games.</p>
+      ${v.map(x => `<div class="item" style="margin:8px 0"><span><b>${esc(x.name)}</b><br><small>${esc(x.you)}</small></span><span class="tag loss">${x.total} ${x.total === 1 ? 'time' : 'times'}</span></div>`).join('')}
       ${next('Fix your most painful one')}</section>`;
     $('#next').onclick = () => go('intro-3');
   } else if (step === '3') {
     const lost = S.games.filter(g => S.cls[g.id].score < 1).sort((a, b) => S.cls[b.id].peak - S.cls[a.id].peak)[0];
     const e = lost && S.cls[lost.id].events.slice().sort((a, b) => b.drop - a.drop)[0];
+    if (!e) return vIntro('4'); // (every game won, or no moment to show)
     view.innerHTML = `<section class="card"><h2>Your most painful game</h2>
       <p>Against ${esc(lost.opp)} on ${shortDate(lost.end * 1000)} you reached ${S.cls[lost.id].peak}% winning chances, and didn't win. Here's the moment it turned.</p>
       <div class="row"><button type="button" id="fixit">Try to fix it</button><button type="button" class="alt" id="skip">Skip</button></div></section>`;
@@ -2015,7 +2018,7 @@ function vIntro(step = '1') {
     const t = bestTrophies(1)[0];
     view.innerHTML = `<section class="card"><h2>Your first trophy</h2>
       ${t ? `<p>Your best find so far: <b>${esc(t.san)}</b> against ${esc(t.g.opp)}. It was the only good move, ${t.gap} points of winning chances better than anything else.</p><div class="board" id="tboard" style="max-width:320px"></div>` : ''}
-      <p>From now on: play rapid games, import them here, and review each game before your next one.</p>
+      <p>From now on: play your games, and review each one before the next.</p>
       <div class="row"><button type="button" id="done">Start training</button></div></section>`;
     if (t) { board = new Board($('#tboard'), { fen: t.fen, orientation: t.g.color }); board.arrow(t.g.uci[t.ply]); }
     $('#done').onclick = () => { S.meta.introDone = true; S.meta.startedAt = Date.now(); saveMeta(); go('today'); };
