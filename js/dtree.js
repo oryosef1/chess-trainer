@@ -1193,7 +1193,7 @@ export const DPIECES = [
   "moves": "c4 c6 Nf3 d5 b3 Bg4 Bb2 e6",
   "from": 4,
   "why": {
-   "Bg4": "Bishop out before ...e6, pinning the f3 knight.",
+   "Bg4": "Bishop out before ...e6, attacking the f3 knight.",
    "e6": "Solid centre. Next ...Nd7, ...Ngf6 and ...Bd6."
   },
   "quiz": {
@@ -1206,7 +1206,7 @@ export const DPIECES = [
    "options": [
     {
      "san": "Bg4",
-     "t": "Bg4, out and pinning",
+     "t": "Bg4, out and attacking",
      "why": "Right. Bishop outside the pawn chain, then ...e6."
     },
     {
@@ -1246,7 +1246,7 @@ export const DPIECES = [
    "d5": "Take the centre.",
    "Nf6": "Develop.",
    "c6": "Blunt the g2 bishop and protect d5.",
-   "Bg4": "Bishop out, pinning the knight.",
+   "Bg4": "Bishop out, attacking the knight.",
    "Nbd7": "Develop and support ...e5.",
    "e5": "Grab the whole centre: pawns on c6, d5 and e5."
   },
@@ -1505,7 +1505,7 @@ export const DPIECES = [
    "d5": "Take the centre.",
    "Nf6": "Develop.",
    "c6": "Blunt the g2 bishop and protect d5.",
-   "Bg4": "Bishop out, pinning the knight. Same as against 1.Nf3."
+   "Bg4": "Bishop out, attacking the knight. Same as against 1.Nf3."
   },
   "quiz": {
    "before": "Nf6",
@@ -2403,7 +2403,7 @@ export const DPIECES = [
     },
     {
      "san": "Bg4",
-     "t": "Bg4, pinning the knight",
+     "t": "Bg4, attacking the knight",
      "why": "This wastes time and White plays Ne5 hitting it. White is clearly better."
     },
     {

@@ -261,7 +261,7 @@ export const DRPIECES = [
   "from": 16,
   "why": {
    "d5": "White played f3 for a Yugoslav attack, so hit the centre before it starts. You skipped ...d6, so the break takes one move.",
-   "Nb4": "Do not take back yet. The knight hits the pawn on d5 and eyes the c2 square, and your queen joins in on the open d-file.",
+   "Nb4": "Do not take back yet. The knight hits the pawn on d5 and eyes the c2 square, and your queen joins in on the half-open d-file.",
    "a4": "Chase the bishop again. If he takes with Nxa4 you are a pawn down for a while, but your pieces become very active.",
    "Nfxd5": "Take back on d5. The knight in the centre hits his bishop on e3 and watches b4 and c3.",
    "b5": "Hit the knight on a4. He has to trade or step back, and the open lines on the queenside are yours."
@@ -1501,7 +1501,7 @@ export const DRPIECES = [
   "from": 21,
   "why": {
    "Bc6": "The bishop hits e4 and strengthens the long diagonal. It is a good square even in a bind.",
-   "Rc8": "Put the rook on the open c-file, where the queen will join it.",
+   "Rc8": "Put the rook on the half-open c-file, where the queen will join it.",
    "a6": "A useful waiting move. It prepares ...b5 and stops Nb5.",
    "Qc7": "Join the rook on the c-file and get ready for ...b5."
   },
@@ -1693,7 +1693,7 @@ export const DRPIECES = [
   },
   "plan": {
    "text": "Play ...h6 first, then ...d5, ...O-O and ...Qc7. Before you push ...d5 or move the knight, look for e4-e5: while the bishop on g5 pins the knight on f6 to your queen, the knight cannot move and White wins it. If White plays 10.Bh4, answer 10...g5 11.Bg3 and then ...d5. The other safe move is 9...Qa5, but ...h6 is simpler.",
-   "q": "The bishop on g5 pins your knight on f6 to your queen. What do you check before you play ...d5?",
+   "q": "Say a bishop on g5 pins your knight on f6 to your queen. What do you check before you play ...d5?",
    "options": [
     "That White cannot play e5",
     "That your bishop is on g7",
@@ -1887,7 +1887,7 @@ export const DRPIECES = [
    "d5": "Hit the centre at once. His pawns on e4 and d4 are not ready, and f4 has left e5 weak.",
    "cxd4": "Open the c-file and take away his pawn on d4.",
    "Nh6": "Your bishop on g7 is blocked by e5, so the knight goes round to f5 to hit d4.",
-   "Bg4": "Pin the knight on f3 and add pressure to d4.",
+   "Bg4": "Attack the knight on f3 and add pressure to d4.",
    "Nf5": "A great square: the knight hits d4 and e3, and White cannot easily chase it."
   },
   "quiz": {
@@ -1995,15 +1995,15 @@ export const DRPIECES = [
   "moves": "e4 c5 f4 Nc6 Nf3 g6 Bb5 Bg7 Bxc6 bxc6 d3 Nf6 Nc3 d6 O-O O-O",
   "from": 6,
   "why": {
-   "Bg7": "Same plan. The pin on c6 is not a problem: if he takes, you take back and keep the two bishops.",
-   "bxc6": "Take back towards the centre. The pawns on c5 and c6 hold d4 and d5, and the b-file is open for your rook.",
+   "Bg7": "Same plan. Bxc6 is not a problem: if he takes, you take back and keep the two bishops.",
+   "bxc6": "Take back towards the centre. The pawns on c5 and c6 hold d4 and d5, and the b-file is half-open for your rook.",
    "Nf6": "Develop and hit e4.",
    "d6": "Support e5 and open the way for your bishop on c8.",
    "O-O": "Castle. Your king is safe, and you can start ...Rb8 and ...c4 later."
   },
   "quiz": {
    "before": "Bg7",
-   "q": "White played 4.Bb5 and pins your knight. What do you do?",
+   "q": "White played 4.Bb5, attacking your knight. What do you do?",
    "mark": [
     "b5",
     "c6"
@@ -2022,13 +2022,13 @@ export const DRPIECES = [
     {
      "san": "Bg7",
      "t": "...Bg7",
-     "why": "Right. If he takes on c6 you take back with the pawn and you have the two bishops. You do not need to fear the pin."
+     "why": "Right. If he takes on c6 you take back with the pawn and you have the two bishops. You do not need to fear Bxc6."
     }
    ],
    "answer": 2
   },
   "plan": {
-   "text": "Do not mind the doubled pawns. You get the two bishops and an open b-file, and the pawns on c5 and c6 hold d4 and d5. Play ...Nf6, ...d6 and castle, then ...Rb8 and ...c4 or ...a5. White is a little better in the books, but his position has no target.",
+   "text": "Do not mind the doubled pawns. You get the two bishops and a half-open b-file, and the pawns on c5 and c6 hold d4 and d5. Play ...Nf6, ...d6 and castle, then ...Rb8 and ...c4 or ...a5. White is a little better in the books, but his position has no target.",
    "q": "What do you get for the doubled pawns after Bxc6 bxc6?",
    "options": [
     "The two bishops and the open b-file",
@@ -2163,7 +2163,7 @@ export const DRPIECES = [
    "cxd4": "Open the c-file and take the pawn. White has an isolated d-pawn.",
    "Be7": "Get ready to castle. Do not take on f3 yet.",
    "Qd6": "Step off the knight's attack and hit d4. The queen is well placed here.",
-   "Bh5": "Keep the pin on the knight on f3. Do not trade yet.",
+   "Bh5": "Keep the pressure on the knight on f3. Do not trade yet.",
    "O-O": "Castle. Your king is safe, and White has an isolated pawn to worry about."
   },
   "quiz": {
@@ -2177,7 +2177,7 @@ export const DRPIECES = [
     {
      "san": "Be7",
      "t": "...Be7",
-     "why": "Right. You get ready to castle and keep the pin on the knight."
+     "why": "Right. You get ready to castle and keep the pressure on the knight."
     },
     {
      "san": "Bxf3",
@@ -2276,7 +2276,7 @@ export const DRPIECES = [
    "Bg4": "Pin the knight on f3. This is your most active bishop.",
    "e6": "Open the way for the bishop on f8 and protect d5.",
    "Nc6": "Add pressure to d4.",
-   "Bh5": "Keep the pin. Do not trade on f3 yet.",
+   "Bh5": "Keep the pressure. Do not trade on f3 yet.",
    "cxd4": "Open the c-file and take the pawn. White has an isolated d-pawn.",
    "Be7": "Get ready to castle. Do not take on f3 yet."
   },
@@ -2307,10 +2307,10 @@ export const DRPIECES = [
    "answer": 2
   },
   "plan": {
-   "text": "Same game, different move order. Develop with ...Nf6 and ...Bg4, then ...e6 and ...Nc6. If he plays h3, retreat the bishop to h5 and keep the pin. After the trade on d4, White has an isolated pawn: put your pieces on c8 and d8 and keep the pin.",
+   "text": "Same game, different move order. Develop with ...Nf6 and ...Bg4, then ...e6 and ...Nc6. If he plays h3, retreat the bishop to h5 and keep the pressure on the knight. After the trade on d4, White has an isolated pawn: put your pieces on c8 and d8 and keep the pressure on the knight.",
    "q": "What do you do with the bishop after h3?",
    "options": [
-    "Retreat it to h5 and keep the pin",
+    "Retreat it to h5 and keep the pressure on the knight",
     "Take on f3 at once",
     "Retreat it to c8"
    ],

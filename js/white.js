@@ -1342,7 +1342,7 @@ export const WPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "After ...Be7 exd6, you get the better pawns and a lead in development. Castle long or short and use the open d-file.",
+   "text": "After ...Be7 exd6, you get the better pawns and a lead in development. Castle long or short and use the half-open d-file.",
    "q": "What did Qd5 attack?",
    "options": [
     "The e4 knight",
@@ -2446,7 +2446,7 @@ export const WPIECES = [
    "h5": "Chase the bishop again. On h7 it is shut in behind its own pawns.",
    "dxe6": "Take on e6 before Black plays ...exd5. After ...fxe6 his pawns are split.",
    "Bd3": "Develop and aim at the h7 bishop. A trade on h7 only helps you.",
-   "Be3": "Develop the last bishop. Next Qd2 and long castling: your king is safer on the queenside, away from the open g-file."
+   "Be3": "Develop the last bishop. Next Qd2 and long castling: your king is safer on the queenside."
   },
   "quiz": {
    "before": "g4",
@@ -4438,7 +4438,7 @@ export const WPIECES = [
     },
     {
      "san": "Bb5",
-     "t": "Bb5, pinning the knight",
+     "t": "Bb5, attacking the knight",
      "why": "...dxe4 and you have lost your knight: you are a pawn down. Black is clearly better (engine: Black about +1.6)."
     }
    ],
@@ -4486,7 +4486,7 @@ export const WPIECES = [
     },
     {
      "san": "Bg5",
-     "t": "Bg5, pinning the knight",
+     "t": "Bg5, attacking the knight",
      "why": "...hxg5 and you have simply lost a bishop for nothing."
     }
    ],
@@ -5687,7 +5687,7 @@ export const WPIECES = [
     },
     {
      "san": "Bb5",
-     "t": "Bb5, pinning the knight",
+     "t": "Bb5, attacking the knight",
      "why": "...Nxe5 Nxe5 Bxb5 and Black wins a pawn (engine: Black about +1.6)."
     },
     {
@@ -5768,7 +5768,7 @@ export const WPIECES = [
   "from": 19,
   "why": {
    "Nxc4": "Trade the strong knight. You remove Black's best piece.",
-   "Rc1": "Put the rook on the open file, facing the c4 pawn.",
+   "Rc1": "Put the rook on the half-open file, facing the c4 pawn.",
    "d5": "Open the centre while Black's pieces are not in play.",
    "Qxd5": "Take the pawn. Black's king is still in the middle."
   },
@@ -6208,7 +6208,7 @@ export const WPIECES = [
   },
   "quiz": {
    "before": "a3",
-   "q": "Black pinned your knight with 8...Bb4. How do you ask it?",
+   "q": "Black hit your knight with 8...Bb4. How do you ask it?",
    "options": [
     {
      "san": "a3",
@@ -6410,7 +6410,7 @@ export const WPIECES = [
     {
      "san": "Nxc6",
      "t": "Nxc6, trading",
-     "why": "...bxc6 and Black gets the open b-file and a solid centre (engine: about +0.2, against +0.6 for O-O-O)."
+     "why": "...bxc6 and Black gets the half-open b-file and a solid centre (engine: about +0.2, against +0.6 for O-O-O)."
     },
     {
      "san": "Ndb5",
