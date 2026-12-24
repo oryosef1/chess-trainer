@@ -462,8 +462,8 @@ own thread, and one thing at a time: on a phone the full read beside the read of
 until its old time limits gave it up, so the start waited for the server only. Now the copy is read first; the server's settings, one document, are asked for
 meanwhile. When they are the ones the copy has (and none of this device's own writes of them is unsent), the last full read is under 6 hours old (`FULL_MS`)
 and the card maps, one document per opening, hold nothing later (`holdsCards`), nothing more is read; otherwise the collections are read, after the copy.
-Every settings save changes them and a deck write stamps them after itself; the maps are looked at too because two devices can write the settings over each
-other's stamp and a map is written whole. A game or review stored without a settings save elsewhere is seen at the next full read. Asking for the settings puts the new ones in the copy beside older
+Every settings save changes them and a deck or review write stamps them after itself; the maps are looked at too because two devices can write the settings over each
+other's stamp and a map is written whole. A game stored without a settings save elsewhere is seen at the next full read. Asking for the settings puts the new ones in the copy beside older
 cards, so the record (`ctFull`) is marked `part` first and cleared by a full read or when nothing was new (each read has its own mark, two tabs share one copy): an app closed half way reads everything next time.
 A slow copy is not given up: after 8 s the server is read too and the first of the two is used (e2e `slownet`, `SLOWNET_ONLY=reads`).
 

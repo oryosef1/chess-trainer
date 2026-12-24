@@ -767,7 +767,7 @@ function rewriteJournal(rewrite) {
 async function loadSaved() {
   try {
     S.returning = store.returning(); // (this device read the whole profile before: its start does not wait on the network for the seed)
-    const all = await store.loadAll(metaEarly, bootProgress);
+    const all = await store.loadAll(metaEarly, bootProgress, () => Object.keys(TREES));
     S.loadError = null;
     const prior = await store.journalLoad(); // (writes this device made and the server never acknowledged)
     const baseMeta = jcopy(all.meta || {}); // (what the server or this device's copy had: the settings' changes since are measured against it)
@@ -825,11 +825,11 @@ const AWAY_MS = 10 * 60 * 1000;
 let usedAt = Date.now();
 // One try. The saves already on their way are waited for: the server's copy holds them, so what it is measured against must too (store.serverBase
 // moves when one is acknowledged). Then the settings and the card maps are read: as this device knows them, nothing was saved elsewhere that a held
-// write could replace (a deck write stamps the settings, stampDeck). Otherwise the whole copy is read, to be merged.
+// write could replace (a deck or review write stamps the settings, stampDeck). Otherwise the whole copy is read, to be merged.
 async function readSince() {
   await store.writesSettled();
   S.metaBase = store.serverBase();
-  if (await store.nothingNew(S.metaBase, S.cards)) return null;
+  if (await store.nothingNew(S.metaBase, { ...Object.fromEntries(Object.keys(TREES).map(k => [k, {}])), ...S.cards })) return null;
   syncShow('Syncing…');
   return store.reload(null);
 }

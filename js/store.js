@@ -169,8 +169,8 @@ async function holdsCards(mine) {
   return all.every(Boolean);
 }
 // Has nothing been saved elsewhere since this device had the settings `known` and the cards `mine` ({ tree: map })? Every save of the settings changes
-// them and a deck write stamps them (onDeckSave), and the cards are looked at themselves. (A game or review stored without touching the settings,
-// or a review item whose stamp was written over, is seen at the next full read: within FULL_MS.)
+// them, a deck or review write stamps them (onDeckSave), and the cards are looked at themselves. (A game stored without touching the settings, or an item
+// whose stamp was written over, is seen at the next full read: within FULL_MS.)
 export async function nothingNew(known, mine) {
   const a = await readMeta(); if (a.own || !equalDoc(a.meta || {}, known || {}) || !await holdsCards(new Map(Object.entries(mine)))) return false;
   unmark(a); return true;
@@ -217,7 +217,8 @@ const localWait = () => Math.max(250, LOCAL_WAIT_AT - (typeof performance !== 'u
 // document, are asked for meanwhile, and its games, reviews and deck only when they are needed. A slow copy is not given up: after COPY_MS the
 // server is read too, and whichever comes first is used.
 export const COPY_MS = 8000, COPY_MAX_MS = 60000; // (a copy that never answers is no copy)
-export async function loadAll(onMeta, onProgress) {
+// `trees` () -> the key of every opening there is: one this device holds no cards of may have them on the server
+export async function loadAll(onMeta, onProgress, trees = () => []) {
   if (mode !== 'db') { ready = true; return { meta: mem.meta, games: [], reviews: [], deck: [] }; }
   ready = false;
   let metaGiven = false;
@@ -234,7 +235,7 @@ export async function loadAll(onMeta, onProgress) {
     at('settings');
     const a = await readMeta(), equal = usable && !!known && !a.own && equalDoc(a.meta || {}, known), local = await soon;
     // (what the app has meanwhile changed in these cards is later still, and held until this is known)
-    if (local && equal && await holdsCards(new Map(Object.entries(copyCards(local))))) { unmark(a); return null; }
+    if (local && equal && await holdsCards(everyTree(trees(), copyCards(local)))) { unmark(a); return null; }
     return fromServer(once, onProgress, a);
   })();
   server.catch(() => {});
@@ -254,6 +255,7 @@ export async function loadAll(onMeta, onProgress) {
   ready = true;
   return { ...local, fromCache: true, refresh: server };
 }
+const everyTree = (keys, cards) => new Map([...keys.map(k => [k, {}]), ...Object.entries(cards)]);
 const copyCards = local => splitCards(local.deck.filter(d => d.kind === 'cards')).cards;
 const NOCOPY = { code: 'unavailable', message: 'You chose to open offline, and this device has no copy of your progress yet' };
 // the server's copy again (after a failed or stalled one), same rules
@@ -284,7 +286,7 @@ export const holdingWrites = () => holding;
 // the settings as the server last had them (what this device's changes to them are measured against, in the next start's three-way merge)
 export function setBase(meta) { journalBase = meta ? JSON.parse(JSON.stringify(meta)) : null; persistSoon(); }
 export const serverBase = () => (journalBase ? unpackDoc(journalBase) : null);
-export const heldDeck = () => [...queue].some(([k, q]) => k.startsWith('deck/') && q.body);
+export const heldDeck = () => [...queue].some(([k, q]) => STAMPED.includes(k.split('/')[0]) && q.body);
 // Waits until no settings or deck write is on its way to the server (held ones are not). Rejects after `ms`: offline, a write is not acknowledged
 // until the network is back.
 export const SETTLE_MS = 10000;
@@ -367,6 +369,7 @@ if (typeof window !== 'undefined') {
 }
 // called at every write of a deck document to the database: the app stamps the settings, so that reading them alone tells another device that the
 // deck changed
+const STAMPED = ['deck', 'reviews']; // (a review holds what he stepped through: written whole too)
 let deckSaved = () => {};
 export const onDeckSave = f => { deckSaved = f; };
 export function saveMeta(meta) {
@@ -382,7 +385,7 @@ export function put(coll, id, body) {
   removed.delete(coll + '/' + id);
   if (!b.pending) deferred.delete(coll + '/' + id); // (a checkpoint kept here is older than this)
   const p = enqueue(coll + '/' + id, base.collection(coll).doc(id), pack(b), [coll, id]);
-  if (coll === 'deck') deckSaved(); // (after the document: a stamp that came first would tell another device it has everything)
+  if (STAMPED.includes(coll)) deckSaved(); // (after the document: a stamp that came first would tell another device it has everything)
   return p;
 }
 // A game saved part way (pending: true) never replaces a finished copy: another device or the cloud job may have finished it (docs/cloud-analysis.md).
@@ -436,7 +439,7 @@ export function remove(coll, id) {
   if (mode !== 'db') { delete mem[coll][id]; return Promise.resolve(); }
   deferred.delete(coll + '/' + id); removed.add(coll + '/' + id); noteDeleted(coll);
   const p = enqueue(coll + '/' + id, base.collection(coll).doc(id), { __delete: true }, [coll, id]);
-  if (coll === 'deck') deckSaved();
+  if (STAMPED.includes(coll)) deckSaved();
   return p;
 }
 // The move cards of one tree live in the deck collection as one document, id 'cards-<tree>', kind 'cards', the map packed as JSON text.

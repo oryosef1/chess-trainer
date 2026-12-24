@@ -130,6 +130,15 @@ async function readsLittle({ url, browser, check }) {
     await r.pg.evaluate(() => { window.__ct.S.awayMs = 1; }); await sleep(50); await r.pg.evaluate(() => window.dispatchEvent(new Event('pointerdown')));
     check(await poll(() => r.pg.evaluate(K => window.__ct.S.cards[K].c1.reps === 6, K), 8000), 'a lost stamp, the app open all the while: the next tap brings the other device\'s review'); await r.pg.close();
 
+    // an opening learned on the other device alone: this device has no cards of it, and must not start its map from nothing
+    const K2 = await (async () => { const q = await start(), k = await q.pg.evaluate(() => Object.keys(window.__ct.TREES).find(k => !Object.keys(window.__ct.S.cards[k] || {}).length)); await q.pg.close(); return k; })();
+    check(K2 && !db.data.deck['cards-' + K2], `an opening with no cards anywhere (${K2})`); db.data.deck['cards-' + K2] = cardsDoc(K2, { n1: card(T0 + 27000, 4) });
+    r = await start(); check(await r.pg.evaluate(k => ((window.__ct.S.cards[k] || {}).n1 || {}).reps === 4, K2), 'a lost stamp, an opening only the other device learned: its cards are here'); await r.pg.close();
+
+    // a review he stepped through changes the settings' stamp, so the other device looks again
+    r = await start(); const at0 = db.data.meta.deckAt || 0; await r.pg.evaluate(() => window.__ct.store.put('reviews', 'rv-t', { id: 'rv-t', seen: [3] }));
+    check(await poll(async () => (db.data.meta.deckAt || 0) > at0 && !!db.data.reviews['rv-t'], 5000), 'a saved review stamps the settings'); await sleep(500); await r.pg.close();
+
     // settings this device never got to send: read back, they are its own, whatever another device saved meanwhile
     r = await start(); await r.pg.evaluate(() => { const { S, store } = window.__ct; window.__fsOffline = true; S.meta.xp = { ...S.meta.xp, total: S.meta.xp.total + 1 }; store.saveMeta(S.meta); }); await sleep(600); await r.pg.close();
     remote('t-far3', 28000);
