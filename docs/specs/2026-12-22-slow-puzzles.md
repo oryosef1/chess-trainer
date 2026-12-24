@@ -25,6 +25,8 @@ thought through, not a pile of fast ones.
 - After it: one word, one sentence with the reason, a small line (rating change and theme, or "From your game, move N."), Next.
 - His own position: the answer is the best move of the analysis; the line goes on only while his next move takes or checks and every
   other move is clearly worse (`ownLine`, the engine, 8 s at most). Other moves the analysis calls good are accepted.
+  A move it did not keep is searched together with the answer before it counts as a miss: within 5 win % it is right (the
+  review's Retry rule, `asGoodAs`). The stored analysis is quick and often keeps one or two of several equal moves.
 
 ## The end
 

@@ -7260,7 +7260,7 @@ function puzzleLayout(header, note = '', { nav = false } = {}) {
 
 // The options after onNext are for Slow puzzles (js/slowpzui.js): its own task sentence, no advance by itself, a call at the first miss,
 // other first moves that count, and its own words and small line after the answer.
-function solvePuzzle(p, { header, showTheme, onResult, onNext, task = '', auto = true, onFail = null, also = [], say: rightSay = null, small: smallOf = null }) {
+function solvePuzzle(p, { header, showTheme, onResult, onNext, task = '', auto = true, onFail = null, also = [], check = null, say: rightSay = null, small: smallOf = null }) {
   puzzleLayout(header);
   document.body.dataset.puzzle = p.id;
   const setup = p.moves[0], sol = p.moves.slice(1);
@@ -7353,7 +7353,6 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext, task = '', auto =
     } catch (e) { mine = reply = null; }
     if (sid !== SID) return;
     if (mine && !mine.l.length) mine = null; if (reply && !reply.l.length) reply = null;
-    busy = false;
     const w0 = mine ? winFor(mine.l[0], me) : 100;
     const w1 = reply ? winFor(reply.l[0], me) : new Chess(after).isCheckmate() ? 100 : 50;
     const mateWas = mine && mine.l[0] && mine.l[0].t === 'm' && w0 > 50;
@@ -7363,6 +7362,13 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext, task = '', auto =
       played.push(uci); wrong.u = null;
       return finish(true, 'That wins too, by a different road than the puzzle.');
     }
+    // a position of his own has no proof that one move alone works: his move and the solution are searched together before it counts as a miss
+    if (check && !mateWas && w0 - w1 < 15) {
+      const good = await check(posFen, uci, sol[k]);
+      if (sid !== SID) return;
+      if (good) { busy = false; played.push(uci); wrong.u = null; return finish(true, 'That was a good move.'); }
+    }
+    busy = false;
     sfx.bad(); fail();
     const restore = async () => { wrong.u = null; board.clearArrows(); await board.set(posFen, false); board.lastMove(lastUci); board.enable(me); };
     const san = mv.san;

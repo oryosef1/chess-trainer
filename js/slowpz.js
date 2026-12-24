@@ -6,6 +6,7 @@
 //   m?: what the move he missed was, done: bool }. A missed one returns by the app's deck ('z-' or 'p-' items), not from here.
 import { Chess } from '../lib/chess.js';
 import { winFor } from './core.js';
+import { gradeMove } from './retry.js';
 import { VILLAIN_THEMES, DRILL_THEMES } from './puzzles.js';
 
 export const SIZE = 5, OWN_MAX = 2, REST_DAYS = 60, HREF = '#slow';
@@ -178,6 +179,12 @@ export function endSentence(list) {
   return kinds.has('quiet') || kinds.has('promote')
     ? 'Look at every check and capture, then at the other moves.'
     : 'Look at every check and capture before you choose your move.';
+}
+
+// A move in a position of his own that is not one of the stored good moves: is it as good as the solution? One search of the two together,
+// to one depth (js/retry.js, the review's Retry rule). A search that fails or is too shallow says nothing: false.
+export async function asGoodAs({ fen, uci, best, me, search, ...depth }) {
+  return (await gradeMove({ fen, uci, me, lines: [{ pv: [best], dp: 0 }], search, ...depth })).right === true;
 }
 
 /* ---------------- a line for a position of his games ---------------- */
