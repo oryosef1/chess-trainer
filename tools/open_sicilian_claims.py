@@ -328,7 +328,7 @@ why('nj-e6', 'f3', lambda y: att(y, 'f3', 'e4'))
 why('nj-e6', 'g4', lambda y: on(y, 'f6', 'n') and legal(y + ' h6 Qd2 Bb7 g5'))
 opt('nj-e6', 'f3', lambda b, y: att(y, 'f3', 'e4', 'g4') and sound(y, 0))
 num('nj-e6', 'engine: about +0.4', asked('nj-e6') + ' f3')
-opt('nj-e6', 'Nf5', lambda b, y: both(bm(y, 'exf5'), mat(B(y + ' exf5 exf5')) <= mat(B(y)) - 2, fig(y, True, '5')))
+opt('nj-e6', 'Nf5', lambda b, y: both(bm(y, 'exf5'), mat(B(y + ' exf5 exf5')) <= mat(B(y)) - 2, fig(y, True, '5.5')))
 opt('nj-e6', 'Bd3', lambda b, y: both(inpv(y, 'b5', 'Bb7', n=8), eq(y)))
 fact('nj-e6', 'He has three main answers: 8...h6 (stops g5 for a while), 8...Nfd7 (the knight leaves before g5 comes) and 8...b4 (his own storm).',
      lambda: L('nj-e6-h6', 16) == e6 + ' h6' and L('nj-e6-nfd7', 16) == e6 + ' Nfd7' and L('nj-e6-b4', 16) == e6 + ' b4' and att(e6 + ' h6', 'h6', 'g5'))

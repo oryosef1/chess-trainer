@@ -3251,7 +3251,7 @@ export const DRPIECES = [
     {
      "san": "Bg4",
      "t": "...Bg4",
-     "why": "This gives White time and the two bishops. After 7.Qb3 Bxf3 8.gxf3 e6 9.Ba4 Qc8 10.Be3 a6 he has the better game."
+     "why": "This gives White time and the two bishops. After 7.Qb3 Bxf3 8.gxf3 e6 9.Ba4 Qc8 10.Be3 a6 he has good play for the pawn."
     },
     {
      "san": "Bd7",

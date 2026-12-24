@@ -247,7 +247,7 @@ export const NPIECES = [
     quiz: { before: 'f3', q: 'He played 6...e6. Your plan is g4 and g5 against his f6 knight. What comes first?', mark: ['f2', 'e4'],
       options: [
         { san: 'f3', t: 'f3, guarding e4', why: 'Right. e4 is safe, ...Ng4 is stopped, and g4 is ready (engine: about +0.4).' },
-        { san: 'Nf5', t: 'Nf5, a knight sacrifice', why: '...exf5 and you are a piece down with nothing for it (engine: Black about +5). A knight jump to f5 needs your pieces out first.' },
+        { san: 'Nf5', t: 'Nf5, a knight sacrifice', why: '...exf5 and you are a piece down with nothing for it (engine: Black about +5.5). A knight jump to f5 needs your pieces out first.' },
         { san: 'Bd3', t: 'Bd3, developing', why: 'The bishop does not help the attack. ...b5 and ...Bb7 aim at e4 and he is fine (engine: about equal).' },
       ], answer: 0 },
     plan: { text: 'He has three main answers: 8...h6 (stops g5 for a while), 8...Nfd7 (the knight leaves before g5 comes) and 8...b4 (his own storm). Each has its own line. Your plan stays the same: Qd2, castle long, then h4 and g5.',

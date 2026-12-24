@@ -939,7 +939,7 @@ export const HE_DRAGON = {
  "Take the centre and keep the ⟦0⟧ on ⟦1⟧ safe. The ⟦2⟧ on ⟦3⟧ supports it.": "תיקח את המרכז ותשמור על ה⟦0⟧ ב־⟦1⟧ בטוח. ה⟦2⟧ ב־⟦3⟧ תומך בו.",
  "Make the ⟦0⟧ decide. It must take on ⟦1⟧ or go back, and you keep your extra ⟦2⟧.": "תכריח את ה⟦0⟧ להחליט. הוא חייב לקחת ב־⟦1⟧ או לחזור, ואתה שומר על ה⟦2⟧ הנוסף שלך.",
  "White played ⟦0⟧, pinning your ⟦1⟧ to your ⟦2⟧. How do you break the pin?": "הלבן שיחק ⟦0⟧ ורתק את ה⟦1⟧ שלך אל ה⟦2⟧ שלך. איך אתה שובר את הריתוק?",
- "This gives White time and the two bishops. After ⟦0⟧ he has the better game.": "זה נותן ללבן זמן ואת זוג הרצים. אחרי ⟦0⟧ יש לו משחק טוב יותר.",
+ "This gives White time and the two bishops. After ⟦0⟧ he has good play for the ⟦1⟧.": "זה נותן ללבן זמן ואת זוג הרצים. אחרי ⟦0⟧ יש לו משחק טוב תמורת ה⟦1⟧.",
  "Right. The ⟦0⟧ breaks the pin and covers ⟦1⟧, so you are ready to castle and keep your ⟦2⟧.": "נכון. ה⟦0⟧ שובר את הריתוק ומכסה את ⟦1⟧, אז אתה מוכן להצריח ולשמור על ה⟦2⟧ שלך.",
  "The ⟦0⟧ leaves the centre too early. After ⟦1⟧ White is much better.": "ה⟦0⟧ עוזבת את המרכז מוקדם מדי. אחרי ⟦1⟧ הלבן עומד טוב יותר בהרבה.",
  "Play ...⟦0⟧, ...⟦1⟧ and ...⟦2⟧, and castle. If White takes on ⟦3⟧, take back with the ⟦4⟧. Keep your ⟦5⟧ and trade pieces.": "תשחק ...⟦0⟧, ...⟦1⟧ ו־...⟦2⟧, ותצריח. אם הלבן לוקח ב־⟦3⟧, תיקח בחזרה עם ה⟦4⟧. תשמור על ה⟦5⟧ שלך ותחליף כלים.",

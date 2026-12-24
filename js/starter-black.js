@@ -138,7 +138,7 @@ export const SB_E4PIECES = [
     quiz: {
       before: 'Nxe4', q: 'White castled and left the e4 pawn guarded only once. What do you do?', mark: ['e4', 'f6'],
       ok: ['...Nxe4, taking the pawn', 'Right. The pawn is yours, and if d4 comes you play ...Nd6 and ...dxc6.'],
-      bad: [['Bc5', '...Bc5, developing', 'Nxe5 and White wins a pawn, because ...Nxe5 d4 attacks both the bishop and the knight.'],
+      bad: [['Bc5', '...Bc5, developing', 'Nxe5, and after ...Nxe5 d4 hits both the bishop and the knight: White gets the piece back and is a little better.'],
         ['d6', '...d6, protecting e5', 'Fine, but White gets a free game with d4. The Berlin is more active.']],
     },
     plan: {
@@ -398,7 +398,7 @@ SB_DPIECES.push(
       before: 'e6', q: 'White played the quiet c3. How do you set up your pieces?', mark: ['e6', 'd5'],
       ok: ['...e6, supporting d5', 'Right. The pawn on d5 is solid, and your bishop on f8 has the diagonal.'],
       bad: [['e5', '...e5, striking at once', 'dxe5 and you lose a pawn: your pieces are not out yet, so the break comes too early.'],
-        ['Bf5', '...Bf5, developing', 'dxc5 and White wins a pawn: the pawn on c5 falls and you have nothing for it.']],
+        ['Bf5', '...Bf5, developing', 'dxc5 takes your pawn on c5 and White is better.']],
     },
     plan: {
       text: 'You play ...e6, ...Bd6, ...O-O and then ...Qe7 and ...e5 when ready. If White trades with Bxd6, take back with the queen and play ...e5. The typical mistake is to rush ...e5 before your pieces are out.',

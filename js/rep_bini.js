@@ -32,7 +32,7 @@ const S_PIECES = [
       Nc6: 'Develop with a threat to d4 instead of taking back. Your pieces come out fast.',
       Kxf7: 'Take back with the king. It looks odd, but your rook comes to e8 at once, and White\'s king is the weaker one.',
       'Bb4+': 'Check, so White has to block. Every move you make comes with a threat.',
-      Re8: 'Rook to the open e-file, at the e3 bishop. You have a strong attack for the pawns (engine: Black clearly better, about +3).',
+      Re8: 'Rook to the open e-file, at the e3 bishop. You have a strong attack for the pawns (engine: Black clearly better, about +3.5).',
     },
     quiz: { before: 'e6', q: 'White played c4 to keep his extra pawn. What is the sharpest way to play?', mark: ['d5', 'e6'],
       options: [
