@@ -47,6 +47,14 @@ test('a move in Hebrew text is one left-to-right unit, with its ? and ! and with
   assert.ok(t.includes('⟦0⟧?'));
 });
 
+test('the question mark that ends a Hebrew sentence is not the move\'s mark', () => {
+  const I = a => `\u2066${a}\u2069`, { keep } = mask('Is it safe to play Qg5?');
+  assert.equal(unmaskHe('האם בטוח לשחק ⟦0⟧?', keep), `האם בטוח לשחק ${I('Qg5')}?`);
+  assert.equal(unmaskHe('אחרי ⟦0⟧!', keep), `אחרי ${I('Qg5!')}`);          // a "!" is the move's
+  assert.equal(unmaskHe('⟦0⟧?', keep), I('Qg5?'));                          // a move alone keeps its mark
+  assert.equal(unmaskHe('⟦0⟧?? מפסיד', keep), `${I('Qg5??')} מפסיד`);
+});
+
 test('the queen is feminine: the predicate after her takes its feminine form, the others stay masculine', () => {
   assert.equal(unmaskHe('ה⟦0⟧ מותקף.', ['queen']), 'המלכה מותקפת.');
   assert.equal(unmaskHe('ה⟦0⟧ שלך ב־⟦1⟧ כבר היה מותקף', ['queen', 'e4']), 'המלכה שלך ב־⁦e4⁩ כבר הייתה מותקפת');

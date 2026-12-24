@@ -108,8 +108,9 @@ export const queenFix = (t, keep) => {
 };
 // A full stop or colon after a name or a move ("...נגד Mirnuiy.") ends the Hebrew sentence, so it stays outside the isolate and right-to-left text puts
 // it on the left, where the sentence ends. Inside the isolate it showed on the right, between the Hebrew and the name.
-// a "?" or "!" right after a move is the move's own mark ("9...Qd5?"): it goes inside the isolate, or right-to-left text puts it on the wrong side
-const fill = (t, keep, show) => queenFix(t, keep).replace(/(\.\.\.|…)?⟦(\d+)⟧([?!]{1,2})?/g, (_, d = '', i, mark = '') => { const k = keep[+i]; if (k == null) return d + mark; const mv = /[A-Za-z]/.test(k) && !PIECE_HE[k] && !heDate(k); return (DOTS.test(k) ? '' : d) + show(mv ? k + mark : k) + (mv ? '' : mark); });
+// a "?" or "!" right after a move is the move's own mark ("9...Qd5?"): it goes inside the isolate, or right-to-left text puts it on the wrong side.
+// But one "?" that ends a Hebrew sentence is the question's ("האם בטוח לשחק Qg5?"): it stays outside, at the left end, and does not read as "a bad move"
+const fill = (t, keep, show) => { const s = queenFix(t, keep), heb = /[\u05d0-\u05ea]/.test(s); return s.replace(/(\.\.\.|…)?⟦(\d+)⟧([?!]{1,2})?/g, (m, d = '', i, mark = '', at) => { const k = keep[+i]; if (k == null) return d + mark; const mv = /[A-Za-z]/.test(k) && !PIECE_HE[k] && !heDate(k), own = mv && !(heb && mark === '?' && at + m.length === s.length); return (DOTS.test(k) ? '' : d) + show(own ? k + mark : k) + (own ? '' : mark); }); };
 // the Hebrew string with its moves, squares, pieces, names and dates put back (moves isolated left-to-right, pieces and dates in Hebrew)
 export const unmaskHe = (t, keep) => fill(t, keep, heOf);
 const unmask = (t, keep) => fill(t, keep, lang === 'he' ? heOf : k => k);
