@@ -9573,7 +9573,12 @@ function vCourse(L, i, score) {
       b.classList.add(o.ok ? 'right' : 'wrong'); o.ok ? sfx.good() : sfx.bad(); buzz(o.ok ? 30 : 80);
       { const w = [].concat(o.why); $('#why').innerHTML = `<div class="helpbox ${o.ok ? '' : 'warn'}"><p><b>${o.ok ? 'Right.' : 'Not quite.'}</b> ${esc(w[0])}</p>${w.slice(1).map(t => `<p>${esc(t)}</p>`).join('')}</div>`; }
       if (o.san && board) { board.clearArrows && board.clearArrows(); const c = new Chess(st.fen); try { const mv = c.move(o.san); board.arrow(mv.from + mv.to, o.ok ? 'good' : 'bad'); } catch (e) { /* not a move */ } }
-      if (o.ok) { open = false; for (const x of view.querySelectorAll('#qopts button')) x.disabled = true; $('#cnext').disabled = false; showBelowBoard($('#why')); }
+      if (o.ok) {
+        open = false; for (const x of view.querySelectorAll('#qopts button')) x.disabled = true; $('#cnext').disabled = false;
+        // (scroll by what the answer lacks under the bar, no more: otherwise the options jumped up under the finger for nothing)
+        const under = $('#why').getBoundingClientRect().bottom - view.querySelector('.actions').getBoundingClientRect().top;
+        if (under > 0) window.scrollBy({ top: under + 8, behavior: 'smooth' });
+      }
     };
   }
   if (!st.fen) return;
