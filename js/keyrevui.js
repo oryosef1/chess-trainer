@@ -4,7 +4,7 @@
 import { Chess } from '../lib/chess.js';
 import { fensOf } from './core.js';
 import { bsHtml, bsSet, btns, showLine, menuAdd, hintNext, moveSay } from './bscreen.js';
-import { momentPlies, sureMoments, MOMENTS, keyState, nextMoment, markAnswered, accepted, gradeStored, gradeKey, moveNo, resultWord, startLines, reason, punishOf, rememberPick, betterSay, captionSay } from './keyrev.js';
+import { momentPlies, sureMoments, unchecked, isMoment, MOMENTS, keyState, nextMoment, markAnswered, accepted, gradeStored, gradeKey, moveNo, resultWord, startLines, reason, punishOf, rememberPick, betterSay, captionSay } from './keyrev.js';
 import { reviewStructure, fitWords } from './gamestruct.js';
 import { closer } from './retry.js';
 import { T } from './reviewtext.js';
@@ -19,25 +19,44 @@ export function keyReview(ctx) {
   const fens = fensOf(g), me = g.color;
   let run = null; // the run on screen: { plies, again }; while the deeper check runs `plies` holds the moments it has passed, and grows
   let waited = false, stall = 0; // stall: a timer while the screen waits for the check
+  let asked = null; // the moment on screen: { ply, i, open (nothing of the check under it yet), ev, idle() (he has not played at it), here() }
   let drawn = ''; // what the start page says now: the check's progress redraws it only when that changes
   let waiting = null; // between two moments, when the next one is not checked yet: what to do when the check moves
 
   // the deeper check: the positions it has not searched yet (null: over, or it did not move for WAIT_MAX and is not waited for)
   const pend = () => (waited ? null : ctx.pending());
   const picks = () => momentPlies(g, ctx.labels());
-  const sure = () => sureMoments(g, ctx.labels(), pend());
+  // (a check that stalled: still the moments it has passed, when there is one)
+  const sure = () => {
+    if (!waited) return sureMoments(g, ctx.labels(), ctx.pending());
+    const s = sureMoments(g, ctx.labels(), ctx.pending());
+    return s.length ? s : picks();
+  };
+  // after a stall: the moments of the game not yet in the run (the unchecked ones), asked after the checked ones
+  const unasked = () => (waited && ctx.pending() ? picks().filter(p => !run.plies.includes(p)).slice(0, Math.max(0, MOMENTS - run.plies.length)) : []);
   // the moments as known now: the checked ones and, while the check runs, the ones it has still to look at
   const known = () => [...new Set([...(run ? run.plies : []), ...sure(), ...(pend() ? picks() : [])])].slice(0, MOMENTS);
   const grow = () => { for (const p of sure()) if (run.plies.length < MOMENTS && !run.plies.includes(p)) run.plies.push(p); };
-  const arm = () => { clearTimeout(stall); if (pend()) stall = setTimeout(() => { if (!ctx.alive()) return; waited = true; checked(); }, WAIT_MAX); };
+  const arm = () => { clearTimeout(stall); if (pend()) stall = setTimeout(() => { if (!ctx.alive()) return; waited = true; checked(); }, (ctx.wait && ctx.wait()) || WAIT_MAX); };
   // every moment answered and nothing left to check: reviewed
-  const settle = () => { if (!pend() && run && run.plies.length && !rev.km && run.plies.every(p => (rev.kp || []).includes(p))) { rev.km = true; if (ctx.tracked()) ctx.save(); } };
+  const settle = () => { if (!pend() && run && run.plies.length && !rev.km && !unasked().length && run.plies.every(p => (rev.kp || []).includes(p))) { rev.km = true; if (ctx.tracked()) ctx.save(); } };
   // the check moved (js/app.js, after each position and when it ends)
   function checked() {
     if (!ctx.alive()) return;
     if ($('#kr-start')) return start(true);
     if (waiting && $('#kr-wait')) return waiting();
+    if (recheck()) return;
     settle();
+  }
+  // A moment asked before its check came (a stall) and not yet played at: the check in, it is left quietly when there is nothing to ask there
+  // any more, and put up again when the answer changed.
+  function recheck() {
+    const a = asked;
+    if (!a || !a.open || !a.here() || !a.idle() || unchecked(a.ply, ctx.pending())) return false;
+    a.open = false;
+    if (!isMoment(g, ctx.labels(), a.ply)) { run.plies.splice(a.i, 1); advance(a.i - 1); return true; }
+    if (g.ev[a.ply] !== a.ev) { moment(a.i); return true; }
+    return false;
   }
   const full = () => { ctx.engage(); ctx.full(); };
   const menuRows = extra => [...extra, ['krfull', 'Full game']];
@@ -109,6 +128,8 @@ export function keyReview(ctx) {
     waiting = null; grow();
     const k = nextMoment(run.plies, rev, i, run.again);
     if (k != null) return moment(k);
+    const more = unasked();
+    if (more.length) { run.plies.push(...more); return advance(i); }
     if (pend() && known().some(p => !run.plies.includes(p))) return wait(i);
     settle();
     return run.plies.length ? end() : start();
@@ -245,6 +266,7 @@ export function keyReview(ctx) {
       paint();
     }
     mount(); ctx.board().enable(me); ask();
+    asked = { ply, i, ev, open: unchecked(ply, ctx.pending()), idle: () => !tries && !hinted && !finished && !checking, here };
     if (window.__ct) window.__ct.krNow = { ply, i, plies: run.plies, accepted: ev.l.map(l => l.pv[0]).filter(u => accepted(g, ply, before, u, ctx.depth().floor)), best };
     window.scrollTo(0, 0);
   }

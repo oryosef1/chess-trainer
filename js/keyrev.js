@@ -50,6 +50,9 @@ export function momentPlies(g, labels) {
 // changes its answer.
 const restsOn = p => [p, p + 1, p - 1]; // (in the order the question needs them)
 export const sureMoments = (g, labels, pend) => momentPlies(g, labels).filter(p => !pend || restsOn(p).every(i => !pend.has(i)));
+export const unchecked = (p, pend) => !!pend && restsOn(p).some(i => pend.has(i));
+// whether there is still something to ask for at this move (momentPlies without its limit of three): false once the deeper check clears it
+export const isMoment = (g, labels, ply) => keyOrder(g, labels, Infinity).top.some(e => e.ply === ply && lineAt(g, e.ply) && !alreadyLost(e.wb) && !asGood(g, e.ply));
 // The position of `left` the check should search next so that the first question comes soonest: the moments' own, in move order (null: any).
 export function checkNext(g, labels, left) {
   for (const p of momentPlies(g, labels)) for (const i of restsOn(p)) if (left.includes(i)) return i;

@@ -138,6 +138,37 @@ export async function krcheck({ url, browser: given } = {}) {
     check('and with no connection the question still comes', came, await page.evaluate(() => document.querySelector('#view').innerText.slice(0, 120)));
   }, { tb: () => {}, file: tbFile }); // (the request is never answered: it ends at TB.probe's own 5 s)
 
+  /* e. a stalled check: a checked moment is asked first; one the check then clears is left quietly unless he has played */
+  const stalled = async (page, holdAll) => {
+    const [x] = (await pick(page)).filter(x => x.m.length >= 2 && x.m[1] - x.m[0] > 2);
+    await stand(page, [x.id], 60);
+    await page.evaluate(async ([id, plies]) => {
+      const C = await import('./js/core.js'), g = window.__ct.S.byId[id], f = C.fensOf(g);
+      for (const p of plies) for (const i of [p - 1, p, p + 1]) if (f[i]) window.__dc.hold.add(f[i]);
+      window.__ct.krWait = 2500;
+    }, [x.id, holdAll ? x.m : [x.m[0]]]);
+    // (holdAll: no moment is checked and the check hangs; else only the first one is not)
+    await uncheck(page, x.id, holdAll ? x.m : [x.m[0]]);
+    return x;
+  };
+  // the check comes back saying the move of the game was the best one at the first moment
+  const clear = (page, x) => page.evaluate(async ([id, ply]) => {
+    const C = await import('./js/core.js'), g = window.__ct.S.byId[id], f = C.fensOf(g), D = window.__dc, next = D.map[f[ply + 1]].e.l[0];
+    D.map[f[ply]].e = { ...D.map[f[ply]].e, b: g.uci[ply], l: [{ ...next, pv: [g.uci[ply], ...next.pv] }] };
+    D.hold.clear(); for (const r of D.waiting.splice(0)) r();
+  }, [x.id, x.m[0]]);
+  for (const played of [false, true]) await part(played ? 'g' : 'f', async page => {
+    const x = await stalled(page, true);
+    await goto(page, `game-${x.rid}`);
+    await page.waitForSelector('#hint', { timeout: 30000 }); await sleep(page, 800);
+    const asked = await nowPly(page);
+    if (played) { await page.click('#hint'); await sleep(page, 400); }
+    await clear(page, x); await sleep(page, 3000);
+    const now = await nowPly(page);
+    if (!played) check('a moment the check clears, not yet played at, is left quietly', asked === x.m[0] && now !== x.m[0], `asked ${asked}, then ${now}`);
+    else check('after he has played at it (a hint), it stays', asked === x.m[0] && now === x.m[0], `asked ${asked}, then ${now}`);
+  });
+
   console.log(`krcheck: ${n} checks, ${fails.length} failed`);
   if (!given) await browser.close();
   return fails.length;

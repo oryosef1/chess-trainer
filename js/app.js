@@ -3094,7 +3094,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
 
   // the start, the key moments and the end. A game with no analysed move of his has no start: its summary says where the analysis stands.
   const kr = keyReview({ view, g, rev, sfx, esc, resultKind: c.score === 1 ? 'win' : c.score === 0 ? 'loss' : 'draw', startFen: g.startFen || ANA_START,
-    labels: () => LB, alive: () => sid === SID, preview: () => preview, tracked: () => track, pending: () => deepPend, engage, save: () => checkDone(true),
+    labels: () => LB, alive: () => sid === SID, preview: () => preview, tracked: () => track, pending: () => deepPend, wait: () => window.__ct && window.__ct.krWait, engage, save: () => checkDone(true),
     header: head, badge: () => fpHead(), bar: topbar, newBoard: (el, o) => { if (board) board.destroy(); board = new Board(el, o); return board; },
     dropBoard: () => { if (board) { board.destroy(); board = null; } }, board: () => board, demo: boardDemo,
     anaHere: fn => anaHere(() => { const a = fn(); return a && { ...a, src: rid }; }), // (the game's own moves keep its labels there)
