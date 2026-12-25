@@ -13,6 +13,7 @@ add(`Move ${ph(0)}`, `מסע ${ph(0)}`);
 add('Full game', 'המשחק המלא');
 add('Review again', 'סקירה נוספת');
 add('Remember this', 'לזכור מהמשחק');
+add('You left your line at ⟦0⟧ (your line: ⟦1⟧).', 'עזבת את הווריאנט שלך ב־⟦0⟧ (הווריאנט שלך: ⟦1⟧).');
 add('Look at captures and threats first.', 'קודם תבדוק לקיחות ואיומים.');
 add('Look at every check first.', 'קודם תבדוק כל שח.');
 add('Before you move, ask what he threatens.', 'לפני שתזיז, תשאל את עצמך מה הוא מאיים.');

@@ -61,6 +61,9 @@ export function keyReview(ctx) {
     requestAnimationFrame(fit);
   }
 
+  // where he left his own opening line, a tap to that line (only when he did: ctx.leftLine)
+  const leftLine = () => { const l = ctx.leftLine(); return l ? `<p class="bsmall" id="krleft"><a href="#${esc(l.hash)}">${esc(l.say)}</a></p>` : ''; };
+
   /* ----- the start: the first question, or (see above) the result, what decided it, one button ----- */
   function start(progress = false) {
     ctx.mode('start'); ctx.dropBoard(); run = null; waiting = null;
@@ -80,7 +83,7 @@ export function keyReview(ctx) {
       : ['krall', 'Full game'];
     const quiet = plies.length || busy ? (done && ['krall', 'Full game', 'alt']) : ['krdone', 'Done', 'alt'];
     view.innerHTML = `${ctx.header()}<section class="kr" id="kr-start">${ctx.badge()}<h2 class="krres" data-r="${ctx.resultKind}">${resultWord(g)}</h2>
-      ${say ? `<p class="krsay">${esc(say)}</p>` : ''}${none ? `<p class="krsay" id="kr-none">${esc(none)}</p>` : ''}
+      ${say ? `<p class="krsay">${esc(say)}</p>` : ''}${none ? `<p class="krsay" id="kr-none">${esc(none)}</p>` : ''}${plies.length || busy ? '' : leftLine()}
       <p class="deepnote" id="deepnote" hidden></p></section>
       <div class="actions">${btns(quiet, main)}</div>`;
     menuAdd(view, menuRows([])); wireMenu();
@@ -257,7 +260,7 @@ export function keyReview(ctx) {
     const b = ctx.board(); if (ply > 0) b.lastMove(g.uci[ply - 1]); b.arrow(best, 'good'); b.arrow(g.uci[ply], 'bad');
     ctx.anaHere(() => ({ start: ctx.startFen, moves: g.uci.slice(0, ply), color: me }));
     $('.bs').classList.add('krend');
-    bsSet(view, 'show', { msg: 'Remember this', prompt: '', say, why: ex ? `<p class="bsmall">${esc(ex)}</p>` : '', small: `Move ${moveNo(fens, ply)}`, act: btns(['krall', 'Full game', 'alt'], ['krdone', 'Done']) });
+    bsSet(view, 'show', { msg: 'Remember this', prompt: '', say, why: (ex ? `<p class="bsmall">${esc(ex)}</p>` : '') + leftLine(), small: `Move ${moveNo(fens, ply)}`, act: btns(['krall', 'Full game', 'alt'], ['krdone', 'Done']) });
     structLine(`${say} ${ex}`);
     menuAdd(view, menuRows([])); wireMenu();
     $('#krall').onclick = full;

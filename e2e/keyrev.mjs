@@ -301,6 +301,33 @@ export async function keyrev({ url, browser: given } = {}) {
         check(dev, 'a link to a move opens the full game at it', !(await page.$('#kr-start')) && (await page.evaluate(() => window.__tb.fen())).split(' ')[0] === g.deep.fen.split(' ')[0]);
         await state('deeplink', MAX.step, true);
       }
+      /* where he left his own line: one line at the end of the review, a tap to that line; nothing when the opponent left first */
+      const lines = await page.evaluate(async () => {
+        const R = await import('./js/review.js'), K = await import('./js/keyrev.js'), { S, caroMatch, loadOpenings, bookNow } = window.__ct; await loadOpenings();
+        const all = S.games.filter(g => g.san && !g.startFen && S.imported.has(g.id) && !g.pending && S.cls[g.id] && g.ev).map(g => ({ g, r: caroMatch(g) })).filter(x => x.r);
+        const out = x => x && { rid: x.g.rid, n: K.momentPlies(x.g, R.labelGame(x.g, { book: bookNow() })).length, played: x.r.played, hash: `#${x.r.T.line}-${x.r.P.id}` };
+        return { me: out(all.find(x => x.r.who === 'me' && x.r.L >= 2)), him: out(all.find(x => x.r.who === 'him')), seen: all.map(x => x.r.who + x.r.L).join(' ') };
+      });
+      const toEnd = async x => {
+        await go(`game-${x.rid}`, '#hint, #kr-start');
+        if (x.n && await page.$('#krgo')) await page.click('#krgo');
+        await has('#hint, #krdone');
+        for (let k = 0; k < 4 && !(await page.$('#krdone')); k++) { await giveUp(); await page.click('#cont'); await has('#hint, #krdone'); }
+        await sleep(page, 600);
+      };
+      check(dev, 'the backup has a game he left his line in', !!lines.me, lines.seen);
+      if (lines.him) { await toEnd(lines.him); check(dev, 'the opponent left first: the end says nothing of it', !(await page.$('#krleft'))); }
+      if (lines.me) {
+        await toEnd(lines.me);
+        const got = await page.evaluate(() => ({ say: document.querySelector('#krleft')?.textContent || '', hash: document.querySelector('#krleft a')?.getAttribute('href') }));
+        check(dev, 'he left his line: the end says where, and links that line', got.say.includes(lines.me.played) && got.hash === lines.me.hash && (dev.endsWith('-he') ? /[א-ת]/.test(got.say) : /^You left your line at .+ \(your line: .+\)\.$/.test(got.say)), JSON.stringify(got));
+        const m = await measure(page), f = faults(m, { max: MAX.step });
+        check(dev, 'the rules on the end with that line', !f.length, f.join(' ; '));
+        await shot(page, `keyrev-${dev}-end-left`);
+        await page.click('#krleft a'); await sleep(page, 1500);
+        check(dev, 'a tap on it opens the line', (await page.evaluate(() => location.hash)) === lines.me.hash && !(await page.$('#kr-start, #krleft')) && !!(await page.$('#view .topbar, #view h1')), await page.evaluate(() => location.hash));
+        await shot(page, `keyrev-${dev}-end-line`);
+      }
       /* last (the reload drops the backup): one Back leaves a page whose session a reload ended */
       if (g.lost) {
         await go('train', '#view .t2, #view h1, #view .topbar');

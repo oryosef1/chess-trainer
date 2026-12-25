@@ -6,6 +6,7 @@
 #view .kr .krsay{font-size:calc(20px*var(--desk-scale,1));line-height:1.4}
 #view .kr #kr-none{color:var(--soft);font-size:calc(17px*var(--desk-scale,1))}
 #view .kr .deepnote{font-size:calc(14px*var(--desk-scale,1))}
+#view .kr #krleft{font-size:calc(14px*var(--desk-scale,1));line-height:1.35;color:var(--soft)}
 #view .kr .deepnote[hidden],#view .kr .fpbadge[hidden]{display:none}
 body #view:has(> .kr) > .actions > button{font-size:calc(17px*var(--desk-scale,1));font-weight:700;text-transform:none;letter-spacing:0}
 /* the end: "Remember this" is the word of the screen */

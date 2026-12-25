@@ -3084,6 +3084,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     header: head, badge: () => fpHead(), bar: topbar, newBoard: (el, o) => { if (board) board.destroy(); board = new Board(el, o); return board; },
     dropBoard: () => { if (board) { board.destroy(); board = null; } }, board: () => board, demo: boardDemo,
     anaHere: fn => anaHere(() => { const a = fn(); return a && { ...a, src: rid }; }), // (the game's own moves keep its labels there)
+    leftLine: () => (track ? leftOwnLine(g) : null),
     full: () => go(`game-${rid}-full`), mode: m => { mode = m; }, whyWrong, soon,
     // a try the stored lines do not settle is graded as Retry grades it (e2e/keyrev.mjs stands in for the engine with retrySearch)
     search: (f, o) => ((window.__ct && window.__ct.retrySearch) || ((a, b) => engine.search(a, b)))(f, o), depth: () => engine.retryDepth(),
@@ -4883,6 +4884,14 @@ function caroMatch(g) {
   return res;
 }
 const plyLabel = (L, san) => `${Math.floor(L / 2) + 1}${L % 2 ? '...' : '.'}${san}`;
+// The game where HE left one of his lines, for the end of its review: -> { say, hash (that line) } or null. Nothing when the opponent
+// left first, when the line ran to its end, or when he never played the opening (it parts at his first move).
+function leftOwnLine(g) {
+  const r = g.startFen ? null : caroMatch(g);
+  if (!r || r.who !== 'me' || r.L < 2 || !r.P) return null;
+  const book = r.book.split(' or '), mv = r.P.moves.split(' ')[r.L];
+  return { say: `You left your line at ${plyLabel(r.L, r.played)} (your line: ${plyLabel(r.L, book.includes(mv) ? mv : book[0])}).`, hash: `${r.T.line}-${r.P.id}` };
+}
 
 /* ---- the opening panel (docs/specs/2026-12-18-opening-panel.md): the name, your repertoire, where you left it, your games ---- */
 // Fills `el` for the position after `moves` (SAN from the start, or from startFen). color = the side he looks from; exclude = a game id left out of "your games".
