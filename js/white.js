@@ -1,4 +1,4 @@
-// White repertoire after 1.e4 for Or. Same shape as PIECES in caro.js, plus group and an optional trap.
+// White repertoire after 1.e4. Same shape as PIECES in caro.js, plus group and an optional trap.
 // Every move, quiz option and line end checked with Stockfish (see the coach report).
 export const WPIECES = [
  {
@@ -115,7 +115,7 @@ export const WPIECES = [
   },
   "quiz": {
    "before": "Bxd5",
-   "q": "Black hit your bishop with ...d5. In your game you played Nxd4 here and lost. What is the right move?",
+   "q": "Black hit your bishop with ...d5. Nxd4 looks natural here. What is the right move?",
    "mark": [
     "c4",
     "d5",
@@ -130,7 +130,7 @@ export const WPIECES = [
     {
      "san": "Nxd4",
      "t": "Nxd4, taking back the d4 pawn first",
-     "why": "That was your game. ...Nxd4 Qxd4 Be6: the d5 pawn protects the e4 knight, your bishop is still attacked, and Black is clearly better (engine: Black about +0.8)."
+     "why": "...Nxd4 Qxd4 Be6: the d5 pawn protects the e4 knight, your bishop is still attacked, and Black is clearly better (engine: Black about +0.8)."
     },
     {
      "san": "Bb5",
@@ -221,7 +221,7 @@ export const WPIECES = [
   },
   "quiz": {
    "before": "Bxe7",
-   "q": "Black castled. In your game you played Qd2 here and lost. What is the clean move?",
+   "q": "Black castled. Qd2 looks natural here. What is the clean move?",
    "mark": [
     "g5",
     "e7",
@@ -236,7 +236,7 @@ export const WPIECES = [
     {
      "san": "Qd2",
      "t": "Qd2, getting ready for Bh6",
-     "why": "That was your game. ...f6 hits the bishop and ...g5 follows: your bishop and knight get pushed around and Black wins material (engine: Black about +3.5)."
+     "why": "...f6 hits the bishop and ...g5 follows: your bishop and knight get pushed around and Black wins material (engine: Black about +3.5)."
     },
     {
      "san": "h3",
@@ -273,7 +273,7 @@ export const WPIECES = [
   },
   "quiz": {
    "before": "Nd2",
-   "q": "Black's queen went to c4. In your game you played Rxe4+. Is there something better?",
+   "q": "Black's queen went to c4. Rxe4+ looks natural here. Is there something better?",
    "mark": [
     "e4",
     "c4",
@@ -288,7 +288,7 @@ export const WPIECES = [
     {
      "san": "Rxe4+",
      "t": "Rxe4+ at once",
-     "why": "This is what you played. After ...Be6 Black is better: his pieces come out easily (engine: Black about +1)."
+     "why": "After ...Be6 Black is better: his pieces come out easily (engine: Black about +1)."
     },
     {
      "san": "Nxe4",
@@ -718,7 +718,7 @@ export const WPIECES = [
   },
   "quiz": {
    "before": "Bf4",
-   "q": "Black's knight jumped to g4, attacking e5. Twice in your games you played Bxf7+ here. What is best?",
+   "q": "Black's knight jumped to g4, attacking e5. Bxf7+ looks tempting here. What is best?",
    "mark": [
     "g4",
     "e5",
@@ -840,7 +840,7 @@ export const WPIECES = [
     {
      "san": "O-O",
      "t": "O-O, castling first",
-     "why": "That was your game. It is fine, but Black holds on and you only keep an edge (engine: about +1.8, against +5.7). You missed winning a piece."
+     "why": "It is fine, but Black holds on and you only keep an edge (engine: about +1.8, against +5.7). It misses winning a piece."
     },
     {
      "san": "Qe2",
@@ -880,7 +880,7 @@ export const WPIECES = [
   },
   "quiz": {
    "before": "O-O",
-   "q": "Black's knight took back on d5. In your game you played dxe5 here. What is simplest and strongest?",
+   "q": "Black's knight took back on d5. dxe5 looks natural here. What is simplest and strongest?",
    "mark": [
     "d5",
     "e8",
@@ -1097,7 +1097,7 @@ export const WPIECES = [
   },
   "quiz": {
    "before": "Nxe5",
-   "q": "Black's bishop went back to h5. In your game you played Be2. Is there a tactic?",
+   "q": "Black's bishop went back to h5. Be2 looks safe here. Is there a tactic?",
    "mark": [
     "e5",
     "h5",
@@ -1112,7 +1112,7 @@ export const WPIECES = [
     {
      "san": "Be2",
      "t": "Be2, breaking the pin",
-     "why": "That was your game. It is safe, but you missed winning a pawn with a great position."
+     "why": "It is safe, but it misses winning a pawn with a great position."
     },
     {
      "san": "d3",
@@ -1806,23 +1806,23 @@ export const WPIECES = [
   "from": 3,
   "why": {
    "d4": "Take the centre at once. This is the Alapin: c3 was played to prepare d4. 3.Nf3 is playable, but then ...d5 gives Black an easy game.",
-   "e5": "Gain space. This is now a French Advance, your own line.",
+   "e5": "Gain space. This is now a French Advance.",
    "Nf3": "Defend d4 and e5.",
    "a3": "Prepare b4 and stop ...Bb4+ and ...Nb4."
   },
   "quiz": {
    "before": "d4",
-   "q": "Black played 2...e6. In your game you played 3.Nf3 here. What does the Alapin want?",
+   "q": "Black played 2...e6. 3.Nf3 looks natural here. What does the Alapin want?",
    "options": [
     {
      "san": "d4",
      "t": "d4, taking the centre",
-     "why": "Right. After ...d5 e5 you have a French Advance with c3 already played: you know these plans."
+     "why": "Right. After ...d5 e5 you have a French Advance with c3 already played."
     },
     {
      "san": "Nf3",
      "t": "Nf3, developing",
-     "why": "Playable (the engine rates it the same), but ...d5 gives Black an easy game, and you leave your book. With 3.d4 you reach the French Advance plans you already know."
+     "why": "Playable (the engine rates it the same), but ...d5 gives Black an easy game, and you leave the course line. With 3.d4 you get a French Advance, with clear plans."
     },
     {
      "san": "d3",
@@ -1833,7 +1833,7 @@ export const WPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "Play it like your French Advance: b4, Bd3, O-O, and keep the d4-e5 chain. If Black takes ...cxd4, take back with cxd4 and play Nf3 and Nc3: those are your French Advance pieces too.",
+   "text": "Play it like a French Advance: b4, Bd3, O-O, and keep the d4-e5 chain. If Black takes ...cxd4, take back with cxd4 and play Nf3 and Nc3, as in the French Advance.",
    "q": "What did this Sicilian turn into?",
    "options": [
     "A French Advance",
@@ -2397,7 +2397,7 @@ export const WPIECES = [
   },
   "quiz": {
    "before": "d4",
-   "q": "Black answered 2.exd5 with 2...Nf6. In your games you played Bb5+ here. What is best?",
+   "q": "Black answered 2.exd5 with 2...Nf6. Bb5+ looks natural here. What is best?",
    "options": [
     {
      "san": "d4",
@@ -3369,7 +3369,7 @@ export const WPIECES = [
   },
   "quiz": {
    "before": "d5",
-   "q": "Black played 4...g6 before ...Bg7 and ...d5. In your game you played Be3 here and lost. How do you punish it?",
+   "q": "Black played 4...g6 before ...Bg7 and ...d5. Be3 looks natural here. How do you punish this move order?",
    "mark": [
     "c6",
     "d4"
@@ -3388,7 +3388,7 @@ export const WPIECES = [
     {
      "san": "Be3",
      "t": "Be3, developing and guarding d4",
-     "why": "That was your game. ...Bg7 and Black has caught up: his knight is safe and his bishop is strong. You keep only a small edge (engine: about +1.0 against +1.9 for d5)."
+     "why": "...Bg7 and Black has caught up: his knight is safe and his bishop is strong. You keep only a small edge (engine: about +1.0 against +1.9 for d5)."
     }
    ],
    "answer": 0
@@ -4182,7 +4182,7 @@ export const WPIECES = [
   },
   "quiz": {
    "before": "Nc3",
-   "q": "Black's bishop went back to b6. In your game you played h3 here and later pushed d5. What is best?",
+   "q": "Black's bishop went back to b6. h3 looks natural here. What is best?",
    "options": [
     {
      "san": "Nc3",
@@ -4570,7 +4570,7 @@ export const WPIECES = [
   },
   "quiz": {
    "before": "Nxd4",
-   "q": "Black played 5...d6. In your game you played h3 here. What is best?",
+   "q": "Black played 5...d6. h3 looks tempting here. What is best?",
    "options": [
     {
      "san": "Nxd4",
@@ -6926,5 +6926,5 @@ export const WPIECES = [
   "group": "The start, and the Max Lange (3...Nf6)"
  }
 ];
-// learning order: the Max Lange first (where he loses most), then the French and Sicilian
+// learning order: the Max Lange first, then the French and Sicilian
 export const WORDER = ["w-trunk","w-hung","w-tk-d4","w-tk-d6","w-tk-nxe4-d5","w-tk-nxe4-d6","w-ml-nxe4","w-ml-qg6","w-ml-qa5","w-ml-qa5-be7","w-ml-qc4","w-ml-qd7","w-ml5-fxg7","w-ml5-be7","w-ml5-be7-bg4","w-ml5-f6","w-ml5-f6-kg6","w-ml5-qd5","w-ml5-ne7","w-ml-ng4","w-ml-ng4-nf6","w-ml-ne4","w-ml-ng8","w-ml-be7","w-ml-be7-oo","w-ml-d5","w-ml-be7-nxe4","w-ml-be7-c5","w-ml-be7-b6","w-ml-d5-be6","w-ml-be7-c6","w-bc5-ml","w-fr-adv","w-fr-cxd4","w-fr-nh6","w-fr-nf3bd7","w-al-d5","w-al-d5-qd6","w-ml-qh5","w-ml-qd8","w-bc5-bxd4","w-bc5-bxd4-h6","w-fr-c4","w-fr-c4-ne7","w-fr-bd7","w-fr-bd7-nc4","w-fr-c5","w-al-nf6","w-al-nf6-nc3","w-al-nf6-e6","w-al-nf6-bg4","w-al-nc6","w-al-nc6-qa5","w-al-d6","w-al-d6-nb8","w-al-d6-ne7","w-al-e6","w-al-g6","w-al-g6-f6","w-al-nc6-g6","w-al-nc6-g6-bg7","w-al-g6-bg7","w-al-g6-bg7-e6","w-al-g6-d5"];

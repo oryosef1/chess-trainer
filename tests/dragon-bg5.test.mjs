@@ -1,4 +1,4 @@
-// 6.Nxc6 bxc6 7.Be3 Nf6 8.Bc4 e6 9.Bg5: ...h6 is right and 9...d5? loses a piece to 10.e5! (his game 190173261512).
+// 6.Nxc6 bxc6 7.Be3 Nf6 8.Bc4 e6 9.Bg5: ...h6 is right and 9...d5? loses a piece to 10.e5!.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from '../lib/chess.js';
@@ -12,9 +12,9 @@ test('the 9.Bg5 piece: in the learning order, right group, quiz answer ...h6, fr
   assert.ok(P.quiz.options.some(o => o.san === 'd5') && P.quiz.options.some(o => o.san === 'O-O'));
   assert.ok(BINI_DRPIECES.some(x => x.id === P.id), 'Bini reaches it through 5.Nc3 Nc6 too');
 });
-test('the game note: 9...d5? then 10.e5!, the pattern in words, the game id, all legal', () => {
+test('the note: 9...d5? then 10.e5!, the pattern in words, all legal', () => {
   assert.equal(P.trap.start.split(' ').slice(-1)[0], 'Bg5');
   assert.deepEqual(P.trap.moves.split(' ').slice(0, 2), ['d5', 'e5']);
-  for (const w of ['190173261512', '9...d5?', '10.e5!', '9...h6!', 'check e4-e5 before ...d5']) assert.ok(P.trap.text.includes(w), w);
+  for (const w of ['9...d5?', '10.e5!', '9...h6!', 'check e4-e5 before ...d5']) assert.ok(P.trap.text.includes(w), w);
   const c = new Chess(); for (const m of [...P.trap.start.split(' '), ...P.trap.moves.split(' ')]) assert.ok(c.move(m), m);
 });

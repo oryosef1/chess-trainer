@@ -1,4 +1,4 @@
-// The Open Sicilian, Or's White answer to 1...c5 (Or, 2026-12-22; it takes the place of 2.c3, which is parked: js/app.js applyRep).
+// The Open Sicilian, the White answer to 1...c5 (2026-12-22; it takes the place of 2.c3, which is parked: js/app.js applyRep).
 // One set-up wherever it works: Be3, f3, Qd2, long castling, g4. The tree is TREES.najdorf in js/app.js (the key stayed, so saved cards stay).
 // Same shape as PIECES in js/caro.js, plus group and an optional trap. Lines of one group sit together, in the order they are shown.
 // Checked with Stockfish at depth 22: tools/check.py (moves, quiz, line ends) and tools/check_open_sicilian.py (what the texts say).
@@ -15,7 +15,7 @@ const SE = 'e4 c5 Nf3 e6 d4 cxd4 Nxd4';
 const ACC7 = line(SI, 'g6 Nc3 Bg7 Be3 Nf6 Bc4');
 const ACC_B = line(ACC7, 'O-O Bb3');
 const ACC = line(ACC_B, 'd6 f3');
-const ACC_G = line(SI, 'g6 Nc3 Bg7 Be3 Nf6 f3 O-O g4 d5');     // the move order of his game of 2026-12-21
+const ACC_G = line(SI, 'g6 Nc3 Bg7 Be3 Nf6 f3 O-O g4 d5');     // the move order with ...g6 and ...d5
 // the Najdorf: 1.e4 c5 2.Nf3 d6 3.d4 cxd4 4.Nxd4 Nf6 5.Nc3 a6 6.Be3
 const OPEN = 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3';
 const DRAGON = line(OPEN, 'g6 Be3 Bg7 f3 O-O Qd2 Nc6 O-O-O');
@@ -50,7 +50,7 @@ export const NPIECES = [
     plan: { text: 'Then Qd2 and long castling. Your attack is h4 and h5 against his king, with Bh6 to trade his g7 bishop. Against 8...d6 and against 8...a5 there is a line of its own.',
       q: 'What do you do about his g7 bishop?', options: ['Qd2 and Bh6, to trade it', 'Leave it and push f4 and e5 at once', 'Castle short and push the queenside pawns'], answer: 0 },
     trap: { start: line(ACC_G, 'e5 Nd7 f4 f6'), moves: 'Ne6 Qa5 Nxf8',
-      text: 'From your game of 21 December: 7.f3 O-O 8.g4 d5. Here 9.g5 keeps your pawn storm going; 9.e5 was too early (engine: Black about +1.6 after ...Nd7). The game went 10.f4 f6? 11.e6, but there 11.Ne6! was far stronger: it forks his queen, rook and bishop (engine: about +5). Also know that 8.g4 itself allows 8...Qb6! (engine: Black about +1.1), so this line starts with 7.Bc4.' },
+      text: 'After 7.f3 O-O 8.g4 d5, 9.g5 keeps the pawn storm going; 9.e5 is too early (engine: Black about +1.6 after ...Nd7). If 10.f4 f6? comes next, 11.Ne6! is far stronger than 11.e6: it forks his queen, rook and bishop (engine: about +5). Also know that 8.g4 itself allows 8...Qb6! (engine: Black about +1.1), so this line starts with 7.Bc4.' },
   },
   {
     id: 'nj-acc-d6', group: 'Dragon and Accelerated Dragon', name: 'Main line: 8...d6 9.f3 Bd7 10.Qd2 Rc8 11.O-O-O', requires: ['nj-acc'],
@@ -499,7 +499,7 @@ export const NPIECES = [
     },
     quiz: { before: 'Be3', q: 'He has pawns on d6 and e6. Which set-up do you take?', mark: ['d6', 'e6'],
       options: [
-        { san: 'Be3', t: 'Be3, the English Attack', why: 'Right. It is the set-up you already know (engine: about +0.4).' },
+        { san: 'Be3', t: 'Be3, the English Attack', why: 'Right. It is the same set-up as against ...e5 (engine: about +0.4).' },
         { san: 'g4', t: 'g4 at once', why: 'Also good: this is the sharp Keres Attack (engine: about +0.7). It is playable, but it is a new set-up to learn.' },
         { san: 'Bb5+', t: 'Bb5+, a check', why: 'He blocks with ...Nbd7 or ...Bd7 and your bishop has to move again or trade, so the check gets you nothing (engine: about equal).' },
       ], answer: 0 },
