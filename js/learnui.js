@@ -17,9 +17,10 @@ export const plainRow = x => rowHtml({ href: x.href || '', attrs: x.act ? `data-
 export const foldHtml = ({ k, title, side = '', open = false, body }) =>
   `<details class="p5fold" data-k="${esc(k)}"${open ? ' open' : ''}><summary><b>${esc(title)}</b>${side ? `<span class="p5side">${esc(side)}</span>` : ''}</summary>${body}</details>`;
 
-// o: { next: { label, why } | null, rows: [{ href, t, sub }], profileLabel }
+// o: { next: { label, why } | null, pending (the next thing is still being counted: a grey bar holds the button's place), rows: [{ href, t, sub }], profileLabel }
 export function learnHtml(o) {
-  const act = o.next ? actHtml(o.next.label, why(o.next.why)) : '<p class="note p5done">Today\'s learning is done.</p>';
+  const act = o.pending ? '<div class="p5act" data-pending="1" aria-hidden="true"><i class="m-sk" style="height:52px"></i><p class="why"><span>&nbsp;</span></p></div>'
+    : o.next ? actHtml(o.next.label, why(o.next.why)) : '<p class="note p5done">Today\'s learning is done.</p>';
   return pageHtml({ page: 'learn', title: 'Learn', profile: true, profileLabel: o.profileLabel, body: `${act}${listHtml(o.rows.map(plainRow))}` });
 }
 

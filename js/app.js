@@ -2009,11 +2009,11 @@ function todayStep(until) {
     return false;
   } catch (e) { todayJob = null; return true; } // (the page counts it itself, and says what is wrong as it always did)
 }
-// the slices of one visit: they stop when Today is left (the work done stays for the next visit) and draw the page when it is all in. The first
+// the slices of one visit (Today, or Learn: `waiting` is what is on screen until they end): they stop when the page is left (the work done stays for the next visit) and draw the page when it is all in. The first
 // waits for the grey page to be painted; between the others the page only gets its turn (a timer), or a long count would take idle periods apart
-async function todaySlices(run, sid) {
+async function todaySlices(run, sid, waiting = '.t2[data-page=today]', draw = vToday) {
   const turn = () => new Promise(r => setTimeout(r, 0));
-  const left = () => run !== todayRun || sid !== SID || !view.querySelector('.t2[data-page=today]');
+  const left = () => run !== todayRun || sid !== SID || !view.querySelector(waiting);
   await idleWait();
   for (;;) {
     if (left()) { if (run === todayRun && curHash() !== 'today') S.autoNext = false; return; }
@@ -2021,7 +2021,7 @@ async function todaySlices(run, sid) {
     await turn();
   }
   await turn(); if (left()) return; // (the last slice and the drawing: two tasks)
-  const y = window.scrollY; vToday(); window.scrollTo(0, y);
+  const y = window.scrollY; draw(); window.scrollTo(0, y);
 }
 const todayNotices = () => {
   const legacy = S.meta.legacy && !S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size;
@@ -3775,14 +3775,17 @@ const wireFolds = () => { for (const d of view.querySelectorAll('details.p5fold'
 const wireBackTo = home => { const b = view.querySelector('.t2back'); if (b) b.onclick = () => (S.navDepth > 0 ? history.back() : go(home)); };
 const wireMain = fn => { const b = view.querySelector('#p5go'); if (b && fn) b.onclick = fn; };
 const underLearn = o => { view.innerHTML = LU.subHtml({ backLabel: trNow('Back to Learn'), ...o }); wireBackTo('train'); wireFolds(); };
+// its main button is the plan's: while Today is still being counted the rows are drawn with the button's place held (todaySlices)
 function vTrain() {
-  const { X } = dayState(), n = LU.nextLearn(X.input());
-  view.innerHTML = LU.learnHtml({ next: n && { label: n.label, why: n.why }, profileLabel: trNow('Profile'), rows: [
+  const run = ++todayRun, wait = !todayReady() && !todayStep(performance.now() + todayBudget);
+  const X = wait ? null : dayState().X, n = X && LU.nextLearn(X.input());
+  view.innerHTML = LU.learnHtml({ pending: wait, next: n && { label: n.label, why: n.why }, profileLabel: trNow('Profile'), rows: [
     { href: '#puzzles', t: 'Puzzles', sub: `Puzzle rating ${puzState().rating}` },
     { href: '#structure', t: 'Structures', sub: `${structNow().done} of ${SW.DAYS} done` },
     { href: '#endgames', t: 'Endgames', sub: `${ENDGAMES.filter(egItem).length} of ${ENDGAMES.length} lessons` },
     { href: '#lessons', t: 'Lessons', sub: `${LESSONS.filter(lessonItem).length} of ${LESSONS.length} done` },
   ] });
+  if (wait) { S.autoNext = false; todaySlices(run, SID, '.p5[data-page=learn] [data-pending]', vTrain); return; }
   wireMain(n && (() => dayAct(n, X)));
 }
 // Puzzles: the day's puzzle item when it is next, else puzzles; the drills in four folded groups (open: the one an old #tr- address asks for)

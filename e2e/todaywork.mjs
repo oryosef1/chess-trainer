@@ -58,6 +58,17 @@ export async function todaywork({ url, browser }) {
     check(await page.evaluate(() => !document.querySelector('#view .t2[data-page=today]')), tag('left: Today does not come back by itself'));
     await page.evaluate(() => { location.hash = 'today'; }); await ready();
 
+    // Learn takes its button from the same count: its place is held, nothing under it moves, and the page ends the same
+    await page.evaluate(() => { location.hash = 'train'; }); await page.waitForSelector('#view [data-page=learn] #p5go');
+    const learn = () => page.evaluate(() => ({ html: document.querySelector('#view .p5').outerHTML.replace(/ (title="Enter"|aria-keyshortcuts="Enter"|data-keyhint="enter")/g, ''), top: Math.round(document.querySelector('#view .p5 .p5row').getBoundingClientRect().top), button: !!document.querySelector('#view #p5go') }));
+    await again({}); const atOnce = await learn();
+    await again({ sliced: true }); const held = await learn();
+    await page.waitForSelector('#view [data-page=learn] #p5go', { timeout: 60000 }); const after = await learn();
+    check(!held.button && held.html.includes('data-pending'), tag('Learn: no main button while counted'));
+    check(after.html === atOnce.html, tag('Learn: the same page after the count'));
+    check(Math.abs(held.top - after.top) <= 2, tag(`Learn: the rows stay where they are (${held.top} then ${after.top})`));
+    await page.evaluate(() => { location.hash = 'today'; }); await ready();
+
     if (backup) { await loadBackup(page, backup); await same('backup'); }
 
     // many games: the same ones again under other ids
