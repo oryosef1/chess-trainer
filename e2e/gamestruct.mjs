@@ -45,8 +45,9 @@ export async function gamestruct({ url, browser: given } = {}) {
     const noSide = async name => { const s = await noHorizontalScroll(page); check(dev, `no sideways scroll on ${name}`, s.ok, `${s.scrollWidth}>${s.clientWidth}`); };
     // to the end screen of a game's review: every moment answered by asking for it
     const toEnd = async rid => {
-      await go(`game-${rid}`, '#kr-start');
-      await has('#krgo:not([disabled])'); await page.click('#krgo');
+      // (a game not reviewed opens on its first question; a reviewed one on its start page)
+      await go(`game-${rid}`, '#hint, #krgo:not([disabled])');
+      if (await page.$('#krgo')) await page.click('#krgo');
       while (!(await page.$('#krdone'))) {
         await page.waitForSelector('#hint, #cont, #krdone', { timeout: 60000 });
         if (await page.$('#krdone')) break;

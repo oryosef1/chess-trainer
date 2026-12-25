@@ -219,7 +219,9 @@ export async function desktop({ url, browser }) {
           check(dev, 'Games: picked before the games were classified, it picks again once they are (the newest loss not reviewed)', !!rp.now && rp.now !== rp.first && rp.hash === '#games' && rp.sum, JSON.stringify(rp));
         }
         await page.evaluate(() => { const a = document.querySelector('.dsk-list'); a.scrollTop = 600; });
-        const href = await page.evaluate(() => { const rows = [...document.querySelectorAll('.dsk-list a.item[href^="#game-"]')].filter(a => !a.classList.contains('dsk-cur')); const a = rows.find(r => r.getBoundingClientRect().top > 200 && r.getBoundingClientRect().bottom < innerHeight - 50) || rows[3]; return a.getAttribute('href'); });
+        // (a reviewed game's row: it opens on its start page, beside the list; one not reviewed opens on its first question, below)
+        const href = await page.evaluate(() => { const rows = [...document.querySelectorAll('.dsk-list a.item[href^="#game-"]')].filter(a => !a.classList.contains('dsk-cur')); const a = rows.find(r => r.getBoundingClientRect().top > 200 && r.getBoundingClientRect().bottom < innerHeight - 50) || rows[3];
+          const S = window.__ct.S, g = S.byRid[a.getAttribute('href').replace('#game-', '')]; S.reviews[g.id] = { id: g.id, flags: {}, done: true }; return a.getAttribute('href'); });
         const st0 = await page.evaluate(() => document.querySelector('.dsk-list').scrollTop);
         await page.click(`.dsk-list a[href="${href}"]`); await sleep(page, 3500);
         const g2 = await page.evaluate(() => ({ hash: location.hash, cur: document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href'), st: document.querySelector('.dsk-list')?.scrollTop, sum: !!document.querySelector('main#view > #kr-start'), x: !!document.querySelector('main#view > .topbar .x:not([hidden])') && getComputedStyle(document.querySelector('main#view > .topbar .x')).visibility }));

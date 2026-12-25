@@ -1,5 +1,5 @@
-// The new game review's screens (docs/specs/2026-12-22-ui-plan.md, step 3): a short start, up to 3 key moments on the board screen, a short
-// end. What is picked and said is js/keyrev.js; the board screen is js/bscreen.js; the app's own things (its board, its step-through board,
+// The new game review's screens (docs/specs/2026-12-22-ui-plan.md, step 3): up to 3 key moments on the board screen, a short end, and a short
+// start page only where there is a choice (or a wait). What is picked and said is js/keyrev.js; the board screen is js/bscreen.js; the app's own things (its board, its step-through board,
 // the store, its engine) come in as `ctx`. A moment names the move he played and asks for a better one, as Retry does.
 import { Chess } from '../lib/chess.js';
 import { fensOf } from './core.js';
@@ -11,7 +11,7 @@ import { T } from './reviewtext.js';
 
 const WAIT_MAX = 20000; // the screen waits for the deeper check until it has not moved for this long
 
-// ctx: { view, g, rev, labels(), alive(), tracked(), pending() (the deeper check: the positions not searched yet, or null), engage(), save() (reviewed? stored), header(), badge(),
+// ctx: { view, g, rev, preview() (opened by the desktop list itself), labels(), alive(), tracked(), pending() (the deeper check: the positions not searched yet, or null), engage(), save() (reviewed? stored), header(), badge(),
 //   bar(title, opts), newBoard(el, opts), dropBoard(), board(), demo, anaHere(fn), sfx, esc, startFen, full(), leave(), mode(name), resultKind,
 //   sicilian() (does this player have a Sicilian), go(address), search(fen, opts) (the engine's), depth() (engine.retryDepth()) }
 export function keyReview(ctx) {
@@ -61,7 +61,7 @@ export function keyReview(ctx) {
     requestAnimationFrame(fit);
   }
 
-  /* ----- the start: the result, what decided it, one button ----- */
+  /* ----- the start: the first question, or (see above) the result, what decided it, one button ----- */
   function start(progress = false) {
     ctx.mode('start'); ctx.dropBoard(); run = null; waiting = null;
     const labels = ctx.labels(), plies = known(), st = keyState(plies, rev), busy = !!pend() && !sure().length;
@@ -69,6 +69,9 @@ export function keyReview(ctx) {
     // a game with nothing to go through is reviewed by opening it
     const markNone = () => { if (!ctx.tracked() || ctx.pending() || plies.length || rev.km) return; rev.km = true; ctx.save(); };
     markNone();
+    // he opened the game to go through it: the first question at once. The page below stays for what has a choice to make (a game reviewed
+    // already, one with no moment, one with a fair-play note), for the game a computer's list opens by itself (nothing starts until he asks) and for waiting on the check.
+    if (!ctx.preview() && !done && sure().length && !ctx.badge()) return begin();
     const sig = JSON.stringify([busy, done, st.answered, plies.length, say, none]);
     if (progress === true && sig === drawn) { if (busy) arm(); return; }
     drawn = sig;
