@@ -137,7 +137,7 @@ export function keyReview(ctx) {
     };
     // tried: after a "Closer" try "Show me" stands beside Hint (the answer, played out; after a hint it is the only one: both would give the move)
     const ask = (tried = false) => {
-      bsSet(view, 'ask', { prompt: `Find a better move than ${played}.`, msg: '', say: '', small, act: btns(!(tried && hinted) && ['hint', hinted ? 'Show move' : 'Hint', 'alt'], tried && ['show', 'Show me', 'alt']) });
+      bsSet(view, 'ask', { prompt: `Find a better move than ${played}.`, msg: '', say: '', small, act: btns(tried && ['show', 'Show me', 'alt'], !(tried && hinted) && ['hint', hinted ? 'Show move' : 'Hint', tried ? '' : 'alt']) });
       menuAdd(view, menuRows([])); wireMenu();
       if (tried) $('#show').onclick = () => { giveUp(); if ($('#show')) $('#show').click(); };
       if ($('#hint')) $('#hint').onclick = () => {
