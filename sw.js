@@ -6,7 +6,8 @@
 //   also means: the Firebase code js/fb.js imports is saved (SDK). The data files an older version had saved come along, as this release has
 //   them (never an older copy); one that does not arrive is left for the page to fetch again.
 // - A new worker waits. It takes over when a page that is just starting asks it to (index.html), or at the next page change (never in the
-//   middle of an exercise or a game). A tab still open on the older version keeps getting that version's files (pins, below).
+//   middle of an exercise or a game), and only while no other page is still loading (the page asks first, ct-alone below). A tab still open on
+//   the older version keeps getting that version's files (pins, below).
 // - Data files and images that are not in SHELL (the move-label badges, the set tiles): from the cache at once, refreshed in the background.
 // - The Firebase code (gstatic, its version in the address, never changes): saved by the install, from the cache after that, in its own cache
 //   kept across versions (SDK).
@@ -158,6 +159,19 @@ async function prune() {
   await savePins(s);
   await dropOld(s);
 }
+// Which pages are still loading. A newer worker that takes over under one leaves it with files of both versions (the browser asks the network
+// for what that page was waiting for: two tabs restored together did this), so a page asks here, in the worker that sees every page being asked
+// for, before it lets one take over. The answer waits a moment for a page that is being opened right now. A worker the browser stopped has no
+// page loading.
+const starting = new Map(); // client id -> when its page was asked for, until it says its first screen is up (ct-prune)
+const LOADING = 15000, QUIET = 300; // ms: a page that never says so counts this long (its code comes from the cache: it is all asked for by then)
+async function alone(e) {
+  await new Promise(r => setTimeout(r, QUIET));
+  const me = e.source && e.source.id;
+  for (const [id, at] of starting) if (id !== me && Date.now() - at >= LOADING) starting.delete(id);
+  e.ports[0].postMessage([...starting.keys()].every(id => id === me));
+}
+
 // the cache this request's page runs from
 async function versionOf(e) {
   if (e.request.mode === 'navigate') return V;
@@ -171,7 +185,8 @@ self.addEventListener('install', e => { e.waitUntil(install()); });
 self.addEventListener('activate', e => { e.waitUntil(activate()); });
 self.addEventListener('message', e => {
   if (e.data === 'ct-skip') self.skipWaiting();
-  if (e.data === 'ct-prune') e.waitUntil(prune().catch(() => {}));
+  if (e.data === 'ct-prune') { if (e.source) starting.delete(e.source.id); e.waitUntil(prune().catch(() => {})); }
+  if (e.data === 'ct-alone') e.waitUntil(alone(e));
 });
 
 let listed = null; // the paths of the SHELL files: only an install writes them
@@ -301,7 +316,7 @@ self.addEventListener('fetch', e => {
     const p = url.pathname;
     const pick = () => /\/engine\/(?:sf19-lite-mt|stockfish-19-lite-single)\.(?:js|wasm)$/.test(p) ? cacheFirstLite(req) : /\/engine\//.test(p) ? fetch(req) : /\/data\/explorer\/s[0-9a-f]+\.json$/.test(p) ? cacheFirstExplorer(req) : /\/models\/maia1\/.+\.pb\.gz$/.test(p) ? cacheFirstModels(req) : /\/lib\/cm-assets\/pieces\/|\/img\/boards\/|\/img\/(?:stickers|crests|mascot)\//.test(p) ? cacheFirstArt(req) : /\/sounds\/.+\.wav$/.test(p) ? cacheFirstSounds(req) : appFile(e);
     e.respondWith((own !== null ? Promise.resolve(own) : clientNoIso(e)).then(no => isolate(pick(), no)));
-    if (req.mode === 'navigate') e.waitUntil(prune().catch(() => {}));
+    if (req.mode === 'navigate') { if (e.resultingClientId) starting.set(e.resultingClientId, Date.now()); e.waitUntil(prune().catch(() => {})); }
     return;
   }
   // Firebase's own traffic (sign-in, database) and Chess.com / Lichess always go to the network untouched

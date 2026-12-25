@@ -294,6 +294,24 @@ test("an update brings the older version's data files along as the release has t
   assert.equal(s.all.get(V).size, SHELL.length + 2);
 });
 
+test('a waiting version is let in only while no other page is still loading', async () => {
+  const w = worker(store().caches, async () => new Response('x'));
+  const open = id => w.on.fetch({ request: new Req('./', { mode: 'navigate' }), resultingClientId: id, clientId: '', respondWith: p => { p.catch(() => {}); }, waitUntil: () => {} });
+  const ask = async id => { let got; await w.run('message', { data: 'ct-alone', source: { id }, ports: [{ postMessage: v => { got = v; } }] }); return got; };
+  open('a');
+  assert.equal(await ask('a'), true, 'the asking page itself does not count');
+  open('b');
+  assert.equal(await ask('a'), false);
+  const late = ask('a'); open('c'); // (a page being opened right now counts)
+  await w.run('message', { data: 'ct-prune', source: { id: 'b' } });
+  assert.equal(await late, false);
+  await w.run('message', { data: 'ct-prune', source: { id: 'c' } });
+  assert.equal(await ask('a'), true);
+  open('d');
+  const now = Date.now;
+  try { Date.now = () => now() + 16000; assert.equal(await ask('a'), true, 'a page that never says it is up does not count for ever'); } finally { Date.now = now; }
+});
+
 test("index.html's question whether the server answers is not the worker's to answer", () => {
   const w = worker(store({ [V]: ['js/version.js'] }).caches, offline);
   let answered = false;

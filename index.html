@@ -344,7 +344,8 @@ setTimeout(stuckCard, 8000);
 <script>
 // The app's code (js/app.js) starts here, and only here or between two pages of the app does a newer worker take over an open page. With a
 // version installed and waiting, it is told to take over before any of the app's code runs, and the page loads again once (never twice in 20 s,
-// never waited on for more than 3 s).
+// never waited on for more than 3 s). Not while another page is still loading (two tabs restored together): then this one starts on the version
+// it has, and the newer one is taken at a later change of page or start.
 (function () {
   var sw = navigator.serviceWorker, started = false, reloading = false, reg = null;
   var start = function () {
@@ -355,6 +356,13 @@ setTimeout(stuckCard, 8000);
   var go = function () { location.reload(); };
   var leave = function (before) { reloading = true; Promise.resolve(before && before()).then(go, go); };
   var once = function () { try { if (Date.now() - sessionStorage.getItem('ctSwap') < 20000) return false; sessionStorage.setItem('ctSwap', Date.now()); return true; } catch (e) { return false; } };
+  // sw.js says whether any other page is still loading; no answer in time counts as one that is
+  var alone = function (yes, no) {
+    var over = false, done = function (ok) { if (over) return; over = true; clearTimeout(t); if (ok) yes(); else no(); };
+    var t = setTimeout(done, 1500, false), ch = new MessageChannel();
+    ch.port1.onmessage = function (e) { done(e.data === true); };
+    sw.controller.postMessage('ct-alone', [ch.port2]);
+  };
   var swap = function (w, before, late) {
     var over = false, t = setTimeout(function () { over = true; late(); }, 3000);
     sw.addEventListener('controllerchange', function () { if (over) return; over = true; clearTimeout(t); leave(before); });
@@ -369,16 +377,17 @@ setTimeout(stuckCard, 8000);
     if (!sw.controller) return false;
     if (behind) { leave(before); return true; }
     var w = reg && reg.waiting;
-    if (!w || !once()) return false;
-    swap(w, before, fallback); return true;
+    if (!w) return false;
+    alone(function () { if (behind) leave(before); else if (once()) swap(w, before, fallback); else fallback(); }, fallback);
+    return true;
   };
   if (!sw.controller) { start(); if (sw.ready) sw.ready.then(function (r) { reg = reg || r; }); } // (a first visit: the registration once there is one)
   else {
     var slow = setTimeout(start, 1500);
     sw.getRegistration().then(function (r) {
       clearTimeout(slow); reg = r;
-      if (!r || !r.waiting || started || !once()) return start();
-      swap(r.waiting, null, start);
+      if (!r || !r.waiting || started) return start();
+      alone(function () { if (!started && once()) swap(r.waiting, null, start); else start(); }, start);
     }).catch(start);
   }
   // the app stays open or in the background for days: back at the front, it asks for a newer version (at most every 30 minutes)

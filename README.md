@@ -428,6 +428,11 @@ The rule: an installed app starts from one complete saved version, never from a 
   (`index.html`, before `js/app.js` is loaded; it then loads again once, waits 3 s at most, never twice in 20 s), or at a page change from one
   tab's first page to another when no exercise, game, review or analysis board is open (`js/app.js`, after the journal is on the device). No
   popup, no banner. The app asks for a newer version when it comes back to the front, at most every 30 minutes.
+- **Never under a page that is loading.** A worker that takes over while another page is still being loaded leaves that page with files of both
+  versions, or with no answer (two tabs restored together). So the page that would let one in asks the running worker first (`ct-alone`): every
+  page is asked for through it, and each says when its first screen is up. While another is loading (15 s at most), this tab starts on the old
+  version, and the new one gets in at a later start or page change. A lock taken by the page (`navigator.locks`) does not do this: a page holds
+  none before its script runs, which is after it was asked for. No answer in 1.5 s counts as "not alone"; nothing ever holds up a start.
 - **Two tabs.** When one tab lets the new worker take over, the other goes on getting the files of the version it started with (`pins-ct`; that
   version's cache and its SDK stay as long as a page is on it) and reloads at its own next change between two tab pages. No file changes under
   a running page, and nothing reloads in the middle of an exercise.
@@ -442,7 +447,7 @@ The rule: an installed app starts from one complete saved version, never from a 
 | Old released worker (ct-v69/70: network first, takes over at once) | the server's files, its own cache when the server has not answered in 2.5 s | the new worker installs beside it and waits; the next start (the new `index.html`, or all tabs closed) takes it over | its old cache |
 | New worker active | page and code from `ct-vN`; data outside `SHELL` cached, refreshed behind | a release arrives only as a new worker | the whole start, from the cache |
 | Installing | the active version, unchanged | not yet | as active; with no active worker, as no worker |
-| Waiting | the active version, unchanged | at the next start, or the next change between two tab pages | the same; a waiting version can take over offline (it is complete) |
+| Waiting | the active version, unchanged | at the next start, or the next change between two tab pages, when no other page is loading | the same; a waiting version can take over offline (it is complete) |
 | Failed install | the active version, unchanged | the browser tries again at its next check | as active; with no active worker, as no worker |
 | Two tabs, one moved on | each tab its own version | the older tab reloads at its next change between two tab pages | each from its own cache |
 
