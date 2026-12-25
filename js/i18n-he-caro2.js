@@ -44,7 +44,6 @@ export const HE_CARO2 = {
  "White defends ⟦0⟧ with ⟦1⟧. His ⟦2⟧ on ⟦3⟧ is not protected by a ⟦4⟧. What do you do?": "הלבן מגן על ⟦0⟧ עם ⟦1⟧. ה⟦2⟧ שלו ב־⟦3⟧ לא מוגן על ידי ⟦4⟧. מה אתה עושה?",
  "Right. If he takes ...⟦0⟧ you are fine, and if he plays ⟦1⟧ then ...⟦2⟧ wins back ⟦3⟧. The b-⟦4⟧ has left its home and cannot be defended well.": "נכון. אם הוא לוקח ...⟦0⟧ אתה בסדר, ואם הוא משחק ⟦1⟧ אז ...⟦2⟧ מחזיר את ⟦3⟧. ה⟦4⟧ ב־b עזב את הבית שלו ואי אפשר להגן עליו טוב.",
  "White answers ⟦0⟧ and the centre opens in his favour. ...⟦1⟧ hits the ⟦2⟧ ⟦3⟧ straight away.": "הלבן עונה ⟦0⟧ והמרכז נפתח לטובתו. ...⟦1⟧ תוקף את ה⟦3⟧ ב־⟦2⟧ מיד.",
- "...⟦0⟧, a check": "...⟦0⟧, שח",
  "It looks forcing but ⟦0⟧ simply takes your ⟦1⟧. The ⟦2⟧ ⟦3⟧ guards ⟦4⟧.": "זה נראה כופה אבל ⟦0⟧ פשוט לוקח את ה⟦1⟧ שלך. ה⟦3⟧ ב־⟦2⟧ שומר על ⟦4⟧.",
  "White gave up development for pawns on the queenside. Hit them from the side with ...⟦0⟧, take on ⟦1⟧ with a piece and then go after ⟦2⟧ with ...⟦3⟧ and ...⟦4⟧.": "הלבן ויתר על פיתוח בשביל רגלים באגף המלכה. תתקוף אותם מהצד עם ...⟦0⟧, תיקח ב־⟦1⟧ עם כלי ואז תלך על ⟦2⟧ עם ...⟦3⟧ ו־...⟦4⟧.",
  "Why does ⟦0⟧ not win the ⟦1⟧ for good?": "למה ⟦0⟧ לא זוכה ב⟦1⟧ לצמיתות?",

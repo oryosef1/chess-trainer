@@ -2840,8 +2840,8 @@ export const WPIECES = [
      "why": "Right. The pawn stays and you reach a good centre (engine: White about +0.7)."
     },
     {
-     "san": "Bb5+",
-     "t": "Bb5+, giving check",
+     "san": "Bb5",
+     "t": "Bb5, hitting the d7 bishop",
      "why": "...Bxb5 and you lose a bishop for nothing (engine: Black about +6)."
     },
     {
@@ -5375,8 +5375,8 @@ export const WPIECES = [
     },
     {
      "san": "Bb5",
-     "t": "Bb5+, a check",
-     "why": "...Qa5 hits the bishop and the check wins nothing. Black is slightly better (engine: Black about +0.4)."
+     "t": "Bb5, pinning the d7 pawn",
+     "why": "The pin on d7 wins nothing. ...Qa5 hits the bishop and Black is slightly better (engine: Black about +0.4)."
     }
    ],
    "answer": 0
@@ -5749,7 +5749,7 @@ export const WPIECES = [
    "options": [
     {
      "san": "Qa4",
-     "t": "Qa4, checking",
+     "t": "Qa4, pinning the d7 pawn",
      "why": "Right. The d7 pawn is pinned, and Black's best answer, ...Kf8, loses castling (engine: about +2)."
     },
     {
