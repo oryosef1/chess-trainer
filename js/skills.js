@@ -152,15 +152,23 @@ export async function factsOfGameAsync(g, pause) {
 // The facts' signature: the labels' (plies analysed, deep entries, quick searches) and a hash of every stored line, its moves and its score, the
 // engine's move and the quick search's move of each position. The repair of short lines (js/pv.js, tools/repair_pv.mjs) changes lines without
 // changing the counts: the hash sees it, so any change of the analysis makes the facts again.
+// (h is handed through, not kept in a closure: a value the engine must box for every character; a start checks every game's facts)
+const hashIn = (h, s) => {
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return Math.imul(h ^ 124, 0x01000193);
+};
 export function linesHash(g) {
-  let h = 0x811c9dc5;
-  const add = s => { s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } h ^= 124; h = Math.imul(h, 0x01000193) >>> 0; };
+  let h = 0x811c9dc5 | 0;
   for (const e of g.ev || []) {
-    if (!e) { add('-'); continue; }
-    add(e.b || ''); add(e.q || ''); add(e.d ? 'd' : ''); add(e.tb ? 't' : '');
-    for (const l of e.l || []) { add(l.t + l.v); for (const u of l.pv || []) add(u); add(l.tb ? 't' : ''); }
+    if (!e) { h = hashIn(h, '-'); continue; }
+    h = hashIn(h, String(e.b || '')); h = hashIn(h, String(e.q || '')); h = hashIn(h, e.d ? 'd' : ''); h = hashIn(h, e.tb ? 't' : '');
+    for (const l of e.l || []) {
+      h = hashIn(h, String(l.t + l.v));
+      for (const u of l.pv || []) h = hashIn(h, String(u));
+      h = hashIn(h, l.tb ? 't' : '');
+    }
   }
-  return h.toString(36);
+  return (h >>> 0).toString(36);
 }
 export const factsSig = g => `${sigOf(g)}:${linesHash(g)}`;
 // stored facts that still belong to the game: the same rules (skfv) and the same analysis (factsSig)
