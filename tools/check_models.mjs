@@ -1,6 +1,7 @@
 // The master games (data/models.json) against the board and, with --engine, against native Stockfish.
 //   node tools/check_models.mjs [--engine] [--depth 20]
-// Always: every fact behind every note (tools/modelfacts.mjs). With --engine also: the master's move and every accepted move are good
+// Always: every fact behind every note, and what a machine can catch in the words: a later question given away, an aim, pin or mate
+// threat no fact shows, a line that walks past a mate (tools/modelfacts.mjs). With --engine also: the master's move and every accepted move are good
 // by the app's own rule (js/retry.js TOL + MARGIN, js/punwin.js CLEAR_WIN), no move about as good as the master's is left out of the
 // accept list, and each move a note promises (a threat after a pass, a reply in a line) is a good move there. Exit 1 when something is off.
 import fs from 'node:fs';
@@ -9,13 +10,13 @@ import { winFor } from '../js/core.js';
 import { TOL, MARGIN } from '../js/retry.js';
 import { CLEAR_WIN } from '../js/punwin.js';
 import { uci as engine } from './sfnode.mjs';
-import { positions, falseFacts } from './modelfacts.mjs';
+import { positions, falseFacts, wordFaults } from './modelfacts.mjs';
 
 const arg = (name, d) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : d; };
 const DEPTH = +arg('depth', 20), ENGINE = process.argv.includes('--engine');
 const NEAR = 3; // win% from the master's move inside which another move must be accepted (a winning 90+ passes at runtime anyway)
 const games = JSON.parse(fs.readFileSync(new URL('../data/models.json', import.meta.url), 'utf8'));
-const out = games.flatMap(falseFacts).map(t => `FALSE ${t}`);
+const out = [...games.flatMap(falseFacts).map(t => `FALSE ${t}`), ...games.flatMap(wordFaults).map(t => `WORDS ${t}`)];
 
 const uciOf = (fen, san) => { const m = new Chess(fen).move(san); return m.from + m.to + (m.promotion || ''); };
 const sanOf = (fen, u) => new Chess(fen).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san;

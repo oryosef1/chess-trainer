@@ -90,3 +90,62 @@ export function falseFacts(game) {
   for (const [ply, ...f] of game.introFacts || []) test(`intro, after ply ${ply}`, [f], positions(game, ply));
   return bad;
 }
+
+// ---- what a machine can catch in the words themselves ----
+const WRAP = ['before', 'line', 'pass'];
+const bare = f => (WRAP.includes(f[0]) ? bare(f.slice(f[0] === 'before' ? 1 : 2)) : f);
+const dest = san => (san.startsWith('O-O') ? '' : (san.match(/[a-h][1-8](?=[=+#!?]|$|[QRBN])/) || [''])[0]);
+const near = (a, b) => Math.abs(file(a) - file(b)) <= 1 && Math.abs(rank(a) - rank(b)) <= 1;
+const token = s => new RegExp(`(?<![A-Za-z0-9-])${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9-])`);
+
+// text shown at `ply` (the position after it), before the moments in `later` are asked -> what gives one of them away
+function spoils(game, text, ply, later) {
+  const c = new Chess(positions(game, ply).after), out = [];
+  for (const m of later) {
+    const san = m.san.replace(/[+#!?]/g, ''), to = dest(san);
+    // a bare square that has a piece on it now is that piece being named, not the pawn move to come
+    if (token(san).test(text) && !(san === to && c.get(to))) out.push(`names ${m.san}, asked later`);
+    else if (to && !c.get(to) && new RegExp(`\\b(to|from|for|onto) ${to}\\b`).test(text)) out.push(`points to ${to}, where ${m.san} (asked later) goes`);
+    else if (to && m.san.includes('x') && new RegExp(`\\btakes? on ${to}\\b`).test(text)) out.push(`says what takes on ${to}: ${m.san} is asked later`);
+  }
+  return out;
+}
+
+// a sentence that says a piece aims, pins or threatens needs a fact that shows it on the board (and 'attacks' needs an open line)
+function unshown(game, m) {
+  const out = [], facts = m.facts || [], pos = positions(game, m.ply);
+  const c = new Chess(pos.after), enemy = game.winner === 'w' ? 'b' : 'w', king = kingOf(c, enemy);
+  const targets = facts.map(bare).flatMap(f => (f[0] === 'attacks' ? [f[2]] : f[0] === 'skewers' ? [f[3]] : []));
+  for (const s of m.note.split(/(?<=[.!?])\s+/)) {
+    const aim = s.match(/\b(?:aims?|looks?|points?|aiming|looking)\b(.*)$/);
+    if (aim) {
+      for (const sq of aim[1].match(/(?<=\b(?:at|to|into|on) (?:the )?)[a-h][1-8]\b/g) || []) if (!targets.includes(sq)) out.push(`says it aims at ${sq}, no fact shows the line`);
+      if (/\bking\b/.test(aim[1]) && !targets.some(t => near(t, king))) out.push('says it aims at the king, no fact shows the line');
+    }
+    if (/threaten\w*( there)? mate|mate threat/.test(s) && !facts.some(f => bare(f)[0] === 'mate')) out.push('says mate is threatened, no fact shows the mate');
+    if (/\bpins?\b/.test(s) && !/\bpin and\b|keeps the (bishop and the )?pin/.test(s) && !facts.some(f => ['pinned', 'skewers'].includes(bare(f)[0]))) out.push('says it pins, no fact shows it');
+    // "protects X" as the news of a move, when the same piece protected X before it
+    if (/\b(protects|supports|backs up)\b/.test(s) && !/\b(still|also|already)\b/.test(s)) {
+      const was = new Chess(pos.before), from = m.uci.slice(0, 2), to = m.uci.slice(2, 4);
+      for (const f of facts) if (f[0] === 'attacks' && f[1] === to && c.get(f[2])?.color === game.winner && s.includes(f[2]) && attacksFrom(was, from).includes(f[2])) out.push(`says it protects ${f[2]}, which it did before the move too`);
+    }
+  }
+  // a line that answers the other side's move must not walk past a mate
+  for (const f of facts) {
+    if (f[0] !== 'line') continue;
+    const d = new Chess(pos.after), [reply, ours] = f[1].split(' ');
+    if (!ours) continue;
+    d.move(reply);
+    const mate = d.moves().find(x => x.endsWith('#'));
+    if (mate && !d.move(ours).san.endsWith('#')) out.push(`in the line ${f[1]} there is mate at once (${mate})`);
+  }
+  return out;
+}
+
+export function wordFaults(game) {
+  const who = `${game.w}-${game.b}`, qs = game.moments;
+  const out = [];
+  if (game.intro) out.push(...spoils(game, game.intro, qs[0].ply - 1, qs).map(t => `${who} intro: ${t}`));
+  qs.forEach((m, i) => out.push(...[...spoils(game, m.note, m.ply, qs.slice(i + 1)), ...unshown(game, m)].map(t => `${who} ply ${m.ply} ${m.san}: ${t}`)));
+  return out;
+}

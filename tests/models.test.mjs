@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Chess } from '../lib/chess.js';
-import { falseFacts, holds, positions } from '../tools/modelfacts.mjs';
+import { falseFacts, holds, positions, wordFaults } from '../tools/modelfacts.mjs';
 
 const games = JSON.parse(fs.readFileSync(new URL('../data/models.json', import.meta.url), 'utf8'));
 const squares = s => String(s).match(/(?<![a-z])[a-h][1-8](?![0-9])/g) || [];
@@ -47,4 +47,12 @@ test('master games: one opening and one closing sentence each', () => {
     assert.ok(s, `${g.w}-${g.b}: no ${name}`);
     assert.ok(words(s) <= max && sentences(s) <= 2, `${g.w}-${g.b}: ${name} too long: ${s}`);
   }
+});
+
+test('master games: no note gives away a later question, or names an aim, pin or mate no fact shows', () => {
+  assert.deepEqual(games.flatMap(wordFaults), []);
+  const g = { w: 'a', b: 'b', winner: 'w', san: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4'], moments: [
+    { ply: 2, uci: 'g1f3', san: 'Nf3', note: 'Nf3 aims at the king. Next comes Bc4.', facts: [] }, { ply: 4, uci: 'f1c4', san: 'Bc4', note: 'Bc4 pins a pawn.', facts: [] }] };
+  const out = wordFaults(g).join('\n');
+  for (const want of [/names Bc4, asked later/, /aims at the king, no fact/, /says it pins, no fact/]) assert.match(out, want);
 });
