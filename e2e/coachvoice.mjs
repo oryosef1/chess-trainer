@@ -17,7 +17,8 @@ const playUci = (page, u) => page.evaluate(([f, t, pr]) => {
 }, [u.slice(0, 2), u.slice(2, 4), u[4]]);
 // (on a phone the board is pinned over the top 575 px and the action bar over the bottom 76: the element goes between them)
 const tap = async (page, sel) => { await page.evaluate(q => { const e = document.querySelector(q); if (e) window.scrollBy(0, e.getBoundingClientRect().top - Math.round(innerHeight * 0.72)); }, sel); await sleep(page, 150); await page.tap(sel); };
-const plain = s => String(s || '').replace(/[⁦⁩]/g, '').replace(/\s+/g, ' ').trim();
+// (a Hebrew line that starts with a move carries a right-to-left mark in front of it, js/i18n.js rtlStart)
+const plain = s => String(s || '').replace(/[⁦⁩]/g, '').replace(/^\u200f/, '').replace(/\s+/g, ' ').trim();
 const HE = /[֐-׿]/;
 // the lines a voice can say in a slot, filled with the move and label shown
 const cands = (voice, lang, slot, san, label) => V.linesOf(voice, lang, slot).map(t => plain(V.fill(t, san, label, lang)));
@@ -85,7 +86,7 @@ export async function coachvoice({ url, browser }) {
     try {
       await openApp(page, 'settings-sound', { wait: 1400 });
       const q = () => page.evaluate(() => ({ n: document.querySelectorAll('#voiceopts [data-voice-pick]').length, on: [...document.querySelectorAll('#voiceopts [aria-pressed=true]')].map(b => b.dataset.voicePick),
-        h2: document.querySelector('#coachcard h2')?.textContent || '', names: [...document.querySelectorAll('#voiceopts .vo-nm b')].map(b => b.textContent), prev: [...document.querySelectorAll('#voiceopts .vo-pv')].map(b => b.textContent.replace(/[⁦⁩]/g, '')),
+        h2: document.querySelector('#coachcard h2')?.textContent || '', names: [...document.querySelectorAll('#voiceopts .vo-nm b')].map(b => b.textContent), prev: [...document.querySelectorAll('#voiceopts .vo-pv')].map(b => b.textContent.replace(/[⁦⁩]/g, '').replace(/^\u200f/, '')),
         pref: window.__ct.PREF.voice, saved: JSON.parse(localStorage.getItem('prefs1') || '{}').voice || null }));
       let s = await q();
       check(dev, 'the Coach card has the four voices, Classic on', s.n === 4 && s.on.join() === 'classic' && s.pref === 'classic', JSON.stringify(s).slice(0, 200));

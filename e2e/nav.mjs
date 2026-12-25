@@ -40,7 +40,7 @@ const PROBE = skip => {
   const title = (document.querySelector('.topbar .tt b') || document.querySelector('#view h1, #view h2, #anaview h1') || {}).textContent || '';
   const x = document.querySelector('.topbar .x') || document.querySelector('#rx') || document.querySelector('#view .t2back'), tabs = document.querySelector('.tabs');
   const tabsVis = !!tabs && vis(tabs) && [...tabs.querySelectorAll('a')].some(a => vis(a));
-  const len = (root.innerText || '').trim().length, skel = !!root.querySelector('.skel');
+  const len = (root.innerText || '').trim().length, skel = !!root.querySelector('.skel, .m-skel'); // (.m-skel: js/motion.js, the loading shapes)
   const hb = document.querySelector('.topbar .home, #rhome'), home = !!hb && (vis(hb) || !!hb.closest('.tmenu') && vis(hb.closest('.topbar').querySelector('.tmb')));
   return { home, hash: location.hash, title: title.trim().slice(0, 50), len, skel, btns: list, x: !!x && vis(x), tabs: tabsVis, ana: !!document.querySelector('#anaview'), lang: document.documentElement.lang };
 };
@@ -91,7 +91,8 @@ export async function nav({ url, browser, parts: parts0 = null }) {
     async function openPath(path) {
       let p = null;
       for (const st of path) {
-        if (st.hash !== undefined) p = await goHash(st.hash);
+        // (an address typed in from inside a step of Today's plan would carry the plan with it: a player passes a tab, so does the walk)
+        if (st.hash !== undefined) { if (await page.evaluate(() => !!window.__ct?.S.fromPlan)) await goHash('today'); p = await goHash(st.hash); }
         else {
           p = await probe(); const b = p.btns.find(x => x.text === st.text && x.n === st.n); if (!b) return null;
           await tapBtn(b).catch(() => {}); p = await settle(900);
@@ -124,7 +125,7 @@ export async function nav({ url, browser, parts: parts0 = null }) {
       const where = `${node.name}`; curWhere = where;
       let p = await openPath(node.path); if (!p) { console.log(`skip ${dev} ${where}: could not reopen`); return []; }
       const k0 = key(p), children = [];
-      if (p.len < 30 && !p.skel) report(dev, where, '(a) the screen is blank');
+      if (p.len < 30 || p.skel) report(dev, where, '(a) the screen is blank');
       // (a) a way out
       if (!p.x && !p.tabs) report(dev, where, '(a) no way out: no header arrow and no nav' + (p.ana ? ' (analysis board)' : ''));
       else {
@@ -203,8 +204,8 @@ export async function nav({ url, browser, parts: parts0 = null }) {
             continue;
           }
           if (!changed) { report(dev, where, `(c) dead button ${ctl} (${b.kind}): nothing changed in 3 s`); fresh = false; continue; }
-          await sleep(page, 500); after = await probe();
-          if (after.len < 30 && !after.skel) report(dev, where, `(c) button ${ctl} led to a blank view (${after.hash})`);
+          await sleep(page, 500); after = await probe(); if (after.skel) after = await settle(0); // (loading: it gets 5 s to draw, and must)
+          if (after.len < 30 || after.skel) report(dev, where, `(c) button ${ctl} led to a blank view (${after.hash})`);
           else if (after.hash === '#spar-back') report(dev, where, `(c) button ${ctl} led to a stale address ${after.hash}`);
           fresh = true; // (anything that changed leaves state behind: a menu open, a toggle: the next button starts from a fresh screen)
           if (key(after) !== key(q)) children.push({ name: `${where} > ${b.text || b.id}`, path: [...node.path, { text: b.text, n: b.n }], parentKey: k0, key: key(after), strict: after.hash !== q.hash || (!q.x && after.x) });

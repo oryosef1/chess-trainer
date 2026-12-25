@@ -57,22 +57,36 @@ const LOOK = svg('<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>');
 const reviewRow = D => (!loose(D) ? '' : `<li class="t2step now t2review" data-step="review" aria-current="step"><span class="t2n" data-notr>${LOOK}</span><div class="t2b"><div class="t2t"><h2>${esc(D.next.label)}</h2></div></div></li>`);
 
 /* ---------- Today ---------- */
+const streakLine = o => (o.learned > 0 ? `<p class="t2streak"><span>${esc(o.learned === 1 ? (o.alone ? 'Trained: 1 day' : 'Learned first: 1 day') : o.alone ? `Trained: ${o.learned} days` : `Learned first: ${o.learned} days`)}</span></p>` : '');
+const focusLine = focus => `<p class="t2focus"><span>This week:</span> <b>${esc(focus)}</b></p>`;
+const head = label => `<div class="t2head"><h1>Today</h1>${profileButton(label)}</div>`;
+
+// Today while its weak spots are still being counted: what is known already, grey rows in the steps' own boxes, and no main button (a button
+// that may turn into another one must not be there). o: { notices, learned, alone, focus, line (keep the focus line's place), profileLabel }
+export function todayWaitHtml(o) {
+  const bar = (w, h) => `<i class="m-sk" style="width:${w};height:${h}px"></i>`;
+  const step = w => `<li class="t2step"><span class="t2n" data-notr></span><div class="t2b"><div class="t2t">${bar(w, 22)}</div></div></li>`;
+  const line = o.focus ? focusLine(o.focus) : o.line ? '<p class="t2focus" aria-hidden="true">&nbsp;</p>' : '';
+  return `<div class="t2" data-page="today" data-pending="1">${head(o.profileLabel)}
+    <div class="t2cols"><div class="t2info">${o.notices || ''}${streakLine(o)}${line}</div>
+    <div class="t2day" aria-busy="true"><ol class="t2steps">${['45%', '30%', '40%', '30%'].map(step).join('')}</ol></div>
+    <div class="t2act" aria-hidden="true">${bar('100%', 52)}</div></div></div>`;
+}
 // o: { alone (he plays no games online), notices (HTML), learned (days), focus (the week's focus, or ''), stopped, until ('14:20' while a break after a loss runs), tc, week, profileLabel }
 export function todayHtml(D, o) {
   const five = D.five, next = D.next;
-  const many = o.alone ? `Trained: ${o.learned} days` : `Learned first: ${o.learned} days`;
-  const streak = o.learned > 0 ? `<p class="t2streak"><span>${esc(o.learned === 1 ? (o.alone ? 'Trained: 1 day' : 'Learned first: 1 day') : many)}</span></p>` : '';
+  const streak = streakLine(o);
   // one calm line: two losses end the rated games; a break says when it ends (not over a waiting review's line)
   const held = o.until && (next.kind === 'learn' || next.kind === 'break');
   const note = o.stopped ? 'Two losses today. No more rated games.' : held ? `Break after your loss: next rated game after ${o.until}.` : D.note;
-  const line = note ? `<p class="t2note">${esc(note)}</p>` : o.focus ? `<p class="t2focus"><span>This week:</span> <b>${esc(o.focus)}</b></p>` : '';
+  const line = note ? `<p class="t2note">${esc(note)}</p>` : o.focus ? focusLine(o.focus) : '';
   const steps = five.on
     ? stepBox({ id: 'five', n: 1, title: esc('5 minutes'), done: five.done, now: !loose(D), body: row('Two slow positions.', five.done) })
     : stepsHtml(D, o);
   const reason = next.kind === 'full' ? `<p class="why"><span>${esc('Only if you have time now.')}</span></p>`
     : next.week ? `<p class="why t2week"><span>${esc("Has this week's structure:")}</span> <span>${esc(next.week)}</span></p>` : why(next.why);
   const quiet = five.on ? (five.done ? quietBtn('See your day', 'daysee') : quietBtn('Full day', 'dayfull')) : five.offer ? quietBtn('Only 5 minutes today', 'dayfive') : next.later ? quietBtn('Learn first', 'daylater') : '';
-  return `<div class="t2" data-page="today" data-next="${next.kind}"><div class="t2head"><h1>Today</h1>${profileButton(o.profileLabel)}</div>
+  return `<div class="t2" data-page="today" data-next="${next.kind}">${head(o.profileLabel)}
     <div class="t2cols"><div class="t2info">${o.notices || ''}${streak}${line}</div>
     <div class="t2day"><ol class="t2steps">${reviewRow(D)}${steps}</ol>${quiet}</div>
     ${act(mainBtn(next.label), reason)}</div></div>`;

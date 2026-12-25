@@ -31,6 +31,8 @@ const play = (page, san, wrong) => page.evaluate(async ([san, wrong]) => {
   const mv = wrong ? c.moves({ verbose: true }).find(m => m.san !== san && !__ct.step.accept.includes(m.san)) : c.moves({ verbose: true }).find(m => m.san === san);
   return tb.handle({ type: 'validateMoveInput', squareFrom: mv.from, squareTo: mv.to });
 }, [san, wrong]);
+// a wrong move is searched before the app says anything (js/played.js), so the verdict comes later than the tap: wait for it, and for the board to take a move again
+const judged = page => page.waitForFunction(() => window.__tb.inputOn && !!document.querySelector('#view .msg.bad'), null, { timeout: 30000 }).catch(() => {});
 // walk the Calculation lesson to its first "find the move" step
 async function toFindStep(page) {
   await hash(page, 'lesson-bcheck'); await sleep(1200);
@@ -139,12 +141,14 @@ export async function motion({ url, browser }) {
         check(dev, 'the lesson has a find step', found);
         if (found) {
           const accept = await page.evaluate(() => __ct.step.accept[0]);
-          await play(page, accept, true); await sleep(90);
+          await play(page, accept, true); // the shake starts with the verdict, not with the tap: look at it the frame it starts
+          await page.waitForFunction(() => document.getAnimations().some(a => a.animationName === 'm-shake'), null, { timeout: 30000, polling: 'raf' }).catch(() => {});
           const w = await page.evaluate(() => { const an = document.getAnimations().filter(a => a.animationName === 'm-shake'); const m = document.querySelector('#view .msg'); return { n: an.length, onMsg: an.every(a => a.effect.target === m), onBoard: an.some(a => a.effect.target.closest('.board')), burst: document.querySelectorAll('.m-burst').length }; });
           check(dev, 'a wrong move shakes the message, not the board', w.n === 1 && w.onMsg && !w.onBoard && w.burst === 0, JSON.stringify(w));
           await sleep(350);
           check(dev, 'the shake is over after 250ms', await page.evaluate(() => !document.getAnimations().some(a => a.animationName === 'm-shake') && !document.querySelector('[data-mshake]')));
           // the board did not move for the shake (a click by coordinates still lands)
+          await judged(page);
           await play(page, accept, false); await sleep(120);
           const b = await page.evaluate(() => { const l = document.getElementById('m-fx'); const bs = document.querySelectorAll('#m-fx .m-burst'); const cs = l && getComputedStyle(l); const dot = bs[0] && bs[0].firstElementChild; const probe = document.createElement('i'); probe.style.background = 'var(--ok, #1b7f45)'; document.body.appendChild(probe); const ok = getComputedStyle(probe).backgroundColor; probe.remove(); return { n: bs.length, fixed: cs && cs.position, pe: cs && cs.pointerEvents, dots: bs[0] ? bs[0].children.length : 0, color: dot && getComputedStyle(dot).backgroundColor, ok }; });
           check(dev, 'a right answer adds one burst node in a fixed layer that ignores the pointer', b.n === 1 && b.fixed === 'fixed' && b.pe === 'none' && b.dots >= 8, JSON.stringify(b));
@@ -217,7 +221,8 @@ export async function motion({ url, browser }) {
         await hash(page, `game-${where.rid}-${where.ply + 1}`); await sleep(1500); await none('a review step (label badges)');
         if (await toFindStep(page)) {
           const accept = await page.evaluate(() => __ct.step.accept[0]);
-          await play(page, accept, true); await sleep(60); await none('a wrong answer');
+          await play(page, accept, true); await judged(page); await sleep(60); await none('a wrong answer');
+          check(d, 'the wrong answer was judged', await page.evaluate(() => !!document.querySelector('#view .msg.bad')));
           await play(page, accept, false); await sleep(60); await none('a right answer');
           check(d, 'no burst layer content', await page.evaluate(() => document.querySelectorAll('.m-burst').length === 0));
         }

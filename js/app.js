@@ -76,7 +76,8 @@ window.__appStarted = true;
 import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, resolveSet, classicBoard, LOOK_SET, skinOf, skinFontHref, skinBg } from './looks.js';
 import { initI18n, setLang, getLang, setNames, trNow, heHours, setName, oppName } from './i18n.js';
 import { day as planDay, shapeOf, weekFocus, learnedFirst, gameStart, wantsReview, FIVE_ITEMS } from './day.js';
-import { todayHtml, playHtml, doneHtml, profileButton, backButton } from './todayui.js';
+import { todayHtml, todayWaitHtml, playHtml, doneHtml, profileButton, backButton } from './todayui.js';
+import { poolSteps } from './todaywork.js';
 import * as GU from './gamesui.js';
 import * as LU from './learnui.js';
 import * as PU from './profileui.js';
@@ -570,21 +571,23 @@ function signInScreen(msg = '') {
 function backupPicker(el, after) {
   // (the browser's own "Choose File / No file chosen" is English whatever the app's language: a styled button and the chosen file's name instead)
   el.innerHTML = `<label class="btnlink" for="bkf"><span>Choose backup file</span></label><input type="file" id="bkf" accept=".json,application/json" style="position:absolute;width:1px;height:1px;opacity:0"><p class="soft" id="bkname" data-notr></p><p class="msg" id="bkm"></p>`;
-  $('#bkf').onchange = async () => {
-    const f = $('#bkf').files[0]; if (!f) return; $('#bkname').textContent = f.name;
-    let data; try { data = JSON.parse(await f.text()); } catch (e) { $('#bkm').className = 'msg bad'; $('#bkm').textContent = "That file isn't a backup from Chess trainer."; return; }
-    if (!data.meta) { $('#bkm').className = 'msg bad'; $('#bkm').textContent = "That file isn't a backup from Chess trainer."; return; }
-    $('#bkf').disabled = true; $('#bkm').className = 'msg';
+  // (the page around it may be drawn again while the file is read or saved: a backup must not stop half way because its button is gone)
+  const inp = $('#bkf'), say = $('#bkm'), nm = $('#bkname');
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return; nm.textContent = f.name;
+    let data; try { data = JSON.parse(await f.text()); } catch (e) { say.className = 'msg bad'; say.textContent = "That file isn't a backup from Chess trainer."; return; }
+    if (!data.meta) { say.className = 'msg bad'; say.textContent = "That file isn't a backup from Chess trainer."; return; }
+    inp.disabled = true; say.className = 'msg';
     if (store.storageMode() !== 'db') { // localhost ?dev: no database, so fill the memory and re-render (nothing is saved)
-      try { await loadBackupMemory(data); $('#bkm').className = 'msg ok'; $('#bkm').textContent = 'Loaded into memory.'; if (after) after(); route(); }
-      catch (e) { $('#bkf').disabled = false; $('#bkm').className = 'msg bad'; $('#bkm').innerHTML = `<span>It did not work:</span> <bdi data-notr>${esc(e.code || e.message)}</bdi>`; }
+      try { await loadBackupMemory(data); say.className = 'msg ok'; say.textContent = 'Loaded into memory.'; if (after) after(); route(); }
+      catch (e) { inp.disabled = false; say.className = 'msg bad'; say.innerHTML = `<span>It did not work:</span> <bdi data-notr>${esc(e.code || e.message)}</bdi>`; }
       return;
     }
     try {
-      await store.importBackup(data, (k, n) => { $('#bkm').textContent = `Bringing over your progress: ${k} of ${n}…`; });
-      $('#bkm').className = 'msg ok'; $('#bkm').textContent = 'Done. Opening your progress…';
+      await store.importBackup(data, (k, n) => { say.textContent = `Bringing over your progress: ${k} of ${n}…`; });
+      say.className = 'msg ok'; say.textContent = 'Done. Opening your progress…';
       setTimeout(() => { if (after) after(); location.reload(); }, 900);
-    } catch (e) { $('#bkf').disabled = false; $('#bkm').className = 'msg bad'; $('#bkm').innerHTML = `<span>It did not work:</span> <bdi data-notr>${esc(e.code || e.message)}</bdi>`; }
+    } catch (e) { inp.disabled = false; say.className = 'msg bad'; say.innerHTML = `<span>It did not work:</span> <bdi data-notr>${esc(e.code || e.message)}</bdi>`; }
   };
 }
 // Memory mode (localhost ?dev): load a backup into the store's memory and the app state S, as loadSaved + decideUser would after a real import.
@@ -1823,6 +1826,7 @@ const asksReview = (g, wait) => wantsReview({ reviewed: reviewedGame(g), self: P
 const dayGame = g => ({ id: g.id, rid: g.rid, start: gameStart(g), end: g.end * 1000, pending: !!g.pending, reviewed: !g.pending && !asksReview(g) });
 const itemsToday = dl => Object.values(dl.blockItems || {}).reduce((a, n) => a + n, 0);
 function dayState() {
+  if (todayJob) todayStep(Infinity); // (Today's slices are part way, and another screen asks: finished here, so their work is used)
   const dl = daily(), v = topVillain();
   puzState();
   const dueP = dueItems('pos').length + (hasPositionCandidate() ? Math.max(0, 5 - dl.newPos) : 0);
@@ -1972,20 +1976,83 @@ function learnedDays() {
   return learnedFirst(today, ld, first);
 }
 const wireBack = () => { const b = view.querySelector('.t2back'); if (b) b.onclick = () => (S.navDepth > 0 ? history.back() : go('today')); };
+/* Today's long work, in slices. Its weak spots count the drills' material over every game, which on many games is seconds of work: it is done a
+   game at a time (js/todaywork.js, and the opening matches and missed threats on the way) and put in the caches the pool functions keep, so the
+   page then counts exactly as before. A small account is done within TODAY_MS and draws at once; else the page draws without the steps and the
+   main button (never a button that may turn into another one), or keeps the Today already shown, until it is done. */
+const TODAY_MS = 50, TODAY_SLICE = 10;
+let todayJob = null, todayRun = 0, todayBudget = TODAY_MS; // (todayBudget: dev only changes it, see todayAgain)
+const todayReady = () => !!(punCache && swapCache && punCache.key === convKey() && swapCache.key === poolStamp());
+function* todayWork(games) {
+  const rep = hasRep();
+  const made = yield* poolSteps(games, poolEvents, { covered: convCovered, each: (g, i) => {
+    if (rep && i < 150) caroMatch(g); // (caroCheckGames and surpriseScan ask these)
+    const evs = poolEvents(g);
+    for (const e of evs) if (e.thr === 'missed') missedItem(g, evs, e.ply); // (thrMissedOpen asks these)
+  } });
+  const punish = []; // whose move each one was (convPoolNow's filter) reads the game again: in small steps too
+  for (let i = 0; i < made.punish.length; i++) { if (punOwn(made.punish[i])) punish.push(made.punish[i]); if (i % 4 === 3) yield; }
+  return { ...made, punish };
+}
+// works until `until` (performance.now) -> true when the pools are in place. Games that changed meanwhile: from the start (what was worked
+// out for a game is kept by its own memos). convKey reads every game, so it is looked at twice a second and before the pools are taken
+function todayStep(until) {
+  const now = performance.now();
+  if (todayJob && now - todayJob.seen > 500) { if (todayJob.key !== convKey()) todayJob = null; else todayJob.seen = now; }
+  todayJob ||= { key: convKey(), seen: now, steps: todayWork(S.games.slice()) };
+  try {
+    while (performance.now() < until) {
+      const r = todayJob.steps.next();
+      if (!r.done) continue;
+      const same = todayJob.key === convKey(); todayJob = null;
+      if (same) { swapPoolNow(r.value); convPoolNow(r.value); }
+      return same;
+    }
+    return false;
+  } catch (e) { todayJob = null; return true; } // (the page counts it itself, and says what is wrong as it always did)
+}
+// the slices of one visit (Today, or Learn: `waiting` is what is on screen until they end): they stop when the page is left (the work done stays for the next visit) and draw the page when it is all in. The first
+// waits for the grey page to be painted; between the others the page only gets its turn (a timer), or a long count would take idle periods apart
+async function todaySlices(run, sid, waiting = '.t2[data-page=today]', draw = vToday) {
+  const turn = () => new Promise(r => setTimeout(r, 0));
+  const left = () => run !== todayRun || sid !== SID || !view.querySelector(waiting);
+  await idleWait();
+  for (;;) {
+    if (left()) { if (run === todayRun && curHash() !== 'today') S.autoNext = false; return; }
+    if (todayStep(performance.now() + TODAY_SLICE)) break;
+    await turn();
+  }
+  await turn(); if (left()) return; // (the last slice and the drawing: two tasks)
+  const y = window.scrollY; draw(); window.scrollTo(0, y);
+}
+const todayNotices = () => {
+  const legacy = S.meta.legacy && !S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size;
+  return `${syncPill()}${chkLine()}${firstGetLine()}${legacy ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
+    ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
+    ${offerWeek({ games: weekPool(), seen: S.meta.weekSeen, now: Date.now() }) ? weekOffer() : ''}`;
+};
+const wireNotices = () => { if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; } };
 function vToday() {
   if (!configured()) return vWelcome(); // a stranger, until the first run is built
   if (needsPicker(PREF)) showLookPicker(); else rankCheck();
   skillWeekCheck();
+  const run = ++todayRun;
+  if (!todayReady() && !todayStep(performance.now() + todayBudget)) {
+    if (!view.querySelector('.t2[data-page=today]:not([data-pending])')) { // (a Today already there stays until the new one is ready)
+      const wk = weekNow();
+      view.innerHTML = todayWaitHtml({ notices: todayNotices(), alone: noOnline(), learned: learnedDays(), focus: wk ? wk.title : '', line: S.games.length >= 8, profileLabel: trNow('Profile') });
+      wireNotices();
+    }
+    todaySlices(run, SID);
+    return;
+  }
   caroCheckGames(); surScanOnce(); if (!ROOKEND) loadRookEnd().catch(() => {});
   const { D, X } = dayState();
   if (!needsPicker(PREF) && firstDay() && (D.five.done || D.steps.some(s => s.done))) rankCheck(true);
-  const legacy = S.meta.legacy && !S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size;
-  const notices = `${syncPill()}${chkLine()}${firstGetLine()}${legacy ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
-    ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
-    ${offerWeek({ games: weekPool(), seen: S.meta.weekSeen, now: Date.now() }) ? weekOffer() : ''}`;
+  const notices = todayNotices();
   const wk = weekNow();
   view.innerHTML = todayHtml(D, { notices, alone: noOnline(), learned: learnedDays(), week: wk, focus: wk ? wk.title : X.must[0] ? X.must[0].title : '', stopped: X.gate.why === 'stop', until: X.gate.why === 'break' ? new Date(X.breakUntil).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }) : '', tc: fmtTc(myTc()), profileLabel: trNow('Profile') });
-  if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; }
+  wireNotices();
   $('#daygo').onclick = () => dayAct(D.next, X);
   if ($('#dayfive')) $('#dayfive').onclick = () => { const dl = daily(); dl.five = Date.now(); dl.fiveFrom = itemsToday(dl); saveMeta(); vToday(); };
   if ($('#daylater')) $('#daylater').onclick = () => dayAct(D.next.later, X);
@@ -3710,14 +3777,17 @@ const wireFolds = () => { for (const d of view.querySelectorAll('details.p5fold'
 const wireBackTo = home => { const b = view.querySelector('.t2back'); if (b) b.onclick = () => (S.navDepth > 0 ? history.back() : go(home)); };
 const wireMain = fn => { const b = view.querySelector('#p5go'); if (b && fn) b.onclick = fn; };
 const underLearn = o => { view.innerHTML = LU.subHtml({ backLabel: trNow('Back to Learn'), ...o }); wireBackTo('train'); wireFolds(); };
+// its main button is the plan's: while Today is still being counted the rows are drawn with the button's place held (todaySlices)
 function vTrain() {
-  const { X } = dayState(), n = LU.nextLearn(X.input());
-  view.innerHTML = LU.learnHtml({ next: n && { label: n.label, why: n.why }, profileLabel: trNow('Profile'), rows: [
+  const run = ++todayRun, wait = !todayReady() && !todayStep(performance.now() + todayBudget);
+  const X = wait ? null : dayState().X, n = X && LU.nextLearn(X.input());
+  view.innerHTML = LU.learnHtml({ pending: wait, next: n && { label: n.label, why: n.why }, profileLabel: trNow('Profile'), rows: [
     { href: '#puzzles', t: 'Puzzles', sub: `Puzzle rating ${puzState().rating}` },
     { href: '#structure', t: 'Structures', sub: `${structNow().done} of ${SW.DAYS} done` },
     { href: '#endgames', t: 'Endgames', sub: `${ENDGAMES.filter(egItem).length} of ${ENDGAMES.length} lessons` },
     { href: '#lessons', t: 'Lessons', sub: `${LESSONS.filter(lessonItem).length} of ${LESSONS.length} done` },
   ] });
+  if (wait) { S.autoNext = false; todaySlices(run, SID, '.p5[data-page=learn] [data-pending]', vTrain); return; }
   wireMain(n && (() => dayAct(n, X)));
 }
 // Puzzles: the day's puzzle item when it is next, else puzzles; the drills in four folded groups (open: the one an old #tr- address asks for)
@@ -5927,7 +5997,8 @@ function surpriseScan() {
   for (const g of S.games.slice(0, 150)) {
     if (Date.now() - g.end * 1000 > 30 * DAY || added >= 12) break;
     const r = caroMatch(g); if (!r || r.who !== 'him') continue;
-    const c = new Chess(); for (let i = 0; i <= r.L; i++) c.move(g.san[i]);
+    let c;
+    if (g.startFen) { c = new Chess(); for (let i = 0; i <= r.L; i++) c.move(g.san[i]); } else c = new Chess(fensOf(g)[r.L + 1]);
     const id = 'sur-' + strHash(posKey(c));
     if (S.deck[id]) continue;
     // only where the move he played there was clearly worse than the best (or the game ended): from the stored analysis of this game
@@ -8266,12 +8337,21 @@ function thrDue() {
   for (const d of dueItems('thr')) { if (!thrActive(d)) continue; const g = S.byId[d.gameId]; if (!g || !S.cls[g.id]) continue; const it = thrItemAt(g, S.cls[g.id].events, d.ply); if (it) out.push(it); }
   return out;
 }
+// a missed threat's item reads the game again, and Today asks for all of them: kept while the game's classification, evaluations and threat
+// searches are the same objects (a new classification is a new events list)
+const thrKept = new WeakMap(); // events -> { ev, thr, at: ply -> item }
+function missedItem(g, events, ply) {
+  let k = thrKept.get(events);
+  if (!k || k.ev !== g.ev || k.thr !== g.thr) thrKept.set(events, k = { ev: g.ev, thr: g.thr, at: new Map() });
+  if (!k.at.has(ply)) k.at.set(ply, thrItemAt(g, events, ply));
+  return k.at.get(ply);
+}
 // his missed threats that His threats owns and he has not answered right yet (the weak spot's material; from the events, cheap)
 function thrMissedOpen() {
   const out = [];
   for (const g of S.games) for (const e of (S.cls[g.id] || {}).events || []) {
     if (e.thr !== 'missed' || (S.deck[thrId(g.id, e.ply)] || {}).reps > 0 || ownerNow(g, e) !== 'thr') continue;
-    const it = thrItemAt(g, S.cls[g.id].events, e.ply); if (it) out.push(it);
+    const it = missedItem(g, S.cls[g.id].events, e.ply); if (it) out.push(structuredClone(it));
   }
   return out;
 }
@@ -8555,10 +8635,14 @@ async function ensureSwapStatic() {
   return SWAP_ROWS;
 }
 let swapCache = null;
-function swapPoolNow() {
-  const key = S.games.length + ':' + (S.games[0] ? S.games[0].id : '') + ':' + S.games.reduce((a, g) => a + ((S.cls[g.id] || {}).events || []).length, 0);
+// what the pools were counted from: the games and their mistakes (the key of swapPoolNow, convPoolNow and Today's sliced work)
+const poolStamp = () => S.games.length + ':' + (S.games[0] ? S.games[0].id : '') + ':' + S.games.reduce((a, g) => a + ((S.cls[g.id] || {}).events || []).length, 0);
+const poolEvents = g => (S.cls[g.id] || {}).events || [];
+// made: the candidates already worked out from these games (Today's slices, js/todaywork.js)
+function swapPoolNow(made) {
+  const key = poolStamp();
   if (swapCache && swapCache.key === key) return swapCache;
-  const C = swapCandidates(S.games, g => (S.cls[g.id] || {}).events || []);
+  const C = made || swapCandidates(S.games, poolEvents);
   swapCache = { key, trouble: C.trouble, fine: C.fine, built: new Map() };
   const size = C.trouble.length + C.fine.length + (C.trouble.length < 20 || C.fine.length < 20 ? (S.meta.swapStaticN || 150) : 0);
   if (S.meta.swapPoolN !== size) { S.meta.swapPoolN = size; saveMeta(); }
@@ -8874,6 +8958,7 @@ function convRecSync(it) {
 }
 // an item of a game the file has seen but did not write was dropped by the verification; any other item is checked live, once
 const convKnown = it => servedByDrill(it, { file: CONV_OK, bad: convBad(), hasRec: !!convRecSync(it) });
+const punOwn = it => { if (!convKnown(it)) return false; const g = S.byId[it.gameId], e = poolEvents(g).find(x => x.ply === it.ply); return !!(S.deck[it.id] || !e || ownerNow(g, e) === 'pun'); };
 const convPending = new Map(), convMiss = new Set();   // convMiss: failed the check in this page, not asked again before the next one
 // one live MultiPV of the position before his move -> the record, null when the item fails the rules (then it is remembered in S.meta.convBad),
 // 'timeout' when the engine gave no lines. ahead: he is not waiting for it, so the search runs behind the screen's own (engine.promote moves it up)
@@ -8929,11 +9014,13 @@ async function punSettle(q, k, o, lim) {
 }
 
 let punCache = null;
-function convPoolNow() {
-  const key = S.games.length + ':' + (S.games[0] ? S.games[0].id : '') + ':' + S.games.reduce((a, g) => a + ((S.cls[g.id] || {}).events || []).length, 0) + ':' + (CONV_OK ? 1 : 0) + ':' + (S.thrVer || 0);
+const convKey = () => poolStamp() + ':' + (CONV_OK ? 1 : 0) + ':' + (S.thrVer || 0);
+const convCovered = g => !!(CONV_OK && CONV_OK.cov.has(g.id));
+function convPoolNow(made) {
+  const key = convKey();
   if (punCache && punCache.key === key) return punCache;
-  const eventsOf = g => (S.cls[g.id] || {}).events || [];
-  const punish = punishPool(S.games, eventsOf).filter(convKnown).filter(it => { const g = S.byId[it.gameId], e = eventsOf(g).find(x => x.ply === it.ply); return S.deck[it.id] || !e || ownerNow(g, e) === 'pun'; });
+  const eventsOf = poolEvents;
+  const punish = made ? made.punish : punishPool(S.games, eventsOf).filter(punOwn);
   // controls: the written ones of the file (known by id), and the candidates of games the file has not seen (built one by one when needed)
   const byTempt = { t: [], p: [] }, open = [];
   let nFile = 0;
@@ -8942,7 +9029,7 @@ function convPoolNow() {
     const ply = +id.slice(id.lastIndexOf('-') + 1); if (S.cls[g.id].events.some(e => e.ply === ply)) continue;
     (r.t ? byTempt.t : byTempt.p).push({ id, g, ply }); nFile++;
   }
-  for (const c of controlCandidates(S.games.filter(g => !(CONV_OK && CONV_OK.cov.has(g.id))), eventsOf)) open.push({ ...c, id: convId(c.g.id, c.ply) });
+  for (const c of made ? made.open : controlCandidates(S.games.filter(g => !convCovered(g)), eventsOf)) open.push({ ...c, id: convId(c.g.id, c.ply) });
   punCache = { key, punish, byTempt, open, built: new Map() };
   const size = punish.length + nFile + open.length; if (S.meta.punPoolN !== size) { S.meta.punPoolN = size; saveMeta(); }
   return punCache;
@@ -12103,6 +12190,8 @@ async function bootWarm(rep, url) {
   // for the browser tests, on localhost ?dev only: the state and the card functions
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { store, addXP, setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, engineRequests: () => engine.requests(), ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, startOver, bringBack, resetOf, oldLeft, dayLimit, mergeServer, startLearn, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { RC: RCD, resultScreen, lessonList: () => LESSONS, navState: () => ({ inSession, guard: !!S.guard, ana: !!ANA, depth: S.navDepth || 0 }) }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
+  // dev only (e2e/todaywork.mjs): Today counted again from nothing: every game at once, as before the slices, or all of it in slices; keep: the page shown stays
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { weakSpots, todayAgain: ({ sliced = false, keep = false } = {}) => { punCache = swapCache = todayJob = null; matchCache.clear(); for (const g of S.games) thrKept.delete((S.cls[g.id] || {}).events); if (!sliced) { swapPoolNow(); convPoolNow(); } else todayBudget = 0; if (!keep) view.innerHTML = ''; route(); todayBudget = TODAY_MS; } });
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { skillData: () => skillData(), skillFacts: () => S.skf, SKQ, setSkill, skillWeekCheck, skillClear: () => { S.skf = {}; skillDirty(); for (const g of S.games) setSkill(g); }, skillSetWeek: sw => { S.meta.skillWeek = sw; saveMeta(); }, skillPlanEntry: () => skillPlanEntry(focusSpots()) }); // dev only: the skills (e2e/skills.mjs)
   if (!USER) await decideUser();
   { // drill D's cached lines: loaded once before the first screen, so Today, the weak spots and the missed positions agree on what drill D serves (on a slow link they come when they come, then the screen is drawn again)

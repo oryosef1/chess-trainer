@@ -487,6 +487,11 @@ long tasks with their JS functions (from a trace), the screens from the click to
 Targets (`--budget`): phone cold load 3 s, warm 1.2 s, no task over 200 ms after Today is usable nor over 100 ms while idle, every screen
 in 300 ms; the computers three times faster.
 
+Today and a big account: the weak spots read every game, so they are counted a game at a time in slices of 10 ms (`js/todaywork.js`; `todayWork` and
+`todaySlices` in `js/app.js`). What is not counted within 50 ms is shown as a page with grey rows and no main button (a Today already on screen
+stays; Learn, whose button is the plan's next step, holds the button's place the same way); leaving the page stops the slices and the work done waits for the next visit (tests/todaywork.test.mjs and e2e/todaywork.mjs: the same lists
+and the same page as all at once). A game's positions come from its UCI moves on a plain board (`js/replay.js`, `fensOf`).
+
 What keeps it fast (tests/perf.test.mjs checks each gives the same answers as the long way): pure chess helpers are kept by their arguments
 (`js/memo.js`: swapOf, seeGainSwap, looseOf, threatOf, replyLabel); background jobs (classification, labels, the threat pass, the puzzles)
 run in slices of about 25 ms when the page is idle (`js/idle.js`, the queue `bgDo` in `js/app.js`); `lib/chess.js` is patched to make a
