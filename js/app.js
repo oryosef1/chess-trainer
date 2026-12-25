@@ -27,7 +27,7 @@ import { NPIECES, NORDER } from './najdorf.js';
 import { EPIECES, EORDER, EABOUT } from './evans.js'; // the two gambits to try (docs/specs/2026-12-24-gambits.md)
 import { VPIECES, VORDER, VABOUT } from './vienna.js';
 import * as SC from './scout.js';
-import { NO_NET, busyText, failKind, scoutFailHtml } from './neterr.js';
+import { NO_NET, busyText, failKind, scoutFailHtml, signInFail } from './neterr.js';
 import * as PR from './prep.js';
 import { T as PT } from './preptext.js';
 import * as RC from './repcat.js';
@@ -554,11 +554,16 @@ function signInScreen(msg = '') {
   if (!msg) { const m = /[?&]why=([^&#]*)/.exec(location.search); if (m) msg = decodeURIComponent(m[1]); }
   document.body.classList.add('setup');
   view.innerHTML = `<section class="hero next" style="margin-top:40px"><div class="nx">${ic('board', 'var(--brand)', 'big')}<div><h2>Chess trainer</h2><p>Sign in with Google. Your progress is saved to your account, on your phone and your computer.</p></div></div>
-    <button type="button" id="gsign">Sign in with Google</button><p class="msg bad" id="smsg">${esc(msg)}</p></section>`;
+    <button type="button" id="gsign">Sign in with Google</button><p class="msg bad" id="smsg">${esc(msg)}</p>
+    <div class="langsw" id="slang" role="group" aria-label="Language" data-notr>${[['en', 'English'], ['he', 'עברית']].map(([l, n]) => `<button type="button" class="ghost" data-l="${l}" aria-pressed="${getLang() === l}">${n}</button>`).join('')}</div></section>`;
+  for (const b of view.querySelectorAll('#slang [data-l]')) b.onclick = () => { setLang(b.dataset.l); applyDir(); for (const x of view.querySelectorAll('#slang [data-l]')) x.setAttribute('aria-pressed', x === b); };
   $('#gsign').onclick = async () => {
     $('#gsign').disabled = true; $('#smsg').textContent = '';
     try { const u = await store.signIn(); if (u) location.replace('./' + location.hash); }
-    catch (e) { $('#gsign').disabled = false; $('#smsg').replaceChildren('Sign-in failed.', ' ', asIs(e.code || e.message)); }
+    catch (e) { // plain words; a code Firebase gave that the words do not cover stays as small print (js/neterr.js)
+      $('#gsign').disabled = false; const f = signInFail(e, navigator.onLine);
+      $('#smsg').innerHTML = `<span>${f.say}</span>${f.code ? `<small class="note" dir="ltr" data-notr style="display:block">${esc(f.code)}</small>` : ''}`;
+    }
   };
 }
 // bring over the progress saved in the Claude version (Me, Save backup file there)

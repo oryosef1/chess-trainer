@@ -17,6 +17,16 @@ const DAY = 86400000;
 export const UA = 'chess-trainer/1.0 (+https://github.com/oryosef1/chess-trainer)';
 export const headersFor = (inBrowser = typeof window !== 'undefined') => ({ Accept: 'application/x-ndjson', ...(inBrowser ? {} : { 'User-Agent': UA }) });
 
+// what he pasted where a Chess.com name is asked: a profile link (/member/name, /stats/.../name, with or without https) is the name in it
+const CC_LINK = /^(?:https?:\/\/)?(?:www\.)?chess\.com\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(member|stats)\/([^?#]*)/i;
+const CC_PAGE = /^(?:\d+|live|daily|rapid|blitz|bullet|chess|chess960|puzzles|overview|puzzle-rush|lessons|tactics)$/i; // (parts of a stats link that are not a name)
+export function ccName(typed) {
+  const s = String(typed).trim(), m = CC_LINK.exec(s);
+  if (!m) return s;
+  const parts = m[2].split('/').filter(Boolean);
+  return (m[1].toLowerCase() === 'member' ? parts[0] : parts.filter(x => !CC_PAGE.test(x)).pop()) || s;
+}
+
 /* ---------- where a profile's games come from ---------- */
 // S.meta.source: 'chesscom' (also when absent: every profile before Lichess), 'lichess' or 'both'. The usernames: S.meta.ccUser, S.meta.liUser.
 export const SOURCES = ['chesscom', 'lichess', 'both'];

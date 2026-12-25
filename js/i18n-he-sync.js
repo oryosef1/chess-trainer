@@ -108,7 +108,7 @@ Object.assign(HE_SYNC, {
   'Loading your games…': 'טוען את המשחקים שלך…',
   'Chess trainer': 'מאמן שחמט',
   'Sign in with Google. Your progress is saved to your account, on your phone and your computer.': 'תתחבר עם Google. ההתקדמות שלך נשמרת בחשבון שלך, בטלפון ובמחשב.',
-  'Sign-in failed.': 'ההתחברות נכשלה.',
+  'Sign-in did not work. Try again.': 'ההתחברות לא הצליחה. תנסה שוב.',
   "That file isn't a backup from Chess trainer.": 'הקובץ הזה הוא לא גיבוי ממאמן השחמט.',
   'Loaded into memory.': 'נטען לזיכרון.',
   'Done. Opening your progress…': 'בוצע. פותח את ההתקדמות שלך…',

@@ -213,8 +213,11 @@ export function setLang(l) {
   if (lang === 'he') { if (heReady) walk(document.body); else loadHe().catch(() => {}).finally(() => { if (lang === 'he') walk(document.body); }); }
 }
 // -> a promise that is done when the dictionary of the language is ready (Hebrew: once loaded; the first screen waits for it)
+// the language to open in: what he chose; else Hebrew only for a brand new visitor (nothing of this app saved) whose browser is Hebrew
+export const startLang = (stored, hadData, navLang) => stored ? (stored === 'he' ? 'he' : 'en') : !hadData && /^(he|iw)\b/i.test(navLang || '') ? 'he' : 'en';
 export function initI18n() {
-  try { lang = localStorage.getItem('lang') || 'en'; } catch (e) { lang = 'en'; }
+  // (window.__hadData: index.html notes it before any module has saved anything; unknown counts as used before)
+  try { const nav = (navigator.languages && navigator.languages[0]) || navigator.language; lang = startLang(localStorage.getItem('lang'), window.__hadData !== false, nav); } catch (e) { lang = 'en'; }
   setLang(lang);
   new MutationObserver(ms => { if (lang !== 'he' || !heReady) return; for (const m of ms) { if (m.type === 'characterData') { const n = m.target; if (!hebrew(n.nodeValue)) { orig.delete(n); apply(n); } } else for (const n of m.addedNodes) walk(n); } })
     .observe(document.body, { childList: true, subtree: true, characterData: true });

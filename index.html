@@ -12,6 +12,8 @@
 // Before first paint: the look (prefs1), its boot colour and its font link. js/looks.js repeats these values (tests/looks.test.mjs checks they agree).
 // With "Match the app to the set" on and one of the 20 extra sets chosen, the set's skin: data-skin, its mode, its boot colour and its display font (K: preferred mode, light --bg, dark --bg, css2 family; tests/skins.test.mjs). The mode is Settings -> Colours for every look and skin; a skin's own mode only matters to the prefs migration.
 (function () {
+  // before any module saves anything: was the app used on this device? (js/i18n.js startLang: only a brand new visitor may start in Hebrew)
+  try { window.__hadData = localStorage.length > 0; } catch (e) {}
   var L = { club: ['#eef0ec', '#121413', 'https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700;900&family=Assistant:wght@400;600;700&display=swap'],
     arcade: ['#ffffff', '#131f24', 'https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Rubik:wght@400;500;700&display=swap'],
     study: ['#f7f7f6', '#0f1011', 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Hebrew:wght@400;500;600&family=Cascadia+Mono:wght@400;600&display=swap'],
