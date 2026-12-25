@@ -655,7 +655,7 @@ function vWelcome() {
     if (fresh) S.meta.dayHours ??= hours;
   };
   const go1 = async () => {
-    const u = $('#ccu').value.trim().toLowerCase(), li = site === 'lichess';
+    const li = site === 'lichess', u = (li ? $('#ccu').value.trim() : LI.ccName($('#ccu').value)).toLowerCase(); // (a pasted profile link is the name in it)
     if (!(li ? LI.LI_NAME : /^[a-z0-9_-]{3,25}$/).test(u)) return say(li ? 'Type your username as it shows on Lichess.' : 'Type your username as it shows on Chess.com.');
     $('#ccgo').disabled = true; say(li ? 'Checking Lichess…' : 'Checking Chess.com…', false);
     const no = li ? syncOn() && await noLiPlayer(u) : await noCcPlayer(u) && 'missing'; // (a test run in memory asks nothing outside: noCcPlayer)
@@ -6398,7 +6398,8 @@ function modelScreen(m, K, { close, onFinish, extra = '', bar = `${m.w} vs ${m.b
     $('#lm').scrollTop = 1e6;
     $('#back').disabled = k <= 0 || !!asking; $('#fwd').disabled = !!asking; // (while a move is asked, the steps do nothing)
     const left = m.moments.filter(x => x.ply >= k && !answered.has(x.ply)).length;
-    $('#prompt').textContent = asking ? `Move ${Math.floor(k / 2) + 1}: what did ${winName} play?` : k >= m.san.length ? `Game over: ${m.result}.` : `${left} key moment${left === 1 ? '' : 's'} left. Step through, or jump to the next question.`;
+    $('#prompt').textContent = asking ? `Move ${Math.floor(k / 2) + 1}: what did ${winName} play?` : k >= m.san.length ? `Game over: ${m.result}.` : !left ? 'No more key moments. Step through to the end.' : `${left} key moment${left === 1 ? '' : 's'} left. Step through, or jump to the next question.`;
+    if (!after) $('#nextq').textContent = asking || left || k >= m.san.length ? 'Next question' : 'To the end';
     keep();
   };
   const show = async (n, animate = false) => {
@@ -11490,7 +11491,7 @@ function vSettings(arg) {
   remindWire(view.querySelector('#remind-s')); deleteDataWire();
   let srcAgain = null; // a source chosen before the Chess.com name was given: saved once it is (srcWire)
   one('ccnsave', async () => {
-    const u = $('#ccn').value.trim().toLowerCase(), msg = $('#ccnmsg');
+    const u = LI.ccName($('#ccn').value).toLowerCase(), msg = $('#ccnmsg');
     if (!/^[a-z0-9_-]{3,25}$/.test(u)) { msg.className = 'msg bad'; msg.textContent = trNow('Type your username as it shows on Chess.com.'); return; }
     let unchecked = '';
     if (u !== USER) {
@@ -11587,9 +11588,10 @@ function vImport() {
   wireBackTo('games');
   tickImport();
   if (S.openPaste) { S.openPaste = false; const d = $('#paste') && $('#paste').closest('details'); if (d) { d.open = true; $('#paste').focus(); } } // (from Paste a game on Today and Games)
+  const progTo = put => { const p = $('#prog'); if (p) put(p); }; // what an import says stands in the section it was started from
   // straight from the sites: Chess.com's month (and last month in the first days of a new month), Lichess's games after the newest one here
   $('#fetchcc').onclick = async () => {
-    const bt = $('#fetchcc'); bt.disabled = true;
+    const bt = $('#fetchcc'); bt.disabled = true; progTo(p => $('#byfile').before(p));
     let text = '', liGames = null, once = 0; const errs = []; // once: a second site with the same "no connection", said one time
     if (cc) try {
       bt.textContent = 'Getting your games from Chess.com…';
@@ -11616,8 +11618,8 @@ function vImport() {
     runImport(text, liGames);
     if (errs.length) pr.insertAdjacentHTML('afterbegin', errs.join(''));
   };
-  $('#file').onchange = async ev => { const f = ev.target.files && ev.target.files[0]; if (f) { runImport(await f.text(), null, true); ev.target.value = ''; } };
-  $('#go').onclick = () => { const t = $('#paste').value.trim(); if (t) { $('#prog').scrollIntoView({ block: 'center' }); runImport(t, null, true); } };
+  $('#file').onchange = async ev => { const f = ev.target.files && ev.target.files[0]; if (f) { progTo(p => $('#byfile').append(p)); runImport(await f.text(), null, true); ev.target.value = ''; } };
+  $('#go').onclick = () => { const t = $('#paste').value.trim(); if (t) { progTo(p => $('#bypaste').append(p)); $('#prog').scrollIntoView({ block: 'center' }); runImport(t, null, true); } };
 }
 const header = (pgn, k) => { const m = new RegExp('\\[' + k + ' "([^"]*)"\\]').exec(pgn); return m ? m[1] : ''; };
 function parsePgn(pgn) {

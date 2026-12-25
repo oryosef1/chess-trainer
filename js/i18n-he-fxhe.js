@@ -132,6 +132,8 @@ export const HE_FXHE = {
   'Not ⟦0⟧. Your line: ⟦1⟧.': 'לא ⟦0⟧. הווריאנט שלך: ⟦1⟧.',
   'Play it and go on': 'שחק אותו והמשך',
   '⟦0⟧ key moments left. Step through, or jump to the next question.': '⟦0⟧ רגעים חשובים נשארו. עבור עליהם, או דלג לשאלה הבאה.',
+  'No more key moments. Step through to the end.': 'אין עוד רגעים חשובים. תעבור על המשחק עד הסוף.',
+  'To the end': 'לסוף',
   'The plan in this structure': 'התוכנית במבנה הזה',
   'Next question': 'השאלה הבאה',
   // ---- Board vision, Rush, villain drills ----
