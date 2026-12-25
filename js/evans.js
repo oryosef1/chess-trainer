@@ -8,7 +8,7 @@ export const EABOUT = {
   about: [
     'You offer the b4 pawn to win time. If Black takes it, c3 and d4 give you a big centre and fast development.',
     'With best play it is about equal. It is not a trick that wins, but Black has to know what he is doing.',
-    'If Black gives the pawn back, keep your pieces ahead of his. A typical attack: queen to b3 and bishop to a3, aiming at f7 and keeping his king in the middle.',
+    'If Black gives the pawn back, keep developing faster than he does. A typical attack: queen to b3 and bishop to a3, aiming at f7 and keeping his king in the middle.',
   ],
 };
 

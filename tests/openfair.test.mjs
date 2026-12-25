@@ -2,7 +2,9 @@
 // a line he left is gone on with, for a day; a surprise's second best is not "wrong"; one count of lines per Openings row.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { alsoGood, transposes, nextRun, placeState, placeMidway, surVerdict, rowTrees, ALSO_MS } from '../js/openfair.js';
+import { alsoGood, transposes, nextRun, placeState, placeMidway, surVerdict, rowTrees, knownMoves, knownStart, moveKey, ALSO_MS } from '../js/openfair.js';
+import { buildRegistry, learnPiece, walkPiece } from '../js/cards.js';
+import { isolateMoves, movesName, oneName } from '../js/i18n.js';
 import { makeResume, contentId, TTL_MS } from '../js/resume.js';
 import { WPIECES } from '../js/white.js';
 import { EPIECES } from '../js/evans.js';
@@ -102,4 +104,63 @@ test('one count of lines per Openings row: White counts its Open Sicilian chapte
   assert.deepEqual(rowTrees(black, { white, najdorf }), [black]);
   const off = { off: true };
   assert.deepEqual(rowTrees(white, { white, najdorf: off }), [white]);
+});
+
+// The start of a line he already knows from another line of the same colour is not taught again.
+const whiteTree = { key: 'white', side: 'w', P: WPIECES }, evTree = { key: 'evans', side: 'w', skip: 6, P: EPIECES };
+const piece = (list, id) => list.find(P => P.id === id);
+const chain = (list, P) => [...(P.requires || []).flatMap(r => chain(list, piece(list, r))), P];
+// what learning these lines of a tree leaves: the learned lines and their cards
+const learnt = (T, id, at = 1000) => {
+  const reg = buildRegistry(T), cards = {}, lines = [...new Set(chain(T.P, piece(T.P, id)))];
+  for (const P of lines) learnPiece({ reg, cards, P, today: '2026-01-01', now: at });
+  return { reg, cards, lines, learnedAt: () => at };
+};
+const none = T => ({ reg: buildRegistry(T), cards: {}, lines: [] });
+const start = (T, id, trees) => knownStart(piece(T.P, id), T.side === 'w' ? 0 : 1, knownMoves(trees, T.side === 'w' ? 0 : 1));
+
+test('nothing learned anywhere: every move is taught, from move 1, a gambit\'s first moves too', () => {
+  assert.equal(start(evTree, 'ev-trunk', [none(evTree)]), 0);
+  assert.equal(start(evTree, 'ev-bc5', [none(evTree), none(whiteTree)]), 0);
+});
+
+test('moves of another line of the same colour count as known: an Evans line after a White line, and after the first Evans line', () => {
+  // 1.e4, 2.Nf3, 3.Bc4 from a White line: the Evans trunk starts at 4.b4
+  assert.equal(start(evTree, 'ev-trunk', [none(evTree), learnt(whiteTree, 'w-ml5-fxg7')]), 6);
+  // the second Evans line: everything it shares with the first one is known (the first one's own first moves have no cards of their own)
+  const n = start(evTree, 'ev-bc5', [learnt(evTree, 'ev-trunk'), none(whiteTree)]), P = piece(EPIECES, 'ev-bc5');
+  assert.equal(n, P.from + P.from % 2);
+  // and the other way round: a White line after an Evans line
+  assert.equal(start(whiteTree, 'w-ml5-fxg7', [none(whiteTree), learnt(evTree, 'ev-trunk')]), 6);
+});
+
+test('a card alone makes its move known; the same position with another move does not', () => {
+  const reg = buildRegistry(whiteTree), P = piece(WPIECES, 'w-ml5-fxg7'), { pos } = walkPiece(P), m = P.moves.split(' ');
+  const card = [...reg.cards.values()].find(c => c.pos === pos[0] && c.san === m[0]);
+  const known = knownMoves([{ reg, cards: { [card.id]: { learnedAt: 5 } } }], 0);
+  assert.deepEqual([...known], [moveKey(pos[0], 'e4')]);
+  assert.equal(knownStart(P, 0, known), 2);
+  assert.equal(knownStart(P, 0, new Set([moveKey(pos[0], 'd4')])), 0);
+});
+
+test('learned before the opening was started over: not known', () => {
+  const t = learnt(whiteTree, 'w-ml5-fxg7', 1000);
+  assert.ok(start(whiteTree, 'w-ml5-fxg7', [t]) > 0);
+  assert.equal(start(whiteTree, 'w-ml5-fxg7', [{ ...t, resetAt: 2000 }]), 0);
+  assert.equal(start(evTree, 'ev-trunk', [{ ...t, resetAt: 2000 }]), 0);
+  assert.equal(start(whiteTree, 'w-ml5-fxg7', [{ ...t, resetAt: 500 }]), start(whiteTree, 'w-ml5-fxg7', [t]), 'learned again after it');
+});
+
+test('a line known to its end still teaches its last move', () => {
+  const P = piece(WPIECES, 'w-ml5-fxg7'), mine = P.moves.split(' ').length;
+  assert.equal(start(whiteTree, 'w-ml5-fxg7', [learnt(whiteTree, 'w-ml5-fxg7')]), (mine - 1) - (mine - 1) % 2);
+});
+
+test('a name of moves only is one left-to-right unit in Hebrew; a name with words keeps each run of moves', () => {
+  for (const id of ['ev-bc5-dxc3', 'ev-bc5-ke8', 'ev-bc5-kf8']) assert.ok(movesName(piece(EPIECES, id).name), id);
+  assert.ok(!movesName(piece(EPIECES, 'ev-bc5').name));
+  assert.equal(isolateMoves('\u20667...dxc3: 8.Bxf7+\u2069'), '\u20667...dxc3: 8.Bxf7+\u2069', 'left as one');
+  // the top bar translates the title a second time when it fits it: the name already marked (whole, or as two runs) comes out as one
+  for (const v of ['7...dxc3: 8.Bxf7+', '\u20667...dxc3: 8.Bxf7+\u2069', '\u20667...dxc3\u2069: \u20668.Bxf7+\u2069']) assert.equal(oneName(v), '\u20667...dxc3: 8.Bxf7+\u2069', JSON.stringify(v));
+  assert.ok(movesName('\u20667...dxc3\u2069: \u20668.Bxf7+\u2069'));
 });

@@ -79,8 +79,11 @@ Weights w0..w16 = 0.4872, 1.4003, 3.7145, 13.8206, 5.1618, 1.2298, 0.8975, 0.031
   `last` is today), and it joins the session's slips, so it is asked again at the end and is in "back tomorrow"
   (`2026-12-24-remembering-openings.md`). A move of another of your lines is no slip, and a right lead-in move is not graded. With `'auto'` it is as described here. In the memory runs of learning the setting rules only the two moves before the new part (see
   "Learning a new piece"; a lead-in slip is not a slip of the new part), the prep drill (same run) and a toggle on the line, run and learn screens.
-  Not affected: the guided round of learning (always from move 1), "Your lines, blind" (always from move 1) and sparring (its start is set
+  Not affected: the guided round of learning (it never asks a move he knows), "Your lines, blind" (always from move 1) and sparring (its start is set
   at once; lines start at their own ply). Remove those cards; repeat.
+- **The second look at missed moves** (2026-12-25, both settings, the prep drill's too): a run starts two of your moves before its first missed
+  move and the lead-in plays itself but for your ONE move before each missed one, which you play. The first pass is as above. One miss at move 6
+  no longer makes him play five known moves again.
   At most 60 due cards per session, most overdue first, runs from different trees interleaved.
 - **Several book moves at one position** (9 such positions today): in a run, the expected move is the
   run's line move; playing another of your tree's moves there says "That is your move in <line> too.
@@ -103,8 +106,14 @@ Changed:
   ends the board goes back to the position the question is about (after "I remember it": when the clean run
   ends). Every option can answer the question as worded (`tests/quiz-answerable.test.mjs`).
 - **No spoilers**: during the quiz the piece name and the move strip's next move stay hidden.
-- **Step 2 from memory** (2026-12-24): a run starts at the first new move; the app plays what comes before it,
-  from two of your moves earlier (with "I play them" you play those two). A slip shows the move and its reason,
+- **What he knows already is not taught again** (2026-12-25, `js/openfair.js` `knownMoves`/`knownStart`): a move is known when the same
+  position with the same move is a card, or is in a learned line, of any of his active trees of that colour (by position key, so the White
+  tree's 1.e4, 2.Nf3, 3.Bc4 count for an Evans line, a gambit's first moves included). What was learned before its opening was started over
+  does not count. Teaching begins at the first move of the line that is new to him: the guided step plays what is before it (250 ms a move
+  at most) and asks nothing there. A move with no card and in no learned line anywhere is taught, also from move 1. A line he knows to its
+  end still teaches its last move.
+- **Step 2 from memory** (2026-12-24): the new part starts at that first new move; the app plays what comes before it,
+  from two of your moves earlier (with "I play them" you play those two; at the start if there are fewer). A slip shows the move and its reason,
   you play it on the spot and the run goes on. **Two clean runs in a row** finish. After a run with a slip only the
   missed moves are asked again (each from one move before it). ONE missed move: it is asked again and that is all, on to
   the question and the plan. Two or more: then one last run of the new part finishes the line, clean or not (three runs
@@ -118,6 +127,7 @@ Changed:
   goes back, "Also good. Your line plays another move here." and the same question again, the line's move unsaid. The
   engine is loaded when a move is first asked from memory and waited for about 1.5 s at most; off, not loaded or too
   slow: a miss, as before. A move already shown is not asked about, and a wrong move played again is looked at once.
+  The guided step asks the same (2026-12-25): there the line's move and arrow stay up and only the word changes.
 - **Leaving a line keeps your place** (2026-12-24): the same line opened again the same day goes on at the same step
   and move (learning, from memory, the missed ones, the plan). Kept per line on this device (`js/resume.js`), dropped
   when the line is finished, when your openings are reset and after a day; "Start again" in the menu begins it anew.

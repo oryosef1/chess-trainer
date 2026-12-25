@@ -130,6 +130,12 @@ const MVRUN = new RegExp(`${MV2}(?:\\s+${MV2})*`, 'g');
 // Two moves joined by a hyphen or an arrow ("...Nh6-f7", the pawn chain "d4-e5") share one isolate: apart, right to left shows them backwards.
 const joinMoves = v => v.replace(/\u2069([-–→])\u2066/g, '$1');
 export const isolateMoves = v => joinMoves(v.includes('\u2066') ? v.split(/(\u2066[^\u2069]*\u2069)/).map((p, i) => i % 2 ? p : p.replace(MVRUN, '\u2066$&\u2069')).join('') : v.replace(MVRUN, '\u2066$&\u2069'));
+// A line's name made of moves only ("7...dxc3: 8.Bxf7+") is one left-to-right unit too: as two, right to left shows its halves reversed.
+// Tested without the marks it may already carry: the top bar translates the title again (trNow) when it fits it.
+const bare = s => s.replace(/[\u2066\u2069\u200f]/g, '');
+const NAME_OF_MOVES = new RegExp(`^${MV2}(?:\\s+${MV2})*:\\s+${MV2}(?:\\s+${MV2})*$`);
+export const movesName = s => NAME_OF_MOVES.test(bare(s));
+export const oneName = s => `\u2066${bare(s)}\u2069`;
 // A Hebrew line that STARTS with a move or a name ("...Nf6, ..."): Safari takes the Latin inside the isolate as the line's first strong letter and
 // lays the whole line out from the left. A right-to-left mark in front settles it (Chrome skips isolates and needs nothing).
 export const rtlStart = v => /^\s*\u2066/.test(v) && /[\u05d0-\u05ea]/.test(v) ? '\u200f' + v : v;
@@ -137,6 +143,7 @@ export const isolateSigns = v => v.replace(/(^|[^\w\u2066])([+−]\d+(?:[.,:]\d+
 function apply(node) {
   const raw = orig.get(node) ?? node.nodeValue; const s = raw.trim();
   if (!s) return;
+  if (movesName(s)) { const el = node.parentElement; if (!el || el.closest(SKIP)) return; if (!orig.has(node)) orig.set(node, raw); setv(node, raw.replace(s, oneName(s))); return; }
   if (!latin(s)) { // already Hebrew, or only numbers and moves: nothing to translate, but keep signs with their numbers
     const el = node.parentElement; if (!el || el.closest(SKIP)) return;
     const w = rtlStart(isolateMoves(isolateSigns(node.nodeValue))); if (w !== node.nodeValue) { if (!orig.has(node)) orig.set(node, node.nodeValue); setv(node, w); }
@@ -196,7 +203,7 @@ const SET_HE = { club: 'ליל מועדון', arcade: 'ארקייד', study: 'ח
 export const setName = (id, en) => lang === 'he' && SET_HE[id] ? SET_HE[id] : en;
 export const getLang = () => lang;
 // One string in the current language, for text the page walk does not reach (an aria-label): the word list, else the dictionary by its key.
-export function trNow(s) { if (lang !== 'he') return s; if (DICT[s]) return DICT[s]; const { t, keep } = mask(s); return HE[t] ? unmaskHe(HE[t], keep) : s; }
+export function trNow(s) { if (lang !== 'he') return s; if (movesName(s)) return oneName(s); if (DICT[s]) return DICT[s]; const { t, keep } = mask(s); return HE[t] ? unmaskHe(HE[t], keep) : s; }
 export function setLang(l) {
   lang = l === 'he' ? 'he' : 'en';
   try { localStorage.setItem('lang', lang); } catch (e) { /* none */ }

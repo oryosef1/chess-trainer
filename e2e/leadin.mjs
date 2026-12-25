@@ -1,12 +1,14 @@
 // Lead-in moves (Or, 2026-12-21: "when I learn an opening, the first moves until the line I'm in now are played automatically. It's faster but much less memorising").
 // The setting PREF.leadin: "I play them" (default) or "Played for me". Needs CT_BACKUP (Or's backup); a Caro-Kann card at move 7 is made due on its own.
-//   1. default, review: a card at move 7 asks his moves 1-6 first, his replies play themselves quickly; a wrong lead-in move shows the right one and does not fail the card
+//   1. default, review: a card at move 7 asks his moves 1-6 first, his replies play themselves quickly; a wrong lead-in move shows the right one and does not fail the card;
+//      the second look at a missed move plays the lead-in itself but for his one move before it
 //   2. "Played for me": the lead-in plays itself (the first ask is the card); the setting persists (reload); the toggle on the line screen and in the run flips it
-//   3. default, learning: the line's question comes after the line; the memory round starts two of his moves before the new part; a lead-in slip is
-//      no slip of the new part; "Played for me" asks from the new part
+//   3. default, learning: the moves he knows play themselves (only the new ones are taught); the line's question comes after the line; the memory round
+//      starts two of his moves before the new part; a lead-in slip is no slip of the new part; "Played for me" asks from the new part
 //   4. learning with two slips from memory: only the missed moves again, then one last run (three runs at most); what was wrong at its last try takes a slip
 //      with ONE slip: only that move again, then the plan. A move as good as the line's is no slip ("Also good"). A line he left is gone on with
-//      at the same step and move, "Start again" begins it anew.   (the engine is stood in for with window.__ct.retrySearch)
+//      at the same step and move, "Start again" begins it anew; in the guided step too a move as good as the line's is "Also good"
+//      (the engine is stood in for with window.__ct.retrySearch)
 //   5. review: a right move goes on by itself after a wrong try too (no "Next")
 // Phone, English and Hebrew.   CT_BACKUP=... CT_E2E=leadin node e2e/run.mjs   (CT_ONLY=phone-en picks one)
 import { chromium } from 'playwright';
@@ -52,6 +54,18 @@ async function oneDueCard(page) {
     return pick;
   });
 }
+// a line as new to him as when only the lines before it were learned: its own moves are in no card and no learned line of his (else they
+// would count as known and play themselves)
+const forgetLine = (page, id) => ct(page, id => {
+  const { CD, TREES, S, regOf, cardsOf, activeTrees } = __ct, line = TREES.caro.P.find(p => p.id === id), mine = 1;
+  const movesOf = p => { const w = CD.walkPiece(p), m = p.moves.split(' '); return m.map((san, n) => ({ n, key: w.pos[n] + ' ' + san })); };
+  const own = new Set(movesOf(line).filter(x => x.n >= line.from && x.n % 2 === mine).map(x => x.key));
+  for (const T of activeTrees().filter(T => T.side === 'b')) {
+    const reg = regOf(T), cards = cardsOf(T);
+    for (const [cid, c] of reg.cards) if (own.has(c.pos + ' ' + c.san)) delete cards[cid];
+    for (const p of T.P) if (movesOf(p).some(x => own.has(x.key))) delete S.deck['k-' + p.id];
+  }
+}, id);
 const cardNow = (page, id) => ct(page, id => JSON.parse(JSON.stringify(__ct.cardsOf(__ct.TREES.caro)[id])), id);
 const prefNow = page => page.evaluate(() => { try { return JSON.parse(localStorage.getItem('prefs1') || '{}').leadin; } catch (e) { return 'err'; } });
 // a legal move that is not the book move
@@ -130,8 +144,8 @@ export async function leadin({ url, browser }) {
       await shot(page, `leadin-card-${where}`);
       await playSan(page, a13.moves[13]);
       // the slipped lead-in move is asked once more at the end
-      check(where, 'the second look starts (from move 1, as a lead-in)', await waitFor(page, () => { const r = window.__ct.run; return r.sess.redo && r.k() === 1 && window.__tb.inputOn; }, 10000));
-      for (const k of [1, 3]) { await playSan(page, pick.moves[k]); await waitFor(page, k => window.__ct.run.k() > k && window.__tb.inputOn, 8000, k); }
+      check(where, 'the second look asks one move of his before the forgotten one (the rest of the lead-in plays itself)', await waitFor(page, () => { const r = window.__ct.run; return r.sess.redo && r.k() === 3 && r.lead() && window.__tb.inputOn; }, 10000), JSON.stringify(await runState(page)));
+      await playSan(page, pick.moves[3]); await waitFor(page, () => window.__ct.run.k() > 3 && window.__tb.inputOn, 8000);
       const re = await runState(page);
       check(where, 'the forgotten move is asked, with "Show me"', re && re.k === 5 && !re.lead && re.show, JSON.stringify(re && { k: re.k, lead: re.lead, show: re.show }));
       await shot(page, `leadin-again-${where}`);
@@ -185,6 +199,10 @@ export async function leadin({ url, browser }) {
       const q0 = await runState(page);
       check(where, 'Played for me: the first ask is the card (the lead-in played itself)', q0 && !q0.lead && q0.show && q0.k === 13, JSON.stringify(q0 && { k: q0.k, lead: q0.lead, show: q0.show }));
       check(where, 'the toggle in the run shows "Played for me"', /Played for me|משוחקים בשבילי/.test(await page.innerText('#leadtog')));
+      await playSan(page, wrongSan(q0.fen, q0.moves[13])); await page.waitForTimeout(900);
+      await playSan(page, q0.moves[13]);
+      check(where, 'Played for me: the second look asks one move of his before the missed one too', await waitFor(page, () => { const r = window.__ct.run; return r.sess.redo && r.k() === 11 && r.lead() && window.__tb.inputOn; }, 15000), JSON.stringify(await runState(page)));
+      await playSan(page, q0.moves[11]); await waitFor(page, () => window.__ct.run.k() === 13 && window.__tb.inputOn, 8000);
       await playSan(page, q0.moves[13]);
       await waitFor(page, () => !!document.querySelector('#hub'), 10000);
       // the toggle on the line screen
@@ -211,8 +229,9 @@ export async function leadin({ url, browser }) {
         const { CD, S, nowCtx } = __ct, tomorrow = CD.addDays(nowCtx().today, 1);
         for (const Tr of __ct.activeTrees()) for (const c of Object.values(__ct.cardsOf(Tr))) { c.due = tomorrow; delete c.at; }
         __ct.daily().newMoves = 0;
-        delete S.deck['k-c-main-nf3']; return 'c-main-nf3';
+        return 'c-main-nf3';
       });
+      await forgetLine(page, lp);
       await go(page, `caroline-${lp}`, 1000);
       const learnBtn = await page.innerText('#rev');
       check(where, 'the unlearned line offers "Learn it"', /Learn it|למד/.test(learnBtn), learnBtn);
@@ -227,7 +246,7 @@ export async function leadin({ url, browser }) {
           if (!L) { await sleep(150); continue; }
           if (L.round === 'memory') return true;
           if (await page.$('#qopts')) {
-            const all = L.moves.filter((m, i) => i % 2 === 1).length; sawQuiz = true; if (asked < all) early = `after ${asked} of ${all} moves`;
+            const all = L.moves.filter((m, i) => i % 2 === 1 && i >= L.newFirst).length; sawQuiz = true; if (asked < all) early = `after ${asked} of ${all} moves`;
             for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext')) break; await b.click().catch(() => {}); await sleep(120); }
             if (await page.$('#qnext')) await page.click('#qnext'); await sleep(250); continue;
           }
@@ -239,6 +258,8 @@ export async function leadin({ url, browser }) {
       const mem = await guided();
       check(where, 'the guided round ended', mem);
       check(where, "the line's question came after the line, not in the middle of it", sawQuiz && !early, sawQuiz ? early : 'no question');
+      const taught = mem ? await lineState(page) : null, fresh = taught ? taught.moves.filter((m, i) => i % 2 === 1 && i >= taught.newFirst).length : 0;
+      check(where, 'the guided round asks only the moves he does not know yet (the start plays itself)', mem && taught.newFirst > 1 && asked === fresh, JSON.stringify(taught && { asked, fresh, newFirst: taught.newFirst }));
       if (mem) {
         await page.click('#go2').catch(() => {}); await sleep(500);
         await waitFor(page, () => window.__ct.line.round() === 'memory' && window.__tb.inputOn, 10000);
@@ -308,9 +329,9 @@ export async function leadin({ url, browser }) {
         const said = await page.innerText('#msg');
         check(where, 'it does not say "clean" after a slip', /missed will|המסע(ים)? שפספסת/.test((await page.innerText('#view'))) && !/Clean from memory|נקי מהזיכרון/.test(said), said);
         await shot(page, `leadin-plan-after-slip-${where}`); await sweep('the plan after a slip');
-        const own = L0.moves.filter((m, i) => i % 2 === 1).length;
+        const own = L0.moves.filter((m, i) => i % 2 === 1).length, fresh = L0.moves.filter((m, i) => i % 2 === 1 && i >= n).length;
         console.log(`      ${where} moves played: ${played} (${own} of his moves in the line, ${L0.moves.slice(n).filter((m, i) => i % 2 === 0).length} new, two slips in the first run and one in the last)`);
-        check(where, 'the moves played: the guided line, two runs of the new part with its two lead-ins, two missed moves', played === own + 2 * whole.length + 2, `${played}`);
+        check(where, 'the moves played: the new moves guided, two runs of the new part with its two lead-ins, two missed moves', played === fresh + 2 * whole.length + 2, `${played}`);
         await page.click('#pq');
         for (let i = 0; i < 12 && !(await page.$('#nx')); i++) { await sleep(250); if (await page.$('#qnext')) await page.click('#qnext'); else await page.click('#qopts button:not([hidden])', { timeout: 1000 }).catch(() => {}); }
         const after = await cardsAt(L0.moves, [n + 2, n + 4]);
@@ -326,7 +347,8 @@ export async function leadin({ url, browser }) {
         const p = two.page, errs2 = errors(p);
         const line = () => lineState(p), fen = () => p.evaluate(() => window.__tb.fen()), inMenu = () => p.evaluate(() => !!document.querySelector('#lnrestart'));
         await openApp(p, 'today', { caro: true }); await loadBackup(p, backup);
-        await ct(p, () => { __ct.PREF.leadin = 'me'; __ct.daily().newMoves = 0; delete __ct.S.deck['k-c-main-nf3']; });
+        await ct(p, () => { __ct.PREF.leadin = 'me'; __ct.daily().newMoves = 0; });
+        await forgetLine(p, lp);
         const open = async () => { await go(p, 'today', 500); await go(p, `caroline-${lp}`, 900); await p.click('#rev'); await waitFor(p, () => !!(window.__ct && window.__ct.line)); await p.waitForTimeout(1500); };
         const answer = async () => { for (const b of await p.$$('#qopts button')) { if (await p.$('#qnext')) break; await b.click().catch(() => {}); await sleep(120); } if (await p.$('#qnext')) await p.click('#qnext'); await sleep(250); };
         // guided, to the screen that asks for it from memory
@@ -354,15 +376,22 @@ export async function leadin({ url, browser }) {
         const start = async () => { await p.click('#go2'); await waitFor(p, () => window.__tb.inputOn, 10000); };
         const settled = async () => { await waitFor(p, () => window.__tb.inputOn, 10000); return line(); }; // the reply has played: asked again
         await open();
-        const guidedFrom = (await line()).k;
+        const guidedFrom = (await settled()).k; // (the start he knows has played itself)
         check(where, 'a line just opened has no "Start again"', !(await inMenu()));
+        // a move as good as the line's in the guided step: said so, the arrow stays, the same move
+        await judge(p, 0);
+        const gq = await line();
+        await playSan(p, wrongSan(await fen(), gq.moves[gq.k])); await sleep(900);
+        const ga = await line();
+        check(where, 'guided: a move as good as the line\'s gets "Also good", not "Not this"; the arrow stays', ga.round === 'guided' && ga.k === gq.k && ga.on && ga.errors === 0 && /Also good|גם זה מסע טוב/.test(ga.msg) && !!(await p.$('.ar-good')), JSON.stringify(ga));
+        await judge(p, 500);
         // leave in the middle of learning it: back to the same move
         await playOn((L, at) => at.length >= 3);
         const g0 = await settled(); await open(); const g1 = await line();
         check(where, 'left while learning: it goes on at the same move', g1.round === 'guided' && g1.k === g0.k && g1.on, JSON.stringify([g0.k, g1.k, g1.round]));
         check(where, 'and the menu offers "Start again"', await inMenu());
         await p.evaluate(() => document.querySelector('#lnrestart').click()); await sleep(1500);
-        const g2 = await line();
+        const g2 = await settled();
         check(where, '"Start again" begins the line anew', g2.round === 'guided' && g2.k === guidedFrom && !(await inMenu()), JSON.stringify([guidedFrom, g2.k]));
         if (check(where, 'the guided round ends again', await learn())) {
           await waitFor(p, () => !!document.querySelector('#go2'), 10000); await start();

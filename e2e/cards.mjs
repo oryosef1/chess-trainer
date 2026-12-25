@@ -50,9 +50,18 @@ const judged = page => page.waitForFunction(() => !document.querySelector('.bs[d
 // does the move put a piece where a pawn takes it?
 const hangs = (fen, san) => { const c = new Chess(fen), m = c.move(san); return !m.captured && 'nbrq'.includes(m.piece) && c.moves({ verbose: true }).some(r => r.to === m.to && r.piece === 'p' && r.captured); };
 
+// In the second look at missed moves, his one move before a missed one is his to play (no Hint there: it is not a card asked).
+// Plays it if the screen waits for it -> true. In the first pass "Played for me" (these tests) asks no lead-in move.
+async function playLead(page) {
+  const lead = await page.evaluate(() => { const r = window.__ct.run; return r && r.lead() && window.__tb.inputOn ? { san: r.moves[r.k()], fen: window.__tb.fen(), redo: !!document.querySelector('.topbar.redo') } : null; });
+  if (!lead) return false;
+  if (!lead.redo) throw new Error('a lead-in move was asked in the first pass with "Played for me"');
+  await playSan(page, lead.fen, lead.san); await sleep(450); return true;
+}
+
 // answer every ask until the end screen. opts.slipAt: index of the ask to slip on (wrong, hint, wrong, reveal, right).
 async function answerAll(page, { slipAt = -1, onSlip = null, onAsk = null, tag = '' } = {}) {
-  const asked = [], redo = []; let n = 0, slipped = null, asking = null;
+  const asked = [], redo = []; let n = 0, slipped = null, asking = null, waited = 0, leads = 0;
   const count = () => page.evaluate(() => document.querySelector('.topbar .cnt')?.textContent || null);
   for (;;) {
     const s = await until(page, ['ask', 'continue', 'end', 'wait']);
@@ -61,7 +70,12 @@ async function answerAll(page, { slipAt = -1, onSlip = null, onAsk = null, tag =
     if (s.kind === 'ask') asking = await count();
     if (s.kind === 'continue' && asking) { const now = await count(); if (now !== asking) throw new Error(`the counter moved on while the answer was up: ${asking} -> ${now}`); asking = null; }
     if (s.kind === 'continue') { await page.click('#nx', { timeout: 5000 }).catch(async e => { await shot(page, 'cards-debug'); throw new Error('Continue did not click: ' + (await page.evaluate(() => document.querySelector('#view').innerText.slice(0, 300))).replace(/\n/g, ' / ')); }); continue; }
-    if (s.kind === 'wait') { await sleep(150); continue; }
+    if (s.kind === 'wait') {
+      if (await playLead(page)) { leads++; waited = 0; continue; }
+      if (++waited > 200) throw new Error('the screen waits and nothing is asked: ' + JSON.stringify(s));
+      await sleep(150); continue;
+    }
+    waited = 0;
     const cs = (await cardsAt(page, posOf(s.fen))).filter(c => c.due);
     if (onAsk && n === 0 && !s.redo) await onAsk(s);
     if (n === slipAt && !s.redo) {
@@ -90,7 +104,7 @@ async function answerAll(page, { slipAt = -1, onSlip = null, onAsk = null, tag =
     n++;
     if (tag && n % 10 === 0) process.stdout.write('.');
   }
-  return { asked, redo, slipped };
+  return { asked, redo, slipped, leads };
 }
 
 /* ---- the game note on a card (docs/specs/2026-12-16-your-book.md, tests 6 and 8) ---- */
@@ -121,11 +135,16 @@ async function injectNotes(page, keep = ['tk', 'adv', 'trunk']) {
 const whichCard = fen => Object.entries(NOTE_POS).find(([, p]) => p === posOf(fen))?.[0] || null;
 // one review session: for each ask call fn(kind, state) (it plays); Continue is clicked for you. -> the list of kinds asked
 async function sessionLoop(page, fn) {
-  const asked = [];
+  const asked = []; let waited = 0;
   for (;;) {
     const s = await until(page, ['ask', 'continue', 'end', 'wait']);
     if (s.kind === 'end') return asked;
-    if (s.kind === 'wait') { await sleep(150); continue; }
+    if (s.kind === 'wait') {
+      if (await playLead(page)) { waited = 0; continue; }
+      if (++waited > 200) throw new Error('the screen waits and nothing is asked: ' + JSON.stringify(s));
+      await sleep(150); continue;
+    }
+    waited = 0;
     if (s.kind === 'continue') { await page.click('#nx'); continue; }
     const k = whichCard(s.fen); asked.push(k); await fn(k, s);
   }
