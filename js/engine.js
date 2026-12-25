@@ -9,7 +9,16 @@ let worker = null, listeners = [], ready = null, kindNow = null;
 const BOOT = 'engineBooting';
 const lsRaw = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } };
+// The marks made before 2026-12-25 are forgiven once: closing the app while the engine started made them too (now it does not: bootMark).
+if (!lsRaw('engineMarks')) { lsSet('engineMarks', '2'); lsSet(BOOT, ''); lsSet('engineFail:full', ''); lsSet('engineNoMT', ''); lsSet('engineCrash', ''); }
 if (lsRaw(BOOT)) { const b = lsRaw(BOOT); lsSet(BOOT, ''); lsSet('engineCrash', b + '@' + Date.now()); if (/full/.test(b)) lsSet('engineFail:full', String(Date.now())); if (/mt/.test(b)) lsSet('engineNoMT', '1'); }
+// The note that an engine is starting stands only while the page is on screen: a page he leaves, closes or reloads has not crashed.
+let booting = '';
+const bootMark = v => { booting = v; lsSet(BOOT, typeof document !== 'undefined' && document.hidden ? '' : v); };
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('visibilitychange', () => { if (booting) lsSet(BOOT, document.hidden ? '' : booting); });
+  if (typeof addEventListener === 'function') { addEventListener('pagehide', () => { if (booting) lsSet(BOOT, ''); }); addEventListener('pageshow', () => { if (booting && !document.hidden) lsSet(BOOT, booting); }); }
+}
 export const crashed = () => !!lsRaw('engineCrash');
 // What this page can run: threads when it is cross-origin isolated and SharedArrayBuffer works.
 const MT = typeof self !== 'undefined' && !!self.crossOriginIsolated && typeof SharedArrayBuffer === 'function' && (navigator.hardwareConcurrency || 1) > 1 && !lsRaw('engineNoMT');
@@ -87,18 +96,18 @@ function boot(k) {
   return new Promise((resolve, reject) => {
     let up = false;
     const T = threadsOf(k);
-    if (isPhoneUA()) ls.set(BOOT, k + (T > 1 ? '-mt' : ''));
-    try { worker = new Worker(FILES[k][buildOf(k)]); } catch (e) { ls.set(BOOT, ''); reject(e); return; }
+    if (isPhoneUA()) bootMark(k + (T > 1 ? '-mt' : ''));
+    try { worker = new Worker(FILES[k][buildOf(k)]); } catch (e) { bootMark(''); reject(e); return; }
     specNow = { file: FILES[k][buildOf(k)], hash: k === 'full' ? (T > 1 ? (isPhoneUA() ? 128 : 256) : 64) : 32, threads: T };
     // loaded: all its files arrived and it runs (the full engine says each part it got), or it answered. A start that fails before that is
     // the network's failure as far as anyone can tell, not the device's
     let loaded = false;
     worker.onmessage = e => { const l = String(e.data); const m = /^info string download (\d+)\/(\d+)/.exec(l); if (m && onProgress) onProgress(+m[1], +m[2]); if (l === 'uciok' || (m && +m[1] >= +m[2])) loaded = true; for (const f of [...listeners]) f(l); };
     let t = null;
-    const fail = err => { clearTimeout(t); bootAbort = null; ls.set(BOOT, ''); err.loaded = loaded; reject(err); };
+    const fail = err => { clearTimeout(t); bootAbort = null; bootMark(''); err.loaded = loaded; reject(err); };
     bootAbort = fail;
     // before it is up, start() handles a failure; after, a crash throws the worker away
-    worker.onerror = e => { if (e.preventDefault) e.preventDefault(); const err = new Error(e.message || 'engine error'); if (up) { ls.set(BOOT, ''); reset(err); } else fail(err); };
+    worker.onerror = e => { if (e.preventDefault) e.preventDefault(); const err = new Error(e.message || 'engine error'); if (up) { bootMark(''); reset(err); } else fail(err); };
     // the full engine may have to download first: give it time
     t = setTimeout(() => fail(new Error('Engine did not start')), k === 'full' ? 240000 : 20000);
     waitFor(l => l === 'uciok').then(async () => {
@@ -106,7 +115,7 @@ function boot(k) {
       send('setoption name Hash value ' + specNow.hash);
       const r = waitFor(l => l === 'readyok'); send('isready'); await r;
       if (k === 'full' && !lsRaw('engineFullBuild')) ls.set('engineFullBuild', buildOf(k)); // kept: this device's one full build
-      clearTimeout(t); bootAbort = null; up = true; kindNow = k; ls.set(BOOT, ''); resolve();
+      clearTimeout(t); bootAbort = null; up = true; kindNow = k; bootMark(''); resolve();
     });
     send('uci');
   });
