@@ -322,6 +322,52 @@ async function sheets(dir, cacheFile) {
   }
 }
 
+/* ---- check and mate ---- */
+// A move written with + or #, and a quiz option that says it is a check, must be one on the board.
+const MARKED = /(O-O-O|O-O|[KQRBN][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?|(?:[a-h]x)?[a-h][1-8](?:=[QRBN])?)([+#])/g;
+const bare = san => san.replace(/[+#]+$/, '');
+const gives = (fen, san, mate) => { const c = new Chess(fen); return !!play(c, bare(san)) && (mate ? c.isCheckmate() : c.inCheck()); };
+// words about the move itself: an option that says "check", a line move whose reason opens with one
+const SAYS_CHECK = { option: /\bcheck(ing)?\b/i, why: /^(check\b|mate\.|give check\b|(take|trade)\b[^.]*\bwith check\b)/i };
+export function markProblems(texts) {
+  const out = [];
+  for (const t of texts) {
+    const bad = mark => out.push({ ...t, mark });
+    const why = t.field.startsWith('why.'), option = /^quiz\..*\.t$/.test(t.field);
+    const own = (why || /^quiz\./.test(t.field)) && t.move ? bare(t.move) : null;
+    const itself = () => gives(lineFen(t.path.slice(0, -1)), t.move, false);
+    if (option && (/[+#]$/.test(t.move) || SAYS_CHECK.option.test(t.text)) && !itself()) bad('the option ' + t.move);
+    else if (why && SAYS_CHECK.why.test(t.text) && !itself()) bad('the move ' + t.move);
+    // a written mark: the move itself, or one the sentence's own moves lead to from here or a few plies back
+    let near = null;
+    for (const m of t.text.matchAll(MARKED)) {
+      const [mark, san, sign] = m, mate = sign === '#';
+      if (san === own) { if (!gives(lineFen(t.path.slice(0, -1)), san, mate)) bad(mark); continue; }
+      near ||= Array.from({ length: Math.min(6, t.path.length) + 1 }, (_, k) => lineFen(t.path.slice(0, t.path.length - k)));
+      const before = [...t.text.slice(0, m.index).matchAll(SAN)].map(x => x[0]);
+      const found = near.some(fen => Array.from({ length: before.length + 1 }, (_, a) => before.slice(a)).some(run => {
+        const fens = follow(fen, run);
+        if (fens.length !== run.length) return false;
+        const at = run.length ? fens[fens.length - 1] : fen;
+        // (the other side's move, the one between left out)
+        return gives(at, san, mate) || (!new Chess(at).inCheck() && gives(flipped(at), san, mate));
+      }));
+      if (!found) bad(mark);
+    }
+  }
+  return out;
+}
+// the same for the line names, against their own moves
+export function nameMarkProblems(trees = TREES) {
+  const out = [];
+  for (const [tree, , pieces] of trees) for (const P of pieces) for (const [mark, san, sign] of (P.name || '').matchAll(MARKED)) {
+    const lines = [P.moves.split(' '), ...(P.trap ? [[...P.trap.start.split(' '), ...P.trap.moves.split(' ')]] : [])];
+    const real = lines.some(l => l.some((s, i) => bare(s) === san && gives(lineFen(l.slice(0, i)), s, sign === '#')));
+    if (!real) out.push({ tree, id: P.id, field: 'name', mark, text: P.name });
+  }
+  return out;
+}
+
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
   const args = process.argv.slice(2), at = k => args.indexOf(k);
   if (at('--sheet') >= 0) await sheets(args[at('--sheet') + 1], args[at('--sheet') + 2]);
@@ -332,6 +378,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
     console.log(`\n== material claims the board does not show: ${m.length}`);
     for (const p of m) console.log(`${where(p)}\n   "${p.sentence}" -> wants ${p.want}, board ${p.got.join('/')}`);
     for (const p of castlingProblems(texts)) console.log(`CASTLING ${where(p)}\n   "${p.sentence}"`);
+    for (const p of [...markProblems(texts), ...nameMarkProblems()]) console.log(`CHECK ${p.tree} ${p.id} ${p.field} ${p.mark}\n   "${p.text}"`);
     console.log(`\n== named moves that cannot be played from here (candidates): ${v.length}`);
     for (const p of v) console.log(`${where(p)}\n   ${p.run} :: ${p.text}`);
   }

@@ -215,7 +215,7 @@ export const HE_BINI = {
   "Challenge the ⟦0⟧ ⟦1⟧.": "לאתגר את ה⟦1⟧ ב־⟦0⟧.",
   "Take back towards the centre. The a-file opens for your ⟦0⟧. White is better: more space.": "תיקח בחזרה לכיוון המרכז. טור a נפתח בשביל ה⟦0⟧ שלך. ללבן עדיפות: יותר מרחב.",
   "Black played ⟦0⟧ before ...⟦1⟧. How do you use it?": "השחור שיחק ⟦0⟧ לפני ...⟦1⟧. איך אתה מנצל את זה?",
-  "Right. The ⟦0⟧ has no good square, and after ⟦1⟧ and ⟦2⟧ you are clearly better.": "נכון. ל⟦0⟧ אין משבצת טובה, ואחרי ⟦1⟧ ו־⟦2⟧ יש לך יתרון ברור.",
+  "Right. The ⟦0⟧ has to move, and after ⟦1⟧ and ⟦2⟧ you are better.": "נכון. ה⟦0⟧ חייב לזוז, ואחרי ⟦1⟧ ו־⟦2⟧ יש לך יתרון.",
   "Too slow. After ...⟦0⟧ and ...⟦1⟧ Black is fine.": "איטי מדי. אחרי ...⟦0⟧ ו־...⟦1⟧ השחור בסדר.",
   "After ...⟦0⟧ Black develops normally. Equal.": "אחרי ...⟦0⟧ השחור מתפתח כרגיל. שקול.",
   "Use your space: ⟦0⟧ or ⟦1⟧, ⟦2⟧, and keep the ⟦3⟧ ⟦4⟧. Black's ...⟦5⟧ left holes on ⟦6⟧ and ⟦7⟧.": "תנצל את המרחב שלך: ⟦0⟧ או ⟦1⟧, ⟦2⟧, ותשמור על ה⟦4⟧ ב־⟦3⟧. ה־...⟦5⟧ של השחור השאיר חורים ב־⟦6⟧ וב־⟦7⟧.",

@@ -2,7 +2,7 @@
 // a line he left is gone on with, for a day; a surprise's second best is not "wrong"; one count of lines per Openings row.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { alsoGood, transposes, nextRun, placeState, placeMidway, surVerdict, rowTrees, knownMoves, knownStart, moveKey, ALSO_MS } from '../js/openfair.js';
+import { alsoGood, transposes, nextRun, placeState, placeMidway, surVerdict, rowTrees, knownMoves, knownStart, moveKey, newPlies, ALSO_MS } from '../js/openfair.js';
 import { buildRegistry, learnPiece, walkPiece } from '../js/cards.js';
 import { isolateMoves, movesName, oneName } from '../js/i18n.js';
 import { makeResume, contentId, TTL_MS } from '../js/resume.js';
@@ -54,15 +54,11 @@ test('the engine: a move as good as the line\'s is not a miss, a worse one is (M
   assert.equal(await ask(ba5, 12, 'Bd5'), false, '7.Bd5 in the 5...Ba5 line');
 });
 
-test('after a run from memory: one missed move is asked again alone and that is all; two or more, then one last run', () => {
+test('after a run from memory: what was missed comes again until it is right once without help; a clean run ends the lesson', () => {
+  assert.deepEqual(nextRun({}), { do: 'plan' }, 'one clean run');
   assert.deepEqual(nextRun({ errors: 1, missed: [8] }), { do: 'redo', plies: [8] });
-  assert.deepEqual(nextRun({ redo: [8] }), { do: 'plan' }, 'the one move again, then the plan');
-  assert.deepEqual(nextRun({ redo: [8], errors: 1, missed: [8] }), { do: 'plan' });
   assert.deepEqual(nextRun({ errors: 3, missed: [10, 8] }), { do: 'redo', plies: [8, 10] });
-  assert.deepEqual(nextRun({ redo: [8, 10] }), { do: 'last' });
-  assert.deepEqual(nextRun({ last: true, errors: 1, missed: [8] }), { do: 'plan' });
-  assert.deepEqual(nextRun({}), { do: 'again', streak: 1 });
-  assert.deepEqual(nextRun({ streak: 1 }), { do: 'plan' });
+  assert.deepEqual(nextRun({ errors: 1, missed: [] }), { do: 'plan' });
   assert.deepEqual(nextRun({ knew: true }), { do: 'plan' }, '"I remember it": one clean run');
   assert.deepEqual(nextRun({ knew: true, errors: 1, missed: [8] }), { do: 'relearn' });
 });
@@ -163,4 +159,10 @@ test('a name of moves only is one left-to-right unit in Hebrew; a name with word
   // the top bar translates the title a second time when it fits it: the name already marked (whole, or as two runs) comes out as one
   for (const v of ['7...dxc3: 8.Bxf7+', '\u20667...dxc3: 8.Bxf7+\u2069', '\u20667...dxc3\u2069: \u20668.Bxf7+\u2069']) assert.equal(oneName(v), '\u20667...dxc3: 8.Bxf7+\u2069', JSON.stringify(v));
   assert.ok(movesName('\u20667...dxc3\u2069: \u20668.Bxf7+\u2069'));
+});
+
+test('a lesson asks only the moves he does not know, and always at least the last one', () => {
+  const plies = (T, id, trees) => newPlies(piece(T.P, id), 0, knownMoves(trees, 0));
+  assert.deepEqual(plies(evTree, 'ev-trunk', [none(evTree), learnt(whiteTree, 'w-trunk')]), [6, 8], 'after 1.e4 2.Nf3 3.Bc4: 4.b4 and 5.c3');
+  assert.deepEqual(plies(whiteTree, 'w-trunk', [learnt(whiteTree, 'w-trunk')]), [4], 'all known: the last move still');
 });

@@ -52,7 +52,7 @@ export const SW_PIECES = [
     id: 'sw-gp-bd2', group: G_IT, name: 'Giuoco Piano: 7.Bd2 Bxd2+ 8.Nbxd2 d5 9.exd5', req: ['sw-gp'],
     moves: 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb4+ Bd2 Bxd2+ Nbxd2 d5 exd5 Nxd5 Qb3 Nce7 O-O O-O Rfe1', from: 15,
     why: {
-      exd5: 'Take the pawn. Black has to recapture and you open the e-file.',
+      exd5: 'Take the pawn and open the e-file. Black will want it back.',
       Qb3: 'Attack the knight on d5 and the b7 pawn together.',
       'O-O': 'Castle. Your king is safe and the rook can go to e1.',
       Rfe1: 'Put the rook on the open e-file, against the knight on e7 and the king.',
@@ -324,7 +324,7 @@ export const SW_PIECES = [
     moves: 'e4 c5 c3 d5 exd5 Qxd5 d4 Nf6 Nf3 Bg4 Be2 e6 O-O Nc6 Be3 cxd4 cxd4 Be7 Nc3 Qd6 h3', from: 1,
     why: {
       c3: 'The Alapin: a quiet move that prepares d4 and avoids all the sharp Sicilian theory.',
-      exd5: 'Take the pawn. Black has to take back with the queen.',
+      exd5: 'Take the pawn. Black usually takes back with the queen.',
       d4: 'Take the centre and attack the pawn on c5.',
       Nf3: 'Develop and guard the pawn on d4.',
       Be2: 'Develop and unpin the knight on f3.',
@@ -442,7 +442,7 @@ export const SW_PIECES = [
     id: 'sw-sc', group: G_SC, name: 'Scandinavian: 2...Qxd5 3.Nc3 Qa5 4.d4', req: ['sw-trunk'],
     moves: 'e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 Bf5 Bd2 c6 Bc4 e6 Qe2 Bb4 O-O-O', from: 1,
     why: {
-      exd5: 'Take the pawn. Black has to bring his queen out early.',
+      exd5: 'Take the pawn. If Black takes back with the queen at once, it comes out early.',
       Nc3: 'Develop with a gain of time against the queen.',
       d4: 'Take the centre.',
       Nf3: 'Develop.',
