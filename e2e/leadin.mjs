@@ -373,6 +373,8 @@ export async function leadin({ url, browser }) {
           }
           return at;
         };
+        // the move on the board against the move the strip marks, and whether the board shows the end of the line
+        const onBoard = () => p.evaluate(async () => { const { Chess } = await import('/lib/chess.js'), r = window.__ct.line, n = s => { const e = document.querySelector('#lm span.' + s); return e ? +e.dataset.n : -1; }; const c = new Chess(); for (const m of r.moves) c.move(m); return { k: r.k(), len: r.moves.length, now: n('now'), last: n('last'), atEnd: c.fen().split(' ')[0] === window.__tb.fen().split(' ')[0] }; });
         const start = async () => { await p.click('#go2'); await waitFor(p, () => window.__tb.inputOn, 10000); };
         const settled = async () => { await waitFor(p, () => window.__tb.inputOn, 10000); return line(); }; // the reply has played: asked again
         await open();
@@ -394,7 +396,10 @@ export async function leadin({ url, browser }) {
         const g2 = await settled();
         check(where, '"Start again" begins the line anew', g2.round === 'guided' && g2.k === guidedFrom && !(await inMenu()), JSON.stringify([guidedFrom, g2.k]));
         if (check(where, 'the guided round ends again', await learn())) {
-          await waitFor(p, () => !!document.querySelector('#go2'), 10000); await start();
+          await waitFor(p, () => !!document.querySelector('#go2'), 10000); await sleep(700);
+          const mk = await onBoard();
+          check(where, 'back at the start for the memory round, the move strip marks the move on the board', mk.now === mk.k && mk.last === mk.k - 1, JSON.stringify(mk));
+          await start();
           const m0 = await line();
           // a move as good as the line's: said so, asked again, no slip
           await judge(p, 0);
@@ -418,6 +423,10 @@ export async function leadin({ url, browser }) {
           await waitFor(p, () => !!document.querySelector('#pq'), 8000);
           check(where, 'ONE slip: only that move again, then straight to the plan', JSON.stringify(again) === JSON.stringify([slipPly]) && !!(await p.$('#pq')) && !(await p.$('#go2')), JSON.stringify({ again, slipPly }));
           check(where, 'it says so, not "clean"', /You got it|הצלחת/.test(await p.innerText('#msg')), await p.innerText('#msg'));
+          await sleep(600);
+          const pe = await onBoard();
+          check(where, 'the plan is asked over the end of the line, not over the missed move', pe.atEnd && pe.k === pe.len, JSON.stringify(pe));
+          await shot(p, `leadin-plan-end-${where}`);
           await shot(p, `leadin-oneslip-plan-${where}`);
           await open();
           check(where, 'left at the plan: back at the plan', !!(await p.$('#pq')), await p.innerText('#view'));

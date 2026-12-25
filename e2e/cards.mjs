@@ -185,6 +185,8 @@ export async function book({ url, browser }) {
         await until(page, ['continue'], 8000);
         check((await text(page, '#note')).includes('In your game against '), k + ': the answer says which game');
         if (k === 'tk') await shot(page, 'book-note-computer');
+        const first = (await page.evaluate(() => document.querySelector('#notebox').innerText)).trim();
+        check(/\.$/.test(first), k + ': before "Show me" the note ends as a whole sentence: ' + first.slice(-90));
         if (await page.$('#more')) await page.click('#more'); // "Show me": the rest of the note
         const box = await text(page, '#notebox'); seen[k] = box;
         check(!(await page.$('#hint')), k + ': no auto-advance, Continue is on screen: ' + !!(await page.$('#nx')));
@@ -200,7 +202,7 @@ export async function book({ url, browser }) {
           const f1 = await page.evaluate(() => window.__tb.fen()); check(f0 !== f1, 'Advance: the play-through moves the board');
           await shot(page, 'book-cost-computer');
         }
-        if (k === 'trunk') check(/^e6 is not your line here\. Your line is d5:/.test(box.replace(/\s+/g, ' ')) && !box.includes('is your move in'), 'trunk: not your line, and no look-alike: ' + box.slice(0, 160));
+        if (k === 'trunk') check(/^e6 is not your line here\. Your line is d5\./.test(box.replace(/\s+/g, ' ')) && !box.includes('is your move in'), 'trunk: not your line, and no look-alike: ' + box.slice(0, 160));
         await page.click('#nx'); await sleep(500);
       });
       check(asked.length === 6 && ['tk', 'adv', 'trunk'].every(k => asked.includes(k)), 'the session asked the 3 cards, and again after the slips: ' + asked);

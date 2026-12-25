@@ -32,7 +32,7 @@ async function playLine(page, { slipAt = -1, onSlip = null } = {}) {
   for (let guard = 0; guard < 120; guard++) {
     const st = await page.evaluate(() => ({ input: !!(window.__tb && window.__tb.inputOn), fen: window.__tb && window.__tb.fen(), end: !!document.querySelector('#playon') || (!!document.querySelector('#act #nx')), cont: !!document.querySelector('#cont'), t: window.__ct.spar && window.__ct.spar.target }));
     if (st.end) return out;
-    if (st.cont) { await page.click('#cont'); await sleep(page, 500); continue; }
+    if (st.cont) { await page.click('#cont'); await sleep(page, 500); if (out.slip && out.slip.under === undefined) out.slip.under = await page.evaluate(() => ((document.querySelector('#msg')?.textContent || '') + (document.querySelector('#why')?.textContent || '')).trim()); continue; }
     if (!st.input) { await sleep(page, 150); continue; }
     const ply = plyOf(st.fen), right = st.t.moves.split(' ')[ply];
     if (mine === slipAt) {
@@ -134,6 +134,7 @@ export async function spar({ url, browser }) {
     const xp0 = await page.evaluate(() => (window.__ct.S.meta.xp || {}).total || 0);
     const r1 = await playLine(page, { slipAt: 1, onSlip: async () => { await shot(page, 'spar-slip-phone'); } });
     const s1 = r1.slip;
+    check(dev, '13. "Play it and go on" takes the red message and the reason away with it', s1 && s1.under === '', s1 && s1.under);
     check(dev, '13. a wrong move shows the green arrow and the reason', !!s1 && s1.arrow && /Not .+\. Your line: .+\./.test(s1.msg) && s1.why.length > 20, JSON.stringify(s1));
     check(dev, "13. that card's lapses go up by exactly 1", !!s1 && s1.lapses0 != null && s1.lapses1 === s1.lapses0 + 1, JSON.stringify(s1 && { a: s1.lapses0, b: s1.lapses1 }));
     let msg = await page.textContent('#msg');

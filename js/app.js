@@ -5032,7 +5032,7 @@ function noteBox(T, reg, id, n) {
   else if (b.kind === 'cost') {
     h = `<p>${esc(n.played)} dropped your chances from ${n.wb}% to ${n.wa}%.${b.pvSan.length ? ` <span>His best answer: ${esc(b.pvSan.slice(0, 4).join(' '))}.</span>` : ''}</p>`;
     if (b.pvSan.length) { h += '<div id="ndemo"></div>'; demo = { start: b.after, moves: n.pv.slice(0, b.pvSan.length), me: T.side, firstLast: n.playedUci }; }
-  } else h = b.bookWhy ? `<p>${esc(n.played)} is not your line here. Your line is ${esc(b.book)}:</p><p>${esc(b.bookWhy)}</p>` : `<p>${esc(n.played)} is not your line here. Your line is ${esc(b.book)}.</p>`;
+  } else h = `<p>${esc(n.played)} is not your line here. Your line is ${esc(b.book)}.</p>${b.bookWhy ? `<p>${esc(b.bookWhy)}</p>` : ''}`;
   if (b.look) h += `<p>${esc(n.played)} is your move in <b>${esc(b.look.P.name)}</b>.</p><p>Here ${b.look.diffs.map(d => `<span>${esc(d)}</span>`).join('; ')}.</p>`;
   return { html: `<div class="helpbox note" id="notebox">${h}</div>`, demo };
 }
@@ -5419,7 +5419,7 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false) {
   boardNav({ at: () => br.at(), n: () => k, go: p => br.go(p), live: () => br.live(), yieldToDemo: true,
     more: showable, show: async () => { if (!showable()) return; const u = ucis[k]; board.disable(); await board.play(u, true); return onMove(u); } });
   if (window.__ct) window.__ct.line = { k: () => k, errors: () => errors, leadSlips: () => leadSlips, lead: () => isLead(), moves, newFirst, round: () => round, streak: () => streak, redo: () => redo, last: () => last, weak: () => [...weak], id: P0.id, tree: T.key };
-  const toStart = async () => { k = startAt(); await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); };
+  const toStart = async () => { k = startAt(); paint(); await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); };
   const phase = () => {
     if ($('#leadtog')) $('#leadtog').hidden = round === 'guided'; // the toggle matters from the memory round on
     if ($('#irem')) $('#irem').hidden = round !== 'guided';
@@ -5597,6 +5597,8 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false) {
     if (!ask(planStep)) planStep();
   }
   function planStep() {
+    // the plan is about the end of the line: after a missed move played again, or the line's own question, the board is elsewhere
+    if (k !== ucis.length) { k = ucis.length; paint(); board.set(fenAt(k), false).then(() => { if (sidP === SID) board.lastMove(ucis[k - 1]); }); }
     $('#phase').textContent = knew ? 'Last: the plan.' : 'Step 3 of 3: the plan.';
     bsSet(view, 'ask', { say: '', why: `<div class="helpbox"><p>${esc(P.plan.text)}</p></div>`, act: btns(['pq', 'Check the plan']) }); bare(true);
     keep(true);
@@ -7018,7 +7020,7 @@ function sparRound({ T, scope, target, fmt, sess }) {
     $('#msg').className = 'msg bad'; $('#msg').textContent = SPT.notMove(mv.san, r.right);
     $('#why').innerHTML = `<div class="helpbox">${why ? `<p><b>${esc(r.right)}</b>: ${esc(why)}</p>` : ''}<p class="note"><span>${esc(SPT.fromLine)}</span> <b>${esc(P.name)}</b></p></div>`;
     $('#act').innerHTML = `<button type="button" id="cont">${esc(SPT.playGo)}</button>`;
-    $('#cont').onclick = async () => { $('#act').innerHTML = ''; const m2 = c.move(r.right); ply++; round.ucis.push(m2.lan); await board.play(m2.lan, true); moveSound(m2); board.clearArrows(); step(); };
+    $('#cont').onclick = async () => { $('#act').innerHTML = ''; $('#msg').className = 'msg'; $('#msg').textContent = ''; $('#why').innerHTML = ''; const m2 = c.move(r.right); ply++; round.ucis.push(m2.lan); await board.play(m2.lan, true); moveSound(m2); board.clearArrows(); step(); };
     showBelowBoard($('#msg'));
   }
   const lineEnd = () => {
