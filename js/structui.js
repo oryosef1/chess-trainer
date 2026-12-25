@@ -48,15 +48,30 @@ export function makeStructUI(env) {
   };
 
   /* ---------- the page ---------- */
-  // `id`: the structure asked for by its own address, else the current one (null when all are finished)
-  function home(id = null) {
+  // `id`: the structure asked for by its own address, else the current one (null when all are finished). `models`: the master games
+  function home(id, models) {
     const meta = S.meta, today = env.localDate(), mine = ids(), now = ST.currentId(meta, mine);
     const shown = id || now, due = id ? [] : ST.dueReviews(S.deck, today), next = shown ? ST.nextDay(meta, shown) : 0;
     if (shown) cur = shown;
     // a structure not yet begun waits for the next date when a day of another one was finished today
     const wait = !!shown && shown === now && !id && !ST.doneCount(meta, shown) && ST.lastDate(meta) === today;
+    // Master games with these pawns. `from`: where the game returns to (app.js vModel)
+    const masters = x => ST.mastersState(ST.mastersOf(models, x), meta.models);
+    const count = s => `${s.played} of ${s.total} played`;
+    const address = s => `model-${s.open}-${id || 'week'}`;
+    const vs = i => env.vs(`${models[i].w} vs ${models[i].b}`);
+    // The suggestion: the next unplayed one of a finished structure, on its own page, or here until the next structure's first day is done
+    const finished = ST.finishedIds(meta, mine);
+    const from = id ? (shown && !next ? shown : null) : !shown ? finished.find(x => masters(x).fresh != null) || null : !ST.doneCount(meta, shown) ? finished[0] || null : null;
+    const found = from ? masters(from) : null, hint = found && found.fresh != null ? found : null;
+    // the main button only when nothing else is next: no review due, and no day of this page's structure to start
+    const offer = !!hint && !due.length && (!!id || !shown || wait);
+    const game = offer ? { btn: 'Play the next master game', attrs: 'id="gomaster"', to: address(hint), why: `<span>${vs(hint.fresh)}</span><i class="opdot" data-notr> · </i><span>${esc(count(hint))}</span>` } : null;
     // one main button for the next thing, and one line that says what it is (the same frame as every page under Learn)
-    const act = due.length ? { h: T.reviewTitle, p: T.reviewSub, btn: T.review, to: 'structure-review' }
+    const act = offer && wait ? { h: PER[from].name, p: T.weekMaster, ...game }
+      : offer && !shown ? { h: T.allStructs, p: T.allStructsSub, ...game }
+      : offer ? { h: T.weekDone, p: T.allDone, ...game }
+      : due.length ? { h: T.reviewTitle, p: T.reviewSub, btn: T.review, to: 'structure-review' }
       : !shown ? { h: T.allStructs, p: T.allStructsSub }
         : wait ? { h: P().name, p: T.tomorrow }
           : next ? { h: P().name, p: whyOf(next), btn: `${T.start} ${next}`, to: link(next), sub: [title(next), T.minutes] }
@@ -65,17 +80,24 @@ export function makeStructUI(env) {
     const done = ST.STRUCTS.map(s => s.id).filter(x => x !== shown && !ST.nextDay(meta, x));
     const spans = a => a.map(t => `<span>${esc(t)}</span>`).join('<i class="opdot" data-notr> · </i>');
     const side = d => (ST.dayDone(meta, d, shown) ? T.done : d === next && !wait ? T.next : '');
+    // a suggestion that is not the main button: one quiet row over the days
+    const early = hint && !offer && from !== shown ? listHtml([rowHtml({ href: '#' + address(hint), attrs: 'data-suggest', title: `<span>Master games</span><i class="opdot" data-notr> · </i><span>${esc(PER[from].name)}</span>`, sub: esc(count(hint)) })]) : '';
+    const own = shown && !(offer && from === shown) ? masters(shown) : null;
+    const rows = [
+      own && own.total ? rowHtml({ href: '#' + address(own), attrs: 'data-masters', title: esc(T.masters), sub: esc(count(own)) }) : '',
+      id ? '' : rowHtml({ href: '#models', title: own && own.total ? 'All master games' : 'Master games', sub: 'Guess the master\'s move' }),
+    ].filter(Boolean);
     env.page({
       page: 'structure', title: T.title, backLabel: id ? env.backToWeek() : env.backLabel(),
       top: `<div class="p5lead"><h2>${esc(act.h)}</h2><p>${esc(act.p)}</p></div>`,
-      main: act.btn ? { label: act.btn, attrs: 'id="go"', why: act.sub ? spans(act.sub) : '' } : null,
-      body: `${shown ? `<h2>${esc(T.daysCard)}</h2>${listHtml(P().days.map((_, i) => rowHtml({ href: '#' + link(i + 1), attrs: `data-day="${i + 1}"`, title: esc(title(i + 1)), sub: `${esc(T.day)} ${i + 1}`, side: esc(side(i + 1)) })))}` : ''}
+      main: act.btn ? { label: act.btn, attrs: act.attrs || 'id="go"', why: act.why || (act.sub ? spans(act.sub) : '') } : null,
+      body: `${early}${shown ? `${offer && wait ? `<h2>${esc(P().name)}</h2><p class="note">${esc(T.tomorrow)}</p>` : `<h2>${esc(T.daysCard)}</h2>`}${listHtml(P().days.map((_, i) => rowHtml({ href: '#' + link(i + 1), attrs: `data-day="${i + 1}"`, title: esc(title(i + 1)), sub: `${esc(T.day)} ${i + 1}`, side: esc(side(i + 1)) })))}` : ''}
       <div id="mygames" hidden></div>
-      ${id ? '' : listHtml([rowHtml({ href: '#models', title: 'Master games', sub: 'Guess the master\'s move' })])}
+      ${rows.length ? listHtml(rows) : ''}
       ${done.length ? `<h2>${esc(T.other)}</h2>${listHtml(done.map(x => rowHtml({ href: `#structure-${x}`, attrs: `data-struct="${x}"`, title: esc(PER[x].name), side: esc(T.done) })))}` : ''}
       <p class="note">${esc(T.source)}</p>`,
     }, id ? 'structure' : 'train');
-    if (act.btn) $('#go').onclick = () => go(act.to);
+    if (act.btn) $(offer ? '#gomaster' : '#go').onclick = () => go(act.to);
     dev(x => { x.structHome = { id: shown, next, due: due.length }; });
     if (shown) gamesRow(shown);
   }
@@ -263,13 +285,19 @@ export function makeStructUI(env) {
     });
   }
 
+  // the page waits for the master games' file; without it (offline, never fetched) it is drawn without them
+  async function showHome(id) {
+    const hash = location.hash, models = await env.masters().catch(() => []);
+    if (location.hash === hash) home(id, models);
+  }
+
   // #structure, #structure-d1 … -d7, #structure-review; #structure-<id>, #structure-<id>-d<n> and #structure-<id>-games for one structure by name
   async function route(a, b) {
     const named = ST.STRUCTS.some(s => s.id === a), id = named ? a : null, arg = named ? b : a;
-    if (!arg) { home(id); return; }
+    if (!arg) return showHome(id);
     if (id && arg === 'games') return myGames(id);
     const mine = ids(), day = +String(arg).slice(1), valid = day >= 1 && day <= ST.DAYS;
-    if (arg !== 'review' && !valid) { home(id); return; }
+    if (arg !== 'review' && !valid) return showHome(id);
     cur = id || ST.currentId(S.meta, mine) || mine[mine.length - 1];
     const bare = sub => { view.innerHTML = `${topbar(T.title, { sub, close: 'structure' })}`; };
     bare(arg === 'review' ? '' : P().name);

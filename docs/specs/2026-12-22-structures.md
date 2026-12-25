@@ -57,6 +57,22 @@ losing material, on the square where the bot has just taken. A lost position is 
 - When all are finished the page says so in one line and lists each one to do again. Today then has no
   structure entry except due reviews.
 
+## The master games
+
+The annotated master games (`data/models.json`, `#models`) come up with their structure.
+
+- **Which belong.** `MODEL_STRUCTS` (`js/struct.js`) says for each kind of master game which structures it may belong
+  to; the big centre belongs to none, opposite-side castling only to the Sicilian two. A new kind fails the tests
+  until it has a line. A game then belongs to a structure only when those pawns stand on its board by the same
+  definition and for the same stretch as in his own games ("His games"). So a structure may have none.
+- **On the structure's page** one row "Master games with these pawns, N of M played" opens the next one not played
+  (all played: the first). `#structure` also keeps the row to all of them.
+- **After the week.** The finished structure's next game not played is suggested until the next structure's first
+  day is done: on the day of finishing it is the page's one main button, after that a quiet row above the days.
+  The finished structure's own page has it as its main button, and with every structure finished `#structure` does.
+  It is never a condition for anything. Today does not have it: it would make the plan longer.
+- A game opened from a structure's page (`#model-<i>-week`, `#model-<i>-<id>`) closes and ends back on that page.
+
 ## His games
 
 The course is tied to the games he plays (`js/gamestruct.js`, pure; the board definitions are the ones of

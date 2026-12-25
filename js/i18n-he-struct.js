@@ -60,7 +60,7 @@ export const HE_STRUCT = {
   "You found every one.": "מצאת את כולם.",
   "Which plan fits this structure here?": "איזו תוכנית מתאימה כאן למבנה הזה?",
   "Now play the first move of that plan.": "עכשיו תשחק את המסע הראשון של התוכנית הזאת.",
-  "Master games from the Lichess broadcast database (CC BY-SA ⟦0⟧).": "משחקי המאסטרים מגיעים ממאגר השידורים של Lichess (CC BY-SA ⟦0⟧).",
+  "The master games of the seven days are from the Lichess broadcast database (CC BY-SA ⟦0⟧).": "משחקי המאסטרים של שבעת הימים מגיעים ממאגר השידורים של Lichess (CC BY-SA ⟦0⟧).",
   "The lesson could not be loaded. Check your connection and try again.": "לא הצלחנו לטעון את השיעור. תבדוק את החיבור ותנסה שוב.",
   "The shape": "הצורה",
   "White has a ⟦0⟧ on ⟦1⟧ and no d-⟦2⟧, so his rooks use the half-open d-file and look at ⟦3⟧.": "ללבן יש ⟦0⟧ ב־⟦1⟧ ואין לו ⟦2⟧ בטור d, ולכן הצריחים שלו משתמשים בטור d החצי־פתוח ומסתכלים על ⟦3⟧.",
@@ -1112,4 +1112,8 @@ export const HE_STRUCT = {
   'With kings on opposite sides, an open line to the enemy ⟦0⟧ can be worth more than material.': 'כשהמלכים בצדדים מנוגדים, קו פתוח אל ה⟦0⟧ של היריב יכול להיות שווה יותר מחומר.',
   'The big centre': 'המרכז הגדול',
   'Two pawns side by side in the centre take space. Keep them protected, then push one to open lines or to drive pieces back.': 'שני רגלים זה לצד זה במרכז תופסים שטח. תשמור אותם מוגנים, ואז תדחוף אחד מהם כדי לפתוח קווים או לגרש כלים לאחור.',
+
+  // the week's master games (js/structui.js home)
+  'Master games with these pawns': 'משחקי מאסטרים עם מבנה הרגלים הזה',
+  'The week is done. Here is a master game with these pawns.': 'השבוע הסתיים. הנה משחק מאסטרים עם מבנה הרגלים הזה.',
 };
