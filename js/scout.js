@@ -18,13 +18,13 @@ const hdr = (pgn, k) => { const m = new RegExp('\\[' + k + ' "([^"]*)"\\]').exec
 async function chessCom(user, onStep) {
   const u = user.toLowerCase();
   const r = await fetch(`https://api.chess.com/pub/player/${encodeURIComponent(u)}/games/archives`);
-  if (r.status === 404) throw new Error('No Chess.com player with that username');
-  if (!r.ok) throw new Error('Chess.com answered ' + r.status);
+  if (r.status === 404) throw Object.assign(new Error('No Chess.com player with that username'), { status: 404 });
+  if (!r.ok) throw Object.assign(new Error('Chess.com answered ' + r.status), { status: r.status });
   const months = ((await r.json()).archives || []).slice(-MAX_MONTHS).reverse();
-  const out = [];
+  const out = []; let failed = 0;
   for (let i = 0; i < months.length && out.length < MAX_GAMES; i++) {
     onStep && onStep(`Reading Chess.com, month ${i + 1} of ${months.length} (${out.length} games so far)…`);
-    const m = await fetch(months[i]); if (!m.ok) continue;
+    const m = await fetch(months[i]); if (!m.ok) { if (m.status !== 404) failed = m.status; continue; }
     const games = ((await m.json()).games || []).reverse();
     for (const g of games) {
       if (g.rules !== 'chess' || !g.pgn || g.time_class === 'bullet') continue;
@@ -35,13 +35,14 @@ async function chessCom(user, onStep) {
       if (out.length >= MAX_GAMES) break;
     }
   }
+  if (!out.length && failed) throw Object.assign(new Error('Chess.com answered ' + failed), { status: failed }); // (not "no games": they could not be read)
   return out;
 }
 async function lichess(user, onStep) {
   onStep && onStep('Reading Lichess…');
   const text = await LIQ.run(`https://lichess.org/api/games/user/${encodeURIComponent(user)}?max=${MAX_GAMES}&perfType=blitz,rapid,classical,correspondence&moves=true&clocks=false&evals=false&opening=false`, { headers: headersFor() }, async r => {
-    if (r.status === 404) throw new Error('No Lichess player with that username');
-    if (!r.ok) throw new Error('Lichess answered ' + r.status);
+    if (r.status === 404) throw Object.assign(new Error('No Lichess player with that username'), { status: 404 });
+    if (!r.ok) throw Object.assign(new Error('Lichess answered ' + r.status), { status: r.status });
     return r.text();
   });
   const u = user.toLowerCase(), out = [];

@@ -163,7 +163,7 @@ export async function today2({ url, browser }) {
       v = await screen('6-learned');
       check(v.now.join() === 'games1' && v.main[0] === L('Play game 1', 'שחק את משחק 1'), `learned: game 1 is next (${v.now} ${v.main[0]})`);
       check(v.streak === L('Learned first: 1 day', 'למדת קודם: יום אחד'), `learned: the streak counts today (${v.streak})`);
-      check(!v.quiet.length, `learned: no short day any more (${v.quiet})`);
+      check(v.quiet.join() === L('Learn first', 'למד קודם'), `learned: no short day any more; Learn 2 can go first (${v.quiet})`);
       await later(5);
       await page.click('#daygo'); await sleep(600);
       v = await screen('7-play');

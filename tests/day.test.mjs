@@ -271,3 +271,14 @@ test('the 5 slow puzzles open the warm-up, and count as time in it', async () =>
   assert.equal(d.next.part, 'warm'); assert.equal(d.next.entry.id, 'slow'); assert.equal(d.next.entry.planned, 5, 'the whole set is planned');
   assert.equal(PL.KIND_BLOCK.slow, 'games'); assert.ok(PL.START_PACE.slow > 0);
 });
+
+test('a game he cannot play now: Learn 2 is one quiet tap away, and the game step stays open', () => {
+  const d = run({ done: full });
+  assert.equal(d.next.kind, 'play');
+  assert.equal(d.next.later?.step, 'learn2');
+  assert.equal(d.next.later.kind, 'learn');
+  assert.match(todayHtml(d, { tc: '15+10', learned: 0, focus: '', week: null }), /id="daylater">Learn first</);
+  assert.equal(run({ done: full, waitFrom: at(10) }).next.later?.step, 'learn2');
+  assert.ok(!run({ done: full2 }).next.later, 'Learn 2 done: nothing to go to');
+  assert.ok(!run().next.later, 'still learning: the main button already leads there');
+});

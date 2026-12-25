@@ -71,7 +71,7 @@ export function todayHtml(D, o) {
     : stepsHtml(D, o);
   const reason = next.kind === 'full' ? `<p class="why"><span>${esc('Only if you have time now.')}</span></p>`
     : next.week ? `<p class="why t2week"><span>${esc("Has this week's structure:")}</span> <span>${esc(next.week)}</span></p>` : why(next.why);
-  const quiet = five.on ? (five.done ? quietBtn('See your day', 'daysee') : quietBtn('Full day', 'dayfull')) : five.offer ? quietBtn('Only 5 minutes today', 'dayfive') : '';
+  const quiet = five.on ? (five.done ? quietBtn('See your day', 'daysee') : quietBtn('Full day', 'dayfull')) : five.offer ? quietBtn('Only 5 minutes today', 'dayfive') : next.later ? quietBtn('Learn first', 'daylater') : '';
   return `<div class="t2" data-page="today" data-next="${next.kind}"><div class="t2head"><h1>Today</h1>${profileButton(o.profileLabel)}</div>
     <div class="t2cols"><div class="t2info">${o.notices || ''}${streak}${line}</div>
     <div class="t2day"><ol class="t2steps">${reviewRow(D)}${steps}</ol>${quiet}</div>
