@@ -1199,7 +1199,7 @@
       "accept": [
        "b5b4"
       ],
-      "note": "b4 hits the a3 pawn and takes the c3 square away from White's pieces.",
+      "note": "b4 hits the a3 pawn and guards c3 against White's pieces.",
       "check": [
        [
         "after",
@@ -1256,9 +1256,9 @@
    "note": "Black has just played h5. Your rooks stand on d1 and e1, behind your centre pawns.",
    "plans": [
     {
-     "t": "Push e4 and open the middle.",
+     "t": "Open the middle with your pieces behind.",
      "ok": true,
-     "why": "e4 hits d5. If Black chases your knight with 22...g6, then 23.e5 hits the other knight and you get the piece back.",
+     "why": "Your rooks stand behind the pawns, so opening the centre wakes them up.",
      "move": "e4",
      "line": [
       "e4",
@@ -1269,8 +1269,8 @@
      ]
     },
     {
-     "t": "Push g4 and go at the king.",
-     "why": "22...hxg4 takes the pawn, and your king has less cover.",
+     "t": "Go straight at his king.",
+     "why": "After 22.g4 hxg4 Black takes the pawn, and your king has less cover.",
      "move": "g4",
      "line": [
       "g4",
@@ -1280,8 +1280,8 @@
      ]
     },
     {
-     "t": "Push f4 and play on the king side.",
-     "why": "No pawn can guard your e3 pawn after this. Black answers with 22...b6 and then c5.",
+     "t": "Gain space on the king side.",
+     "why": "After 22.f4 no pawn can guard your e3 pawn, and Black answers with b6 and then c5.",
      "move": "f4",
      "line": [
       "f4",
@@ -1294,7 +1294,7 @@
    "accept": [
     "e4"
    ],
-   "why": "e4 hits d5, and your rooks behind it come to life.",
+   "why": "e4 hits d5, and if 22...g6, then 23.e5 hits his other knight and you get the piece back.",
    "played": "Qf2",
    "check": [
     [
@@ -1353,9 +1353,9 @@
    "note": "White's g5 pawn has just attacked your knight on f6. It has to move.",
    "plans": [
     {
-     "t": "Jump the knight to e4.",
+     "t": "Use the square your d5 pawn holds.",
      "ok": true,
-     "why": "Your d5 pawn guards e4. If White takes, 20...Bf5 pins the knight to the queen, and you win the piece back.",
+     "why": "A square your own pawn guards is a safe home for a piece.",
      "move": "Ne4",
      "line": [
       "Ne4",
@@ -1366,8 +1366,8 @@
      ]
     },
     {
-     "t": "Pull the knight back to g8.",
-     "why": "The knight does nothing there. After 20.h4 the g5 pawn is firmly held.",
+     "t": "Pull the knight back home.",
+     "why": "After 19...Ng8 20.h4 the g5 pawn is firmly held, and your knight does nothing there.",
      "move": "Ng8",
      "line": [
       "Ng8",
@@ -1377,8 +1377,8 @@
      ]
     },
     {
-     "t": "Drop the knight to d7.",
-     "why": "White takes on d5. White's queen pins your c6 pawn to your king, so it cannot take back.",
+     "t": "Drop back but stay close to the centre.",
+     "why": "After 19...Nd7 20.Ncxd5 White's queen pins your c6 pawn to your king, so it cannot take back.",
      "move": "Nd7",
      "line": [
       "Nd7",
@@ -1392,7 +1392,7 @@
    "accept": [
     "Ne4"
    ],
-   "why": "Ne4 uses the square your d5 pawn holds, and it hits g5.",
+   "why": "Ne4 hits g5, and if White takes, Bf5 pins the knight to the queen and wins the piece back.",
    "played": "Ng8",
    "check": [
     [
@@ -1460,9 +1460,9 @@
    "note": "White has just played Bh4. The pawn on f3 is getting e4 ready.",
    "plans": [
     {
-     "t": "Push b5 and take space on the queen side.",
+     "t": "Take space on the queen side.",
      "ok": true,
-     "why": "b5 guards c4. Later your b8 knight can go to d7, b6 and c4.",
+     "why": "Get in first there, while White is still busy with the middle.",
      "move": "b5",
      "line": [
       "b5",
@@ -1473,8 +1473,8 @@
      ]
     },
     {
-     "t": "Jump the knight to e4.",
-     "why": "White's f3 pawn just takes it. You get the bishop on h4 back, but then 13.e5 gives White a big centre.",
+     "t": "Jump into the centre.",
+     "why": "After 11...Ne4 12.fxe4 you can take the bishop on h4, but then 13.e5 gives White a big centre.",
      "move": "Ne4",
      "line": [
       "Ne4",
@@ -1485,8 +1485,8 @@
      ]
     },
     {
-     "t": "Put the bishop on f5 to trade it.",
-     "why": "Trading your light bishop is often good here. But on f5 nothing guards it, and White just takes it.",
+     "t": "Offer to trade your light bishop.",
+     "why": "After 11...Bf5 nothing guards your bishop, and 12.Bxf5 just takes it.",
      "move": "Bf5",
      "line": [
       "Bf5",
@@ -1497,7 +1497,7 @@
    "accept": [
     "b5"
    ],
-   "why": "b5 takes space and guards c4.",
+   "why": "b5 guards c4, and later your b8 knight can go to d7, b6 and c4.",
    "played": "Ne4",
    "check": [
     [
@@ -1546,9 +1546,9 @@
    "note": "Black has just played a6. Your pawn on f3 is ready to help your e-pawn forward.",
    "plans": [
     {
-     "t": "Push e4 and open the middle.",
+     "t": "Open the middle now that you are ready.",
      "ok": true,
-     "why": "e4 hits d5, and your pieces come to life behind it. Black has to deal with the middle now.",
+     "why": "Your f-pawn was put there to support this, so use it.",
      "move": "e4",
      "line": [
       "e4",
@@ -1558,8 +1558,8 @@
      ]
     },
     {
-     "t": "Tuck the king into the corner first.",
-     "why": "It changes nothing. Black gets 15...c5 and b4 in and gets play on the queen side.",
+     "t": "Make your king safer first.",
+     "why": "After 15.Kh1 nothing has changed, and Black gets c5 and b4 in and plays on the queen side.",
      "move": "Kh1",
      "line": [
       "Kh1",
@@ -1569,8 +1569,8 @@
      ]
     },
     {
-     "t": "Bring the queen to d2 first.",
-     "why": "This waits too. Black gets a5 and g6 in, and g6 chases your bishop.",
+     "t": "Improve your queen first.",
+     "why": "After 15.Qd2 Black gets a5 and g6 in, and g6 chases your bishop.",
      "move": "Qd2",
      "line": [
       "Qd2",
@@ -1583,7 +1583,7 @@
    "accept": [
     "e4"
    ],
-   "why": "e4 is what f3 was for. It hits d5 at once.",
+   "why": "e4 hits d5 at once, and Black has to deal with the middle now.",
    "played": "Kh1",
    "check": [
     [
@@ -1623,9 +1623,9 @@
    "note": "Both kings are on the queen side. Your queen and knight already stand close to White's king.",
    "plans": [
     {
-     "t": "Break with c5.",
+     "t": "Open lines next to his king.",
      "ok": true,
-     "why": "c5 hits d4 and sends your pawns at the king. If 26.Rhe2, Na3 gives check and then c4 hits the queen.",
+     "why": "Your pieces are already close to his king, so an open position helps you most.",
      "move": "c5",
      "line": [
       "c5",
@@ -1636,8 +1636,8 @@
      ]
     },
     {
-     "t": "Play a6 and wait.",
-     "why": "It is too slow. White gets time to move the king and hold the middle.",
+     "t": "Make a quiet waiting move.",
+     "why": "After 25...a6 White gets time to move the king and hold the middle.",
      "move": "a6",
      "line": [
       "a6",
@@ -1647,8 +1647,8 @@
      ]
     },
     {
-     "t": "Step the queen back to d6.",
-     "why": "It takes your best attacker away from White's king, and White has time to defend.",
+     "t": "Regroup your queen.",
+     "why": "After 25...Qd6 your best attacker leaves White's king, and White has time to defend.",
      "move": "Qd6",
      "line": [
       "Qd6",
@@ -1662,7 +1662,7 @@
    "accept": [
     "c5"
    ],
-   "why": "c5 breaks open the middle while your pieces are next to the king.",
+   "why": "c5 hits d4, and if 26.Rhe2, Na3+ gives check and then c4 hits the queen.",
    "played": "Nde5",
    "check": [
     [
@@ -1705,9 +1705,9 @@
    "note": "Black's bishop stands on e4, in the middle, and Black has not castled yet.",
    "plans": [
     {
-     "t": "Push f3 and chase the bishop.",
+     "t": "Get the strong bishop out of the middle.",
      "ok": true,
-     "why": "f3 hits the bishop and gets e4 ready, while the black king is still in the middle.",
+     "why": "While it stands there, your e-pawn cannot go forward.",
      "move": "f3",
      "line": [
       "f3",
@@ -1717,8 +1717,8 @@
      ]
     },
     {
-     "t": "Run the h-pawn forward.",
-     "why": "Black stops the pawn with 14...h6. The strong bishop stays on e4.",
+     "t": "Gain room on the far side.",
+     "why": "After 14.h5 h6 the pawn is stopped, and the strong bishop stays on e4.",
      "move": "h5",
      "line": [
       "h5",
@@ -1726,8 +1726,8 @@
      ]
     },
     {
-     "t": "Bring the bishop out to e2.",
-     "why": "Black castles long, and the bishop stays on e4 as a strong piece.",
+     "t": "Finish developing first.",
+     "why": "After 14.Be2 O-O-O Black castles long, and the bishop stays on e4 as a strong piece.",
      "move": "Be2",
      "line": [
       "Be2",
@@ -1738,7 +1738,7 @@
    "accept": [
     "f3"
    ],
-   "why": "f3 moves the bishop away and prepares e4.",
+   "why": "f3 hits the bishop and gets e4 ready, while the black king is still in the middle.",
    "played": "h5",
    "check": [
     [

@@ -1200,7 +1200,7 @@
       "accept": [
        "b5b4"
       ],
-      "note": "b4 takes hold of c3. A knight can go there, and no White pawn can chase it away.",
+      "note": "b4 guards c3. A knight can go there, and no White pawn can chase it away.",
       "check": [
        [
         "after",
@@ -1286,14 +1286,14 @@
    "note": "White's queen has just come to e4 and attacks your c6 knight, which has no defender.",
    "plans": [
     {
-     "t": "Put the bishop on d5, in front of the pawn, and hit the queen.",
+     "t": "Block the pawn and attack the queen at once.",
      "ok": true,
-     "why": "Bd5 stops the d4 pawn, guards c6 and attacks the queen, with the f3 knight standing behind her.",
+     "why": "One piece can stop the pawn and help your attacked knight too.",
      "move": "Bd5"
     },
     {
-     "t": "Bring the a8 rook to e8 to hit the queen.",
-     "why": "The queen does not have to run: 22.Qxc6 takes your knight.",
+     "t": "Bring a rook to the open e-file and hit the queen.",
+     "why": "The queen does not have to run: after 21...Rae8, 22.Qxc6 takes your knight.",
      "move": "Rae8",
      "line": [
       "Rae8",
@@ -1301,8 +1301,8 @@
      ]
     },
     {
-     "t": "Grab the a2 pawn.",
-     "why": "You win a small pawn, but 22.Qxc6 takes your knight and your big lead is gone.",
+     "t": "Win a pawn while you can.",
+     "why": "After 21...Bxa2 22.Qxc6 takes your knight, and your big lead is gone.",
      "move": "Bxa2",
      "line": [
       "Bxa2",
@@ -1353,14 +1353,14 @@
    "note": "White's d4 pawn is isolated, and White has not castled yet.",
    "plans": [
     {
-     "t": "Take the f3 knight, a guard of d4, then go after the pawn.",
+     "t": "Remove a guard of the lone pawn, then go after it.",
      "ok": true,
-     "why": "Without that knight d4 is short of guards. After 12.Bxf3 comes Re8+ and then Nxd4, and the pawn is yours.",
+     "why": "A lone pawn lives only while pieces guard it.",
      "move": "Bxf3"
     },
     {
-     "t": "Bring the rook to e8 and pin the e2 bishop.",
-     "why": "White just castles, and you have not taken any guard away from d4.",
+     "t": "Pin the bishop to the king first.",
+     "why": "After 11...Re8 White just castles, and you have not taken any guard away from d4.",
      "move": "Re8",
      "line": [
       "Re8",
@@ -1368,8 +1368,8 @@
      ]
     },
     {
-     "t": "Bring the queen to a5, behind the bishop that pins the c3 knight.",
-     "why": "White castles, the pin is gone, and d4 still has both its guards.",
+     "t": "Add your queen behind the pin on the knight.",
+     "why": "After 11...Qa5 White castles, the pin is gone, and d4 still has both its guards.",
      "move": "Qa5",
      "line": [
       "Qa5",
@@ -1380,7 +1380,7 @@
    "accept": [
     "Bxf3"
    ],
-   "why": "Without that knight d4 is short of guards. After 12.Bxf3 comes Re8+ and then Nxd4, and the pawn is yours.",
+   "why": "Bxf3 removes a guard of d4: after 12.Bxf3 comes Re8+ and then Nxd4, and the pawn is yours.",
    "played": "Re8",
    "check": [
     [
@@ -1424,14 +1424,14 @@
    "note": "Your bishop on c3 is attacked twice, and White's bishop on c4 looks at f7.",
    "plans": [
     {
-     "t": "Swap bishops: take on d2.",
+     "t": "Swap off your attacked piece and lose nothing.",
      "ok": true,
-     "why": "You lose nothing, and with fewer pieces on the board the pawn gets weaker.",
+     "why": "Your bishop is attacked, so get a piece back for it.",
      "move": "Bxd2"
     },
     {
-     "t": "Take the b2 pawn with the bishop.",
-     "why": "12.Rb1 hits your bishop, and after it takes on d4 comes Qb3, aiming at b7 and f7.",
+     "t": "Grab a pawn with your attacked piece.",
+     "why": "After 11...Bxb2 12.Rb1 hits your bishop, and after it takes on d4 comes Qb3, aiming at b7 and f7.",
      "move": "Bxb2",
      "line": [
       "Bxb2",
@@ -1441,8 +1441,8 @@
      ]
     },
     {
-     "t": "Leave the bishop and develop the knight to c6.",
-     "why": "12.Bxc3 takes your bishop for nothing.",
+     "t": "Develop and leave the attacked piece where it is.",
+     "why": "After 11...Nc6 12.Bxc3 takes your bishop for nothing.",
      "move": "Nc6",
      "line": [
       "Nc6",
@@ -1453,7 +1453,7 @@
    "accept": [
     "Bxd2"
    ],
-   "why": "You lose nothing, and with fewer pieces on the board the pawn gets weaker.",
+   "why": "After Bxd2 you lose nothing, and with fewer pieces on the board the d4 pawn gets weaker.",
    "played": "Bxb2",
    "check": [
     [
@@ -1494,14 +1494,14 @@
    "note": "White has an isolated pawn on d4. You have castled long, on the queen side.",
    "plans": [
     {
-     "t": "Put the f6 knight on d5, in front of the pawn.",
+     "t": "Block the pawn before it moves.",
      "ok": true,
-     "why": "Nd5 stops the pawn and hits the e3 bishop, and your queen and rook stand behind the knight.",
+     "why": "A lone pawn that cannot move is an easy target.",
      "move": "Nd5"
     },
     {
-     "t": "Push g5 to g4 and chase away the f3 knight, a guard of d4.",
-     "why": "15.Ne5 jumps to the middle and hits c6, f7 and g4. If your knight takes it, dxe5 hits your queen and your f6 knight.",
+     "t": "Chase away a guard of the pawn.",
+     "why": "After 14...g4 15.Ne5 jumps to the middle and hits c6, f7 and g4, and if your knight takes it, dxe5 hits your queen and your f6 knight.",
      "move": "g4",
      "line": [
       "g4",
@@ -1509,8 +1509,8 @@
      ]
     },
     {
-     "t": "Bring the c6 knight back to e7 first.",
-     "why": "15.d5 pushes the pawn before you block it, and opens the e3 bishop towards a7.",
+     "t": "Regroup your knight first.",
+     "why": "After 14...Ne7 15.d5 pushes the pawn before you block it, and opens the e3 bishop towards a7.",
      "move": "Ne7",
      "line": [
       "Ne7",
@@ -1585,14 +1585,14 @@
    "note": "Black has just taken on e5, and that pawn now attacks your isolated d4 pawn.",
    "plans": [
     {
-     "t": "Push the d4 pawn to d5.",
+     "t": "Keep the pressure on without swapping in the middle.",
      "ok": true,
-     "why": "d5 takes the pawn out of danger and hits the c6 knight.",
+     "why": "A swap in the middle helps Black's pieces here, so answer his threat with one of your own.",
      "move": "d5"
     },
     {
-     "t": "Take on e5.",
-     "why": "15...Ndxe5 attacks your queen and your d3 bishop at the same time.",
+     "t": "Swap the pawns in the middle.",
+     "why": "After 15.dxe5 Ndxe5 attacks your queen and your d3 bishop at the same time.",
      "move": "dxe5",
      "line": [
       "dxe5",
@@ -1600,8 +1600,8 @@
      ]
     },
     {
-     "t": "Send the queen to h5 to attack h7.",
-     "why": "15...Nf6 hits the queen and guards h7, and d4 is still attacked.",
+     "t": "Start an attack on his king.",
+     "why": "After 15.Qh5 Nf6 hits the queen and guards h7, and d4 is still attacked.",
      "move": "Qh5",
      "line": [
       "Qh5",
@@ -1666,14 +1666,14 @@
    "note": "Black's d5 pawn is isolated, his king is still on e8, and his bishop has just come to e5.",
    "plans": [
     {
-     "t": "Use the open e-file: pin the e5 bishop to the king.",
+     "t": "Use the open file while his king is in the middle.",
      "ok": true,
-     "why": "Re1 pins the bishop, Black's king is stuck in the middle, and the d5 pawn is next.",
+     "why": "He cannot castle yet, so strike before he gets there.",
      "move": "Re1"
     },
     {
-     "t": "Take the d5 pawn with the bishop at once.",
-     "why": "11...Nge7 develops with a hit on your bishop, and Black gets ready to castle.",
+     "t": "Grab the lone pawn with your bishop.",
+     "why": "After 11.Bxd5 Nge7 develops with a hit on your bishop, and Black gets ready to castle.",
      "move": "Bxd5",
      "line": [
       "Bxd5",
@@ -1681,8 +1681,8 @@
      ]
     },
     {
-     "t": "Develop the bishop to e3.",
-     "why": "11...d4 pushes the isolated pawn and hits two pieces at once.",
+     "t": "Finish developing first.",
+     "why": "After 11.Be3 d4 pushes the isolated pawn and hits two pieces at once.",
      "move": "Be3",
      "line": [
       "Be3",
@@ -1694,7 +1694,7 @@
     "Re1",
     "Nxd5"
    ],
-   "why": "Re1 pins the bishop, Black's king is stuck in the middle, and the d5 pawn is next.",
+   "why": "Re1 pins the bishop to the king, so it cannot move, and the d5 pawn is next.",
    "played": "Bxd5",
    "check": [
     [

@@ -9925,14 +9925,15 @@ function vCourse(L, i, score) {
       if (o.san && board) { board.clearArrows && board.clearArrows(); const c = new Chess(st.fen); try { const mv = c.move(o.san); board.arrow(mv.from + mv.to, o.ok ? 'good' : 'bad'); } catch (e) { /* not a move */ } }
       if (o.ok) {
         open = false; for (const x of view.querySelectorAll('#qopts button')) x.disabled = true; $('#cnext').disabled = false;
-        // (scroll by what the answer lacks under the bar, no more: otherwise the options jumped up under the finger for nothing)
-        // (measured on the next frame: the Hebrew takes the English text's place after this handler, and its lines are not as many)
-        requestAnimationFrame(() => {
-          const why = $('#why'), bar = view.querySelector('.actions'); if (!why || !bar) return;
-          const under = why.getBoundingClientRect().bottom - bar.getBoundingClientRect().top;
-          if (under > 0) window.scrollBy({ top: under + 8, behavior: 'smooth' });
-        });
       }
+      // the reason has to be seen, for a wrong choice too
+      // (scroll by what the answer lacks under the bar, no more: otherwise the options jumped up under the finger for nothing)
+      // (measured on the next frame: the Hebrew takes the English text's place after this handler, and its lines are not as many)
+      requestAnimationFrame(() => {
+        const why = $('#why'), bar = view.querySelector('.actions'); if (!why || !bar) return;
+        const under = why.getBoundingClientRect().bottom - bar.getBoundingClientRect().top;
+        if (under > 0) window.scrollBy({ top: under + 8, behavior: 'smooth' });
+      });
     };
   }
   if (!st.fen) return;

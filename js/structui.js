@@ -104,7 +104,7 @@ export function makeStructUI(env) {
       name: bar(1), track: P().name, close: 'structure', steps: D.day1.steps,
       onFinish: score => {
         const by = Object.values(score.by), right = by.reduce((n, x) => n + x.f, 0);
-        finished(1); result(1, `${right} of ${by.length} solved`, T.dayDoneBody);
+        finished(1); result(1, `${right} of ${by.length} solved`, P().take);
       },
     });
   }
@@ -126,7 +126,7 @@ export function makeStructUI(env) {
         const sum = { found: total.found + found, asked: total.asked + asked };
         if (k + 1 < list.length) { env.at.save(flow, cid, k + 1, { total: sum }); return { label: T.nextGame, go: () => games(D, day, k + 1, sum) }; }
         env.at.clear(flow); finished(day);
-        return { label: T.finishDay, go: () => result(day, `${sum.found} of ${sum.asked} solved`, T.dayDoneBody) };
+        return { label: T.finishDay, go: () => result(day, `${sum.found} of ${sum.asked} solved`, P().take) };
       },
     });
   }
@@ -159,7 +159,7 @@ export function makeStructUI(env) {
       name: bar(4), track: P().name, close: 'structure', steps,
       onFinish: score => {
         const by = Object.values(score.by).filter(x => !x.skip), right = by.reduce((n, x) => n + x.f, 0);   // (skip: a move of his the engine could not judge)
-        finished(4); result(4, `${right} of ${by.length} solved`, T.dayDoneBody);
+        finished(4); result(4, `${right} of ${by.length} solved`, P().take);
       },
     });
   }
@@ -179,11 +179,14 @@ export function makeStructUI(env) {
           const r = ST.judgeGoal(x.goal, x.me, at);
           return r ? { won: r.won, text: r.won ? P().goalWon[r.why] : T.goalLost[r.why] } : null;
         },
-        onEnd: () => mark(),
+        onEnd: () => { mark(); const h = view.querySelector('#help'); if (h) h.innerHTML = `<p>${esc(P().take)}</p>`; },
       },
       saved: at ? at.moves : [], onMoves: moves => { if (!mem.done) env.at.save(flow, cid, moves.length, { moves }); },
       onExit: () => (mem.done && env.fromPlan() ? env.nextInPlan() : go(to)),
     });
+    // the move limit, next to the goal: without it "did not happen in time" is a surprise
+    const line = view.querySelector('.panel p b');
+    if (line) line.parentNode.insertAdjacentHTML('beforeend', ` <span>${esc(T.movesLimit(x.goal.max || 25))}</span>`);
     dev(c => { c.structPlay = { day, fen: x.fen, goal: x.goal }; });
   }
 

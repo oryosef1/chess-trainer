@@ -1416,14 +1416,14 @@
    "note": "White has just played c3 to back up his d4 pawn. Your pawns on c6 and e6 still wait to push.",
    "plans": [
     {
-     "t": "Break with c5 and hit d4.",
+     "t": "Strike at White's centre with a pawn.",
      "ok": true,
-     "why": "c5 attacks d4. If 15.Rfd1 cxd4 16.cxd4, White's d4 pawn is left isolated: no pawn of its own beside it.",
+     "why": "Your waiting pawns are there to break up his centre, and now is the moment.",
      "move": "c5"
     },
     {
-     "t": "Put the knight on e5 to swap knights.",
-     "why": "After 15.Nxe5 Bxe5 16.Qe4 the queen hits your e5 bishop and your c6 pawn, and c6 falls.",
+     "t": "Swap knights in the middle.",
+     "why": "After 14...Ne5 15.Nxe5 Bxe5 16.Qe4 the queen hits your e5 bishop and your c6 pawn, and c6 falls.",
      "move": "Ne5",
      "line": [
       "Ne5",
@@ -1435,8 +1435,8 @@
      ]
     },
     {
-     "t": "Push g5 and go after White's king.",
-     "why": "It pushes the pawns that shelter your own king. After 15.Qe4 Rc8 16.h4 White starts to open them up.",
+     "t": "Go after White's king with a pawn.",
+     "why": "14...g5 pushes the pawns that shelter your own king, and after 15.Qe4 Rc8 16.h4 White starts to open them up.",
      "move": "g5",
      "line": [
       "g5",
@@ -1511,14 +1511,14 @@
    "note": "White has castled and has pawns on c4 and d4. Your king is still in the middle.",
    "plans": [
     {
-     "t": "Bring the f8 bishop to d6 and get ready to castle.",
+     "t": "Bring a bishop out and get ready to castle.",
      "ok": true,
-     "why": "You can castle next move. If White pushes 9.d5, you can answer Ne7, because your bishop is already out.",
+     "why": "Your king is still in the middle, so bring it to safety before anything else.",
      "move": "Bd6"
     },
     {
-     "t": "Play h6 to keep a white bishop off g5.",
-     "why": "9.d5 hits your c6 knight at once. Going to e7 would shut your f8 bishop in, and going back to b8 loses time.",
+     "t": "Keep his bishop away from your knight first.",
+     "why": "After 8...h6 9.d5 hits your c6 knight at once: going to e7 would shut your f8 bishop in, and going back to b8 loses time.",
      "move": "h6",
      "line": [
       "h6",
@@ -1527,8 +1527,8 @@
      ]
     },
     {
-     "t": "Put the c8 bishop on b7.",
-     "why": "9.d5 hits your c6 knight and stands in the way of your new bishop. After 9...Ne7 10.Qa4+ is check, and White is winning.",
+     "t": "Bring out your other bishop first.",
+     "why": "After 8...Bb7 9.d5 hits your c6 knight and stands in the way of your new bishop, and after 9...Ne7 10.Qa4+ White is winning.",
      "move": "Bb7",
      "line": [
       "Bb7",
@@ -1542,7 +1542,7 @@
     "Bd6",
     "Be7"
    ],
-   "why": "You can castle next move. If White pushes 9.d5, you can answer Ne7, because your bishop is already out.",
+   "why": "Now you can castle next move, and your king gets out of the middle.",
    "played": "h6",
    "check": [
     [
@@ -1595,14 +1595,14 @@
    "note": "White has just put a knight on e4, where it hits your d6 bishop and your f6 knight.",
    "plans": [
     {
-     "t": "Take it with your knight and swap a pair.",
+     "t": "Swap off his strong knight.",
      "ok": true,
-     "why": "After 9...Nxe4 10.Bxe4 Bb7 a pair of knights is gone and your light bishop is out.",
+     "why": "With less room, each pair of pieces that comes off helps you.",
      "move": "Nxe4"
     },
     {
-     "t": "Put the bishop on b7 first.",
-     "why": "After 10.Nxf6+ you have to take with the g-pawn, because after 10...Qxf6 11.Bg5 your queen has no safe square. Your king's pawns are broken.",
+     "t": "Bring out your last bishop first.",
+     "why": "After 9...Bb7 10.Nxf6+ you have to take with the g-pawn, because after 10...Qxf6 11.Bg5 your queen has no safe square.",
      "move": "Bb7",
      "line": [
       "Bb7",
@@ -1611,8 +1611,8 @@
      ]
     },
     {
-     "t": "Push e5 to hit White's center at once.",
-     "why": "After 10.Nxf6+ gxf6 11.Be4 the bishop hits your c6 knight, and your king's pawns are broken.",
+     "t": "Hit White's centre with a pawn at once.",
+     "why": "After 9...e5 10.Nxf6+ gxf6 11.Be4 the bishop hits your c6 knight, and your king's pawns are broken.",
      "move": "e5",
      "line": [
       "e5",
@@ -1668,14 +1668,14 @@
    "note": "White has pawns side by side on c4 and d4, and his b7 bishop is deep on your side.",
    "plans": [
     {
-     "t": "Push c5 and hit d4 at once.",
+     "t": "Challenge his two middle pawns before they roll forward.",
      "ok": true,
-     "why": "c5 attacks d4, and White's c-pawn can no longer go forward.",
+     "why": "Two middle pawns are strong only while nothing challenges them.",
      "move": "c5"
     },
     {
-     "t": "Push e5 to hit d4.",
-     "why": "16.c5 chases your d6 bishop, and after that you cannot play c5 yourself.",
+     "t": "Open the middle with your central pawn.",
+     "why": "After 15...e5 16.c5 chases your d6 bishop, and after that you cannot play c5 yourself.",
      "move": "e5",
      "line": [
       "e5",
@@ -1684,8 +1684,8 @@
      ]
     },
     {
-     "t": "Bring the knight to b6 to hit c4.",
-     "why": "16.c5 hits your b6 knight and your d6 bishop at the same time.",
+     "t": "Attack the front pawn with a knight.",
+     "why": "After 15...Nb6 16.c5 hits your b6 knight and your d6 bishop at the same time.",
      "move": "Nb6",
      "line": [
       "Nb6",
@@ -1751,14 +1751,14 @@
    "note": "Black's king is still in the middle, and your rook already stands on the e-file.",
    "plans": [
     {
-     "t": "Push d5 now and open the center.",
+     "t": "Open the centre while his king is still there.",
      "ok": true,
-     "why": "After 9.d5 cxd5 10.Nb5 your knight hits the queen, and Black's king is caught in the middle.",
+     "why": "Your rook is already on his king's file, so every line you open helps you.",
      "move": "d5"
     },
     {
-     "t": "Jump to e5 with the knight.",
-     "why": "Black swaps it: after 9...Nxe5 10.dxe5 Rd8 his rook takes the open d-file and hits your queen.",
+     "t": "Put a knight on a strong square.",
+     "why": "After 9.Ne5 Nxe5 10.dxe5 Rd8 Black has swapped your knight, and his rook takes the open d-file and hits your queen.",
      "move": "Ne5",
      "line": [
       "Ne5",
@@ -1768,8 +1768,8 @@
      ]
     },
     {
-     "t": "Put the bishop on d3 and swap bishops.",
-     "why": "After 9...Bxd3 10.Qxd3 Ngf6 Black is nearly ready to castle and your big chance is gone.",
+     "t": "Offer a swap of bishops.",
+     "why": "After 9.Bd3 Bxd3 10.Qxd3 Ngf6 Black is nearly ready to castle and your big chance is gone.",
      "move": "Bd3",
      "line": [
       "Bd3",
@@ -1823,14 +1823,14 @@
    "note": "Black's f5 bishop is hitting your e4 knight, and a black knight has just come to e7.",
    "plans": [
     {
-     "t": "Make d4 safe with c3 first.",
+     "t": "Make your centre pawn safe first.",
      "ok": true,
-     "why": "With d4 held by a pawn you can bring out the last pieces and castle in peace.",
+     "why": "With the pawn guarded, your pieces can come out without worry.",
      "move": "c3"
     },
     {
-     "t": "Take more room with c4 at once.",
-     "why": "Nothing guards d4 then, because your d3 bishop stands between it and your queen. Black just takes it.",
+     "t": "Grab more room with a pawn at once.",
+     "why": "After 8.c4 nothing guards d4, because your d3 bishop stands between it and your queen, and 8...Qxd4 just takes it.",
      "move": "c4",
      "line": [
       "c4",
@@ -1838,8 +1838,8 @@
      ]
     },
     {
-     "t": "Jump to c5 with the knight.",
-     "why": "Nothing guards d4, so 8...Qxd4 takes a pawn and hits your c5 knight and d3 bishop.",
+     "t": "Jump forward with your knight.",
+     "why": "After 8.Nc5 nothing guards d4, so 8...Qxd4 takes a pawn and hits your c5 knight and d3 bishop.",
      "move": "Nc5",
      "line": [
       "Nc5",
@@ -1852,7 +1852,7 @@
     "Nf3",
     "Ne2"
    ],
-   "why": "With d4 held by a pawn you can bring out the last pieces and castle in peace.",
+   "why": "Your d4 pawn is guarded now, so you can finish developing and castle.",
    "played": "c4",
    "check": [
     [

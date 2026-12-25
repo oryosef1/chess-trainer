@@ -4,6 +4,7 @@
 // what differs from one structure to the next (ids as in STRUCTS, js/struct.js)
 export const PER = {
   sicilian: {
+    take: 'In your games: watch d5. White wants a piece there, and Black wants to push a pawn there.',
     name: 'The Open Sicilian',
     rowSub: 'The Open Sicilian, seven short days',
     days: ['Read the pawns', 'A master game: play White', 'Two master games: play Black', 'Your own games', 'Play it out as White', 'Play it out as Black', 'Check: eight new positions'],
@@ -20,6 +21,7 @@ export const PER = {
     },
   },
   iqp: {
+    take: 'In your games: with an isolated pawn, attack. Against one, block it and swap pieces.',
     name: 'The isolated pawn',
     rowSub: 'The isolated pawn, seven short days',
     days: ['Read the pawns', 'A master game: attack with the pawn', 'Two master games: stop the pawn', 'Your own games', 'Play it out with the pawn', 'Play it out against the pawn', 'Check: eight new positions'],
@@ -37,6 +39,7 @@ export const PER = {
     },
   },
   caro: {
+    take: 'In your games: as Black, free yourself with c5 or e5. As White, use your extra room and keep pieces on.',
     name: 'The Caro-Kann pawns',
     rowSub: 'The Caro-Kann pawns, seven short days',
     days: ['Read the pawns', 'A master game: play White', 'Two master games: play Black', 'Your own games', 'Play it out as White', 'Play it out as Black', 'Check: eight new positions'],
@@ -53,6 +56,7 @@ export const PER = {
     },
   },
   chain: {
+    take: 'In your games: hit the chain with a pawn. As Black play c5, and as White play f5.',
     name: 'The pawn chain',
     rowSub: 'The pawn chain, seven short days',
     days: ['Read the pawns', 'A master game: play White', 'Two master games: play Black', 'Your own games', 'Play it out as White', 'Play it out as Black', 'Check: eight new positions'],
@@ -68,6 +72,7 @@ export const PER = {
     },
   },
   sicblack: {
+    take: 'In your games: as Black, use the c-file for your rooks and keep an eye on d5.',
     name: 'Dragon and Najdorf',
     rowSub: 'Dragon and Najdorf, seven short days',
     days: ['Read the pawns', 'A master game: the Dragon', 'Two master games: the Najdorf', 'Positions from real games', 'Play it out: the Dragon', 'Play it out: the Najdorf', 'Check: eight new positions'],
@@ -83,6 +88,7 @@ export const PER = {
     },
   },
   carlsbad: {
+    take: 'In your games: as White, push b4 and b5. As Black, play on the king side, often with a knight on e4.',
     name: 'The Carlsbad pawns',
     rowSub: 'The Carlsbad pawns, seven short days',
     days: ['Read the pawns', 'A master game: play White', 'Two master games: play Black', 'Positions from real games', 'Play it out as White', 'Play it out as Black', 'Check: eight new positions'],
@@ -119,6 +125,8 @@ export const T = {
   daysCard: 'The seven days',
   day: 'Day',
   dayDone: 'Day done',
+  // the limit of a play-it-out goal, said before he starts (js/struct.js judgeGoal)
+  movesLimit: n => `You have ${n} moves.`,
   dayDoneBody: 'The next day is ready when you are.',
   weekDone: 'The week is done. Your misses come back as reviews.',
   back: 'Back to the structure',
@@ -146,5 +154,6 @@ export const allSamples = () => {
   const out = [];
   const walk = x => { if (typeof x === 'string') out.push(x); else if (Array.isArray(x)) x.forEach(walk); else if (x && typeof x === 'object') Object.values(x).forEach(walk); };
   walk(T); walk(PER);
+  out.push(T.movesLimit(25));
   return out;
 };
