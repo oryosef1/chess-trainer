@@ -116,8 +116,9 @@ test('sw.js: badges, sets.json and tiles in SHELL; sprites and boards cached on 
   assert.ok(art && !art.startsWith('ct-'), `the art cache has its own name outside ct-* (${art})`);
   assert.match(sw, /async function cacheFirstArt/);
   assert.match(sw, /cm-assets\\\/pieces\\\/[^\n]*img\\\/boards\\\/|img\\\/boards\\\/[^\n]*cm-assets\\\/pieces\\\//, 'the fetch branch covers the sprites and the boards');
-  const act = sw.slice(sw.indexOf("addEventListener('activate'"), sw.indexOf('});', sw.indexOf("addEventListener('activate'")));
+  const act = sw.split('\n').find(l => l.startsWith('const oldCache = '));
   assert.match(act, /k !== ART/, 'activate keeps the current art cache');
+  assert.match(sw, /caches\.keys\(\)\) if \(oldCache\(k\)/, 'activate drops by that rule');
   assert.match(act, /k !== 'fonts-ct'/, 'and still the fonts');
   assert.match(sw, /\\\.\(png\|svg\|webp\)/, 'images (badges, tiles) come from the cache');
 });

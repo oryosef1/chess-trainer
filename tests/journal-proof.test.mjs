@@ -1,0 +1,273 @@
+// The unsent changes a device keeps (js/store.js journal, js/app.js applyJournal) are merged once: nothing lost, nothing counted twice, nothing gone
+// back. Thousands of random histories over the real js/store.js, js/merge.js and app.js's applyJournal / rewriteJournal, with a stand-in for the
+// database SDK (writes wait in one queue that outlives the page and are delivered in order; reads see the queue; an answer may never come back), for
+// IndexedDB (on time, late or never) and for the clock. One or two tabs, several sessions, closed at any moment, another device writing in between.
+// A failure prints its seed: CT_SEED=<n> node --test tests/journal-proof.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const ROOT = process.env.CT_JOURNAL_TREE ? pathToFileURL(resolve(process.env.CT_JOURNAL_TREE) + '/') : new URL('../', import.meta.url);
+const read = f => readFileSync(new URL(f, ROOT), 'utf8');
+const MG = await import(new URL('js/merge.js', ROOT));
+const PS = await import(new URL('js/pagesize.js', ROOT));
+
+// js/store.js as a function of its surroundings, so that every page of every history is a fresh one (an import each would be far too slow)
+const makeStore = (() => {
+  const names = [];
+  const code = read('js/store.js')
+    .replace("import * as fb from './fb.js';", '')
+    .replace(/^import \{([^}]*)\} from '[^']+';/gm, 'const {$1} = __deps;')
+    .replace(/^export (async function|function|const|let) ([A-Za-z0-9_]+)/gm, (m, kind, name) => { names.push(name); return `${kind} ${name}`; });
+  assert.ok(!/^(import|export) /m.test(code));
+  const f = new Function('__deps', 'fb', 'setTimeout', 'clearTimeout', 'Date', 'indexedDB', 'localStorage', 'window', 'document', `${code}\nreturn { ${names.join(', ')} };`);
+  return env => f({ ...MG, ...PS }, env.fb, env.setTimeout, env.clearTimeout, env.Date, env.indexedDB, env.localStorage, undefined, undefined);
+})();
+// app.js's own two functions that put the kept changes back
+const appJournal = (() => {
+  const app = read('js/app.js');
+  const cut = name => { const a = app.indexOf(`function ${name}(`); assert.ok(a >= 0, name); return app.slice(a, app.indexOf('\n}\n', a) + 3); };
+  const line = app.match(/const rewrite = \(prior [^\n]*?;(?= *\/\/|\n)/)[0]; // (loadSaved's own loop over the layers)
+  return new Function('store', 'MG', 'S', 'stampDeck', 'saveMeta', `${cut('applyJournal')}\n${cut('rewriteJournal')}\nconst applyKept = (all, prior) => { ${line} return rewrite; };\nreturn { applyKept, rewriteJournal };`);
+})();
+
+const clone = x => (x === undefined ? undefined : structuredClone(x));
+const APP = 'users/u1/data/app';
+const tick = () => new Promise(r => setImmediate(r));
+
+// one browser: a clock, the server, the SDK's queue of writes, the device's database, and the pages that are open
+function world(seed) {
+  let s = seed >>> 0 || 1;
+  const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  const W = { rnd, now: 1e12, timers: [], nTimer: 0, server: new Map(), queue: [], disk: new Map(), local: new Map(), pages: [], log: [] };
+  W.pick = a => a[Math.floor(rnd() * a.length)];
+  // every timer and database answer due within `ms`, in order; a closed page's never run
+  W.run = async (ms, until) => {
+    const end = W.now + ms;
+    for (;;) {
+      await tick();
+      if (until && until()) return;
+      let best = -1;
+      for (let i = 0; i < W.timers.length; i++) if (W.timers[i].at <= end && (best < 0 || W.timers[i].at < W.timers[best].at || (W.timers[i].at === W.timers[best].at && W.timers[i].id < W.timers[best].id))) best = i;
+      if (best < 0) break;
+      const [t] = W.timers.splice(best, 1);
+      W.now = Math.max(W.now, t.at);
+      if (!t.page.closed) t.f();
+    }
+    W.now = end;
+  };
+  const apply = (map, w) => { if (w.body === null) map.delete(w.path); else map.set(w.path, w.body); };
+  W.read = () => { const m = new Map(W.server); for (const w of W.queue) apply(m, w); return m; };
+  // the head of the queue reaches the server; its page hears of it, or not (ack: chance)
+  W.deliver = (ack = 0.7) => {
+    const w = W.queue.shift(); if (!w) return false;
+    apply(W.server, w);
+    const heard = !w.page.closed && !w.page.old && rnd() < ack;
+    if (heard) W.timers.push({ id: ++W.nTimer, at: W.now, f: w.done, page: w.page });
+    W.log.push(`deliver ${w.path.split('/').pop()} of p${w.page.id}${heard ? '' : ' (no answer)'}`);
+    return true;
+  };
+  return W;
+}
+// one page (tab or session): db 'on' | 'late' | 'never'
+function page(W, db) {
+  const p = { id: W.pages.length + 1, db, closed: false, old: false, waiting: [] };
+  W.pages.push(p);
+  const setTimeout = (f, ms = 0) => { const id = ++W.nTimer; W.timers.push({ id, at: W.now + ms, f, page: p }); return id; };
+  const clearTimeout = id => { const i = W.timers.findIndex(t => t.id === id); if (i >= 0) W.timers.splice(i, 1); };
+  const Clock = { now: () => W.now };
+  const idb = {
+    open: () => {
+      const req = {};
+      const answer = () => setTimeout(() => { req.result = { transaction: () => {
+        const ops = [], tx = {};
+        tx.objectStore = () => ({
+          get: k => { const q = {}; ops.push(staged => { q.result = clone(staged.has(k) ? staged.get(k) : W.disk.get(k)); if (q.onsuccess) q.onsuccess(); }); return q; },
+          put: (v, k) => { const val = clone(v); ops.push(staged => staged.set(k, val)); },
+        });
+        setTimeout(() => { const staged = new Map(); for (let i = 0; i < ops.length; i++) ops[i](staged); for (const [k, v] of staged) W.disk.set(k, v); if (tx.oncomplete) tx.oncomplete(); });
+        return tx;
+      } }; req.onsuccess(); });
+      if (p.db === 'on') answer(); else if (p.db === 'late') p.waiting.push(answer);
+      return req;
+    },
+  };
+  const write = (path, body) => new Promise(done => {
+    // lost: the page was gone before the SDK kept it (only where the device's own database answers, else nothing else could have kept it)
+    if (p.db === 'on' && W.rnd() < (W.pLost ?? 0.15)) { W.log.push(`lost ${path.split('/').pop()} of p${p.id}`); return; }
+    W.queue.push({ path, body: clone(body), done, page: p });
+  });
+  const ref = path => ({
+    path,
+    set: b => write(path, b),
+    delete: () => write(path, null),
+    collection: c => ({ doc: id => ref(`${path}/${c}/${id}`) }),
+  });
+  const localStorage = { getItem: k => (W.local.has(k) ? W.local.get(k) : null), setItem: (k, v) => W.local.set(k, String(v)), removeItem: k => W.local.delete(k) };
+  const fb = { currentUser: async () => ({ uid: 'u1' }), db: { doc: ref } };
+  p.env = { fb, setTimeout, clearTimeout, Date: Clock, indexedDB: idb, localStorage };
+  return p;
+}
+// the app's start, as loadSaved does it: the kept changes, what the server has (with the SDK's queue), the two merged and written
+async function open(W, db) {
+  for (const p of W.pages) p.old = true; // (from now on the newest tab is the one in use; an older one hears no more answers, so it sends nothing later)
+  const p = page(W, db), store = p.store = makeStore(p.env);
+  W.log.push(`open p${p.id} db ${db}`);
+  store.importBackupMemory({}); await store.open();
+  let prior, got = false;
+  store.journalLoad(50).then(x => { prior = x; got = true; });
+  await W.run(60, () => got); assert.ok(got);
+  const at = W.read(), unpack = d => store.unpackDoc(clone(d));
+  const all = { meta: unpack(at.get(APP)), deck: [...at].filter(([k]) => k.startsWith(APP + '/deck/')).map(([, d]) => unpack(d)) };
+  const S = p.S = {};
+  p.saveMeta = () => store.saveMeta(S.meta).catch(() => {});
+  p.stampDeck = () => { S.meta.deckAt = W.now; p.saveMeta(); };
+  const J = appJournal(store, MG, S, p.stampDeck, p.saveMeta);
+  store.setBase(clone(all.meta));
+  const rewrite = J.applyKept(all, prior);
+  S.meta = all.meta;
+  const sp = store.splitCards(all.deck); S.deck = Object.fromEntries(sp.deck.map(d => [d.id, d])); S.cards = sp.cards;
+  store.onDeckSave(p.stampDeck);
+  J.rewriteJournal(rewrite);
+  store.journalTaken?.(); // (the old code has none)
+  await W.run(1000);
+  return p;
+}
+function start(seed) {
+  const W = world(seed);
+  W.nAct = 0;
+  W.server.set(APP, { xp: { total: 100, day: 'd1', today: 0 }, puz: { games: 0, rating: 1500 }, theme: 'first', v: 1 });
+  // what he did: the number every history must end with
+  W.did = { xp: 100, games: 0, rating: 1500, theme: 'first', cards: {}, items: {} };
+  return W;
+}
+const seen = d => `${d.last}/${d.due}${d.off ? '/off' : ''}`;
+// one thing he does in the tab in use
+async function act(W, p, kind) {
+  const { S, store } = p, k = kind || W.pick(['solve', 'solve', 'solve', 'review', 'review', 'grade', 'grade', 'theme', 'aside', 'delete']), n = ++W.nAct;
+  W.now += 5;
+  if (k === 'solve') {
+    const add = 1 + Math.floor(W.rnd() * 9);
+    S.meta.xp.total += add; S.meta.xp.today += add; S.meta.puz.games += 1; S.meta.puz.rating = 1500 + n;
+    W.did.xp += add; W.did.games += 1; W.did.rating = 1500 + n;
+    p.saveMeta();
+  } else if (k === 'theme') {
+    S.meta.theme = W.did.theme = 'theme' + n; p.saveMeta();
+  } else if (k === 'review') {
+    const tree = W.pick(['t', 'u']), id = W.pick(['c1', 'c2', 'c3']), map = (S.cards[tree] ||= {}), had = map[id];
+    const card = map[id] = { learnedAt: had ? had.learnedAt : W.now, last: W.now, reps: (had ? had.reps : 0) + 1, lapses: had ? had.lapses : 0 };
+    W.did.cards[tree + '.' + id] = card.last;
+    store.putCards(tree, map);
+  } else if (k === 'grade') {
+    const id = W.pick(['x', 'y']), had = S.deck[id];
+    const item = S.deck[id] = { id, kind: 'puz', learnedAt: had ? had.learnedAt : W.now, last: W.now, due: n, step: had ? had.step + 1 : 0 };
+    W.did.items[id] = seen(item);
+    store.put('deck', id, item);
+    // (only where the page shows the item as he last left it: a change without a grade, made on an older state, has no one right outcome)
+  } else if (S.deck[k === 'aside' ? 'x' : 'y'] && seen(S.deck[k === 'aside' ? 'x' : 'y']) === W.did.items[k === 'aside' ? 'x' : 'y']) {
+    const id = k === 'aside' ? 'x' : 'y', item = S.deck[id];
+    if (k === 'delete') { delete S.deck[id]; delete W.did.items[id]; store.remove('deck', id); }
+    else { // changed without being graded: put aside and taken back, the day moved (no new `last`)
+      if (item.off) delete item.off; else item.off = true;
+      item.due = n;
+      W.did.items[id] = seen(item);
+      store.put('deck', id, item);
+    }
+  }
+  W.log.push(`${k} in p${p.id}`);
+  await W.run(1000); // (longer than the journal's own wait)
+}
+// another device, between two sessions here (nothing of this one's on its way): it reads what the server has, does something and writes, proofs and all
+function otherDevice(W) {
+  for (const p of W.pages) close(W, p);
+  const n = W.now += 5, k = W.pick(['solve', 'theme', 'grade', 'delete', 'review']), meta = clone(W.server.get(APP)), at = id => `${APP}/deck/${id}`;
+  meta.acks = { ...meta.acks, ['other.' + n]: n };
+  if (k === 'solve') {
+    const add = 1 + Math.floor(W.rnd() * 9);
+    meta.xp = { ...meta.xp, total: meta.xp.total + add, today: (meta.xp.today || 0) + add }; meta.puz = { ...meta.puz, games: meta.puz.games + 1, rating: 2000 + n % 1000 };
+    W.did.xp += add; W.did.games += 1; W.did.rating = 2000 + n % 1000;
+  } else if (k === 'theme') meta.theme = W.did.theme = 'other' + n;
+  else if (k === 'grade') {
+    const id = W.pick(['x', 'y']), had = W.server.get(at(id));
+    const item = { id, kind: 'puz', learnedAt: had ? had.learnedAt : n, last: n, due: n % 1000, step: had ? had.step + 1 : 0, v: 1, wt: n };
+    W.server.set(at(id), item); W.did.items[id] = seen(item);
+  } else if (k === 'delete') {
+    const y = W.server.get(at('y'));
+    if (y && seen(y) === W.did.items.y) { W.server.delete(at('y')); delete W.did.items.y; meta.dels = { ...meta.dels, y: n }; }
+  } else {
+    const path = at('cards-t'), had = W.server.get(path), map = had ? JSON.parse(had.__json).cards : {}, c = map.c1;
+    map.c1 = { learnedAt: c ? c.learnedAt : n, last: n, reps: (c ? c.reps : 0) + 1, lapses: 0 }; W.did.cards['t.c1'] = n;
+    W.server.set(path, { id: 'cards-t', kind: 'cards', tree: 't', v: 1, wt: n, __json: JSON.stringify({ id: 'cards-t', kind: 'cards', tree: 't', cards: map }) });
+  }
+  W.server.set(APP, meta);
+  W.log.push(`another device: ${k}`);
+}
+function close(W, p) { if (p.closed) return; p.closed = true; W.log.push(`close p${p.id}`); }
+// what the server ends with, once a last start has merged and everything has been sent and answered
+async function settle(W) {
+  for (const p of W.pages) close(W, p);
+  W.pLost = 0;
+  const p = await open(W, 'on');
+  for (let i = 0; i < 40 && W.queue.length; i++) { W.deliver(1); await W.run(100); }
+  close(W, p);
+  const at = W.read(), meta = p.store.unpackDoc(clone(at.get(APP)));
+  const deck = [...at].filter(([k]) => k.startsWith(APP + '/deck/')).map(([, d]) => p.store.unpackDoc(clone(d)));
+  const sp = p.store.splitCards(deck), got = { xp: meta.xp.total, games: meta.puz.games, rating: meta.puz.rating, theme: meta.theme, cards: {}, items: {} };
+  for (const [tree, map] of Object.entries(sp.cards)) for (const [id, c] of Object.entries(map)) got.cards[tree + '.' + id] = c.last;
+  for (const d of sp.deck) got.items[d.id] = seen(d);
+  return got;
+}
+const sorted = o => ({ ...o, cards: Object.fromEntries(Object.entries(o.cards).sort()), items: Object.fromEntries(Object.entries(o.items).sort()) });
+async function history(seed) {
+  const W = start(seed);
+  let p = await open(W, 'on');
+  const steps = 8 + Math.floor(W.rnd() * 18);
+  for (let i = 0; i < steps; i++) {
+    const r = W.rnd(), live = W.pages.filter(x => !x.closed);
+    if (r < 0.4 && !p.closed) await act(W, p);
+    else if (r < 0.57) { W.deliver(); await W.run(100); }
+    else if (r < 0.6) { if (!W.queue.length) otherDevice(W); }
+    else if (r < 0.7 && live.length) { close(W, W.pick(live)); }
+    else if (r < 0.77 && live.some(x => x.waiting.length)) { const q = W.pick(live.filter(x => x.waiting.length)); W.log.push(`p${q.id}'s database answers`); q.db = 'late-answered'; q.waiting.splice(0).forEach(f => f()); await W.run(1000); }
+    else {
+      if (p.closed === false && live.length >= 2) close(W, live[0]);
+      else if (!p.closed && W.rnd() < 0.6) close(W, p); // (mostly one tab at a time)
+      p = await open(W, W.pick(['on', 'on', 'on', 'late', 'late', 'never']));
+    }
+    if (p.closed) { const db = W.pick(['on', 'on', 'late', 'never']); p = await open(W, db); }
+  }
+  return { W, got: sorted(await settle(W)), want: sorted(W.did) };
+}
+const check = async seed => {
+  const { W, got, want } = await history(seed);
+  assert.deepEqual(got, want, `seed ${seed}: CT_SEED=${seed} node --test tests/journal-proof.test.mjs\n${W.log.join('\n')}`);
+};
+
+test('random histories: every change he made is there once, and nothing went back', async () => {
+  if (process.env.CT_SEED) return check(Number(process.env.CT_SEED));
+  const runs = Number(process.env.CT_RUNS || 3000), t0 = performance.now(), bad = [];
+  let done = 0, first = null;
+  for (let seed = 1; seed <= runs; seed++) {
+    try { await check(seed); } catch (e) { bad.push(seed); first ||= e; }
+    done++;
+    if (!process.env.CT_RUNS && performance.now() - t0 > 9000) break; // (a loaded machine: fewer histories rather than a slow suite)
+  }
+  assert.ok(done >= 500, `only ${done} histories in the time`);
+  if (bad.length) { first.message = `${bad.length} of ${done} histories failed (seeds ${bad.slice(0, 12).join(', ')}); the first: ${first.message}`; throw first; }
+});
+
+// changes kept by an older version of the app carry no page and no number: they are merged as that version merged them
+test('changes kept by an older version of the app (no proof of delivery) are merged as before', async () => {
+  const W = start(1), p = await open(W, 'on'), { store } = p, meta = xp => ({ xp: { total: xp }, v: 1 });
+  const item = (id, last) => ({ id, kind: 'puz', learnedAt: 1, last, due: last, v: 1 });
+  const all = { meta: { ...meta(105), acks: { 'else.1': 5 } }, deck: [{ ...item('x', 20), wt: 99 }, item('y', 10), item('z', 10)] };
+  const J = appJournal(store, MG, {}, () => {}, () => {});
+  const rewrite = J.applyKept(all, [{ base: meta(100), docs: [{ key: 'meta', coll: null, id: null, body: meta(110) },
+    { key: 'deck/x', coll: 'deck', id: 'x', body: item('x', 15) }, { key: 'deck/y', coll: 'deck', id: 'y', body: item('y', 15) },
+    { key: 'deck/z', coll: 'deck', id: 'z', body: { __delete: true } }] }]);
+  assert.equal(all.meta.xp.total, 115);
+  assert.deepEqual(Object.fromEntries(all.deck.map(d => [d.id, d.last])), { x: 20, y: 15 });
+  assert.deepEqual(rewrite.map(j => j.key), ['meta', 'deck/y', 'deck/z']);
+});

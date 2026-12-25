@@ -307,10 +307,11 @@ async function comingBack({ check, db, device }) {
 const swName = name => new RegExp(`const ${name} = '([^']+)'`).exec(readFileSync(new URL('../sw.js', import.meta.url), 'utf8'))[1];
 const fakeSdk = page => page.evaluate(async ([name, fakes]) => { const c = await caches.open(name); for (const [f, body] of Object.entries(fakes)) await c.put('https://www.gstatic.com/firebasejs/10.12.2/' + f, new Response(body, { headers: { 'content-type': 'text/javascript', 'access-control-allow-origin': '*' } })); }, [swName('SDK'), FAKES()]);
 
-// A new release reaches a phone that has the app: the worker's new cache takes over and drops the old one, and what was worked out from
-// his games (js/dcache.js) and the Firebase code are still there. The release is the same files with another V (served that way, not edited).
-// A version's work is saved only by a page loaded 15 minutes after the device first ran it, and never under an older release's worker: the
-// 15 minutes are passed by moving the kept time of the first run back.
+// A new release reaches a phone that has the app: the new worker installs beside the old one, which goes on serving its own version whole;
+// the next start takes the new one over and drops the old cache, and what was worked out from his games (js/dcache.js) and the Firebase code
+// are still there. The release is the same files with another V (served that way, not edited). A version's work is saved only by a page loaded
+// 15 minutes after the device first ran it, and never while the server has a newer release: the 15 minutes are passed by moving the kept time
+// of the first run back.
 async function update({ name, phone, lang, browser, check }) {
   const old = swName('V'), next = 'ct-v999999';
   const released = new Set(); // the files served as the next release's
@@ -336,17 +337,20 @@ async function update({ name, phone, lang, browser, check }) {
     await quarterHourLater();
     check(await save(), 'update: the positions of his games are kept a quarter of an hour later');
 
-    released.add('/js/version.js'); // the new code, its worker not yet installed: the older worker serves the page
+    released.add('/js/version.js'); // a release on its way: the server has new files, this phone's worker has not seen it
     await page.reload(); await ready();
-    check(!(await save()), 'update: the first run of the new version saves nothing');
+    const running = () => page.evaluate(async () => (await import('/js/version.js')).V);
+    check(await running() === old, `update: the installed app goes on running its own version (${await running()})`);
     await quarterHourLater();
-    check(!(await save()), `update: nothing is saved under the older release's worker (${await names()})`);
+    check(!(await save()), 'update: nothing is saved while the server has a newer release');
 
     released.add('/sw.js');
     await page.reload(); await ready(); // (the browser asks for sw.js again at a navigation)
-    check(await until(async () => { const k = await names(); return k.includes(next) && !k.includes(old); }), `update: the new version's cache takes over (${await names()})`);
+    check(await until(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting)), `update: the new version installs and waits (${await names()})`);
+    check(await running() === old && (await names()).includes(old), 'update: and the page under it is not changed');
     await page.evaluate(() => localStorage.removeItem('ct-dc-run')); // (as if this were the new version's first start)
-    await page.reload(); await ready();
+    await page.reload(); await ready(); // (a start: the waiting version takes over)
+    check(await until(async () => { const k = await names(); return k.includes(next) && !k.includes(old); }), `update: the new version's cache takes over (${await names()})`);
     const got = await page.evaluate(async u => {
       const d = await (await import('/js/dcache.js')).dcLoad();
       return { v: (await import('/js/version.js')).V, games: d ? d.fens.size : -1, sdk: await fetch(u).then(r => r.text()).catch(e => e.message) };

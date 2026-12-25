@@ -14,6 +14,8 @@
 (function () {
   // before any module saves anything: was the app used on this device? (js/i18n.js startLang: only a brand new visitor may start in Hebrew)
   try { window.__hadData = localStorage.length > 0; } catch (e) {}
+  // the language of the few words this page says before the app's code is in (the rule of js/i18n.js startLang)
+  window.__he = function () { try { var l = localStorage.getItem('lang'); return l ? l === 'he' : window.__hadData === false && /^(he|iw)\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || ''); } catch (e) { return false; } };
   var L = { club: ['#eef0ec', '#121413', 'https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700;900&family=Assistant:wght@400;600;700&display=swap'],
     arcade: ['#ffffff', '#131f24', 'https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Rubik:wght@400;500;700&display=swap'],
     study: ['#f7f7f6', '#0f1011', 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Hebrew:wght@400;500;600&family=Cascadia+Mono:wght@400;600&display=swap'],
@@ -32,6 +34,22 @@
 }());
 </script>
 <style>html{background:#121413}@media (prefers-color-scheme:light){html{background:#eef0ec}}</style>
+<script>
+// A first visit on a link that stops half-way: a stylesheet that never answers holds the whole page blank. After 8 s, say so, with a button, and
+// ask for the missing sheets again from script (a sheet put in by script holds nothing back). This script stands before the stylesheets on
+// purpose: one after them would wait with the page.
+setTimeout(function () {
+  var late = [].filter.call(document.querySelectorAll('link[rel=stylesheet]'), function (l) { return !l.sheet && l.media !== 'print'; });
+  if (!late.length) return;
+  var he = window.__he(), left = late.length, card = document.createElement('div');
+  card.id = 'netcard'; card.dir = he ? 'rtl' : 'ltr';
+  card.setAttribute('style', 'position:fixed;left:16px;right:16px;bottom:16px;z-index:99;padding:16px;border-radius:12px;background:#fff;color:#111;box-shadow:0 2px 16px #0008;font:16px/1.4 system-ui,sans-serif;text-align:center');
+  card.innerHTML = he ? '<p>האפליקציה עדיין נטענת: הרשת לא עונה.</p><button type="button">נסה שוב</button>' : '<p>The app is still loading: the network is not answering.</p><button type="button">Try again</button>';
+  card.lastChild.onclick = function () { location.reload(); };
+  late.forEach(function (l) { var n = l.cloneNode(); n.onload = function () { if (!--left) card.remove(); }; l.parentNode.replaceChild(n, l); });
+  (document.body || document.documentElement).appendChild(card);
+}, 8000);
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="css/look-classic.css">
@@ -238,26 +256,48 @@ window.__codeFailed = function () {
   setTimeout(function () { location.reload(); }, 1000);
 };
 </script>
-<script type="module" src="js/app.js" onerror="window.__codeFailed()"></script>
-<script>
-// The service worker (offline, and the cross-origin isolation the engine's threads need) is registered once the first screen is up (the app's
-// ct-ready event) and the page is idle, so its install never competes with the first load for the network; 20 s after load at the latest.
-(function () {
-  if (!('serviceWorker' in navigator)) return;
-  var done = false, reg = function () { if (done) return; done = true; navigator.serviceWorker.register('sw.js').catch(function () {}); };
-  addEventListener('ct-ready', function () { setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(reg, { timeout: 5000 }); else reg(); }, 3000); });
-  addEventListener('load', function () { setTimeout(reg, 20000); });
-}());
-</script>
 <script>
 // if the app's code never starts (a file failed to load), or the start waits on the network, say so instead of loading forever (below)
 window.__boot = 'code'; window.__bootErr = '';
 addEventListener('error', function (e) { if (!window.__bootErr) window.__bootErr = (e && e.message) || ''; });
-// a module of a new version beside an older one from the cache ("does not provide an export named …", a failed module script): drop the cached
-// code (not the sets, sounds, models or explorer) and load again, once per tab; the 'Try again' button does the same (Or's phone, 2026-12-20)
+// the sign-in code from Google (js/fb.js imports it: without it the app's code cannot start): is it saved, or can it be fetched within ms?
+window.__sdkThere = function (ms) {
+  var urls = [].map.call(document.querySelectorAll('link[rel="modulepreload"][href^="https://www.gstatic.com/firebasejs/"]'), function (l) { return l.href; });
+  return new Promise(function (res) {
+    var ctl = window.AbortController ? new AbortController() : null;
+    var t = setTimeout(function () { res(false); if (ctl) ctl.abort(); }, ms);
+    Promise.all(urls.map(function (u) { return fetch(u, ctl ? { signal: ctl.signal } : {}).then(function (r) { if (!r.ok) throw r.status; return r.arrayBuffer(); }); }))
+      .then(function () { clearTimeout(t); res(true); }, function () { clearTimeout(t); res(false); });
+  });
+};
+// a module of one version beside another's ("does not provide an export named …", a failed module script): take the server's code again. The
+// 'Try again' button of a stuck start does the same. It deletes the saved code only when the server really answers with a whole js/version.js
+// (offline, or on a dead link, the saved copy is all there is), and never while a newer version is installing or waiting: that one takes over.
 window.__fixCode = function () {
-  var go = function () { location.reload(); };
-  try { if (!window.caches) return go(); caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return /^ct-v/.test(k); }).map(function (k) { return caches.delete(k); })); }).then(go, go); } catch (e) { go(); }
+  if (window.__fixing) return; window.__fixing = true;
+  var sw = navigator.serviceWorker, gone = false;
+  var go = function () { if (!gone) { gone = true; location.reload(); } };
+  if (navigator.onLine === false || !window.caches) return go();
+  var within = function (ms, p) { return new Promise(function (res, rej) { setTimeout(rej, ms); p.then(res, rej); }); };
+  // (?ct-net: past the worker's copies; HEAD first: an older worker never answers that from its cache)
+  var url = 'js/version.js?ct-net=' + Date.now();
+  var ask = function (method) { return fetch(url, { method: method, cache: 'no-store' }).then(function (r) { if (!r.ok) throw r.status; return r.text(); }); };
+  var drop = function () { return caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return /^(stage-)?ct-v/.test(k) || k === 'pins-ct'; }).map(function (k) { return caches.delete(k); })); }); };
+  within(8000, ask('HEAD').then(function () { return ask('GET'); })).then(function (t) {
+    if (!/^export const V = 'ct-v\d+';/m.test(t)) throw t;
+    var look = !sw ? Promise.resolve(null) : within(10000, sw.getRegistration().then(function (r) { return r && r.update().then(function () { return r; }, function () { return r; }); })).catch(function () { return null; });
+    return look.then(function (reg) {
+      var w = reg && (reg.installing || reg.waiting);
+      if (w) {
+        var take = function () { if (w.state === 'installed') w.postMessage('ct-skip'); else if (w.state === 'activated' || w.state === 'redundant') go(); };
+        w.addEventListener('statechange', take); sw.addEventListener('controllerchange', go); take(); setTimeout(go, 60000);
+        return;
+      }
+      // nothing newer: the saved code itself is bad. Without the worker the next load is the server's, and the worker installs afresh. Not without
+      // Google's code, though: no worker could install then, and the saved copy would be lost for nothing.
+      return window.__sdkThere(8000).then(function (there) { return there ? Promise.resolve(reg && reg.unregister()).then(drop).then(go) : go(); });
+    });
+  }).catch(go);
 };
 addEventListener('error', function (e) {
   var m = String((e && e.message) || '');
@@ -274,20 +314,103 @@ function stuckCard() {
   var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var st = (window.__stage || []).map(function (x) { return x[1] + ' ' + (x[0] / 1000).toFixed(1) + 's'; }).join(', ');
   var card = document.createElement('section'); card.className = 'card'; card.id = 'stuckcard';
+  var he = window.__he(), say = function (en, heb) { return he ? heb : en; };
+  card.dir = he ? 'rtl' : 'ltr';
+  var again = say('Try again', 'נסה שוב'), err = window.__bootErr ? '<p class="soft">' + say('Error: ', 'שגיאה: ') + '<bdi data-notr>' + esc(window.__bootErr) + '</bdi></p>' : '';
   if (window.__boot === 'code') {
-    card.innerHTML = '<p><b>The app is stuck while loading the page.</b></p>' + (window.__bootErr ? '<p class="soft">Error: ' + esc(window.__bootErr) + '</p>' : '')
-      + '<p>If nothing changes within a minute, tap Try again. If it stays stuck: close Chrome fully (phone Settings, Apps, Chrome, Force stop), then open the app again. Send Claude a screenshot of this if that does not help.</p>'
-      + '<button type="button" onclick="window.__fixCode()">Try again</button>';
+    card.innerHTML = '<p><b>' + say('The app is stuck while loading the page.', 'האפליקציה נתקעה בזמן טעינת הדף.') + '</b></p>' + err
+      + '<p>' + say('If nothing changes within a minute, tap Try again. If it stays stuck: close Chrome fully (phone Settings, Apps, Chrome, Force stop), then open the app again. Send Claude a screenshot of this if that does not help.',
+        'אם שום דבר לא משתנה תוך דקה, תלחץ על "נסה שוב". אם זה נשאר תקוע: תסגור את Chrome לגמרי (הגדרות הטלפון, אפליקציות, Chrome, עצירה מאולצת) ותפתח את האפליקציה מחדש. אם גם זה לא עוזר, תשלח ל-Claude צילום מסך של זה.') + '</p>'
+      + '<button type="button" onclick="window.__fixCode()">' + again + '</button>';
   } else {
-    card.innerHTML = '<p><b>Still loading: the network is slow.</b></p><p class="soft">Waiting at: ' + esc(window.__boot || 'start') + (st ? ' (reached: ' + esc(st) + ')' : '') + '</p>'
-      + (window.__bootErr ? '<p class="soft">Error: ' + esc(window.__bootErr) + '</p>' : '')
-      + '<p>It keeps going by itself. Your progress is safe. If you have used the app on this phone before, you can open it with what this phone has saved; it syncs when the network is back.</p>'
-      + '<button type="button" id="openoffline">Open offline</button> <button type="button" class="alt" onclick="location.reload()">Try again</button>';
+    card.innerHTML = '<p><b>' + say('Still loading: the network is slow.', 'עדיין בטעינה: הרשת איטית.') + '</b></p><p class="soft">' + say('Waiting at: ', 'מחכה ל: ') + '<bdi data-notr>' + esc(window.__boot || 'start') + (st ? ' (' + esc(st) + ')' : '') + '</bdi></p>' + err
+      + '<p>' + say('It keeps going by itself. Your progress is safe. If you have used the app on this phone before, you can open it with what this phone has saved; it syncs when the network is back.',
+        'זה ממשיך לבד. ההתקדמות שלך שמורה. אם כבר השתמשת באפליקציה בטלפון הזה, אפשר לפתוח אותה עם מה ששמור בו, והיא תסתנכרן כשהרשת תחזור.') + '</p>'
+      + '<button type="button" id="openoffline">' + say('Open offline', 'פתח בלי רשת') + '</button> <button type="button" class="alt" onclick="location.reload()">' + again + '</button>';
   }
   sk.appendChild(card);
+  // the code never started because Google's part of it is not here (blocked, or a link that does not reach it): say that, and only load again
+  if (window.__boot === 'code') window.__sdkThere(6000).then(function (there) {
+    if (there || !card.isConnected) return;
+    card.innerHTML = '<p><b>' + say('The sign-in code from Google has not arrived yet.', 'קוד הכניסה של Google עוד לא הגיע.') + '</b></p><p>'
+      + say('The app cannot start without it. On a slow network, wait a little. Otherwise check for a block or a filter on www.gstatic.com, then tap Try again.',
+        'האפליקציה לא יכולה להתחיל בלעדיו. ברשת איטית, תחכה קצת. אחרת תבדוק אם יש חסימה או סינון של www.gstatic.com, ואז תלחץ על "נסה שוב".') + '</p>'
+      + '<button type="button" onclick="location.reload()">' + again + '</button>';
+  });
   var b = document.getElementById('openoffline'); if (b) b.onclick = function () { b.disabled = true; if (window.__openOffline) window.__openOffline(); };
 }
 setTimeout(stuckCard, 8000);
+</script>
+<script>
+// The app's code (js/app.js) starts here, and only here or between two pages of the app does a newer worker take over an open page. With a
+// version installed and waiting, it is told to take over before any of the app's code runs, and the page loads again once (never twice in 20 s,
+// never waited on for more than 3 s). Not while another page is still loading (two tabs restored together): then this one starts on the version
+// it has, and the newer one is taken at a later change of page or start.
+(function () {
+  var sw = navigator.serviceWorker, started = false, reloading = false, reg = null;
+  var start = function () {
+    if (started || reloading) return; started = true;
+    var s = document.createElement('script'); s.type = 'module'; s.src = 'js/app.js'; s.onerror = function () { window.__codeFailed(); }; document.body.appendChild(s);
+  };
+  if (!sw) return start();
+  var go = function () { location.reload(); };
+  var leave = function (before) { reloading = true; Promise.resolve(before && before()).then(go, go); };
+  var once = function () { try { if (Date.now() - sessionStorage.getItem('ctSwap') < 20000) return false; sessionStorage.setItem('ctSwap', Date.now()); return true; } catch (e) { return false; } };
+  // sw.js says whether any other page is still loading; no answer in time counts as one that is. A released worker (to ct-v71) cannot be
+  // asked and leaves no pins-ct: under one, the newer worker is let in as before (those took over at once).
+  var alone = function (yes, no) {
+    var over = false, done = function (ok) { if (over) return; over = true; clearTimeout(t); if (ok) yes(); else no(); };
+    var t = setTimeout(done, 1500, false);
+    caches.has('pins-ct').then(function (asks) {
+      if (!asks) return done(true);
+      var ch = new MessageChannel();
+      ch.port1.onmessage = function (e) { done(e.data === true); };
+      sw.controller.postMessage('ct-alone', [ch.port2]);
+    }).catch(function () { done(false); });
+  };
+  var swap = function (w, before, late) {
+    var over = false, t = setTimeout(function () { over = true; late(); }, 3000);
+    sw.addEventListener('controllerchange', function () { if (over) return; over = true; clearTimeout(t); leave(before); });
+    w.postMessage('ct-skip');
+  };
+  // another tab let a newer worker take over: this page goes on with its own version (the worker keeps it for it) until its next page change
+  var had = !!sw.controller, behind = false;
+  sw.addEventListener('controllerchange', function () { if (had) behind = true; had = true; });
+  // for js/app.js, on the way to a tab's first page: true = the page loads again in the newer version (`before` first; `fallback` if it cannot)
+  window.__applyUpdate = function (fallback, before) {
+    if (reloading) return true;
+    if (!sw.controller) return false;
+    if (behind) { leave(before); return true; }
+    var w = reg && reg.waiting;
+    if (!w) return false;
+    alone(function () { if (behind) leave(before); else if (once()) swap(w, before, fallback); else fallback(); }, fallback);
+    return true;
+  };
+  if (!sw.controller) { start(); if (sw.ready) sw.ready.then(function (r) { reg = reg || r; }); } // (a first visit: the registration once there is one)
+  else {
+    var slow = setTimeout(start, 1500);
+    sw.getRegistration().then(function (r) {
+      clearTimeout(slow); reg = r;
+      if (!r || !r.waiting || started) return start();
+      alone(function () { if (!started && once()) swap(r.waiting, null, start); else start(); }, start);
+    }).catch(start);
+  }
+  // the app stays open or in the background for days: back at the front, it asks for a newer version (at most every 30 minutes)
+  var asked = Date.now();
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible' || !reg || Date.now() - asked < 30 * 60e3) return;
+    asked = Date.now(); reg.update().catch(function () {});
+  });
+  // The worker (offline, and the cross-origin isolation the engine's threads need) is registered once the first screen is up (the app's ct-ready
+  // event) and the page is idle, so its install never competes with the first load for the network; 20 s after load at the latest. Then it is
+  // asked for a newer version: registering the same file again does not look for one, and the browser's own look on opening a page can wait until
+  // that page is closed.
+  var done = false, register = function () { if (done) return; done = true; sw.register('sw.js').then(function (r) { reg = r; asked = Date.now(); return r.update(); }).catch(function () {}); };
+  // (the first screen is up: the worker may drop what only the pages before this one used)
+  addEventListener('ct-ready', function () { if (sw.controller) sw.controller.postMessage('ct-prune'); });
+  addEventListener('ct-ready', function () { setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(register, { timeout: 5000 }); else register(); }, 3000); });
+  addEventListener('load', function () { setTimeout(register, 20000); });
+}());
 </script>
 </body>
 </html>

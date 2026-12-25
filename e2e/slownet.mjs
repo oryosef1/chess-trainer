@@ -258,7 +258,7 @@ async function staleMerge({ url, browser, check }) {
       const mine = await p3.evaluate(K => ({ c1: window.__ct.S.cards[K].c1.reps, c2: window.__ct.S.cards[K].c2.reps, xp: window.__ct.S.meta.xp.total, d2: !!window.__ct.S.deck['t-d2'] }), K);
       check(mine.c1 === 2 && mine.c2 === 2 && mine.xp === 1510 && mine.d2, `offline session: the reopened app has both (${JSON.stringify(mine)})`);
       await sleep(1500);
-      check((await p3.evaluate(() => window.__ct.store.cacheGet('journal:u1'))) == null, 'offline session: the device\'s held copy is cleared once the merged write succeeded');
+      check(await p3.evaluate(async () => !(await window.__ct.store.cacheGet('journal:u1')) && !Object.values((await window.__ct.store.cacheGet('journal2:u1'))?.layers || {}).some(l => l.docs.length)), 'offline session: the device\'s held copy is cleared once the merged write succeeded');
     } catch (e) { check(false, 'offline session: ' + e.message); }
     await close(); db.close();
   }

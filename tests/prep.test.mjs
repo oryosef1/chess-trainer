@@ -282,7 +282,7 @@ test('every prep sentence has Hebrew with its placeholders; the service worker c
   // the openings' lines (366 KB) are fetched on first use only, and kept by the runtime cache of /data/ (stale-while-revalidate)
   assert.ok(!shell.includes('opening-lines.json'), 'not precached');
   const route = sw.split('\n').find(l => l.includes(String.raw`/\/data\/|`));
-  assert.ok(route && route.includes('staleWhileRevalidate(req)'), 'the /data/ route is stale-while-revalidate');
+  assert.ok(route && route.includes('staleWhileRevalidate(req,'), 'the /data/ route is stale-while-revalidate');
   assert.equal((/const V = '([\w-]+)'/.exec(sw) || [])[1], VJS, 'sw.js V is js/version.js V'); assert.match(sw, /const ART = 'art-ct-4'/);
   assert.ok(readFileSync(new URL('../js/i18n-he.js', import.meta.url), 'utf8').includes('HE_PREP'), 'merged in js/i18n-he.js');
 });
