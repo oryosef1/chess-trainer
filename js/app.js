@@ -1824,6 +1824,7 @@ const asksReview = (g, wait) => wantsReview({ reviewed: reviewedGame(g), self: P
 const dayGame = g => ({ id: g.id, rid: g.rid, start: gameStart(g), end: g.end * 1000, pending: !!g.pending, reviewed: !g.pending && !asksReview(g) });
 const itemsToday = dl => Object.values(dl.blockItems || {}).reduce((a, n) => a + n, 0);
 function dayState() {
+  if (todayJob) todayStep(Infinity); // (Today's slices are part way, and another screen asks: finished here, so their work is used)
   const dl = daily(), v = topVillain();
   puzState();
   const dueP = dueItems('pos').length + (hasPositionCandidate() ? Math.max(0, 5 - dl.newPos) : 0);
