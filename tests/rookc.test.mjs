@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import * as R from '../js/rookc.js';
-const { LESSONS, CARDS_LESSON } = await import('../js/rookcdata.js');
+const { LESSONS, CARDS_LESSON, CARD_WHY } = await import('../js/rookcdata.js');
 const { T, allTexts, SAMPLES } = await import('../js/rookctext.js');
 const DB = JSON.parse(readFileSync(new URL('../data/rookc-tb.json', import.meta.url), 'utf8'));
 
@@ -285,14 +285,20 @@ test('the cards (lesson mine) are checked: his move changed the result, and at m
   }
 });
 
+test('every move of a card that keeps the result has its reason, and every lesson its takeaway', () => {
+  for (const C of LESSONS.find(x => x.id === CARDS_LESSON).practice) assert.deepEqual(Object.keys(CARD_WHY[C.fen] || {}).sort(), [...C.ok].sort(), C.fen);
+  for (const L of LESSONS) assert.match(L.take || '', /^In your games: .+[.!?]$/, L.id);
+});
+
 test('the words: every sentence of the lessons and the screens has Hebrew, with the same placeholders and no English word', async () => {
   globalThis.localStorage = { getItem: () => null, setItem: () => {} };
   const { mask } = await import('../js/i18n.js'), { HE } = await import('../js/i18n-he.js'), { HE_ROOKC } = await import('../js/i18n-he-rookc.js');
   const { keepsPlaceholders } = await import('./he-ph.mjs');
   const texts = new Set();
   const add = s => { if (typeof s === 'string' && s.trim()) texts.add(s.trim()); };
-  for (const L of LESSONS) { add(L.name); add(L.bar); add(L.hint); L.idea.forEach(add); for (const D of L.demos) { add(D.title); D.notes.forEach(add); } }
+  for (const L of LESSONS) { add(L.name); add(L.bar); add(L.hint); add(L.take); L.idea.forEach(add); for (const D of L.demos) { add(D.title); D.notes.forEach(add); } }
   for (const x of allTexts()) add(x);
+  for (const w of Object.values(CARD_WHY)) Object.values(w).forEach(add);
   const miss = [...texts].filter(s => { const t = mask(s).t; return /[A-Za-z]{2}/.test(t) && !HE[t]; });
   assert.deepEqual(miss.map(s => mask(s).t), []);
   for (const [k, v] of Object.entries(HE_ROOKC)) { assert.ok(keepsPlaceholders(k, v), `${k} -> ${v}`); assert.match(v, /[֐-׿]/, k); assert.ok(!/[A-Za-z]{3}/.test(v.replace(/Stockfish/g, '')), v); }

@@ -64,8 +64,8 @@
     "fen": "rnbqkbnr/ppp2ppp/4p3/3pP3/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3",
     "title": "Where each side has room",
     "text": [
-     "White's chain goes from d4 up to e5, so it points at the king side. The e5 pawn takes f6 from Black, so White has more room there.",
-     "Black's chain goes from e6 down to d5, so it points at the queen side. The d5 pawn takes c4 from White, and Black usually plays there."
+     "White's chain goes from d4 up to e5, so it points at the king side. The e5 pawn guards f6, so a black knight cannot stand there.",
+     "Black's chain goes from e6 down to d5, so it points at the queen side. The d5 pawn guards c4, and Black usually plays on that side."
     ],
     "arrows": [
      [
@@ -149,7 +149,7 @@
     "title": "Attack the front: f6",
     "text": [
      "f6 attacks e5, the pawn at the front of the chain.",
-     "The e5 pawn takes d6 and f6 from your pieces, so you want to get rid of it."
+     "The e5 pawn guards d6 and f6 against your pieces, so you want to get rid of it."
     ],
     "arrows": [
      [
@@ -529,12 +529,12 @@
      {
       "t": "On the king side.",
       "ok": true,
-      "why": "The e5 pawn covers f6 and takes that square from a black knight."
+      "why": "The e5 pawn guards f6, so a black knight cannot stand there."
      },
      {
       "t": "On the queen side.",
       "ok": false,
-      "why": "On the queen side it is Black's d5 pawn that takes c4 from White."
+      "why": "On the queen side it is Black's d5 pawn that controls c4."
      },
      {
       "t": "It is the same on both sides.",
@@ -1393,14 +1393,14 @@
    "note": "White has just played d4 and built the chain. Your light bishop is already out on f5.",
    "plans": [
     {
-     "t": "Attack the back of the chain with c5.",
+     "t": "Attack the back of the chain.",
      "ok": true,
-     "why": "c5 hits d4, the back of the chain, and your light bishop is already outside your pawns.",
+     "why": "The pawn at the back holds the whole chain up.",
      "move": "c5"
     },
     {
-     "t": "Start on the queen side with b5.",
-     "why": "b5 does not touch d4 or e5. After 6.a4 your b5 pawn is under attack.",
+     "t": "Start on the far side of the queen side.",
+     "why": "5...b5 does not touch d4 or e5, and after 6.a4 your b5 pawn is under attack.",
      "move": "b5",
      "line": [
       "b5",
@@ -1408,8 +1408,8 @@
      ]
     },
     {
-     "t": "Chase White's knight with g5.",
-     "why": "g5 gives a pawn away: after 6.Bxg5 your queen cannot take the bishop, because the f3 knight guards it.",
+     "t": "Chase his knight with a pawn.",
+     "why": "5...g5 gives a pawn away: if your queen takes back after 6.Bxg5, the f3 knight takes it.",
      "move": "g5",
      "line": [
       "g5",
@@ -1453,14 +1453,14 @@
    "note": "The light bishops are already traded, and your king is still in the middle. White has just played h3.",
    "plans": [
     {
-     "t": "Play h5 and hold White back on the king side.",
+     "t": "Stop White's pawns on the king side first.",
      "ok": true,
-     "why": "h5 covers g4, so White cannot easily push g4. Then f5 stays a good square for your knight.",
+     "why": "If his pawns cannot roll forward there, your pieces keep a good square.",
      "move": "h5"
     },
     {
-     "t": "Break with f6 and attack e5.",
-     "why": "Your king is in the middle. After 9.c4 fxe5 10.dxe5 the c4 pawn hits d5 and the centre starts to open while your king is still there.",
+     "t": "Hit the front of the chain.",
+     "why": "After 8...f6 9.c4 fxe5 10.dxe5 the c4 pawn hits d5, and the centre opens while your king is still there.",
      "move": "f6",
      "line": [
       "f6",
@@ -1470,8 +1470,8 @@
      ]
     },
     {
-     "t": "Break with c5 and attack d4.",
-     "why": "Your king is in the middle. After 9.c4 dxc4 10.Qxc4 cxd4 11.Qxd4 Bc5 12.Qg4 Ne7 13.Qxg7 White has won a pawn.",
+     "t": "Hit the back of the chain.",
+     "why": "After 8...c5 9.c4 White opens the centre while your king is still there, and you are clearly worse.",
      "move": "c5",
      "line": [
       "c5",
@@ -1523,14 +1523,14 @@
    "note": "White's bishop has just stepped back to a4. Neither side has castled yet.",
    "plans": [
     {
-     "t": "Bring the queen to b6.",
+     "t": "Put more pressure on the back of the chain.",
      "ok": true,
-     "why": "Qb6 hits d4, the back of White's chain, and the b2 pawn too.",
+     "why": "One attacker is not enough there, so bring another piece.",
      "move": "Qb6"
     },
     {
-     "t": "Chase the bishop with b5.",
-     "why": "After b5 no black pawn can ever cover c5 again, and White's d2 knight can head there.",
+     "t": "Chase White's bishop with a pawn.",
+     "why": "After 10...b5 no black pawn can ever cover c5 again, and White's d2 knight can head there.",
      "move": "b5",
      "line": [
       "b5",
@@ -1541,8 +1541,8 @@
      ]
     },
     {
-     "t": "Break with f6 at once.",
-     "why": "Once the f-pawn leaves f7, no black pawn can guard e6 again, and your king is still in the middle.",
+     "t": "Break the front of the chain at once.",
+     "why": "After 10...f6 your f-pawn leaves f7, no black pawn can guard e6 again, and your king is still in the middle.",
      "move": "f6",
      "line": [
       "f6",
@@ -1597,14 +1597,14 @@
    "note": "Black has just played Be7. His light bishop is on h7, outside his pawns.",
    "plans": [
     {
-     "t": "Push h5 and take g6 from that bishop.",
+     "t": "Squeeze his bishop on the king side.",
      "ok": true,
-     "why": "h5 takes g6 away from the light bishop on h7 and wins more room on the king side.",
+     "why": "You have the room there, so use it before his bishop gets back.",
      "move": "h5"
     },
     {
-     "t": "Push g5 and open the king side.",
-     "why": "After 9...Bxd3 10.Qxd3 hxg5 you cannot take back with the h-pawn, because the h8 rook would then take your h1 rook.",
+     "t": "Open the king side at once.",
+     "why": "After 9.g5 Bxd3 10.Qxd3 hxg5 you cannot take back with the h-pawn, because the h8 rook would then take your h1 rook.",
      "move": "g5",
      "line": [
       "g5",
@@ -1614,8 +1614,8 @@
      ]
     },
     {
-     "t": "Develop first with Bf4.",
-     "why": "9...Bxh4+ takes your h-pawn with check. If your rook takes the bishop, the queen takes the rook.",
+     "t": "Bring out another piece first.",
+     "why": "After 9.Bf4 Bxh4+ takes your h-pawn with check, and if your rook takes the bishop, the queen takes the rook.",
      "move": "Bf4",
      "line": [
       "Bf4",
@@ -1626,7 +1626,7 @@
    "accept": [
     "h5"
    ],
-   "why": "h5 takes g6 away from the light bishop on h7 and wins more room on the king side.",
+   "why": "h5 guards g6 against the bishop on h7, and wins more room on the king side.",
    "played": "g5",
    "check": [
     [
@@ -1670,14 +1670,14 @@
    "note": "Black's knight has just come to c6 and hits d4. Nothing of yours guards d4 now.",
    "plans": [
     {
-     "t": "Guard d4 with your queen on e3.",
+     "t": "Guard the back of your chain.",
      "ok": true,
-     "why": "Qe3 guards d4, the pawn that holds e5, so the chain stays whole.",
+     "why": "Without that pawn your whole centre falls apart.",
      "move": "Qe3"
     },
     {
-     "t": "Attack with Ne4.",
-     "why": "18...Qa4 hits your c2 pawn and looks at d4. After 19.Nc3 Qxd4 the base of your chain is gone.",
+     "t": "Go forward with your knight.",
+     "why": "After 18.Ne4 Qa4 hits your c2 pawn and looks at d4, and after 19.Nc3 Qxd4 the base of your chain is gone.",
      "move": "Ne4",
      "line": [
       "Ne4",
@@ -1687,8 +1687,8 @@
      ]
     },
     {
-     "t": "Move the king to b1 first.",
-     "why": "18...Nxd4 takes the pawn and hits c2. Your d2 bishop stands between your rook and d4.",
+     "t": "Make your king safe first.",
+     "why": "After 18.Kb1 Nxd4 takes the pawn and hits c2, and your d2 bishop stands between your rook and d4.",
      "move": "Kb1",
      "line": [
       "Kb1",
@@ -1753,14 +1753,14 @@
    "note": "Black has just put his knight on c8, where it hits your d6 knight.",
    "plans": [
     {
-     "t": "Push f5 and attack e6.",
+     "t": "Hit the pawn that holds up his chain.",
      "ok": true,
-     "why": "f5 attacks e6. If 29...Nxd6, then 30.fxe6+ is check, so you still have time to take the knight back.",
+     "why": "Your strong knight is attacked, but your threat can be bigger than his.",
      "move": "f5"
     },
     {
-     "t": "Swap knights with Nxc8.",
-     "why": "29...Qxc8 and Black's queen comes out of the corner. Your best piece, the d6 knight, is gone.",
+     "t": "Swap off your attacked knight.",
+     "why": "After 29.Nxc8 Qxc8 Black's queen comes out of the corner, and your best piece is gone.",
      "move": "Nxc8",
      "line": [
       "Nxc8",
@@ -1768,8 +1768,8 @@
      ]
     },
     {
-     "t": "Chase the rook with b4.",
-     "why": "29...Ra4 hits b4. After 30.Nxc8 Rxb4+ Black takes that pawn.",
+     "t": "Chase the rook with a pawn.",
+     "why": "After 29.b4 Ra4 hits the pawn, and after 30.Nxc8 Rxb4+ Black takes it.",
      "move": "b4",
      "line": [
       "b4",

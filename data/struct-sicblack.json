@@ -399,7 +399,7 @@
     ],
     "arrows": [
      [
-      "e5e4",
+      "e6d5",
       "good"
      ]
     ],
@@ -1243,9 +1243,9 @@
    "note": "White has just played f4. Your knight stands on a5, one jump from c4.",
    "plans": [
     {
-     "t": "Jump the knight to c4.",
+     "t": "Jump forward with your knight while you can.",
      "ok": true,
-     "why": "From c4 the knight hits the queen and the bishop. Your rook can come to c8 behind it.",
+     "why": "The square it wants is open now, and White can soon close it.",
      "move": "Nc4",
      "line": [
       "Nc4",
@@ -1254,8 +1254,8 @@
      ]
     },
     {
-     "t": "Bring the rook to c8 first.",
-     "why": "The rook is good on c8, but the order is wrong. 13.b3 takes c4 away from your knight.",
+     "t": "Get your rook ready first.",
+     "why": "The rook is good on c8, but after 12...Rc8 13.b3 guards c4, and your knight cannot go there.",
      "move": "Rc8",
      "line": [
       "Rc8",
@@ -1264,8 +1264,8 @@
      ]
     },
     {
-     "t": "Play e6 and guard d5 first.",
-     "why": "It is too slow. 13.b3 takes c4 away from your knight.",
+     "t": "Guard your d5 square first.",
+     "why": "It is too slow: after 12...e6 13.b3 guards c4, and your knight cannot go there.",
      "move": "e6",
      "line": [
       "e6",
@@ -1277,7 +1277,7 @@
    "accept": [
     "Nc4"
    ],
-   "why": "The knight gets to c4 while White cannot stop it.",
+   "why": "From c4 the knight hits the queen and the bishop, and your rook can come to c8 behind it.",
    "played": "Rc8",
    "check": [
     [
@@ -1326,12 +1326,12 @@
   {
    "fen": "2rqkb1r/1p1n1p1p/p2p1np1/4pP2/4P1P1/1PN4P/1PP1B3/R1BQK2R b KQk - 0 12",
    "last": "a2b3",
-   "note": "White has just taken back on b3. Your rook on c8 looks straight at the c3 knight.",
+   "note": "White has just taken back on b3.",
    "plans": [
     {
-     "t": "Give the rook for the c3 knight.",
+     "t": "Remove the guard of e4, even if it costs material.",
      "ok": true,
-     "why": "After 13.bxc3 nothing guards e4. Your knight takes it and hits the c3 pawn.",
+     "why": "His e4 pawn hangs on one guard.",
      "move": "Rxc3",
      "line": [
       "Rxc3",
@@ -1340,8 +1340,8 @@
      ]
     },
     {
-     "t": "Take the pawn on f5 with your g-pawn.",
-     "why": "White takes back with the e-pawn. Now the c3 knight can use both d5 and e4.",
+     "t": "Swap off his f-pawn first.",
+     "why": "After 12...gxf5 13.exf5 the c3 knight can use both d5 and e4.",
      "move": "gxf5",
      "line": [
       "gxf5",
@@ -1350,8 +1350,8 @@
      ]
     },
     {
-     "t": "Move the d7 knight to b6.",
-     "why": "It is too slow. 13.Bf3 gives e4 a second guard.",
+     "t": "Improve your other knight first.",
+     "why": "It is too slow: after 12...Nb6 13.Bf3 gives e4 a second guard.",
      "move": "Nb6",
      "line": [
       "Nb6",
@@ -1362,7 +1362,7 @@
    "accept": [
     "Rxc3"
    ],
-   "why": "The c3 knight guards e4. Remove it and e4 falls.",
+   "why": "After 13.bxc3 nothing guards e4, so your knight takes it and hits the c3 pawn.",
    "played": "d5",
    "check": [
     [
@@ -1421,9 +1421,9 @@
    "note": "White has just lifted a rook to g3. Your king is still in the middle.",
    "plans": [
     {
-     "t": "Break with d5.",
+     "t": "Strike in the centre now that your pieces are ready.",
      "ok": true,
-     "why": "Both your knights and your a8 bishop guard d5. The push opens lines for your pieces.",
+     "why": "Your pieces can use open lines, and White's cannot yet.",
      "move": "d5",
      "line": [
       "d5",
@@ -1432,8 +1432,8 @@
      ]
     },
     {
-     "t": "Jump the knight to c4.",
-     "why": "From c4 the knight no longer guards d5. White steps back with 22.Nb3 and is a little better.",
+     "t": "Jump into White's side.",
+     "why": "After 21...Nc4 your knight no longer guards d5, and 22.Nb3 leaves White a little better.",
      "move": "Nc4",
      "line": [
       "Nc4",
@@ -1442,8 +1442,8 @@
      ]
     },
     {
-     "t": "Attack g4 with the rook from h4.",
-     "why": "22.Rg1 keeps the pawn guarded. Your rook on h4 does nothing useful.",
+     "t": "Attack his g-pawn with a rook.",
+     "why": "After 21...Rh4 22.Rg1 keeps the pawn guarded, and your rook on h4 does nothing useful.",
      "move": "Rh4",
      "line": [
       "Rh4",
@@ -1454,7 +1454,7 @@
    "accept": [
     "d5"
    ],
-   "why": "d5 is the freeing push, and your pieces are ready for it.",
+   "why": "Both your knights and your a8 bishop guard d5, and the push opens lines for your pieces.",
    "played": "Nc4",
    "check": [
     [
@@ -1508,9 +1508,9 @@
    "note": "White's queen has just come to d4, in the middle of the board.",
    "plans": [
     {
-     "t": "Hit the queen with e5.",
+     "t": "Gain time on his queen.",
      "ok": true,
-     "why": "e5 makes the queen move. If 20.Nd5, your c6 bishop takes the knight.",
+     "why": "His queen sits in the middle, where a pawn can reach it.",
      "move": "e5",
      "line": [
       "e5",
@@ -1520,8 +1520,8 @@
      ]
     },
     {
-     "t": "Play f6 and hit the g5 pawn.",
-     "why": "20.Bh3 aims at your e6 pawn, and your king gets into trouble.",
+     "t": "Challenge his g-pawn on the king side.",
+     "why": "After 19...f6 20.Bh3 aims at your e6 pawn, and your king gets into trouble.",
      "move": "f6",
      "line": [
       "f6",
@@ -1530,8 +1530,8 @@
      ]
     },
     {
-     "t": "Jump the knight to e5.",
-     "why": "20.f4 chases the knight at once.",
+     "t": "Put your knight in the middle.",
+     "why": "After 19...Ne5 20.f4 chases the knight at once.",
      "move": "Ne5",
      "line": [
       "Ne5",
@@ -1543,7 +1543,7 @@
    "accept": [
     "e5"
    ],
-   "why": "e5 wins time, because the queen has to move.",
+   "why": "e5 makes the queen move, and if 20.Nd5, your c6 bishop takes the knight.",
    "played": "f6",
    "check": [
     [
@@ -1597,9 +1597,9 @@
    "note": "White's two rooks stand behind the e4 and f4 pawns. The c3 knight guards e4.",
    "plans": [
     {
-     "t": "Push b5 and get b4 ready.",
+     "t": "Gain ground on the queen side.",
      "ok": true,
-     "why": "Next b4 chases the c3 knight. After that your pieces take over the middle.",
+     "why": "A pawn there can push away the piece that guards e4.",
      "move": "b5",
      "line": [
       "b5",
@@ -1610,8 +1610,8 @@
      ]
     },
     {
-     "t": "Take the e4 pawn at once.",
-     "why": "After the trades on e4, 23.Re1 hits your queen. Your big advantage is gone.",
+     "t": "Take the centre pawn now.",
+     "why": "After the trades on e4, 23.Re1 hits your queen, and your big advantage is gone.",
      "move": "Nxe4",
      "line": [
       "Nxe4",
@@ -1623,8 +1623,8 @@
      ]
     },
     {
-     "t": "Jump the knight to c5.",
-     "why": "21.e5 hits your f6 knight first. Most of your advantage is gone.",
+     "t": "Bring a knight closer first.",
+     "why": "After 20...Nc5 21.e5 hits your f6 knight first, and most of your advantage is gone.",
      "move": "Nc5",
      "line": [
       "Nc5",
@@ -1636,7 +1636,7 @@
    "accept": [
     "b5"
    ],
-   "why": "After b5 comes b4, which chases the guard of e4.",
+   "why": "Next comes b4, which chases the c3 knight, and your pieces take over the middle.",
    "played": "Nxe4",
    "check": [
     [
@@ -1693,9 +1693,9 @@
    "note": "White has just jumped to d5. The knight hits your queen, so you must answer.",
    "plans": [
     {
-     "t": "Take the knight with your e-pawn.",
+     "t": "Take the knight so that his new pawn hits nothing.",
      "ok": true,
-     "why": "White takes back and pins your e7 bishop. Kf8 steps out of the pin.",
+     "why": "Which piece you take with decides what White's pawn on d5 attacks.",
      "move": "exd5",
      "line": [
       "exd5",
@@ -1704,8 +1704,8 @@
      ]
     },
     {
-     "t": "Take the knight with your f6 knight.",
-     "why": "15.exd5 puts a White pawn on d5 that hits e6. White gets a very strong attack.",
+     "t": "Take the knight with a piece.",
+     "why": "After 14...Nxd5 15.exd5 a White pawn on d5 hits e6, and White gets a very strong attack.",
      "move": "Nxd5",
      "line": [
       "Nxd5",
@@ -1715,8 +1715,8 @@
      ]
     },
     {
-     "t": "Move the queen away to a5.",
-     "why": "15.Nxe7 takes your bishop, and your king is caught in the middle.",
+     "t": "Save the queen first.",
+     "why": "After 14...Qa5 15.Nxe7 takes your bishop, and your king is caught in the middle.",
      "move": "Qa5",
      "line": [
       "Qa5",
@@ -1727,7 +1727,7 @@
    "accept": [
     "exd5"
    ],
-   "why": "Take with the e-pawn. Then White's new pawn on d5 has nothing to hit.",
+   "why": "After 15.exd5 your e7 bishop is pinned, so Kf8 comes next and steps out of it.",
    "played": "Nxd5",
    "check": [
     [
