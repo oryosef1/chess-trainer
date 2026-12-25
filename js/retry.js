@@ -119,7 +119,7 @@ export async function gradeMove({ fen, uci, me, lines = [], end = null, search, 
 // the first search (depth 16) can be too generous there (measured 2026-12-26, README "A narrow yes": the deeper pair took back 5 of the 11
 // it was asked about; 3 to 6 s of waiting). The rule is the same
 // one with the deeper values; a deeper search that fails, is late or stays shallow changes nothing.
-export const CONFIRM_LOSS = 6, CONFIRM = { depth: 22, floor: 18, movetime: 6000, spare: 4000 };
+export const CONFIRM_LOSS = TOL, CONFIRM = { depth: 22, floor: 18, movetime: 6000, spare: 4000 };
 export const doubtful = (r, { uci, lines = [] }) => !!r && r.tried != null && r.best != null && r.best - r.tried > CONFIRM_LOSS
   && !!(lines[0] && lines[0].pv && lines[0].pv[0]) && !sameMove(lines[0].pv[0], uci);
 // r: a grade of gradeTry / gradeMove; judged: { uci, played, me, lines, next }. -> r, or the same as wrong with the deeper values

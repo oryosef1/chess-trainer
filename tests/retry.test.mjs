@@ -119,7 +119,7 @@ const store1 = new Map([['engineKind', 'lite']]);
 globalThis.localStorage = { getItem: k => store1.get(k) ?? null, setItem: (k, v) => store1.set(k, String(v)) };
 globalThis.Worker = LiteWorker;
 after(() => LiteWorker.killAll());
-test('the lite engine at its Retry depth rejects a move that hangs a piece and one that loses to a 6-ply tactic (Or\'s games)', { skip: !haveLite() && 'no engine' }, async () => {
+test('the lite engine at its Retry depth rejects a move that hangs a piece and one that loses to a 6-ply tactic (two real games)', { skip: !haveLite() && 'no engine' }, async () => {
   const engine = await import('../js/engine.js');
   const D = engine.retryDepth();
   assert.deepEqual(D, { depth: 16, floor: 14, movetime: 1500, total: 4000 });
