@@ -32,7 +32,7 @@ export function wdl(w, d, l) {
   return out;
 }
 // A stored position -> { n, moves: [{ san, n, share, w, d, l, wn, dn, ln, avg }] } for one band (0..2, or ALL). n = games through the position in that band, share = percent
-// of them that played the move (one decimal), w d l = percentages, wn dn ln = game counts, avg = the mean rating of the move's games. Most played first. null: no data.
+// of them that played the move (one decimal), w d l = percentages, wn dn ln = game counts, avg = the mean rating of the move's games in all bands together (the data holds one number a move), so 0 for a single band. Most played first. null: no data.
 export function decode(entry, band = ALL) {
   if (!entry || !entry.length) return { n: 0, moves: [] };
   const [tot, ...list] = entry, n = band === ALL ? tot[0] + tot[1] + tot[2] : tot[band], moves = [];
@@ -41,7 +41,7 @@ export function decode(entry, band = ALL) {
     for (let b = 0; b < 3; b++) if (band === ALL || band === b) { wn += c[b * 3]; dn += c[b * 3 + 1]; ln += c[b * 3 + 2]; }
     const mn = wn + dn + ln; if (!mn) continue;
     const [w, d, l] = wdl(wn, dn, ln);
-    moves.push({ san: m[0], n: mn, share: Math.round(mn * 1000 / n) / 10, w, d, l, wn, dn, ln, avg: m[1] });
+    moves.push({ san: m[0], n: mn, share: Math.round(mn * 1000 / n) / 10, w, d, l, wn, dn, ln, avg: band === ALL ? m[1] : 0 });
   }
   moves.sort((a, b) => b.n - a.n);
   return { n, moves };

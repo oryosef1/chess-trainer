@@ -2,6 +2,7 @@
 // a game waits for review; filters and search behind one quiet button. Also the frame the pages of step 5 share (css/pages.css).
 // Pure: HTML from what js/app.js gives it (the names it passes in `opp` and `opening` are escaped here).
 import { profileButton, backButton } from './todayui.js';
+import { matcher } from './gamesearch.js';
 
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sv = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -34,10 +35,10 @@ export function shortOpening(name) {
   for (const w of rest) { if (DROP.test(w) || out.length === 2) break; out.push(w); }
   return out.length ? `${family}: ${out.join(' ')}` : family;
 }
-// the games a search finds: by the opponent's name or the opening's
+// the games a search finds: by the opponent's name or the opening's (js/gamesearch.js says what counts as the same)
 export function searchGames(games, q, openingOf) {
-  const t = String(q || '').trim().toLowerCase();
-  return t ? games.filter(g => String(g.opp || '').toLowerCase().includes(t) || String(openingOf(g) || '').toLowerCase().includes(t)) : games;
+  const hit = matcher(q);
+  return hit ? games.filter(g => hit(g.opp, openingOf(g))) : games;
 }
 // the first `shown` games by day, in the list's own order: [{ d, gs, all }] (all: every game of that day in the list, for the day's score)
 export function byDay(games, shown, dayOf) {

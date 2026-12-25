@@ -47,6 +47,8 @@ test('decode: a band takes its own counts, all is the sum of the bands, rows are
   assert.equal(all.n, 260); assert.deepEqual(all.moves.map(m => [m.san, m.n]), [['e4', 160], ['d4', 75], ['c4', 5]]);
   for (const m of all.moves) { assert.equal(m.w + m.d + m.l, 100); assert.equal(m.wn + m.dn + m.ln, m.n); }
   assert.equal(all.moves[0].avg, 1500);
+  // the data holds one mean rating a move, over every band together: it is no number of one band
+  assert.deepEqual([b0, b1, b2].flatMap(b => b.moves.map(m => m.avg)).filter(Boolean), []);
   assert.deepEqual(X.decode(null), { n: 0, moves: [] }); assert.deepEqual(X.decode([]), { n: 0, moves: [] });
 });
 
