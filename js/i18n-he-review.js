@@ -40,6 +40,7 @@ export const HE_REVIEW = {
   'Checkmate.': 'מט.', 'The game is over: a draw.': 'המשחק נגמר: תיקו.',
   'You found it.': 'מצאת אותו.',
   'Yes, that works.': 'כן, זה עובד.', 'Not this one.': 'לא זה.',
+  'Closer': 'קרוב יותר', 'Better than ⟦0⟧, but there is a stronger move.': 'עדיף מ־⟦0⟧, אבל יש מסע חזק יותר.',
   'Your answer to ⟦0⟧:': 'התשובה שלך ל־⟦0⟧:',
   'Best was ⟦0⟧.': 'הטוב ביותר היה ⟦0⟧.',
   '⟦0⟧ was just as good.': '⟦0⟧ היה טוב באותה מידה.', 'The engine slightly preferred ⟦0⟧.': 'המנוע העדיף מעט את ⟦0⟧.',

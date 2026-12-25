@@ -163,6 +163,13 @@ export async function rvlines({ url, browser }) {
       await page.click('#nextm'); await sleep(page, 800); let s3 = await st(page);
       check(dev, '◀ ▶ step within the line (3 -> 2 -> 1 -> 2), the game position unchanged under it', s1.k === 2 && s2.k === 1 && s3.k === 2 && s3.line && s3.cur === 10 && s1.fen !== s2.fen && s2.fen !== s3.fen, JSON.stringify([s1.k, s2.k, s3.k]));
       check(dev, 'the current move of the line is marked in the list', s3.list[0].cur !== '' && s1.list[0].cur !== s2.list[0].cur, JSON.stringify([s1.list[0].cur, s2.list[0].cur, s3.list[0].cur]));
+      const turns = await page.evaluate(async () => {
+        const say = () => document.querySelector('#rv-coach').textContent.replace(/\s+/g, ' ').trim(), wait = () => new Promise(r => setTimeout(r, 900));
+        const was = say(); document.querySelector('#prev').click(); await null; const now = say(); await wait(); // (await null: the Hebrew observer, before the paint)
+        const then = say(); document.querySelector('#nextm').click(); await wait();
+        return { same: now === then, moved: was !== now };
+      });
+      check(dev, 'in a line too, the sentence turns in the same frame as the move', turns.same && turns.moved, JSON.stringify(turns));
       if (!phone) { await page.keyboard.press('ArrowRight'); await sleep(page, 700); const a = await st(page); await page.keyboard.press('ArrowLeft'); await sleep(page, 700); const b = await st(page);
         check(dev, '→ and ← step the line', a.k === 3 && b.k === 2, JSON.stringify([a.k, b.k])); }
       // a swipe-free tap on a line's move jumps to it

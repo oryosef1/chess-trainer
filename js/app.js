@@ -54,7 +54,7 @@ import * as HU from './human.js'; // the "Human" opponent: Maia-1 picks the move
 import { T as SPT } from './spartext.js';
 const HUT = { loading: 'Loading the human opponent…', failed: "Couldn't load the human opponent: playing the 1500 engine for now", after: 'After the book he plays:', club: 'Like your opponents', human: 'Like a human' };
 import { installKeys, mainButtons } from './keys.js';
-import { gradeMove, retryPlies, nextPly, nearestPly, sameMove, TOL, MARGIN } from './retry.js';
+import { gradeMove, closer, retryPlies, nextPly, nearestPly, sameMove, TOL, MARGIN } from './retry.js';
 import * as RVL from './rvlines.js';
 import { openSetup } from './setupview.js';
 import { seedVars } from './setup.js';
@@ -2605,7 +2605,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     flushLate();
     if (!board) return;
     if (board.inputOn) board.disable();
-    updateInfo(); // the pill and the bar are of this position now, not after the board has turned (never the last position's number beside the new board)
+    updateInfo(); renderCoach(); // the pill, the bar and the sentence are of this position now, not after the board has turned (never the last move's words beside the new one)
     await board.set(fens[cur], anim);
     if (my !== tok || sid !== SID) return;
     decorate();
@@ -2726,7 +2726,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   async function vShow(fromBoard) {
     const my = ++tok; lineOn = false; retry = null; fix = null; clearTimeout(seenT); seenT = null; cur = rv.at();
     if (board.inputOn) board.disable();
-    updateInfo(); // (the line's position's pill and bar at once: "…" until its search is in)
+    updateInfo(); renderCoach(); // (the line's position's pill, bar and sentence at once: "…" until its search is in)
     await board.set(rv.fen(), !fromBoard);
     if (my !== tok || sid !== SID || !rv.inLine()) return;
     decorate(); rv.judge();
@@ -2862,14 +2862,15 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const say = (slot, fb) => VT(PREF.voice, getLang(), slot, { seed: `${g.id}:${p}:${retry.n || 0}` }) || fb; // the voice's verdict words (Classic: the app's own)
     const vRight = say('retry.right', RT.retryRight), vNot = say('retry.wrong', RT.retryNot), vUnknown = say('retry.unknown', RT.retryUnknown);
     const checking = `<p class="note rvcheck"><span>${esc(RT.checkingMove)}</span> <span class="rvprog" aria-hidden="true"><i></i></span></p>`;
+    const asking = retry.closer ? `<p class="msg" id="rv-closer">${esc(RT.retryCloser)}</p><p>${esc(RT.retryCloserSay(san))}</p>` : `<p>${esc(RT.retryPrompt(san))}</p>`;
     if (retry.fix) {
       const L = LB[p];
-      el.innerHTML = `<p class="rvfixk"><b>${esc(RT.fixOf(fix.k + 1, fix.list.length))}</b></p>` + (s === 'ask' ? `<p>${esc(RT.retryPrompt(san))}</p><p class="note">${esc(RT.fixOnce)}</p>` : s === 'check' ? checking
+      el.innerHTML = `<p class="rvfixk"><b>${esc(RT.fixOf(fix.k + 1, fix.list.length))}</b></p>` + (s === 'ask' ? `${asking}<p class="note">${esc(RT.fixOnce)}</p>` : s === 'check' ? checking
         : s === 'unknown' ? `<p class="msg warn" id="rv-unknown">${esc(vUnknown)}</p>`
         : `<p class="msg ${s === 'right' ? 'ok' : 'bad'}">${esc(s === 'right' ? vRight : vNot)}</p>${bestSan && differs ? `<p>${esc(s === 'right' ? RT.alsoGood(bestSan) : RT.bestWas(bestSan))}</p>` : ''}${s === 'wrong' && retry.why ? `<p>${esc(retry.why)}</p>` : ''}<p><span>${esc(RT.head(L.label, san))}</span> <span data-notr>${Math.round(L.wb)}% → ${Math.round(L.wa)}%</span></p>`);
       return;
     }
-    el.innerHTML = s === 'ask' ? `<p>${esc(RT.retryPrompt(san))}</p>` : s === 'check' ? checking
+    el.innerHTML = s === 'ask' ? asking : s === 'check' ? checking
       : s === 'right' ? `<p class="msg ok">${esc(vRight)}</p>${differs && bestSan ? `<p>${esc(RT.alsoGood(bestSan))}</p>` : ''}`
       : s === 'shown' ? `<p>${esc(RT.bestWas(bestSan))}</p>`
       : s === 'unknown' ? `<p class="msg warn" id="rv-unknown">${esc(vUnknown)}</p>`
@@ -2877,7 +2878,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   }
   async function retryMove(uci) {
     if (!retry || retry.state !== 'ask') return;
-    const p = retry.p, t0 = Date.now(); retry.n = (retry.n || 0) + 1; board.disable(); retry.state = 'check'; renderCoach(); renderBar();
+    const p = retry.p, t0 = Date.now(); retry.n = (retry.n || 0) + 1; board.disable(); retry.closer = false; retry.state = 'check'; renderCoach(); renderBar();
     let end = null; { const c = new Chess(fens[p]); try { c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); end = c.isCheckmate() ? 'mate' : c.isDraw() ? 'draw' : null; } catch (e) { /* not a move */ } }
     const ev = g.ev[p];
     // his move and the best one, from one search at one depth (js/retry.js gradeMove, js/engine.js retryDepth); a failed search: "couldn't check"
@@ -2888,6 +2889,12 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     if (!retry || retry.p !== p) return;
     if (gr.right == null) { retry.state = 'unknown'; retry.tried = uci; if (window.__ct) window.__ct.retry = { right: null, ms: Date.now() - t0, uci, error: gr.error || 'no lines' }; renderCoach(); renderBar(); return; }
     const right = gr.right === true;
+    if (closer(gr, { uci, played: g.uci[p], me, lines: ev && ev.l ? ev.l : [], next: g.ev[p + 1] && g.ev[p + 1].l && g.ev[p + 1].l[0] })) { // better than the game's move, not good enough: no try, his to move again
+      retry.state = 'ask'; retry.closer = true; if (window.__ct) window.__ct.retry = { right: false, closer: true, tried: gr.tried, best: gr.best, ms: Date.now() - t0, uci };
+      renderCoach(); renderBar(); const my = tok;
+      setTimeout(() => { if (my === tok && sid === SID && retry && retry.p === p && retry.closer && retry.state === 'ask') retryAgain(); }, 500);
+      return;
+    }
     retry.state = right ? 'right' : 'wrong'; retry.tried = uci; retry.best = ev && ev.l.length ? ev.l[0].pv[0] : null; revealed.add(p);
     retry.why = !right && gr.after && gr.after.pv && gr.after.pv.length ? whyNotText({ fen: fens[p], uci, me, line: gr.after, bestW: gr.best, best: ev && ev.l ? ev.l[0] : null, force: true, quick: true }) : '';
     if (window.__ct) window.__ct.retry = { right, tried: gr.tried, best: gr.best, from: gr.from, depth: gr.depth, ms: Date.now() - t0, uci, reply: gr.after && gr.after.pv ? gr.after.pv[0] : null };
@@ -7539,12 +7546,15 @@ onMore(view => showBelowBoard(view.querySelector('#msg'))); // "Show me" opens t
 // Drills that don't change the address get a history entry, so the phone's Back gesture returns to the page you came from
 // How many app pages are behind this one: kept in history.state ({ d }), so a reload, a popstate or a replace cannot make it drift
 // (counting events did: a Back made the top-bar ‹ call history.back() on the first entry and close the app)
-let histLen = history.length;
+// An entry with no state is new: pushed (one deeper) or put in place of the one before (as deep). A push after a Back cuts the entries ahead, so the
+// history grows no longer: each entry keeps n, the history's length as it was made (its place + 1), and a push is the one that ends just past it
+let histLen = history.length, histPlace = history.length;
 function navSync() {
-  const st = history.state; let d;
-  if (st && typeof st.d === 'number') d = st.d;
-  else { d = history.length > histLen ? (S.navDepth || 0) + 1 : (S.navDepth || 0); try { history.replaceState({ ...(st || {}), d }, '', location.href); } catch (e) { /* not allowed here */ } }
-  S.navDepth = d; histLen = history.length;
+  const st = history.state; let d, n;
+  if (st && typeof st.d === 'number') { d = st.d; n = st.n || history.length; }
+  else { const pushed = history.length > histLen || history.length === histPlace + 1; d = (S.navDepth || 0) + (pushed ? 1 : 0); n = pushed ? history.length : histPlace; }
+  if (!st || st.d !== d || st.n !== n) try { history.replaceState({ ...(st || {}), d, n }, '', location.href); } catch (e) { /* not allowed here */ }
+  S.navDepth = d; histLen = history.length; histPlace = n;
 }
 navSync();
 window.addEventListener('popstate', () => { popped = !!(history.state && typeof history.state.d === 'number'); }); // (before navSync gives a new entry its depth)

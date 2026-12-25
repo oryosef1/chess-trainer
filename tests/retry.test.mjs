@@ -3,7 +3,7 @@
 // two moves of his own the engine must reject; the retry moments and Next mistake. (The deep check going on through a Retry: resumesearch.test.mjs.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gradeTry, gradeMove, sameMove, retryPlies, nextPly, nearestPly, TOL, MARGIN } from '../js/retry.js';
+import { gradeTry, gradeMove, closer, sameMove, retryPlies, nextPly, nearestPly, TOL, MARGIN } from '../js/retry.js';
 import { LiteWorker, haveLite } from '../tools/sfnode.mjs';
 import { readFileSync } from 'node:fs';
 import { after } from 'node:test';
@@ -154,4 +154,19 @@ test('the sentence why has its Hebrew (whyNotText, the forms without "Try again.
   const S = ['Be3 is not the best: he answers Bxe3, and your chances fall from 52% to 47%.', 'Be3 is not the best: he answers Bxe3.',
     ...['winning', 'clearly better', 'a bit better', 'about equal', 'a bit worse', 'clearly worse', 'losing'].map(w => `Be3 is an even trade after Bxe3, but it leaves you ${w}.`)];
   for (const t of S) assert.ok(hasHebrew(t), t);
+});
+
+test('closer: not good enough, yet clearly better than the move he played in the game (not wrong, no try)', () => {
+  const L = (v, pv) => ({ t: 'cp', v, dp: 16, pv }), no = (tried) => ({ right: false, tried });
+  const o = { uci: 'g1f3', played: 'f2f3', me: 'w', lines: [L(40, ['e2e4'])], next: L(-300, ['e7e5']) }, old = winFor(o.next, 'w');
+  assert.equal(closer(no(old + TOL + MARGIN + 1), o), true);
+  assert.equal(closer(no(old + TOL + MARGIN - 1), o), false, 'within what a search can be off: as any wrong move');
+  assert.equal(closer(no(old - 5), o), false, 'worse than the game\'s move');
+  assert.equal(closer({ right: true, tried: old + 40 }, o), false, 'a right move is right');
+  assert.equal(closer({ right: null, tried: null }, o), false, 'not checked');
+  assert.equal(closer(no(old + 40), { ...o, uci: 'f2f3' }), false, 'the move of the game itself');
+  assert.equal(closer(no(old + 40), { ...o, next: null }), false, 'the game\'s move has no value: nothing to say');
+  // its stored line and the line after it disagree: it must be clearly better than both
+  assert.equal(closer(no(old + 15), { ...o, lines: [L(40, ['e2e4']), L(-100, ['f2f3'])] }), false);
+  assert.equal(closer(no(60), { ...o, me: 'b', next: L(300, ['e7e5']), played: 'f7f6', uci: 'g8f6' }), true, 'as Black');
 });

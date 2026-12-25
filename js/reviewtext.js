@@ -35,6 +35,8 @@ export const T = {
   hisFall: (a, b) => `His chances fell from ${a}% to ${b}%.`,
   retryPrompt: san => `Find a better move than ${san}.`,
   retryRight: 'Yes, that works.', retryNot: 'Not this one.',
+  // not good enough, yet clearly better than the move he played (js/retry.js closer): one word, one sentence, no try spent
+  retryCloser: 'Closer', retryCloserSay: san => `Better than ${san}, but there is a stronger move.`,
   blSplit: (n, b, m) => `Blunders: ${n} (${b} blunder${b === 1 ? '' : 's'} and ${m} miss${m === 1 ? '' : 'es'} that lost 20% or more).`,
   of: (k, n) => `${k} of ${n}`,
   price: (p, n, p2) => `1...d5 again. In your last 60 days you scored ${p}% in ${n} games with 1.e4 d5, and ${p2}% in your other Black games.`,
@@ -60,13 +62,13 @@ export function allSamples() {
   const out = [];
   for (const l of Object.keys(LABEL_EN)) { out.push(LABEL_EN[l], T.head(l, 'Nf3'), T.head(l, 'exd4'), T.head(l, 'O-O')); }
   for (const k of ['you', 'him', 'accuracy', 'accuracyHelp', 'chesscom', 'lichess', 'graphHint', 'startReview', 'yourMistakes', 'backSummary', 'nextKey', 'noMoreKey', 'showLine', 'retry', 'more', 'stepIntro', 'topLine', 'aboutGame',
-    'mateLine', 'drawLine', 'brilliantLine', 'greatLine', 'bookLine', 'forcedLine', 'found', 'retryRight', 'retryNot', 'priceAns', 'deepWait',
+    'mateLine', 'drawLine', 'brilliantLine', 'greatLine', 'bookLine', 'forcedLine', 'found', 'retryRight', 'retryNot', 'retryCloser', 'priceAns', 'deepWait',
     'fixOnce', 'skip', 'nextMistake', 'fixGo', 'kmRest', 'accQ', 'retryAny', 'checkingMove', 'retryUnknown',
     'yourMovesH', 'noLabels', 'bothSides', 'winChances', 'timeH', 'avgMove', 'longest', 'leftEnd', 'tipLeft', 'tipSpent', 'tipLong', 'tipTrouble']) out.push(T[k]);
   out.push(...ENDS);
   out.push(T.alsoGood('Nf3'));
   out.push(T.onlyMoves(2, 5));
-  out.push(T.equalAlt('Nf3'), T.slightlyPreferred('Nf3'), T.bestWas('Nf3'), T.yourBest('Qxd4'), T.instead('Bb5+'), T.hisFall(62, 31), ...[[1, 1], [1, 2], [2, 1], [2, 2]].map(([b, m]) => T.blSplit(b + m, b, m)), T.retryPrompt('Qh5'), T.of(2, 3), T.price(39, 73, 49));
+  out.push(T.equalAlt('Nf3'), T.slightlyPreferred('Nf3'), T.bestWas('Nf3'), T.yourBest('Qxd4'), T.instead('Bb5+'), T.hisFall(62, 31), ...[[1, 1], [1, 2], [2, 1], [2, 2]].map(([b, m]) => T.blSplit(b + m, b, m)), T.retryPrompt('Qh5'), T.retryCloserSay('Qh5'), T.of(2, 3), T.price(39, 73, 49));
   out.push(T.fixMine(3), T.fixOf(1, 2), ...[0, 1, 2].map(T.foldBl), ...[1, 3].map(T.foldMi), ...[1, 4].map(T.kmLost));
   return out;
 }
