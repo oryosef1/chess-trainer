@@ -60,8 +60,15 @@ export async function resume({ url, browser }) {
       }
       if (st.t === 'find') {
         if (miss) {
-          const bad = await page.evaluate(ok => window.__tb.chess.moves().find(m => !ok.includes(m) && !/[x+#=]/.test(m)), st.accept);
-          await play(page, bad); await page.waitForTimeout(900);
+          // a move that is wrong for sure: it puts a piece where a pawn takes it (a good move that is not the lesson's is no miss: js/played.js)
+          const bad = await page.evaluate(ok => {
+            const c = window.__tb.chess, quiet = c.moves({ verbose: true }).filter(m => !ok.includes(m.san) && !/[x+#=]/.test(m.san));
+            const hangs = m => { c.move(m.san); const r = c.moves({ verbose: true }).some(x => x.to === m.to && x.piece === 'p'); c.undo(); return r; };
+            return (quiet.find(m => /[qrbn]/.test(m.piece) && hangs(m)) || quiet[0]).san;
+          }, st.accept);
+          await play(page, bad);
+          check(await waitFor(page, () => !!document.querySelector('#msg.bad') || !document.querySelector('#cnext').disabled, 8000), tag(`${where}: ${bad} gets its verdict`));
+          await page.waitForTimeout(500);
         }
         if (!(miss && st.once)) check(await play(page, st.accept[0]), tag(`${where}: ${st.accept[0]} can be played`));
       }
