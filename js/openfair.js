@@ -2,9 +2,11 @@
 // 1. A move from memory that is not the line's is not a miss when it is as good (alsoGood), for learning and for the spaced review alike.
 // 2. What comes after a run from memory (nextRun). 3. The place he left a line at (placeState, placeMidway).
 // 4. How a surprise's answer is called (surVerdict). 5. The trees one Openings row counts (rowTrees).
+// 6. What he already knows of a line he is learning (knownMoves, knownStart).
 import { Chess } from '../lib/chess.js';
 import { gradeMove } from './retry.js';
-import { posKey } from './cards.js';
+import { posKey, walkPiece } from './cards.js';
+import { isOld } from './openreset.js';
 
 export const ALSO_TOL = 3;    // at most this much win chance below the line's move
 export const TRANS_TOL = 7;   // his move order swap (the same position two moves later): anything that is not a mistake (the app's rule)
@@ -84,3 +86,28 @@ export const surVerdict = (w, best) => (w >= best - 3 ? 'right' : w >= 63 ? 'goo
 
 // the trees one Openings row counts (the Open Sicilian is a chapter of White)
 export const rowTrees = (T, { white, najdorf }) => (!white.off && !najdorf.off && (T === white || T === najdorf) ? [white, najdorf] : [T]);
+
+// The moves he knows as one colour: a position and his move there that a learned card of any of these trees has, or a line he has learned there
+// plays (a gambit's first moves have no cards of their own). What he learned before an opening was started over does not count.
+// trees: [{ reg (CD.buildRegistry), cards, lines: [the lines learned], learnedAt(line), resetAt (null: never started over) }]; mine: 0 White, 1 Black
+export const moveKey = (pos, san) => pos + ' ' + san;
+export function knownMoves(trees, mine) {
+  const known = new Set();
+  for (const { reg, cards = {}, lines = [], learnedAt = () => null, resetAt = null } of trees) {
+    const counts = x => resetAt == null || !isOld(x, resetAt);
+    for (const [id, c] of Object.entries(cards)) { const x = reg.cards.get(id); if (x && counts(c)) known.add(moveKey(x.pos, x.san)); }
+    for (const P of lines) {
+      if (!counts({ learnedAt: learnedAt(P) })) continue;
+      const { pos } = walkPiece(P), m = P.moves.split(' ');
+      for (let n = mine; n < m.length; n += 2) known.add(moveKey(pos[n], m[n]));
+    }
+  }
+  return known;
+}
+// -> the ply of his first move of the line that he does not know. All of them known: his last one (there is always one to teach).
+export function knownStart(P, mine, known) {
+  const { pos } = walkPiece(P), m = P.moves.split(' ');
+  let n = mine;
+  while (n + 2 < m.length && known.has(moveKey(pos[n], m[n]))) n += 2;
+  return n;
+}

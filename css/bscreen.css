@@ -31,8 +31,9 @@ body .panel.bs #why .helpbox p{margin:0 0 4px}
 .bs #why{display:flex;flex-direction:column;gap:8px}.bs #why p{margin:0}.bs #why p.bsmall{font-size:calc(14px*var(--desk-scale,1));color:var(--soft)}
 .bs #notebox:not(.open) > :not(:first-child){display:none}
 .bs .bmore{display:flex;flex-direction:column;gap:8px}.bs .bmore[hidden]{display:none}
-.bs > .linemoves.br:has(> span.done){padding-block:4px;margin:-12px 0 4px}   /* (a chip is 40 px high to the finger: room for that inside the strip, which takes no more of the page) */
+.bs > .linemoves.br:has(span.done){padding-block:4px;margin:-12px 0 4px}   /* (a chip is 40 px high to the finger: room for that inside the strip, which takes no more of the page) */
 .bs > .linemoves[hidden],.bs #phase[hidden]{display:none}
+.linemoves span.pr{display:contents}   /* a move pair: nothing on a phone, where the moves are one row */
 .bs #qopts button[hidden]{display:none}
 .bs #qopts button{width:100%;text-align:start;min-height:44px;padding:8px 12px;font-size:calc(17px*var(--desk-scale,1))}
 
@@ -64,6 +65,9 @@ body.session main:is(#view,#anaview):has(> .panel.bs) > .boardwrap::after{displa
   body.session main:is(#view,#anaview):has(> .panel.bs) > .topbar.topbar .cnt{position:static;transform:none}
   body.session main:is(#view,#anaview):has(> .panel.bs) > .topbar.mopen{z-index:22}
   body.session main:is(#view,#anaview):has(> .panel.bs) > .panel.bs{grid-column:2;grid-row:2;min-width:0}
+  /* room beside the board: all the moves of the line, wrapped in move pairs (10 px between rows: a chip's finger area) */
+  .bs > .linemoves:has(> .pr),.bs > .linemoves.br:has(span.done){display:flex;flex-wrap:wrap;gap:10px 16px;white-space:nowrap;overflow:visible;margin:0 0 12px;padding:4px 0;-webkit-mask-image:none;mask-image:none}
+  .bs > .linemoves span.pr{display:inline-flex;align-items:center;gap:4px;padding:0}
   body.session main:is(#view,#anaview):has(> .panel.bs) > .panel.bs > :is(#act,#gameact){position:sticky;bottom:0;left:auto;right:auto;order:0;margin:auto 0 0;padding:12px 0 0;border:0;border-radius:0;background:var(--bg)}
 }
 /* Count the swap: the five counts stand in the panel, one row */

@@ -110,7 +110,7 @@ import { T as RCT } from './replytext.js';
 import { makeStructUI } from './structui.js';
 import { judgeOwnMove } from './ownstruct.js';
 import { makeResume, contentId } from './resume.js';
-import { alsoGood, nextRun, placeState, placeMidway, surVerdict, rowTrees } from './openfair.js';
+import { alsoGood, nextRun, placeState, placeMidway, surVerdict, rowTrees, knownMoves, knownStart } from './openfair.js';
 import * as SW from './struct.js';
 import { T as SWT, PER as SWP } from './structtext.js';
 import { structureIdOf } from './gamestruct.js';
@@ -4433,6 +4433,8 @@ function rememberedIn(trees, lines = null) {
   return { ids, n: ids.size, more: taught - ids.size, total };
 }
 const treeUnlocked = (T, P) => P.requires.every(r => pieceItem({ id: r }));
+const knownOf = T => knownMoves([...new Set([T, ...activeTrees().filter(U => U.side === T.side)])].map(U => (
+  { reg: regOf(U), cards: cardsOf(U), lines: treeLearned(U), learnedAt: P => pieceItem(P).learnedAt, resetAt: (resetOf(U) || {}).at ?? null })), T.side === 'w' ? 0 : 1);
 
 // ---- move cards (js/cards.js, docs/specs/2026-12-16-move-cards.md): one card per move of yours in a position ----
 const regCache = new WeakMap(); // by the tree's piece list, so Bini's swapped trees get their own registry
@@ -4855,7 +4857,7 @@ function vCaroLine(...parts) {
   // the board screen (js/bscreen.js): the board, the moves, one sentence of the plan, one main button; the rest behind one closed "More"
   const due = st ? st.due : 0;
   view.innerHTML = bsHtml(topbar(P.name, { sub: parked ? 'Switched off' : it ? `Learned · ${!st.n ? 'no moves yet' : due ? `${due} of ${st.n} moves due` : `next move ${egDaysLike(st.nextDue)}`}` : 'Not learned yet', close: T.route }),
-    { nav: navHtml(), extra: `<p class="linemoves">${moves.map((m, n) => `${n % 2 === 0 ? (n / 2 + 1) + '.' : ''}${m}`).join(' ')}</p>` });
+    { nav: navHtml(), extra: `<p class="linemoves">${inPairs(moves.map((m, n) => `${n % 2 === 0 ? (n / 2 + 1) + '.' : ''}${m}`))}</p>` });
   view.querySelector('.panel.bs').dataset.page = 'line';
   $('#prompt').innerHTML = `<span data-notr>${esc(firstSentence(trNow(P.plan.text)))}</span>`;
   $('#why').innerHTML = `${parked ? '<div class="helpbox warn" id="parkednote"><p>This line is switched off, so nothing from it comes up. Your progress is saved. To switch it back on: <a href="#openings">Openings</a>.</p></div>' : ''}
@@ -4915,6 +4917,8 @@ const warmFair = () => { if (fairWarm || engine.crashed() || (window.__ct && win
 const fairMove = (T, P, ply, san) => alsoGood({ lines: [P, ...allTrees().filter(U => U.side === T.side).flatMap(U => U.P)].map(x => x.moves), side: T.side, moves: P.moves.split(' '), ply, san,
   search: engine.crashed() ? null : (window.__ct && window.__ct.retrySearch) || ((f, o) => engine.search(f, o)) });
 const ALSO_SAY = 'Also good. Your line plays another move here.';
+// the move strip in move pairs: the pairs are nothing on a phone's one row, and what wraps on a computer (css/bscreen.css)
+const inPairs = cells => cells.map((c, n) => (n % 2 ? '' : `<span class="pr">${cells.slice(n, n + 2).join(' ')}</span>`)).filter(Boolean).join(' ');
 // Learning a new piece (a queue of pieces): guided with reasons and the question, then from memory until clean, then the plan.
 // Reviewing is by move, not by line: see reviewMoves.
 // onDone (sparring's "Learn this line, then spar it"): called when the queue is learned, in place of the result screen
@@ -5154,18 +5158,19 @@ function pieceRun(run, sess, done) {
   const heLabel = n => `${n % 2 === 0 ? (n / 2 + 1) + '.' : (n - 1) / 2 + 1 + '...'}${moves[n]}`;
   const asks = new Map(run.asks.map(a => [a.ply, a.id])), lastAsk = run.asks[run.asks.length - 1].ply;
   const firstAsk = run.asks[0].ply;
-  let k = leadMe() ? 0 : run.start, tries = 0, slipped = false, wrong = [], curNote = null, leadNow = false, leadSlips = 0;
+  let k = leadMe() && !sess.redo ? 0 : run.start, tries = 0, slipped = false, wrong = [], curNote = null, leadNow = false, leadSlips = 0;
   // A review's first asks count in the day's record: `runs`, and `clean` for a run with no slip on any of his moves, lead-in included
   // (docs/specs/2026-12-24-remembering-openings.md). Only with "I play them" from start to end; no page shows the two numbers.
   let whole = leadMe(), dirty = false, shownNow = false; // shownNow: the move asked has been shown
   const tally = () => { if (!sess.tally || sess.redo || !whole) return; const d = daily(); d.runs = (d.runs || 0) + 1; d.clean = (d.clean || 0) + (dirty ? 0 : 1); saveMeta(); };
   // one of his own moves before the last card that is not itself a card to ask (the lead-in): he plays it when PREF.leadin is 'me'; a slip there shows the move and counts for its card (leadSlip)
-  const isLead = () => leadMe() && k < lastAsk && !asks.has(k) && CD.isMine(T.side, k);
+  // In the second look at missed moves the lead-in plays itself, whatever the setting, but for his one move before a missed one.
+  const isLead = () => !asks.has(k) && CD.isMine(T.side, k) && (sess.redo ? asks.has(k + 2) : leadMe() && k < lastAsk);
   sess.noted ||= new Set();
   const total = sess.redo ? sess.redoTotal : sess.total, doneN = sess.redo ? sess.redoDone : sess.answered;
   view.innerHTML = bsHtml(topbar(T.name, { sub: sess.redo ? 'One more look at the ones you missed' : `You play ${T.you}`, cnt: `${Math.min(doneN + 1, total)} / ${total}`, pct: doneN / total * 100, close: sess.close || T.route }),
-    { nav: navHtml(), extra: `<p class="linemoves br" id="lm">${moves.map((m, n) => `<span data-n="${n}"></span>`).join(' ')}</p>` });
-  menuAdd(view, [k > 0 && ['rp', '▶ Replay from move 1'], firstAsk >= 2 && ['leadtog', `Lead-in moves: <span>${leadLabel()}</span>`, 'data-leadtog']]);
+    { nav: navHtml(), extra: `<p class="linemoves br" id="lm">${inPairs(moves.map((m, n) => `<span data-n="${n}"></span>`))}</p>` });
+  menuAdd(view, [k > 0 && ['rp', '▶ Replay from move 1'], firstAsk >= 2 && !sess.redo && ['leadtog', `Lead-in moves: <span>${leadLabel()}</span>`, 'data-leadtog']]);
   board = new Board($('#b'), { fen: fenAt(k), orientation: T.side, onMove: (uci, san) => onMove(uci, san) });
   if (k > 0) board.lastMove(ucis[k - 1]);
   const br = lineBrowser({ board, fenAt, ucis, heLabel, getK: () => k, repaint: () => paint() });
@@ -5174,7 +5179,7 @@ function pieceRun(run, sess, done) {
   if (window.__ct) window.__ct.run = { k: () => k, tries: () => tries, slipped: () => slipped, sess, id: () => asks.get(k), tree: T.key, lead: () => leadNow, leadSlips: () => leadSlips, firstAsk, moves };
   view.querySelector('.topbar').classList.toggle('redo', sess.redo);
   const paint = () => {
-    for (const sp of $('#lm').querySelectorAll('span')) {
+    for (const sp of $('#lm').querySelectorAll('span[data-n]')) {
       const n = +sp.dataset.n;
       sp.className = n < k ? 'done' : n === k ? 'now' : '';
       sp.textContent = n < k ? label(n) : n === k ? (n % 2 === 0 ? `${n / 2 + 1}.…` : '…') : '';
@@ -5183,7 +5188,7 @@ function pieceRun(run, sess, done) {
     stripShow();
   };
   const say = (t, cls = '') => { $('#msg').className = 'msg ' + cls; $('#msg').textContent = t; };
-  const stripShow = () => { const lm = $('#lm'), on = lm.querySelector('.now, .view') || lm.lastElementChild; lm.scrollLeft = Math.max(0, on.offsetLeft - lm.offsetLeft - lm.clientWidth / 2); };
+  const stripShow = () => { const lm = $('#lm'), on = lm.querySelector('.now, .view') || [...lm.querySelectorAll('span[data-n]')].pop(); lm.scrollLeft = Math.max(0, on.offsetLeft - lm.offsetLeft - lm.clientWidth / 2); };
   const played = () => (k > 0 ? `${T.him} played ${heLabel(k - 1)}. ` : '');
   let askNote = '';
   // the question: one sentence and a quiet Hint
@@ -5232,7 +5237,7 @@ function pieceRun(run, sess, done) {
     leadNow = false;
     await br.idle(); if (sidP !== SID) return;
     while (k <= lastAsk && !asks.has(k) && !isLead()) {
-      paint(); await new Promise(r => setTimeout(r, leadMe() && k < firstAsk ? leadWait() : moveWait())); if (sidP !== SID) return; await br.idle(); if (sidP !== SID) return;
+      paint(); await new Promise(r => setTimeout(r, (leadMe() || sess.redo) && k < firstAsk ? leadWait() : moveWait())); if (sidP !== SID) return; await br.idle(); if (sidP !== SID) return;
       await board.play(ucis[k], true); sfx.move(); k++;
     }
     if (sidP !== SID) return;
@@ -5329,7 +5334,7 @@ function pieceRun(run, sess, done) {
     board.mark(ucis[k].slice(0, 2), 'hint'); board.enable(T.side);
     reason.then(t => { if (t && sidP === SID && k === at && tries === 1 && $('#retry')) $('#why').insertAdjacentHTML('afterbegin', `<p class="lead">${esc(t)}</p>`); });
   }
-  wireLead(() => { whole &&= leadMe(); if (leadNow && !leadMe()) { board.disable(); board.clearArrows(); step(); } }); // switched to "Played for me" at a lead-in move: it plays itself
+  wireLead(() => { whole &&= leadMe(); if (leadNow && !leadMe() && !sess.redo) { board.disable(); board.clearArrows(); step(); } }); // switched to "Played for me" at a lead-in move: it plays itself
   paint(); step();
 }
 
@@ -5348,8 +5353,8 @@ const otherOpeningHtml = (U, T) => `<span>That move is from your other opening:<
 // fromMemory: he said "I remember it" in the menu of a line learned before a reset (the screen is drawn again, from memory)
 function piece(P0, mode, done, fromMemory = false, redrawn = false) {
   const T = treeOf(P0), mine = T.side === 'w' ? 0 : 1;
-  // if the earlier part of this line isn't learned yet, teach every move from move 1 (the quiz stays where it was)
-  const P = { ...P0, why: fullWhy(P0), qFrom: P0.from, from: treeUnlocked(T, P0) ? P0.from : 0 };
+  // the start he already knows (from any line of the same colour) plays itself; teaching begins at his first move that is new to him
+  const P = { ...P0, why: fullWhy(P0), qFrom: P0.from, from: knownStart(P0, mine, knownOf(T)) };
   const sidP = SID; if (mode === 'learn' && !fromMemory && !redrawn) paceStart('newmove', 1); // (drawn again: the same session, its time runs on)
   const moves = P.moves.split(' ');
   const ucis = []; { const c = new Chess(); for (const m of moves) ucis.push(c.move(m).lan); }
@@ -5358,7 +5363,7 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false) {
   const heLabel = n => `${n % 2 === 0 ? (n / 2 + 1) + '.' : (n - 1) / 2 + 1 + '...'}${moves[n]}`;
   const played = () => (k > 0 ? `${T.him} played ${heLabel(k - 1)}. ` : '');
   // from memory the run starts at the first new move: the known start plays itself, from two of your moves before it
-  let newFirst = P.from; while (newFirst < moves.length && newFirst % 2 !== mine) newFirst++;
+  const newFirst = P.from;
   const memStart = () => Math.max(0, newFirst - 4); // "I play them": he plays those two too; "Played for me": they play themselves
   const isLead = () => round !== 'guided' && leadMe() && k < newFirst && k % 2 === mine; // one of his moves before the new part, in the memory round: lightly graded
   let round = 'guided', k = 0, errors = 0, quizDone = false, quizOn = false, asking = false; // asking: a question is open (no analysis meanwhile)
@@ -5375,13 +5380,13 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false) {
   const NEED = 2;
   // Where he is in the line, kept on this device for a day (js/resume.js): leaving and coming back goes on there. A finished line, a
   // reset of his openings and a changed line forget it.
-  const flow = `line:${P0.id}`, cid = contentId([P0.moves, String(P.from), String((resetOf(T) || {}).at || 0)]);
+  const flow = `line:${P0.id}`, cid = contentId([P0.moves, String(treeUnlocked(T, P0) ? P0.from : 0), String((resetOf(T) || {}).at || 0)]);
   if (fromMemory) AT.clear(flow);
   const place = fromMemory ? null : placeState(AT.load(flow, cid), moves.length);
   const keep = (plan = false) => AT.save(flow, cid, k, { round, errors, streak, redo, last, weak: [...weak], quizDone, knew, leadSlips, missedHere, slipped: slippedOnce, plan });
   view.innerHTML = bsHtml(topbar(P.name, { sub: `You play ${T.you}`, ...(sharesMoves(T) ? { subHtml: `<span>${esc(T.name)}</span><i data-notr> · </i><span>You play ${T.you}</span>` } : {}), close: T.route }),
-    { nav: navHtml(), extra: `<p class="linemoves br" id="lm">${moves.map((m, n) => `<span data-n="${n}"></span>`).join(' ')}</p>`, small: '<span id="phase"></span>' });
-  menuAdd(view, [placeMidway(place, mine) && ['lnrestart', 'Start again'], offer && ['irem', 'I remember it: play it from memory'], ['rp', '▶ Replay from move 1'], newFirst >= 2 && ['leadtog', `Lead-in moves: <span>${leadLabel()}</span>`, 'data-leadtog']]);
+    { nav: navHtml(), extra: `<p class="linemoves br" id="lm">${inPairs(moves.map((m, n) => `<span data-n="${n}"></span>`))}</p>`, small: '<span id="phase"></span>' });
+  menuAdd(view, [placeMidway(place, newFirst) && ['lnrestart', 'Start again'], offer && ['irem', 'I remember it: play it from memory'], ['rp', '▶ Replay from move 1'], newFirst >= 2 && ['leadtog', `Lead-in moves: <span>${leadLabel()}</span>`, 'data-leadtog']]);
   $('#rp').hidden = true;
   if (offer) $('#irem').onclick = () => { cleanup(); piece(P0, mode, done, true); };
   if ($('#lnrestart')) $('#lnrestart').onclick = () => { AT.clear(flow); cleanup(); piece(P0, mode, done, false, true); };
@@ -5403,7 +5408,7 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false) {
   };
   const paint = () => {
     $('#rp').hidden = !(startAt() > 0 && k > 0);
-    for (const sp of $('#lm').querySelectorAll('span')) {
+    for (const sp of $('#lm').querySelectorAll('span[data-n]')) {
       const n = +sp.dataset.n;
       sp.className = n < k ? 'done' : n === k ? 'now' : '';
       if (n < k) { sp.setAttribute('role', 'button'); sp.tabIndex = 0; if (n === k - 1) sp.classList.add('last'); if (br.at() != null && n === br.at() - 1) sp.classList.add('view'); } else { sp.removeAttribute('role'); sp.removeAttribute('tabindex'); }
@@ -5411,7 +5416,7 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false) {
       sp.textContent = hidden ? (n % 2 === 0 ? `${n / 2 + 1}.…` : '…') : label(n);
       sp.style.opacity = n < P.from && n >= k ? '.6' : '';
     }
-    const lm = $('#lm'), on = lm.querySelector('.now, .view') || lm.lastElementChild; lm.scrollLeft = Math.max(0, on.offsetLeft - lm.offsetLeft - lm.clientWidth / 2);
+    const lm = $('#lm'), on = lm.querySelector('.now, .view') || [...lm.querySelectorAll('span[data-n]')].pop(); lm.scrollLeft = Math.max(0, on.offsetLeft - lm.offsetLeft - lm.clientWidth / 2);
   };
   const say = (t, cls = '') => { $('#msg').className = 'msg ' + cls; $('#msg').textContent = t; };
   let hinted = false;
@@ -5427,13 +5432,14 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false) {
   // his move was as good as the line's: the same question again, the line's move still unsaid
   const askAgain = async () => {
     await board.set(fenAt(k), false); if (sidP !== SID) return; if (k > 0) board.lastMove(ucis[k - 1]);
-    const guided = round === 'guided';
-    bsSet(view, 'ask', { say: '', why: '', act: btns(['hint', hinted || guided ? 'Show move' : 'Hint', 'alt']) }); $('#hint').onclick = guided ? showMove : hint;
+    const guided = round === 'guided'; // there the line's move and its reason stay on screen
+    bsSet(view, 'ask', { say: '', why: '', act: guided ? '' : btns(['hint', hinted ? 'Show move' : 'Hint', 'alt']) });
+    if (guided) { board.arrow(ucis[k], 'good'); showWhy(k); phase(); } else $('#hint').onclick = hint;
     say(ALSO_SAY, 'ok'); if (hinted) board.mark(ucis[k].slice(0, 2), 'hint'); board.enable(T.side); if (NAVP) NAVP();
   };
-  const showWhy = (n, after = false) => {
+  const showWhy = n => {
     const r = P.why[moves[n]];
-    $('#why').innerHTML = r ? `<div class="helpbox">${after ? `<p><b>${esc(heLabel(n))}</b></p>` : ''}<p>${esc(r)}</p></div>` : ''; // (before the move the line above already names it)
+    $('#why').innerHTML = r ? `<div class="helpbox"><p>${esc(r)}</p></div>` : ''; // (the line above already names the move)
   };
   // a question or the plan needs the room: the move strip and the step buttons step aside (the board stays where it is)
   const bare = on => { for (const id of ['#bnav', '#lm', '#phase']) $(id).hidden = on; };
@@ -5443,19 +5449,18 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false) {
     await br.idle(); if (sidP !== SID) return;
     const jump = redo ? redo.find(n => n >= k) - 2 : 0;
     if (jump > k) { k = jump; await board.set(fenAt(k), false); if (sidP !== SID) return; board.lastMove(ucis[k - 1]); }
-    const plays = () => k % 2 !== mine || (round !== 'guided' && (redo ? !redo.includes(k) : k < newFirst && !leadMe()));
+    const plays = () => k % 2 !== mine || (round === 'guided' ? k < newFirst : redo ? !redo.includes(k) : k < newFirst && !leadMe());
     const over = () => k >= ucis.length || (!!redo && k > redo[redo.length - 1]);
     while (!over() && plays()) {
-      paint(); await new Promise(r => setTimeout(r, round !== 'guided' && k < newFirst ? leadWait() : moveWait())); if (sidP !== SID) return; await br.idle(); if (sidP !== SID) return; await board.play(ucis[k], true); sfx.move(); k++;
+      paint(); await new Promise(r => setTimeout(r, k < newFirst ? leadWait() : moveWait())); if (sidP !== SID) return; await br.idle(); if (sidP !== SID) return; await board.play(ucis[k], true); sfx.move(); k++;
     }
     await br.idle(); if (sidP !== SID) return;
     paint();
     if (over()) { keep(); return endRound(); }
     board.cb.removeArrows();
     hinted = false; shownNow = false; missedHere = missedAt === k; missedAt = -1; keep();
-    if (round !== 'guided' || k < P.from) warmFair(); // asked from memory
-    if (round === 'guided' && k < P.from) say(`${played()}Your move: you know this part already.`);
-    else if (round === 'guided') { board.arrow(ucis[k], 'good'); showWhy(k); say(`${played()}Play ${moves[k]} (green arrow).`); }
+    warmFair();
+    if (round === 'guided') { board.arrow(ucis[k], 'good'); showWhy(k); say(`${played()}Play ${moves[k]} (green arrow).`); }
     else {
       say(`${played()}${isLead() ? 'Your move: you know this part already.' : 'Your move.'}`); $('#why').innerHTML = '';
       $('#act').innerHTML = btns(['hint', 'Hint', 'alt']); $('#hint').onclick = hint;
@@ -5468,8 +5473,7 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false) {
       if (round !== 'guided' && !missedHere) weak.delete(k);
       // reasons only while learning the new moves; from memory it stays quiet unless you go wrong
       bsSet(view, 'ask', { say: '', act: '' }); board.clearMarks('hint'); phase();
-      if (round === 'guided' && k < P.from && P.why[moves[k]]) showWhy(k, true);
-      else $('#why').innerHTML = '';
+      $('#why').innerHTML = '';
       $('#msg').className = 'msg'; k++; missedHere = false; keep(); await step(); // kept at once: leaving while the reply plays loses nothing
     } else {
       // the move of another line of yours from this position (the same position by another move order): not a slip (OP-4)
@@ -5484,8 +5488,8 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false) {
       // the move of my other opening from here (a gambit beside my White lines): not a miss, and the move asked for stays unsaid
       const U = san && otherOpening(activeTrees(), T, fenAt(k), san);
       if (U && san !== moves[k]) { await board.set(fenAt(k), false); if (sidP !== SID) return; $('#msg').className = 'msg warn'; $('#msg').innerHTML = otherOpeningHtml(U, T); board.enable(T.side); if (NAVP) NAVP(); return; }
-      // as good as the line's move, asked from memory: not a miss either
-      if (san && san !== moves[k] && (round !== 'guided' || k < P.from) && !shownNow) {
+      // as good as the line's move: not a miss either (in the guided step also after the move was shown: the arrow shows it all along)
+      if (san && san !== moves[k] && (round === 'guided' || !shownNow)) {
         const at = k; board.disable(); if (NAVP) NAVP();
         bsSet(view, 'checking', { msg: 'Checking…', say: '', why: '', act: '' });
         const ok = await fairMove(T, P, at, san);
