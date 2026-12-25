@@ -68,8 +68,6 @@ export const T = {
   wonMate: 'Checkmate. You won.',
   lostMate: 'He checkmated you.',
   drawn: 'The game ended in a draw.',
-  decidedWin: 'The game is decided: you are winning.',
-  decidedLoss: 'The game is decided: he is winning.',
   stopped: 'You stopped here.',
   noReview: "Couldn't review this line.",
   noReviewSub: 'Its moves did not replay cleanly, so nothing is counted. Analyse opens at the last good move.',

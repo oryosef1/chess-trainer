@@ -68,8 +68,6 @@ export const HE_SPAR = {
   'Checkmate. You won.': 'מט. ניצחת.',
   'He checkmated you.': 'הוא נתן לך מט.',
   'The game ended in a draw.': 'המשחק נגמר בתיקו.',
-  'The game is decided: you are winning.': 'המשחק הוכרע: אתה מנצח.',
-  'The game is decided: he is winning.': 'המשחק הוכרע: הוא מנצח.',
   'You stopped here.': 'עצרת כאן.',
   "Couldn't review this line.": 'לא הצלחתי לסקור את הוריאנט הזה.',
   'Its moves did not replay cleanly, so nothing is counted. Analyse opens at the last good move.': 'לא הצלחנו לשחזר את המסעים של הווריאנט הזה, אז הוא לא נספר. הניתוח נפתח במסע התקין האחרון.',

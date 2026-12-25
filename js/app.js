@@ -3233,8 +3233,8 @@ function pickReply(res, fen, lvKey = level()) {
 // `goal` (optional) turns it into a challenge: won at +6 or mate, lost below 60% or after 40 moves.
 // exam (opening sparring, docs/specs/2026-12-18-sparring.md D6): as in a real game. No check of his moves, no takeback, no eval bar, no
 // strength chips, no Undo or Restart; the only button is exitLabel ("Stop here", on his turn). It ends after maxMoves of his moves, at the end
-// of the game, or when he stops: onDone(record, why, more) with why 'max' | 'stop' | 'over' | 'decided'; more() (after 'max' or 'stop') plays
-// on to the end of the game: mate, a draw, or 3 searches in a row at 97% or more or at 3% or less. The record holds every ply:
+// of the game, or when he stops: onDone(record, why, more) with why 'max' | 'stop' | 'over'; more() (after 'max' or 'stop') plays
+// on to the end of the game: mate, a draw (by repetition too) or his own stop. The record holds every ply:
 // { color, startPly, plies: [{ fen, fenAfter, uci, san, ev, evNext }] } (ev: the search before the move, evNext after it, null = game over).
 // countText(k, max) fills the move counter (k = the move he is about to play).
 // from: { start, moves } leading to startFen (the game from move 1, for "Analyze from here"; else the analysis starts at startFen)
@@ -3244,16 +3244,14 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   const lvk = () => strength || level();
   const maxNow = () => (limit && maxMoves !== Infinity ? Math.min(maxMoves, limit(rec)) : maxMoves);
   const f0 = startFen.split(' '), rec = { color, startPly: (Math.max(1, parseInt(f0[5], 10) || 1) - 1) * 2 + (f0[1] === 'b' ? 1 : 0), plies: [] };
-  let examDone = false, streak = 0, unlimited = false, judged = false; // judged: there was a result, so leaving is no longer a skip (skipLabel)
+  let examDone = false, unlimited = false, judged = false; // judged: there was a result, so leaving is no longer a skip (skipLabel)
   // exam: the end, and the way on
   const examEnd = why => {
     if (examDone) return; examDone = true; ended = true; busy = false; board.disable(); delete document.body.dataset.poReady;
-    const more = why === 'max' || why === 'stop' ? () => { if (!examDone) return; /* once per verdict: a second call would start a second reply */ examDone = false; ended = false; unlimited = true; maxMoves = Infinity; streak = 0; resume(); } : null;
+    const more = why === 'max' || why === 'stop' ? () => { if (!examDone) return; /* once per verdict: a second call would start a second reply */ examDone = false; ended = false; unlimited = true; maxMoves = Infinity; resume(); } : null;
     if (window.__ct && window.__ct.badRecord && rec.plies.length > 1) rec.plies[rec.plies.length - 1].uci = 'a1a1'; // dev only: a record that does not replay (e2e/nav-flows.mjs)
     if (onDone) onDone(rec, why, more);
   };
-  // exam: a search seen from his side; after Keep playing, 3 in a row at 97% or more (or 3% or less) decide the game
-  const noteSearch = line => { if (!exam || !line) return false; const w = winFor(line, color); streak = w >= 97 || w <= 3 ? streak + 1 : 0; if (unlimited && streak >= 3) { examEnd('decided'); return true; } return false; };
   let exited = false;
   const sid = SID, myBoard = board, gone = () => exited || sid !== SID || board !== myBoard || !$('#prompt');
   const sc = $('#scrub'); if (sc) sc.hidden = true;
@@ -3335,8 +3333,9 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     };
   }
   const over = fen => {
-    const c = new Chess(fen);
-    if (!c.isGameOver()) return false;
+    const c = new Chess(fen), fens = hist.map(h => h.fen); if (fens[fens.length - 1] !== fen) fens.push(fen);
+    // (a game played on to its end has nothing else to stop a repetition: a Chess made from a FEN has no history)
+    if (!c.isGameOver() && !(unlimited && threefold(fens))) return false;
     const iWon = c.isCheckmate() && c.turn() !== color;
     if ($('#evt')) $('#evt').textContent = c.isCheckmate() ? (iWon ? 'Checkmate!' : 'You are mated') : 'Draw';
     const gt = goal ? goal.type || 'convert' : null;
@@ -3411,7 +3410,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     busy = true;
     try { mine = await engine.search(top.fen, { nodes: 120000, multipv: 3 }); } catch (e) { mine = { l: [] }; }
     if (gone()) return;
-    if (exam && mine.l.length) { const lp = rec.plies[rec.plies.length - 1]; if (lp && lp.evNext === undefined) lp.evNext = mine; if (noteSearch(mine.l[0])) return; }
+    if (exam && mine.l.length) { const lp = rec.plies[rec.plies.length - 1]; if (lp && lp.evNext === undefined) lp.evNext = mine; }
     if (!mine.l.length) { busy = false; say(exam ? 'The engine did not answer.' : 'The engine did not answer. Tap Restart, or Undo.', 'bad'); return; }
     setBar(mine.l[0]); tries = 0; helped = false; busy = false;
     if (goal && goal.type === 'hold' && !hold) { const w0 = winFor(mine.l[0], color); hold = { startWin: w0, floor: Math.round(holdFloor(w0)) }; const h = $('#holdinfo'); if (h) h.textContent = CT.holdNote(Math.round(w0), hold.floor); }
@@ -3457,7 +3456,6 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     if (exam) { // as in a real game: the move stands, nothing is checked or said
       rec.plies.push({ fen: before, fenAfter: after, uci, san, ev: mine, evNext: reply });
       hist.push({ fen: after, uci }); movesText(); // (busy stays on through his reply: Stop is refused meanwhile, or it would end the exam with a reply still to be played)
-      if (noteSearch(reply.l[0])) return;
       if (myMoves() >= maxNow()) return examEnd('max');
       return engineMove(reply, after);
     }
@@ -7189,7 +7187,6 @@ const sparEndText = (rec, why, color) => {
   if (why === 'stop') return SPT.stopped;
   const last = rec.plies[rec.plies.length - 1];
   if (why === 'over' && last) { const c = new Chess(last.fenAfter); return c.isCheckmate() ? (c.turn() === color ? SPT.lostMate : SPT.wonMate) : SPT.drawn; }
-  if (why === 'decided' && last && last.evNext && last.evNext.l.length) return winFor(last.evNext.l[0], color) >= 50 ? SPT.decidedWin : SPT.decidedLoss;
   return '';
 };
 // the worst move, if it is a Mistake or worse: its position, the arrows and the explanation (as at the end of a coach game)
@@ -7227,7 +7224,7 @@ function sparShowVerdict(sess, round, { more = null, restored = false } = {}) {
   const chips = LABELS.filter(l => v.mine[l]).map(l => `<span class="tag spl">${lbIconH(l, 'sm')} <span>${esc(LABEL_EN[l])}</span> <b>${v.mine[l]}</b></span>`).join(' ');
   const wst = sparWorst(round), tm = sparTreeMoves(round);
   $('#prompt').textContent = round.endText || '';
-  if (!restored && (round.endText === SPT.wonMate || round.endText === SPT.decidedWin)) motion.confetti();
+  if (!restored && round.endText === SPT.wonMate) motion.confetti();
   $('#msg').className = 'msg ' + (v.mistakes.length ? 'bad' : 'ok'); $('#msg').textContent = v.sentence;
   $('#exp').innerHTML = `<div class="helpbox spv" id="spverdict"><p>${esc(v.oppSentence)}</p><p class="spchips" style="display:flex;flex-wrap:wrap;gap:6px">${chips}</p>
       ${v.startW != null && v.endW != null ? `<p class="soft">${esc(SPT.winFact(Math.round(v.startW), Math.round(v.endW)))}</p><div class="rvgraph small" role="img">${rvGraphHtml(WP, N, N, v.labels.filter(e => e.color === color && !e.beyond && OWN_BAD.includes(e.label)).map(e => ({ pos: e.i + 1, label: e.label })))}</div>` : ''}
