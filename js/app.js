@@ -3257,11 +3257,11 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   const lvk = () => strength || level();
   const maxNow = () => (limit && maxMoves !== Infinity ? Math.min(maxMoves, limit(rec)) : maxMoves);
   const f0 = startFen.split(' '), rec = { color, startPly: (Math.max(1, parseInt(f0[5], 10) || 1) - 1) * 2 + (f0[1] === 'b' ? 1 : 0), plies: [] };
-  let examDone = false, unlimited = false, judged = false; // judged: there was a result, so leaving is no longer a skip (skipLabel)
+  let examDone = false, unlimited = false, keptAt = 0, judged = false; // judged: there was a result, so leaving is no longer a skip (skipLabel)
   // exam: the end, and the way on
   const examEnd = why => {
     if (examDone) return; examDone = true; ended = true; busy = false; board.disable(); delete document.body.dataset.poReady;
-    const more = why === 'max' || why === 'stop' ? () => { if (!examDone) return; /* once per verdict: a second call would start a second reply */ examDone = false; ended = false; unlimited = true; maxMoves = Infinity; resume(); } : null;
+    const more = why === 'max' || why === 'stop' ? () => { if (!examDone) return; /* once per verdict: a second call would start a second reply */ examDone = false; ended = false; unlimited = true; keptAt = hist.length - 1; maxMoves = Infinity; resume(); } : null;
     if (window.__ct && window.__ct.badRecord && rec.plies.length > 1) rec.plies[rec.plies.length - 1].uci = 'a1a1'; // dev only: a record that does not replay (e2e/nav-flows.mjs)
     if (onDone) onDone(rec, why, more);
   };
@@ -3346,8 +3346,9 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     };
   }
   const over = fen => {
-    const c = new Chess(fen), fens = hist.map(h => h.fen); if (fens[fens.length - 1] !== fen) fens.push(fen);
-    // (a game played on to its end has nothing else to stop a repetition: a Chess made from a FEN has no history)
+    const c = new Chess(fen), fens = hist.slice(keptAt).map(h => h.fen); if (fens[fens.length - 1] !== fen) fens.push(fen);
+    // (a game played on to its end has nothing else to stop a repetition: a Chess made from a FEN has no history. Counted from Keep playing:
+    // a repetition inside the 10 moves must not end the game the moment he asks to play on)
     if (!c.isGameOver() && !(unlimited && threefold(fens))) return false;
     const iWon = c.isCheckmate() && c.turn() !== color;
     if ($('#evt')) $('#evt').textContent = c.isCheckmate() ? (iWon ? 'Checkmate!' : 'You are mated') : 'Draw';
