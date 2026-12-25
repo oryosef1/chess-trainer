@@ -139,6 +139,8 @@ test('the proofs of delivery stay small, and a device left alone keeps its lates
   const kept = S.pruneAcks(acks);
   assert.equal(Object.keys(kept).length, S.ACK_SESSIONS + 1);
   assert.ok(kept['phone.x'] === 1 && kept['desk.39'] === 139 && !kept['desk.0']);
+  // the clock went back: this page's number is the lowest of all, and it is still the one its unheard write is known by
+  assert.equal(S.pruneAcks({ ...acks, [S.SESSION.split('.')[0] + '.newer']: 500, [S.SESSION]: 0.5 })[S.SESSION], 0.5);
 });
 
 test('a backup brings no proofs of delivery with it: they speak of writes to the database it came from', async () => {

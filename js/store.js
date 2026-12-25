@@ -299,6 +299,7 @@ const latest = (o, n) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 
 export function pruneAcks(acks) {
   const all = latest(acks, Infinity), keep = new Map(all.slice(0, ACK_SESSIONS)), seen = new Set();
   for (const [s, n] of all) { const d = s.split('.')[0]; if (!seen.has(d) && seen.size < ACK_DEVICES) { seen.add(d); keep.set(s, n); } }
+  if (acks[SESSION]) keep.set(SESSION, acks[SESSION]); // (this page's own stays, also when the clock went back and it looks the oldest)
   return Object.fromEntries(keep);
 }
 let hist = []; // this page's settings writes not yet acknowledged: { n, raw (the body), sent (handed to the database) }
