@@ -258,6 +258,16 @@ window.__codeFailed = function () {
 // if the app's code never starts (a file failed to load), or the start waits on the network, say so instead of loading forever (below)
 window.__boot = 'code'; window.__bootErr = '';
 addEventListener('error', function (e) { if (!window.__bootErr) window.__bootErr = (e && e.message) || ''; });
+// the sign-in code from Google (js/fb.js imports it: without it the app's code cannot start): is it saved, or can it be fetched within ms?
+window.__sdkThere = function (ms) {
+  var urls = [].map.call(document.querySelectorAll('link[rel="modulepreload"][href^="https://www.gstatic.com/firebasejs/"]'), function (l) { return l.href; });
+  return new Promise(function (res) {
+    var ctl = window.AbortController ? new AbortController() : null;
+    var t = setTimeout(function () { res(false); if (ctl) ctl.abort(); }, ms);
+    Promise.all(urls.map(function (u) { return fetch(u, ctl ? { signal: ctl.signal } : {}).then(function (r) { if (!r.ok) throw r.status; return r.arrayBuffer(); }); }))
+      .then(function () { clearTimeout(t); res(true); }, function () { clearTimeout(t); res(false); });
+  });
+};
 // a module of one version beside another's ("does not provide an export named …", a failed module script): take the server's code again. The
 // 'Try again' button of a stuck start does the same. It deletes the saved code only when the server really answers with a whole js/version.js
 // (offline, or on a dead link, the saved copy is all there is), and never while a newer version is installing or waiting: that one takes over.
@@ -281,8 +291,9 @@ window.__fixCode = function () {
         w.addEventListener('statechange', take); sw.addEventListener('controllerchange', go); take(); setTimeout(go, 60000);
         return;
       }
-      // nothing newer: the saved code itself is bad. Without the worker the next load is the server's, and the worker installs afresh.
-      return Promise.resolve(reg && reg.unregister()).then(drop).then(go);
+      // nothing newer: the saved code itself is bad. Without the worker the next load is the server's, and the worker installs afresh. Not without
+      // Google's code, though: no worker could install then, and the saved copy would be lost for nothing.
+      return window.__sdkThere(8000).then(function (there) { return there ? Promise.resolve(reg && reg.unregister()).then(drop).then(go) : go(); });
     });
   }).catch(go);
 };
@@ -316,6 +327,14 @@ function stuckCard() {
       + '<button type="button" id="openoffline">' + say('Open offline', 'פתח בלי רשת') + '</button> <button type="button" class="alt" onclick="location.reload()">' + again + '</button>';
   }
   sk.appendChild(card);
+  // the code never started because Google's part of it is not here (blocked, or a link that does not reach it): say that, and only load again
+  if (window.__boot === 'code') window.__sdkThere(6000).then(function (there) {
+    if (there || !card.isConnected) return;
+    card.innerHTML = '<p><b>' + say('The sign-in code from Google has not arrived yet.', 'קוד הכניסה של Google עוד לא הגיע.') + '</b></p><p>'
+      + say('The app cannot start without it. On a slow network, wait a little. Otherwise check for a block or a filter on www.gstatic.com, then tap Try again.',
+        'האפליקציה לא יכולה להתחיל בלעדיו. ברשת איטית, תחכה קצת. אחרת תבדוק אם יש חסימה או סינון של www.gstatic.com, ואז תלחץ על "נסה שוב".') + '</p>'
+      + '<button type="button" onclick="location.reload()">' + again + '</button>';
+  });
   var b = document.getElementById('openoffline'); if (b) b.onclick = function () { b.disabled = true; if (window.__openOffline) window.__openOffline(); };
 }
 setTimeout(stuckCard, 8000);

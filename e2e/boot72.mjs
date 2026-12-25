@@ -3,10 +3,10 @@
 // mark in js/app.js and css/base.css, so a mix of two releases is seen. The released worker it replaces comes from git (36bc01d, ct-v69).
 // The worker runs with the strict check (no localhost leniency) and shorter time limits. Google's two hosts are stand-ins of this test's own, and
 // no other host answers. The app runs on the real load path (signed in, Firestore faked: e2e/fakefb.mjs).
-//   CT_E2E=boot72 node e2e/run.mjs        CT_ONLY=first,faults,fix,tabs,apply,broken,step narrows it
+//   CT_E2E=boot72 node e2e/run.mjs        CT_ONLY=first,faults,fix,tabs,apply,broken,sdk,data,step narrows it
 import http from 'node:http';
 import https from 'node:https';
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, extname } from 'node:path';
@@ -36,7 +36,11 @@ export function release(v, { ref = null, patch = {} } = {}) {
   const body = p => {
     if (made.has(p)) return made.get(p);
     let b = null;
-    if (p === 'shell.json' && !ref) b = Buffer.from(text({ v, files: Object.fromEntries(readWorker(String(body('sw.js'))).shell.map(e => [e, sha(body(fileOf(e)))])) }));
+    if (p === 'shell.json' && !ref) {
+      const shell = readWorker(String(body('sw.js'))).shell, hashes = some => Object.fromEntries(some.map(e => [e, sha(body(fileOf(e)))]));
+      const data = readdirSync(join(ROOT, 'data')).filter(f => f.endsWith('.json')).map(f => './data/' + f).filter(e => !shell.includes(e));
+      b = Buffer.from(text({ v, files: hashes(shell), data: hashes(data) }));
+    }
     else { if (ref) b = fromGit(ref, p); else try { b = readFileSync(join(ROOT, p)); } catch (e) { /* not there */ } }
     const edit = f => { if (b) b = Buffer.from(f(String(b))); };
     if (p === 'sw.js' || p === 'js/version.js') edit(s => s.replace(/V = 'ct-v\d+'/, `V = '${v}'`));
@@ -89,11 +93,14 @@ export async function site(rel) {
 export async function google() {
   const dir = mkdtempSync(join(tmpdir(), 'boot72-'));
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=www.gstatic.com', '-keyout', join(dir, 'k'), '-out', join(dir, 'c')], { stdio: 'ignore' });
-  const g = { down: false }, F = FAKES();
+  // g.down: drops every request, g.hang: never answers for an SDK file, g.fresh: nothing may be kept by the browser's own HTTP cache
+  const g = { down: false, hang: false, fresh: false }, F = FAKES();
   const srv = https.createServer({ key: readFileSync(join(dir, 'k')), cert: readFileSync(join(dir, 'c')) }, (req, res) => {
     if (g.down) return req.socket.destroy();
     const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'cache-control': 'max-age=31536000' };
     const name = req.url.split('?')[0].split('/').pop();
+    if (g.fresh) h['cache-control'] = 'no-store';
+    if (F[name] && g.hang) return;
     if (F[name]) return res.writeHead(200, { ...h, 'content-type': 'text/javascript' }).end(F[name]);
     res.writeHead(200, { ...h, 'content-type': 'application/json' }).end('{"users":[{"localId":"u1"}]}');
   });
@@ -171,7 +178,7 @@ export async function boot72() {
     if (only && !only.includes(name)) return;
     console.log(`-- ${name}`);
     const t = Date.now(), open = [];
-    g.down = false;
+    g.down = g.hang = g.fresh = false;
     const kit = async (rel, o) => { const st = await site(rel), ctx = await context(br, o); open.push(ctx, st); return { st, ctx }; };
     const installed = async (rel, o) => { const k = await kit(rel, o); k.page = await openPage(k.ctx, k.st, db); await install(k.page); return k; };
     try { await fn({ kit, installed }); } catch (e) { check(false, `${name}: stopped: ${e.message.split('\n')[0]}`, e.stack.split('\n').slice(1, 4)); }
@@ -378,6 +385,82 @@ export async function boot72() {
       await p.close();
       p = await openPage(ctx, st, db);
       check(on(p.first, 'ct-v74') && await documents(p) <= 2, `broken release (${what}): the next open runs the good one (${await documents(p)} loads)`, p.first || await state(p));
+      await ctx.close();
+    }
+  });
+
+  // ---------- without Google's part of the app (the sign-in code) ----------
+  const SDK = 'https://www.gstatic.com/';
+  const sdkKept = page => page.evaluate(async from => (await (await caches.open('firebase-ct')).keys()).filter(r => r.url.startsWith(from)).length, SDK);
+  const googleCard = (page, ms = 25000) => until(async () => { const c = (await state(page)).card; return /gstatic/.test(c) && c; }, ms);
+  await part('sdk', async ({ kit, installed }) => {
+    g.fresh = true;
+    let { st, ctx, page } = await installed(v72);
+    check(await sdkKept(page) === 3, 'sdk: a finished install has the three sign-in files saved', await sdkKept(page));
+    // a release while Google cannot be reached and the files are gone
+    st.rel = v73;
+    for (const [what, set] of [['refused', () => { g.down = true; }], ['never answered', () => { g.hang = true; }]]) {
+      await page.evaluate(() => caches.delete('firebase-ct'));
+      set();
+      const end = await update(page), w = await workers(page);
+      check(end === 'failed' && !w.waiting && w.caches.includes('ct-v72') && !w.caches.includes('ct-v73'), `sdk: Google ${what}: the new version does not count as installed, the old one stays`, { end, ...w });
+      g.down = g.hang = false;
+    }
+    // Try again with nothing to sign in with: the saved copy is not thrown away
+    g.down = true;
+    const n = await loads(page);
+    await page.evaluate(() => window.__fixCode()).catch(() => {});
+    await until(async () => await n() > 0, 25000);
+    await sleep(500);
+    check((await workers(page)).caches.includes('ct-v72'), 'sdk: Try again while Google cannot be reached keeps the saved copy', await workers(page));
+    const card = await googleCard(page);
+    check(card && /Try again/.test(card), 'sdk: installed, the files missing and Google blocked: the card says what is missing', card || await state(page));
+    await ctx.close();
+
+    for (const [what, set, lang, words] of [['refused', () => { g.down = true; }, 'he', /[א-ת]{3}.*gstatic/], ['silent', () => { g.hang = true; }, 'en', /sign-in code from Google/]]) {
+      g.down = g.hang = false; set();
+      ({ st, ctx } = await kit(v72, { lang }));
+      page = await openPage(ctx, st, db, { wait: false });
+      const got = await googleCard(page);
+      check(got && words.test(got), `sdk: first visit, Google ${what}: a plain message with a button, in ${lang === 'he' ? 'Hebrew' : 'English'}`, got || await state(page));
+      await shot(page, `boot72-first-sdk-${lang}`);
+      g.down = g.hang = false;
+      await page.click('#stuckcard button').catch(() => {});
+      check(await drawn(page, 30000), `sdk: first visit, Google ${what}, then back: Try again starts the app`, await state(page));
+      await ctx.close();
+    }
+  });
+
+  // ---------- an offline start right after an update still has the data files ----------
+  await part('data', async ({ installed }) => {
+    // data files a phone has fetched when idle (js/warm.js): one the next release changes, one it does not, one that will not arrive
+    const FILES = ['data/models.json', 'data/lessons2.json', 'data/puzzles.json'];
+    const next = release('ct-v73', { patch: { 'data/models.json': s => s + '\n \n', 'data/puzzles.json': s => s + '\n' } });
+    for (const lost of [false, true]) {
+      const what = lost ? 'data, one file not arriving' : 'data';
+      const { st, ctx, page } = await installed(v72);
+      await page.evaluate(files => Promise.all(files.map(f => fetch(f).then(r => r.arrayBuffer()))), FILES);
+      const held = () => page.evaluate(files => caches.keys().then(async ks => { const out = {}; for (const f of files) for (const k of ks.filter(x => /^ct-v/.test(x))) { const hit = await (await caches.open(k)).match(f, { ignoreSearch: true }); if (hit) out[k + ' ' + f] = (await hit.arrayBuffer()).byteLength; } return out; }), FILES);
+      check(await until(async () => Object.keys(await held()).length === 3, 15000), `${what}: they are saved with the version`, await held());
+      st.rel = next;
+      st.fault = lost ? p => (p === 'data/puzzles.json' ? { status: 503 } : null) : null;
+      st.log.length = 0;
+      check(await update(page) === 'installed', `${what}: the new version installs`, await workers(page));
+      check(!st.log.some(r => r.p === 'data/lessons2.json' && r.cc === 'max-age=0'), `${what}: the unchanged file is not downloaded again`);
+      st.fault = null; st.down = true; g.down = true;
+      await page.evaluate(() => sessionStorage.removeItem('ctSwap'));
+      await page.reload({ waitUntil: 'commit' });
+      let s = await drawn(page, 30000);
+      check(on(s, 'ct-v73'), `${what}: offline right after the update, the new version starts`, s || await state(page));
+      const now = await held(), size = f => next.body(f).length;
+      check(now['ct-v73 data/models.json'] === size('data/models.json') && now['ct-v73 data/lessons2.json'] === size('data/lessons2.json') && now['ct-v73 data/puzzles.json'] === (lost ? undefined : size('data/puzzles.json')),
+        `${what}: it holds the release's own data files${lost ? ', and no older copy of the one that did not arrive' : ''}`, now);
+      for (const hash of ['openings', 'games', 'train', 'today']) {
+        await go(page, hash);
+        s = await drawn(page, 15000);
+        check(s && s.text.length > 60 && !s.card && !page.errors.length, `${what}: offline, ${hash} opens`, s ? { card: s.card, errors: page.errors.slice(0, 2), text: s.text.slice(0, 80) } : await state(page));
+      }
+      st.down = false; g.down = false;
       await ctx.close();
     }
   });
