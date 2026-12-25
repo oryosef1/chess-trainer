@@ -146,7 +146,8 @@ async function activate() {
   for (const k of names) if (k.startsWith('stage-') && num(k) <= num(V)) await caches.delete(k);
   await self.clients.claim();
 }
-// a new page: forget the pins of pages that are gone, and the caches nobody uses any more
+// a new page, or one that has drawn its first screen (the page a reload replaced is still listed while the new one is asked for): forget the pins
+// of pages that are gone, and the caches nobody uses any more
 async function prune() {
   const s = await pinState();
   if (!Object.keys(s.pins).length) return;
@@ -168,7 +169,10 @@ async function versionOf(e) {
 
 self.addEventListener('install', e => { e.waitUntil(install()); });
 self.addEventListener('activate', e => { e.waitUntil(activate()); });
-self.addEventListener('message', e => { if (e.data === 'ct-skip') self.skipWaiting(); });
+self.addEventListener('message', e => {
+  if (e.data === 'ct-skip') self.skipWaiting();
+  if (e.data === 'ct-prune') e.waitUntil(prune().catch(() => {}));
+});
 
 let listed = null; // the paths of the SHELL files: only an install writes them
 const inShell = path => (listed || (listed = new Set(SHELL.map(u => new URL(u, location.href).pathname)))).has(path);

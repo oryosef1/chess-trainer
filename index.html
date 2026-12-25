@@ -388,6 +388,8 @@ setTimeout(stuckCard, 8000);
   // The worker (offline, and the cross-origin isolation the engine's threads need) is registered once the first screen is up (the app's ct-ready
   // event) and the page is idle, so its install never competes with the first load for the network; 20 s after load at the latest.
   var done = false, register = function () { if (done) return; done = true; sw.register('sw.js').then(function (r) { reg = r; }).catch(function () {}); };
+  // (the first screen is up: the worker may drop what only the pages before this one used)
+  addEventListener('ct-ready', function () { if (sw.controller) sw.controller.postMessage('ct-prune'); });
   addEventListener('ct-ready', function () { setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(register, { timeout: 5000 }); else register(); }, 3000); });
   addEventListener('load', function () { setTimeout(register, 20000); });
 }());

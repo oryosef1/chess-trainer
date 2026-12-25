@@ -261,9 +261,8 @@ test("an older SDK's files stay while a page still runs an older version, and go
   await w.run('activate');
   assert.equal(s.all.get('firebase-ct').size, 3);
   windows.length = 0;
-  let done = null;
-  w.on.fetch({ request: new Req('./', { mode: 'navigate' }), respondWith: p => p.catch(() => {}), waitUntil: p => { done = p; }, clientId: '' });
-  await done;
+  await w.run('message', { data: 'ct-prune' }); // (a page that has drawn its first screen says so)
+  assert.equal(s.all.has(OLD), false);
   assert.deepEqual([...s.all.get('firebase-ct').keys()].sort(), [other, mine].sort());
 });
 
