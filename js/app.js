@@ -5758,7 +5758,7 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
     if (round === 'guided') {
       if (ask(endRound)) return;
       round = 'memory';
-      return next('Now play it again, from memory.', 'ok');
+      return next('Now play it again.', 'ok'); // (the step line above says it is from memory)
     }
     const nx = nextRun({ errors, missed: [...weak], knew });
     if (nx.do === 'relearn') { // not remembered: taught as a new one
