@@ -36,7 +36,7 @@ export function openSetup(root, o) {
       <div class="su-pal" dir="ltr"></div>
       <div class="chips su-turn" role="group"><button type="button" data-turn="w">White to move</button><button type="button" data-turn="b">Black to move</button></div>
       <div class="su-tools"><button type="button" class="alt" id="suclear">Clear</button><button type="button" class="alt" id="pstart">Start position</button><button type="button" class="alt" id="suflip">Flip</button></div>
-      <textarea id="pfen" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      <textarea id="pfen" dir="ltr" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
       <div class="su-more">${o.games ? '<button type="button" class="ghost" id="sugames" aria-expanded="false">Open one of my games</button>' : ''}<button type="button" class="ghost" id="pcopy">Copy position</button></div>
       ${o.games ? `<div class="list su-games" hidden>${o.games}</div>` : ''}
     </div>

@@ -11534,7 +11534,7 @@ function vImport() {
     <input type="file" id="file" accept=".pgn,text/plain,application/x-chess-pgn,application/vnd.chess-pgn,*/*" style="position:absolute;width:1px;height:1px;opacity:0"></details>
     <div id="prog">${S.queue.length || S.sync.cur ? '<div id="qprog"></div>' : ''}</div></section>
     <details class="p5fold" id="bypaste"><summary><b>Or paste one game</b></summary>
-    ${cc ? '<p class="note">In the Chess.com app: open the game, Share, PGN, Copy.</p>' : ''}${li ? '<p class="note">On Lichess: open the game, then Share & export, and copy its PGN.</p>' : ''}<textarea id="paste" aria-label="${esc(trNow('Or paste one game'))}"></textarea>
+    ${cc ? '<p class="note">In the Chess.com app: open the game, Share, PGN, Copy.</p>' : ''}${li ? '<p class="note">On Lichess: open the game, then Share & export, and copy its PGN.</p>' : ''}<textarea id="paste" dir="ltr" aria-label="${esc(trNow('Or paste one game'))}"></textarea>
     <div class="row"><button type="button" class="alt" id="go">Import pasted text</button></div></details>` });
   wireBackTo('games');
   tickImport();
