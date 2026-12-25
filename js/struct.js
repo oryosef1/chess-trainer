@@ -1,6 +1,7 @@
 // Structure of the week (docs/specs/2026-12-22-structures.md): the pure part. One pawn structure at a time, seven days each.
 // The content of a structure is data/struct-<id>.json; the words of the screens are js/structtext.js.
 import { Chess } from '../lib/chess.js';
+import { structureOf } from './gamestruct.js';
 
 // in the order they are taught; `sicilian`: only for someone with a Sicilian switched on
 export const STRUCTS = [{ id: 'sicilian', file: 'data/struct-sicilian.json', sicilian: true }, { id: 'iqp', file: 'data/struct-iqp.json' }, { id: 'caro', file: 'data/struct-caro.json' }, { id: 'chain', file: 'data/struct-chain.json' }, { id: 'sicblack', file: 'data/struct-sicblack.json', sicilian: true }, { id: 'carlsbad', file: 'data/struct-carlsbad.json' }];
@@ -20,6 +21,27 @@ export const nextDay = (meta, id = CURRENT) => { for (let d = 1; d <= DAYS; d++)
 export const currentId = (meta, ids = ALL) => ids.find(id => nextDay(meta, id)) || null;
 // the last date any day of any structure was finished
 export const lastDate = meta => ALL.map(id => stateOf(meta, id).last || '').sort().pop() || null;
+
+// The finished ones of `ids`, the one finished last first. By the day it was finished (a day keeps the date of its first finish), so
+// doing an old check again does not move it; finished on one date: the one taught later.
+const finishedOn = (meta, id) => { const s = stateOf(meta, id); return [1, 2, 3, 4, 5, 6, 7].map(d => s['d' + d]).sort().pop(); };
+export const finishedIds = (meta, ids = ALL) => ids.filter(id => !nextDay(meta, id)).reverse().sort((a, b) => finishedOn(meta, b).localeCompare(finishedOn(meta, a)));
+
+/* ---------- the master games of a structure (data/models.json, played on #model-<index>) ---------- */
+// The structures a master game of each kind may belong to. Every kind stands here; [] is a decision too (the big centre is not one of
+// the structures). Opposite-side castling is about the kings: such a game counts only when the board shows the Sicilian pawns.
+export const MODEL_STRUCTS = {
+  'iqp-with': ['iqp'], 'iqp-against': ['iqp'], centre: [], carlsbad: ['carlsbad'],
+  'chain-black': ['chain'], 'chain-white': ['chain'], oppcastle: ['sicilian', 'sicblack'],
+};
+// The indices of the master games of one structure. The kind alone is not enough: the structure has to stand on that game's board, by the
+// same definition and for the same stretch as in his own games (js/gamestruct.js). The moves guessed are the winner's.
+export const mastersOf = (models, id) => models.flatMap((m, i) => ((MODEL_STRUCTS[m.kind] || []).includes(id) && (structureOf(m, m.winner) || {}).id === id ? [i] : []));
+// `of`: those indices, `done`: the games already played (S.meta.models). fresh: the next one not played (null: none); open: what a row opens
+export function mastersState(of, done = {}) {
+  const left = of.filter(i => done[i] == null), fresh = left.length ? left[0] : null;
+  return { total: of.length, played: of.length - left.length, fresh, open: fresh ?? (of.length ? of[0] : null) };
+}
 
 // A finished day. Every field merges between two devices on its own: dates only get set, counts only grow.
 // `date` is the date the day was STARTED: one begun before midnight and finished after it leaves the new date's day free.

@@ -229,7 +229,7 @@ Three pages of one design (`docs/specs/2026-12-22-ui-plan.md`, "Step 5"): a titl
 - Games (`#games`): the newest first, by day, 15 at a time and "Show more". A row is result, opponent, opening, reviewed or not; a tap opens the
   review. "Review your last game" only when a game waits. Filters and search behind "Filter and search"; Analysis board and Import are rows.
 - Learn (`#train`): the next thing to learn (the planner Today uses, `js/day.js`) and four rows: Puzzles (`#puzzles`: the drills in four folded
-  groups), Structures (the structure of the week, `#structure`, "N of 7 done"; the master games `#models` are a row there), Endgames
+  groups), Structures (the structure of the week, `#structure`, "N of 7 done"; each structure's page offers its own master games, and `#models`, all of them, is a row there), Endgames
   (`#endgames`) and Lessons (`#lessons`). The old `#tr-` addresses land on these.
 - Profile (`#me`, the round button): rating and level, this week in three facts, at most 3 weak spots (a tap trains one), the skills card, rows.
 

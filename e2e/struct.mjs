@@ -55,7 +55,8 @@ export async function struct({ url, browser }) {
   const failures = [], rows = [], englishLeft = [];
   // names of players and events are left as they are
   // the players and events are names; the game's title line is "A vs B" (the sweep matches in lower case)
-    const ign = [...opponentNames(), ...Object.values(DATA).flatMap(D => [...D.games.d2, ...D.games.d3]).flatMap(m => [`${m.w} vs ${m.b}`, m.white, m.black, m.event].map(x => x.toLowerCase()))];
+    const ign = [...opponentNames(), ...Object.values(DATA).flatMap(D => [...D.games.d2, ...D.games.d3]).flatMap(m => [`${m.w} vs ${m.b}`, m.white, m.black, m.event].map(x => x.toLowerCase())),
+      ...JSON.parse(readFileSync(new URL('../data/models.json', import.meta.url), 'utf8')).map(m => `${m.w} vs ${m.b}`.toLowerCase())];
   const check = (cond, msg) => { if (!cond) failures.push(msg); return cond; };
   for (const wide of [false, true]) for (const lang of ['en', 'he']) {
     const name = `${wide ? 'desk' : 'phone'}-${lang}`, sfx = (wide ? 'desk' : 'phone') + (lang === 'he' ? '-he' : '');
@@ -72,6 +73,20 @@ export async function struct({ url, browser }) {
       if (!en) for (const s of await visibleEnglish(page, ign)) englishLeft.push(`${name} ${where}: ${s}`);
       const s = await noHorizontalScroll(page); check(s.ok, tag(`horizontal scroll at ${where}: ${s.scrollWidth}>${s.clientWidth}`));
       if (shotName) await shot(page, `struct-${id === 'sicilian' ? '' : id + '-'}${shotName}-${sfx}`);
+    };
+    // the master games of a structure on the week's page: where the suggestion (main button, quiet row) and the current structure's row lead
+    const masters = () => page.evaluate(() => Object.fromEntries(Object.entries({ main: '#gomaster', early: '#view a[data-suggest]', row: '#view a[data-masters]' })
+      .map(([k, q]) => { const e = document.querySelector(q); return [k, e ? e.getAttribute('href') || e.innerText : null]; })));
+    // a master game to its end: the next question each time, answered with the master's move
+    const playMaster = async () => {
+      const moments = await page.evaluate(async () => (await (await fetch('data/models.json')).json())[+location.hash.split('-')[1]].moments);
+      for (let i = 0; i < 3 * moments.length + 3; i++) {
+        if (await page.$('#why .helpbox b')) return true;
+        await page.click('#nextq'); await page.waitForTimeout(700);
+        const mom = await page.evaluate(all => (window.__tb.inputOn ? all.find(x => x.ply === document.querySelectorAll('#lm span').length) : null), moments);
+        if (mom) { await play(page, mom.uci.slice(0, 4)); await page.waitForTimeout(1200); }
+      }
+      return false;
     };
     const state = () => page.evaluate(id => __ct.S.meta.struct?.[id] || {}, id);
     const home = () => page.evaluate(() => __ct.structHome);
@@ -288,6 +303,13 @@ export async function struct({ url, browser }) {
         check(h.id === 'iqp' && h.next === 1 && await page.evaluate(() => !!document.querySelector('#go')), tag('the next day it can start'));
         check(await page.evaluate(() => document.querySelectorAll('#view a.item[data-day]').length) === 7, tag('seven days are listed'));
         await look('home', 'home');
+        // its master games: one row, opening one that returns here (the finished Sicilian week has none, so nothing is suggested)
+        let mg = await masters();
+        check(/^#model-\d+-week$/.test(mg.row || '') && !mg.main && !mg.early, tag('a row for the master games of the current structure: ' + JSON.stringify(mg)));
+        await page.click('#view a[data-masters]'); await page.waitForTimeout(1500);
+        check(await page.evaluate(() => !!document.querySelector('#nextq')), tag('the master game opens'));
+        await page.click('.topbar .x'); await page.waitForTimeout(900);
+        check(await page.evaluate(() => location.hash === '#structure' && !!document.querySelector('#view a[data-masters]')), tag('closing it returns to the week'));
         const sicilian = await page.evaluate(() => JSON.stringify(__ct.S.meta.struct.sicilian));
         await week();
         check((await page.evaluate(() => JSON.stringify(__ct.S.meta.struct.sicilian))) === sicilian, tag('the first structure is not touched'));
@@ -296,6 +318,23 @@ export async function struct({ url, browser }) {
         check(h.id === 'caro' && h.next === 1, tag('the third structure is the current one: ' + JSON.stringify(h)));
         check(await page.evaluate(() => !document.querySelector('#go')), tag('it does not start on the day the second one was finished'));
         check(await page.evaluate(() => document.querySelectorAll('#view a[data-struct]').length) === 2, tag('the two finished ones are listed'));
+        // the finished week has a master game not played yet: the page's main button while the next structure waits
+        mg = await masters();
+        check(!!mg.main && !mg.early && !mg.row, tag('the finished week suggests its master game: ' + JSON.stringify(mg)));
+        const suggested = mg.main;   // (how many games a structure has is the data's business: nothing here counts on it)
+        await look('master game suggested', 'master-wait');
+        await page.click('#gomaster'); await page.waitForTimeout(1500);
+        check(await page.evaluate(() => /^#model-\d+-week$/.test(location.hash)), tag('the suggested game opens from the week'));
+        check(await playMaster(), tag('the master game is played to its end'));
+        await look('master game end', 'master-end');
+        await page.click('#nextq'); await page.waitForTimeout(900);
+        check(await page.evaluate(() => location.hash === '#structure'), tag('its end button returns to the week'));
+        mg = await masters();
+        check(mg.main !== suggested && !mg.early, tag('a played game is not suggested again: ' + JSON.stringify(mg)));
+        // the finished structure's own page counts it
+        await go(page, 'structure-iqp');
+        const count = await page.evaluate(() => (document.querySelector('#view a[data-masters]') || document.querySelector('#view .p5act'))?.innerText || '');
+        check(/(^|\D)1\D+\d+/.test(count), tag('the finished page counts the played one'));
       }
       if (name === FULL) {
         // the later ones: each can start the day after the one before it was finished
@@ -310,6 +349,11 @@ export async function struct({ url, browser }) {
           let h = await home();
           check(h.id === sid && h.next === 1 && await page.evaluate(() => !!document.querySelector('#go')), tag(`${sid} can start the next day`));
           await look('home', 'home');
+          if (sid === 'sicblack') {   // the day after the chain week: its master game is a quiet row, Start stays the main button
+            const mg = await masters();
+            check(/^#model-\d+-week$/.test(mg.early || '') && !mg.main, tag('the quiet suggestion of the week before: ' + JSON.stringify(mg)));
+            await look('suggestion row', 'master-row');
+          }
           await week();
           check((await page.evaluate(done => JSON.stringify(done.map(x => __ct.S.meta.struct[x])), done)) === before, tag('the finished ones are not touched'));
           done.push(sid);
@@ -324,6 +368,7 @@ export async function struct({ url, browser }) {
         const h = await home();
         check(h.id === null, tag('every structure is finished: ' + JSON.stringify(h)));
         check(await page.evaluate(() => document.querySelectorAll('#view a[data-struct]').length) === done.length, tag('all are listed to do again'));
+        check(!!(await masters()).main, tag('with all finished a master game is still offered'));
         await look('all finished', 'all-done');
       } else for (const [sid] of LATER) await peek(sid);
       check(errs.list.length === 0, tag('console errors: ' + [...new Set(errs.list)].slice(0, 4).join(' | ')));

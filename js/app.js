@@ -6439,16 +6439,18 @@ async function vModels() {
   wireBackTo('structure');
   wireMain(m && (() => go('model-' + next)));
 }
-async function vModel(idx) {
+// `from`: opened from the structure of the week ('week', or a structure's id): leaving and finishing go back there
+async function vModel(idx, from) {
   const all = await loadModels(); const m = all[+idx]; if (!m) return go('models');
-  if (location.hash !== '#model-' + idx) return;
+  if (location.hash !== '#model-' + idx + (from ? '-' + from : '')) return;
+  const back = !from ? 'models' : from === 'week' ? 'structure' : 'structure-' + from;
   const flow = 'model:' + idx, cid = contentId(m.san);
   modelScreen(m, MODEL_KINDS[m.kind], {
-    close: 'models', kept: AT.load(flow, cid), onState: state => AT.save(flow, cid, state.k, state),
+    close: back, kept: AT.load(flow, cid), onState: state => AT.save(flow, cid, state.k, state),
     onFinish: found => {
       AT.clear(flow);
       S.meta.models = { ...(S.meta.models || {}), [idx]: Math.max(found, (S.meta.models || {})[idx] || 0) }; saveMeta();
-      return { label: 'All master games', go: () => go('models') };
+      return { label: from ? SWT.back : 'All master games', go: () => go(back) };
     },
   });
 }
@@ -6576,7 +6578,7 @@ function startsStruct(a, b) {
   return a || '';
 }
 const structUI = () => STRUCT_UI || (STRUCT_UI = makeStructUI({
-  S, view, $, esc, topbar, go, resultScreen, addXP, saveMeta, localDate, grade, modelScreen, at: AT, course: vCourse, playScreen: structPlay, srcLine: srcLine2, ready: seedOppReady, paceStart, paceCount, sicilian: hasSicilian, games: () => S.games, gameList: (games, shown) => gameList(games, shown),
+  S, view, $, esc, topbar, go, resultScreen, addXP, saveMeta, localDate, grade, modelScreen, at: AT, course: vCourse, playScreen: structPlay, srcLine: srcLine2, ready: seedOppReady, paceStart, paceCount, masters: loadModels, vs: vsHtml, sicilian: hasSicilian, games: () => S.games, gameList: (games, shown) => gameList(games, shown),
   page: (o, home) => { view.innerHTML = LU.subHtml(o); wireBackTo(home); }, backLabel: () => trNow('Back to Learn'), backToWeek: () => trNow('Back'),
   fromPlan: () => S.fromPlan, nextInPlan: () => { S.autoNext = true; go('today'); },
 }));

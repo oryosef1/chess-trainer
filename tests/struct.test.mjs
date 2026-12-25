@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import * as ST from '../js/struct.js';
+import { shapes, MIN } from '../js/gamestruct.js';
 import { PER, T, allSamples } from '../js/structtext.js';
 import { mergeMeta, mergeItem } from '../js/merge.js';
 import { nextStep } from '../js/srs.js';
@@ -366,4 +367,67 @@ test('every goal says its whole rule', () => {
 // Stockfish, depth 22: at the start of these days the goal's own move loses more than half a pawn at once (tools/check_struct.py checks the same)
 test('a goal that must be prepared says so', () => {
   for (const [id, day] of [['sicilian', 'day5'], ['sicilian', 'day6'], ['iqp', 'day5'], ['caro', 'day6'], ['chain', 'day5']]) assert.match(DATA[id][day].goalText, /^Get ready first/, `${id} ${day}`);
+});
+
+/* ---------- the master games of a structure (data/models.json) ---------- */
+const MODELS = JSON.parse(read('../data/models.json'));
+
+test('every kind of master game has a decision: the structures it may belong to, or none', () => {
+  // the kinds the app names (MODEL_KINDS in js/app.js) and the ones the data uses
+  const named = read('../js/app.js').match(/const MODEL_KINDS = \{\n([\s\S]*?)\n\};/)[1];
+  const kinds = new Set([...[...named.matchAll(/^ {2}'?([\w-]+)'?: \{/gm)].map(m => m[1]), ...MODELS.map(m => m.kind)]);
+  assert.ok(kinds.size >= 7, [...kinds].join(' '));
+  assert.deepEqual([...kinds].sort(), Object.keys(ST.MODEL_STRUCTS).sort());
+  const ids = ST.STRUCTS.map(s => s.id);
+  for (const [kind, list] of Object.entries(ST.MODEL_STRUCTS)) for (const id of list) assert.ok(ids.includes(id), `${kind}: ${id}`);
+});
+
+test('a master game belongs to a structure only when those pawns stand on its board for a real stretch', () => {
+  for (const { id } of ST.STRUCTS) {
+    const shape = id === 'sicblack' ? 'sicilian' : id;
+    for (const i of ST.mastersOf(MODELS, id)) {
+      const c = new Chess();
+      let run = 0, best = 0;
+      for (const san of MODELS[i].san) {
+        c.move(san);
+        const s = shapes(c.fen());
+        run = s[shape] ? run + 1 : 0;
+        best = Math.max(best, run);
+      }
+      assert.ok(best >= MIN - 2, `model ${i} under ${id}: stood ${best} half-moves`);   // (one half-move out, an exchange, is bridged)
+    }
+  }
+  for (const id of ['iqp', 'chain', 'carlsbad']) assert.ok(ST.mastersOf(MODELS, id).length, id);
+  // the kind alone is not enough, and neither is the board alone
+  const chain = MODELS[ST.mastersOf(MODELS, 'chain')[0]];
+  assert.deepEqual(ST.mastersOf([{ ...chain, kind: 'carlsbad' }], 'carlsbad'), []);
+  assert.deepEqual(ST.mastersOf([{ ...chain, kind: 'centre' }], 'chain'), []);
+  assert.deepEqual(ST.mastersOf([{ ...chain, kind: 'new-kind' }], 'chain'), []);
+  assert.deepEqual(ST.mastersOf([chain], 'chain'), [0]);
+});
+
+test('no master game is one of the short games of the week itself', () => {
+  const same = (a, b) => { const n = Math.min(a.length, b.length); return a.slice(0, n).join(' ') === b.slice(0, n).join(' '); };
+  for (const { id } of ST.STRUCTS) for (const i of ST.mastersOf(MODELS, id)) {
+    for (const g of [...DATA[id].games.d2, ...DATA[id].games.d3]) assert.ok(!same(MODELS[i].san, g.san), `model ${i} is offered twice under ${id}`);
+  }
+});
+
+test('the master games of a structure: how many are played, which one opens', () => {
+  assert.deepEqual(ST.mastersState([4, 5], {}), { total: 2, played: 0, fresh: 4, open: 4 });
+  assert.deepEqual(ST.mastersState([4, 5], { 4: 0 }), { total: 2, played: 1, fresh: 5, open: 5 });   // (played with nothing found is played)
+  assert.deepEqual(ST.mastersState([4, 5], { 4: 3, 5: 2 }), { total: 2, played: 2, fresh: null, open: 4 });
+  assert.deepEqual(ST.mastersState([], {}), { total: 0, played: 0, fresh: null, open: null });
+});
+
+test('the finished structures, the one finished last first', () => {
+  const week = last => ({ ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map(d => ['d' + d, last])), last });
+  const meta = { struct: { iqp: week('2026-01-09'), caro: week('2026-01-20'), chain: { d1: '2026-01-22', last: '2026-01-22' } } };
+  assert.deepEqual(ST.finishedIds(meta), ['caro', 'iqp']);
+  assert.deepEqual(ST.finishedIds(meta, ['iqp', 'chain']), ['iqp']);
+  assert.deepEqual(ST.finishedIds({}), []);
+  meta.struct.iqp.last = '2026-02-01';   // its check taken again later: it was still finished before the other one
+  assert.deepEqual(ST.finishedIds(meta), ['caro', 'iqp']);
+  meta.struct.iqp = week('2026-01-20');
+  assert.deepEqual(ST.finishedIds(meta), ['caro', 'iqp']);   // (one date: the one taught later)
 });

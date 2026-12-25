@@ -152,6 +152,9 @@ export const T = {
   source: 'Master games from the Lichess broadcast database (CC BY-SA 4.0).',
   load: 'The lesson could not be loaded. Check your connection and try again.',
   // his games with the structure (js/gamestruct.js WINDOW_DAYS)
+  // the master games of a structure (js/struct.js mastersOf)
+  masters: 'Master games with these pawns',
+  weekMaster: 'The week is done. Here is a master game with these pawns.',
   myGames: 'Your games with it',
   window: 'The last 60 days',
 };
