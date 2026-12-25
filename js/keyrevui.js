@@ -86,7 +86,10 @@ export function keyReview(ctx) {
   /* ----- the start: the first question, or (see above) the result, what decided it, one button ----- */
   function start(progress = false) {
     ctx.mode('start'); ctx.dropBoard(); run = null; waiting = null;
-    const labels = ctx.labels(), plies = known(), st = keyState(plies, rev), busy = !!pend() && !sure().length;
+    const labels = ctx.labels(), plies = known();
+    // every question answered and nothing left to check (the last one cleared by a check that ended elsewhere): reviewed
+    if (!ctx.pending() && plies.length && !rev.km && plies.every(p => (rev.kp || []).includes(p))) { rev.km = true; if (ctx.tracked()) ctx.save(); }
+    const st = keyState(plies, rev), busy = !!pend() && !sure().length;
     const done = st.done || !!rev.done, { say, none } = startLines(g, labels, plies);
     // a game with nothing to go through is reviewed by opening it
     const markNone = () => { if (!ctx.tracked() || ctx.pending() || plies.length || rev.km) return; rev.km = true; ctx.save(); };

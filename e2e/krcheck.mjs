@@ -176,6 +176,23 @@ export async function krcheck({ url, browser: given } = {}) {
     else check('after he has played at it (a hint), it stays', asked === x.m[0] && now === x.m[0], `asked ${asked}, then ${now}`);
   });
 
+  /* every question answered, the review not marked done (the last moment cleared by a check that ended elsewhere): done when opened */
+  await part('s', async page => {
+    const [x] = (await pick(page)).filter(x => x.m.length >= 2);
+    // (played just now, so it is the review Today asks for)
+    await page.evaluate(([id, m]) => {
+      const { S } = window.__ct; S.byId[id].end = Math.floor(Date.now() / 1000) - 60; S.games.sort((a, b) => b.end - a.end);
+      S.reviews[id] = { id, flags: {}, done: false, kp: [...m], seen: [...m] };
+    }, [x.id, x.m]);
+    const asks = () => page.evaluate(() => window.__ct.lastGameUnreviewed()?.rid || null);
+    check('before it is opened the day asks for its review', (await asks()) === x.rid);
+    await goto(page, `game-${x.rid}`); await sleep(page, 2000);
+    const rev = await page.evaluate(id => window.__ct.S.reviews[id], x.id);
+    check('a review with every question answered is done once opened', rev.km === true && rev.done === true, JSON.stringify({ km: rev.km, done: rev.done }));
+    await goto(page, 'today'); await sleep(page, 1200);
+    check('and the day no longer asks for it', (await asks()) !== x.rid);
+  });
+
   console.log(`krcheck: ${n} checks, ${fails.length} failed`);
   if (!given) await browser.close();
   return fails.length;
