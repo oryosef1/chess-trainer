@@ -119,7 +119,7 @@ export function makeSlowUI(d) {
       // missed is kept at once: leaving the position does not undo it
       onFail: (fen, move) => answer(false, SL.moveKind(fen, move)),
       onResult: ok => { answer(ok); SL.finish(S.meta, date, key); saveMeta(); return delta; },
-      check: e.k === 'p' ? (fen, uci, best) => SL.asGoodAs({ fen, uci, best, me: m.g.color, played: m.g.uci[e.ply], search: (f, o) => engine.search(f, o), ...engine.retryDepth() }) : null,
+      own: e.k === 'p' ? m.g.uci[e.ply] : null,
       small: change => {
         if (e.k === 'p') return `<span>From your game, move ${m.e.moveNo}.</span>`;
         const theme = PZ.themeWords(p)[0];

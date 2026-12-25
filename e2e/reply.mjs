@@ -101,10 +101,10 @@ export async function reply({ url, browser }) {
       // (the engine is asked about a quiet move too: here it says three other moves are better and this one is far below; then, asked again, that it is as good)
       const quiet = await page.evaluate(async uci => {
         const a = __ct.rcAsking, g = __ct.S.byId[a.gameId], him = g.color === 'w' ? -1 : 1, asked = [];
-        const ln = (v, u) => ({ t: 'c', v: v * him, pv: [u] }), eng = far => async (fen, o) => { asked.push(o.only ? 'only' : 'three'); return o.only ? { l: [ln(far ? -300 : 290, o.only[0])] } : { l: [ln(300, a.reply), ln(295, 'a1a1'), ln(290, 'b1b1')] }; };
+        const ln = (v, u) => ({ t: 'c', v: v * him, pv: [u], dp: 20 }), eng = far => async (fen, o) => { asked.push(o.only && o.only.includes(uci) ? 'both' : 'other'); return { l: [ln(300, a.reply), ln(far ? -300 : 290, uci)] }; };
         __ct.rcEngine = eng(false); const good = await __ct.RC.judge(g, a, uci); __ct.rcEngine = eng(true); const bad = await __ct.RC.judge(g, a, uci); return { good, bad, asked: asked.join() };
       }, wrongMv);
-      check(quiet.good === true && quiet.bad === false && quiet.asked === 'three,only,three,only', tag('a quiet move is judged by the engine, not refused: ' + JSON.stringify(quiet)));
+      check(quiet.good === true && quiet.bad === false && quiet.asked === 'both,both', tag('a quiet move is judged by the engine, not refused: ' + JSON.stringify(quiet)));
       r = await step(1, async a => { await play(page, wrongMv); }); await page.evaluate(() => { delete __ct.rcEngine; });
       y = await told();
       check(y.bad && y.say.includes(y.san), tag('a wrong answer says so and gives his best answer: ' + JSON.stringify(y)));

@@ -8,6 +8,7 @@ import { T } from './replytext.js';
 import { bsSet, btns, showLine, menuAdd } from './bscreen.js';
 import { bcId } from './bc.js';
 import { threatLine } from './facts.js';
+import { PLAYED_TEXT } from './played.js';
 
 export function makeReplyUI(env) {
   const { S, view, $, esc } = env;
@@ -130,19 +131,11 @@ export function makeReplyUI(env) {
     return rows;
   }
   const engineFor = (fen, o) => (window.__ct && window.__ct.rcEngine ? Promise.resolve(window.__ct.rcEngine(fen, o)) : env.engine.search(fen, o));
-  // is the move he played an answer as good as the engine's? (stored lines first; any other legal move, quiet ones too, is asked of the engine: among
-  // its three best, or searched alone when it is not one of them)
+  // is the move he played an answer as good as the engine's? A stored answer is; any other move, quiet ones too, is searched against the
+  // stored reply (js/played.js). -> true | false | null (couldn't check)
   async function judge(g, it, uci) {
-    const r = R.rcAccepts(g, it, uci); if (r !== null) return r;
-    const fen1 = fensOf(g)[it.ply + 1], c = new Chess(fen1); let m = null; try { m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return false; }
-    if (!m) return false;
-    const him = g.color === 'w' ? 'b' : 'w', res = await engineFor(fen1, { nodes: 150000, multipv: 3 }).catch(() => null);
-    if (!res || !res.l || !res.l.length) return false;
-    const top = winFor(res.l[0], him), hit = res.l.find(l => l.pv[0].slice(0, 4) === uci.slice(0, 4));
-    if (hit) return winFor(hit, him) >= top - 5;
-    if (res.l.length >= 3 && winFor(res.l[2], him) < top - 5) return false; // worse than the third, which is already too far below
-    const one = await engineFor(fen1, { nodes: 150000, only: [m.from + m.to + (m.promotion || '')] }).catch(() => null);
-    return !!one && !!one.l && !!one.l[0] && winFor(one.l[0], him) >= top - 5;
+    if (R.rcAccepts(g, it, uci) === true) return true;
+    return (await env.judge(fensOf(g)[it.ply + 1], uci, [it.reply], { search: engineFor })).ok;
   }
   function ask(it, g, x, { header, onGraded, onNext }) {
     env.puzzleLayout(header);
@@ -181,7 +174,9 @@ export function makeReplyUI(env) {
       if (finished || busy) return; busy = true; board.disable(); delete document.body.dataset.rcReady;
       bsSet(view, 'checking', { msg: T.checking });
       const ok = await judge(g, it, uci); if (!alive(sid)) return;
-      finish(ok, uci);
+      if (ok != null) return finish(ok, uci);
+      await board.set(fen1, false); if (!alive(sid)) return;
+      board.arrow(it.uci, 'warning'); bsSet(view, 'ask', { msg: PLAYED_TEXT.unsure }); busy = false; board.enable(him); document.body.dataset.rcReady = '1';
     }
     async function finish(ok, uci, saidSafeOnBlunder = false) {
       if (finished) return; finished = true; board.disable();
@@ -195,7 +190,7 @@ export function makeReplyUI(env) {
       } else {
         const [story, won = ''] = whyRows(g, it);
         say = story; wins = won;
-        const other = ok && uci && uci.slice(0, 4) !== it.reply.slice(0, 4) ? T.also(it.replySan) : saidSafeOnBlunder ? T.notWasSafe : '';
+        const other = ok && uci && uci.slice(0, 4) !== it.reply.slice(0, 4) ? PLAYED_TEXT.also(new Chess(fen1).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }).san, it.replySan) : saidSafeOnBlunder ? T.notWasSafe : '';
         small = [other, T.better(it.bestSan)].filter(Boolean).join(' ');
       }
       const lastOf = k => (k > 0 ? g.uci[k - 1] : null);

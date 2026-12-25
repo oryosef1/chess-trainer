@@ -173,7 +173,7 @@ export async function ownstruct({ url, browser: given } = {}) {
       };
       const misses = () => page.evaluate(() => Object.values(__ct.S.deck).filter(x => x.kind === 'struct' && x.pos).map(x => ({ id: x.id, due: x.due, reps: x.reps, opp: x.pos.opp, played: x.pos.played })).sort((a, b) => a.opp.localeCompare(b.opp)));
       const solved = (n, of) => new RegExp(`${n} (of|מתוך) ${of}(?!\\d)`);
-      const worksToo = m => L(`Yes, that works too. The engine's first choice is ${m}.`, `כן, גם זה עובד. הבחירה הראשונה של המנוע היא ${m}.`);
+      const worksToo = (mine, m) => L(`${mine} is good too. Another good move here is ${m}.`, `גם ${mine} טוב. עוד מסע טוב כאן הוא ${m}.`);
       const notIt = m => L(`${m} is not it.`, `${m} זה לא זה.`), unchecked = L("Couldn't check that move.", 'לא הצלחתי לבדוק את המסע הזה.');
 
       await open(backup());
@@ -183,7 +183,7 @@ export async function ownstruct({ url, browser: given } = {}) {
       check(dev, 'day 7: eight positions, three of them his', d7.length === 8 && d7.filter(s => /^own-/.test(s.key)).length === 3 && kept7.items.length === 3, `${d7.map(s => s.key).join()}`);
       check(dev, 'none of day 4 again, none twice', new Set(d7.map(s => s.fen)).size === 8 && !kept7.items.some(x => kept4.items.some(y => y.fen === x.fen)), JSON.stringify(kept7.items.map(x => x.k)));
       const mine = d7.filter(s => /^own-/.test(s.key));
-      check(dev, 'an unlisted move as good as the best is right, and the best is named', mine[0] && !mine[0].accept.includes('h3') && mine[0].after.includes(worksToo(mine[0].accept[0])), mine[0] && mine[0].after.slice(0, 200));
+      check(dev, 'an unlisted move as good as the best is right, and the best is named', mine[0] && !mine[0].accept.includes('h3') && mine[0].after.includes(worksToo('h3', mine[0].accept[0])), mine[0] && mine[0].after.slice(0, 200));
       check(dev, 'a clearly worse unlisted move is a miss', mine[1] && mine[1].after.includes(notIt('Qh5')), mine[1] && mine[1].after.slice(0, 200));
       check(dev, 'the move he played is a miss', mine[2] && mine[2].after.includes(notIt('e3')), mine[2] && mine[2].after.slice(0, 200));
       check(dev, 'the score counts the good one', solved(6, 8).test(end7), end7.slice(0, 160));

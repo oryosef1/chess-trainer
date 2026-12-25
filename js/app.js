@@ -54,7 +54,7 @@ import * as HU from './human.js'; // the "Human" opponent: Maia-1 picks the move
 import { T as SPT } from './spartext.js';
 const HUT = { loading: 'Loading the human opponent…', failed: "Couldn't load the human opponent: playing the 1500 engine for now", after: 'After the book he plays:', club: 'Like your opponents', human: 'Like a human' };
 import { installKeys, mainButtons } from './keys.js';
-import { gradeMove, retryPlies, nextPly, nearestPly, sameMove } from './retry.js';
+import { gradeMove, retryPlies, nextPly, nearestPly, sameMove, TOL, MARGIN } from './retry.js';
 import * as RVL from './rvlines.js';
 import { openSetup } from './setupview.js';
 import { seedVars } from './setup.js';
@@ -99,7 +99,7 @@ import { swapId, staticId, gameItem, staticItem, itemAt as swapItemAt, swapChips
 import { T as ST, swapSteps, swapExplain } from './swaptext.js';
 import { servedByDrill, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, legalCount, convNumbers, convRating, pickConv, looseFree, looseOf, holdFloor, holdStep, HOLD_MOVES, capturesOfMoved, holdTB, holdFloorAfter, rookNext } from './conv.js';
 import { T as CT } from './convtext.js';
-import { judgeWin, mayWin, rightFact, creditFor } from './punwin.js';
+import { judgeWin, mayWin, rightFact, creditFor, CLEAR_WIN } from './punwin.js';
 import { convLessonSteps } from './convlesson.js';
 import { threatStands, punSay, extendLine } from './facts.js';
 import { moveWords, threatWords } from './anacoach.js';
@@ -110,7 +110,7 @@ import { makeSlowUI } from './slowpzui.js'; // Slow puzzles (#slow): 5 a day, no
 import { slowStatus } from './slowpz.js';
 import { T as RCT } from './replytext.js';
 import { makeStructUI } from './structui.js';
-import { judgeOwnMove } from './ownstruct.js';
+import { judgePlayed, provenWhy, uciOf, PLAYED_TEXT } from './played.js';
 import { makeResume, contentId } from './resume.js';
 import { alsoGood, nextRun, placeState, placeMidway, surVerdict, rowTrees, knownMoves, knownStart } from './openfair.js';
 import * as SW from './struct.js';
@@ -3060,28 +3060,42 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
     if (onGraded) onGraded(false);
   };
   mount(); board.enable(g.color); ask();
+  // his move again from the start position (after a wrong or an unchecked try)
+  const reset = async sidF => { if (sidF !== SID || finished) return; await board.set(before, false); if (sidF !== SID || finished) return; if (e.ply > 0) board.lastMove(g.uci[e.ply - 1]); if (hinted) board.mark(e.best.slice(0, 2), 'hint'); board.enable(g.color); };
   async function attempt(uci) {
     if (finished) return;
     if ($('#retry')) ask();
+    const sidA = SID, game = uci === g.uci[e.ply];
+    let j = null;
+    // a move the stored lines do not accept is searched before anything is said (js/played.js); not the move he played in the game
+    if (!accepted.includes(uci) && !game) {
+      board.disable(); await board.play(uci, false); if (sidA !== SID || finished) return;
+      const slow = setTimeout(() => { if (sidA === SID && !finished) bsSet(view, 'checking', { msg: 'Checking your move…', prompt: '', say: '', act: '' }); }, 300);
+      j = await judgeNow(before, uci, [e.best || accepted[0]], { played: g.uci[e.ply] });
+      clearTimeout(slow); if (sidA !== SID || finished) return;
+      if (j.ok == null) { ask(); bsSet(view, 'ask', { prompt: '', msg: PLAYED_TEXT.unsure }); return reset(sidA); } // (no try lost)
+    }
     tries++;
-    if (accepted.includes(uci)) {
+    if (accepted.includes(uci) || (j && j.ok)) {
       sfx.good(); finished = true; board.disable(); board.clearMarks();
-      answer(true, uci);
+      answer(true, uci, j && j.tried !== 100 ? PLAYED_TEXT.also(uciToSan(before, uci), uciToSan(before, e.best)) : '');
       if (onGraded) onGraded(tries === 1 && !hinted);
       return;
     }
     sfx.bad();
-    if (tries > 1) { finished = true; board.disable(); board.clearMarks(); answer(false, uci); if (onGraded) onGraded(false); return; }
-    bsSet(view, 'wrong', { say: uci === g.uci[e.ply] ? 'That is what you played in the game.' : 'There is a better move.', small, act: btns(['show', 'Show me', 'alt'], ['retry', 'Try again']) });
+    const proven = provenWhy(j);
+    if (tries > 1) { finished = true; board.disable(); board.clearMarks(); answer(false, uci, proven, game); if (onGraded) onGraded(false); return; }
+    bsSet(view, 'wrong', { say: game ? 'That is what you played in the game.' : proven || 'There is a better move.', small, act: btns(['show', 'Show me', 'alt'], ['retry', 'Try again']) });
     $('#retry').onclick = ask;
     $('#show').onclick = () => { giveUp(); if ($('#show')) $('#show').click(); };
-    // why that move is wrong takes over as soon as the engine has his reply (the screen may have moved on by then)
     const sidF = SID, mark = $('#retry');
-    whyWrong(before, uci, g.color, g.ev[e.ply]).then(why => { if (why && sidF === SID && mark.isConnected) $('#say').textContent = why; });
-    setTimeout(async () => { if (sidF !== SID || finished) return; await board.set(before, false); if (sidF !== SID || finished) return; if (e.ply > 0) board.lastMove(g.uci[e.ply - 1]); if (hinted) board.mark(e.best.slice(0, 2), 'hint'); board.enable(g.color); }, 500);
+    // the move of the game was judged by the review: why it is wrong takes over as soon as the engine has his reply
+    if (game) whyWrong(before, uci, g.color, g.ev[e.ply]).then(why => { if (why && sidF === SID && mark.isConnected) $('#say').textContent = why; });
+    setTimeout(() => reset(sidF), 500);
   }
   // the answer: one word, one sentence, Next. "Show me" plays the better line; what happened in the game and the drills are in the menu
-  function answer(solved, uci) {
+  // said: the sentence of the grading ("X is good too" when solved, what is wrong with his move when not)
+  function answer(solved, uci, said = '', game = false) {
     const x = explain(g, e), bef = g.ev[e.ply], after = g.ev[e.ply + 1];
     const line = (first, pv) => {
       const c = new Chess(before), moves = [];
@@ -3091,7 +3105,7 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
     const lines = { what: line(g.uci[e.ply], (after && after.l[0] ? after.l[0].pv : []).slice(0, 4)), better: line(e.best, bef.l[0].pv.slice(1, 5)) };
     // after a wrong move the one sentence says why it is wrong (the better move is the green arrow, and "Show me" says what it does).
     // Asked before the deep recheck below: the engine takes one search at a time, and this one is waited for.
-    const whyBad = !solved && uci ? soon(whyWrong(before, uci, g.color, bef)) : null;
+    const whyBad = !solved && uci && game ? soon(whyWrong(before, uci, g.color, bef)) : null;
     // The stored analysis is quick: right about the first move, sloppy further down.
     // Recheck both lines here with a deeper search before trusting the later moves.
     let checked = false;
@@ -3119,7 +3133,7 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
     const paint = async () => {
       const sid = SID;
       board.disable(); board.clearArrows(); board.clearMarks();
-      const why = whyBad ? await whyBad : ''; // (no wait otherwise: the first try's "Show me" taps this screen's own button at once)
+      const why = whyBad ? await whyBad : said; // (no wait otherwise: the first try's "Show me" taps this screen's own button at once)
       if (sid !== SID) return;
       bsSet(view, solved ? 'right' : 'wrong', { msg: solved ? 'Right' : uci ? 'Not this' : 'Answer', say: why || say, why: '', small: `In the game: ${esc(e.san)}`, act: btns(['show', 'Show me', 'alt'], ['cont', 'Next']) });
       $('#cont').onclick = onDone;
@@ -5692,7 +5706,7 @@ function refuteSession(list, i, right) {
     daily().ref = (daily().ref || 0) + 1; saveMeta();
     if (ok) { right++; sfx.good(); addXP(6, 'found his reply'); } else sfx.bad();
     const bestSan = uciToSan(fen, line.pv[0]), mine = ex => `In the game you needed ${ex.bestSan}, not ${e.san}.`;
-    const say = ok && uci !== line.pv[0] ? `The engine's first choice is ${bestSan}.` : moveSay(fen, line.pv[0], false) || `His best reply is ${bestSan}.`;
+    const say = ok && uci && uci !== line.pv[0] ? PLAYED_TEXT.also(uciToSan(fen, uci), bestSan) : moveSay(fen, line.pv[0], false) || `His best reply is ${bestSan}.`;
     const small = esc(mine(explain(g, e)));
     const paint = async () => {
       bsSet(view, ok ? 'right' : 'wrong', { say, small, why: '', act: btns(['show', 'Show me', 'alt'], ['nx', 'Next']) });
@@ -5709,29 +5723,20 @@ function refuteSession(list, i, right) {
     let res = await best; if (sid !== SID) return;
     if (!res || !res.l || !res.l.length) res = stored;
     const bestW = winFor(res.l[0], him);
-    let w = null;
-    const hit = res.l.find(l => l.pv[0] === uci);
-    if (hit) w = winFor(hit, him);
-    else {
-      const c = new Chess(fen); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
-      if (c.isCheckmate()) w = 100;
-      else if (c.isGameOver()) w = 50;
-      else { try { const r = await engine.search(c.fen(), { nodes: 150000, multipv: 1 }); w = r.l.length ? winFor(r.l[0], him) : 50; } catch (err) { w = 0; } }
-      if (sid !== SID) return;
-    }
-    const ok = w >= bestW - 5 || (w >= 90 && bestW >= 90);
+    // the deep search's own good moves; any other is searched against its first one (js/played.js)
+    const j = await judgeNow(fen, uci, res.l.filter((l, k) => !k || bestW - winFor(l, him) <= TOL).map(l => l.pv[0]));
+    if (sid !== SID) return;
+    if (j.ok == null) { await board.set(fen, false); if (sid !== SID || done) return; board.lastMove(e.uci); ask(); $('#msg').textContent = PLAYED_TEXT.unsure; board.enable(him); return; }
+    const ok = j.ok;
     if (!ok) {
       await board.set(fen, false); board.lastMove(e.uci);
       try { const m = new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); board.arrow(m.from + m.to, 'bad'); } catch (err) { /* */ }
       if (++tries === 1) { // one sentence on why it fails, then "Try again" (or "Show me", which gives the answer)
         let why = '';
-        try {
+        try {   // the reply named is the first move of the line that judged his try
           const c2 = new Chess(fen), m2 = c2.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
-          const r2 = c2.isGameOver() ? null : await engine.search(c2.fen(), { nodes: 150000, multipv: 1 });
-          const rs = r2 && r2.l.length ? uciToSan(c2.fen(), r2.l[0].pv[0]) : null;
-          why = rs ? `${m2.san} is not it: you answer ${rs}.` : `${m2.san} is not it: it gives up most of what he had.`;
+          if (j.after && j.after.pv && j.after.pv.length) why = `${m2.san} is not it: you answer ${uciToSan(c2.fen(), j.after.pv[0])}.`;
         } catch (err) { why = ''; }
-        if (sid !== SID || done) return;
         sfx.bad();
         bsSet(view, 'wrong', { say: why || 'That is not his best move.', small: '', act: btns(['show', 'Show me', 'alt'], ['retry', 'Try again']) });
         $('#retry').onclick = async () => { await board.set(fen, false); if (sid !== SID || done) return; board.lastMove(e.uci); ask(); board.enable(him); };
@@ -6360,7 +6365,7 @@ function modelScreen(m, K, { close, onFinish, extra = '', bar = `${m.w} vs ${m.b
     if (ok) { found++; addXP(6); sfx.good(); } else sfx.bad();
     keep();
     $('#msg').className = 'msg ' + (ok ? 'ok' : 'bad');
-    $('#msg').textContent = ok ? (x.accept[0] === x.uci || ok === 'exact' ? `Yes: ${x.san}.` : `Good, that works too. ${winName} played ${x.san}.`) : `${winName} played ${x.san}.`;
+    $('#msg').textContent = ok ? (ok === 'exact' ? `Yes: ${x.san}.` : `Good, that works too. ${winName} played ${x.san}.`) : `${winName} played ${x.san}.`;
     $('#why').innerHTML = `<div class="helpbox">${why ? `<p>${esc(why)}</p>` : ''}<p>${esc(x.note)}</p></div>`;
     (async () => { if (ok === true) await board.set(fens[k], false); await show(k + 1, true); })();   // an accepted move other than the master's is on the board: show the game's own move
     showBelowBoard($('#msg'));
@@ -6370,13 +6375,17 @@ function modelScreen(m, K, { close, onFinish, extra = '', bar = `${m.w} vs ${m.b
     const x = asking;
     if (uci === x.uci) return reveal('exact');
     if (x.accept.includes(uci)) return reveal(true);
-    tries++; board.disable(); keep();
+    board.disable();
     $('#msg').className = 'msg'; $('#msg').textContent = 'Checking…';
-    const why = await whyNotMove(fens[k], uci, m.winner);
+    const j = await judgeNow(fens[k], uci, [x.accept[0] || x.uci]);   // any other move is searched before it is called anything (js/played.js)
     if (sid !== SID || asking !== x) return;
+    if (j.ok) return reveal(true);
+    const why = provenWhy(j);
+    if (j.ok === false) { tries++; keep(); }
     if (tries >= 2) { await board.set(fens[k], false); return reveal(false, why); }
     await board.set(fens[k], false); if (k > 0) board.lastMove(ucis[k - 1]);
-    $('#msg').className = 'msg bad'; $('#msg').textContent = why ? `${why} One more try.` : 'Not what the master played, and not as strong. One more try.';
+    $('#msg').className = j.ok == null ? 'msg' : 'msg bad';
+    $('#msg').textContent = j.ok == null ? PLAYED_TEXT.unsure : why ? `${why} One more try.` : 'Not what the master played, and not as strong. One more try.';
     board.enable(m.winner);
   }
   const finish = () => {
@@ -6550,18 +6559,13 @@ async function rushRun(mode) {
         const mv = await board.play(sol[k]); moveSound(mv); k++; busy = false; board.enable(me);
         return;
       }
-      // another move that wins just as well counts (as in normal puzzles)
+      // another move that is just as good counts (as in normal puzzles, js/played.js); the clock runs, so a shorter search
       busy = true; board.disable();
-      try {
-        const b0 = new Chess(p.fen); b0.move({ from: setup.slice(0, 2), to: setup.slice(2, 4), promotion: setup[4] || 'q' }); for (let j = 0; j < k; j++) b0.move({ from: sol[j].slice(0, 2), to: sol[j].slice(2, 4), promotion: sol[j][4] || 'q' });
-        const after = board.fen();
-        if (!new Chess(after).isGameOver()) {
-          const [r0, r1] = await Promise.all([engine.search(b0.fen(), { nodes: 80000, multipv: 1 }), engine.search(after, { nodes: 80000, multipv: 1 })]);
-          if (sid !== SID || over) return;
-          if (r0.l.length && r1.l.length) { const w0 = winFor(r0.l[0], me), w1 = winFor(r1.l[0], me); if (w1 >= 85 && w0 - w1 < 5) { score++; sfx.good(); $('#msg').className = 'msg ok'; $('#msg').textContent = '✓ Another winning move'; head(); setTimeout(next, 600); return; } }
-        }
-      } catch (e) { /* treat it as wrong */ }
+      const b0 = new Chess(p.fen); b0.move({ from: setup.slice(0, 2), to: setup.slice(2, 4), promotion: setup[4] || 'q' }); for (let j = 0; j < k; j++) b0.move({ from: sol[j].slice(0, 2), to: sol[j].slice(2, 4), promotion: sol[j][4] || 'q' });
+      const jd = await judgeNow(b0.fen(), uci, [sol[k]], { depth: 14, floor: 12, movetime: 800, total: 1500 });
       if (sid !== SID || over) return;
+      if (jd.ok) { score++; sfx.good(); $('#msg').className = 'msg ok'; $('#msg').textContent = jd.tried >= CLEAR_WIN ? '✓ Another winning move' : '✓ Another good move'; head(); setTimeout(next, 600); return; }
+      if (jd.ok == null) { await board.set(b0.fen(), false); if (sid !== SID || over) return; $('#msg').className = 'msg'; $('#msg').textContent = PLAYED_TEXT.unsure; busy = false; board.enable(me); return; }
       // a wrong move: a strike, show the answer for a moment, then the next puzzle
       strikes++; missed.push(p); sfx.bad(); head();
       $('#msg').className = 'msg bad'; $('#msg').textContent = '✕';
@@ -6708,7 +6712,7 @@ const SEE = makeSeeUI({ S, view, $, esc, topbar, go, enterSession, cleanup, sfx,
 
 /* ---- Check his reply (docs/specs/2026-12-21-check-his-reply.md): js/reply.js (items, motifs), js/replyui.js (the screens), js/replytext.js (the words) ---- */
 const RCD = makeReplyUI({ S, view, $, esc, topbar, go, enterSession, cleanup, sfx, saveMeta, addXP, resultScreen, Board, puzzleLayout, boardDemo, showBelowBoard, paceStart, paceStop, paceCount, planTake, daily, grade, dueItems, localDate, setTab,
-  engine, anaHere, anaStart: ANA_START, sid: () => SID, skeleton: () => motion.skeleton('lesson'), makeBoard: (el, o) => (board = new Board(el, o)) });
+  engine, judge: (fen, uci, accept, o) => judgeNow(fen, uci, accept, o), anaHere, anaStart: ANA_START, sid: () => SID, skeleton: () => motion.skeleton('lesson'), makeBoard: (el, o) => (board = new Board(el, o)) });
 
 /* ---- blindfold calculation: picture moves without seeing them, then find the next move ---- */
 async function vBlind(levelArg) {
@@ -6748,14 +6752,22 @@ function blindStep(level, list, i, right) {
     if (!from) { from = sq; board.mark(sq, 'hint'); if ($('#clr')) $('#clr').disabled = false; return; }
     off(); board.clearMarks('hint');
     let uci = from + sq; const pc = endPos.get(from); if (pc && pc.type === 'p' && (sq[1] === '8' || sq[1] === '1')) uci += 'q';
-    let ok = uci === answerU;
-    if (!ok) { try { const t = new Chess(endPos.fen()); t.move({ from, to: sq, promotion: 'q' }); ok = t.isCheckmate(); } catch (e) { ok = false; } }
-    if (ok) { right++; sfx.good(); } else sfx.bad();
+    // the puzzle's move, or a legal one as good as it (js/played.js); a tap that is no move at all is simply wrong
+    let ok = uci === answerU, known = true, other = '';
+    if (!ok) {
+      let san = ''; try { san = new Chess(endPos.fen()).move({ from, to: sq, promotion: 'q' }).san; } catch (e) { /* no such move */ }
+      if (san) {
+        $('#msg').className = 'msg'; $('#msg').textContent = 'Checking your move…';
+        const j = await judgeNow(endPos.fen(), uci, [answerU]); if (sid !== SID) return;
+        ok = j.ok === true; known = j.ok != null; if (ok) other = san;
+      }
+    }
+    if (ok) { right++; sfx.good(); } else if (known) sfx.bad();
     await board.set(endPos.fen(), false); if (sid !== SID) return;
     board.arrow(answerU, 'good');
     const ans = uciToSan(endPos.fen(), answerU);
-    $('#msg').className = 'msg ' + (ok ? 'ok' : 'bad');
-    $('#msg').textContent = ok ? `Yes: ${ans}. You saw it.` : `You tapped ${from}→${sq}. The move is ${ans}. Here is the position after those moves.`;
+    $('#msg').className = 'msg ' + (ok ? 'ok' : known ? 'bad' : '');
+    $('#msg').textContent = other ? PLAYED_TEXT.also(other, ans) : ok ? `Yes: ${ans}. You saw it.` : !known ? PLAYED_TEXT.unsure : `You tapped ${from}→${sq}. The move is ${ans}. Here is the position after those moves.`;
     $('#why').innerHTML = '<div class="helpbox"><p><b>The rest of the line</b></p><div id="sd"></div></div>';
     boardDemo($('#sd'), { start: endPos.fen(), moves: sol.slice(2 * level), me })(0);
     $('#act').innerHTML = '<button type="button" id="nx">Next</button>'; $('#nx').onclick = () => blindStep(level, list, i + 1, right);
@@ -7393,8 +7405,8 @@ function puzzleLayout(header, note = '', { nav = false } = {}) {
 }
 
 // The options after onNext are for Slow puzzles (js/slowpzui.js): its own task sentence, no advance by itself, a call at the first miss,
-// other first moves that count, and its own words and small line after the answer.
-function solvePuzzle(p, { header, showTheme, onResult, onNext, task = '', auto = true, onFail = null, also = [], check = null, say: rightSay = null, small: smallOf = null }) {
+// other first moves that count, the move of his game (it gets no margin), and its own words and small line after the answer.
+function solvePuzzle(p, { header, showTheme, onResult, onNext, task = '', auto = true, onFail = null, also = [], own = null, say: rightSay = null, small: smallOf = null }) {
   puzzleLayout(header);
   document.body.dataset.puzzle = p.id;
   const setup = p.moves[0], sol = p.moves.slice(1);
@@ -7459,7 +7471,7 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext, task = '', auto =
     if ($('#retry')) ask();
     const expected = sol[k];
     const mate = new Chess(board.fen()).isCheckmate();
-    if (!k && uci !== expected && also.includes(uci)) { played.push(uci); board.clearMarks(); board.clearArrows(); return finish(true, 'That was a good move.'); }
+    if (!k && uci !== expected && also.includes(uci)) { played.push(uci); board.clearMarks(); board.clearArrows(); return finish(true, PLAYED_TEXT.also(uciToSan(posFen, uci), uciToSan(posFen, expected))); }
     if (uci === expected || mate) {
       board.clearMarks(); board.clearArrows();
       moveSound(new Chess(posFen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }));
@@ -7474,48 +7486,36 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext, task = '', auto =
       board.enable(me);
       return;
     }
-    // Wrong move: ask the engine whether it is actually bad, or just not the winning one.
+    // Another move: searched together with the solution (js/played.js) before anything is called wrong.
     board.disable(); busy = true; wrong.u = uci;
     const after = board.fen(), mv = new Chess(posFen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
     moveSound(mv);
     bsSet(view, 'checking', { msg: 'Checking your move…', prompt: '', say: '', act: '' });
-    let mine, reply;
     const sid = SID;
-    try {
-      mine = await engine.search(posFen, { nodes: 100000, multipv: 1 });
-      reply = new Chess(after).isGameOver() ? null : await engine.search(after, { nodes: 100000, multipv: 1 });
-    } catch (e) { mine = reply = null; }
+    const j = await judgeNow(posFen, uci, [expected], { played: k ? null : own });
     if (sid !== SID) return;
-    if (mine && !mine.l.length) mine = null; if (reply && !reply.l.length) reply = null;
-    const w0 = mine ? winFor(mine.l[0], me) : 100;
-    const w1 = reply ? winFor(reply.l[0], me) : new Chess(after).isCheckmate() ? 100 : 50;
-    const mateWas = mine && mine.l[0] && mine.l[0].t === 'm' && w0 > 50;
-    const stillMate = reply && reply.l[0] && reply.l[0].t === 'm' && w1 > 50 && Math.abs(reply.l[0].v) <= Math.abs(mine.l[0].v);
-    if (mateWas ? (stillMate || new Chess(after).isCheckmate()) : (w1 >= 85 && w0 - w1 < 4)) {
-      // a second winning move: count it
-      played.push(uci); wrong.u = null;
-      return finish(true, 'That wins too, by a different road than the puzzle.');
-    }
-    // a position of his own has no proof that one move alone works: his move and the solution are searched together before it counts as a miss
-    if (check && !mateWas && w0 - w1 < 15) {
-      const good = await check(posFen, uci, sol[k]);
-      if (sid !== SID) return;
-      if (good) { busy = false; played.push(uci); wrong.u = null; return finish(true, 'That was a good move.'); }
+    const restore = async () => { wrong.u = null; board.clearArrows(); await board.set(posFen, false); board.lastMove(lastUci); board.enable(me); };
+    const san = mv.san, theirs = uciToSan(posFen, expected);
+    if (j.ok == null) { busy = false; await restore(); return ask(PLAYED_TEXT.unsure); }
+    const best = j.bestLine, line = j.after, mateWas = !!best && best.t === 'm' && winFor(best, me) > 50;
+    if (j.ok) {
+      const stillMate = !!line && line.t === 'm' && winFor(line, me) > 50 && Math.abs(line.v) <= Math.abs(best.v);
+      if (mateWas && !stillMate) { busy = false; await restore(); ask(PLAYED_TEXT.askMate(san)); $('#msg').classList.add('ok'); return; }   // the mate is the task: not a miss
+      // another good move: it counts
+      played.push(uci); wrong.u = null; busy = false;
+      return finish(true, PLAYED_TEXT.also(san, theirs));
     }
     busy = false;
     sfx.bad(); fail();
-    const restore = async () => { wrong.u = null; board.clearArrows(); await board.set(posFen, false); board.lastMove(lastUci); board.enable(me); };
-    const san = mv.san;
+    const w0 = j.best, w1 = j.tried;
     if (w1 >= 40) {
       // not a bad move, just not the strongest: no explanation, so the puzzle isn't spoiled
       await restore();
       return miss(w0 - w1 >= 15 ? `${san} is not bad, but there is something much stronger.` : `${san} is not bad, but there is a stronger move.`);
     }
     // a bad move: one reason, without giving away the solution
-    const bestSan = mine ? uciToSan(posFen, mine.l[0].pv[0]) : '';
-    const solSan = uciToSan(posFen, sol[k]);
-    const pv = reply ? reply.l[0].pv || [] : [];
-    miss(puzzleWhy({ before: posFen, after, uci, san, me, mine, reply: reply && reply.l[0], hide: [bestSan, solSan], w0, w1 }), restore);
+    const pv = (line && line.pv) || [];
+    miss(puzzleWhy({ before: posFen, after, uci, san, me, mine: best ? { b: best.pv[0], l: [best] } : null, reply: line, hide: [theirs], w0, w1 }), restore);
     if (pv.length) board.arrow(pv[0], 'bad');
   }
 }
@@ -7720,7 +7720,7 @@ function calcPuzzle(p, { header, onResult, onNext }) {
     if (c.isCheckmate()) return c.turn() === me ? 0 : 100;
     if (c.isGameOver()) return 50;
     const r = await engine.search(fen, { nodes: 120000, multipv: 1 });
-    if (!r.l.length) return 50;
+    if (!r.l.length) throw new Error('no lines');   // no value is no verdict
     return winFor(r.l[0], me);
   };
   // my chances if the side to move plays its best move
@@ -7728,7 +7728,7 @@ function calcPuzzle(p, { header, onResult, onNext }) {
     const c = new Chess(fen);
     if (c.isGameOver()) return chances(fen);
     const r = await engine.search(fen, { nodes: 120000, multipv: 1 });
-    if (!r.l.length) return 50;
+    if (!r.l.length) throw new Error('no lines');
     return winFor(r.l[0], me);
   };
   async function check() {
@@ -7755,33 +7755,42 @@ function calcPuzzle(p, { header, onResult, onNext }) {
       if (!diverged && u === sol[j]) { pos = c.fen(); continue; }
       if (mine && c.isCheckmate()) { pos = c.fen(); continue; }
       if (!checking) { checking = true; accepting = false; unpick(); bsSet(view, 'checking', { msg: 'Checking your line…', say: '', act: '' }); }
-      let bestW, w;
-      try { bestW = await chancesAfterBest(pos); w = await chances(c.fen()); } catch (e) { bestW = null; }
-      if (bestW == null) { bad = j; break; }
+      // no engine answer is no verdict: his line stays as it is and Check works again
+      const unsure = () => { checking = false; accepting = true; ask(PLAYED_TEXT.unsure); };
+      let bestW = null, w = null, jd = null;
       if (mine) {
-        // both clearly winning counts too: small engine differences in a won position don't matter
-        if (!(w >= bestW - 4 || (w >= 95 && bestW >= 95) || (w >= 80 && bestW - w <= 10))) {
+        jd = await judgeNow(pos, u, diverged ? [] : [sol[j]]);   // the one rule (js/played.js)
+        if (sid0 !== SID) return;
+        if (jd.ok == null) return unsure();
+      } else {
+        try { bestW = await chancesAfterBest(pos); w = await chances(c.fen()); } catch (e) { bestW = null; }
+        if (sid0 !== SID) return;
+        if (bestW == null) return unsure();
+      }
+      if (mine) {
+        if (!jd.ok) {
           bad = j;
           if (diverged) {
             // say why: his answer to your move, and the move that kept the win
-            try {
-              const [rb, ra] = await Promise.all([engine.search(pos, { nodes: 120000, multipv: 1 }), c.isGameOver() ? null : engine.search(c.fen(), { nodes: 120000, multipv: 1 })]);
-              const reply = ra && ra.l[0] ? uciToSan(c.fen(), ra.l[0].pv[0]) : null, bestSan = rb.l[0] ? uciToSan(pos, rb.l[0].pv[0]) : null;
-              if (reply && bestSan) why = `After ${uciToSan(pos, u)} he answers ${reply}; ${bestSan} keeps the win.`;
-              note = w <= 60 && w >= 40 ? 'Only a draw.' : w < 40 ? 'You are worse.' : 'Your advantage is gone.';
-            } catch (e) { /* the plain message is enough */ }
+            const rp = jd.after && jd.after.pv && jd.after.pv[0], bm = jd.bestLine && jd.bestLine.pv[0];
+            if (rp && bm && jd.best >= CLEAR_WIN) why = `After ${uciToSan(pos, u)} he answers ${uciToSan(c.fen(), rp)}; ${uciToSan(pos, bm)} keeps the win.`;
+            else why = provenWhy(jd);
+            note = jd.best < CLEAR_WIN ? '' : jd.tried <= 60 && jd.tried >= 40 ? 'Only a draw.' : jd.tried < 40 ? 'You are worse.' : '';
           } else {
             // his first own move that leaves the solution: what is wrong with it (the green arrow, or the second sentence, names the right one)
-            try { why = await whyWrong(pos, u, me, await engine.search(pos, { nodes: 120000, multipv: 1 })); } catch (e) { /* the plain message is enough */ }
+            why = provenWhy(jd);
             if (why) { right = bad ? pvToSan(startFen, sol, bad + 1)[bad] : ''; wrong = bad ? null : u; }
           }
+          if (!why && diverged) why = jd.best >= CLEAR_WIN && jd.tried < CLEAR_WIN ? `${uciToSan(pos, u)} does not keep the win.` : 'There is a better move.';
           break;
         }
-      } else if (w > bestW + 6) {
+      } else if (w > bestW + TOL + MARGIN) {
         // He has a better defence. That only matters if your plan fails against it:
         // if your next move works just as well after his best reply, the line is fine.
         let r = { l: [] }; try { r = await engine.search(pos, { nodes: 120000, multipv: 1 }); } catch (e) { /* treated as not holding */ }
         const best = r.l[0] && r.l[0].pv[0];
+        if (sid0 !== SID) return;
+        if (!best) return unsure();
         let holds = false;
         if (best && bestW >= 80) {
           const c2 = new Chess(pos); uMove(c2, best);
@@ -7789,7 +7798,7 @@ function calcPuzzle(p, { header, onResult, onNext }) {
           if (!next) holds = true;
           else {
             const c3 = new Chess(c2.fen()); let legal = true; try { uMove(c3, next); } catch (e) { legal = false; }
-            if (legal) try { const b2 = await chancesAfterBest(c2.fen()), w2 = await chances(c3.fen()); holds = w2 >= b2 - 4 || (w2 >= 95 && b2 >= 95) || (w2 >= 80 && b2 - w2 <= 8); } catch (e) { holds = false; }
+            if (legal) try { const b2 = await chancesAfterBest(c2.fen()), w2 = await chances(c3.fen()); holds = w2 >= b2 - TOL - MARGIN || (w2 >= 95 && b2 >= 95); } catch (e) { return unsure(); }
           }
         }
         if (!holds) {
@@ -7957,7 +7966,18 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
   $('#act').innerHTML = `<button type="button" class="alt" id="safe">${esc(T.safeBtn)}</button>`;
   board.enable(him);
   $('#safe').onclick = () => finish(it.kind === 'safe', true, null);
-  const answer = uci => finish(it.kind === 'blunder' && right(uci), false, uci);
+  // a reply that is not one of the stored ones is searched before it is called wrong (js/played.js)
+  let judging = false;
+  const answer = async uci => {
+    if (done || judging) return;
+    if (it.kind !== 'blunder' || right(uci)) return finish(it.kind === 'blunder', false, uci);
+    judging = true; board.disable(); $('#msg').className = 'msg'; $('#msg').textContent = T.checking;
+    const j = await judgeNow(fenAfter, uci, [pz ? it.answer : pv[0]]);
+    judging = false; if (sid !== SID || done) return;
+    if (j.ok != null) return finish(j.ok, false, uci);
+    $('#msg').textContent = PLAYED_TEXT.unsure;
+    await board.set(fenAfter, false); if (sid !== SID || done) return; board.lastMove(it.mine); board.arrow(it.mine, 'warning'); board.enable(him);
+  };
   async function finish(ok, saidSafe, uci) {
     if (done) return; done = true; board.disable();
     const delta = onGraded(ok, saidSafe); ok ? sfx.good() : sfx.bad();
@@ -7965,7 +7985,7 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
     let tv = null;
     if (it.kind === 'safe') { $('#msg').className = 'msg'; $('#msg').textContent = T.checking; }
     if (it.kind === 'blunder') {
-      $('#msg').textContent = ok ? (uci && uci.slice(0, 4) !== it.answer.slice(0, 4) ? T.rightAlt(best) : T.rightBlunder(best)) : (saidSafe ? T.wrongSafe(best) : T.wrongTap(best));
+      $('#msg').textContent = ok ? (uci && uci.slice(0, 4) !== it.answer.slice(0, 4) ? PLAYED_TEXT.also(uciToSan(fenAfter, uci), best) : T.rightBlunder(best)) : (saidSafe ? T.wrongSafe(best) : T.wrongTap(best));
       rows.push(...bcUnder(R.rows, best, it.label)); // what his reply is, the story of the refutation, what it wins and the line (js/bc.js)
       const ev0 = !pz && g ? ((S.cls[g.id] || {}).events || []).find(x => x.ply === it.ply) : null;
       if (ev0 && ev0.prep && ev0.thr !== 'missed' && it.ply > 0) rows.push(TT.revPrep(g.san[it.ply - 1], best)); // his last move set it up (His threats)
@@ -8117,10 +8137,10 @@ function bcCourse(L) {
   const steps = [{ t: 'show', title: T.ideaTitle, text: [T.idea1, T.idea2, T.idea3, ...(ex.length ? [T.idea4] : [])] }];
   ex.forEach((it, k) => {
     const g = S.byId[it.gameId], fens = fensOf(g), fenAfter = fens[it.ply + 1], me = g.color, him = me === 'w' ? 'b' : 'w', ev1 = g.ev[it.ply + 1];
-    const good4 = goodMoves(ev1, him).map(u => u.slice(0, 4)), accept = new Chess(fenAfter).moves({ verbose: true }).filter(m => good4.includes(m.from + m.to)).map(m => m.san), R = bcRows(g, it);
+    const good4 = goodMoves(ev1, him).map(u => u.slice(0, 4)), legal = new Chess(fenAfter).moves({ verbose: true }), accept = good4.map(u => legal.find(m => m.from + m.to === u)?.san).filter(Boolean), R = bcRows(g, it);
     // the answer names what was taken, the trade and how the line ends, with the line as moves (Or, 2026-12-17); the next step plays it
     steps.push({ t: 'find', fen: fenAfter, me: him, flip: true, last: it.mine, arrows: [[it.mine, 'warning']], title: T.exTitle(k + 1, ex.length), text: [T.exText(Math.floor(it.ply / 2) + 1, it.san)],
-      ask: T.exAsk, accept, why: R.rows, hint: T.exHint, hintSq: [it.answer.slice(0, 2)] });
+      ask: T.exAsk, accept, any: true, why: R.rows, hint: T.exHint, hintSq: [it.answer.slice(0, 2)] });
     steps.push({ t: 'show', fen: fenAfter, me, title: T.exAfter, text: [T.hisLine], moves: R.moves, last: it.mine });
   });
   const q = (q, a, b, c, aw, bw, cw) => ({ t: 'pick', q, options: [{ t: a, ok: true, why: aw }, { t: b, ok: false, why: bw }, { t: c, ok: false, why: cw }] });
@@ -8274,14 +8294,13 @@ function thrAsk(it, g, { header, replay, onGraded, onNext }) {
     if (done) return; board.disable();
     if (it.kind === 'none') return finish('wrong', uci, 1);
     if (T0.accepted.includes(uci.slice(0, 4))) return finish('right', uci, 1);
-    done = true; $('#msg').className = 'msg'; $('#msg').textContent = TT.checking; // another move: one search after it
-    const c = new Chess(T0.nm); try { c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { done = false; board.enable(him); return; }
-    let w = null, mine = null;
-    if (c.isCheckmate()) w = 0; else if (c.isGameOver()) w = 50;
-    else { const r = await thrEngine(c.fen(), { nodes: engine.budget('deep'), multipv: 1 }).catch(() => null); if (sid !== SID) return; mine = r && r.l && r.l[0]; w = mine ? winFor(mine, me) : null; }
+    done = true; $('#msg').className = 'msg'; $('#msg').textContent = TT.checking; // another move: searched against his strongest (js/played.js)
+    const j = await judgeNow(T0.nm, uci, [T0.move]); if (sid !== SID) return;
     done = false;
-    if (w != null && w <= topW + 5) return finish('right', uci, 1);
-    if (w != null && wb - w >= 10 && smallerThreat(T0.nm, uci, mine, me)) return finish('half', uci, 0.5); // a smaller real threat: wrong for the ladder, half for the rating
+    if (j.ok) return finish('right', uci, 1);
+    if (j.ok == null) { $('#msg').textContent = PLAYED_TEXT.unsure; await board.set(T0.nm, false); if (sid !== SID || done) return; board.lastMove(last); board.enable(him); return; }
+    const w = j.after ? winFor(j.after, me) : null;
+    if (w != null && wb - w >= 10 && smallerThreat(T0.nm, uci, j.after, me)) return finish('half', uci, 0.5); // a smaller real threat: wrong for the ladder, half for the rating
     return finish('wrong', uci, 1);
   }
   async function finish(res, uci, mult) {
@@ -8323,13 +8342,17 @@ function thrStop(it, g, { T0, F, deep, ok1, mult, secs, replay, onGraded, onNext
     if (!m) { done = false; board.enable(me); return; }
     let w = null, line = null, reply = null; // reply: his best answer to the move, as a line of the position after it
     for (const ls of sets) { const hit = ls.find(l => l.pv[0].slice(0, 4) === u4); if (hit && (w == null || winFor(hit, me) > w)) { w = winFor(hit, me); line = hit.pv; reply = { ...hit, pv: hit.pv.slice(1) }; } }
-    if (w == null) { // a move in neither: one search after it, at the same budget
-      if (c.isCheckmate()) { w = 100; line = [uci]; } else if (c.isGameOver()) { w = 50; line = [uci]; }
-      else { const r = await thrEngine(c.fen(), { nodes: engine.budget('deep'), multipv: 1 }).catch(() => null); if (sid !== SID) return; if (r && r.l && r.l.length) { w = winFor(r.l[0], me); line = [uci, ...r.l[0].pv]; reply = r.l[0]; } }
+    let ok2 = w != null && w >= best - TOL - MARGIN;
+    if (!ok2) { // not clearly good in the stored lines: searched against the best one before anything is said (js/played.js)
+      const j = await judgeNow(fen, uci, bestUci ? [bestUci] : []); if (sid !== SID) return;
+      if (j.ok == null) { $('#msg').textContent = PLAYED_TEXT.unsure; await board.set(fen, false); if (sid !== SID) return; board.lastMove(last); board.arrow(T0.move, 'bad'); done = false; board.enable(me); return; }
+      ok2 = j.ok;
+      if (j.tried != null) w = j.tried; if (j.best != null) best = j.best;
+      if (j.after) { reply = j.after; line = [uci, ...(j.after.pv || [])]; } else if (!line) line = [uci];
+      if (j.bestLine) { bestUci = j.bestLine.pv[0]; top = [j.bestLine]; }
     }
-    if (best == null) best = w;
     const carried = threatCarried(fen, T0, uci, line), dealt = !carried;
-    const ok2 = w != null && w >= best - 5, san = m.san, ok = ok1 && ok2;
+    const san = m.san, ok = ok1 && ok2;
     ok2 ? sfx.good() : sfx.bad();
     if (ok2 && !replay) addXP(4, TT.xp);
     const rows = [];
@@ -8381,9 +8404,9 @@ function thrCourse(L) {
   const steps = [{ t: 'show', title: TT.ideaTitle, text: [TT.idea1, TT.idea2, TT.idea3, TT.idea4, ...(ex.length ? [TT.idea5] : [])] }];
   ex.forEach((it, k) => {
     const g = S.byId[it.gameId], T0 = threatAt(g, it.ply), F = thrFacts(g, it), me = g.color, him = me === 'w' ? 'b' : 'w', last = g.uci[it.ply - 1];
-    const accept = new Chess(T0.nm).moves({ verbose: true }).filter(m => T0.accepted.includes(m.from + m.to)).map(m => m.san);
+    const best = m => (m.from + m.to === T0.move.slice(0, 4) ? 0 : 1), accept = new Chess(T0.nm).moves({ verbose: true }).filter(m => T0.accepted.includes(m.from + m.to)).sort((a, b) => best(a) - best(b)).map(m => m.san);
     steps.push({ t: 'find', fen: T0.nm, me: him, flip: true, last, title: TT.exTitle(k + 1, ex.length), text: [TT.exText(Math.floor((it.ply - 1) / 2) + 1, F.lastSan)],
-      ask: TT.exAsk, accept, why: [TT.right(F.threatSan), ...thrTypeRows(F)], hint: TT.exHint, hintSq: [T0.move.slice(0, 2)] });
+      ask: TT.exAsk, accept, any: true, why: [TT.right(F.threatSan), ...thrTypeRows(F)], hint: TT.exHint, hintSq: [T0.move.slice(0, 2)] });
     steps.push({ t: 'show', fen: T0.nm, me, title: TT.exAfter, text: [TT.gameMissed(F.mineSan, F.replySan || F.threatSan), ...narrate(T0.nm, T0.pv, me).lines], moves: pvToSan(T0.nm, T0.pv, 6), last });
   });
   const q = (q, a, b, c, aw, bw, cw) => ({ t: 'pick', q, options: [{ t: a, ok: true, why: aw }, { t: b, ok: false, why: bw }, { t: c, ok: false, why: cw }] });
@@ -9923,59 +9946,81 @@ function vCourse(L, i, score) {
     const dr = boardDemo($('#demo'), { start: st.fen, moves: ucis, me, notes: st.notes, marks: st.marks }); dr(0);
     boardNav({ at: () => dr.at(), n: () => dr.n(), go: p => dr(p), noLive: true });
   }
-  let tries = 0, hinted = false;
+  let tries = 0, hinted = false, others = 0;   // others: good moves that are not the move this step is about
   const mine = board, left = () => board !== mine || !$('#cnext');   // he went on (or away) while the board was drawing
   async function onMove(uci) {
     const c = new Chess(st.fen); let mv;
     try { mv = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return; }
     board.disable();
-    let verdict = st.accept.includes(mv.san) ? 'right' : 'wrong', also = false;
-    // a position of his own (js/ownstruct.js): the stored analysis may not name every good move, so the engine looks before anything is
-    // said or kept; the move he played in the game needs no look
-    if (verdict === 'wrong' && st.own && mv.san !== st.own.played) {
+    let verdict = st.accept.includes(mv.san) ? 'right' : 'wrong', also = false, why = '';
+    // any other move is searched before anything is said or kept (js/played.js, one rule for every exercise). Not the move he played in the
+    // game, and not a position the tablebase settles (st.exact). In a step about one move (not st.any) a good move is not called wrong.
+    const game = !!st.own && mv.san === st.own.played;
+    if (verdict === 'wrong' && !st.exact && !game) {
       await board.play(uci, false); if (left()) return;
       const slow = setTimeout(() => { if (!left()) $('#msg').textContent = 'Checking your move…'; }, 300);
-      verdict = await judgeOwnMove(st.fen, mv.san, st.accept[0], engine.search);
+      const j = await judgeNow(st.fen, uci, [uciOf(st.fen, st.accept[0])], st.own ? { played: uciOf(st.fen, st.own.played) } : {});
       clearTimeout(slow); if (left()) return;
-      also = verdict === 'right';
+      verdict = j.ok == null ? 'unknown' : j.ok ? (st.any || j.tried === 100 ? 'right' : 'good') : 'wrong';
+      also = verdict === 'right' && j.tried !== 100; why = provenWhy(j);
     }
-    if (verdict === 'unknown') {   // not scored, also when he comes back to it: the better move is shown, his is not called wrong
-      if (!score.by[i]) { score.by[i] = { f: 0, skip: true }; keep(); }
-      return shownAfter(uci, mv.san, true);
+    if (verdict === 'unknown') {
+      if (st.once) {   // not scored, also when he comes back to it: the better move is shown, his is not called wrong
+        if (!score.by[i]) { score.by[i] = { f: 0, skip: true }; keep(); }
+        return shownAfter(uci, mv.san, 'unsure');
+      }
+      $('#msg').className = 'msg'; $('#msg').textContent = PLAYED_TEXT.unsure;
+      return again();
+    }
+    if (verdict === 'good') {   // no try lost: say so and ask for the move the step is about; the second time it is shown
+      if (++others >= 2) return shownAfter(uci, mv.san, 'good');
+      $('#msg').className = 'msg ok'; $('#msg').textContent = st.plan ? PLAYED_TEXT.askPlan(mv.san) : PLAYED_TEXT.askLesson(mv.san);
+      const own = st.wrong && st.wrong[mv.san];
+      if (own) $('#why').innerHTML = `<div class="helpbox"><p>${esc(own)}</p></div>`;
+      return again();
     }
     if (verdict === 'right') {
       rec(tries ? 0 : 1); open = false; shownU = mv.from + mv.to + (mv.promotion || '');
       sfx.good(); buzz(30); if (!also) await board.play(uci, false);
       if (left()) return;
-      $('#msg').className = 'msg ok'; $('#msg').textContent = also ? T.rightAlt(st.accept[0]) : `${mv.san}: right.`;
+      $('#msg').className = 'msg ok'; $('#msg').textContent = also ? PLAYED_TEXT.also(mv.san, st.accept[0]) : `${mv.san}: right.`;
       $('#why').innerHTML = `<div class="helpbox">${[].concat(st.why).map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
       $('#cnext').disabled = false; if ($('#chint')) $('#chint').disabled = true; showBelowBoard($('#why'));
       return;
     }
     rec(0);
     tries++; sfx.bad(); buzz(80);
-    if (st.once) return shownAfter(uci, mv.san);
+    if (st.once) return shownAfter(uci, mv.san, 'wrong', why, game);
     $('#msg').className = 'msg bad';
     const own = st.wrong && st.wrong[mv.san];
-    $('#msg').textContent = own || (tries >= 2 ? `${mv.san} is not it.` : `${mv.san} is not it. Look again.`);
-    if (tries >= 2) $('#msg').insertAdjacentHTML('beforeend', ` <span>Play ${esc(st.accept[0])} (green arrow).</span>`);
-    // a move the lesson has no words for: what the engine sees wrong with it takes the place of "X is not it"
-    if (!own) { const n = tries; whyWrong(st.fen, uci, me).then(why => { if (why && !left() && n === tries && $('#msg.bad')) $('#msg').innerHTML = `<span>${esc(why)}</span> <span>${n >= 2 ? `Play ${esc(st.accept[0])} (green arrow).` : 'Look again.'}</span>`; }); }
+    // a move the lesson has no words for: what the search that judged it found takes the place of "X is not it"
+    if (!own && why) $('#msg').innerHTML = `<span>${esc(why)}</span> <span>${tries >= 2 ? `Play ${esc(st.accept[0])} (green arrow).` : 'Look again.'}</span>`;
+    else {
+      $('#msg').textContent = own || (tries >= 2 ? `${mv.san} is not it.` : `${mv.san} is not it. Look again.`);
+      if (tries >= 2) $('#msg').insertAdjacentHTML('beforeend', ` <span>Play ${esc(st.accept[0])} (green arrow).</span>`);
+    }
+    await again();
+  }
+  // the position again, for another try
+  async function again() {
     await board.set(st.fen, false); if (left()) return; paint();   // set() clears the arrows and marks, so the green arrow and the hint squares go on after it
     if (tries >= 2) { const a = new Chess(st.fen).move(st.accept[0]); board.arrow(a.from + a.to, 'good'); open = false; if ($('#chint')) $('#chint').disabled = true; } // the move is shown: the question is over
     if (hinted) for (const q of st.hintSq || []) board.mark(q, 'hint');
     board.enable(me);
   }
-  // one try (a check, or the move of a plan already picked): what is wrong with his move, then the right one with its reason
-  async function shownAfter(uci, san, unsure = false) {
+  // the move is shown with its reason. how: 'wrong' (a one-try step: a check, or the move of a plan already picked; `why`: what is wrong
+  // with his move), 'unsure' (the engine could not judge it) or 'good' (a second good move that is not the one asked for)
+  async function shownAfter(uci, san, how = 'wrong', why = '', game = false) {
     open = false; const sid = SID;
-    $('#msg').className = unsure ? 'msg' : 'msg bad'; $('#msg').textContent = unsure ? "Couldn't check that move." : `${san} is not it.`;
+    if (how === 'good' && !score.by[i]) { score.by[i] = { f: 0, skip: true }; keep(); }
+    $('#msg').className = how === 'wrong' ? 'msg bad' : how === 'good' ? 'msg ok' : 'msg';
+    $('#msg').textContent = how === 'unsure' ? PLAYED_TEXT.unsure : how === 'good' ? (st.plan ? PLAYED_TEXT.planMove(san, st.accept[0]) : PLAYED_TEXT.lessonMove(san, st.accept[0])) : `${san} is not it.`;
     await board.set(st.fen, false); if (left()) return; paint();
     const a = new Chess(st.fen).move(st.accept[0]); board.arrow(a.from + a.to, 'good');
     $('#why').innerHTML = `<div class="helpbox"><p><b><span>The move:</span> <span data-notr>${esc(st.accept[0])}</span></b></p>${[].concat(st.why).map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
     $('#cnext').disabled = false; showBelowBoard($('#why'));
-    if (unsure) return;
-    const wrong = await whyWrong(st.fen, uci, me);
+    if (how !== 'wrong') return;
+    const wrong = why || (game ? await whyWrong(st.fen, uci, me) : '');   // (the move of the game: the review already judged it)
     if (sid === SID && wrong && $('#why')) $('#why').insertAdjacentHTML('afterbegin', `<div class="helpbox warn"><p>${esc(wrong)}</p></div>`);
   }
   if (st.t === 'find') {
@@ -9985,7 +10030,8 @@ function vCourse(L, i, score) {
 }
 function courseFinish(L, score) {
   if (L.onFinish) return L.onFinish(score);
-  const steps = Object.values(score.by), total = steps.length || 1, right = steps.reduce((n, x) => n + x.f, 0);
+  const all = Object.values(score.by), steps = all.filter(x => !x.skip);   // (skip: a step where no try of his could be counted)
+  const total = steps.length || 1, right = steps.length ? steps.reduce((n, x) => n + x.f, 0) : all.length ? 1 : 0;
   lessonFinish(L, right, total, '');
 }
 function lessonSession(L, skipId) {
@@ -10041,6 +10087,9 @@ async function whyWrong(before, uci, me, mine = null) {
   if (!mine) try { mine = await engine.search(before, { nodes: 150000, multipv: 1 }); } catch (e) { mine = null; }
   return wrongWhy({ before, uci, me, san: m.san, after: c.fen(), reply, mine });
 }
+
+// Is the move he played in an exercise good enough (js/played.js)? accept: the stored answers as UCI, the best first. The answer comes in 3 s.
+const judgeNow = (fen, uci, accept, o = {}) => judgePlayed({ fen, uci, accept, search: engine.search, ...engine.retryDepth(), ...o });
 
 /* ---- is it safe to take? ---- */
 let L2 = null;
@@ -10127,37 +10176,41 @@ function threatStep(L, list, i, right) {
     };
     paint();
   };
-  const finish1 = async (ok, uci) => {
+  const finish1 = async (ok, uci, said = '') => {
     if (!ok) okAll = false;
     // a wrong guess: what his threat does, as far as the board proves it
-    answer({ ok, uci, say: (!ok && moveSay(x.nullFen, x.threatPv[0], false)) || `His threat is ${x.threatSan}.`, small: ok && hinted ? 'With a hint it counts as a miss.' : '', from: x.nullFen, moves: x.threatPv,
+    answer({ ok, uci, say: said || (!ok && moveSay(x.nullFen, x.threatPv[0], false)) || `His threat is ${x.threatSan}.`, small: ok && hinted ? 'With a hint it counts as a miss.' : '', from: x.nullFen, moves: x.threatPv,
       next: ['s2', 'Now stop it', () => { stage = 2; ask(); position(); }] });
     if (!ok) { await board.set(x.nullFen, false); if (sid === SID && stage === 1 && $('.bs').dataset.bs !== 'show') board.arrow(t.from + t.to, 'bad'); }
   };
-  const finish2 = (ok, uci, why = '') => {
+  const finish2 = (ok, uci, why = '', said = '') => {
     if (stage === 3) return; stage = 3;
     if (!ok) okAll = false;
     if (okAll) { right++; addXP(8); }
     const best = `The best answer is ${x.defendSan}.`, short = why && words(why) <= 16;
-    answer({ ok, uci, say: ok ? 'That deals with it.' : short ? why : best, small: ok ? (hinted ? 'With a hint it counts as a miss.' : '') : short ? esc(best) : why ? esc(why) : '',
+    answer({ ok, uci, say: ok ? said || 'That deals with it.' : short ? why : best, small: ok ? (hinted ? 'With a hint it counts as a miss.' : '') : short ? esc(best) : why ? esc(why) : '',
       from: x.fen, moves: x.defendPv, next: ['nx', 'Next', () => threatStep(L, list, i + 1, right)] });
   };
   async function move(uci) {
     if (stage === 3) return;
     if ($('#retry')) ask();
-    if (stage === 1) {
-      if (x.threat.includes(uci)) return finish1(true, uci);
+    const at = stage, fen = at === 1 ? x.nullFen : x.fen, stored = at === 1 ? x.threat : x.defend;
+    if (stored.includes(uci)) return at === 1 ? finish1(true, uci) : finish2(true, uci);
+    // another move: searched against the stored one before anything is said (js/played.js)
+    board.disable(); bsSet(view, 'checking', { msg: 'Checking…', act: '' });
+    const j = await judgeNow(fen, uci, stored);
+    if (sid !== SID || stage !== at) return;
+    if (j.ok == null) { ask(); $('#msg').textContent = PLAYED_TEXT.unsure; await position(); return; }
+    if (j.ok) return at === 1 ? finish1(true, uci, PLAYED_TEXT.also(uciToSan(fen, uci), x.threatSan)) : finish2(true, uci, '', PLAYED_TEXT.also(uciToSan(fen, uci), x.defendSan));
+    if (at === 1) {
       tries++;
       if (tries >= 2) return finish1(false, uci);
       sfx.bad(); again('Not his strongest idea. What is loose near your king?', () => finish1(false, null));
       await position(); return;
     }
-    if (x.defend.includes(uci)) return finish2(true, uci);
-    board.disable(); bsSet(view, 'checking', { msg: 'Checking…', act: '' });
-    const why = await whyNotMove(x.fen, uci, x.me, winFor({ t: 'c', v: x.me === 'w' ? x.ev : -x.ev }, x.me), false, { t: 'c', v: x.me === 'w' ? x.ev : -x.ev, pv: x.defendPv });
-    if (sid !== SID || stage !== 2) return;
+    const why = provenWhy(j);
     if (why || tries >= 3) return finish2(false, uci, why);
-    tries++; sfx.bad(); again('Playable, but there is something better.', () => finish2(false, null));
+    tries++; sfx.bad(); again('There is a better move.', () => finish2(false, null));
     await position();
   }
   ask();
@@ -10192,7 +10245,7 @@ function gameLessonSession(L, list, i, right) {
   cleanup();
   if (i >= list.length) return lessonFinish(L, right, list.length);
   const x = list[i];
-  let tries = 0, done = false;
+  let tries = 0, done = false, others = 0;   // tries: wrong or right ones; others: good moves that are not the move of the lesson
   view.innerHTML = `${topbar(L.name, { sub: x.src === 'master' ? 'From a master game:' : ownGames() ? 'From your own games' : 'From a real game', subHtml: x.src === 'master' ? `<span>From a master game:</span> ${vsTitle(x.title)}` : '', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt">${getLang() === 'he'   // Hebrew order, the names in one isolate with their full stop: "מסע 11 במשחק Capablanca vs Euwe, 1938." (a name between commas and a colon turned the line inside out)
@@ -10211,34 +10264,45 @@ function gameLessonSession(L, list, i, right) {
     $('#nx').onclick = () => gameLessonSession(L, list, i + 1, right);
     showBelowBoard($('#msg'));
   };
+  const reset = async () => { await board.set(x.fen, false); if (x.last) board.lastMove(x.last); };
   async function attempt(uci) {
     if (done) return;
-    tries++;
-    if (x.accept.includes(uci)) { sfx.good(); $('#msg').className = 'msg ok'; $('#msg').textContent = vsay(tries === 1 ? 'drill.right' : 'drill.second', tries === 1 ? 'Yes, that\'s the move.' : 'Got it on the second try.', tries); return finish(tries === 1); }
-    sfx.bad();
-    if (tries === 1) {
+    let j = null;
+    if (!x.accept.includes(uci)) {   // searched before anything is said (js/played.js): a good move is never called wrong
       board.disable();
-      $('#msg').className = 'msg bad'; $('#msg').textContent = 'Checking…';
+      $('#msg').className = 'msg'; $('#msg').textContent = 'Checking…';
       const sidA = SID;
-      const why = await whyWrong(x.fen, uci, x.color);
+      j = await judgeNow(x.fen, uci, x.accept);
       if (done || sidA !== SID || !$('#msg')) return;
+      if (j.ok == null) { $('#msg').textContent = PLAYED_TEXT.unsure; await reset(); board.enable(x.color); return; }
+      if (j.ok && j.tried !== 100) {
+        const san = uciToSan(x.fen, uci);
+        $('#msg').className = 'msg ok';
+        if (++others < 2) { $('#msg').textContent = PLAYED_TEXT.askLesson(san); await reset(); board.enable(x.color); return; }
+        $('#msg').textContent = PLAYED_TEXT.lessonMove(san, x.bestSan); await reset(); board.arrow(x.best, 'good');
+        return finish(!tries);   // nothing he played was wrong: it counts
+      }
+    }
+    tries++;
+    if (!j || j.ok) { sfx.good(); $('#msg').className = 'msg ok'; $('#msg').textContent = vsay(tries === 1 ? 'drill.right' : 'drill.second', tries === 1 ? 'Yes, that\'s the move.' : 'Got it on the second try.', tries); return finish(tries === 1); }
+    sfx.bad();
+    const why = provenWhy(j);
+    $('#msg').className = 'msg bad';
+    if (tries === 1) {
       $('#msg').innerHTML = `<span>${esc(why || 'Not the best here.')}</span> <span>Hint: ${esc(CONCEPT_HINT[L.concept] || 'think about the idea of this lesson.')}</span>`;
-      await board.set(x.fen, false); if (x.last) board.lastMove(x.last); board.enable(x.color);
+      await reset(); board.enable(x.color);
       return;
     }
     done = true; board.disable();
-    $('#msg').className = 'msg bad'; $('#msg').textContent = 'Checking…';
-    const sidB = SID, why = await soon(whyWrong(x.fen, uci, x.color));
-    if (sidB !== SID || !$('#msg')) return;
     $('#msg').innerHTML = `${why ? `<span>${esc(why)}</span> ` : ''}<span>The move was ${esc(x.bestSan)}.</span>`;
-    await board.set(x.fen, false); if (x.last) board.lastMove(x.last); board.arrow(x.best, 'good');
+    await reset(); board.arrow(x.best, 'good');
     finish(false);
   }
 }
 
 /* ---- endgames ---- */
 // the rook-endgame course (js/rookcui.js; its lessons js/rookcdata.js, its cache data/rookc-tb.json): progress in S.meta.rookc
-const ROOKC = makeRookCUI({ S, view, $, esc, topbar, go, at: AT, fresh: () => !FROM, enterSession, cleanup, sfx, saveMeta, addXP, resultScreen, paceStart, moveSound, uciToSan, winFor, daily,
+const ROOKC = makeRookCUI({ judge: (fen, uci, accept) => judgeNow(fen, uci, accept), S, view, $, esc, topbar, go, at: AT, fresh: () => !FROM, enterSession, cleanup, sfx, saveMeta, addXP, resultScreen, paceStart, moveSound, uciToSan, winFor, daily,
   sid: () => SID, board: () => board, makeBoard: (el, o) => (board = new Board(el, o)), demo: (el, o) => boardDemo(el, o), search: (f, o) => engine.search(f, o), whyWrong });
 const SLOW = makeSlowUI({ S, view, $, esc, topbar, go, cleanup, sfx, saveMeta, addXP, resultScreen, skeleton: () => motion.skeleton('drill'), ensurePuzzles, solvePuzzle, puzState, markSeen, grade, store, daily,
   dueItems, positionCandidates, myLevel, villains: () => villainStats(), localDate, addDays, engine, sid: () => SID, setTab, paceStart, paceCount, paceStop });

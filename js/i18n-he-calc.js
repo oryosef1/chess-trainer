@@ -6,7 +6,7 @@ export const HE_CALC = {
   'Drill rating ⟦0⟧': 'דירוג התרגיל ⟦0⟧',
   'It is safe': 'זה בטוח',
   
-  "Yes, that works too. The engine's first choice is ⟦0⟧.": 'כן, גם זה עובד. הבחירה הראשונה של המנוע היא ⟦0⟧.',
+ 
   'Not his best reply. His best reply is ⟦0⟧.': 'זו לא התשובה הטובה ביותר שלו. התשובה הטובה ביותר שלו היא ⟦0⟧.',
   'It was not safe. His best reply is ⟦0⟧.': 'זה לא היה בטוח. התשובה הטובה ביותר שלו היא ⟦0⟧.',
   'It is safe.': 'זה בטוח.',

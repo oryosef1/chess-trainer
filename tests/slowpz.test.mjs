@@ -183,12 +183,3 @@ test('a line of his game goes on only while one move takes or checks and no othe
   const c = new Chess(fen); for (const u of got) c.move({ from: u.slice(0, 2), to: u.slice(2, 4) });
   assert.deepEqual(await SL.ownLine(fen, 'c4f7', async () => { throw new Error('no engine'); }), ['c4f7']);
 });
-
-test('in a position of his own, a move as good as the solution counts, a worse one does not', async () => {
-  const fen = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQ1RK1 w kq - 0 1';
-  const engine = (mine, sol) => async (f, o) => { assert.deepEqual(o.only, ['c2c3', 'd2d3']); return { l: [{ t: 'c', v: sol, pv: ['c2c3'], dp: 14 }, { t: 'c', v: mine, pv: ['d2d3'], dp: 14 }] }; };
-  const ask = search => SL.asGoodAs({ fen, uci: 'd2d3', best: 'c2c3', me: 'w', search });
-  assert.equal(await ask(engine(30, 40)), true);
-  assert.equal(await ask(engine(-80, 40)), false);
-  assert.equal(await ask(async () => { throw new Error('no engine'); }), false);
-});

@@ -12,7 +12,6 @@ export const oppOf = (x, games) => x.opp || (games.find(g => x.k.startsWith(g.id
 export const OWN_MAX = { d4: 2, d7: 3 };
 export const DECIDED = 85;   // winning chances: from here up (and from 100 - this down) the game was decided
 export const NEAR = 3;       // another stored line this close to the first (winning chances) is as good a move
-export const JUDGE_NODES = 150000, JUDGE_MS = 10000;   // judgeOwnMove: each search's size, and how long he waits for both at most
 
 // a position, without the move counters
 export const fenKey = fen => String(fen).split(' ').slice(0, 4).join(' ');
@@ -46,29 +45,6 @@ export function verdictAt(g, p, fens = fensOf(g)) {
 
 // The move he played there (an item kept before it had the field says it only in its line of text).
 export const playedOf = x => x.played || (/ played (\S+)\.$/.exec(x.why || '') || [])[1] || '';
-
-// A move of his that the stored answers do not name: is it as good as the stored best? The position after each is searched with the same
-// number of nodes, and it is when it is within NEAR of the best. -> 'right' | 'wrong' | 'unknown': an engine that fails, answers with
-// nothing or takes too long never makes a move 'wrong'. search: js/engine.js search.
-export async function judgeOwnMove(fen, san, best, search, ms = JUDGE_MS) {
-  const color = fen.split(' ')[1];
-  const chance = async move => {
-    const c = new Chess(fen); c.move(move);
-    if (c.isCheckmate()) return 100;
-    if (c.isGameOver()) return 50;
-    const r = await search(c.fen(), { nodes: JUDGE_NODES, multipv: 1 });
-    return r && r.l && r.l[0] ? winFor(r.l[0], color) : null;
-  };
-  let timer;
-  const late = new Promise(res => { timer = setTimeout(() => res('unknown'), ms); });
-  const judged = (async () => {
-    const his = await chance(san);
-    if (his == null) return 'unknown';
-    const top = await chance(best);
-    return top == null ? 'unknown' : top - his < NEAR ? 'right' : 'wrong';
-  })().catch(() => 'unknown');
-  return Promise.race([judged, late]).finally(() => clearTimeout(timer));
-}
 
 // Every exercise one game holds for structure `id`: his moves made while the structure stood on the board, the worst first.
 export async function candidates(g, id, { sicilian = true, pause = () => null } = {}) {
