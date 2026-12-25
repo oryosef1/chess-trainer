@@ -31,6 +31,7 @@ export const HE_CARDS = {
   'The move is ⟦0⟧. Play it.': 'המסע הוא ⟦0⟧. תשחק אותו.',
   'That is your move in': 'זה המסע שלך גם ב־',
   'too. This line goes on with ⟦0⟧.': '. הווריאנט הזה ממשיך עם ⟦0⟧.',
+  "too. Play this line's move.": '. עכשיו תשחק את המסע של הווריאנט הזה.',
   'Right.': 'נכון.',
   '⟦0⟧ (your move)': '⟦0⟧ (המסע שלך)',
   // the end of a run

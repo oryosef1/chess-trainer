@@ -767,6 +767,69 @@ export async function cards({ url, browser }) {
     }
   }
   /* 16 was the Najdorf prep; since 2026-12-22 that tree is the Open Sicilian, part of his White: e2e/opensic.mjs */
+
+  /* 17. from memory, another line's move is good but not this line's: said without giving the move away, and only the hint is a miss */
+  if (want(17)) for (const lang of ['en', 'he']) {
+    const { page, close } = await launch({ phone: true, lang, baseURL: url, browser });
+    const errs = errors(page), where = `17 ${lang}`;
+    try {
+      await openApp(page, 'caroline-tk-dxe4', { caro: true }); await page.waitForTimeout(800); await page.click('#rev');
+      const at = () => page.evaluate(() => { const l = window.__ct.line; return l && { k: l.k(), round: l.round(), moves: l.moves, errors: l.errors(), weak: l.weak(), on: !!window.__tb && window.__tb.inputOn, fen: window.__tb && window.__tb.fen() }; });
+      const msg = () => page.innerText('#msg');
+      // the sentence, and nothing after the other line's name that names the move asked for
+      const unsaid = lang === 'en' ? /That is your move in .+ too\. Play this line's move\./s : /זה המסע שלך גם ב.+עכשיו תשחק את המסע של הווריאנט הזה\./s;
+      const other = async (fen, label) => {
+        await playSan(page, fen, 'Bg4'); await sleep(900);
+        const t = await msg();
+        check(unsaid.test(t), `${where} ${label}: ${t}`);
+        return at();
+      };
+      let done = false, ending = '';
+      for (let i = 0; i < 200; i++) {
+        if (await page.$('#nx')) break;
+        if (!ending && await page.$('#qopts[data-plan]')) ending = await msg(); // the plan's line says how the run from memory went
+        if (await page.$('#qopts')) { for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext, #nx')) break; await b.click().catch(() => {}); await sleep(150); } if (await page.$('#qnext')) await page.click('#qnext'); await sleep(300); continue; }
+        const a = await at();
+        if (!a || !a.on || a.k >= a.moves.length) { await sleep(150); continue; }
+        if (a.round === 'memory' && a.k === 5 && !done) {
+          done = true;
+          const b = await other(a.fen, 'the memory round');
+          check(b.k === 5 && b.errors === 0 && !b.weak.length && !!(await page.$('#hint')), `${where}: no miss for another line's move, and the hint is there: ${JSON.stringify([b.k, b.errors, b.weak])}`);
+          await shot(page, `cards-other-line-${lang}`);
+          if (lang === 'he') { // the hint is the miss, and the move stays unsaid until the second tap shows it
+            await page.click('#hint'); await sleep(300);
+            const c = await other(a.fen, 'after the hint');
+            check(c.errors === 1 && c.weak.length === 1, `${where}: the hint is the miss: ${JSON.stringify([c.errors, c.weak])}`);
+          }
+          continue;
+        }
+        await playSan(page, a.fen, a.moves[a.k]); await sleep(300);
+      }
+      check(done, `${where}: the other line's move was tried in the memory round`);
+      if (lang === 'en') {
+        check(/Clean from memory!/.test(ending), `${where}: nothing was missed: ${ending}`);
+        // the same move in a review
+        const lapses = () => ct(page, () => Object.values(__ct.S.cards.caro).reduce((n, c) => n + (c.lapses || 0), 0));
+        await ct(page, () => { const t = __ct.nowCtx().today; for (const c of Object.values(__ct.S.cards.caro)) { c.due = t; delete c.at; } });
+        const before = await lapses(), g = new Chess(); for (const m of 'e4 c6 Nc3 d5 Nf3'.split(' ')) g.move(m);
+        await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(900); await page.click('#rev');
+        let tried = false;
+        for (let i = 0; i < 60; i++) {
+          const s = await state(page);
+          if (s.kind === 'end') break;
+          if (s.kind === 'continue') { await page.click('#nx'); await sleep(300); continue; }
+          if (s.kind !== 'ask' && s.kind !== 'wait') { await sleep(150); continue; }
+          if (!tried && posOf(s.fen) === posOf(g.fen())) { tried = true; await other(s.fen, 'the review'); check(!!(await page.$('#hint')), `${where}: the review keeps its hint`); await playSan(page, s.fen, 'dxe4'); await sleep(500); continue; }
+          const cs = await cardsAt(page, posOf(s.fen)); await playSan(page, s.fen, (cs.find(c => c.due) || cs[0]).san); await sleep(500);
+        }
+        check(tried, `${where}: the other line's move was tried in the review`);
+        check(await lapses() === before, `${where}: the review counted no miss: ${before} -> ${await lapses()}`);
+      }
+      check(errs.list.length === 0, `${where}: errors ${errs.list.join(' | ')}`);
+      rows.push({ test: where });
+    } catch (e) { failures.push(`${where}: ${e.message.split('\n')[0]}`); }
+    await close();
+  }
   console.table(rows);
   for (const f of failures) console.log('FAIL ' + f);
   const nb =!process.env.CT_CARDS || process.env.CT_CARDS.split(',').includes('book') ? await book({ url, browser }) : 0;

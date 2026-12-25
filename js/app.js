@@ -5498,14 +5498,16 @@ function pieceRun(run, sess, done) {
       if (sidP !== SID || k !== at) return; await br.idle(); if (sidP !== SID) return;
       if (ok) { await board.set(fenAt(k), false); if (sidP !== SID) return; if (k > 0) board.lastMove(ucis[k - 1]); return askAgain(); }
     }
-    sfx.bad();
-    await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]);
     if (other) {
+      // his move in another line: good, not a slip. From memory the move asked for here is not named (the hint, a miss, is there for it)
       const pc = reg.cards.get(other).pieces[0].P;
-      bsSet(view, 'ask', { say: '', small: '' });
-      $('#msg').className = 'msg warn'; $('#msg').innerHTML = `That is your move in <b>${esc(pc.name)}</b> too. This line goes on with ${esc(moves[k])}.`;
+      await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]);
+      if (shownNow) bsSet(view, 'ask', { say: '', small: '' }); else askAgain();
+      $('#msg').className = 'msg warn'; $('#msg').innerHTML = `That is your move in <b>${esc(pc.name)}</b> too. ${shownNow ? `This line goes on with ${esc(moves[k])}.` : "Play this line's move."}`;
       board.enable(T.side); return;
     }
+    sfx.bad();
+    await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]);
     if (U) { bsSet(view, 'ask', { say: '', small: '' }); $('#msg').className = 'msg warn'; $('#msg').innerHTML = otherOpeningHtml(U, T); board.enable(T.side); return; }
     if (leadNow) return leadMiss('Not this');
     wrong.push(san); tries++;
@@ -5669,10 +5671,12 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
       let san = null; try { san = new Chess(fenAt(k)).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }).san; } catch (e) { san = null; }
       const other = san && san !== moves[k] ? otherLineWith(T.P, P0, fenAt(k), san, mine) : null;
       if (other) {
-        sfx.bad(); await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]);
-        bsSet(view, 'ask', { say: '' });
-        $('#msg').className = 'msg warn'; $('#msg').innerHTML = `That is your move in <b>${esc(other.name)}</b> too. This line goes on with ${esc(moves[k])}.`;
-        board.enable(T.side); if (NAVP) NAVP(); return;
+        // his move in another line: good, not a miss. From memory the move asked for here is not named (the hint, a miss, is there for it)
+        const told = round === 'guided' || shownNow;
+        await askAgain(); if (sidP !== SID) return;
+        if (shownNow) { board.arrow(ucis[k], 'good'); $('#act').innerHTML = ''; }
+        $('#msg').className = 'msg warn'; $('#msg').innerHTML = `That is your move in <b>${esc(other.name)}</b> too. ${told ? `This line goes on with ${esc(moves[k])}.` : "Play this line's move."}`;
+        return;
       }
       // the move of my other opening from here (a gambit beside my White lines): not a miss, and the move asked for stays unsaid
       const U = san && otherOpening(activeTrees(), T, fenAt(k), san);
