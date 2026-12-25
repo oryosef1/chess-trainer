@@ -4,23 +4,41 @@
 import { Chess } from '../lib/chess.js';
 import { fensOf } from './core.js';
 import { bsHtml, bsSet, btns, showLine, menuAdd, hintNext, moveSay } from './bscreen.js';
-import { momentPlies, keyState, nextMoment, markAnswered, accepted, gradeStored, gradeKey, moveNo, resultWord, startLines, reason, punishOf, rememberPick, betterSay, captionSay } from './keyrev.js';
+import { momentPlies, sureMoments, MOMENTS, keyState, nextMoment, markAnswered, accepted, gradeStored, gradeKey, moveNo, resultWord, startLines, reason, punishOf, rememberPick, betterSay, captionSay } from './keyrev.js';
 import { reviewStructure, fitWords } from './gamestruct.js';
 import { closer } from './retry.js';
 import { T } from './reviewtext.js';
 
-const WAIT_MAX = 20000; // the deeper check still runs: the start waits for it this long
+const WAIT_MAX = 20000; // the screen waits for the deeper check until it has not moved for this long
 
-// ctx: { view, g, rev, labels(), alive(), tracked(), busy() (the deeper check runs), engage(), save() (reviewed? stored), header(), badge(),
+// ctx: { view, g, rev, labels(), alive(), tracked(), pending() (the deeper check: the positions not searched yet, or null), engage(), save() (reviewed? stored), header(), badge(),
 //   bar(title, opts), newBoard(el, opts), dropBoard(), board(), demo, anaHere(fn), sfx, esc, startFen, full(), leave(), mode(name), resultKind,
 //   sicilian() (does this player have a Sicilian), go(address), search(fen, opts) (the engine's), depth() (engine.retryDepth()) }
 export function keyReview(ctx) {
   const { view, g, rev, sfx, esc } = ctx, $ = s => view.querySelector(s);
   const fens = fensOf(g), me = g.color;
-  let run = null; // the run on screen: { plies, again }
-  let waited = false;
+  let run = null; // the run on screen: { plies, again }; while the deeper check runs `plies` holds the moments it has passed, and grows
+  let waited = false, stall = 0; // stall: a timer while the screen waits for the check
+  let drawn = ''; // what the start page says now: the check's progress redraws it only when that changes
+  let waiting = null; // between two moments, when the next one is not checked yet: what to do when the check moves
 
+  // the deeper check: the positions it has not searched yet (null: over, or it did not move for WAIT_MAX and is not waited for)
+  const pend = () => (waited ? null : ctx.pending());
   const picks = () => momentPlies(g, ctx.labels());
+  const sure = () => sureMoments(g, ctx.labels(), pend());
+  // the moments as known now: the checked ones and, while the check runs, the ones it has still to look at
+  const known = () => [...new Set([...(run ? run.plies : []), ...sure(), ...(pend() ? picks() : [])])].slice(0, MOMENTS);
+  const grow = () => { for (const p of sure()) if (run.plies.length < MOMENTS && !run.plies.includes(p)) run.plies.push(p); };
+  const arm = () => { clearTimeout(stall); if (pend()) stall = setTimeout(() => { if (!ctx.alive()) return; waited = true; checked(); }, WAIT_MAX); };
+  // every moment answered and nothing left to check: reviewed
+  const settle = () => { if (!pend() && run && run.plies.length && !rev.km && run.plies.every(p => (rev.kp || []).includes(p))) { rev.km = true; if (ctx.tracked()) ctx.save(); } };
+  // the check moved (js/app.js, after each position and when it ends)
+  function checked() {
+    if (!ctx.alive()) return;
+    if ($('#kr-start')) return start(true);
+    if (waiting && $('#kr-wait')) return waiting();
+    settle();
+  }
   const full = () => { ctx.engage(); ctx.full(); };
   const menuRows = extra => [...extra, ['krfull', 'Full game']];
   const wireMenu = () => { $('#krfull').onclick = full; };
@@ -44,17 +62,20 @@ export function keyReview(ctx) {
   }
 
   /* ----- the start: the result, what decided it, one button ----- */
-  function start() {
-    ctx.mode('start'); ctx.dropBoard(); run = null;
-    const labels = ctx.labels(), plies = picks(), st = keyState(plies, rev), busy = ctx.busy() && !waited;
+  function start(progress = false) {
+    ctx.mode('start'); ctx.dropBoard(); run = null; waiting = null;
+    const labels = ctx.labels(), plies = known(), st = keyState(plies, rev), busy = !!pend() && !sure().length;
     const done = st.done || !!rev.done, { say, none } = startLines(g, labels, plies);
     // a game with nothing to go through is reviewed by opening it
-    const markNone = () => { if (!ctx.tracked() || ctx.busy() || plies.length || rev.km) return; rev.km = true; ctx.save(); };
+    const markNone = () => { if (!ctx.tracked() || ctx.pending() || plies.length || rev.km) return; rev.km = true; ctx.save(); };
     markNone();
-    const main = plies.length
+    const sig = JSON.stringify([busy, done, st.answered, plies.length, say, none]);
+    if (progress === true && sig === drawn) { if (busy) arm(); return; }
+    drawn = sig;
+    const main = plies.length || busy
       ? ['krgo', busy ? 'Checking…' : done ? 'Review again' : st.answered ? 'Continue' : 'Start review', 'main', busy ? ' disabled' : '']
       : ['krall', 'Full game'];
-    const quiet = plies.length ? (done && ['krall', 'Full game', 'alt']) : ['krdone', 'Done', 'alt'];
+    const quiet = plies.length || busy ? (done && ['krall', 'Full game', 'alt']) : ['krdone', 'Done', 'alt'];
     view.innerHTML = `${ctx.header()}<section class="kr" id="kr-start">${ctx.badge()}<h2 class="krres" data-r="${ctx.resultKind}">${resultWord(g)}</h2>
       ${say ? `<p class="krsay">${esc(say)}</p>` : ''}${none ? `<p class="krsay" id="kr-none">${esc(none)}</p>` : ''}
       <p class="deepnote" id="deepnote" hidden></p></section>
@@ -64,14 +85,32 @@ export function keyReview(ctx) {
     if ($('#krdone')) $('#krdone').onclick = () => { ctx.engage(); markNone(); ctx.leave(); };
     if ($('#krgo')) $('#krgo').onclick = () => {
       ctx.engage();
-      const list = picks(), s = keyState(list, rev), again = s.done || !!rev.done || s.next == null;
-      run = { plies: list, again };
-      if (!list.length) return start();
+      if (!known().length) return start();
       ctx.enter();
-      moment(again ? 0 : s.next);
+      begin();
     };
-    if (busy) setTimeout(() => { if (waited || !ctx.alive() || !$('#kr-start')) return; waited = true; start(); }, WAIT_MAX);
+    if (busy) arm();
     window.scrollTo(0, 0);
+  }
+  // the first moment of a run: the first not answered, or (all of them answered before) the first
+  function begin() {
+    const s = keyState(known(), rev);
+    run = { plies: sure(), again: s.done || !!rev.done };
+    advance(-1);
+  }
+  // after moment i (-1: the run starts): the next one; the check not there yet: wait for it; no more: the end
+  function advance(i) {
+    waiting = null; grow();
+    const k = nextMoment(run.plies, rev, i, run.again);
+    if (k != null) return moment(k);
+    if (pend() && known().some(p => !run.plies.includes(p))) return wait(i);
+    settle();
+    return run.plies.length ? end() : start();
+  }
+  function wait(i) {
+    ctx.mode('moment'); ctx.dropBoard(); waiting = () => advance(i);
+    view.innerHTML = `${ctx.bar('Game review', { close: 'games' })}<section class="kr" id="kr-wait"><p class="krsay">Checking…</p></section>`;
+    menuAdd(view, menuRows([])); wireMenu(); arm(); window.scrollTo(0, 0);
   }
 
   /* ----- one moment: find a better move ----- */
@@ -85,7 +124,7 @@ export function keyReview(ctx) {
     const after = uci => { const c = new Chess(before); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); return c.fen(); };
     let solvedWith = null, solvedLine = null, stronger = null; // the move accepted, its line when a search gave it, and the best move when the accepted one only repairs the mistake
     const mount = () => {
-      view.innerHTML = bsHtml(ctx.bar('Game review', { cnt: `${i + 1} / ${run.plies.length}`, close: 'games' }));
+      view.innerHTML = bsHtml(ctx.bar('Game review', { cnt: `${i + 1} / ${known().length}`, close: 'games' }));
       view.querySelector('.topbar').dataset.kr = i; el = view.querySelector('.bs');
       ctx.newBoard($('#b'), { fen: before, orientation: me, onMove: uci => attempt(uci) });
       prev();
@@ -110,7 +149,7 @@ export function keyReview(ctx) {
     };
     const answered = () => {
       finished = true; const b = ctx.board(); b.disable(); b.clearMarks();
-      if (markAnswered(rev, run.plies, ply) && ctx.tracked()) ctx.save();
+      if (markAnswered(rev, known(), ply) && ctx.tracked()) ctx.save();
     };
     const giveUp = () => { if (finished) return; answered(); answer(false, null); };
     // the board back at the position, his to move again
@@ -161,10 +200,7 @@ export function keyReview(ctx) {
       if (!own) ctx.whyWrong(before, uci, me, ev).then(why => { if (why && here() && mark.isConnected) $('#say').textContent = why; });
       setTimeout(again, 500);
     }
-    const next = () => {
-      const k = nextMoment(run.plies, rev, i, run.again);
-      return k == null ? end() : moment(k);
-    };
+    const next = () => advance(i);
     // one word, one sentence, Next. "Show me" plays the move of the game and his answer to it, then the better move and its line
     function answer(solved, uci) {
       // (a repair: what is named, said and played is the stronger move; his own stays on the board)
@@ -226,5 +262,5 @@ export function keyReview(ctx) {
     window.scrollTo(0, 0);
   }
 
-  return { start };
+  return { start, checked };
 }

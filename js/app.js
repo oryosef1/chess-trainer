@@ -13,6 +13,7 @@ import { hasClocks, clockAt, spentAt, timeStats, clockText, spentText, spentTone
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, labelsOfAsync, labelsReady, compactLabels, primeLabels, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
 import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey } from './core.js';
+import { checkNext, sureMoments } from './keyrev.js';
 import { keyReview } from './keyrevui.js'; // the game review's start, key moments and end (js/keyrevui.js)
 import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, onMore, oneLine, words, puzzleWhy, barGuard, hintNext } from './bscreen.js';
 import { dropLine, dangerOf, refuteOk, quizPly, otherLineWith, otherOpening, askMarks } from './truth.js';
@@ -278,7 +279,7 @@ const qm = html => `<details class="qm"><summary aria-label="What is this?">?</s
 /* ---------------- state ---------------- */
 const S = { games: [], queue: [], byId: {}, byRid: {}, cls: {}, clsStale: new Set(), labels: {}, labm: {}, skf: {}, openings: null, reviews: {}, deck: {}, cards: {}, meta: {}, imported: new Set(), seedCount: 0,
   roast: { sync: false, popped: false }, // the weekly roast: has the first sync of this session finished, was the pop-up shown
-  sync: { running: null, cur: null, pct: 0, line: null, err: null, errAt: 0, ready: null, fetching: false, fetchErr: null, chkMem: {}, skip: new Map() } };
+  sync: { running: null, cur: null, pct: 0, line: null, err: null, errAt: 0, ready: null, fetching: false, fetchErr: null, chkMem: {}, skip: new Map(), hand: null } };
 
 /* ---------------- settings (per device) ---------------- */
 const PREF = (() => {
@@ -914,7 +915,9 @@ function pruneDeck() {
 // because a deeper eval can reveal a new key moment. Marks checked positions with d:1. Returns how many changed.
 // Its searches are background ones (the engine serves screens first). `save(g)` keeps a game being analysed in the background (a pending game).
 // resume: its searches go on after a stop instead of starting over (the review's check, which a Retry's search stops; js/engine.js requeue)
-async function deepCheck(g, onStep = null, sid = null, { save = null, stale = null, resume = false } = {}) {
+// The order within a round is the key moments' first (js/keyrev.js checkNext); onPly() after each position; enough() true: stop there, the game
+// not marked as checked (the rest is searched later).
+async function deepCheck(g, onStep = null, sid = null, { save = null, stale = null, resume = false, onPly = null, enough = null } = {}) {
   if (onStep) onStep(0, 0);
   const fens = fensOf(g); let k = 0, total = 0;
   // endgames with 7 pieces or fewer: the tablebase's exact result replaces the engine's guess
@@ -934,15 +937,19 @@ async function deepCheck(g, onStep = null, sid = null, { save = null, stale = nu
     if (!round && g.lev) { for (const i of LI.levPlies(g)) if (!plies.includes(i)) plies.push(i); plies.sort((x, y) => x - y); } // where Lichess's deeper look flags a move the quick pass did not (js/sites.js)
     if (!plies.length) break;
     total += plies.length;
-    for (const i of plies) {
+    while (plies.length) {
       if (sid != null && sid !== SID) return -1;
       if (stale && stale()) return -1;
+      const want = checkNext(g, labelGame(g), plies), i = plies.splice(want == null ? 0 : plies.indexOf(want), 1)[0];
+      if (g.ev[i] && g.ev[i].d) { total--; continue; } // (checked meanwhile: the queue and an open review check the same game)
       if (onStep) onStep(++k, total);
       const mine = fens[i].split(' ')[1] === g.color;
       const r = await engine.search(fens[i], { nodes: engine.budget('deep'), multipv: mine ? 3 : 1, bg: true, full: true, resume }); // the same budget for both sides; lines of 6+ plies (js/pv.js)
       if (!r.l.length) return -1; // cancelled
       g.ev[i] = { ...r, d: 1 };
       if (save && k % 3 === 0) save(g);
+      if (onPly) onPly();
+      if (enough && enough()) return k;
     }
   }
   const rule = !g.deep ? RECHECK_RULE : g.deep.r >= 2 ? g.deep.r : null; // a game first checked with an older rule stays on it (recheckPlies), so opening it never starts a new round of deep work
@@ -3070,7 +3077,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
 
   // the start, the key moments and the end. A game with no analysed move of his has no start: its summary says where the analysis stands.
   const kr = keyReview({ view, g, rev, sfx, esc, resultKind: c.score === 1 ? 'win' : c.score === 0 ? 'loss' : 'draw', startFen: g.startFen || ANA_START,
-    labels: () => LB, alive: () => sid === SID, tracked: () => track, busy: () => !!deepPend, engage, save: () => checkDone(true),
+    labels: () => LB, alive: () => sid === SID, tracked: () => track, pending: () => deepPend, engage, save: () => checkDone(true),
     header: head, badge: () => fpHead(), bar: topbar, newBoard: (el, o) => { if (board) board.destroy(); board = new Board(el, o); return board; },
     dropBoard: () => { if (board) { board.destroy(); board = null; } }, board: () => board, demo: boardDemo, anaHere,
     full: () => go(`game-${rid}-full`), mode: m => { mode = m; }, whyWrong, soon,
@@ -3112,8 +3119,11 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   if (!(recheckPlies(g).length || fens.some((f, i) => g.ev[i] && !g.ev[i].tb && TB.pieces(f) <= 7))) quickNow();
   else {
     deepPend = new Set(recheckPlies(g));
-    const unhold = () => { if (!deepPend) return; deepPend = null; if (sid !== SID) return; if (mode === 'start') kr.start(); else if (mode === 'step' && !retry && !lineOn) renderCoach(); }; // the check stopped: say what the quick evals say
-    engine.start().then(() => deepCheck(g, (k, n) => setDeep(n ? `Double-checking the key moments deeper (${k} of ${n})…` : 'Checking the endgame with the tablebase…'), sid, { resume: true })).then(n => {
+    const inKr = () => mode === 'start' || mode === 'moment' || mode === 'end';
+    const unhold = () => { if (!deepPend) return; deepPend = null; if (sid !== SID) return; if (inKr()) kr.checked(); else if (mode === 'step' && !retry && !lineOn) renderCoach(); }; // the check stopped: say what the quick evals say
+    // one more position checked: a key moment waiting for it may be shown now (js/keyrev.js sureMoments)
+    const onPly = () => { if (sid !== SID || !deepPend) return; deepPend = new Set(recheckPlies(g)); if (inKr()) { relabel(); kr.checked(); } };
+    engine.start().then(() => deepCheck(g, (k, n) => setDeep(n ? `Double-checking the key moments deeper (${k} of ${n})…` : 'Checking the endgame with the tablebase…'), sid, { resume: true, onPly })).then(n => {
       if (n < 0 || sid !== SID) return unhold();
       deepPend = null;
       const before = c.events.map(e => e.ply + e.sev).join();
@@ -3126,7 +3136,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
       // panel (a late deep result never redraws it); they are taken when the Retry ends (flushLate: showPos, renderStep, renderSummary)
       if (retry) { lateDeep = true; return; }
       relabel(); checkDone();
-      if (mode === 'sum') renderSummary(); else if (mode === 'start') kr.start(); else if (mode === 'step' && !lineOn) decorate();
+      if (mode === 'sum') renderSummary(); else if (inKr()) kr.checked(); else if (mode === 'step' && !lineOn) decorate();
       quickNow();
     }).catch(() => { setDeep(''); unhold(); });
   }
@@ -12021,14 +12031,26 @@ async function analyseGame(g) {
   const w = auto ? 0.6 : 1; // the quick pass is about 60% of a game's time, the deep check of its key moments the rest (a game that is not checked deep: all of it)
   const ok = await analyseQuick(g, { stale, search: engine.search, budget: engine.budget, save: savePending, progress: (k, n) => setProg(g, w * k / n, { move: Math.ceil(k / 2), of: Math.ceil((n - 1) / 2) }) });
   if (!ok) return false;
+  let early = false;
   if (auto) {
-    const r = await deepCheck(g, (k, n) => setProg(g, 0.6 + 0.4 * (n ? k / n : 0), n ? { key: k, of: n } : { tb: 1 }), null, { save: savePending, stale });
+    // the game he brought himself and is waiting for: ready as soon as its first key moment is checked (the rest behind it: restCheck)
+    const enough = Y.hand === g.id ? () => (early = sureMoments(g, labelGame(g), new Set(recheckPlies(g))).length > 0) : null;
+    const r = await deepCheck(g, (k, n) => setProg(g, 0.6 + 0.4 * (n ? k / n : 0), n ? { key: k, of: n } : { tb: 1 }), null, { save: savePending, stale, enough });
     if (r < 0) return false;
   }
   await quickCheck(g, { stale }); // a label that still waits (stopped here, or a failed search) is done by quickKick later
-  const T = anaTimes()[kind]; T.push(Date.now() - t0); if (T.length > 5) T.shift();
+  const T = anaTimes()[kind]; if (!early) T.push(Date.now() - t0); if (T.length > 5) T.shift();
   try { localStorage.setItem(ANA_KEY, JSON.stringify(Y.times)); } catch (e) { /* none */ }
   return true;
+}
+// The rest of the deeper check of a game finished at its first checked moment (analyseGame), in the background. Given up while that game is
+// open: its review runs the check itself.
+async function restCheck(g) {
+  const before = (S.cls[g.id]?.events || []).map(e => e.ply + e.sev).join();
+  const n = await deepCheck(g, null, null, { stale: () => S.byId[g.id] !== g || location.hash.startsWith(`#game-${g.rid}`) }).catch(() => -1);
+  if (n < 0 || location.hash.startsWith(`#game-${g.rid}`)) return;
+  S.cls[g.id] = classifyGame(g); setLabels(g); store.put('games', g.id, gameDoc(g)).catch(() => {});
+  if (g.thr && before !== S.cls[g.id].events.map(e => e.ply + e.sev).join()) { delete g.thr.k; delete g.thr.done; if (thrAuto()) thrCatchUp(); }
 }
 function pumpQueue() {
   const Y = S.sync;
@@ -12053,6 +12075,7 @@ function pumpQueue() {
         if (Y.skip.has(g.id)) { adoptStored(Y.skip.get(g.id)); Y.skip.delete(g.id); continue; }
         const first = !S.games.length;
         finishGame(g, { scan: false }); any = true; if (thrAuto()) thrCatchUp(); // its threat searches, in the background
+        if (Y.hand === g.id) { Y.hand = null; if (anaKind(g) === 'deep' && recheckPlies(g).length) restCheck(g); }
         if (first && listPage(['today', 'games'])) routeIdle(); // the very first game shows at once, not when the whole run ends
         if (g.end >= (Y.doneEnd || 0)) { Y.doneEnd = g.end; Y.ready = { rid: g.rid, opp: g.opp }; } // ("ready" names the newest game of the run: they come newest first, an older one finishing later does not take its place)
       }
@@ -12166,6 +12189,7 @@ async function runImport2(text, li = null, own = false) {
   }
   prog.innerHTML = `${brokenNote(true)}<div id="qprog"></div>`;
   const todo = new Set((await takeStored(fresh)).map(g => g.id)); // (a game the cloud job or another device finished is taken as it is)
+  if (todo.size === 1) S.sync.hand = [...todo][0]; // (one game, and he waits for it here: analyseGame)
   enqueue([...c.fresh, ...LI.queueOrder(l.fresh)].filter(g => todo.has(g.id))); // (Lichess's games where it saw a big mistake of his first)
   tickImport();
   if (S.sync.running) await S.sync.running; else await pumpQueue();

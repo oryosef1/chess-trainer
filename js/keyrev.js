@@ -43,6 +43,19 @@ export function momentPlies(g, labels) {
   return pick.map(e => e.ply).sort((a, b) => a - b);
 }
 
+/* ---------- moments while the deeper check still runs ---------- */
+// The quick first pass calls some moves mistakes that a deeper search takes back, so a moment is shown only once the positions its label rests
+// on are checked: the one he moved in, the one after it, and the one before (a miss in a lost game is left out). `pend`: the positions the
+// check has not searched yet (null: it is over). A checked position is not searched again, so no later round takes a shown moment back or
+// changes its answer.
+const restsOn = p => [p, p + 1, p - 1]; // (in the order the question needs them)
+export const sureMoments = (g, labels, pend) => momentPlies(g, labels).filter(p => !pend || restsOn(p).every(i => !pend.has(i)));
+// The position of `left` the check should search next so that the first question comes soonest: the moments' own, in move order (null: any).
+export function checkNext(g, labels, left) {
+  for (const p of momentPlies(g, labels)) for (const i of restsOn(p)) if (left.includes(i)) return i;
+  return null;
+}
+
 /* ---------- what is answered ---------- */
 // rev.kp: the key moments he has answered (plies); rev.km: every moment of this game was answered (or it has none): reviewed, and it stays so
 // when a later look at the game picks other moments. `plies`: the moments picked for the run on screen. -> { plies, answered, next, done }

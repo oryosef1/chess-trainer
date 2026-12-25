@@ -60,6 +60,25 @@ test('moments: a missed win replaces the smallest of three bigger drops; the sam
   assert.deepEqual(K.momentPlies(fake, L).filter(p => p >= ply(12)), [ply(13)], 'one of the two positions with the same better move');
 });
 
+/* ---------- while the deeper check runs ---------- */
+test('moments while the check runs: only one whose own positions are checked, and those are searched first, in move order', () => {
+  let seen = 0;
+  for (const { g, L, plies } of all()) {
+    const rests = p => [p - 1, p, p + 1];
+    assert.deepEqual(K.sureMoments(g, L, null), plies, g.id);
+    assert.deepEqual(K.sureMoments(g, L, new Set()), plies, g.id);
+    for (const p of plies) for (const i of rests(p)) assert.ok(!K.sureMoments(g, L, new Set([i])).includes(p), `${g.id} ${p}: shown while ${i} is not checked`);
+    if (!plies.length) { assert.equal(K.checkNext(g, L, [0, 1, 2]), null, g.id); continue; }
+    seen++;
+    // every position flagged at once: the first moment is sure after at most 3 searches
+    const left = g.san.map((_, i) => i), pend = new Set(left);
+    let n = 0;
+    while (!K.sureMoments(g, L, pend).length) { const i = K.checkNext(g, L, left); left.splice(left.indexOf(i), 1); pend.delete(i); n++; }
+    assert.ok(n <= 3 && K.sureMoments(g, L, pend)[0] === plies[0], `${g.id}: ${n} searches`);
+  }
+  assert.ok(seen >= 10);
+});
+
 /* ---------- answered, and reviewed ---------- */
 test('state: answering all the moments reviews the game; it stays reviewed; old reviews still count', () => {
   const rev = { id: 'x', gameId: 'x' }, plies = [10, 20, 30];
