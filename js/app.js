@@ -12184,7 +12184,7 @@ store.onSaveState((n, err) => {
 engine.onSlow(on => {
   let el = document.getElementById('engslow');
   if (!on) { if (el) el.remove(); return; }
-  if (!el) { el = document.createElement('p'); el.id = 'engslow'; el.className = 'savestate engslow'; el.setAttribute('role', 'status'); document.body.appendChild(el); keepOff(el, BOARDS, `${CONTROLS}, .bs .bsay > *`); }
+  if (!el) { el = document.createElement('p'); el.id = 'engslow'; el.className = 'savestate engslow'; el.setAttribute('role', 'status'); document.body.appendChild(el); keepOff(el, BOARDS, `${CONTROLS}, ${TITLES}, .bs .bsay > *`); }
   el.textContent = 'The engine is still loading.';
 });
 // One closable error bar, outside the page, so it never pushes the board around or stacks up.
