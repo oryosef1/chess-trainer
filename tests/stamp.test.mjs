@@ -51,6 +51,20 @@ test('a file added to SHELL or taken out, a new V, a version.js left behind: all
   assert.deepEqual(JSON.parse(text(old)), old);
 });
 
+test('the data files outside SHELL are listed too, so that an install can bring the right ones over', t => {
+  const r = repo(t);
+  mkdirSync(join(r.root, 'data', 'explorer'), { recursive: true });
+  r.put('data/p.json', '[1]'); r.put('data/explorer/s1.json', '{}'); r.put('data/kept.json', '{}');
+  r.put('sw.js', sw('ct-v1', ['./', './index.html', './js/a.js', './js/version.js', './data/kept.json']));
+  assert.equal(r.run().status, 0);
+  const list = JSON.parse(readFileSync(join(r.root, 'shell.json'), 'utf8'));
+  assert.deepEqual(list.data, { './data/p.json': sha('[1]') });
+  r.put('data/p.json', '[2]');
+  assert.match(r.run('--check').stderr, /data\/p\.json has changed/);
+  r.put('data/p.json', '[1]'); r.put('data/q.json', 'q');
+  assert.match(r.run('--check').stderr, /data\/q\.json is not in shell\.json/);
+});
+
 test('files that differ from the published ones are never stamped under the published V', t => {
   const r = repo(t);
   const git = (...a) => execFileSync('git', ['-C', r.root, '-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { stdio: 'ignore' });
@@ -72,5 +86,6 @@ test('the real SHELL can be listed: every entry is a file', async () => {
   const { shell } = readWorker(readFileSync(join(root, 'sw.js'), 'utf8'));
   const list = listOf(root);
   assert.equal(Object.keys(list.files).length, shell.length);
+  assert.ok(list.data['./data/puzzles.json'] && !list.data['./data/openings.json']);
   assert.ok(shell.length > 100);
 });

@@ -2,11 +2,13 @@
 // The one rule: an installed app starts from one complete saved version, never from a mix of old and new files, never from the network.
 // - The page and code (every SHELL file): from this version's cache, at once. The network is not asked: a new release arrives as a new worker.
 // - An install is all or nothing: every SHELL file must arrive whole (a time limit on the whole body) and be byte for byte what the release
-//   holds (shell.json, written by tools/stamp.mjs), else it fails, the old version goes on working, and the browser tries again later.
+//   holds (shell.json, written by tools/stamp.mjs), else it fails, the old version goes on working, and the browser tries again later. Whole
+//   also means: the Firebase code js/fb.js imports is saved (SDK). The data files an older version had saved come along, as this release has
+//   them (never an older copy); one that does not arrive is left for the page to fetch again.
 // - A new worker waits. It takes over when a page that is just starting asks it to (index.html), or at the next page change (never in the
 //   middle of an exercise or a game). A tab still open on the older version keeps getting that version's files (pins, below).
 // - Data files and images that are not in SHELL (the move-label badges, the set tiles): from the cache at once, refreshed in the background.
-// - The Firebase code (gstatic, its version in the address, never changes): cached when first used, from the cache after that, in its own cache
+// - The Firebase code (gstatic, its version in the address, never changes): saved by the install, from the cache after that, in its own cache
 //   kept across versions (SDK).
 // - The piece sprites and board images of the sets (5.9 MB for both shapes of the 23 sets, 20-250 KB a sprite, not precached), and the roast stickers, opening crests and the coach (img/stickers, img/crests,
 //   img/mascot, 160 KB, not precached either): cached when first used, from the cache after that (ART, kept across versions).
@@ -18,16 +20,19 @@ const EXPL = 'explorer-ct'; // the opening explorer's shards (data/explorer/s*.j
 const ART = 'art-ct-4'; // bump when a sprite or a board image changes (cache-first: the cached copy is served until then)
 const SHELL = ['./js/resume.js', './js/openfair.js', './js/reason.js', './', './game.html', './js/gamepage.js', './css/game.css', './js/day.js', './js/todayui.js', './css/today.css', './js/i18n-he-today.js', './js/rookc.js', './js/rookcui.js', './js/rookcdata.js', './js/rookccards.js', './js/rookctext.js', './js/i18n-he-rookc.js', './data/rookc-tb.json', './js/human.js', './js/maia.js', './js/maia-worker.js', './js/i18n-he-human.js', './js/repcat.js', './js/starter.js', './js/starter-make.js', './js/starter-white.js', './js/starter-black.js', './js/i18n-he-starter.js', './js/legacy.js', './js/profile.js', './js/stats.js', './js/i18n-he-stats.js', './js/skills.js', './js/skilltext.js', './js/skillui.js', './js/skillwork.js', './js/i18n-he-skills.js', './js/i18n-he-hebrew.js', './js/version.js', './js/memo.js', './js/idle.js', './js/dcache.js', './js/prep.js', './js/preptext.js', './js/i18n-he-prep.js', './js/fairplay.js', './js/i18n-he-fp.js', './js/threat.js', './js/thrtext.js', './js/i18n-he-thr.js', './js/anahere.js', './js/anakeep.js', './js/anacoach.js', './js/retry.js', './js/rvlines.js', './js/rvlinestext.js', './js/setup.js', './js/setupview.js', './css/setup.css', './js/i18n-he-setup.js', './js/i18n-he-rvlines.js', './js/pgn.js', './js/pgntext.js', './js/pgnshare.js', './js/openreset.js', './js/gamelink.js', './js/i18n-he-pgn.js', './js/calcline.js', './css/set-skins.css', './js/keys.js', './js/desk.js', './js/i18n-he-fixux.js', './js/i18n-he-ends.js', './js/spar.js', './js/spartext.js', './js/i18n-he-spar.js', './js/pv.js', './index.html', './js/app.js', './js/looks.js', './js/motion.js', './js/pics.js', './css/pics.css', './js/i18n-he-looks.js', './css/base.css', './css/buttons.css', './css/look-classic.css', './css/look-club.css', './css/look-arcade.css', './css/look-study.css', './css/motion.css', './js/srs.js', './js/bc.js', './js/bctext.js', './js/forcing.js', './js/see.js', './js/review.js', './js/sync.js', './js/oppnames.js', './js/sites.js', './js/i18n-he-sync.js', './js/reviewtext.js', './js/voice.js', './js/i18n-he-review.js', './js/roast.js', './js/roasttext.js', './js/i18n-he-roast.js', './js/i18n-he-fxhe.js', './js/i18n-he-bini.js', './data/openings.json', './js/swap.js', './js/swaptext.js', './js/i18n-he-swap.js', './data/swaps.json', './js/conv.js', './js/punwin.js', './js/convtext.js', './js/convlesson.js', './js/i18n-he-conv.js', './data/conv-ok.json', './data/conv-lesson.json', './js/board.js', './js/store.js', './js/cards.js', './js/plan.js', './js/fb.js', './js/firebase-config.js', './js/core.js', './js/truth.js', './js/i18n-he-truth.js', './js/engine.js', './js/explain.js', './js/facts.js', './js/endgames.js', './js/lessons.js', './js/courses.js', './js/puzzles.js', './js/i18n.js', './js/caro.js', './js/white.js', './js/dtree.js', './js/rep_bini.js', './js/tb.js', './js/scout.js', './js/i18n-he.js', './js/i18n-he-lessons.js', './js/i18n-he-caro.js', './js/i18n-he-dtree.js', './js/i18n-he-white.js', './js/dragon.js', './js/grunfeld.js', './js/najdorf.js', './js/i18n-he-najdorf.js', './js/evans.js', './js/vienna.js', './js/i18n-he-gambits.js', './js/i18n-he-scandi.js', './js/i18n-he-dragon.js', './js/i18n-he-caro2.js', './js/i18n-he-grunfeld.js', './js/i18n-he-dtree2.js', './js/i18n-he-white2.js', './js/i18n-he-ui.js', './js/i18n-he-cards.js', './js/i18n-he-fixa.js', './js/i18n-he-fixb.js', './js/i18n-he-explain.js', './js/i18n-he-plan.js', './js/i18n-he-calc.js', './js/i18n-he-fxlearn.js', './lib/chess.js', './manifest.json', './icon-192.png', './img/sets/sets.json', './img/sets/club.webp', './img/sets/arcade.webp', './img/sets/study.webp', './img/sets/neon.webp', './img/sets/marble.webp', './img/sets/lava.webp', './img/sets/metal.webp', './img/sets/ice.webp', './img/sets/glass.webp', './img/sets/candy.webp', './img/sets/pixel.webp', './img/sets/gameboy.webp', './img/sets/blueprint.webp', './img/sets/chalk.webp', './img/sets/comic.webp', './img/sets/bauhaus.webp', './img/sets/jade.webp', './img/sets/steam.webp', './img/sets/space.webp', './img/sets/ink.webp', './img/sets/cyber.webp', './img/sets/spooky.webp', './img/sets/ocean.webp', './img/marks/brilliant.webp', './img/marks/great.webp', './img/marks/best.webp', './img/marks/excellent.webp', './img/marks/good.webp', './img/marks/book.webp', './img/marks/forced.webp', './img/marks/inaccuracy.webp', './img/marks/mistake.webp', './img/marks/miss.webp', './img/marks/blunder.webp', './css/rank.css', './js/rank.js', './js/sounds.js', './js/i18n-he-rank.js', './js/opening.js', './js/i18n-he-opening.js', './js/trade.js', './js/i18n-he-facts.js', './img/ranks/pawn1.webp', './img/ranks/pawn2.webp', './img/ranks/pawn3.webp', './img/ranks/knight1.webp', './img/ranks/knight2.webp', './img/ranks/knight3.webp', './img/ranks/bishop1.webp', './img/ranks/bishop2.webp', './img/ranks/bishop3.webp', './img/ranks/rook1.webp', './img/ranks/rook2.webp', './img/ranks/rook3.webp', './img/ranks/queen1.webp', './img/ranks/queen2.webp', './img/ranks/queen3.webp', './img/ranks/king1.webp', './img/ranks/king2.webp', './img/ranks/king3.webp', './img/ranks/grandmaster.webp', './lib/cm-assets/extensions/markers/marks.svg', './lib/cm-assets/extensions/markers/marks-px.svg', './lib/cm-assets/extensions/arrows/heads.svg', './lib/cm-assets/extensions/arrows/heads-px.svg', './lib/cm-assets/extensions/arrows/heads-brush.svg', './css/review.css', './js/rvtime.js', './js/remind.js', './js/i18n-he-ready.js', './js/explorer.js', './js/i18n-he-explorer.js', './js/i18n-he-polish.js', './js/blind.js', './js/blindtext.js', './js/i18n-he-blind.js', './js/blindui.js', './css/blind.css', './js/persbot.js', './js/persbottext.js', './js/persbotui.js', './js/i18n-he-persbot.js', './js/reply.js', './js/replytext.js', './js/replyui.js', './js/i18n-he-reply.js', './css/reply.css', './css/bscreen.css', './js/bscreen.js', './js/i18n-he-bscreen.js', './js/merge.js', './js/pagesize.js', './js/startfetch.js', './js/struct.js', './js/structtext.js', './js/structui.js', './js/gamestruct.js', './js/ownstruct.js', './js/i18n-he-struct.js', './data/struct-sicilian.json', './js/slowpz.js', './js/slowpzui.js', './js/i18n-he-slowpz.js', './js/weekly.js', './js/weeklyui.js', './js/i18n-he-weekly.js', './data/struct-iqp.json', './js/keyrev.js', './js/keyrevui.js', './css/keyrev.css', './js/i18n-he-keyrev.js', './js/gamesui.js', './js/gamesearch.js', './js/neterr.js', './js/learnui.js', './js/profileui.js', './js/i18n-he-pages.js', './css/pages.css', './js/openpage.js', './js/openui.js', './js/settingsui.js', './css/openings.css', './js/i18n-he-openings.js', './data/struct-caro.json', './data/struct-chain.json', './lib/cm-assets/chessboard.css', './lib/cm-assets/extensions/arrows/arrows.css', './lib/cm-assets/extensions/markers/markers.css', './lib/cm-assets/extensions/promotion-dialog/promotion-dialog.css', './lib/cm-chessboard-src/Chessboard.js', './lib/cm-chessboard-src/extensions/arrows/Arrows.js', './lib/cm-chessboard-src/extensions/markers/Markers.js', './lib/cm-chessboard-src/extensions/promotion-dialog/PromotionDialog.js', './lib/cm-chessboard-src/extensions/right-click-annotator/RightClickAnnotator.js', './lib/cm-chessboard-src/lib/Svg.js', './lib/cm-chessboard-src/lib/Utils.js', './lib/cm-chessboard-src/model/ChessboardState.js', './lib/cm-chessboard-src/model/Extension.js', './lib/cm-chessboard-src/model/Position.js', './lib/cm-chessboard-src/view/ChessboardView.js', './lib/cm-chessboard-src/view/PositionAnimationsQueue.js', './lib/cm-chessboard-src/view/VisualMoveInput.js', './js/warm.js', './js/keepoff.js', './data/struct-sicblack.json', './data/struct-carlsbad.json', './js/i18n-he-gaps.js', './js/played.js'];
 const LITE = 'engine-lite-1'; // bump when one of the small engine's files changes without a new name
-const SDK = 'firebase-ct'; // the Firebase SDK files (www.gstatic.com/firebasejs/<version>/...): kept across versions; an older SDK's files go when a newer one's arrive
+const SDK = 'firebase-ct'; // the Firebase SDK files (www.gstatic.com/firebasejs/<version>/...): kept across versions; an older SDK's files go when no page runs an older version any more
+const SDK_V = '10.12.2'; // the SDK js/fb.js imports (tests/swnet.test.mjs holds the two, index.html and js/warm.js to one list)
+const SDK_FILES = ['app', 'auth', 'firestore'].map(n => `https://www.gstatic.com/firebasejs/${SDK_V}/firebase-${n}.js`);
 
 // ---------- the version's files ----------
-const LIST = './shell.json'; // what the release holds: { v, files: { <SHELL entry>: sha-256 } }
+const LIST = './shell.json'; // what the release holds: { v, files: { <SHELL entry>: sha-256 }, data: { <data file outside SHELL>: sha-256 } }
 const LENIENT = /^(localhost|127\.0\.0\.1)$/.test(location.hostname); // work in a branch: the list is stamped only at release, so it is not asked for here
 const STAGE = 'stage-' + V; // where an install gathers its files (not named ct-v*: nothing but this worker reads or deletes it)
 const PINS = 'pins-ct'; // which open page still runs which older version
 // limits, ms: STALL = no byte for this long, TOTAL = the whole answer
 const PAGE_STALL = 20000, PAGE_TOTAL = 120000; // a page's own request
 const FILE_STALL = 30000, FILE_TOTAL = 280000; // one file of an install
+const DATA_TOTAL = Math.min(90000, FILE_TOTAL); // one data file of an install: not needed for it to count, so it may not use up the time
 
 // fetch with the whole answer under a limit: a body that stops half way fails like no answer at all
 async function fetchWhole(req, stall = PAGE_STALL, total = PAGE_TOTAL) {
@@ -56,34 +61,54 @@ async function releaseList() {
   if (j.v !== V) throw new Error(`shell.json is of ${j.v}, this worker is ${V}`);
   const missing = SHELL.filter(u => !j.files[u]);
   if (missing.length) throw new Error(`shell.json misses ${missing[0]}`);
-  return j.files;
+  return j;
+}
+
+// The sign-in and database code: without it the app cannot start, so a version is installed only when it is saved too.
+async function installSdk() {
+  const c = await caches.open(SDK);
+  await Promise.all(SDK_FILES.map(async u => {
+    if (await c.match(u, { ignoreVary: true })) return;
+    const r = await fetchWhole(new Request(u), FILE_STALL, FILE_TOTAL);
+    if (!r.ok || wrongKind(u, r)) throw new Error(`${u}: ${r.status}`);
+    await c.put(u, r);
+  }));
 }
 
 // Every file into STAGE first (a failed try leaves what it got for the next one), then into the version's cache: that cache exists only whole.
 // A file an older cache already holds byte for byte is not downloaded again.
+// Data files (js/warm.js fetches them for offline use) are dropped with their version's cache: each one an older cache holds comes into the new
+// one, as this release has it (the list's hash: the kept copy when it matches, else downloaded), so a start right after an update has it
+// offline too. One that fails does not fail the install: a big file on a bad link must not stop every update.
 async function install() {
+  await installSdk();
   const list = LENIENT ? null : await releaseList();
   const names = await caches.keys(), had = names.filter(k => k.startsWith('stage-') || k.startsWith('ct-v'));
   const stage = await caches.open(STAGE);
+  const holds = async u => { for (const k of had) if (await (await caches.open(k)).match(u, { ignoreSearch: true, ignoreVary: true })) return true; return false; };
+  const data = [];
+  for (const u of Object.keys((list && list.data) || {})) if (await holds(u)) data.push(u);
   const one = async u => {
-    const want = list && list[u];
+    const want = list && (list.files[u] || list.data[u]);
     if (want) {
       for (const k of had) {
-        const hit = await (await caches.open(k)).match(u, { ignoreVary: true });
+        const hit = await (await caches.open(k)).match(u, { ignoreSearch: true, ignoreVary: true });
         if (hit && await sha(hit.clone()) === want) return stage.put(u, hit);
       }
     }
-    const r = await fetchWhole(new Request(u, { cache: 'no-cache' }), FILE_STALL, FILE_TOTAL);
+    const r = await fetchWhole(new Request(u, { cache: 'no-cache' }), FILE_STALL, data.includes(u) ? DATA_TOTAL : FILE_TOTAL);
     if (!r.ok || wrongKind(u, r)) throw new Error(`${u}: ${r.status}`);
     if (want && await sha(r.clone()) !== want) throw new Error(`${u} is not the release's file`);
     await stage.put(u, r);
   };
-  const queue = [...SHELL];
+  const all = [...SHELL, ...data], queue = [...all];
   let failed = null;
-  await Promise.all(Array.from({ length: 6 }, async () => { while (queue.length && !failed) await one(queue.shift()).catch(e => { failed = e; }); }));
+  // (a data file that failed leaves STAGE too: activate fills the cache from it, and what an earlier try left there may be another release's)
+  const next = async u => one(u).catch(async e => { if (data.includes(u)) await stage.delete(u); else failed = e; });
+  await Promise.all(Array.from({ length: 6 }, async () => { while (queue.length && !failed) await next(queue.shift()); }));
   if (failed) throw failed;
   const c = await caches.open(V);
-  try { for (const u of SHELL) await c.put(u, await stage.match(u)); }
+  try { for (const u of all) { const got = await stage.match(u); if (got || !data.includes(u)) await c.put(u, got); } }
   catch (e) { if (!names.includes(V)) await caches.delete(V); throw e; }
 }
 
@@ -97,6 +122,11 @@ const oldCache = k => (k.startsWith('ct-') && k !== V && k !== 'fonts-ct' && k !
 async function dropOld(s) {
   const pinned = new Set(Object.values(s.pins));
   for (const k of await caches.keys()) if (oldCache(k) && !pinned.has(k)) await caches.delete(k);
+  if (!pinned.size && (await caches.keys()).includes(SDK)) await dropOldSdk(); // (no page runs an older version: nor its SDK)
+}
+async function dropOldSdk() {
+  const c = await caches.open(SDK);
+  for (const r of await c.keys()) { const v = /\/firebasejs\/([\d.]+)\//.exec(r.url); if (v && v[1].localeCompare(SDK_V, 'en', { numeric: true }) < 0) await c.delete(r); }
 }
 
 async function activate() {
@@ -174,18 +204,13 @@ async function appFile(e) {
   return fromNet(req, c, keep).catch(async err => { const k = await c.match(req, { ignoreSearch: true, ignoreVary: true }); if (k) return k; throw err; });
 }
 
-// The Firebase SDK: cache-first into SDK. Only ok responses are stored; storing one removes the files of older SDK versions.
-const sdkVersion = url => new URL(url).pathname.split('/')[2];
+// The Firebase SDK: cache-first into SDK, whole and under a limit. Only a whole ok answer that is not a page is stored.
 async function cacheFirstSdk(req) {
   const c = await caches.open(SDK);
-  const hit = await c.match(req);
+  const hit = await c.match(req, { ignoreVary: true });
   if (hit) return hit;
-  const r = await fetch(req);
-  if (r.ok) {
-    c.put(req, r.clone());
-    const v = sdkVersion(req.url);
-    c.keys().then(ks => ks.forEach(k => { if (sdkVersion(k.url).localeCompare(v, 'en', { numeric: true }) < 0) c.delete(k); }));
-  }
+  const r = await fetchWhole(req);
+  if (r.ok && !wrongKind(req.url, r)) await c.put(req, r.clone()).catch(() => {});
   return r;
 }
 

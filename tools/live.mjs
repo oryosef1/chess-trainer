@@ -1,6 +1,6 @@
 // The check after a release: the published site's own files, played as a returning player.
 //   node tools/live.mjs [backup.json]          (CT_LIVE=<address>: another copy of the site than the published one)
-// 0. The site serves one whole version: every SHELL file of its sw.js is byte for byte what its shell.json lists (an install takes nothing else,
+// 0. The site serves one whole version: every SHELL file of its sw.js, and every data file, is byte for byte what its shell.json lists (an install takes nothing else,
 // so a release that was not stamped, tools/stamp.mjs, never reaches an installed app: this is where it shows). 1. A fresh visitor on the real address reaches the sign-in screen. 2. The same files through a small local proxy: the page is then on
 // localhost, so ?dev (memory mode, no sign-in, nothing saved) works, with the backup loaded. Every main page must open with no error.
 import http from 'node:http';
@@ -20,10 +20,10 @@ const get = async f => {
 };
 try {
   const { v, shell } = readWorker(String(await get('sw.js'))), listed = JSON.parse(await get('shell.json'));
-  const files = {}, todo = [...shell];
-  await Promise.all(Array.from({ length: 8 }, async () => { for (let e; (e = todo.shift()) !== undefined;) files[e] = sha(await get(e)); }));
-  const problems = wrong(listed, { v, files });
-  check(`the site serves ${v} as its shell.json lists it (${shell.length} files)`, !problems.length, problems.slice(0, 5).join(' | '));
+  const files = {}, data = {}, todo = [...shell.map(e => [e, files]), ...Object.keys(listed.data || {}).map(e => [e, data])];
+  await Promise.all(Array.from({ length: 8 }, async () => { for (let t; (t = todo.shift()) !== undefined;) t[1][t[0]] = sha(await get(t[0])); }));
+  const problems = wrong(listed, { v, files, data });
+  check(`the site serves ${v} as its shell.json lists it (${shell.length} files, ${Object.keys(data).length} data files)`, !problems.length, problems.slice(0, 5).join(' | '));
 } catch (e) { check('the site has sw.js, shell.json and every SHELL file', false, e.message); }
 
 { const { page, close } = await launch({ phone: true, baseURL: SITE.href.replace(/\/$/, '') });

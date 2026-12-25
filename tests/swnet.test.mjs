@@ -42,17 +42,22 @@ function worker(caches, fetch, { host = 'host.test', windows = [], code = src } 
   return { ...api, on, run, get, state };
 }
 
-// a released site: every file's body is its own address
-function site(v, files, over = {}) {
+const sdk = (v, f) => `https://www.gstatic.com/firebasejs/${v}/firebase-${f}.js`;
+const SDK_FILES = ['app', 'auth', 'firestore'].map(f => sdk(/const SDK_V = '([^']+)'/.exec(src)[1], f));
+const ofSite = asked => asked.filter(r => !r.url.startsWith('https://www.gstatic.com/'));
+
+// a released site (and Google's three files): every file's body is its own address
+function site(v, files, over = {}, data = []) {
   const body = u => over.body?.(u) ?? 'file ' + abs(u);
-  const list = { v, files: Object.fromEntries(files.map(u => [u, sha(body(u))])) };
+  const hashes = some => Object.fromEntries(some.map(u => [u, sha(body(u))]));
+  const list = { v, files: hashes(files), data: hashes(data) };
   const asked = [];
   const fetch = async (req, o) => {
     asked.push(req);
     const u = req.url, odd = over.answer?.(u, o?.signal);
     if (odd) return odd;
     if (u === abs('./shell.json')) return new Response(JSON.stringify(over.list ?? list));
-    return new Response(body(files.find(f => abs(f) === u) ?? u));
+    return new Response(body([...files, ...data].find(f => abs(f) === u) ?? u));
   };
   return { fetch, asked, body };
 }
@@ -121,7 +126,8 @@ test('install: every file asked of the server and checked against the list; it d
   await w.run('install');
   assert.equal(s.all.get(V).size, SHELL.length);
   assert.equal(await s.textOf(V, './js/app.js'), net.body('./js/app.js'));
-  assert.ok(net.asked.length > SHELL.length && net.asked.every(r => r.cache === 'no-cache'));
+  assert.ok(ofSite(net.asked).length > SHELL.length && ofSite(net.asked).every(r => r.cache === 'no-cache'));
+  assert.deepEqual([...s.all.get('firebase-ct').keys()].sort(), SDK_FILES);
   assert.equal(w.state.skipped, 0);
   w.on.message({ data: 'ct-skip' });
   assert.equal(w.state.skipped, 1);
@@ -137,6 +143,9 @@ test('install is all or nothing: a 503, a stall, a page instead of code, a file 
     'a list of another version': { list: { v: OLD, files: {} } },
     'a list without a file': { list: { v: V, files: {} } },
     'no list': { answer: u => u === abs('./shell.json') && new Response('not found', { status: 404 }) },
+    'Google refusing a file of the SDK': { answer: u => u === SDK_FILES[1] && new Response('no', { status: 403 }) },
+    'half a file of the SDK': { answer: (u, signal) => u === SDK_FILES[2] && half(signal) },
+    'no way to Google': { answer: u => u.startsWith('https://www.gstatic.com/') && Promise.reject(new Error('blocked')) },
   };
   for (const [name, over] of Object.entries(cases)) {
     const s = store({ [OLD]: ['js/app.js'] }), w = worker(s.caches, site(V, SHELL, over).fetch);
@@ -156,13 +165,13 @@ test('a failed install keeps what it got, and neither that nor an older cache\'s
   down = false; net.asked.length = 0;
   await worker(s.caches, net.fetch).run('install');
   assert.equal(s.all.get(V).size, SHELL.length);
-  assert.equal(net.asked.length, SHELL.length - got + 1); // (the list, and what was missing)
+  assert.equal(net.asked.length, SHELL.length - got + 1); // (the list, and what was missing: the SDK is already there)
 
   const next = `ct-v${N + 1}`, net2 = site(next, SHELL, { body: u => (abs(u) === one ? 'changed' : null) });
   const s2 = store(); s2.all.set(V, s.all.get(V));
   const code = src.replace(`const V = '${V}'`, `const V = '${next}'`);
   await worker(s2.caches, net2.fetch, { code }).run('install');
-  assert.deepEqual(net2.asked.map(r => r.url).sort(), [one, abs('./shell.json')].sort());
+  assert.deepEqual(ofSite(net2.asked).map(r => r.url).sort(), [one, abs('./shell.json')].sort());
   assert.equal(await s2.textOf(next, './js/core.js'), 'changed');
 });
 
@@ -216,24 +225,74 @@ test('activate puts back what a page of the older version deleted while this one
   assert.equal(s.all.has('stage-' + V), false);
 });
 
-test('the Firebase SDK: from its own cache first, only good answers kept, an older version\'s files go when a newer one arrives', async () => {
-  const sdk = (v, f) => `https://www.gstatic.com/firebasejs/${v}/firebase-${f}.js`;
-  const s = store({ 'firebase-ct': [sdk('9.23.0', 'app'), sdk('9.23.0', 'auth')] });
-  let calls = 0, status = 503;
-  const { cacheFirstSdk } = worker(s.caches, async r => { calls++; return new Response(r.url, { status }); });
-  const kept = () => [...s.all.get('firebase-ct').keys()].sort();
-  const settle = () => new Promise(r => setTimeout(r, 10));
-  assert.equal((await cacheFirstSdk({ url: sdk('10.12.2', 'app') })).status, 503);
-  await settle();
-  assert.deepEqual(kept(), [sdk('9.23.0', 'app'), sdk('9.23.0', 'auth')]); // (a bad answer is not kept and removes nothing)
-  status = 200;
-  await cacheFirstSdk({ url: sdk('10.12.2', 'app') }); await settle();
-  await cacheFirstSdk({ url: sdk('10.12.2', 'auth') }); await settle();
-  assert.deepEqual(kept(), [sdk('10.12.2', 'app'), sdk('10.12.2', 'auth')]);
-  const n = calls; await cacheFirstSdk({ url: sdk('10.12.2', 'app') });
+test('the Firebase SDK: from its own cache first, only whole good answers kept', async () => {
+  const s = store(), url = SDK_FILES[0];
+  let calls = 0, answer = () => new Response('no', { status: 503 });
+  const { cacheFirstSdk } = worker(s.caches, async (r, o) => { calls++; return answer(o.signal); });
+  const get = () => cacheFirstSdk({ url }), kept = () => s.textOf('firebase-ct', url);
+  assert.equal((await get()).status, 503);
+  answer = () => new Response('<html>', { headers: { 'content-type': 'text/html' } });
+  await get();
+  answer = signal => half(signal);
+  await assert.rejects(get());
+  assert.equal(await kept(), undefined);
+  answer = () => new Response('sdk');
+  assert.equal(await (await get()).text(), 'sdk');
+  assert.equal(await kept(), 'sdk');
+  const n = calls; assert.equal(await (await get()).text(), 'sdk');
   assert.equal(calls, n); // (from the cache: the network is not asked)
-  await cacheFirstSdk({ url: sdk('9.23.0', 'app') }); await settle(); // (a page still on the older SDK: the newer files stay)
-  assert.deepEqual(kept(), [sdk('10.12.2', 'app'), sdk('10.12.2', 'auth'), sdk('9.23.0', 'app')]);
+});
+
+test('install saves the SDK files it does not have, on localhost too, and asks nothing for those it has', async () => {
+  const s = store({ 'firebase-ct': [SDK_FILES[0]] }), net = site(V, SHELL);
+  await worker(s.caches, net.fetch, { host: 'localhost' }).run('install');
+  assert.deepEqual(net.asked.map(r => r.url).filter(u => u.includes('gstatic')).sort(), SDK_FILES.slice(1));
+  assert.equal(await s.textOf('firebase-ct', SDK_FILES[0]), 'kept ' + SDK_FILES[0]);
+  const none = store(), blocked = site(V, SHELL, { answer: u => u.includes('gstatic') && new Response('no', { status: 503 }) });
+  await assert.rejects(worker(none.caches, blocked.fetch, { host: 'localhost' }).run('install'));
+  assert.equal(none.all.has(V), false);
+});
+
+test("an older SDK's files stay while a page still runs an older version, and go after", async () => {
+  const old = sdk('9.23.0', 'app'), mine = SDK_FILES[0], other = abs('not-sdk.js');
+  const s = store({ [OLD]: ['a'], [V]: ['a'], 'firebase-ct': [old, mine, other] });
+  const windows = [{ id: 'old-tab' }];
+  const w = worker(s.caches, offline, { windows });
+  await w.run('activate');
+  assert.equal(s.all.get('firebase-ct').size, 3);
+  windows.length = 0;
+  let done = null;
+  w.on.fetch({ request: new Req('./', { mode: 'navigate' }), respondWith: p => p.catch(() => {}), waitUntil: p => { done = p; }, clientId: '' });
+  await done;
+  assert.deepEqual([...s.all.get('firebase-ct').keys()].sort(), [other, mine].sort());
+});
+
+test("the SDK the install saves is the one the code imports: js/fb.js, index.html's preloads, js/warm.js", () => {
+  const text = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  const urls = re => f => [...new Set([...text(f).matchAll(re)].map(m => m[1]))].sort();
+  assert.deepEqual(urls(/from '(https:\/\/www\.gstatic\.com\/firebasejs\/[^']+)'/g)('js/fb.js'), SDK_FILES);
+  assert.deepEqual(urls(/rel="modulepreload" href="(https:\/\/www\.gstatic\.com\/firebasejs\/[^"]+)"/g)('index.html'), SDK_FILES);
+  assert.ok(text('js/warm.js').includes(`firebasejs/${/const SDK_V = '([^']+)'/.exec(src)[1]}/`));
+});
+
+test("an update brings the older version's data files along as the release has them, and never an older copy", async () => {
+  const DATA = ['./data/same.json', './data/changed.json', './data/gone-wrong.json', './data/never-kept.json'];
+  const s = store({ [OLD]: ['data/same.json', 'data/changed.json', 'data/gone-wrong.json', 'data/dropped.json'] });
+  s.all.get(OLD).set(abs('data/same.json'), new Response('file ' + abs('./data/same.json')));
+  // (an earlier try of this install left another release's copy)
+  s.all.set('stage-' + V, new Map([[abs('data/gone-wrong.json'), new Response('left over')]]));
+  const net = site(V, SHELL, { answer: u => u === abs('./data/gone-wrong.json') && new Response('no', { status: 503 }) }, DATA);
+  const w = worker(s.caches, net.fetch);
+  await w.run('install');
+  const asked = ofSite(net.asked).map(r => r.url);
+  assert.ok(!asked.includes(abs('./data/same.json')), 'the same file is copied, not downloaded');
+  assert.ok(!asked.includes(abs('./data/never-kept.json')), 'what no version had is not fetched');
+  assert.equal(await s.textOf(V, 'data/same.json'), 'file ' + abs('./data/same.json'));
+  assert.equal(await s.textOf(V, 'data/changed.json'), 'file ' + abs('./data/changed.json'));
+  assert.equal(await s.textOf(V, 'data/gone-wrong.json'), undefined);
+  await w.run('activate');
+  assert.equal(await s.textOf(V, 'data/gone-wrong.json'), undefined, 'and activate does not fill it from what was left over');
+  assert.equal(s.all.get(V).size, SHELL.length + 2);
 });
 
 test("index.html's question whether the server answers is not the worker's to answer", () => {

@@ -1,10 +1,11 @@
-// The release list the service worker installs by: shell.json = { v, files: { <SHELL entry of sw.js>: sha-256 of the file } }.
+// The release list the service worker installs by: shell.json = { v, files: { <SHELL entry of sw.js>: sha-256 of the file }, data: the same for
+// the data files outside SHELL (data/*.json, fetched after the first visit: an install brings over the ones the older version had) }.
 // A worker takes a version only when every file it downloads is byte for byte what this list says (GitHub Pages can serve a new sw.js
 // beside old files for a while after a push). So the list is written at release, and only then:
 //   node tools/stamp.mjs            write shell.json (after V is bumped in sw.js and js/version.js, everything else committed or final)
 //   node tools/stamp.mjs --check    fail when shell.json is missing or is not what the files are
 // It refuses to write when the files differ from the published ones (origin/main) under the same V: installed apps would never take them.
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
@@ -19,12 +20,16 @@ export function readWorker(src) {
   return { v, shell: [...list.matchAll(/'(\.\/[^']*)'/g)].map(m => m[1]) };
 }
 
+// the data files beside SHELL (the folders under data/, such as the explorer's shards, are not among them)
+const dataOf = (root, shell) => (existsSync(join(root, 'data')) ? readdirSync(join(root, 'data')).filter(f => f.endsWith('.json')).map(f => './data/' + f).filter(e => !shell.includes(e)).sort() : []);
+const hashes = (root, entries) => Object.fromEntries(entries.map(e => [e, sha(readFileSync(join(root, fileOf(e))))]));
+
 // what the list should say for the files as they are
 export function listOf(root) {
   const { v, shell } = readWorker(readFileSync(join(root, 'sw.js'), 'utf8'));
   const version = join(root, 'js/version.js');
   if (existsSync(version) && !readFileSync(version, 'utf8').includes(`'${v}'`)) throw new Error(`js/version.js is not ${v}`);
-  return { v, files: Object.fromEntries(shell.map(e => [e, sha(readFileSync(join(root, fileOf(e))))])) };
+  return { v, files: hashes(root, shell), data: hashes(root, dataOf(root, shell)) };
 }
 
 // what is wrong with a list ([] = nothing)
@@ -34,10 +39,14 @@ export function wrong(listed, now) {
   if (listed.v !== now.v) out.push(`shell.json is of ${listed.v}, sw.js is ${now.v}`);
   for (const e of Object.keys(now.files)) if (listed.files[e] !== now.files[e]) out.push(`${e} ${listed.files[e] ? 'has changed' : 'is not in shell.json'}`);
   for (const e of Object.keys(listed.files)) if (!(e in now.files)) out.push(`${e} is in shell.json and not in SHELL`);
+  const was = listed.data || {}, is = now.data || {};
+  for (const e of Object.keys(is)) if (was[e] !== is[e]) out.push(`${e} ${was[e] ? 'has changed' : 'is not in shell.json'}`);
+  for (const e of Object.keys(was)) if (!(e in is)) out.push(`${e} is in shell.json and not among the data files`);
   return out;
 }
 
-export const text = list => `{\n"v": "${list.v}",\n"files": {\n${Object.entries(list.files).map(([e, h]) => `${JSON.stringify(e)}: "${h}"`).join(',\n')}\n}\n}\n`;
+const lines = o => `{\n${Object.entries(o).map(([e, h]) => `${JSON.stringify(e)}: "${h}"`).join(',\n')}\n}`;
+export const text = list => `{\n"v": "${list.v}",\n"files": ${lines(list.files)},\n"data": ${lines(list.data || {})}\n}\n`;
 
 // the files that differ from the published ones while V does not (null: there is nothing published to compare with)
 export function sameVersionChanges(root, now) {
