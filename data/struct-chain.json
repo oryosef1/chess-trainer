@@ -1007,7 +1007,7 @@
        "h7h5",
        "e8d7"
       ],
-      "note": "h5 covers g4. Later a black knight can go to f5, and White cannot easily chase it with g4.",
+      "note": "h5 covers g4. Later a black knight can go to f5, and if White chases it with g4, his king side gets weaker.",
       "check": [
        [
         "after",

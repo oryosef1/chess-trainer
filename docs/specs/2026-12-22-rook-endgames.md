@@ -8,7 +8,7 @@ A course of ten lessons for the rook endings that cost a 1700 rapid player the m
   six positions he plays out against the engine until the result is reached.
 - ten lessons, from the essential to the practical: cutting off the king, the Lucena position, the Philidor position, back-rank defence (king on the short side,
   rook on the long side), the Vancura position, Tarrasch's rule, an active rook (the seventh rank), rook and four against rook and three, when to trade into a
-  pawn ending (counting), and "find the move" cards from his own games (rook endings where he dropped 1.5 pawns or more).
+  pawn ending (counting), and "find the move" cards from his own games (rook endings where he dropped 1.5 pawns or more and the result changed).
 
 ## Where the answers come from
 - 7 pieces or fewer: the Syzygy tablebase (`https://tablebase.lichess.ovh/standard`, User-Agent `chess-trainer-dev/1.0`, one request a second).
@@ -16,6 +16,9 @@ A course of ten lessons for the rook endings that cost a 1700 rapid player the m
 - `tools/rookc_build.py` asks both once and keeps the answers in `data/rookc-tb.json`; `tools/rookc_cards.py` finds the cards in his games and writes
   `js/rookccards.js`. The app needs no network for any of it. `tests/rookc.test.mjs` fails if a stored position and the file disagree, if a demo line
   loses its verdict, or if a practice position cannot be played to its end with the cached moves alone.
+- A lesson with `follow` (the Philidor position) promises that its hint holds when taken literally: `tools/rookc_build.py` tries every move the hint
+  suggests against the reply the app plays, for the whole hold, keeps those positions and the test walks them. A new practice position of that lesson must pass it.
+  Where the hint picks no move, the king stays in front of the pawn. It is a check against the app's replies, not against every defence.
 - A node of the file: `c` the result for the side to move (`w`, `d`, `l`; the 50-move rule counted), `b` the best move (a defender's longest
   resistance, an attacker's strongest try in a drawn position: Stockfish chooses among the drawing moves), and for the player's turns `m`, the result
   after each legal move. `sf` holds the positions Stockfish judged: centipawns, depth and the best move.

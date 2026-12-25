@@ -163,6 +163,72 @@ test('the first move of every tablebase position is graded: some good, and the l
   }
 });
 
+/* ---------- a lesson with `follow` promises that its hint, taken literally, keeps the result (tools/rookc_build.py has the same rule) ---------- */
+// -> { ms: the moves the Philidor hint suggests to the side to move, free: the hint picks none, so at least one of them must hold }
+function philidorMoves(fen) {
+  const c = new Chess(fen), me = c.turn(), him = me === 'w' ? 'b' : 'w', all = c.moves({ verbose: true });
+  const at = (type, color) => c.board().flat().find(p => p && p.type === type && p.color === color);
+  const pawn = at('p', him), rook = at('r', me);
+  if (!pawn || !rook || !at('r', him)) return { ms: [], free: false };
+  if (c.inCheck()) return { ms: all, free: true };
+  const rank = sq => (me === 'w' ? +sq[1] - 1 : 8 - +sq[1]);
+  const after = m => { const d = new Chess(fen); d.move({ from: m.from, to: m.to }); return d; };
+  const ms = all.filter(m => m.from === rook.square && !after(m).isAttacked(m.to, him));
+  if (rank(pawn.square) > 2) {                                // the pawn has not stepped onto the third rank: stay on it, or get there
+    const third = ms.filter(m => rank(m.to) === 2);
+    return third.length || rank(rook.square) !== 2 ? { ms: third, free: false } : { ms: all.filter(m => m.from !== rook.square), free: true };
+  }
+  const king = at('k', him).square;
+  const behind = ms.filter(m => m.to[0] === king[0] && rank(m.to) > rank(king) && after(m).inCheck());
+  if (rank(rook.square) < 6) {                                // all the way back: the farthest safe square up the file
+    const up = ms.filter(m => m.from[0] === m.to[0] && rank(m.to) > rank(rook.square));
+    const far = Math.max(-1, ...up.map(m => rank(m.to)));
+    return { ms: ms.filter(m => behind.includes(m) || (up.includes(m) && rank(m.to) === far)), free: false };
+  }
+  return { ms: behind.length ? behind : ms.filter(m => rank(m.to) === rank(rook.square)), free: false };
+}
+
+// the lessons' other rule, where the hint picks no move: the king stays in front of the pawn, so of the king moves only those nearest its queening square
+function inFront(fen, ms) {
+  const c = new Chess(fen), me = c.turn(), pawn = c.board().flat().find(p => p && p.type === 'p' && p.color !== me);
+  const goal = pawn.square[0] + (me === 'w' ? '1' : '8');
+  const far = sq => Math.max(Math.abs(sq.charCodeAt(0) - goal.charCodeAt(0)), Math.abs(sq[1] - goal[1]));
+  const best = Math.min(...ms.filter(m => m.piece === 'k').map(m => far(m.to)));
+  return ms.filter(m => m.piece !== 'k' || far(m.to) === best);
+}
+
+const play1 = (fen, u) => { const c = new Chess(fen); c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); return c.fen(); };
+
+test('the Philidor hint holds when it is followed literally: every move it suggests, against the reply the app plays, from every practice position', () => {
+  const L = LESSONS.find(x => x.id === 'philidor');
+  assert.equal(L.follow, 'philidor');
+  for (const [i, P] of L.practice.entries()) {
+    const where = `position ${i + 1}`;
+    const start = P.fen.split(' ')[1] === P.me ? P.fen : play1(P.fen, R.cachedReply(DB, P.fen));
+    const seen = new Map(), stack = [[start, 0]];
+    while (stack.length) {
+      const [at, k] = stack.pop(), c = new Chess(at), pieces = c.board().flat().filter(Boolean);
+      if (c.isGameOver() || k >= R.HOLD_MOVES || !pieces.some(p => p.type === 'p') || pieces.filter(p => p.type === 'r').length < 2) continue;
+      const key = R.key4(at);
+      if ((seen.get(key) ?? R.HOLD_MOVES) <= k) continue;
+      seen.set(key, k);
+      assert.ok(R.movesOf(DB, at).length, `${where}: no node at ${at}`);
+      let { ms, free } = philidorMoves(at);
+      const good = m => R.judgeMove(DB, at, uci(m), P).ok;
+      if (free) ms = inFront(at, ms.filter(good));
+      else assert.deepEqual(ms.filter(m => !good(m)).map(uci), [], `${where}: a move of the hint does not hold at ${at}`);
+      assert.ok(ms.length, `${where}: the hint has no move that holds at ${at}`);
+      for (const m of ms) {
+        const next = play1(at, uci(m));
+        if (new Chess(next).isGameOver() || k + 1 >= R.HOLD_MOVES) continue;
+        const r = R.cachedReply(DB, next);
+        assert.ok(r, `${where}: no stored reply at ${next}`);
+        stack.push([play1(next, r), k + 1]);
+      }
+    }
+  }
+});
+
 test('judgeMove: a win needs a winning move, a draw may be held with a drawing or winning one', () => {
   const win = { verdict: 'win' }, draw = { verdict: 'draw' };
   const db = { nodes: { 'k w - -': { c: 'w', b: 'e2e4', m: 'e2e4w e2e5d e2e3l' } } };
@@ -193,7 +259,10 @@ test('progress: a lesson is done when every position is solved; the next lesson 
   R.markSolved(prog, 'cut', 0, true, 6); assert.equal(R.lessonState(prog, L0).ok, L0.practice.length);   // a repeat adds nothing
 });
 
-test('the cards (lesson mine) are checked: his move was not one that keeps the result, and at most three moves do', () => {
+// what a Stockfish evaluation (for the side that moved) says the result is: the rule of tools/rookc_cards.py
+const sfResult = cp => (cp >= 250 ? 'win' : cp <= -250 ? 'loss' : 'draw');
+
+test('the cards (lesson mine) are checked: his move changed the result, and at most three moves keep it', () => {
   const L = LESSONS.find(x => x.id === CARDS_LESSON);
   for (const [i, C] of L.practice.entries()) {
     const where = `card ${i + 1}`;
@@ -207,7 +276,11 @@ test('the cards (lesson mine) are checked: his move was not one that keeps the r
       const keep = R.movesOf(DB, C.fen).filter(m => m.c === n.c).map(m => m.uci).sort();
       assert.deepEqual([...C.ok].sort(), keep, `${where}: the moves that keep the result`);
       assert.ok(R.moveResult(DB, C.fen, C.played) !== n.c, `${where}: his move keeps the result`);
-    } else assert.ok(DB.sf[R.key4(C.fen)] && DB.sf[R.key4(C.fen)].depth >= R.SF_DEPTH, `${where}: Stockfish depth`);
+    } else {
+      assert.ok(DB.sf[R.key4(C.fen)] && DB.sf[R.key4(C.fen)].depth >= R.SF_DEPTH, `${where}: Stockfish depth`);
+      assert.ok(Number.isFinite(C.after) && C.depth >= R.SF_DEPTH, `${where}: the move he played is not evaluated`);
+      assert.ok(sfResult(C.after) !== sfResult(C.cp) && C.cp - C.after >= 150, `${where}: his move keeps the result (${C.cp} -> ${C.after})`);
+    }
     assert.ok(!('opp' in C) && !('opponent' in C), 'no opponent names are shipped');
   }
 });
@@ -218,7 +291,7 @@ test('the words: every sentence of the lessons and the screens has Hebrew, with 
   const { keepsPlaceholders } = await import('./he-ph.mjs');
   const texts = new Set();
   const add = s => { if (typeof s === 'string' && s.trim()) texts.add(s.trim()); };
-  for (const L of LESSONS) { add(L.name); add(L.hint); L.idea.forEach(add); for (const D of L.demos) { add(D.title); D.notes.forEach(add); } }
+  for (const L of LESSONS) { add(L.name); add(L.bar); add(L.hint); L.idea.forEach(add); for (const D of L.demos) { add(D.title); D.notes.forEach(add); } }
   for (const x of allTexts()) add(x);
   const miss = [...texts].filter(s => { const t = mask(s).t; return /[A-Za-z]{2}/.test(t) && !HE[t]; });
   assert.deepEqual(miss.map(s => mask(s).t), []);

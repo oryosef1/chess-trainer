@@ -4,8 +4,9 @@
 
 The games come from the backup (CT_BACKUP) and the seed (data/games-seed.json, his own games). A candidate is a position before his move with only kings,
 pawns and rooks (a rook each), where the stored analysis says he was not lost (-1.0 or better) and lost 1.5 pawns or more by his move. Each candidate is checked again:
-7 pieces or fewer by the Syzygy tablebase (lichess API, 1 request a second), more by Stockfish at depth 24 or more. A card is kept when his move changed the result
-(tablebase) or lost 1.5 pawns at depth 24 (Stockfish), and at most 3 moves keep the result, so the card is a real find-the-move question.
+7 pieces or fewer by the Syzygy tablebase (lichess API, 1 request a second), more by Stockfish at depth 24 or more. A position is skipped when the played move keeps
+the same result (a win stays a win, a draw stays a draw): it is no mistake to ask about. With Stockfish a result is a win from +2.5, a loss from -2.5, else a draw,
+and the move must also lose 1.5 pawns at depth 24. A card is kept only when at most 3 moves keep the result, so it is a real find-the-move question.
 Writes js/rookccards.js (no opponent names: only the game's end time). Needs the network for the tablebase answers; they are kept in ~/chess-trainer-tools/rookc-api-cache.json.
 """
 import sys, json, os, time, argparse, urllib.request
@@ -50,6 +51,11 @@ def cp_of(line, white):
     return v if white else -v
 
 
+def result(cp):
+    """what a Stockfish evaluation (centipawns for the side that moved) says the result is"""
+    return 'win' if cp >= 250 else 'loss' if cp <= -250 else 'draw'
+
+
 def rook_ending(b):
     kinds = {}
     for sq, p in b.piece_map().items():
@@ -90,11 +96,13 @@ def check(c, eng, depth):
     ok = [i['pv'][0].uci() for i in infos if top - i['score'].pov(b.turn).score(mate_score=10000) <= 40]
     pl = next((i for i in infos if i['pv'][0].uci() == c['played']), None)
     if c['played'] in ok or len(ok) > 3: return None
-    if pl is not None and top - pl['score'].pov(b.turn).score(mate_score=10000) < 150: return None
-    if pl is None:
+    if pl is not None: after = pl['score'].pov(b.turn).score(mate_score=10000)
+    else:
+        mover = b.turn
         b.push_uci(c['played']); a = eng.analyse(b, chess.engine.Limit(depth=depth)); b.pop()
-        if top - (-a['score'].pov(b.turn).score(mate_score=10000)) < 150: return None
-    return dict(src='sf', ok=ok, cp=top, depth=depth)
+        after = a['score'].pov(mover).score(mate_score=10000)
+    if top - after < 150 or result(after) == result(top): return None
+    return dict(src='sf', ok=ok, cp=top, after=after, depth=depth)
 
 
 def main():
@@ -123,9 +131,9 @@ def main():
         if c['gid'] in games_used: continue
         games_used.add(c['gid']); out.append(c)
         if len(out) >= a.max: break
-    js = [dict(fen=c['fen'], me=c['me'], played=c['played'], ok=c['ok'], loss=c['drop'], src=c['src'], **({'verdict': c['verdict']} if c['src'] == 'tb' else {'cp': c['cp'], 'depth': c['depth']}), end=c['end']) for c in out]
+    js = [dict(fen=c['fen'], me=c['me'], played=c['played'], ok=c['ok'], loss=c['drop'], src=c['src'], **({'verdict': c['verdict']} if c['src'] == 'tb' else {'cp': c['cp'], 'after': c['after'], 'depth': c['depth']}), end=c['end']) for c in out]
     with open('js/rookccards.js', 'w') as f:
-        f.write("// Find-the-move cards for the rook-endgame course (lesson 'mine'): rook endings from his analysed games where his move lost 1.5 pawns or more.\n")
+        f.write("// Find-the-move cards for the rook-endgame course (lesson 'mine'): rook endings from his analysed games where his move lost 1.5 pawns or more and changed the result.\n")
         f.write("// Made by tools/rookc_cards.py (checked by the tablebase or Stockfish at depth 24+). No opponent names: `end` is the game's end time.\n")
         f.write('export const CARDS = ' + json.dumps(js, indent=1) + ';\n')
     print(f'wrote {len(js)} cards')
