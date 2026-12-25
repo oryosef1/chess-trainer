@@ -268,7 +268,11 @@ test('the end: a lesson from the biggest slip, always a general one, the fact of
     assert.match(pick.say, LESSON, where(x, p));
     assert.equal(K.rememberSay(g, L, plies), pick.say);
     // under it only what is true of this board: the reason the moment's own screen gives, and nothing when the lesson already names the move
-    if (pick.ex) { examples++; assert.equal(pick.ex, r.say, where(x, p)); } else assert.ok(pick.say.includes(r.m) || pick.say.includes(r.played), `${where(x, p)}: ${pick.say}`);
+    if (K.VERDICTS.includes(r.kind)) { // never where each move left him: what the better move does, or only its name
+      assert.ok(pick.ex.includes(r.m), `${where(x, p)}: ${pick.ex}`);
+      assert.doesNotMatch(pick.ex, /keeps you (winning|clearly|a bit|about)|you were|you are (winning|clearly|a bit|about)|was about|stronger than/, where(x, p));
+      examples++;
+    } else if (pick.ex) { examples++; assert.equal(pick.ex, r.say, where(x, p)); } else assert.ok(pick.say.includes(r.m) || pick.say.includes(r.played), `${where(x, p)}: ${pick.say}`);
     const m = /move (\d+)/.exec(pick.say);
     if (m) assert.equal(+m[1], K.moveNo(fens, p), `${where(x, p)}: ${pick.say}`);
     const t = /spent (\d+) seconds/.exec(pick.say);

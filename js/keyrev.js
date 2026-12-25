@@ -380,6 +380,12 @@ function rememberAt(g, p) {
   const fens = fensOf(g), no = moveNo(fens, p), r = reason(g, p, g.ev[p].l[0].pv[0]), { m, played } = r;
   // advice about checks only when the mating move is one
   const checks = san => /[+#]/.test(san), one = (say, ex = '') => ({ say, ex });
+  // under a lesson, never where each move left him (VERDICTS): what the better move does, or only its name
+  const fact = () => {
+    if (!VERDICTS.includes(r.kind)) return r.say;
+    const s = moveSay(fens[p], g.ev[p].l[0].pv[0], true, g.uci[p]);
+    return s && concrete(s) && s.split(/\s+/).length <= 16 ? s : `Better was ${m}.`;
+  };
   if (r.kind === 'mate') return checks(m) ? one(`Look at every check first: on move ${no}, ${m} would have led to mate.`) : one('Before you move, look for a forced mate.', r.say);
   if (r.kind === 'stalemate') return one(`When you are winning, check that he still has a move: ${played} was stalemate.`);
   if (r.kind === 'allowed') return checks(sanOf(fens[p + 1], g.ev[p + 1].l[0].pv[0])) ? one(`Before you move, look at his checks: ${played} allowed a mate.`) : one('Before you move, ask what he threatens.', r.say);
@@ -389,8 +395,8 @@ function rememberAt(g, p) {
   if (r.kind === 'threat') return one('Before you move, ask what he threatens.', r.say);
   if (r.kind === 'move') return one(/attacks|pins/.test(r.say) ? 'Look at captures and threats first.' : /gives check/.test(r.say) ? 'Look at every check first.' : 'Before you move, ask what he threatens.', r.say);
   const t = spentOn(g, p);
-  if (t && t.spent >= 2 && t.spent <= 10 && t.had >= 60) return one(`You spent ${t.spent} seconds on move ${no}. Next time, check his replies.`, r.say);
-  return one('Before you move, check what he can answer.', r.say);
+  if (t && t.spent >= 2 && t.spent <= 10 && t.had >= 60) return one(`You spent ${t.spent} seconds on move ${no}. Next time, check his replies.`, fact());
+  return one('Before you move, check what he can answer.', fact());
 }
 // The one thing to remember: from his biggest slip, the moment the start of the review names. -> { ply, say, ex }, or null without a moment
 export function rememberPick(g, labels, plies) {
