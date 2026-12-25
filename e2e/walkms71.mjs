@@ -215,9 +215,7 @@ export async function walkms71({ url, browser }) {
       await waitFor(page, () => !!document.querySelector('#ccu'), 30000); errs.clear();
       await page.fill('#ccu', `chess.com/member/${NAME}/`); await page.click('#ccgo');
       await waitFor(page, () => !document.querySelector('#ccu') || document.querySelector('#ccmsg')?.textContent, 20000);
-      for (let i = 0; i < 6 && !(await page.$('#firstget')); i++) { // the rest of the first run, whatever it asks
-        const more = await page.$('#view button:not(.alt):not(.ghost):visible'); if (!more) break; await more.click(); await sleep(page, 900);
-      }
+      await sleep(page, 1500);
       await go(page, 'today', 1500);
       check('the link is taken as the name', await page.evaluate(n => window.__ct.username && window.__ct.username() === n || JSON.stringify(window.__ct.S.meta).includes(n) || Object.keys(localStorage).some(k => (localStorage.getItem(k) || '').includes('"' + n + '"')), NAME), await text(page, '#ccmsg'));
       await waitFor(page, () => /\S/.test(document.querySelector('#firstget')?.textContent || ''), 15000);
@@ -255,9 +253,14 @@ export async function walkms71({ url, browser }) {
       await page.click('#slang [data-l="en"]'); await sleep(page, 600);
       s = await state(page);
       check('the switch turns it to English', s.lang === 'en' && s.dir !== 'rtl' && !HE.test(s.btn) && s.sw === 'en:true,he:false' && s.main === 1, JSON.stringify(s));
-      await page.click('#gsign'); await waitFor(page, () => /\S/.test(document.querySelector('#smsg')?.textContent || ''), 40000); await sleep(page, 500);
-      s = await state(page);
-      check('no internet at sign-in: plain words, no code', /internet/i.test(s.msg) && !/auth\//.test(s.msg), s.msg);
+      // the sign-in cannot reach Google (cut above) while the browser thinks it is online: a plain sentence, the code only as small print
+      const press = async () => { await page.evaluate(() => { const m = document.querySelector('#smsg'); m.textContent = ''; }); await page.click('#gsign'); await waitFor(page, () => /\S/.test(document.querySelector('#smsg')?.textContent || ''), 40000); await sleep(page, 500); };
+      await press(); s = await state(page);
+      const said = await page.evaluate(() => ({ plain: document.querySelector('#smsg > span')?.textContent || '', small: document.querySelector('#smsg > small')?.textContent || '' }));
+      check('a failed sign-in: plain words, the code only as small print', !/auth\//.test(said.plain) && said.plain.length > 10 && (!said.small || /^auth\//.test(said.small)), JSON.stringify(said));
+      await shot(page, 'walkms71-signin-failed-en');
+      await page.context().setOffline(true); await press(); s = await state(page);
+      check('no internet at sign-in: says so, no code', s.msg === 'No connection. Try again.', s.msg);
       await shot(page, 'walkms71-signin-offline-en');
       await page.click('#slang [data-l="he"]'); await sleep(page, 900);
       s = await state(page);

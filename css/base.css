@@ -197,7 +197,9 @@ svg.cm-chessboard .promotion-dialog-group .promotion-dialog-button-group:focus r
 .moves button.cur{background:var(--acc);color:var(--acc-ink)}
 .moves button.flag{box-shadow:inset 0 -3px 0 var(--bad)}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.chips[hidden]{display:none}
-.langsw{display:flex;gap:4px;justify-content:center;margin-top:8px}.langsw button[aria-pressed=true]{color:var(--ink);text-decoration:underline;text-underline-offset:5px} /* (the sign-in screen's language) */
+/* the sign-in screen's language switch and the error code: the card's own ink, whatever the look makes the card */
+.langsw{display:flex;gap:4px;justify-content:center;margin-top:8px}.hero .langsw button.ghost{color:inherit;background:transparent;width:auto;min-width:104px}.hero .langsw button.ghost[aria-pressed=true]{text-decoration:underline;text-underline-offset:5px}
+.hero .langsw button.ghost[aria-pressed=false]{opacity:.7}.hero #smsg small.note{color:inherit;opacity:.75}
 .explain p{margin:6px 0}
 .line{font-weight:600}
 .trophies{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
