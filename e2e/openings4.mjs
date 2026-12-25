@@ -240,6 +240,27 @@ export async function openings4({ url, browser }) {
       await mkSur('sur-e2e-4', due.k, due.id); await makeDue(); got = await reviewLine();
       check(`${dev} surprise: no fourth one in a day`, got === 'end' && (await item('sur-e2e-4')).n === 3, got);
 
+      // nothing to ask when the move he played there in his game was fine: no button (there used to be one that did nothing when tapped)
+      step = 'surprise with nothing to ask';
+      await page.evaluate(() => { __ct.daily().surFollow = 0; __ct.S.deck['sur-e2e-4'].due = '2099-01-01'; });
+      // an item not looked at yet, with a stand-in engine whose best move is `best`: fine = he played that move in his game
+      const unlooked = async (id, fine) => {
+        const m = await mkSur(id, due.k, due.id);
+        await page.evaluate(([id, fine, best]) => {
+          const x = __ct.S.deck[id], white = x.fen.split(' ')[1] === 'w';
+          delete x.best; x.mine = fine ? best.san : 'a game move that is not among the good ones';
+          __ct.surEngine = () => new Promise(r => setTimeout(() => r({ l: [{ t: 'c', v: white ? 40 : -40, pv: [best.uci] }] }), 700));
+        }, [id, fine, { san: m.san, uci: m.best }]);
+      };
+      const offerShown = () => page.waitForSelector('#sursee', { timeout: 3000 }).then(() => true, () => false);
+      await unlooked('sur-e2e-fine', true); await makeDue(); got = await reviewLine();
+      check(`${dev} surprise, his move was fine: the review ends with no button for it, and it is put away`, got === 'end' && !(await offerShown()) && (await item('sur-e2e-fine')).due > '2030' && (await item('sur-e2e-fine')).n === 0, got + JSON.stringify(await item('sur-e2e-fine')));
+      await unlooked('sur-e2e-bad', false); await makeDue(); got = await reviewLine();
+      const late = got === 'offer' || (got === 'end' && await offerShown());
+      check(`${dev} surprise, his move was not: the button comes, quiet, and opens the question`, late && !!(await page.$('#sursee.alt')) && (await take('offer')) === 'question', got);
+      if (await page.$('#skip')) { await barClick(page, '#skip', { tap: phone }); await sleep(600); }
+      await page.evaluate(() => { __ct.surEngine = null; });
+
       // the same after learning a line (a new day's count, so one may follow)
       step = 'surprise after learning';
       const fresh = await page.evaluate(k => {

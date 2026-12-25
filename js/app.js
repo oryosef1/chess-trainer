@@ -5086,7 +5086,8 @@ function runPieces(queue, { onDone = null } = {}) {
     const row = rowTrees(T, TREES), r = rememberedIn(row), last = queue[queue.length - 1].P;
     // the next line of this opening, the one its page marks; another opening's only when this one has none left, and then the button names it
     const own = (nextLine(rowTrees(T, TREES), !!T.parked) || {}).P, other = own ? null : nextLine(planTrees(), !!TREES.white.parked), nx = own || (other && other.P);
-    const sur = offer ? surNext(queue.map(q => ({ moves: q.P.moves, side: T.side }))) : null;
+    const lines = queue.map(q => ({ moves: q.P.moves, side: T.side }));
+    const { sur, check } = offer ? surKnown(lines) : { sur: null };
     const surBtn = sur ? `<button type="button" class="alt" id="sursee">${surTitle(sur)}</button>` : '';
     resultScreen(row[0].name, T.route, 'Done',
       `<p>${rememberText(r.n, r.total, r.more)}${r.more ? '' : '.'}${nx ? ` <span>Next:</span> <span>${esc(nx.name)}</span>.` : ''}</p>`,
@@ -5096,8 +5097,17 @@ function runPieces(queue, { onDone = null } = {}) {
     if (nx) $('#more').onclick = () => startLearn(nx);
     if ($('#totree')) $('#totree').onclick = () => go(T.route);
     $('#sparit').onclick = () => go(`spar-${T.key}-p-${last.id}`);
-    if (sur) $('#sursee').onclick = () => surPlay(sur, () => learnDone(false));
+    const taken = item => { $('#sursee').onclick = () => surPlay(item, () => learnDone(false)); };
+    if (sur) taken(sur);
+    else if (check) surLater(lines, item => { // it takes the quiet button's place; "Play it out" goes into the menu
+      const old = $(nx ? '#sparit' : '#totree'), b = document.createElement('button');
+      if (!old) return;
+      Object.assign(b, { type: 'button', className: old.className, id: 'sursee', textContent: surTitle(item) });
+      old.replaceWith(b); taken(item);
+      if (nx) { menuAdd(view, [['sparit', 'Play it out']]); $('#sparit').onclick = () => go(`spar-${T.key}-p-${last.id}`); }
+    });
   };
+  surAhead(queue.map(q => ({ moves: q.P.moves, side: T.side })));
   nextPiece();
 }
 
@@ -5123,15 +5133,24 @@ function reviewSession({ runs, total }) {
     const groups = new Map();
     for (const x of sess.slips) { const g = groups.get(x.P.id) || groups.set(x.P.id, { P: x.P, labels: [] }).get(x.P.id); g.labels.push(plyLabel(x.ply, regOf(x.T).cards.get(x.id).san)); }
     const tomorrow = sess.slips.length;
-    const left = allDueN(), sur = offer ? surNext(done) : null;
+    const left = allDueN(), { sur, check } = offer ? surKnown(done) : { sur: null };
     resultScreen('Opening moves', 'openings', `${sess.right} of ${sess.total} right first time`,
       `${sess.slips.length ? `<p>${sess.slips.length === 1 ? 'This one comes' : 'These come'} back tomorrow:</p>${[...groups.values()].map(g => `<p><b>${esc(g.P.name)}</b><br>${esc(g.labels.join(', '))}</p>`).join('')}` : '<p>Every move came to you first time.</p>'}
        ${tomorrow ? `<p>Tomorrow: ${tomorrow} move${tomorrow === 1 ? '' : 's'} come${tomorrow === 1 ? 's' : ''} back.</p>` : ''}`,
       `${sur ? `<button type="button" class="alt" id="sursee">${surTitle(sur)}</button>` : ''}${sur && left ? '' : `<button type="button" ${sur ? '' : 'class="alt" '}id="hub">Done</button>`}${left ? `<button type="button" id="more">Review ${left} more</button>` : ''}`);
     if ($('#hub')) $('#hub').onclick = () => go('openings');
     if ($('#more')) $('#more').onclick = () => reviewMoves();
-    if (sur) $('#sursee').onclick = () => surPlay(sur, () => endScreen(false));
+    const taken = item => { $('#sursee').onclick = () => surPlay(item, () => endScreen(false)); };
+    if (sur) taken(sur);
+    else if (check) surLater(done, item => {
+      const hub = $('#hub'), b = document.createElement('button');
+      if (!hub) return;
+      Object.assign(b, { type: 'button', className: 'alt', id: 'sursee', textContent: surTitle(item) });
+      if (left) hub.replaceWith(b); else { hub.before(b); hub.classList.remove('alt'); }
+      taken(item);
+    });
   };
+  surAhead(done);
   const next = () => {
     cleanup();
     if (!queue.length && !sess.redo && sess.slips.length) {
@@ -6045,9 +6064,10 @@ function surpriseScan() {
 const surScanOnce = () => { if (!S.surScanned) { S.surScanned = true; surpriseScan(); } };
 const surOn = x => !prepHides(x) && !(TREES[x.tree] && TREES[x.tree].off);   // a surprise of a tree that is switched off, or of a prep put away, is not asked or counted
 const surDue = () => { surScanOnce(); return dueItems('sur').filter(surOn); };
-async function surBest(item) {
+async function surBest(item, { bg = false } = {}) {
   if (item.best && item.best.length) return item.best;
-  const r = await ((window.__ct && window.__ct.surEngine) || engine.search)(item.fen, { nodes: 500000, multipv: 3 });
+  if (bg) await engine.startBackground();
+  const r = await ((window.__ct && window.__ct.surEngine) || engine.search)(item.fen, { nodes: 500000, multipv: 3, bg });
   if (!r.l.length) throw new Error('no engine lines');
   const me = item.fen.split(' ')[1];
   item.best = r.l.map(l => ({ uci: l.pv[0], w: Math.round(winFor(l, me)), pv: l.pv.slice(0, 10), ev: evalText(l, me) }));
@@ -6069,6 +6089,38 @@ function vSurprise() {
 // done screen offers it (surNext), 3 a day at most; taken (surPlay), it is one more question, with Skip. Skipping changes nothing in its schedule.
 const surNext = lines => followUp({ lines, due: surDue(), asked: daily().surFollow || 0, skip: (S.surSkip ||= new Set()) });
 const surTitle = item => (item.fen.split(' ')[1] === 'w' ? 'Black plays something else' : 'White plays something else');
+// Is there really a question in a surprise? Not when the move he played there in his game was as good as any: that one is put away unasked.
+// So a Done screen offers one only after its move was looked at (in the background: it never holds a screen's own search up).
+const surFine = (item, best) => { const m = item.mine && best.find(x => uciToSan(item.fen, x.uci) === item.mine); return !!m && m.w >= best[0].w - SUR_MARGIN; };
+function surRetire(item) { item.due = addDays(localDate(), 3650); item.retired = true; store.put('deck', item.id, item).catch(() => {}); }
+// -> { sur } the one to offer now (null: none), or { sur: null, check } when the next one has not been looked at yet
+function surKnown(lines) {
+  for (;;) {
+    const item = surNext(lines);
+    if (!item || !item.mine) return { sur: item };
+    if (!item.best || !item.best.length) return { sur: null, check: item };
+    if (!surFine(item, item.best)) return { sur: item };
+    surRetire(item);
+  }
+}
+const surLooking = new Map(); // item id -> its background search
+async function surReady(lines) {
+  for (let i = 0; i < 12; i++) {
+    const { sur, check } = surKnown(lines);
+    if (!check) return sur;
+    let p = surLooking.get(check.id);
+    if (!p) surLooking.set(check.id, p = surBest(check, { bg: true }).finally(() => surLooking.delete(check.id)));
+    try { await p; } catch (e) { return null; } // nobody could look: nothing is offered
+  }
+  return null;
+}
+// while he is still in the lesson or the review, so the Done screen already knows
+const surAhead = lines => { const run = () => { surReady(lines).catch(() => {}); }; window.requestIdleCallback ? requestIdleCallback(run, { timeout: 3000 }) : setTimeout(run, 1200); };
+// a Done screen: add(item) once the look ends, if that screen is still the one shown
+function surLater(lines, add) {
+  const card = view.querySelector('.hero');
+  surReady(lines).then(item => { if (item && card && card.isConnected) add(item); }).catch(() => {});
+}
 function surPlay(item, then) {
   const d = daily(); d.surFollow = (d.surFollow || 0) + 1; saveMeta();
   surStep([item], 0, 0, then);
@@ -6115,9 +6167,9 @@ function surStep(list, i, right, after = null) {
   const load = () => surBest(item).catch(e => { if (sid !== SID) throw e; return surBest(item); }).then(b => {
     if (sid !== SID || done) return;
     // an old item whose move was in fact fine: done without asking. It keeps its place, so the count he saw at the start stays
-    const m = item.mine && b.find(x => uciToSan(item.fen, x.uci) === item.mine);
-    if (m && m.w >= b[0].w - SUR_MARGIN) {
-      item.due = addDays(localDate(), 3650); item.retired = true; store.put('deck', item.id, item).catch(() => {});
+    if (surFine(item, b)) {
+      const m = b.find(x => uciToSan(item.fen, x.uci) === item.mine);
+      surRetire(item);
       if (after) return next();
       list.fine = (list.fine || 0) + 1; done = true; board.arrow(m.uci, 'good'); menuAdd(view, []);
       bsSet(view, 'right', { prompt: '', msg: 'Nothing to learn here', say: `In your game you played ${item.mine}, which was good.`, act: btns(['nx', 'Next']) });
