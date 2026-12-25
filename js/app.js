@@ -6416,6 +6416,7 @@ async function loadModels() { if (!MODELS) MODELS = await (await fetch('data/mod
 const MODEL_KINDS = {
   'iqp-with': { name: 'Playing with the isolated d-pawn', idea: 'Your isolated d-pawn gives your pieces open files and the squares e5 and c5. Keep pieces on, attack the king, and push d4-d5 when it opens lines. Every trade helps him.' },
   'iqp-against': { name: 'Playing against the isolated d-pawn', idea: 'Block the square in front of the pawn with a knight, trade pieces (minor pieces first), then win the pawn in the endgame. The fewer pieces, the weaker the pawn.' },
+  centre: { name: 'The big centre', idea: 'Two pawns side by side in the centre take space. Keep them protected, then push one to open lines or to drive pieces back.' },
   carlsbad: { name: 'The minority attack', idea: 'White pushes his two queenside pawns (b4-b5) against Black\'s three to leave Black with a weak pawn on c6 or a backward pawn. Then rooks and knights attack it.' },
   'chain-black': { name: 'Attacking the pawn chain (as Black)', idea: 'Against White\'s d4-e5 chain, strike at the base: ...c5, then ...Nc6, ...Qb6 and ...Nf5 or ...Ne7-f5 on d4. Later ...f6 hits the head. This is your Caro-Kann and French structure.' },
   'chain-white': { name: 'The pawn chain (as White)', idea: 'With the chain on d4 and e5, White has space on the kingside. Keep d4 safe, then attack with f4-f5 or pieces against Black\'s king.' },
@@ -6451,7 +6452,8 @@ async function vModel(idx) {
     },
   });
 }
-// guess the winner's moves at a game's key moments: m = { w, b, result, winner, san[], moments[] }, K = { name, idea } (the plan in words);
+// guess the winner's moves at a game's key moments: m = { w, b, result, winner, san[], moments[], intro?, outro? } (one sentence before the
+// first question, one at the end), K = { name, idea } (the plan in words);
 // onFinish(found, asked) -> { label, go } : the button at the end (called once). onState(state) as the screen changes, until the end; kept: that state
 // after a reload (the move on the board, what was asked and found, the question being answered)
 function modelScreen(m, K, { close, onFinish, extra = '', bar = `${m.w} vs ${m.b}`, sub = K.name, kept = null, onState = null }) {
@@ -6467,13 +6469,14 @@ function modelScreen(m, K, { close, onFinish, extra = '', bar = `${m.w} vs ${m.b
   const qs = new Map(m.moments.map(x => [x.ply, x]));
   view.innerHTML = `${topbar(bar, { sub, close })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
-    <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="why" class="explain"></div>
+    <section class="panel">${m.intro ? `<p class="note" id="intro">${esc(m.intro)}</p>` : ''}<p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="why" class="explain"></div>
     <p class="linemoves" id="lm" style="max-height:72px;overflow:auto"></p>
     <details class="tgroup"><summary><b>The plan in this structure</b></summary><p class="note">${esc(K.idea)}</p>${extra}</details></section>
     <div class="actions"><button type="button" class="alt" id="back">◀</button><button type="button" class="alt" id="fwd">▶</button><button type="button" id="nextq">Next question</button></div>`;
   board = new Board($('#b'), { fen: fens[0], orientation: m.winner, onMove: uci => guess(uci) });
   const label = n => `${n % 2 === 0 ? (n / 2 + 1) + '.' : ''}${m.san[n]}`;
   const paint = () => {
+    if (m.intro) $('#intro').hidden = answered.size > 0;   // the plan to watch for, until the first question
     $('#lm').innerHTML = m.san.slice(0, k).map((s, n) => `<span class="${qs.has(n) ? 'now' : ''}">${esc(label(n))}</span>`).join(' ');
     $('#lm').scrollTop = 1e6;
     $('#back').disabled = k <= 0 || !!asking; $('#fwd').disabled = !!asking; // (while a move is asked, the steps do nothing)
@@ -6523,7 +6526,7 @@ function modelScreen(m, K, { close, onFinish, extra = '', bar = `${m.w} vs ${m.b
   const finish = () => {
     after = after || onFinish(found, asked);
     $('#msg').className = 'msg ok'; $('#msg').textContent = `Game over (${m.result}). You found ${found} of ${asked} key moves.`;
-    $('#why').innerHTML = `<div class="helpbox"><p><b>The plan to remember</b></p><p>${esc(K.idea)}</p></div>`;
+    $('#why').innerHTML = `<div class="helpbox"><p><b>The plan to remember</b></p><p>${esc(m.outro || K.idea)}</p></div>`;
     $('#nextq').textContent = after.label; $('#nextq').onclick = after.go;
   };
   $('#back').onclick = () => { if (asking || k === 0) return; show(k - 1); };
