@@ -1326,7 +1326,7 @@
   {
    "fen": "2rqkb1r/1p1n1p1p/p2p1np1/4pP2/4P1P1/1PN4P/1PP1B3/R1BQK2R b KQk - 0 12",
    "last": "a2b3",
-   "note": "White has just taken back on b3. Your rook on c8 looks straight at the c3 knight.",
+   "note": "White has just taken back on b3.",
    "plans": [
     {
      "t": "Remove the guard of e4, even if it costs material.",
@@ -1340,7 +1340,7 @@
      ]
     },
     {
-     "t": "Win back the pawn first.",
+     "t": "Swap off his f-pawn first.",
      "why": "After 12...gxf5 13.exf5 the c3 knight can use both d5 and e4.",
      "move": "gxf5",
      "line": [
@@ -1520,7 +1520,7 @@
      ]
     },
     {
-     "t": "Challenge his front pawn on the king side.",
+     "t": "Challenge his g-pawn on the king side.",
      "why": "After 19...f6 20.Bh3 aims at your e6 pawn, and your king gets into trouble.",
      "move": "f6",
      "line": [
@@ -1693,7 +1693,7 @@
    "note": "White has just jumped to d5. The knight hits your queen, so you must answer.",
    "plans": [
     {
-     "t": "Take back so that his new pawn hits nothing.",
+     "t": "Take the knight so that his new pawn hits nothing.",
      "ok": true,
      "why": "Which piece you take with decides what White's pawn on d5 attacks.",
      "move": "exd5",
@@ -1704,7 +1704,7 @@
      ]
     },
     {
-     "t": "Take back with a piece.",
+     "t": "Take the knight with a piece.",
      "why": "After 14...Nxd5 15.exd5 a White pawn on d5 hits e6, and White gets a very strong attack.",
      "move": "Nxd5",
      "line": [

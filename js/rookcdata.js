@@ -12,7 +12,7 @@ export const CARDS_LESSON = 'mine';
 // why the move of a card is right, one sentence a move that keeps the result: keyed by the card's position (checked on the board with the engine)
 export const CARD_WHY = {
   '8/8/5k2/2r2pRK/7P/6P1/8/8 w - - 3 49': { g3g4: 'g4 hits his f5 pawn: if it takes on g4, your rook takes his rook.' },
-  '8/8/6p1/6P1/2R5/8/1rp2k2/2K5 b - - 1 60': { b2b5: 'Your rook goes after g5, his only pawn, and he cannot keep it.', b2b1: 'After this check you win his g5 pawn, and then your own pawn wins.' },
+  '8/8/6p1/6P1/2R5/8/1rp2k2/2K5 b - - 1 60': { b2b5: 'Your rook goes after g5, his only pawn, and he cannot keep it.', b2b1: 'He takes your c2 pawn, and then Rb5 goes after his g5 pawn. Only that rook move still wins.' },
   '8/5k2/5pR1/5P2/4K1pp/7r/8/8 w - - 7 66': { g6g4: 'Your rook takes one of his two passed pawns, and one alone will not beat you.' },
   '8/8/1p6/p3Rkp1/4r1p1/2P1p1P1/PP2R2P/5K2 b - - 0 35': { e4e5: 'Take with the rook: your king can then walk to e4 and d3 and help your e3 pawn.' },
   '7r/8/pp1k4/5p2/1P1P3p/P3PPP1/2R1K3/8 b - - 0 33': { h4g3: 'hxg3 leaves you a passed g-pawn and opens the h-file for your rook.' },
@@ -180,7 +180,7 @@ export const LESSONS = [
     ],
     demos: [
       { fen: '8/5k1p/2r3p1/8/7R/8/1K3P2/8 w - - 0 1', me: 'w', verdict: 'draw', moves: 'h4h7 f7f6 b2b3 c6c5 h7h8 g6g5',
-        notes: ['Rxh7+: your rook takes a pawn with check. You were a pawn down, and now the pawns are level.', 'His king has to step aside.', '', '', 'Rh8: your rook stays active, far from his king.', ''] },
+        notes: ['Rxh7+: your rook takes a pawn with check. You were a pawn down, and now the pawns are level.', 'His king has to step aside.', '', '', 'Rh8: your rook stays active, and the draw holds.', ''] },
       { fen: '7r/7k/6pp/8/8/8/PRK5/8 w - - 0 1', me: 'w', verdict: 'win', moves: 'b2b7 h7g8 a2a3 h8h7 b7h7 g8h7 a3a4 g6g5 a4a5 g5g4 c2d1 h7g6',
         notes: ['Rb7+: your rook goes to the seventh rank with check.', 'His king steps back.', 'a3: your a-pawn starts to run.', 'Rh7: he offers a trade of rooks.', 'Rxh7: you take: the pawn ending is won, thanks to your far-away a-pawn.', '', 'a4: the pawn runs on.', '', '', '', 'Kd1: first your king steps back to stop his pawns. a6 at once is only a draw.', ''] },
     ],
@@ -220,7 +220,7 @@ export const LESSONS = [
       'Before you trade rooks into a pawn ending, count it to the end: a pawn ending leaves no second chances.',
       'First count the pawns: can his king catch your pawn, or can yours catch his? Count the steps each king needs.',
       'Then count the kings: who has the opposition, and who reaches the key squares first?',
-      'Opposition: the kings stand with one square between them, and whoever must move gives way. Key squares: squares in front of your pawn; if your king gets to one, the pawn will queen.',
+      'Opposition: the kings stand with one square between them, and whoever must move gives way. Key squares: while your pawn is in its own half, the three squares two ranks ahead of it (for e2: d4, e4 and f4). If your king gets to one, the pawn will queen. This does not work for an a- or h-pawn.',
       'Count the other choice too, keeping the rooks: what do you really have there?',
       'If you cannot count it to the end, keep the rooks.',
     ],
@@ -250,7 +250,7 @@ export const LESSONS = [
     ],
     demos: [
       { fen: '8/5k1p/2r3p1/8/7R/8/1K3P2/8 w - - 0 1', me: 'w', verdict: 'draw', moves: 'h4h7 f7f6 b2b3 c6c5 h7h8 g6g5',
-        notes: ['Rxh7+: your rook takes a pawn with check. You were a pawn down, and now the pawns are level.', 'His king has to step aside.', '', '', 'Rh8: your rook stays active, far from his king.', ''] },
+        notes: ['Rxh7+: your rook takes a pawn with check. You were a pawn down, and now the pawns are level.', 'His king has to step aside.', '', '', 'Rh8: your rook stays active, and the draw holds.', ''] },
     ],
     practice: CARDS.map(c => ({ ...c, card: true })),
   },
