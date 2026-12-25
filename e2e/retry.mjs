@@ -100,6 +100,24 @@ export async function retry({ url, browser }) {
         await tap(page, '#rv-again', phone); await waitFor(page, () => window.__tb.inputOn, 5000); s = await st(page);
         check(dev, `after "couldn't check" (${how}), Try again: the position before his move, waiting`, s.state === 'ask' && s.fen === fens[p0] && s.input, JSON.stringify(s).slice(0, 160));
       }
+      // a move not good enough, yet clearly better than the one he played: not "Not this one", one word and one sentence, and he looks on
+      {
+        const san = await page.evaluate(async p => {
+          const { winFor } = await import('./js/core.js'), R = window.__ct.review, g = R.g, me = R.me, sign = me === 'w' ? 1 : -1;
+          const old = Math.max(...[g.ev[p].l.find(l => l.pv[0] === g.uci[p]), g.ev[p + 1].l[0]].filter(Boolean).map(l => winFor(l, me)));
+          let cp = -1000; while (cp < 1000 && winFor({ t: 'cp', v: sign * cp }, me) < old + 10) cp += 5;
+          window.__ct.retrySearch = async (f, o) => ({ l: o.only.map((u, i) => ({ t: 'cp', v: sign * (i ? cp : 1000), dp: o.depth, pv: [u] })) }); // (the best far ahead, his 10 % above the game's move)
+          return g.san[p];
+        }, p0);
+        await playUci(page, await outside(page, fens, gm, p0)); await waitFor(page, () => !['ask', 'check'].includes(window.__ct.review.retry()?.state) || window.__ct.retry?.closer, 15000); await sleep(page, 900);
+        await waitFor(page, () => window.__tb.inputOn, 5000); s = await st(page);
+        const txt = await page.evaluate(() => [document.querySelector('#rv-closer')?.textContent || '', document.querySelector('#rv-closer + p')?.textContent || '']);
+        check(dev, 'a move better than the game\'s but not good enough: "Closer", "Better than ..., but there is a stronger move.", not wrong, the position again, his to move',
+          (en ? txt[0] === 'Closer' && txt[1] === `Better than ${san}, but there is a stronger move.` : txt[0] === 'קרוב יותר' && /^עדיף .*אבל יש מסע חזק יותר\.$/.test(txt[1])) && s.state === 'ask' && s.fen === fens[p0] && s.input && s.bad === 0 && s.good === 0 && !(await page.$('#rv-showme')),
+          JSON.stringify({ txt, ...s }).slice(0, 300));
+        await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `retry-closer-${dev}`);
+        await page.evaluate(() => { delete window.__ct.retrySearch; });
+      }
       // his mistake once more, then Show me: now the best move is drawn, and it stays when he goes back to the game
       await playUci(page, gm[p0]); await waitFor(page, () => window.__ct.review.retry()?.state === 'wrong', 15000); await sleep(page, 500);
       await tap(page, '#rv-showme', phone); await sleep(page, 900); s = await st(page);

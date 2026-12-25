@@ -208,7 +208,23 @@ export async function keyrev({ url, browser: given } = {}) {
         await moment(); await stand(400, 100); await tap(await unstored()); await has('#retry');
         check(dev, 'a worse move the engine grades is wrong', !!(await page.$('.bs[data-bs="wrong"]')), await text('.bsay'));
         await state('graded-wrong', MAX.after);
+        /* a move not good enough, yet clearly better than the one he played: not wrong and no try spent (his own move after it is still the first try) */
+        await moment();
+        const san = await page.evaluate(async ([id, ply]) => {
+          const { winFor } = await import('./js/core.js'), g = window.__ct.S.games.find(x => x.id === id), me = g.color, sign = me === 'w' ? 1 : -1;
+          const old = Math.max(...[g.ev[ply].l.find(l => l.pv[0] === g.uci[ply]), g.ev[ply + 1].l[0]].filter(Boolean).map(l => winFor(l, me)));
+          let cp = -1000; while (cp < 1000 && winFor({ t: 'cp', v: sign * cp }, me) < old + 10) cp += 5;
+          window.__ct.retrySearch = async (f, o) => ({ l: o.only.map((u, i) => ({ t: 'cp', v: sign * (i ? cp : 1000), dp: o.depth, pv: [u] })) });
+          return g.san[ply];
+        }, [x.id, x.plies[0]]);
+        await tap(await unstored()); await page.waitForFunction(() => { const s = document.querySelector('.bs')?.dataset.bs; return s === 'wrong' || s === 'right' || !!document.querySelector('.bs #msg')?.textContent; }, null, { timeout: 30000 });
+        const said = [await text('#msg'), await text('#say')];
+        check(dev, 'a move better than the game\'s but not good enough: "Closer", one sentence, not wrong',
+          !!(await page.$('.bs[data-bs="ask"]')) && !(await page.$('#retry')) && (lang === 'en' ? said[0] === 'Closer' && said[1] === `Better than ${san}, but there is a stronger move.` : said[0] === 'קרוב יותר' && /^עדיף .*אבל יש מסע חזק יותר\.$/.test(said[1])), JSON.stringify(said));
+        await state('closer', MAX.after);
         await page.evaluate(() => { delete window.__ct.retrySearch; });
+        await ready(); await tap(x.uci[0]); await has('#retry, #cont');
+        check(dev, 'and it cost no try: the wrong move after it is the first', !!(await page.$('#retry')) && !(await page.$('#cont')), await text('.bsay'));
         await moment(); await tap(x.uci[0]); await has('#retry'); await sleep(page, 900);
         await page.click('#show'); await has('#shownext, #better'); await sleep(page, 600);
         check(dev, 'after his own move, Show me plays it first', (await text('#bsmall')).includes(x.san[0]), await text('#bsmall'));
@@ -295,6 +311,32 @@ export async function keyrev({ url, browser: given } = {}) {
       await shot(page, `keyrev-${dev}-fail`).catch(() => {});
     }
     check(dev, 'no page errors', !errs.list.length, errs.list.slice(0, 2).join(' | '));
+    await L.close();
+    if (phone) await fromToday(dev, lang);
+  }
+
+  // the app as it opens, on Today with nothing under it: the review begun there, left halfway with Back, taken up again through Today. Done is Today
+  async function fromToday(dev, lang) {
+    const L = await launch({ phone: true, lang, baseURL: url, browser }), { page } = L, errs = errors(page);
+    await L.ctx.route(/^https?:\/\/([^/]*\.)?(chess\.com|lichess\.org|lichess\.ovh)\//, r => r.fulfill({ status: 200, contentType: 'application/x-chess-pgn', headers: { 'access-control-allow-origin': '*' }, body: '' }));
+    const has = sel => page.waitForSelector(sel, { timeout: 60000 }), hash = () => page.evaluate(() => location.hash);
+    const review = async () => { await page.click('#daygo'); await has('#kr-start'); await sleep(page, 600); await page.click('#krgo'); await has('#hint'); await sleep(page, 600); };
+    const answer = async () => { await has('#hint'); await sleep(page, 300); await page.click('#hint'); await sleep(page, 200); await page.click('#hint'); await has('#cont'); await sleep(page, 600); await page.click('#cont'); await sleep(page, 600); };
+    try {
+      await openApp(page, 'today'); await loadBackup(page, backup);
+      await page.evaluate(() => { const d = window.__ct.S.navDepth; if (d) history.go(-d); }); await sleep(page, 900);
+      await review(); await answer();
+      await page.click('#view .topbar .x'); await has('#kr-start'); await sleep(page, 500);
+      await page.click('#view .topbar .x'); await has('#daygo'); await sleep(page, 900);
+      await review();
+      for (let k = 0; k < 3 && !(await page.$('#krdone')); k++) await answer();
+      await has('#krdone'); await sleep(page, 500); await page.click('#krdone'); await sleep(page, 1200);
+      check(dev, 'a review from Today, left with Back and taken up again: Done is Today', (await hash()) === '#today', await hash());
+    } catch (e) {
+      check(dev, 'the run from Today', false, e.message.split('\n')[0]);
+      await shot(page, `keyrev-${dev}-today-fail`).catch(() => {});
+    }
+    check(dev, 'no page errors (from Today)', !errs.list.length, errs.list.slice(0, 2).join(' | '));
     await L.close();
   }
   console.table(rows);

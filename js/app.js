@@ -54,7 +54,7 @@ import * as HU from './human.js'; // the "Human" opponent: Maia-1 picks the move
 import { T as SPT } from './spartext.js';
 const HUT = { loading: 'Loading the human opponent…', failed: "Couldn't load the human opponent: playing the 1500 engine for now", after: 'After the book he plays:', club: 'Like your opponents', human: 'Like a human' };
 import { installKeys, mainButtons } from './keys.js';
-import { gradeMove, retryPlies, nextPly, nearestPly, sameMove, TOL, MARGIN } from './retry.js';
+import { gradeMove, closer, retryPlies, nextPly, nearestPly, sameMove, TOL, MARGIN } from './retry.js';
 import * as RVL from './rvlines.js';
 import { openSetup } from './setupview.js';
 import { seedVars } from './setup.js';
@@ -1493,12 +1493,12 @@ function route(nav) {
   if (name !== 'fix' && name !== 'intro') S.introNext = null;   // the intro's "find better" detour ends when the intro or the fix screen is left
   if (HOLD_ROUTES.includes(name)) holdEngine();
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
-  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, weekly: vWeekly, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: vNajdorf, najline: vWhiteLine, evans: vEvans, vienna: vVienna, evansline: vWhiteLine, viennaline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: () => vPuzzles('tactics'), tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => location.replace('#train'), structure: (a, b) => structUI().route(startsStruct(a, b), b), slow: () => SLOW.run() };
+  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, weekly: vWeekly, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: vNajdorf, najline: vWhiteLine, evans: vEvans, vienna: vVienna, evansline: vWhiteLine, viennaline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: () => vPuzzles('tactics'), tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => swapTo('#train'), structure: (a, b) => structUI().route(startsStruct(a, b), b), slow: () => SLOW.run() };
   Object.assign(views, PERSON.views);
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'evans', 'evansline', 'vienna', 'viennaline', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
-  else if ((name === 'evans' || name === 'vienna') ? !mayGambit() : (name === 'evansline' || name === 'viennaline') && TREES[name.slice(0, -4)].off) location.replace('#openings'); // (a gambit not started has its own page with the Start button, and no line pages)
-  else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) location.replace('#openings'); // (replace: Back must not land on the address that sends him on again)
-  else if (h === 'me-data') (FROM === 'settings-data' ? history.back() : location.replace('#settings-data')); // (Your data lives in Settings since step 6; from that very page: no second copy of it in the history)
+  else if ((name === 'evans' || name === 'vienna') ? !mayGambit() : (name === 'evansline' || name === 'viennaline') && TREES[name.slice(0, -4)].off) swapTo('#openings'); // (a gambit not started has its own page with the Start button, and no line pages)
+  else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) swapTo('#openings'); // (replace: Back must not land on the address that sends him on again)
+  else if (h === 'me-data') (FROM === 'settings-data' ? history.back() : swapTo('#settings-data')); // (Your data lives in Settings since step 6; from that very page: no second copy of it in the history)
   else if (!deskSplit(h, views)) (views[name] || vToday)(...args);
   placeEnter(nav);
   roastCheck(); fpNotice();
@@ -1620,7 +1620,7 @@ const OWNED = ['bcdrill', 'thrdrill', 'rcdrill', 'bforce', 'swapdrill', 'pundril
 const go = h => {
   const sess = inSession && inSession === location.hash, owned = OWNED.includes(location.hash.slice(1).split('-')[0]);
   if (location.hash === '#' + h) { if (sess) { inSession = null; skipPop = true; try { history.back(); } catch (e) { skipPop = false; } } route(sess ? -1 : undefined); }
-  else if (sess || owned) { inSession = null; location.replace('#' + h); }
+  else if (sess || owned) { inSession = null; swapTo('#' + h); }
   else location.hash = h;
 };
 
@@ -2009,7 +2009,7 @@ function weekDrill(kind) {
 function vWeekly() {
   if (!configured()) return vWelcome();
   const s = weekSummary({ games: weekPool(), cls: S.cls, learnDays: S.meta.learnDays || {}, now: Date.now(), canDrill: k => !!weekDrill(k) });
-  if (!s) return location.replace('#today');
+  if (!s) return swapTo('#today');
   if (keepWeek(S.meta, s, weekKey())) saveMeta();
   view.innerHTML = weeklyHtml(s, { lang: getLang(), backLabel: trNow('Back') });
   $('#wkgo').onclick = () => { const run = s.focus && weekDrill(s.focus); if (run) run(); else go('today'); };
@@ -2019,7 +2019,7 @@ function vWeekly() {
 function vDayPlay(msg = '') {
   if (!configured()) return vWelcome();
   const { D, X } = dayState(), n = D.next;
-  if (!['play', 'waiting', 'review'].includes(n.kind)) return location.replace('#today');
+  if (!['play', 'waiting', 'review'].includes(n.kind)) return swapTo('#today');
   const auto = syncOn() && (fromSite('chesscom') || fromSite('lichess')), li = fromSite('lichess') && !fromSite('chesscom');
   const state = n.kind === 'review' ? 'review' : n.kind === 'play' ? 'ready' : X.games.some(g => g.pending) ? 'checking' : 'waiting';
   const at = n.kind === 'review' ? X.games.findIndex(g => g.id === n.game.id) + 1 : n.n || X.games.length;
@@ -2043,7 +2043,7 @@ function vDayPlay(msg = '') {
 function vDayDone() {
   if (!configured()) return vWelcome();
   const { D, X } = dayState();
-  if (!D.done && D.next.kind !== 'done') return location.replace('#today');
+  if (!D.done && D.next.kind !== 'done') return swapTo('#today');
   const n = X.games.length, r = X.games.filter(g => g.reviewed).length, five = D.five.done;
   const items = five ? ['Two slow positions.'] : [!D.early && !noOnline() && 'You learned first', D.steps.some(x => x.id === 'learn2') ? 'Learn 1 and Learn 2' : 'Learn 1',
     n && (n === 1 ? '1 game' : `${n} games`), r && (r === 1 ? '1 review' : `${r} reviews`)].filter(Boolean);
@@ -2605,7 +2605,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     flushLate();
     if (!board) return;
     if (board.inputOn) board.disable();
-    updateInfo(); // the pill and the bar are of this position now, not after the board has turned (never the last position's number beside the new board)
+    updateInfo(); renderCoach(); // the pill, the bar and the sentence are of this position now, not after the board has turned (never the last move's words beside the new one)
     await board.set(fens[cur], anim);
     if (my !== tok || sid !== SID) return;
     decorate();
@@ -2726,7 +2726,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   async function vShow(fromBoard) {
     const my = ++tok; lineOn = false; retry = null; fix = null; clearTimeout(seenT); seenT = null; cur = rv.at();
     if (board.inputOn) board.disable();
-    updateInfo(); // (the line's position's pill and bar at once: "…" until its search is in)
+    updateInfo(); renderCoach(); // (the line's position's pill, bar and sentence at once: "…" until its search is in)
     await board.set(rv.fen(), !fromBoard);
     if (my !== tok || sid !== SID || !rv.inLine()) return;
     decorate(); rv.judge();
@@ -2862,14 +2862,15 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const say = (slot, fb) => VT(PREF.voice, getLang(), slot, { seed: `${g.id}:${p}:${retry.n || 0}` }) || fb; // the voice's verdict words (Classic: the app's own)
     const vRight = say('retry.right', RT.retryRight), vNot = say('retry.wrong', RT.retryNot), vUnknown = say('retry.unknown', RT.retryUnknown);
     const checking = `<p class="note rvcheck"><span>${esc(RT.checkingMove)}</span> <span class="rvprog" aria-hidden="true"><i></i></span></p>`;
+    const asking = retry.closer ? `<p class="msg" id="rv-closer">${esc(RT.retryCloser)}</p><p>${esc(RT.retryCloserSay(san))}</p>` : `<p>${esc(RT.retryPrompt(san))}</p>`;
     if (retry.fix) {
       const L = LB[p];
-      el.innerHTML = `<p class="rvfixk"><b>${esc(RT.fixOf(fix.k + 1, fix.list.length))}</b></p>` + (s === 'ask' ? `<p>${esc(RT.retryPrompt(san))}</p><p class="note">${esc(RT.fixOnce)}</p>` : s === 'check' ? checking
+      el.innerHTML = `<p class="rvfixk"><b>${esc(RT.fixOf(fix.k + 1, fix.list.length))}</b></p>` + (s === 'ask' ? `${asking}<p class="note">${esc(RT.fixOnce)}</p>` : s === 'check' ? checking
         : s === 'unknown' ? `<p class="msg warn" id="rv-unknown">${esc(vUnknown)}</p>`
         : `<p class="msg ${s === 'right' ? 'ok' : 'bad'}">${esc(s === 'right' ? vRight : vNot)}</p>${bestSan && differs ? `<p>${esc(s === 'right' ? RT.alsoGood(bestSan) : RT.bestWas(bestSan))}</p>` : ''}${s === 'wrong' && retry.why ? `<p>${esc(retry.why)}</p>` : ''}<p><span>${esc(RT.head(L.label, san))}</span> <span data-notr>${Math.round(L.wb)}% → ${Math.round(L.wa)}%</span></p>`);
       return;
     }
-    el.innerHTML = s === 'ask' ? `<p>${esc(RT.retryPrompt(san))}</p>` : s === 'check' ? checking
+    el.innerHTML = s === 'ask' ? asking : s === 'check' ? checking
       : s === 'right' ? `<p class="msg ok">${esc(vRight)}</p>${differs && bestSan ? `<p>${esc(RT.alsoGood(bestSan))}</p>` : ''}`
       : s === 'shown' ? `<p>${esc(RT.bestWas(bestSan))}</p>`
       : s === 'unknown' ? `<p class="msg warn" id="rv-unknown">${esc(vUnknown)}</p>`
@@ -2877,7 +2878,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   }
   async function retryMove(uci) {
     if (!retry || retry.state !== 'ask') return;
-    const p = retry.p, t0 = Date.now(); retry.n = (retry.n || 0) + 1; board.disable(); retry.state = 'check'; renderCoach(); renderBar();
+    const p = retry.p, t0 = Date.now(); retry.n = (retry.n || 0) + 1; board.disable(); retry.closer = false; retry.state = 'check'; renderCoach(); renderBar();
     let end = null; { const c = new Chess(fens[p]); try { c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); end = c.isCheckmate() ? 'mate' : c.isDraw() ? 'draw' : null; } catch (e) { /* not a move */ } }
     const ev = g.ev[p];
     // his move and the best one, from one search at one depth (js/retry.js gradeMove, js/engine.js retryDepth); a failed search: "couldn't check"
@@ -2888,6 +2889,12 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     if (!retry || retry.p !== p) return;
     if (gr.right == null) { retry.state = 'unknown'; retry.tried = uci; if (window.__ct) window.__ct.retry = { right: null, ms: Date.now() - t0, uci, error: gr.error || 'no lines' }; renderCoach(); renderBar(); return; }
     const right = gr.right === true;
+    if (closer(gr, { uci, played: g.uci[p], me, lines: ev && ev.l ? ev.l : [], next: g.ev[p + 1] && g.ev[p + 1].l && g.ev[p + 1].l[0] })) { // better than the game's move, not good enough: no try, his to move again
+      retry.state = 'ask'; retry.closer = true; if (window.__ct) window.__ct.retry = { right: false, closer: true, tried: gr.tried, best: gr.best, ms: Date.now() - t0, uci };
+      renderCoach(); renderBar(); const my = tok;
+      setTimeout(() => { if (my === tok && sid === SID && retry && retry.p === p && retry.closer && retry.state === 'ask') retryAgain(); }, 500);
+      return;
+    }
     retry.state = right ? 'right' : 'wrong'; retry.tried = uci; retry.best = ev && ev.l.length ? ev.l[0].pv[0] : null; revealed.add(p);
     retry.why = !right && gr.after && gr.after.pv && gr.after.pv.length ? whyNotText({ fen: fens[p], uci, me, line: gr.after, bestW: gr.best, best: ev && ev.l ? ev.l[0] : null, force: true, quick: true }) : '';
     if (window.__ct) window.__ct.retry = { right, tried: gr.tried, best: gr.best, from: gr.from, depth: gr.depth, ms: Date.now() - t0, uci, reply: gr.after && gr.after.pv ? gr.after.pv[0] : null };
@@ -3029,7 +3036,7 @@ function vFix(rid, plyStr, mode = 'review') {
   const e = S.cls[id].events.find(x => x.ply === ply);
   if (!e) return go('game-' + rid);
   fixScreen(g, e, fens, { mode, head: topbar(`Move ${e.moveNo}: find better`, { sub: `Against ${oppName(g.opp)}`, close: S.introNext ? 'intro-4' : 'game-' + rid }),
-    onDone: () => { if (S.introNext) { S.introNext = null; return go('intro-4'); } if (S.lastGame === rid) history.back(); else location.replace('#game-' + rid); } });
+    onDone: () => { if (S.introNext) { S.introNext = null; return go('intro-4'); } if (S.lastGame === rid) history.back(); else swapTo('#game-' + rid); } });
 }
 function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
   const accepted = goodMoves(g.ev[e.ply], g.color), before = fens[e.ply];
@@ -7541,12 +7548,17 @@ onMore(view => showBelowBoard(view.querySelector('#msg'))); // "Show me" opens t
 // Drills that don't change the address get a history entry, so the phone's Back gesture returns to the page you came from
 // How many app pages are behind this one: kept in history.state ({ d }), so a reload, a popstate or a replace cannot make it drift
 // (counting events did: a Back made the top-bar ‹ call history.back() on the first entry and close the app)
-let histLen = history.length;
+// An entry with no state is new: pushed (one deeper) or put in place of the one before (as deep). A push after a Back cuts the entries ahead, so the
+// history grows no longer: each entry keeps n, the history's length as it was made (its place + 1), and a push is the one that ends just past it.
+// One put in place right after a Back ends there too, so the app's own say so (swapTo): use it, never location.replace, for an address of the app
+function swapTo(hash) { S.swapped = true; location.replace(hash); }
+let histLen = history.length, histPlace = history.length;
 function navSync() {
-  const st = history.state; let d;
-  if (st && typeof st.d === 'number') d = st.d;
-  else { d = history.length > histLen ? (S.navDepth || 0) + 1 : (S.navDepth || 0); try { history.replaceState({ ...(st || {}), d }, '', location.href); } catch (e) { /* not allowed here */ } }
-  S.navDepth = d; histLen = history.length;
+  const st = history.state; let d, n;
+  if (st && typeof st.d === 'number') { d = st.d; n = st.n || history.length; }
+  else { const pushed = !S.swapped && (history.length > histLen || history.length === histPlace + 1); S.swapped = false; d = (S.navDepth || 0) + (pushed ? 1 : 0); n = pushed ? history.length : histPlace; }
+  if (!st || st.d !== d || st.n !== n) try { history.replaceState({ ...(st || {}), d, n }, '', location.href); } catch (e) { /* not allowed here */ }
+  S.navDepth = d; histLen = history.length; histPlace = n;
 }
 navSync();
 window.addEventListener('popstate', () => { popped = !!(history.state && typeof history.state.d === 'number'); }); // (before navSync gives a new entry its depth)
@@ -9857,10 +9869,10 @@ async function vLessons() {
 // one easy example for the lesson page: the lowest-rated short puzzle of the theme
 function lessonExample(L) { const all = PZ.themeList(L.theme).slice().sort((a, b) => a.rating - b.rating); const short = all.filter(p => p.moves.length <= 4); return short[Math.min(3, short.length - 1)] || all[0]; }
 async function vLesson(id, part) {
-  if (id === 'safetake') return location.replace('#lesson-swap');
-  if (id === 'ctrades' || id === 'simplify') return location.replace('#lesson-finish');
+  if (id === 'safetake') return swapTo('#lesson-swap');
+  if (id === 'ctrades' || id === 'simplify') return swapTo('#lesson-finish');
   const inPlan = id === 'finish' && part === 'day'; // #lesson-finish-day, Today's way into the long lesson: PLAN_STEPS a day (lessonPlace)
-  if (inPlan && S.deck['l-finish']) return location.replace('#lesson-finish');
+  if (inPlan && S.deck['l-finish']) return swapTo('#lesson-finish');
   const L = LESSONS.find(x => x.id === id); if (!L) return go('lessons');
   // at most 2 new lessons a day (learning review 2026-12-17, finding 8: 12 lessons in 35 minutes); reviews are never held back
   if (!lessonItem(L) && !L.build && !PL.newLessonsLeft(daily().lessonNew)) {
@@ -11330,7 +11342,7 @@ function settingsValues() {
 // except when the app opened right on this page: then there is nothing behind it, and the phone's Back after this one must not leave the app
 function wireUp(parent) {
   const b = view.querySelector(':scope > .t2 .t2back');
-  if (b) b.onclick = () => (history.state && history.state.from === parent ? history.back() : S.navDepth > 0 ? location.replace('#' + parent) : go(parent));
+  if (b) b.onclick = () => (history.state && history.state.from === parent ? history.back() : S.navDepth > 0 ? swapTo('#' + parent) : go(parent));
 }
 // the backup file's content (a game still being analysed is in S.queue, not here)
 const backupJson = () => JSON.stringify({ exported: new Date().toString(), meta: S.meta, reviews: S.reviews, deck: { ...S.deck, ...Object.fromEntries(Object.entries(S.cards).map(([k, m]) => [store.cardsDocId(k), store.packCards(k, m)])) }, games: exportable(S.games, S.imported).map(asStored) });

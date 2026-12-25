@@ -74,7 +74,7 @@ export function gradeStored(g, ply, fen, uci, floor = FLOOR) {
   if (sameMove(uci, g.uci[ply])) return { right: false, own: true, end, after: null };
   if (end === 'mate' || sameMove(uci, ev.l[0].pv[0])) return { right: true, end, after: null };
   const r = gradeTry({ uci, me: g.color, lines: ev.l, end, floor });
-  return { right: r.right, end, after: r.after };
+  return { right: r.right, end, after: r.after, tried: r.tried };
 }
 // The whole grading: what gradeStored cannot say goes to the engine (retry.js gradeMove: his move and the stored best in one search).
 // opts: { search, depth, floor, movetime, total, start }. A failed or late search: right null ("couldn't check"), never wrong.
@@ -82,7 +82,7 @@ export async function gradeKey(g, ply, fen, uci, opts) {
   const s = gradeStored(g, ply, fen, uci, opts.floor);
   if (s.right != null) return s;
   const r = await gradeMove({ fen, uci, me: g.color, lines: g.ev[ply].l, end: s.end, ...opts });
-  return { right: r.right, end: s.end, after: r.after, best: r.best, error: r.error };
+  return { right: r.right, end: s.end, after: r.after, tried: r.tried, best: r.best, error: r.error };
 }
 // right without asking the engine
 export const accepted = (g, ply, fen, uci, floor = FLOOR) => gradeStored(g, ply, fen, uci, floor).right === true;

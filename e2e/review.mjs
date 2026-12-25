@@ -174,6 +174,18 @@ export async function review({ url, browser }) {
       await he('a blunder'); await noScroll('a blunder');
       await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `review-blunder-${sfx}${en ? '' : '-he'}`);
 
+      // the sentence turns with the move: in the frame the arrow is tapped, never the last move's words beside the new board
+      const turns = await page.evaluate(async () => {
+        const say = () => document.querySelector('#rv-coach').textContent.replace(/\s+/g, ' ').trim(), out = [];
+        for (const id of ['nextm', 'prev']) {
+          const was = say(); document.querySelector('#' + id).click(); await null; const now = say(); // (await null: Hebrew is put on by a MutationObserver, before the paint)
+          await new Promise(r => setTimeout(r, 900));
+          out.push({ id, same: now === say(), moved: was !== now });
+        }
+        return out;
+      });
+      check(dev, 'the sentence turns in the same frame as the move', turns.every(x => x.same && x.moved), JSON.stringify(turns));
+
       // the coach box: one sentence (and the note of a deeper search), everything else under More
       const lines = await page.evaluate(() => ({ p: [...document.querySelectorAll('#rv-coach > p')].length, one: document.querySelectorAll('#rv-coach > p.rvone').length, more: !!document.querySelector('#rv-more') }));
       check(dev, 'the coach box has one sentence before More', lines.one === 1 && lines.p <= 2 && lines.more, JSON.stringify(lines));

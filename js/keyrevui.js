@@ -6,6 +6,8 @@ import { fensOf } from './core.js';
 import { bsHtml, bsSet, btns, showLine, menuAdd, hintNext, moveSay } from './bscreen.js';
 import { momentPlies, keyState, nextMoment, markAnswered, accepted, gradeStored, gradeKey, moveNo, resultWord, startLines, reason, punishOf, rememberPick } from './keyrev.js';
 import { reviewStructure, fitWords } from './gamestruct.js';
+import { closer } from './retry.js';
+import { T } from './reviewtext.js';
 
 const WAIT_MAX = 20000; // the deeper check still runs: the start waits for it this long
 
@@ -133,6 +135,11 @@ export function keyReview(ctx) {
       if (gr.right == null) { // not a try: nothing is called wrong
         ask(); bsSet(view, 'ask', { prompt: "Couldn't check that move. Try again." });
         return again();
+      }
+      // better than the game's move, not good enough (retry.js closer): no try and nothing called wrong, he looks on
+      if (closer(gr, { uci, played: g.uci[ply], me, lines: ev.l, next: g.ev[ply + 1] && g.ev[ply + 1].l && g.ev[ply + 1].l[0] })) {
+        ask(); bsSet(view, 'ask', { prompt: '', msg: T.retryCloser, say: T.retryCloserSay(played) });
+        return setTimeout(again, 500);
       }
       tries++;
       if (gr.right) {

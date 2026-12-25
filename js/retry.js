@@ -18,6 +18,15 @@ export const MARGIN = 2;
 // the same move: from and to squares, and the promotion piece (a queen when none is named)
 export const sameMove = (a, b) => !!a && !!b && a.slice(0, 4) === b.slice(0, 4) && (a[4] || 'q') === (b[4] || 'q');
 
+// A move not good enough that is still clearly better than the one he played in the game is not called wrong and costs no try ("Better than e5, but
+// there is a stronger move.": the full review's Retry and the key moments, one rule). Clearly: by more than TOL + MARGIN win %, what a search can
+// be off. The game move's value is the higher of its stored line's and the best line's after it (next), so the sentence holds by either.
+export function closer({ right, tried }, { uci, played, me, lines = [], next = null }) {
+  if (right !== false || tried == null || !played || sameMove(uci, played)) return false;
+  const had = [lines.find(l => l && l.pv && sameMove(l.pv[0], played)), next].filter(Boolean);
+  return had.length > 0 && tried - Math.max(...had.map(l => winFor(l, me))) > TOL + MARGIN;
+}
+
 // -> { right: true | false | null (not known: search, or the search failed), tried, best, after, from }
 // Both values of a comparison always come from one search, so they are at the same depth (the Retry review, 2026-12-18):
 // lines: the stored lines of the position (one search, best first): his move's value when they hold it, and both lines reach `floor`
