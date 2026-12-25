@@ -69,7 +69,10 @@ line; Or's positions have 3 lines, his 1):
     `tools/repair_pv.mjs --apply`, `tools/reclassify_seeds.mjs`, `tools/quick_labels.mjs --apply`.
   - Measured on the 471 seed and backup games (`tools/quick_labels.mjs`): Brilliant 71 → 2 (15.1 → 0.4 per 100 games), Great 459 → 175
     (97.5 → 37.2 per 100 games).
-  5. **Miss**: the opponent's previous move (ply i − 1) had `L >= 10` and this move has `L >= 10`.
+  5. **Miss**: a chance not taken. The opponent's previous move (ply i − 1) had `L >= 10`, this move has `L >= 10`, it leaves him less
+     than 10 worse than he was before the opponent's move, and it loses no material (the first two plies of the reply's line). A move
+     that drops something or throws the game away is a Mistake or Blunder, whatever came before it (`missed`, LABV 5). Every screen
+     shows the game's own labels: the analysis board takes them for the moves of a game handed to it.
   6. **Best** `L < 1` or the engine's move; **Excellent** `L < 2`; **Good** `L < 5`; **Inaccuracy** `L < 10`; **Mistake** `L < 20`;
      **Blunder** `L >= 20`.
 - **Book** = every position along every line of his active trees (both sides) and of `data/openings.json`, keyed by `posKey`

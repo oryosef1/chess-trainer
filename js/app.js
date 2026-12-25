@@ -1763,7 +1763,8 @@ function anaOpen() {
   try { history.pushState({ ana: id, d: (S.navDepth || 0) + 1 }, '', location.href); } catch (e) { /* not allowed here */ }
   navSync();
   window.scrollTo(0, 0);
-  ANA.done = anaBoard(ov, { start: a.fen, color: FLIPPED ? (a.color === 'w' ? 'b' : 'w') : a.color, side: a.color, moves: a.moves, ply: a.ply, back: here(), alive: () => !!ANA && ANA.id === id, own: true });
+  let src = null; try { src = ANA.fn().src || null; } catch (e) { /* a screen that names no game */ } // (his game's rid: its moves keep the review's labels)
+  ANA.done = anaBoard(ov, { start: a.fen, color: FLIPPED ? (a.color === 'w' ? 'b' : 'w') : a.color, side: a.color, moves: a.moves, ply: a.ply, src, back: here(), alive: () => !!ANA && ANA.id === id, own: true });
   { const z = view.querySelector('.bsz span'), oz = ov.querySelector('.bsz span'); if (z && oz) oz.textContent = z.textContent; }
   barPaint();
   if (window.__ct) window.__ct.anaOpenAt = Date.now();
@@ -3079,7 +3080,8 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   const kr = keyReview({ view, g, rev, sfx, esc, resultKind: c.score === 1 ? 'win' : c.score === 0 ? 'loss' : 'draw', startFen: g.startFen || ANA_START,
     labels: () => LB, alive: () => sid === SID, preview: () => preview, tracked: () => track, pending: () => deepPend, engage, save: () => checkDone(true),
     header: head, badge: () => fpHead(), bar: topbar, newBoard: (el, o) => { if (board) board.destroy(); board = new Board(el, o); return board; },
-    dropBoard: () => { if (board) { board.destroy(); board = null; } }, board: () => board, demo: boardDemo, anaHere,
+    dropBoard: () => { if (board) { board.destroy(); board = null; } }, board: () => board, demo: boardDemo,
+    anaHere: fn => anaHere(() => { const a = fn(); return a && { ...a, src: rid }; }), // (the game's own moves keep its labels there)
     full: () => go(`game-${rid}-full`), mode: m => { mode = m; }, whyWrong, soon,
     // a try the stored lines do not settle is graded as Retry grades it (e2e/keyrev.mjs stands in for the engine with retrySearch)
     search: (f, o) => ((window.__ct && window.__ct.retrySearch) || ((a, b) => engine.search(a, b)))(f, o), depth: () => engine.retryDepth(),
@@ -9474,10 +9476,21 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
   function moved(uci) { play(uci); }
 
   /* ----- a label for every move he plays (the same rules as the game review: labelMove in js/review.js) ----- */
+  // A move of the game handed over (src) has one label on every screen: the review's, from the game's stored analysis. -> what h.lab holds, or
+  // null (not a game move, or not analysed: it is labelled from this board's searches)
+  let gameLB = null;
+  function gameLab(h) {
+    const g = src && S.byRid[src]; if (!g || (g.startFen || ANA_START) !== R.fen || main[h.k - 1] !== h || !main.slice(0, h.k).every((m, i) => m.uci === g.uci[i])) return null;
+    const L = (gameLB || (gameLB = labelGame(g, { book: bookNow() })))[h.k - 1], before = g.ev[h.k - 1], after = g.ev[h.k];
+    if (!L || !L.label || !before || !before.l || !before.l.length || (after && !(after.l && after.l.length))) return null;
+    return { label: L.label, loss: L.loss, wb: L.wb, wa: L.wa, before, after: after || null, best: before.l[0].pv[0] };
+  }
   // the loss of the move before h (the Miss rule): its label's when it has one (or is being made), else made quietly from its own two searches, one move deep
   // (not the labels of the whole game before it: a game handed over is never labelled as a whole, only the move he stands on and the lines he plays)
   async function lossOf(m) {
-    if (!m.prev || !m.prev.prev) return null;
+    if (!m.prev) return null;
+    { const G = gameLab(m); if (G) return G.loss; }
+    if (!m.prev.prev) return null;
     if (m.labP) { const l = await m.labP; return l ? l.loss : null; }
     if (m.lab) return m.lab.loss;
     return (m.q || (m.q = (async () => {
@@ -9492,6 +9505,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
     const prev = h.prev; if (!prev || !engOn()) return Promise.resolve(null);
     if (h.labP) return h.labP;
     return h.labP = (async () => {
+      const G = gameLab(h); if (G) return (h.lab = G);
       const pl = await lossOf(prev), p2 = prev.prev, p3 = p2 && p2.prev;
       const before = await search(prev.fen), over = new Chess(h.fen).isGameOver(), after = over ? null : await search(h.fen);
       if (!alive() || !before.l.length || (after && !after.l.length)) return null;
