@@ -9401,12 +9401,12 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
     el.style.scrollMarginTop = `${Math.round(b.bottom) + 8}px`; el.scrollIntoView({ block: 'start', behavior: 'smooth' });
   };
   // the eval bar and number of position h (keyed on its FEN, never on the one before): its search result when it is in, mate/draw at the end of a game, else "…" on an even bar
-  function paintEv(h) {
+  function paintEv(h, soon = null) { // soon: the small engine's word on h while the full one starts (engine.standIn), shown only
     const w = $('#evw'), t = $('#evt'); if (!w || !t) return;
-    const c = new Chess(h.fen), r = done[h.fen];
+    const c = new Chess(h.fen), r = done[h.fen] || soon;
     let pct = 50, txt = '…', st = 'pending';
     if (c.isGameOver()) { pct = c.isCheckmate() ? (c.turn() === 'w' ? 0 : 100) : 50; txt = c.isCheckmate() ? 'Checkmate' : 'Draw'; st = 'over'; }
-    else if (r && r.l.length) { pct = winFor(r.l[0], 'w'); txt = evalWords(r.l[0]); st = 'ready'; }
+    else if (r && r.l.length) { pct = winFor(r.l[0], 'w'); txt = evalWords(r.l[0]); st = done[h.fen] ? 'ready' : 'soon'; }
     else if (down) { txt = '–'; st = 'off'; }
     w.style.width = Math.round(pct) + '%'; t.textContent = txt; $('#evrow').dataset.fen = h.fen; $('#evrow').dataset.ev = st;
   }
@@ -9425,13 +9425,18 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
     const c = new Chess(h.fen);
     if (c.isGameOver()) { $('#lines').innerHTML = ''; return; } // (paintEv has said Checkmate or Draw)
     if (!evOn() && !lnOn()) return; // (nothing on screen comes from a search of this position)
-    let res; try { res = await search(h.fen, true); } catch (e) { return; } // (engineDown has said it)
+    const paintLines = res => {
+      if (!lnOn()) return;
+      $('#lines').innerHTML = res.l.slice(0, showAll ? 3 : 1).map((l, k) => `<button type="button" class="item" data-l="${k}"><span>${one ? `<em>${esc(trNow('Engine'))}:</em> <bdi dir="ltr">` : ''}<b>${esc(pvToSan(h.fen, l.pv, 1)[0] || '')}</b> <small>${esc(pvToSan(h.fen, l.pv, 6).slice(1).join(' '))}</small>${one ? '</bdi>' : ''}</span><span class="tag">${esc(l.t === 'm' ? `M${Math.abs(l.v)}` : `${l.v > 0 ? '+' : ''}${(l.v / 100).toFixed(1)}`)}</span></button>`).join('');
+    for (const b of $('#lines').querySelectorAll('[data-l]')) b.onclick = () => { if (one) { setAll(true); return; } play(res.l[+b.dataset.l].pv[0]); };
+    };
+    const asked = search(h.fen, true);
+    // while the full engine starts, the small one's bar and lines; they are never kept: the labels, the graph and the record wait for search()
+    if (!done[h.fen]) engine.standIn(h.fen, { owner }).then(r => { if (r && r.l.length && alive() && my === token && !down && !done[h.fen]) { paintEv(h, r); paintLines(r); } });
+    let res; try { res = await asked; } catch (e) { return; } // (engineDown has said it)
     if (!alive() || !res.l.length) return;
     if (my !== token) return;
-    paintEv(h); paintAGraph();
-    if (!lnOn()) return;
-    $('#lines').innerHTML = res.l.slice(0, showAll ? 3 : 1).map((l, k) => `<button type="button" class="item" data-l="${k}"><span>${one ? `<em>${esc(trNow('Engine'))}:</em> <bdi dir="ltr">` : ''}<b>${esc(pvToSan(h.fen, l.pv, 1)[0] || '')}</b> <small>${esc(pvToSan(h.fen, l.pv, 6).slice(1).join(' '))}</small>${one ? '</bdi>' : ''}</span><span class="tag">${esc(l.t === 'm' ? `M${Math.abs(l.v)}` : `${l.v > 0 ? '+' : ''}${(l.v / 100).toFixed(1)}`)}</span></button>`).join('');
-    for (const b of $('#lines').querySelectorAll('[data-l]')) b.onclick = () => { if (one) { setAll(true); return; } play(res.l[+b.dataset.l].pv[0]); };
+    paintEv(h); paintAGraph(); paintLines(res);
   }
   // a move on the board (or an engine line's): the main line's next move steps on; at the end of a free main line it goes on; any other
   // move opens a variation (or steps into the one he has already, js/rvlines.js place) and never takes a main move away
