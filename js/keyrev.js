@@ -351,7 +351,7 @@ export function reason(g, ply, uci, searched = null) {
   return done('plain', `${m} was stronger than ${played}.`);
 }
 
-// The answer's one sentence names the better move first (Or 2026-12-25: "After e5 he answers dxe5" never said what to play instead).
+// The answer's one sentence names the better move first ("After e5 he answers dxe5" alone never said what to play instead).
 export function betterSay({ kind, m, say }) {
   if (kind === 'plain') return `Better was ${m}.`;
   return `Better was ${m}: ${say.startsWith(m + ' ') ? `it${say.slice(m.length)}` : say.replace(/^(After|With) /, w => w.toLowerCase())}`;

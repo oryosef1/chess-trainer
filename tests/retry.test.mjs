@@ -171,7 +171,7 @@ test('closer: not good enough, yet clearly better than the move he played in the
   assert.equal(closer(no(60), { ...o, me: 'b', next: L(300, ['e7e5']), played: 'f7f6', uci: 'g8f6' }), true, 'as Black');
 });
 
-// Or 2026-12-25: a move that repairs the mistake is the move found. He played a move worth -0.8 where +4.5 was there.
+// A move that repairs the mistake is the move found. He played a move worth -0.8 where +4.5 was there.
 test('repairs: within 10 % of the best and 70 % of what was lost won back is right; an only move that changes the result is not', () => {
   const played = L(-80, ['g3f5']), best = L(450, ['g3h5']), say = (tried, lines) => repairs({ tried: winFor(L(tried, []), 'w'), best: winFor(best, 'w') }, { uci: 'f2f6', played: 'g3f5', me: 'w', lines });
   const lines = [best, L(360, ['g3e2']), played];

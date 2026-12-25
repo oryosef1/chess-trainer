@@ -209,7 +209,7 @@ export function keyReview(ctx) {
     const next = () => advance(i);
     // one word, one sentence, Next. "Show me" plays the move of the game and his answer to it, then the better move and its line
     function answer(solved, uci) {
-      // (a repair: what is named, said and played is the stronger move; his own stays on the board)
+      // (a repair: what is named, said and played is the stronger move; his own stays on the board. The move he found is never "better was")
       const own = solved && !stronger, shown = own ? uci : best, r = reason(g, ply, shown, own ? solvedLine : null), pun = punishOf(g, ply);
       const legal = moves => { const c = new Chess(before), out = []; for (const u of moves) { try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); out.push(u); } catch (e) { break; } } return out; };
       const line = (own && solvedLine) || ev.l.find(l => l.pv[0] === shown), reply = g.ev[ply + 1] && g.ev[ply + 1].l && g.ev[ply + 1].l[0];
@@ -228,11 +228,11 @@ export function keyReview(ctx) {
         const opts = { demo: ctx.demo, start: before, me, onBack: paint };
         showLine(view, which === 'bad' ? { ...opts, moves: bad, says: badSays, done: ['better', 'Better move'], onDone: () => show('better') }
           : which === 'real' ? { ...opts, moves: real, says: realSays, done: ['cont', 'Next'], onDone: next }
-            : { ...opts, moves: better, done: ['cont', 'Next'], onDone: next, first: captionSay(r) });
+            : { ...opts, moves: better, done: ['cont', 'Next'], onDone: next, first: own ? r.say : captionSay(r) });
       };
       const paint = async () => {
         const b = ctx.board(); b.disable(); b.clearArrows(); b.clearMarks();
-        bsSet(view, solved ? 'right' : 'wrong', { msg: solved ? 'Right' : uci ? 'Not this' : 'Answer', prompt: '', say: solved && stronger ? T.evenStronger(r.m) : betterSay(r), why: '', small: `In the game: ${esc(played)}`, act: btns(['show', 'Show me', 'alt'], ['cont', 'Next']) });
+        bsSet(view, solved ? 'right' : 'wrong', { msg: solved ? 'Right' : uci ? 'Not this' : 'Answer', prompt: '', say: own ? r.say : solved ? T.evenStronger(r.m) : betterSay(r), why: '', small: `In the game: ${esc(played)}`, act: btns(['show', 'Show me', 'alt'], ['cont', 'Next']) });
         $('#cont').onclick = next;
         $('#show').onclick = () => show('bad');
         menuAdd(view, menuRows([['whatline', `What happened after ${esc(played)}`]])); wireMenu();

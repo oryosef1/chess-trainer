@@ -102,6 +102,7 @@ export async function keyrev({ url, browser: given } = {}) {
         check(dev, 'after the answer: one word, one sentence, Next and Show me', await page.evaluate(() => !!document.querySelector('#msg').textContent && !!document.querySelector('#say').textContent && [...document.querySelectorAll('#act button')].map(b => b.id).join() === 'show,cont'));
         check(dev, 'the move he played is named under the answer', (await text('#bsmall')).includes(x.san[0]), await text('#bsmall'));
         await state('right', MAX.after);
+        check(dev, 'the move he found is not called "better"', !/^(Better was|עדיף היה)/.test(await page.$eval('#say', e => e.textContent.trim())));
         // Show me: the move of the game and his answer to it, then the better move and its line; one move a tap, then Next
         await page.click('#show'); await has('#shownext, #better'); await sleep(page, 500);
         check(dev, 'Show me starts with the move of the game', (await text('#bsmall')).includes(x.san[0]) && (lang === 'en' ? (await text('#say')) === `In the game you played ${x.san[0]}.` : /שיחקת/.test(await text('#say'))), `${await text('#bsmall')} / ${await text('#say')}`);

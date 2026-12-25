@@ -191,7 +191,7 @@ test('reasons: every sentence is true on its board', () => {
     const punishes = ['fork', 'defender', 'threat'].includes(r.kind) || r.kind === 'loses' && !r.say.includes(r.m);
     assert.ok(r.say.includes(punishes ? r.played : r.m) && /\.$/.test(r.say) && !/undefined|null|NaN/.test(r.say), `${at}: ${r.say}`);
     assert.ok(r.say.split(/\s+/).length <= 16, `${at}: too long: ${r.say}`);
-    // the answer names the better move first; the caption under that move is about it (Or 2026-12-25)
+    // the answer names the better move first; the caption under that move is about it
     const answer = K.betterSay(r);
     assert.ok(answer.startsWith(`Better was ${r.m}`) && /^Better was \S+(\.|: .+\.)$/.test(answer) && answer.split(/\s+/).length <= 19, `${at}: ${answer}`);
     assert.ok(K.captionSay(r).includes(r.m) && !K.captionSay(r).startsWith('After '), `${at}: ${K.captionSay(r)}`);
