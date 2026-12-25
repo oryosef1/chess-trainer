@@ -15,7 +15,7 @@
 import { memoDump, memoFill } from './memo.js';
 import { V } from './version.js';
 
-export const CODE = ['lib/chess.js', 'js/core.js', 'js/see.js', 'js/conv.js', 'js/bc.js', 'js/trade.js', 'js/forcing.js', 'js/swap.js', 'js/memo.js', 'js/dcache.js'];
+export const CODE = ['lib/chess.js', 'js/core.js', 'js/replay.js', 'js/see.js', 'js/conv.js', 'js/bc.js', 'js/trade.js', 'js/forcing.js', 'js/swap.js', 'js/memo.js', 'js/dcache.js'];
 const VERSION = 'js/version.js';
 const DB = 'ct-derived', STORE = 'kv', KEY = 'snap';
 // FNV-1a over a string, as base 36, and its length (the key of the code)
