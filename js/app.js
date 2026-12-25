@@ -12114,11 +12114,12 @@ async function bootWarm(rep, url) {
   // (Hebrew: a dictionary that is slow to come holds the first screen 3 s, then the screen is drawn again when it is in)
   if (!(await Promise.race([langReady.then(() => 1), new Promise(r => setTimeout(r, bootLeft(3000)))]))) langReady.then(() => routeIdle());
   await Promise.race([dcReady, new Promise(r => setTimeout(r, bootLeft(2700)))]); // the kept positions, unless the browser's storage is slow
-  // a newer version that is waiting is taken between two pages (index.html __applyUpdate): on the way to a tab's first page, never on the way out
-  // of an exercise, a game, a review or the analysis board
-  const applyUpdate = () => (!location.hash.slice(1) || TABPAGES.includes(location.hash.slice(1))) && !inSession && !S.guard && !ANA
+  // a newer version that is waiting is taken between two pages (index.html __applyUpdate): from a tab's first page to a tab's first page, so never
+  // into or out of an exercise, a game, a review or the analysis board
+  const tabPage = url => { const h = new URL(url).hash.slice(1); return !h || TABPAGES.includes(h); };
+  const applyUpdate = e => tabPage(e.oldURL) && tabPage(e.newURL) && !inSession && !S.guard && !ANA
     && window.__applyUpdate?.(() => route(true), () => { paceStop(PACE && PACE.count ? PACE.count() : 0); return store.journalFlush(); });
-  window.addEventListener('hashchange', () => { if (!applyUpdate()) route(true); });
+  window.addEventListener('hashchange', e => { if (!applyUpdate(e)) route(true); });
   // the back button in the top bar works like the phone's Back when there is an app page to go back to
   document.addEventListener('click', e => { const hm = e.target.closest('.topbar .home, #rhome'); if (hm) { e.preventDefault(); return goHome(); } const x = e.target.closest('.topbar .x'); if (!x) return; e.preventDefault(); if (S.navDepth > 0 || inSession) history.back(); else go(x.dataset.close); });
   // a villain row starts its kind's drill: the drill of its weak spot when it has one (as the focus does), else puzzles of its themes

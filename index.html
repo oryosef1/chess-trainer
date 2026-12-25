@@ -351,7 +351,7 @@ setTimeout(stuckCard, 8000);
     if (!w || !once()) return false;
     swap(w, before, fallback); return true;
   };
-  if (!sw.controller) start();
+  if (!sw.controller) { start(); if (sw.ready) sw.ready.then(function (r) { reg = reg || r; }); } // (a first visit: the registration once there is one)
   else {
     var slow = setTimeout(start, 1500);
     sw.getRegistration().then(function (r) {
