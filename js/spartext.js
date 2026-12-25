@@ -56,6 +56,7 @@ export const T = {
   practise: 'Practise it',
   checking: 'Looking at your moves again…',
   noMistakes: n => s(n, 'No mistakes in 1 move', `No mistakes in ${n} moves`),
+  noneCounted: 'No mistakes are counted against you.',
   oneMistake: (mv, loss) => `1 mistake: ${mv} (−${loss}%)`,
   nMistakes: (n, mv, loss) => `${n} mistakes; the worst: ${mv} (−${loss}%)`,
   oppNone: 'He made no big error.',

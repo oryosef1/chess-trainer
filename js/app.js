@@ -7203,7 +7203,7 @@ function sparWorstOf(round) {
   const w = v.mistakes.slice().sort((a, b) => b.loss - a.loss)[0], x = rec.plies[w.i];
   if (!x.ev || !x.ev.l.length || !x.evNext || !x.evNext.l.length) return { w, x, best: null, lines: [], practice: null };
   const best = x.ev.l[0].pv[0], bestSan = uciToSan(x.fen, best);
-  const mini = { startFen: x.fen, color: v.color, san: [x.san], uci: [x.uci], clk: [], tc: '0', ev: [x.ev, { b: x.evNext.l[0].pv[0], l: [x.evNext.l[0]] }] };
+  const mini = SP.miniGame(x, v.color);
   const ev = classifyGame(mini).events[0], ex = ev ? explain(mini, ev) : null;
   let lines = ex ? ex.lines.filter(l => typeof l === 'string') : [];
   if (!lines.length && ex) lines = lessBest(ex, bestSan);
@@ -7230,7 +7230,7 @@ function sparShowVerdict(sess, round, { more = null, restored = false } = {}) {
   if (!restored && (round.endText === SPT.wonMate || round.endText === SPT.decidedWin)) motion.confetti();
   $('#msg').className = 'msg ' + (v.mistakes.length ? 'bad' : 'ok'); $('#msg').textContent = v.sentence;
   $('#exp').innerHTML = `<div class="helpbox spv" id="spverdict"><p>${esc(v.oppSentence)}</p><p class="spchips" style="display:flex;flex-wrap:wrap;gap:6px">${chips}</p>
-      ${v.startW != null && v.endW != null ? `<p class="soft">${esc(SPT.winFact(Math.round(v.startW), Math.round(v.endW)))}</p><div class="rvgraph small" role="img">${rvGraphHtml(WP, N, N, v.labels.filter(e => e.color === color && OWN_BAD.includes(e.label)).map(e => ({ pos: e.i + 1, label: e.label })))}</div>` : ''}
+      ${v.startW != null && v.endW != null ? `<p class="soft">${esc(SPT.winFact(Math.round(v.startW), Math.round(v.endW)))}</p><div class="rvgraph small" role="img">${rvGraphHtml(WP, N, N, v.labels.filter(e => e.color === color && !e.beyond && OWN_BAD.includes(e.label)).map(e => ({ pos: e.i + 1, label: e.label })))}</div>` : ''}
       ${tm.length ? `<p class="note"><span>${esc(SPT.treeMove(tm[0].text))}</span> <b>${esc(tm[0].P.name)}</b></p>` : ''}</div>
     ${wst && wst.best ? `<div class="helpbox" id="spworst"><p><b>${esc(SPT.worstHead)}</b></p><p><b>${esc(SPT.worstArrows(wst.w.text, wst.bestSan))}</b></p>${wst.lines.map(l => `<p>${esc(l)}</p>`).join('')}${wst.practice ? `<div class="row"><button type="button" class="alt" id="spprac">${esc(SPT.practise)}</button></div>` : ''}</div>` : ''}`;
   anaHere(() => ({ moves: [...round.ucis, ...rec.plies.slice(0, wst && wst.best ? wst.w.i : N).map(x => x.uci)], color }));

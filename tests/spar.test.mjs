@@ -7,6 +7,8 @@ import { readFileSync, existsSync } from 'node:fs';
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
 globalThis.document = { documentElement: { classList: { toggle() {} } }, addEventListener() {} };
 const SP = await import('../js/spar.js');
+const { classifyGame } = await import('../js/core.js');
+const { explain } = await import('../js/explain.js');
 const CD = await import('../js/cards.js');
 const { WPIECES, WORDER } = await import('../js/white.js');
 const { DRPIECES } = await import('../js/dragon.js');
@@ -223,11 +225,11 @@ test('8. verdict on records with real searches', () => {
   assert.equal(one.mistakes.length, 1);
   assert.match(one.sentence, /^1 mistake: \d+\.(\.\.)?\S+ \(−\d+%\)$/);
   assert.ok(one.sentence.includes(one.worst.text) && one.sentence.includes(`−${Math.round(one.worst.loss)}%`));
-  const many = SP.verdict(V.many, null);
+  const many = SP.verdict(V.plural, null);
   assert.ok(many.mistakes.length >= 3);
   assert.match(many.sentence, /^\d mistakes; the worst: \S+ \(−\d+%\)$/);
   // the worst move is the largest loss of his
-  for (const v of [one, many]) assert.equal(v.worst.loss, Math.max(...v.labels.filter(e => e.color === v.color).map(e => e.loss)));
+  for (const v of [one, many]) assert.equal(v.worst.loss, Math.max(...v.labels.filter(e => e.color === v.color && !e.beyond).map(e => e.loss)));
   // his opponent's errors: an engine move losing 10 or more; punished only when his next move is Best, Excellent or Good (or better)
   for (const v of [clean, one, many]) for (const e of v.oppErrors) {
     assert.ok(e.loss >= 10 && v.labels[e.i].color !== v.color);
@@ -239,6 +241,26 @@ test('8. verdict on records with real searches', () => {
   assert.match(clean.oppSentence, /punished/);
   assert.ok(Number.isFinite(clean.startW) && Number.isFinite(clean.endW));
   assert.equal(clean.labels[0].text, '9.' + V.clean.plies[0].san, 'move numbers count from the game start');
+});
+
+// A move the explanation says is beyond what he can be expected to see is not counted: not in the number, not the worst, not in the chips
+const UNSEEN = 'This one is beyond what you can be expected to see, so it is not counted against you.';
+test('8b. a move the app does not count is neither in the number nor the worst', () => {
+  const V = read('./fixtures/spar-verdict.json');
+  const said = (rec, e) => {
+    const x = rec.plies[e.i], mini = SP.miniGame(x, rec.color), ev = classifyGame(mini).events[0];
+    return !!ev && explain(mini, ev).lines.includes(UNSEEN);
+  };
+  for (const [name, rec] of [['unseen', V.unseen], ['mixed', V.many]]) {
+    const v = SP.verdict(rec, null), out = v.labels.filter(e => e.beyond);
+    assert.ok(out.length >= 1 && out.every(e => e.color === v.color && ['mistake', 'miss', 'blunder'].includes(e.label) && said(rec, e)), name + ': the uncounted moves are the ones the explanation says so of');
+    assert.ok(v.mistakes.every(e => !e.beyond && !said(rec, e)), name + ': none of them is in the number');
+    assert.ok(!v.worst || !v.worst.beyond, name + ': nor the worst');
+    const bad = v.labels.filter(e => e.color === v.color && ['mistake', 'miss', 'blunder'].includes(e.label));
+    assert.equal(['mistake', 'miss', 'blunder'].reduce((a, l) => a + (v.mine[l] || 0), 0), bad.length - out.length, name + ': nor in the chips');
+    if (name === 'unseen') { assert.equal(v.mistakes.length, 0); assert.equal(v.sentence, 'No mistakes are counted against you.'); }
+    else { assert.ok(v.mistakes.length >= 1); assert.match(v.sentence, /^(1 mistake: |\d+ mistakes; the worst: )/); assert.ok(v.sentence.includes(v.mistakes.slice().sort((a, b) => b.loss - a.loss)[0].text)); }
+  }
 });
 
 /* ---------- 9. book depth ---------- */

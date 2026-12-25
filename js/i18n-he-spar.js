@@ -55,6 +55,7 @@ export const HE_SPAR = {
   'Looking at your moves again…': 'בודק שוב את המסעים שלך…',
   'No mistakes in ⟦0⟧ moves': 'בלי טעויות ב־⟦0⟧ מסעים',
   'No mistakes in ⟦0⟧ move': "בלי טעויות במסע אחד",
+  'No mistakes are counted against you.': 'לא נספרו לך טעויות.',
   '⟦0⟧ mistake: ⟦1⟧ (−⟦2⟧)': 'טעות אחת: ⟦1⟧ (−⟦2⟧)',
   '⟦0⟧ mistakes; the worst: ⟦1⟧ (−⟦2⟧)': '⟦0⟧ טעויות; הגרועה ביותר: ⟦1⟧ (−⟦2⟧)',
   'He made no big error.': 'הוא לא עשה טעות גדולה.',

@@ -242,6 +242,7 @@ export function mateWords({ fenBefore, fenAfter, uci, me, best, reply, bad = tru
 }
 function uciOf(c, san) { const m = c.move(san); c.undo(); return m.from + m.to + (m.promotion || ''); }
 
+export const BEYOND = 'This one is beyond what you can be expected to see, so it is not counted against you.'; // (a play-out does not count such a move: js/spar.js verdict)
 export function explain(g, e) {
   const fens = fensOf(g), me = g.color;
   const before = g.ev[e.ply], after = g.ev[e.ply + 1];
@@ -370,7 +371,7 @@ export function explain(g, e) {
     // you can see" is only for a loss that really comes later in the line
     const N = tellLoss(fenAfter, reply, me, credit, cpDrop);
     // (a story whose first loss he sees at once, confirmed by the evaluation, is not "beyond" either, even when the line wins more later)
-    if (N.loss >= 1) { pushStory(out, N); if (N.vis) out.lines.push(...laterLine(N.vis)); else if (N.at > 2 && !visibleLoss(fenAfter, reply, me, credit, cpDrop, 0, { more: true, floor: 1 })) out.lines.push('This one is beyond what you can be expected to see, so it is not counted against you.'); return finishOut(); }
+    if (N.loss >= 1) { pushStory(out, N); if (N.vis) out.lines.push(...laterLine(N.vis)); else if (N.at > 2 && !visibleLoss(fenAfter, reply, me, credit, cpDrop, 0, { more: true, floor: 1 })) out.lines.push(BEYOND); return finishOut(); }
     const ans = answerLine(fenAfter, reply[0], me, reply, credit), mine = e.uci || g.uci[e.ply], fact = tellsWhy(ans) ? '' : betterFact(fenBefore, e.best, mine);
     if (fact) out.lines.push(fact);
     if (tellsWhy(ans)) out.lines.push(ans); // (a bare "His best answer is X." says nothing)
@@ -387,7 +388,7 @@ export function explain(g, e) {
         const said = missed || costLine(e.san, bestSan, top, line, me, worse());
         if (said) out.lines.push(said);
       }
-      out.lines.push('This one is beyond what you can be expected to see, so it is not counted against you.');
+      out.lines.push(BEYOND);
     }
   }
   return finishOut();
