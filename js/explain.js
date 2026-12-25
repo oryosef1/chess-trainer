@@ -2,7 +2,7 @@
 import { Chess } from '../lib/chess.js';
 import { PIECE_NAME, takenOf, nullMoveFen, goodMoves, fensOf, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain, winFor, visibleLoss, captureNet, cpDropOf, cpFor, classifyGame } from './core.js';
 import { tradeOf, heldTrade, settledTrade, surer, lower, wonWords, endWords, isEven, amountWords, worthWords } from './trade.js';
-import { threatLine, betterFact, missedFact, winsSurely, shapeLine, trapsMine } from './facts.js';
+import { threatLine, betterFact, missedFact, winsSurely, shapeLine, trapsMine, pinnedAlready } from './facts.js';
 import { shownLater, costLine, bestWins } from './reason.js';
 import { swapOf } from './see.js';
 import { verify } from './swap.js';
@@ -38,8 +38,9 @@ export function worseWords(bestLine, afterLine, me, fenBefore, fenAfter) {
 // Plain-words reasons in an endgame: what his reply does, and what kind of move the better one was (without naming it).
 const FILES = 'abcdefgh';
 const centreDist = sq => Math.max(Math.abs(FILES.indexOf(sq[0]) - 3.5), Math.abs(+sq[1] - 4.5));
+const relOf = (sq, col) => (col === 'w' ? +sq[1] : 9 - +sq[1]);
 function kingSq(c, col) { for (const row of c.board()) for (const p of row) if (p && p.type === 'k' && p.color === col) return p.square; return null; }
-function endgameWhy(fenBefore, fenAfter, reply, bestPv, me, isEnd) {
+export function endgameWhy(fenBefore, fenAfter, reply, bestPv, me, isEnd) {
   const out = [];
   try {
     const him = me === 'w' ? 'b' : 'w';
@@ -50,7 +51,7 @@ function endgameWhy(fenBefore, fenAfter, reply, bestPv, me, isEnd) {
       const c2 = new Chess(fenAfter); let rm = null; try { rm = c2.move({ from, to, promotion: 'q' }); } catch (e) { rm = null; }
       if (p && p.type === 'k' && isEnd && centreDist(to) < centreDist(from)) out.push('His king walks towards the centre. In an endgame an active king is worth a lot.');
       else if (p && p.type === 'p' && rm && !rm.captured && (him === 'w' ? +to[1] >= 5 : +to[1] <= 4)) out.push(`His pawn moves forward${c2.inCheck() ? ' with check' : ''}, deep into your half.`);
-      else if (p && p.type === 'r' && onlyRooks && isEnd) out.push('His rook becomes active. In rook endings an active rook is often worth a pawn.');
+      else if (p && p.type === 'r' && onlyRooks && isEnd && relOf(from, him) <= 4 && relOf(to, him) >= 5) out.push('His rook becomes active. In rook endings an active rook is often worth a pawn.');
     }
     if (bestPv && bestPv[0]) {
       const c = new Chess(fenBefore), bp = c.get(bestPv[0].slice(0, 2));
@@ -141,7 +142,7 @@ export function narrate(fen, pv, me, maxPlies = 16, credit = '') {
   const c = new Chess(fen), parts = []; let lastHit = [], lastTo = '';
   for (let i = 0; i <= end && i < pv.length; i++) {
     const from = pv[i].slice(0, 2), to = pv[i].slice(2, 4);
-    const inCheck = c.inCheck(), wasHit = i % 2 === 1 && lastHit.includes(from);
+    const inCheck = c.inCheck(), wasHit = i % 2 === 1 && lastHit.includes(from), was = attacksFrom(c, from); // (before the move)
     let mv; try { mv = c.move({ from, to, promotion: pv[i][4] || 'q' }); } catch (e) { break; }
     out.end = i;
     if (i % 2 === 0) {
@@ -150,11 +151,12 @@ export function narrate(fen, pv, me, maxPlies = 16, credit = '') {
       if (mv.captured) bits.push(`takes your ${PIECE_NAME[mv.captured]}`);
       const hit = attacksFrom(c, to).map(sq => ({ sq, p: c.get(sq) }))
         .filter(x => x.p && x.p.color === me && x.p.type !== 'k' && x.p.type !== 'p' && (VAL[x.p.type] > VAL[mv.piece] || !c.isAttacked(x.sq, me)));
-      lastHit = hit.map(x => x.sq); lastTo = to;
+      const fresh = hit.some(x => !was.includes(x.sq)); // (what it attacked from where it stood is not what this move does)
+      lastHit = fresh || c.inCheck() ? hit.map(x => x.sq) : []; lastTo = to;
       const names = hit.map(x => `${PIECE_NAME[x.p.type]} on ${x.sq}`).join(' and your ');
       if (c.inCheck() && hit.length) bits.push(`gives check and also hits your ${names}`);
       else if (c.inCheck()) bits.push('gives check');
-      else if (hit.length) bits.push(`attacks your ${names}`);
+      else if (fresh) bits.push(`attacks your ${names}`);
       parts.push(bits.length ? `${mv.san} ${bits.join(' and ')}.` : `Then ${mv.san}.`);
       // the key blow: a check that also hits something, a double attack, or a piece taken. The rest is collecting.
       // His first move taking back no more than my move took (Bxc3 dxc3 after my capture of a knight) only completes a fair trade: not the blow.
@@ -437,7 +439,7 @@ export function explainBetter({ fenBefore, best, betterLine, betterEval, me, aft
   const was = new Set(attacksFrom(new Chess(fenBefore), mv.from)); // what the piece already attacked before it moved is no news ("Rc4 attacks his knight on b4" from d4)
   for (const sq of attacksFrom(c, mv.to)) {
     const p = c.get(sq);
-    if (p && p.color === them && p.type !== 'k' && seeGain(fenAfterBest, sq) >= 2 && !was.has(sq)) hits.push(`${PIECE_NAME[p.type]} on ${sq}`);
+    if (p && p.color === them && p.type !== 'k' && seeGain(fenAfterBest, sq) >= 2 && !was.has(sq) && seeGain(fenBefore, sq) < 2) hits.push(`${PIECE_NAME[p.type]} on ${sq}`);
   }
   if (hits.length) did.push(`attacks his ${hits.join(' and ')}`);
   // pins: a line piece that hits one of his pieces with his king or queen behind it
@@ -450,7 +452,7 @@ export function explainBetter({ fenBefore, best, betterLine, betterEval, me, aft
       if (p) {
         if (!first) { if (p.color !== them || p.type === 'k') break; first = { sq, p }; }
         else { // pinned to the king or queen: only if the pinned piece cannot just take the pinner (it may, along the pin line)
-          if (p.color === them && (p.type === 'k' || (p.type === 'q' && mv.piece !== 'q')) && !c.moves({ verbose: true }).some(m => m.from === first.sq && m.to === mv.to)) did.push(`pins his ${PIECE_NAME[first.p.type]} on ${first.sq} to his ${PIECE_NAME[p.type]}`);
+          if (p.color === them && (p.type === 'k' || (p.type === 'q' && mv.piece !== 'q')) && !c.moves({ verbose: true }).some(m => m.from === first.sq && m.to === mv.to) && !pinnedAlready(new Chess(fenBefore), first.sq, sq, me)) did.push(`pins his ${PIECE_NAME[first.p.type]} on ${first.sq} to his ${PIECE_NAME[p.type]}`);
           break;
         }
       }
@@ -483,7 +485,8 @@ export function explainBetter({ fenBefore, best, betterLine, betterEval, me, aft
       if (!onPlayed) out.push(had || !punishSan ? `It takes away his idea: ${punishSan || 'his strong reply'} is no longer possible.` : `Your move allowed ${punishSan}. ${mv.san} does not.`);
     }
     // "now safe" only when taking it did win something after the move made
-    else if (legal.captured && target && target.color === me && seeGain(fenAfterBest, punishFirst.slice(2, 4)) < 1 && seeGain(fenAfterBad, punishFirst.slice(2, 4)) >= 1) out.push(`Your ${PIECE_NAME[target.type]} on ${legal.to} is now safe: taking it no longer wins anything.`);
+    else if (legal.captured && target && target.color === me && seeGain(fenAfterBest, punishFirst.slice(2, 4)) < 1 && seeGain(fenAfterBad, punishFirst.slice(2, 4)) >= 1
+      && seeGain(fenBefore, mv.to === legal.to ? mv.from : legal.to) >= 1) out.push(`Your ${PIECE_NAME[target.type]} on ${legal.to} is now safe: taking it no longer wins anything.`);
   }
   // 3. where it leads
   const line = pvToSan(fenBefore, betterLine, 6);

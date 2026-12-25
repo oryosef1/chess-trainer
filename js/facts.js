@@ -11,6 +11,19 @@ const pieces = c => c.board().flat().filter(Boolean);
 const relRank = (sq, col) => (col === 'w' ? +sq[1] : 9 - +sq[1]);
 const centreDist = sq => Math.max(Math.abs(sq.charCodeAt(0) - 100.5), Math.abs(+sq[1] - 4.5));
 const castles = m => /[kq]/.test(m.flags);
+// Was `front` already pinned (or x-rayed) against `back` by a bishop, rook or queen of `by` in `c`? A pin that was there is not what a move does.
+export function pinnedAlready(c, front, back, by) {
+  const x = front.charCodeAt(0) - back.charCodeAt(0), y = +front[1] - +back[1];
+  if ((!x && !y) || (x && y && Math.abs(x) !== Math.abs(y))) return false;
+  const dx = Math.sign(x), dy = Math.sign(y), sliders = dx && dy ? 'bq' : 'rq';
+  let past = false;
+  for (let f = back.charCodeAt(0) + dx, r = +back[1] + dy; f >= 97 && f <= 104 && r >= 1 && r <= 8; f += dx, r += dy) {
+    const sq = String.fromCharCode(f) + r, p = c.get(sq);
+    if (sq === front) { if (!p) return false; past = true; }
+    else if (p) return past && p.color === by && sliders.includes(p.type);
+  }
+  return false;
+}
 // if the side to move in `fen` passed, would the other side have a mate in one? (false when passing is not possible: in check)
 export function threatensMate(fen) {
   const n = nullMoveFen(fen);
@@ -25,7 +38,7 @@ export function threatLine(fenAfter, uci, me) {
   if (!c.inCheck() && threatensMate(c.fen())) return `He answers ${mv.san}, threatening mate.`;
   const was = new Set(attacksFrom(before, mv.from)), after = c.fen();
   const hit = attacksFrom(c, mv.to).map(sq => ({ sq, p: c.get(sq) }))
-    .filter(x => x.p && x.p.color === me && x.p.type !== 'k' && !was.has(x.sq) && seeGain(after, x.sq) >= 1)
+    .filter(x => x.p && x.p.color === me && x.p.type !== 'k' && !was.has(x.sq) && seeGain(after, x.sq) >= 1 && seeGain(fenAfter, x.sq) < 1) // (what already hung is no news)
     .sort((a, b) => VAL[b.p.type] - VAL[a.p.type])[0];
   return hit ? `He answers ${mv.san}, attacking your ${PIECE_NAME[hit.p.type]} on ${hit.sq}.` : '';
 }
@@ -33,7 +46,7 @@ export function threatLine(fenAfter, uci, me) {
 // What his answer does to the shape of my game, when it attacks nothing he can win yet: it pins a piece of mine, or brings a pawn of his to one
 // step from queening. -> "He answers X, pinning your knight on f3 to your queen." / "He answers X, and his pawn is one step from queening." / ''
 export function shapeLine(fenAfter, uci, me) {
-  const c = new Chess(fenAfter), mv = play(c, uci);
+  const c = new Chess(fenAfter), before = new Chess(fenAfter), mv = play(c, uci);
   if (!mv || c.isCheckmate() || seeGain(c.fen(), mv.to) >= 1) return ''; // (a piece I can simply win pins nothing)
   if (mv.piece === 'p' && !mv.promotion && relRank(mv.to, mv.color) === 7) return `He answers ${mv.san}, and his pawn is one step from queening.`;
   const dirs = { b: [[1, 1], [1, -1], [-1, 1], [-1, -1]], r: [[1, 0], [-1, 0], [0, 1], [0, -1]] }, d = mv.promotion || mv.piece;
@@ -44,7 +57,7 @@ export function shapeLine(fenAfter, uci, me) {
     }
     const [a, b] = met;
     // pinned: a piece of mine (not a pawn) with my king, or something worth more than both it and the piece pinning it, behind
-    if (b && a.color === me && b.color === me && a.type !== 'p' && a.type !== 'k' && (b.type === 'k' || (VAL[b.type] > VAL[a.type] && VAL[b.type] > VAL[d])))
+    if (b && a.color === me && b.color === me && a.type !== 'p' && a.type !== 'k' && (b.type === 'k' || (VAL[b.type] > VAL[a.type] && VAL[b.type] > VAL[d])) && !pinnedAlready(before, a.sq, b.sq, mv.color))
       return `He answers ${mv.san}, pinning your ${PIECE_NAME[a.type]} on ${a.sq} to your ${PIECE_NAME[b.type]}.`;
   }
   return '';
@@ -90,7 +103,7 @@ export function betterFact(fen, best, played = null) {
   if (mv.piece === 'r' && !mv.captured) {
     if (relRank(mv.to, me) === 7 && relRank(mv.from, me) !== 7 && !(other && other.piece === 'r' && relRank(other.to, me) === 7)) return `${mv.san} puts your rook on the seventh rank.`;
     const wasOpen = !pieces(start).some(p => p.type === 'p' && p.square[0] === mv.from[0]);
-    if (!pawnFiles.has(mv.to[0]) && !(wasOpen && mv.from[0] === mv.to[0]) && !(other && other.piece === 'r' && !pawnFiles.has(other.to[0]))) return `${mv.san} puts your rook on an open file.`;
+    if (!pawnFiles.has(mv.to[0]) && !wasOpen && !(other && other.piece === 'r' && !pawnFiles.has(other.to[0]))) return `${mv.san} puts your rook on an open file.`;
   }
   const develops = m => m && 'nb'.includes(m.piece) && relRank(m.from, me) === 1 && relRank(m.to, me) > 1;
   const endgame = !pieces(c).some(p => p.type === 'q') && pieces(c).filter(p => !'kp'.includes(p.type)).length <= 4;
@@ -163,6 +176,8 @@ export function punFacts(fen, uci) {
   const pass = nullMoveFen(after), now = start.moves({ verbose: true });
   const hits = !pass ? [] : pieces(c).filter(p => p.color !== me && p.type !== 'k' && seeGain(pass, p.square) >= 1)
     .map(p => ({ piece: p.type, square: p.square, still: now.some(m => m.to === p.square && m.captured && captureNet(fen, m.from + m.to + (m.promotion || '')) >= 1) }))
+    // ("attacks" only when the move adds an attacker: the same pieces on it as before is not the move attacking it)
+    .filter(x => x.still || c.attackers(x.square, me).some(s => !start.attackers(x.square, me).includes(s === mv.to ? mv.from : s)))
     .sort((a, b) => VAL[b.piece] - VAL[a.piece]);
   const queening = !!pass && new Chess(pass).moves({ verbose: true }).some(m => m.promotion); // (a pawn one step from queening is a threat)
   return { san: mv.san, mate, stops, saved, hits, queening };
@@ -295,7 +310,7 @@ function findTrap(fen, uci) {
     if (lost(new Chess(nullMoveFen(fen)), at, 0, 2, 1, me, idle) || idle.left < 0) continue;
     const d = new Chess(after), king = pieces(d).find(p => p.type === 'k' && p.color !== me).square;
     d.remove(t.square);
-    return { piece: t.type, square: t.square, pinned: d.attackers(king, me).includes(mv.to) }; // (pinned by this move, not before it)
+    return { piece: t.type, square: t.square, pinned: d.attackers(king, me).includes(mv.to) && !pinnedAlready(before, t.square, king, me) }; // (pinned by this move, not before it)
   }
   return null;
 }
