@@ -176,7 +176,7 @@ const APART = { 'js/dcache.js': ['js/version.js'], 'js/bc.js': ['js/explain.js',
 test('CODE names every module of a kept function and what those import', () => {
   // (a kept memo: `memo(..., { id: '...' ... })` on one line, or closed by `}, { id: '...' });`)
   const keeping = readdirSync(new URL('../js/', import.meta.url)).filter(f => f.endsWith('.js')).map(f => 'js/' + f).filter(f => /(\bmemo\(.*|^\}, )\{ id: '\w+'/m.test(read(f)));
-  assert.ok(keeping.length >= 5, keeping.join(' '));
+  assert.ok(keeping.length >= 4, keeping.join(' ')); // (bc, conv, core, see; js/swap.js keeps nothing since its attack test reads the board itself)
   for (const f of [...keeping, 'js/core.js', 'lib/chess.js', 'js/memo.js']) assert.ok(CODE.includes(f), f);
   for (const f of CODE) for (const i of importsOf(f)) assert.ok(CODE.includes(i) || (APART[f] || []).includes(i), `${f} imports ${i}: add it to CODE of js/dcache.js (or to APART here when no kept function calls it)`);
   // bc.js imports the coach's words for its other functions: its two kept answers use none of those names

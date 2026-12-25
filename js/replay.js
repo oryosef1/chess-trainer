@@ -1,5 +1,5 @@
 // A game's positions from its UCI moves, on a plain 64-square board (core.js fensOf). It writes the FEN lib/chess.js writes, move for move
-// (tests/replay.test.mjs compares them), some 30 times faster than playing the moves there: a start that works out every game's positions
+// (tests/replay.test.mjs compares them), some 7 to 10 times faster than playing the moves there: a start that works out every game's positions
 // (a new release, a big account) is mostly this. It plays only legal moves; at the first thing it does not know (a move that is not legal
 // here, a promotion with no piece named) it answers null and the caller plays the whole game with lib/chess.js, as before. Pure.
 const KNIGHT = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
@@ -42,12 +42,23 @@ function placement(b) {
 // a castling right goes when its rook's corner is left or captured on
 const CORNER = { 63: 'K', 56: 'Q', 7: 'k', 0: 'q' };
 
+// Is square `sq` (e4) attacked by side `by` ('w' | 'b') in this FEN? The answer of lib/chess.js isAttacked, without loading the position.
+export function attackedIn(fen, sq, by) {
+  const b = boardOf(String(fen).split(' ')[0]), at = square(sq, 0);
+  return !!b && at >= 0 && attacked(b, at % 8, (at / 8) | 0, by === 'w');
+}
+// the placement field as 64 squares, a8 first; null when it is not one
+function boardOf(place) {
+  const b = [];
+  for (const ch of place || '') { if (ch === '/') continue; if (ch >= '1' && ch <= '8') for (let i = 0; i < +ch; i++) b.push(''); else b.push(ch); }
+  return b.length === 64 ? b : null;
+}
+
 // start: a FEN as lib/chess.js writes it; uci: the moves -> [start, ...the FEN after each move], or null
 export function replayFens(start, uci) {
   const [place, turn, castle, ep0, half0, full0] = String(start).split(' ');
-  const b = [];
-  for (const ch of place || '') { if (ch === '/') continue; if (ch >= '1' && ch <= '8') for (let i = 0; i < +ch; i++) b.push(''); else b.push(ch); }
-  if (b.length !== 64) return null;
+  const b = boardOf(place);
+  if (!b) return null;
   let white = turn === 'w', rights = castle === '-' ? '' : castle, ep = ep0 === '-' ? -1 : square(ep0, 0), half = +half0, full = +full0;
   const fens = [start];
   for (const m of uci) {

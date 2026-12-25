@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { fensOf, playedFens } from '../js/core.js';
-import { replayFens } from '../js/replay.js';
+import { replayFens, attackedIn } from '../js/replay.js';
 
 const uciOf = m => m.from + m.to + (m.promotion || '');
 const gamesIn = o => (Array.isArray(o) ? o.flatMap(gamesIn) : o && typeof o === 'object' ? (Array.isArray(o.san) ? [o] : Object.values(o).flatMap(gamesIn)) : []);
@@ -58,4 +58,17 @@ test('what is not legal is not played: null, and fensOf answers as lib/chess.js 
   // a UCI that is not legal falls back to the game's SAN, as before
   const g = { id: 'b', san: ['e4', 'e5'], uci: ['e2e4', 'a1a5'] };
   assert.equal(fensOf({ ...g }).length, 3); both(g);
+});
+
+test('attackedIn answers as lib/chess.js isAttacked, on every square', () => {
+  const g = gamesIn(JSON.parse(fs.readFileSync(new URL('../data/games-seed.json', import.meta.url), 'utf8'))).filter((x, i) => i % 9 === 0);
+  let yes = 0;
+  for (const x of g) for (const fen of fensOf({ ...x }).filter((f, i) => i % 3 === 0)) {
+    const c = new Chess(fen);
+    for (const by of ['w', 'b']) for (const f of 'abcdefgh') for (let r = 1; r <= 8; r++) {
+      const a = c.isAttacked(f + r, by); if (a) yes++;
+      assert.equal(attackedIn(fen, f + r, by), a, `${fen} ${f + r} ${by}`);
+    }
+  }
+  assert.ok(yes > 5000, String(yes));
 });
