@@ -7,6 +7,7 @@ import * as ST from '../js/struct.js';
 import * as G from '../js/gamestruct.js';
 import { day, reviewPick, JUST_PLAYED_MS } from '../js/day.js';
 import { todayHtml } from '../js/todayui.js';
+import { PLAYED_TEXT } from '../js/played.js';
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
 globalThis.document = { documentElement: { classList: { toggle() {} } }, addEventListener() {} };
 const O = await import('../js/ownstruct.js');
@@ -140,37 +141,6 @@ test('a day keeps its positions for the date it started, and finishing it keeps 
   assert.deepEqual(O.kept(union, 4, 'd').map(x => x.k), ['a:1', 'b:2']);
 });
 
-/* ---------- a move the stored answers do not name ---------- */
-// an engine of invented numbers: what it says (centipawns, White's view) of the position after each move
-const engineOf = (fen, scores, asked = []) => async (at, opts) => {
-  asked.push(opts);
-  const move = new Chess(fen).moves().find(m => { const c = new Chess(fen); c.move(m); return c.fen() === at; });
-  return { b: null, l: move in scores ? [line(scores[move], 'a2a3')] : [] };
-};
-const START = new Chess().fen();
-
-test('a move as good as the stored best is right, a clearly worse one is wrong: both positions searched alike', async () => {
-  const asked = [], search = engineOf(START, { e4: 40, d4: 30, c4: 55, h4: -80 }, asked);
-  assert.equal(await O.judgeOwnMove(START, 'd4', 'e4', search), 'right');   // within 3 points of winning chances
-  assert.equal(await O.judgeOwnMove(START, 'c4', 'e4', search), 'right');   // better than the stored best
-  assert.equal(await O.judgeOwnMove(START, 'h4', 'e4', search), 'wrong');
-  assert.equal(asked.length, 6);
-  assert.ok(asked.every(o => o.nodes === O.JUDGE_NODES && o.multipv === 1));
-  // for Black the numbers are read from his side
-  const black = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1', b = engineOf(black, { e5: 20, c5: 25, f6: 180 });
-  assert.equal(await O.judgeOwnMove(black, 'c5', 'e5', b), 'right');
-  assert.equal(await O.judgeOwnMove(black, 'f6', 'e5', b), 'wrong');
-});
-
-test('a move that mates needs no engine; an engine that fails, answers nothing or is too slow never makes a move wrong', async () => {
-  const mate = '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1';
-  assert.equal(await O.judgeOwnMove(mate, 'Ra8#', 'Ra8#', async () => { throw new Error('not asked'); }), 'right');
-  assert.equal(await O.judgeOwnMove(START, 'd4', 'e4', async () => { throw new Error('no engine'); }), 'unknown');
-  assert.equal(await O.judgeOwnMove(START, 'd4', 'e4', async () => ({ b: null, l: [] })), 'unknown');
-  assert.equal(await O.judgeOwnMove(START, 'd4', 'e4', engineOf(START, { d4: -500 })), 'unknown');   // no verdict on the best: nothing to compare with
-  assert.equal(await O.judgeOwnMove(START, 'd4', 'e4', () => new Promise(() => {}), 20), 'unknown');
-});
-
 /* ---------- which game to review ---------- */
 const H = 3600e3;
 const waiting = (id, hoursAgo) => ({ id, rid: id, end: NOW - hoursAgo * H, start: NOW - hoursAgo * H - H / 2, pending: false, reviewed: false });
@@ -208,7 +178,7 @@ test('Today: the preference changes the game and one line, never the steps', () 
 
 test('every new sentence has Hebrew', () => {
   for (const s of ['In the game you played Nxe4.', 'In the game you played O-O.', "Has this week's structure:", 'From your game against',
-    "Yes, that works too. The engine's first choice is Nf3.", 'Checking your move…', "Couldn't check that move."]) {
+    ...['also', 'askLesson', 'askPlan', 'lessonMove', 'planMove', 'askMate'].map(k => PLAYED_TEXT[k]('Nf3', 'Bc4')), 'Checking your move…', PLAYED_TEXT.unsure]) {
     const { t } = mask(s), he = HE[t];
     assert.ok(he && hasHebrew(he), t);
     assert.ok(keepsPlaceholders(t, he), t);

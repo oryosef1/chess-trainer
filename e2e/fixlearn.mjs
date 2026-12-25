@@ -126,8 +126,8 @@ export async function fixlearn({ url, browser }) {
     check(await page.evaluate(async () => { const I = await import('/js/i18n.js'); await I.loadHe(); return I.hasHebrew('Look again.'); }), 'L6: "Look again." has Hebrew on its own');
     const marks1 = await page.evaluate(() => window.__tb.el.querySelectorAll('.marker-hint, .mk-hint, .marker').length);
     check(marks1 > 0, 'L6: the hint squares are still marked after a wrong move (' + marks1 + ')');
-    await playUci(page, wrongs[1]); await sleep(900);
-    check(/Play \S+ \(green arrow\)\./.test(await text(page)), 'L6: the message asks him to play the move on the green arrow');
+    await playUci(page, wrongs[1]);   // the engine judges it first (at most about 3 s)
+    check(await waitFor(page, () => /Play \S+ \(green arrow\)\./.test(document.body.innerText), 8000), 'L6: the message asks him to play the move on the green arrow: ' + await page.textContent('#msg'));
     check(await page.$eval('#chint', e => e.disabled), 'L6: the move is shown, so Hint is off');
     check(await page.$$eval('.ar-good', e => e.length) > 0, 'L6: the green arrow is on the board');
   });

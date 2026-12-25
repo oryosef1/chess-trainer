@@ -12,6 +12,7 @@ import { LESSONS, CARDS_LESSON } from './rookcdata.js';
 import { T } from './rookctext.js';
 import { bsHtml, bsSet, btns, showLine, menuAdd, moveSay, oneSentence, hintNext } from './bscreen.js';
 import { contentId } from './resume.js';
+import { provenWhy, PLAYED_TEXT } from './played.js';
 
 const NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const sans = (fen, ucis) => { const c = new Chess(fen), out = []; for (const u of ucis) { try { const num = c.moveNumber(), white = c.turn() === 'w', m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); out.push((white ? `${num}.` : out.length ? '' : `${num}...`) + m.san); } catch (e) { break; } } return out; };
@@ -297,10 +298,18 @@ export function makeRookCUI(env) {
     board.onMove = async uci => {
       if (busy || over) return; busy = true; board.disable(); board.clearArrows && board.clearArrows();
       if (ok.has(uci)) { env.sfx.good(); end(true); verdict(true, oneSentence([moveSay(C.fen, uci, true), T.cardRight], 12), uci); busy = false; return; }
+      // a card checked by the engine (not the tablebase, whose list is complete): another move is searched against the stored one (js/played.js)
+      let j = null;
+      if (C.src !== 'tb') {
+        bsSet(view, 'checking', { msg: 'Checking your move…', act: '' });
+        j = await env.judge(C.fen, uci, C.ok); if (gone()) return;
+        if (j.ok) { env.sfx.good(); end(true); verdict(true, PLAYED_TEXT.also(env.uciToSan(C.fen, uci), env.uciToSan(C.fen, best)), best); busy = false; return; }
+        if (j.ok == null) { await board.set(C.fen, false); if (gone()) return; ask(); $('#msg').textContent = PLAYED_TEXT.unsure; busy = false; board.enable(C.me); return; }
+      }
       tries++; keep(); env.sfx.bad();
       await board.set(C.fen, false); if (gone()) return;
       // what the engine sees wrong with his move, said when it is ready in place of the general line; on the last try the answer goes under it
-      const n = tries, reason = then => env.whyWrong(C.fen, uci, C.me).then(t => { if (t && !gone() && tries === n && view.querySelector('.bs[data-bs=wrong]')) then(t); }, () => {});
+      const n = tries, reason = then => Promise.resolve(j ? provenWhy(j) : env.whyWrong(C.fen, uci, C.me)).then(t => { if (t && !gone() && tries === n && view.querySelector('.bs[data-bs=wrong]')) then(t); }, () => {});
       if (tries >= 2) {
         const ans = T.cardAnswer(env.uciToSan(C.fen, best));
         end(false); board.arrow(best, 'good'); verdict(false, ans, best); busy = false;

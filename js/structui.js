@@ -145,14 +145,14 @@ export function makeStructUI(env) {
   }
   const ownSrc = x => `From your game against <span data-notr>${esc(oppName(OWN.oppOf(x, env.games())))}</span>`;
   // a find-the-move step of one of his own positions
-  const ownStep = (x, n) => ({ t: 'find', fen: x.fen, last: x.last, title: `${T.pos} ${n}`, src: ownSrc(x), accept: x.accept, why: x.why, once: true, noHint: true, own: { played: OWN.playedOf(x) } });   // (own: app.js asks the engine about a move not in accept)
+  const ownStep = (x, n) => ({ t: 'find', fen: x.fen, last: x.last, title: `${T.pos} ${n}`, src: ownSrc(x), accept: x.accept, why: x.why, once: true, noHint: true, any: true, own: { played: OWN.playedOf(x) } });   // (any: whatever is as good as accept[0] is right, js/played.js)
 
   function day4(D, own) {
     const steps = [], base = OWN.planned(D.day4, own);
     base.forEach((x, i) => {
       const head = `${T.pos} ${i + 1}`, src = env.srcLine(x);
       steps.push({ t: 'pick', fen: x.fen, last: x.last, title: head, src, text: [x.note], q: T.wrongPlanQ, options: x.plans.map(p => ({ t: p.t, ok: !!p.ok, why: p.why })) });
-      steps.push({ t: 'find', fen: x.fen, last: x.last, title: head, ask: T.nowMove, accept: x.accept, why: x.why, once: true, noHint: true });
+      steps.push({ t: 'find', fen: x.fen, last: x.last, title: head, ask: T.nowMove, accept: x.accept, why: x.why, plan: true, once: true, noHint: true });
     });
     own.forEach((x, i) => steps.push(ownStep(x, base.length + i + 1)));
     env.course({
@@ -188,7 +188,7 @@ export function makeStructUI(env) {
   }
 
   /* ---------- day 7: eight new positions; a miss becomes a review ---------- */
-  const checkStep = (x, i, n) => ({ t: 'find', fen: x.fen, last: x.last, title: `${T.pos} ${i + 1}`, src: x.k ? ownSrc(x) : env.srcLine(x), accept: x.accept, why: x.why, once: true, noHint: true, key: x.key, ...(x.k ? { own: { played: OWN.playedOf(x) } } : {}) });   // (x.k: a position of his own)
+  const checkStep = (x, i, n) => ({ t: 'find', fen: x.fen, last: x.last, title: `${T.pos} ${i + 1}`, src: x.k ? ownSrc(x) : env.srcLine(x), accept: x.accept, why: x.why, once: true, noHint: true, any: true, key: x.key, ...(x.k ? { own: { played: OWN.playedOf(x) } } : {}) });   // (x.k: a position of his own)
   function day7(D, own) {
     const base = OWN.planned(D.check, own), mine = new Map(own.map(x => [`own-${x.k.replace(':', '-')}`, x]));
     const steps = [...base.map((x, i) => checkStep(x, i)), ...[...mine].map(([key, x], i) => ({ ...ownStep(x, base.length + i + 1), key }))];
