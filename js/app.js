@@ -1986,7 +1986,7 @@ function* todayWork(games) {
   const made = yield* poolSteps(games, poolEvents, { covered: convCovered, each: (g, i) => {
     if (rep && i < 150) caroMatch(g); // (caroCheckGames and surpriseScan ask these)
     const evs = poolEvents(g);
-    for (const e of evs) if (e.thr === 'missed') thrItemAt(g, evs, e.ply); // (thrMissedOpen asks these)
+    for (const e of evs) if (e.thr === 'missed') missedItem(g, evs, e.ply); // (thrMissedOpen asks these)
   } });
   const punish = []; // whose move each one was (convPoolNow's filter) reads the game again: in small steps too
   for (let i = 0; i < made.punish.length; i++) { if (punOwn(made.punish[i])) punish.push(made.punish[i]); if (i % 4 === 3) yield; }
@@ -8332,12 +8332,21 @@ function thrDue() {
   for (const d of dueItems('thr')) { if (!thrActive(d)) continue; const g = S.byId[d.gameId]; if (!g || !S.cls[g.id]) continue; const it = thrItemAt(g, S.cls[g.id].events, d.ply); if (it) out.push(it); }
   return out;
 }
+// a missed threat's item reads the game again, and Today asks for all of them: kept while the game's classification, evaluations and threat
+// searches are the same objects (a new classification is a new events list)
+const thrKept = new WeakMap(); // events -> { ev, thr, at: ply -> item }
+function missedItem(g, events, ply) {
+  let k = thrKept.get(events);
+  if (!k || k.ev !== g.ev || k.thr !== g.thr) thrKept.set(events, k = { ev: g.ev, thr: g.thr, at: new Map() });
+  if (!k.at.has(ply)) k.at.set(ply, thrItemAt(g, events, ply));
+  return k.at.get(ply);
+}
 // his missed threats that His threats owns and he has not answered right yet (the weak spot's material; from the events, cheap)
 function thrMissedOpen() {
   const out = [];
   for (const g of S.games) for (const e of (S.cls[g.id] || {}).events || []) {
     if (e.thr !== 'missed' || (S.deck[thrId(g.id, e.ply)] || {}).reps > 0 || ownerNow(g, e) !== 'thr') continue;
-    const it = thrItemAt(g, S.cls[g.id].events, e.ply); if (it) out.push(it);
+    const it = missedItem(g, S.cls[g.id].events, e.ply); if (it) out.push(structuredClone(it));
   }
   return out;
 }
@@ -12177,7 +12186,7 @@ async function bootWarm(rep, url) {
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { store, addXP, setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, engineRequests: () => engine.requests(), ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, startOver, bringBack, resetOf, oldLeft, dayLimit, mergeServer, startLearn, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { RC: RCD, resultScreen, lessonList: () => LESSONS, navState: () => ({ inSession, guard: !!S.guard, ana: !!ANA, depth: S.navDepth || 0 }) }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
   // dev only (e2e/todaywork.mjs): Today counted again from nothing: every game at once, as before the slices, or all of it in slices; keep: the page shown stays
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { weakSpots, todayAgain: ({ sliced = false, keep = false } = {}) => { punCache = swapCache = todayJob = null; matchCache.clear(); if (!sliced) { swapPoolNow(); convPoolNow(); } else todayBudget = 0; if (!keep) view.innerHTML = ''; route(); todayBudget = TODAY_MS; } });
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { weakSpots, todayAgain: ({ sliced = false, keep = false } = {}) => { punCache = swapCache = todayJob = null; matchCache.clear(); for (const g of S.games) thrKept.delete((S.cls[g.id] || {}).events); if (!sliced) { swapPoolNow(); convPoolNow(); } else todayBudget = 0; if (!keep) view.innerHTML = ''; route(); todayBudget = TODAY_MS; } });
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { skillData: () => skillData(), skillFacts: () => S.skf, SKQ, setSkill, skillWeekCheck, skillClear: () => { S.skf = {}; skillDirty(); for (const g of S.games) setSkill(g); }, skillSetWeek: sw => { S.meta.skillWeek = sw; saveMeta(); }, skillPlanEntry: () => skillPlanEntry(focusSpots()) }); // dev only: the skills (e2e/skills.mjs)
   if (!USER) await decideUser();
   { // drill D's cached lines: loaded once before the first screen, so Today, the weak spots and the missed positions agree on what drill D serves (on a slow link they come when they come, then the screen is drawn again)
