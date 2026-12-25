@@ -1,6 +1,6 @@
 """Build data/rookc-tb.json, the tablebase and Stockfish answers behind the rook-endgame course (js/rookcdata.js), and check every claim of the course.
 
-  ~/chess-trainer-tools/.venv/bin/python tools/rookc_build.py [--only lesson[,lesson]] [--depth 24] [--alts 2] [--no-write]
+  ~/chess-trainer-tools/.venv/bin/python tools/rookc_build.py [--only lesson[,lesson]] [--depth 24] [--alts 2] [--threads 6] [--no-write]
 
 For every position of every lesson (demo lines and practice positions) the lichess tablebase (https://tablebase.lichess.ovh/standard, 7 pieces or fewer,
 User-Agent chess-trainer-dev/1.0, one request a second, every answer kept in ~/chess-trainer-tools/rookc-api-cache.json) says the exact result, and for
@@ -9,6 +9,8 @@ The file holds what the app needs to play a position out without the network (js
 and for the player's turns m (the result after each legal move); for each Stockfish-only position sf (cp, depth, best).
 The practice tree: the player's best move and the engine's best reply to the end (a queen, a mate, or the held moves), and at the first three turns the other
 good moves one step deep (they are graded by the same file; deeper than that the app's own Stockfish takes over).
+A lesson with `follow` also promises that its hint can be followed literally: every move the hint suggests, against the reply the app plays (the node's
+`b`), for the whole hold, must keep the result. Those positions and replies are kept in the file (tests/rookc.test.mjs walks them).
 """
 import sys, json, os, time, argparse, subprocess, urllib.request
 import chess, chess.engine
@@ -53,9 +55,46 @@ def api(fen):
     return r
 
 
+def philidor_moves(b):
+    """The hint of the Philidor lesson as a rule, for the side to move (the defender) -> (moves, free). Rook moves that do not hang it: to the third rank until
+    the pawn steps onto it, then to the far rank or a check from behind, then more checks from behind. free: the hint picks no move and at least one of these
+    must hold (in check: every legal move; the rook is on the third rank and cannot move along it, a trade is offered: the king moves). No moves once the pawn
+    or a rook is gone. The same rule is in tests/rookc.test.mjs."""
+    me = b.turn; him = not me
+    pawns = list(b.pieces(chess.PAWN, him)); rooks = list(b.pieces(chess.ROOK, me))
+    if not pawns or not rooks or not b.pieces(chess.ROOK, him): return [], False
+    if b.is_check(): return list(b.legal_moves), True
+    def rank(sq): return chess.square_rank(sq) if me else 7 - chess.square_rank(sq)
+    def after(m):
+        c = b.copy(); c.push(m); return c
+    ms = [m for m in b.legal_moves if m.from_square == rooks[0] and not after(m).attackers(him, m.to_square)]
+    if rank(pawns[0]) > 2:
+        third = [m for m in ms if rank(m.to_square) == 2]
+        if third or rank(rooks[0]) != 2: return third, False
+        return [m for m in b.legal_moves if m.from_square != rooks[0]], True
+    hk = b.king(him)
+    behind = [m for m in ms if after(m).is_check() and chess.square_file(m.to_square) == chess.square_file(hk) and rank(m.to_square) > rank(hk)]
+    if rank(rooks[0]) < 6:                                              # all the way back: the farthest safe square up the file
+        up = [m for m in ms if chess.square_file(m.to_square) == chess.square_file(rooks[0]) and rank(m.to_square) > rank(rooks[0])]
+        far = max((rank(m.to_square) for m in up), default=-1)
+        return [m for m in ms if m in behind or m in up and rank(m.to_square) == far], False
+    return behind or [m for m in ms if rank(m.to_square) == rank(rooks[0])], False
+
+
+HINTS = {'philidor': philidor_moves}
+
+
+def in_front(b, ucis):
+    """the lessons' other rule, where the hint picks no move: the king stays in front of the pawn as long as it can, so of the king moves only those
+    nearest the pawn's queening square (a block or a capture stays)"""
+    me = b.turn; pawn = list(b.pieces(chess.PAWN, not me))[0]; goal = chess.square(chess.square_file(pawn), 0 if me else 7)
+    far = {u: chess.square_distance(chess.Move.from_uci(u).to_square, goal) for u in ucis if chess.Move.from_uci(u).from_square == b.king(me)}
+    return [u for u in ucis if u not in far or far[u] == min(far.values())]
+
+
 class Eng:
-    def __init__(self, depth):
-        self.e = chess.engine.SimpleEngine.popen_uci(SF); self.e.configure({'Threads': 6, 'Hash': 512}); self.depth = depth
+    def __init__(self, depth, threads=6):
+        self.e = chess.engine.SimpleEngine.popen_uci(SF); self.e.configure({'Threads': threads, 'Hash': 512 if threads > 1 else 64}); self.depth = depth
     def best(self, board, among, depth=14):
         """the engine's choice among the moves `among` (uci list)"""
         if len(among) == 1: return among[0]
@@ -156,6 +195,35 @@ class Build:
             if not any(p.color == him and p.piece_type != chess.KING for p in b.piece_map().values()): return True
         return False
 
+    # ----- the hint, followed literally -----
+    def follow(self, where, P, hint, turns=12):
+        """every move the hint suggests, against the reply the app plays, for the whole hold: none may lose and at least one must exist.
+        Every position met is recorded, so the app has the same replies and the test can walk the same lines offline."""
+        me = P['me'] == 'w'; b = chess.Board(P['fen'])
+        if b.turn != me: b.push_uci(self.node(b.fen(), False)['b'])
+        seen = {}; stack = [(b, 0)]
+        while stack:
+            b, k = stack.pop()
+            if b.is_game_over() or k >= turns: continue
+            if not (b.pieces(chess.PAWN, not me) and b.pieces(chess.ROOK, me) and b.pieces(chess.ROOK, not me)): continue
+            key = key4(b.fen())
+            if seen.get(key, turns) <= k: continue
+            seen[key] = k
+            if len(seen) > 500: self.fail(where, 'the hint leads to too many positions to check'); return
+            got, free = hint(b)
+            res = dict((t[:-1], t[-1]) for t in self.node(b.fen(), True).get('m', '').split())
+            ms = sorted(m.uci() for m in got)
+            if free: ms = in_front(b, [u for u in ms if res[u] in 'wd'])
+            line = ' '.join(m.uci() for m in b.move_stack)
+            if not ms: self.fail(where, f'the hint has no move that holds in {b.fen()} (after {line})'); return
+            for u in ms:
+                if res[u] == 'l': self.fail(where, f'the hint move {b.san(chess.Move.from_uci(u))} loses in {b.fen()} (after {line})'); return
+                d = b.copy(); d.push_uci(u)
+                if d.is_game_over() or k + 1 >= turns: continue
+                r = self.node(d.fen(), False).get('b')
+                if r: d.push_uci(r); stack.append((d, k + 1))
+        print(f'   {where}: the hint holds in all {len(seen)} positions it leads to', flush=True)
+
     # ----- a demo line -----
     def demo(self, where, D):
         fen, me = D['fen'], D['me'] == 'w'
@@ -204,13 +272,14 @@ def main():
     ap.add_argument('--only', default='')
     ap.add_argument('--depth', type=int, default=24)
     ap.add_argument('--alts', type=int, default=2)
+    ap.add_argument('--threads', type=int, default=6)
     ap.add_argument('--no-write', action='store_true')
     ap.add_argument('--out', default=OUT)
     a = ap.parse_args()
     lessons = dump('js/rookcdata.js', 'LESSONS')
     only = set(x for x in a.only.split(',') if x)
     old = json.load(open(a.out)) if os.path.exists(a.out) else {'nodes': {}, 'sf': {}}
-    eng = Eng(a.depth); B = Build(eng, a.depth, a.alts)
+    eng = Eng(a.depth, a.threads); B = Build(eng, a.depth, a.alts)
     if only: B.nodes, B.sf = old['nodes'], old['sf']
     try:
         for L in lessons:
@@ -241,6 +310,7 @@ def main():
                 goal = P.get('goal') or ({'type': 'promote', 'max': 40} if P['verdict'] == 'win' else {'type': 'hold', 'moves': 12})
                 if P.get('src') == 'sf': B.sfpos(w, P['fen'], P['me'], P['verdict'])
                 else: B.tree(w, P, goal)
+                if L.get('follow'): B.follow(w, P, HINTS[L['follow']])
             json.dump(API, open(CACHE, 'w'))
     finally:
         json.dump(API, open(CACHE, 'w')); eng.quit()

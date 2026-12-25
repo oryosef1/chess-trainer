@@ -402,10 +402,10 @@ Endgames > Rook endgames (`#rookc`, `js/rookcui.js`, spec `docs/specs/2026-12-22
 through and positions he plays out against the engine until the result is reached (a queen or a mate; a draw held 12 moves). Every position's verdict is the Syzygy
 tablebase's (7 pieces or fewer, lichess API) or Stockfish's at depth 24+, kept in `data/rookc-tb.json` so the app needs no network; the engine's reply is the cached best
 move, or the app's Stockfish off the cached lines. The pure logic is `js/rookc.js` (`tests/rookc.test.mjs`: every stored verdict equals the cached one, every position can
-be played to its end with the cached moves alone), the words `js/rookctext.js`, the Hebrew `js/i18n-he-rookc.js`. The course trains the Endgames skill (Me > Skills, Today).
+be played to its end with the cached moves alone, the Philidor hint holds when followed literally, and a card's move changed the result), the words `js/rookctext.js`, the Hebrew `js/i18n-he-rookc.js`. The course trains the Endgames skill (Me > Skills, Today).
 
     ~/chess-trainer-tools/.venv/bin/python tools/rookc_build.py [--only lesson,...]    # asks the tablebase (1 request a second) and Stockfish, writes data/rookc-tb.json
-    CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json ~/chess-trainer-tools/.venv/bin/python tools/rookc_cards.py   # the "find the move" cards from his games -> js/rookccards.js
+    CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json ~/chess-trainer-tools/.venv/bin/python tools/rookc_cards.py   # the "find the move" cards from his games -> js/rookccards.js (only moves that changed the result)
     CT_E2E=rookend node e2e/run.mjs        # phone and 3440, English and Hebrew
 
 

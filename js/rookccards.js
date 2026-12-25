@@ -1,4 +1,4 @@
-// Find-the-move cards for the rook-endgame course (lesson 'mine'): rook endings from his analysed games where his move lost 1.5 pawns or more.
+// Find-the-move cards for the rook-endgame course (lesson 'mine'): rook endings from his analysed games where his move lost 1.5 pawns or more and changed the result.
 // Made by tools/rookc_cards.py (checked by the tablebase or Stockfish at depth 24+). No opponent names: `end` is the game's end time.
 export const CARDS = [
  {
@@ -27,19 +27,6 @@ export const CARDS = [
   "end": 1795796914
  },
  {
-  "fen": "8/8/P7/6R1/kP5p/r1K4P/6P1/8 w - - 1 50",
-  "me": "w",
-  "played": "c3b2",
-  "ok": [
-   "c3c4"
-  ],
-  "loss": 9185,
-  "src": "sf",
-  "cp": 9997,
-  "depth": 24,
-  "end": 1796759761
- },
- {
   "fen": "8/5k2/5pR1/5P2/4K1pp/7r/8/8 w - - 7 66",
   "me": "w",
   "played": "e4f4",
@@ -48,7 +35,8 @@ export const CARDS = [
   ],
   "loss": 518,
   "src": "sf",
-  "cp": -68,
+  "cp": -64,
+  "after": -775,
   "depth": 24,
   "end": 1796675183
  },
@@ -61,7 +49,8 @@ export const CARDS = [
   ],
   "loss": 308,
   "src": "sf",
-  "cp": 650,
+  "cp": 556,
+  "after": -124,
   "depth": 24,
   "end": 1796551985
  },
@@ -75,6 +64,7 @@ export const CARDS = [
   "loss": 278,
   "src": "sf",
   "cp": 0,
+  "after": -300,
   "depth": 24,
   "end": 1795495263
  }
