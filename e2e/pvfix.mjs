@@ -16,6 +16,7 @@ function madeBackup() {
   const ok = g => g.ev.length > 45 && SHORT.every(i => g.ev[i] && g.ev[i].l.length && g.ev[i].l[0].pv.length >= 6);
   const games = seed.filter(ok).sort((a, b) => shortPlies(a).length - shortPlies(b).length).slice(0, 2).map((g0, k) => {
     const g = JSON.parse(JSON.stringify(g0)); g.id = 'pvfix-' + k; g.opp = 'pvfix-opp-' + k; g.url = ''; delete g.anav;
+    g.end = g0.end + 86400; // (a day later: another game, else it is the seed's own game under a second id and only the seed's copy shows)
     g.own = shortPlies(g).length; // (an extra field: what the seed itself still has)
     for (const i of SHORT) g.ev[i].l[0].pv = g.ev[i].l[0].pv.slice(0, 2);
     return g;
