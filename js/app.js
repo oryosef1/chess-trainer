@@ -918,23 +918,32 @@ function pruneDeck() {
 // resume: its searches go on after a stop instead of starting over (the review's check, which a Retry's search stops; js/engine.js requeue)
 // The order within a round is the key moments' first (js/keyrev.js checkNext); onPly() after each position; enough() true: stop there, the game
 // not marked as checked (the rest is searched later).
-async function deepCheck(g, onStep = null, sid = null, { save = null, stale = null, resume = false, onPly = null, enough = null, owner = null } = {}) {
+// the positions the tablebase can still answer (seven pieces or fewer)
+const tbLeft = (g, fens) => fens.map((f, i) => i).filter(i => g.ev[i] && !g.ev[i].tb && TB.pieces(fens[i]) <= 7);
+async function deepCheck(g, onStep = null, sid = null, { save = null, stale = null, resume = false, onPly = null, enough = null, owner = null, probed = null } = {}) {
   if (onStep) onStep(0, 0);
   if (recheckPlies(g).length) g.half = 1; // (kept with the game until the check ends: one left half done is finished later, restCheck)
   const search = (window.__ct && window.__ct.deepSearch) || ((f, o) => engine.search(f, o)); // (?dev: the e2e stands in for the engine)
   const fens = fensOf(g); let k = 0, total = 0;
   // endgames with 7 pieces or fewer: the tablebase's exact result replaces the engine's guess
-  for (let i = 0; i < g.ev.length; i++) {
-    if (!g.ev[i] || g.ev[i].tb || TB.pieces(fens[i]) > 7) continue;
+  // the positions a key moment waits on first; after two in a row without an answer (no connection) the rest are not asked for.
+  // probed: told which positions have had their turn, answered or not (an open review holds a question until then)
+  const ends = tbLeft(g, fens);
+  for (let miss = 0; ends.length;) {
     if (sid != null && sid !== SID) return -1;
     if (stale && stale()) return -1;
-    const res = await TB.probe(fens[i]); if (!res) continue;
+    const want = checkNext(g, labelGame(g), ends), i = ends.splice(want == null ? 0 : ends.indexOf(want), 1)[0];
+    const res = miss < 2 ? await TB.probe(fens[i]) : null;
+    miss = res ? 0 : miss + 1;
+    if (!res) { if (probed) { probed.add(i); if (onPly) onPly(); } continue; }
     const stm = fens[i].split(' ')[1] === 'w' ? 1 : -1, val = c => (c === 'win' ? 1500 : c === 'loss' ? -1500 : 0) * stm;
     const mine = fens[i].split(' ')[1] === g.color;
     const seen = new Set(), lines = [];
     for (const m of res.moves) { if (seen.has(m.cat) && lines.length >= 1 && !mine) break; lines.push({ t: 'c', v: val(m.cat), pv: [m.uci], tb: 1 }); seen.add(m.cat); if (lines.length >= (mine ? 3 : 1)) break; }
     if (!lines.length) lines.push({ t: 'c', v: val(res.cat), pv: [], tb: 1 });
     g.ev[i] = { b: res.best ? res.best.uci : null, l: lines, d: 1, tb: 1 };
+    if (probed) probed.add(i);
+    if (onPly) onPly();
   }
   for (let round = 0; round < 3; round++) {
     const plies = recheckPlies(g);
@@ -3126,18 +3135,20 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const y = window.scrollY; renderSummary(); window.scrollTo(0, y); // (the folds he opened are in S.folds)
   }
   // games analyzed before the deeper check: check their key moments now, while you look
-  if (!(recheckPlies(g).length || fens.some((f, i) => g.ev[i] && !g.ev[i].tb && TB.pieces(f) <= 7))) quickNow();
+  if (!(recheckPlies(g).length || tbLeft(g, fens).length)) quickNow();
   else {
-    deepPend = new Set(recheckPlies(g));
+    // not yet known: the positions still to be searched and the endings the tablebase has not been asked about
+    const probed = new Set(), pendNow = () => new Set([...recheckPlies(g), ...tbLeft(g, fens).filter(i => !probed.has(i))]);
+    deepPend = pendNow();
     const inKr = () => mode === 'start' || mode === 'moment' || mode === 'end';
     const unhold = () => { if (!deepPend) return; deepPend = null; if (sid !== SID) return; if (inKr()) kr.checked(); else if (mode === 'step' && !retry && !lineOn) renderCoach(); }; // the check stopped: say what the quick evals say
     // one more position checked: a key moment waiting for it may be shown now (js/keyrev.js sureMoments)
-    const onPly = () => { if (sid !== SID || !deepPend) return; deepPend = new Set(recheckPlies(g)); if (inKr()) { relabel(); kr.checked(); } };
+    const onPly = () => { if (sid !== SID || !deepPend) return; deepPend = pendNow(); if (inKr()) { relabel(); kr.checked(); } };
     // left before the check ends: the rest is searched in the background (restCheck), a reload or a closed tab included (g.half)
-    if (deepPend.size && !g.half) { g.half = 1; keepGame(g); }
+    if (recheckPlies(g).length && !g.half) { g.half = 1; keepGame(g); }
     restStop();
     LEAVERS.add(() => { if (recheckPlies(g).length) restCheck(g); else restKick(); });
-    engine.start().then(() => deepCheck(g, (k, n) => setDeep(n ? `Double-checking the key moments deeper (${k} of ${n})…` : 'Checking the endgame with the tablebase…'), sid, { resume: true, onPly })).then(n => {
+    engine.start().then(() => deepCheck(g, (k, n) => setDeep(n ? `Double-checking the key moments deeper (${k} of ${n})…` : 'Checking the endgame with the tablebase…'), sid, { resume: true, onPly, probed })).then(n => {
       if (n < 0 || sid !== SID) return unhold();
       deepPend = null;
       const before = c.events.map(e => e.ply + e.sev).join();

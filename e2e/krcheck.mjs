@@ -106,6 +106,38 @@ export async function krcheck({ url, browser: given } = {}) {
     window.__ct.deepSearch = async (f, o) => { const x = D.map[f]; D.calls.push({ id: x && x.id, owner: o.owner || null }); await new Promise(r => setTimeout(r, 350)); const e = structuredClone((x || {}).e || { l: [] }); delete e.d; return e; };
   }, [halfIds, orig, data.games.filter(g => halfIds.includes(g.id))]) });
 
+  /* c. a tablebase ending: nothing is asked before the tablebase has answered (and, with no connection, after a bounded wait) */
+  const tbData = JSON.parse(readFileSync(backup, 'utf8'));
+  {
+    const { Chess } = await import('../lib/chess.js'), c = new Chess(TB_FEN), san = [], uci = [];
+    for (const m of ['b4', 'Kc4']) { const x = c.move(m); san.push(x.san); uci.push(x.from + x.to); }
+    const line = (v, pv) => ({ b: pv, l: [{ t: 'c', v, pv: [pv], dp: 16 }], d: 1 });
+    const g = tbData.games[0];
+    Object.assign(tbData, { reviews: [] });
+    tbData.games = [{ ...g, id: 'krcheck-tb', url: '', end: g.end + 1000, color: 'b', startFen: TB_FEN, san, uci, clk: [], ev: [line(0, 'c7d7'), line(900, 'd5c4'), line(900, 'b4b3')], cls: undefined, clsv: undefined, lab: undefined, labv: undefined, skf: undefined, deep: undefined, result: 'lose' }];
+  }
+  const tbFile = { name: 'tb.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(tbData)) };
+  const draws = ms => async r => {
+    await new Promise(ok => setTimeout(ok, ms));
+    const { Chess } = await import('../lib/chess.js'), fen = decodeURIComponent(new URL(r.request().url()).searchParams.get('fen')).replace(/_/g, ' ') + ' 0 1';
+    const moves = new Chess(fen).moves({ verbose: true }).map(m => ({ uci: m.from + m.to, san: m.san, category: 'draw', dtz: 0 }));
+    await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ category: 'draw', dtz: 0, moves }) }).catch(() => {});
+  };
+  const rid = page => page.evaluate(() => window.__ct.S.byId['krcheck-tb'].rid);
+  await part('c', async page => {
+    await goto(page, `game-${await rid(page)}`); await sleep(page, 1500);
+    check('a tablebase ending is not asked before the tablebase answers', !(await page.$('#hint')), await page.evaluate(() => document.querySelector('#view').innerText.slice(0, 80)));
+    await sleep(page, 9000);
+    check('the move the tablebase says holds is never asked', !(await page.$('#hint')) && !!(await page.$('#kr-start')), await page.evaluate(() => document.querySelector('#view').innerText.slice(0, 120)));
+    await shot(page, 'krcheck-tb-draw');
+  }, { tb: draws(3000), file: tbFile });
+  await part('d', async page => {
+    await goto(page, `game-${await rid(page)}`); await sleep(page, 2000);
+    check('with no answer from the tablebase yet, not asked at once', !(await page.$('#hint')));
+    const came = await until(page, async () => !!(await page.$('#hint')), 17000);
+    check('and with no connection the question still comes', came, await page.evaluate(() => document.querySelector('#view').innerText.slice(0, 120)));
+  }, { tb: () => {}, file: tbFile }); // (the request is never answered: it ends at TB.probe's own 5 s)
+
   console.log(`krcheck: ${n} checks, ${fails.length} failed`);
   if (!given) await browser.close();
   return fails.length;
