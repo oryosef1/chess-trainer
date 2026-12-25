@@ -548,16 +548,28 @@ A slow copy is not given up: after 8 s the server is read too and the first of t
 
 **A stale start never overwrites the other device.** Until the server's copy is merged in, the settings and every deck document (review items and the
 move-card maps) are held, not written (`store.holdWrites`), never released by a timer; each such write is also kept on the device from the moment it is
-made until the server has it (the journal, kv store key `journal:<uid>` per profile, with the settings it started from). Games and reviews are not held:
+made until the server has it (the journal, kv store key `journal2:<uid>` per profile: one layer per page, with the settings it started from). Games and reviews are not held:
 the SDK's persistent cache keeps each write it is handed, so a newer version of one is handed to it at once, not queued behind a write that waits for
 the network. Closing the app offline loses
-nothing: the next start merges the journal with what it loads (`applyJournal`) and writes the result. The merge is `js/merge.js` (pure, `tests/merge.test.mjs`):
+nothing: the next start merges the layers with what it loads (`applyJournal`, newest first) and writes the result. A layer changes only in one database
+transaction and goes only once a start has merged and written it (`store.journalTaken`); a database that answers late or never holds no start up, and
+until it answers, a write is handed to the SDK at once as well. The merge is `js/merge.js` (pure, `tests/merge.test.mjs`):
 cards and deck items go one by one to the later review (`last`; a tie: more reviews, then learned earlier; a retired item beats a live one), in place so an
 open drill holds the live item; a card or item only one side has is kept; the settings go three ways (the copy the start began from, ours, the server's).
 Where both sides changed a settings field: counters add the work of both (`xp.total`, `xp.today` on one day, `puz`/`calc` `games`/`solved`, `rush.runs`);
 `hist`, `daily` (same day), `devs`, `rush`, `vision`, `see`, `spar` and anything named best/streak/longest key by key, the larger number; every list joins
 (`converted`, `fzFixed`, `rookDone`, `bossBeaten`, `puz.seen`, the logs); another day's `daily` or `xp` day is the later day. **Still ours** (the open app's
 value, written last): a rating or other number both sides changed (`puz.rating`, `calc.rating`, the drill ratings), every string, flag and setting.
+
+**Nothing is merged twice (proof of delivery).** A write can reach the server without the page hearing of it, and merging its kept copy again would add
+its counters again and put old values over newer ones. So each page has an id (`<device>.<random>`) and numbers its writes (rising time): the settings
+carry `acks` (page id -> latest number; merged as the highest; the latest 16 pages and the latest of 8 devices are kept), a deck document carries `wt`
+(the number of the write that made it), and `dels` names the deck documents deleted lately (100). A layer's settings are dropped when `acks` has them;
+when `acks` has an earlier write of that page, only what came after it counts. A deck document with `wt` equal to the kept number is skipped; with a
+later one it wins a tie and is not deleted by the older change. A backup is imported without the three. What an older version of the app kept or wrote
+has no numbers and is merged as before. Still possible: two tabs that start at the very same moment and merge the same layer can count it twice if one
+of their writes is then lost. `tests/journal-proof.test.mjs` runs thousands of random histories (lost writes, no answers, a late database, two tabs,
+another device) over the real store, merge and `applyJournal`.
 **An open app catches up** (`catchUp` in `js/app.js`): when the browser says it is offline, and at the first tap, key or return to the front after 10
 minutes without one, the same writes are held. A try (`readSince`) waits for the writes already on their way (`store.writesSettled`, 10 s; the server's copy
 holds them, so the base must too), then reads the settings alone, one document. As this device knows them (`merge.js equalDoc`, whatever the key order):

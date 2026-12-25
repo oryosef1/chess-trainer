@@ -278,11 +278,30 @@ const fatal = e => e && ['invalid_argument', 'quota_exceeded', 'revoked', 'not_g
 // not be queued by Firestore to overwrite the server's when the link returns. Every write of those documents is also kept on this device (the
 // journal, in the kv store below, keyed by account and profile) from the moment it is made until the server has it, so closing the app offline loses
 // nothing: the next start merges the journal with what it loads (journalLoad; app.js applyJournal) and writes the result.
-// The database may answer late or never, and the start does not wait for it. So the record from before this start is read once, with no limit, and
-// nothing is written over it before that read has answered; what the start did not take in time is kept beside the new record as an older layer.
-let holding = false, journalBase = null, jTimer = null, jUid = '';
+// Each page (tab, session) keeps its own layer of that record, `{ n, base, docs, sent }`, and changes the record only inside one database transaction:
+// a database that answers late, or a second tab, never writes over another page's changes. A layer goes away when the page's own writes are
+// acknowledged, or when a later start has merged it and written the result (journalTaken), in the same transaction that keeps that result.
+let holding = false, journalBase = null, jTimer = null;
 const heldKey = k => k === 'meta' || k.startsWith('deck/');
-const journal = new Map(); // key -> { key, coll, id, body }: written or held, not yet acknowledged
+const journal = new Map(); // key -> { key, coll, id, body, sid, n }: written or held, not yet acknowledged
+// A change the server has, but never acknowledged to this device, must not be merged a second time (it would count twice, or put an old value over a
+// newer one). So every page has a name, and its writes numbers that only rise (the time): the settings say in `acks` the number of each page's latest
+// write (js/merge.js keeps the highest), a deck document in `wt` the number of the write that made it, `dels` the deck documents deleted lately.
+const rand = () => Math.random().toString(36).slice(2, 8);
+const DEVICE = (() => { try { let d = localStorage.getItem('ctDevice'); if (!d) localStorage.setItem('ctDevice', d = rand()); return d; } catch (e) { return rand(); } })();
+export const SESSION = DEVICE + '.' + rand();
+let lastN = 0;
+const writeNo = () => (lastN = Math.max(Date.now(), lastN + 1));
+export const ACK_SESSIONS = 16, ACK_DEVICES = 8, DELS_KEPT = 100;
+const latest = (o, n) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n);
+// the latest ACK_SESSIONS pages, and the latest page of each of ACK_DEVICES devices (a phone left alone keeps its proof while the computer is in use)
+export function pruneAcks(acks) {
+  const all = latest(acks, Infinity), keep = new Map(all.slice(0, ACK_SESSIONS)), seen = new Set();
+  for (const [s, n] of all) { const d = s.split('.')[0]; if (!seen.has(d) && seen.size < ACK_DEVICES) { seen.add(d); keep.set(s, n); } }
+  return Object.fromEntries(keep);
+}
+let hist = []; // this page's settings writes not yet acknowledged: { n, raw (the body), sent (handed to the database) }
+let dels = {}; // the deck documents this page deleted: id -> the write's number, written with the next settings
 export function holdWrites(baseMeta) { holding = true; journalBase = baseMeta ? JSON.parse(JSON.stringify(baseMeta)) : null; persistSoon(); emit(); }
 export const holdingWrites = () => holding;
 // the settings as the server last had them (what this device's changes to them are measured against, in the next start's three-way merge)
@@ -306,57 +325,93 @@ export function releaseWrites(fix) {
   for (const key of keys) {
     const q = queue.get(key), j = journal.get(key); if (!q || !q.body) continue;
     let nb = q.body; try { nb = fix(j ? j.coll : null, j ? j.id : null, q.body); } catch (e) { nb = q.body; }
-    if (nb === null) { q.body = null; journal.delete(key); } else { q.body = nb; if (j) j.body = nb; }
+    if (nb === null) { q.body = null; journal.delete(key); continue; }
+    if (j && nb !== q.body && !nb.__delete) { // (another body: a deck document gets a new number, the settings carry their own)
+      if (j.coll === 'deck') { j.n = writeNo(); nb = pack({ ...unpackDoc(nb), wt: j.n }); }
+      else { j.n = (unpackDoc(nb).acks || {})[SESSION] || j.n; remember(j.n, nb); }
+    }
+    q.body = nb; if (j) j.body = nb;
   }
   for (const key of keys) { const q = queue.get(key); if (q && !q.body && !q.running) queue.delete(key); else pump(key); }
   persistSoon(); emit();
 }
-const jKey = () => 'journal:' + (user ? user.uid : jUid);
+// ('journal:' is the record older versions of the app kept: one for all tabs, { base, docs, older })
+const jKeys = () => { const u = user ? user.uid : ''; return [cacheKey('journal2:' + u), cacheKey('journal:' + u)]; };
 function persistSoon() { clearTimeout(jTimer); jTimer = setTimeout(persistNow, 300); }
-let before = null; // { key, read: the record as this start found it, taken: journalLoad has given it to the app }
-function journalRecord() {
-  const key = cacheKey(jKey());
-  if (!before || before.key !== key) before = { key, read: dbGet(key).catch(() => null), taken: false };
-  return before;
-}
-const layers = rec => (rec ? [...(rec.older || []), rec] : []).filter(l => l && l.docs && l.docs.length).map(l => ({ base: l.base, docs: l.docs }));
+let claims = [], claimed = false; // the layers journalLoad gave to the app; claimed: the app has merged them (journalTaken)
+const remember = (n, raw) => { hist = [...hist.filter(h => h.sent).slice(-4), { n, raw, sent: false }]; };
 let written = Promise.resolve();
 function persistNow() {
   clearTimeout(jTimer); jTimer = null;
-  const r = journalRecord();
-  return (written = r.read.then(rec => {
-    if (r.key !== cacheKey(jKey())) return false;
-    const older = r.taken ? [] : layers(rec), docs = [...journal.values()];
-    return dbPut(r.key, docs.length || older.length ? { base: journalBase, docs, older } : null);
+  const [key, oldKey] = jKeys();
+  return (written = dbUpdate([key, oldKey], ([kept, old]) => {
+    const rec = kept || { layers: {}, took: {} }, out = [];
+    // the layers this start merged: what it wrote from them is in this page's layer now, in this same transaction
+    if (claimed) {
+      for (const c of claims) {
+        if (c.old !== undefined) { if (JSON.stringify(old) === c.old) out.push([oldKey, null]); continue; } // (an older version's tab wrote it since: it stays)
+        const l = rec.layers[c.sid]; if (!l) continue;
+        l.docs = l.docs.filter(d => d.n > c.n); // (that page is still open and wrote again meanwhile)
+        if (l.docs.length) { l.base = c.base || l.base; l.sent = (l.sent || []).filter(x => x.n > c.n); } else delete rec.layers[c.sid];
+        rec.took[c.sid] = { n: c.n, base: c.base };
+      }
+      claims = []; claimed = false;
+    }
+    // another page merged and wrote what this one had kept: those changes are its now, and this page's next ones are measured from there
+    const took = rec.took[SESSION];
+    if (took) {
+      for (const [k, d] of journal) if (d.n <= took.n) journal.delete(k);
+      if (took.base && !(((journalBase || {}).acks || {})[SESSION] > took.n)) journalBase = took.base;
+      delete rec.took[SESSION];
+    }
+    const docs = [...journal.values()];
+    if (docs.length) rec.layers[SESSION] = { n: Math.max(...docs.map(d => d.n)), base: journalBase, docs, sent: hist.filter(h => h.sent).map(h => ({ n: h.n, body: unpackDoc(h.raw) })) };
+    else delete rec.layers[SESSION];
+    rec.took = Object.fromEntries(Object.entries(rec.took).sort((a, b) => b[1].n - a[1].n).slice(0, 20));
+    out.push([key, Object.keys(rec.layers).length || Object.keys(rec.took).length ? rec : null]);
+    return out;
   }).catch(() => false));
 }
 // the journal is on the device (or the database did not answer in time): for a reload the app makes itself
 export const journalFlush = (ms = IDB_MS) => within(jTimer ? persistNow() : written, ms, false);
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && jTimer) persistNow(); });
-// the journal this device kept, as layers [{ base, docs }], oldest first (null when none, and when the database has not answered within `ms`: the
-// record then stays on the device and a later start merges it). The documents go back into the queue's journal, so they stay until a write succeeds.
+// what other pages of this device kept, as layers [{ base, docs, sent }], oldest first (null when none, and when the database has not answered within
+// `ms`: the layers then stay on the device and a later start merges them). They stay until journalTaken says the app has merged and written them.
 export async function journalLoad(ms = IDB_MS) {
-  const r = journalRecord(), found = layers(await within(r.read, ms, null));
-  if (!found.length) return null;
-  r.taken = true;
-  for (const l of [...found].reverse()) for (const d of l.docs) if (!journal.has(d.key)) journal.set(d.key, d);
-  if (!journalBase) journalBase = found[found.length - 1].base || null;
-  return found;
+  const got = await within(dbRead(jKeys()).catch(() => null), ms, null);
+  if (!got) return null;
+  const [rec, old] = got, found = [];
+  claims = []; claimed = false;
+  if (old) {
+    for (const l of [...(old.older || []), old]) if (l.docs && l.docs.length) found.push({ base: l.base, docs: l.docs });
+    claims.push({ old: JSON.stringify(old) });
+  }
+  for (const [sid, l] of Object.entries((rec && rec.layers) || {}).sort((a, b) => a[1].n - b[1].n)) {
+    if (sid === SESSION || !l.docs || !l.docs.length) continue;
+    found.push({ base: l.base, docs: l.docs, sent: l.sent || [] });
+    const m = l.docs.find(d => d.key === 'meta' && !d.body.__delete);
+    claims.push({ sid, n: l.n, base: m ? unpackDoc(m.body) : null });
+  }
+  return found.length ? found : null;
 }
-export const journalDrop = key => { if (journal.delete(key)) persistSoon(); };
-export const journalHas = key => journal.has(key);
-export const wasJournaled = (coll, id) => journal.has(coll === null ? 'meta' : coll + '/' + id);
+// called by the app right after it has merged the layers and written the result (the same turn)
+export function journalTaken() { if (claims.length) { claimed = true; persistSoon(); } }
 async function pump(key) {
   const q = queue.get(key);
   if (!q || q.running || !q.body) return;
   if (holding && heldKey(key)) return;
   q.running = true; clearTimeout(q.timer);
   const body = q.body; q.body = null; emit();
+  if (key === 'meta') for (const h of hist) if (h.raw === body) h.sent = true;
   try {
     if (body.__delete) await q.ref.delete(); else await q.ref.set(body);
     q.tries = 0; lastError = null;
     const j = journal.get(key); if (j && j.body === body) { journal.delete(key); persistSoon(); }
-    if (key === 'meta' && !body.__delete) { journalBase = unpackDoc(body); persistSoon(); }
+    if (key === 'meta' && !body.__delete) {
+      const sent = unpackDoc(body), n = (sent.acks || {})[SESSION] || 0;
+      if (!(((journalBase || {}).acks || {})[SESSION] > n)) journalBase = sent; // (only forward)
+      hist = hist.filter(h => h.n > n); persistSoon();
+    }
   } catch (e) {
     lastError = e;
     if (!q.body) q.body = body; // keep it, unless a newer body already replaced it
@@ -368,14 +423,18 @@ async function pump(key) {
   if (!q.body && !q.running) queue.delete(key);
   emit();
 }
-function enqueue(key, ref, body, jr) {
-  if (jr && heldKey(key)) { journal.set(key, { key, coll: jr[0], id: jr[1], body }); persistSoon(); }
+function enqueue(key, ref, body, jr, n) {
+  if (jr && heldKey(key)) { journal.set(key, { key, coll: jr[0], id: jr[1], body, sid: SESSION, n }); persistSoon(); }
   let q = queue.get(key);
   if (!q) queue.set(key, q = { ref, body: null, running: false, tries: 0, timer: null });
   // The SDK keeps a write it was handed (its persistent cache outlives the page), not one still waiting here behind another; offline that other one
   // does not return until the network does. Settings and deck writes are in the journal above; a newer game or review is handed over at once too,
-  // so closing the app offline does not lose it (it is written again in turn).
-  if (q.running && !heldKey(key)) (body.__delete ? ref.delete() : ref.set(body)).catch(() => {});
+  // so closing the app offline does not lose it (it is written again in turn). The settings and deck writes as well, while the journal's database has
+  // not answered (late or broken): only the SDK can keep them then.
+  if (q.running && (!heldKey(key) || (!idbWorks && !holding))) {
+    if (key === 'meta') for (const h of hist) if (h.raw === body) h.sent = true;
+    (body.__delete ? ref.delete() : ref.set(body)).catch(() => {});
+  }
   q.ref = ref; q.body = body;
   pump(key);
   return Promise.resolve();
@@ -390,11 +449,16 @@ if (typeof window !== 'undefined') {
 const STAMPED = ['deck', 'reviews']; // (a review holds what he stepped through: written whole too)
 let deckSaved = () => {};
 export const onDeckSave = f => { deckSaved = f; };
+// (`meta` is the app's own object: it gets this write's number in `acks`, so that later merges carry it)
 export function saveMeta(meta) {
   if (!ready) return Promise.resolve();
-  const body = JSON.parse(JSON.stringify({ ...meta, v: SCHEMA }));
-  if (mode !== 'db') { mem.meta = body; return Promise.resolve(); }
-  return enqueue('meta', base, pack(body), [null, 'meta']);
+  if (mode !== 'db') { mem.meta = JSON.parse(JSON.stringify({ ...meta, v: SCHEMA })); return Promise.resolve(); }
+  const n = writeNo();
+  meta.acks = pruneAcks({ ...meta.acks, [SESSION]: n });
+  if (meta.dels || Object.keys(dels).length) meta.dels = Object.fromEntries(latest({ ...meta.dels, ...dels }, DELS_KEPT));
+  const raw = pack(JSON.parse(JSON.stringify({ ...meta, v: SCHEMA })));
+  remember(n, raw);
+  return enqueue('meta', base, raw, [null, 'meta'], n);
 }
 export function put(coll, id, body) {
   if (!ready) return Promise.resolve();
@@ -402,7 +466,8 @@ export function put(coll, id, body) {
   if (mode !== 'db') { mem[coll][id] = b; return Promise.resolve(); }
   removed.delete(coll + '/' + id);
   if (!b.pending) deferred.delete(coll + '/' + id); // (a checkpoint kept here is older than this)
-  const p = enqueue(coll + '/' + id, base.collection(coll).doc(id), pack(b), [coll, id]);
+  const n = writeNo(); if (coll === 'deck') b.wt = n;
+  const p = enqueue(coll + '/' + id, base.collection(coll).doc(id), pack(b), [coll, id], n);
   if (STAMPED.includes(coll)) deckSaved(); // (after the document: a stamp that came first would tell another device it has everything)
   return p;
 }
@@ -456,7 +521,8 @@ export function remove(coll, id) {
   if (!ready) return Promise.resolve();
   if (mode !== 'db') { delete mem[coll][id]; return Promise.resolve(); }
   deferred.delete(coll + '/' + id); removed.add(coll + '/' + id); noteDeleted(coll);
-  const p = enqueue(coll + '/' + id, base.collection(coll).doc(id), { __delete: true }, [coll, id]);
+  const n = writeNo(); if (coll === 'deck') dels[id] = n;
+  const p = enqueue(coll + '/' + id, base.collection(coll).doc(id), { __delete: true }, [coll, id], n);
   if (STAMPED.includes(coll)) deckSaved();
   return p;
 }
@@ -502,7 +568,8 @@ export async function eraseProfile(onStep) {
   deferred.clear(); clearTimeout(flushTimer); flushTimer = null;
   for (const q of queue.values()) { q.body = null; clearTimeout(q.timer); }
   for (let i = 0; i < 100 && [...queue.values()].some(q => q.running); i++) await new Promise(r => setTimeout(r, 50));
-  queue.clear(); journal.clear(); journalRecord().taken = true; holding = false; persistSoon(); emit();
+  queue.clear(); journal.clear(); hist = []; dels = {}; claims = []; holding = false; clearTimeout(jTimer); jTimer = null; emit();
+  written = dbUpdate(jKeys(), () => jKeys().map(k => [k, null])).catch(() => false);
   if (mode !== 'db') {
     const n = Object.fromEntries(COLLS.map(c => [c, Object.keys((mem && mem[c]) || {}).length])); n.meta = mem && mem.meta ? 1 : 0;
     mem = { meta: null, games: {}, reviews: {}, deck: {} };
@@ -521,28 +588,30 @@ export async function eraseProfile(onStep) {
 }
 
 // bring over a whole backup (from the Claude version): meta, then every game, review and deck item
+// (the proofs of delivery belong to the writes of the account the backup was made from, not to these)
+const unproven = d => { const { acks, dels: gone, wt, ...rest } = d; return rest; };
 export async function importBackup(data, onStep) {
   if (mode !== 'db') throw new Error('Sign in first');
   const root = base.path;
   const clean = o => pack(JSON.parse(JSON.stringify({ ...o, v: SCHEMA })));
   const games = (data.games || []).map(g => [g.id, clean(g)]);
   const reviews = Object.values(data.reviews || {}).map(r => [r.id, clean(r)]);
-  const deck = [...Object.values(data.deck || {}).filter(d => d.kind !== 'cards'), ...backupCardDocs(data)].map(d => [d.id, clean(d)]);
+  const deck = [...Object.values(data.deck || {}).filter(d => d.kind !== 'cards'), ...backupCardDocs(data)].map(d => [d.id, clean(unproven(d))]);
   const total = games.length + reviews.length + deck.length; let done = 0;
   const step = n => { if (onStep) onStep(done + n, total); };
   await fb.bulkSet(root + '/games', games, n => step(n)); done += games.length;
   await fb.bulkSet(root + '/reviews', reviews, n => step(n)); done += reviews.length;
   await fb.bulkSet(root + '/deck', deck, n => step(n)); done += deck.length;
-  await base.set(clean({ ...(data.meta || {}), movedIn: Date.now() }));
+  await base.set(clean({ ...unproven(data.meta || {}), movedIn: Date.now() }));
 }
 // dev only (localhost ?dev, memory mode): put a backup into the in-memory store, so a page can load it without Firestore
 export function importBackupMemory(data) {
   if (mode === 'db') throw new Error('Memory mode only');
   const clean = o => JSON.parse(JSON.stringify({ ...o, v: SCHEMA }));
-  mem = { meta: clean({ ...(data.meta || {}), movedIn: Date.now() }), games: {}, reviews: {}, deck: {} };
+  mem = { meta: clean({ ...unproven(data.meta || {}), movedIn: Date.now() }), games: {}, reviews: {}, deck: {} };
   for (const g of data.games || []) mem.games[g.id] = clean(g);
   for (const r of Object.values(data.reviews || {})) mem.reviews[r.id] = clean(r);
-  for (const d of Object.values(data.deck || {})) if (d.kind !== 'cards') mem.deck[d.id] = clean(d);
+  for (const d of Object.values(data.deck || {})) if (d.kind !== 'cards') mem.deck[d.id] = clean(unproven(d));
   for (const d of backupCardDocs(data)) mem.deck[d.id] = clean(d);
   ready = true;
   return { meta: JSON.parse(JSON.stringify(mem.meta)), games: Object.values(mem.games).map(x => JSON.parse(JSON.stringify(x))), reviews: Object.values(mem.reviews), deck: Object.values(mem.deck) };
@@ -556,7 +625,7 @@ export const finishRedirect = () => fb.finishRedirect();
    A read keeps the value in memory; a write changes the memory copy only once IndexedDB has it, so the two never disagree. Without
    IndexedDB (a private window, node) it keeps the values in memory for the session. A database that does not answer holds nobody: after
    IDB_MS a read answers null and a write false (the work itself goes on, and lands if the database answers later). */
-let cdb = null;
+let cdb = null, idbWorks = false; // (idbWorks: the database on the device has answered a journal read or write)
 const cmem = new Map();
 const cacheKey = k => `${currentProfile() || 'app'}:${k}`;
 function cacheDb() {
@@ -592,6 +661,27 @@ async function dbPut(key, v) {
   const ok = await new Promise(res => { try { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, key); tx.oncomplete = () => res(true); tx.onerror = tx.onabort = () => res(false); } catch (e) { res(false); } });
   if (ok) cmem.set(key, v);
   return ok;
+}
+// the journal is read past the memory copy (another tab writes it too), and changed in one transaction: change(values) -> [[key, value]] to write
+async function dbRead(keys) {
+  const db = await cacheDb();
+  if (!db) return keys.map(k => structuredClone(cmem.get(k) ?? null));
+  const store = db.transaction('kv').objectStore('kv');
+  const got = await Promise.all(keys.map(k => new Promise((res, rej) => { const q = store.get(k); q.onsuccess = () => res(q.result ?? null); q.onerror = () => rej(q.error); })));
+  idbWorks = true;
+  return got;
+}
+async function dbUpdate(keys, change) {
+  const db = await cacheDb();
+  if (!db) { for (const [k, v] of change(keys.map(k => structuredClone(cmem.get(k) ?? null)))) cmem.set(k, structuredClone(v)); return true; }
+  return new Promise(res => {
+    try {
+      const tx = db.transaction('kv', 'readwrite'), store = tx.objectStore('kv'), got = [];
+      let left = keys.length;
+      tx.oncomplete = () => { idbWorks = true; res(true); }; tx.onerror = tx.onabort = () => { idbWorks = false; res(false); };
+      keys.forEach((k, i) => { const q = store.get(k); q.onsuccess = () => { got[i] = q.result ?? null; if (!--left) for (const [key, v] of change(got)) store.put(v, key); }; });
+    } catch (e) { res(false); }
+  });
 }
 
 // Delete what this device kept for this profile (the cache above, and the derived-data cache 'ct-derived' of js/dcache.js: positions of his games).

@@ -25,11 +25,11 @@ export function mergeCards(ours, theirs) {
   return out;
 }
 // ---- deck items ----
-const stamp = x => num(x.last) || num(x.learnedAt);
+export const itemStamp = x => num(x.last) || num(x.learnedAt);
 const count = x => num(x.reps) + num(x.lapses) + num(x.step);
 export function itemWins(a, b) {
   if (!b) return true; if (!a) return false;
-  if (stamp(a) !== stamp(b)) return stamp(a) > stamp(b);
+  if (itemStamp(a) !== itemStamp(b)) return itemStamp(a) > itemStamp(b);
   if (!!a.retired !== !!b.retired) return !!a.retired;
   if (!!a.off !== !!b.off) return !!a.off; // (the surprise of a put-away prep that was then deleted)
   return count(a) > count(b);
@@ -74,8 +74,11 @@ function mergePreps(b, o, t) {
   }
   return out.sort((p, q) => num(q.at) - num(p.at)).slice(0, 12); // (newest first, at most 12, as prepSave keeps them)
 }
-function mg(path, b, o, t) {
-  if (same(o, t)) return o;
+function mg(path, b, o, t, apart) {
+  // apart: ours' changes since the base are known not to be in theirs, so two equal counts are two pieces of work, not one seen twice
+  if (same(o, t) && !(apart && isObj(o))) { return apart && COUNTERS.has(path) && typeof b === 'number' && o >= b ? o + o - b : o; }
+  // proofs of delivery (js/store.js): the highest number of each page, and of each deletion, whatever the other side or the base say
+  if (path === 'acks' || path === 'dels') { const out = { ...t }; for (const [k, n] of Object.entries(o || {})) out[k] = Math.max(num(out[k]), num(n)); return out; }
   if (path === 'preps') return mergePreps(b, o, t);
   if (same(o, b)) return t;
   if (same(t, b)) return o;
@@ -98,7 +101,7 @@ function mg(path, b, o, t) {
   if (Array.isArray(o) && Array.isArray(t)) return union(o, t);
   if (isObj(o) && isObj(t)) {
     const out = {}, B = isObj(b) ? b : {};
-    for (const k of new Set([...Object.keys(o), ...Object.keys(t)])) { const v = mg(path ? path + '.' + k : k, B[k], o[k], t[k]); if (v !== undefined) out[k] = v; }
+    for (const k of new Set([...Object.keys(o), ...Object.keys(t)])) { const v = mg(path ? path + '.' + k : k, B[k], o[k], t[k], apart); if (v !== undefined) out[k] = v; }
     return out;
   }
   if (typeof o === 'number' && typeof t === 'number') {
@@ -111,4 +114,4 @@ function mg(path, b, o, t) {
   return o;
 }
 // base: the settings the start began from (null: none known); ours: the open app's; theirs: the server's -> the merged settings (a new object)
-export function mergeMeta(base, ours, theirs) { return mg('', base || {}, ours || {}, theirs || {}); }
+export function mergeMeta(base, ours, theirs, apart = false) { return mg('', base || {}, ours || {}, theirs || {}, apart); }

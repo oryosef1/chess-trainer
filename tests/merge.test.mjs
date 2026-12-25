@@ -1,6 +1,7 @@
 // The merge of two devices' progress (js/merge.js): cards, deck items, settings.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { review } from '../js/cards.js';
 import { same, equalDoc, cardWins, mergeCards, itemWins, mergeItem, mergeMeta, mergeReview } from '../js/merge.js';
 
 const T0 = 1_700_000_000_000;
@@ -173,4 +174,21 @@ test('settings: the place in a lesson taken in parts: the furthest step and ever
   const m = mergeMeta(at(8, { 2: { f: 1 } }), at(16, { 2: { f: 1 }, 9: { f: 0 } }), at(12, { 2: { f: 1 }, 10: { f: 1 } }));
   assert.deepEqual(m.lessonAt.finish, { step: 16, by: { 2: { f: 1 }, 9: { f: 0 }, 10: { f: 1 } } });
   assert.equal(mergeMeta(at(8, {}), { lessonAt: {} }, at(8, {})).lessonAt.finish, undefined);
+});
+
+// js/app.js applyJournal puts a kept card state over a newer one: every change of a card is a review with a later `last`, so the old one never shows
+test('cards: merging any earlier state of a card with a later one gives the later one', () => {
+  for (let run = 0; run < 200; run++) {
+    let x = run + 1; const rnd = () => (x = (x * 48271) % 2147483647) / 2147483647;
+    let c = { S: 1, D: 5, due: '2026-01-01', reps: 0, lapses: 0, learnedAt: T0 };
+    const states = [c];
+    for (let i = 0, now = T0; i < 8; i++) {
+      now += 1 + Math.floor(rnd() * 3 * 864e5);
+      states.push(c = review(c, rnd() < 0.5 ? 1 : 3, { today: new Date(now).toISOString().slice(0, 10), now, id: 'a', dueToday: rnd() < 0.3 }));
+    }
+    states.forEach((old, i) => states.slice(i).forEach(later => {
+      assert.deepEqual(mergeCards({ a: old }, { a: later }).a, later);
+      assert.deepEqual(mergeCards({ a: later }, { a: old }).a, later);
+    }));
+  }
 });

@@ -744,28 +744,47 @@ function bootProgress(name, n) { bootCount[name] = n; const t = ['games', 'revie
 // in place, so what the screens and a drill in progress hold stays the live object
 function replaceInPlace(target, src) { for (const k of Object.keys(target)) if (!(k in src)) delete target[k]; Object.assign(target, JSON.parse(JSON.stringify(src))); return target; }
 const jcopy = x => JSON.parse(JSON.stringify(x));
-// What this device wrote and the server has not acknowledged (store.journalLoad: the app was closed offline, or while the start was still holding its
-// writes) merges into what was just loaded, the way the start's own merge does (js/merge.js); `all` is changed in place. -> the keys to write again
-// (those where the merge differs from the server's copy); the others are dropped from the journal.
+// What this device wrote and never saw acknowledged (store.journalLoad: the app was closed offline, or while the start was still holding its writes)
+// merges into what was just loaded, the way the start's own merge does (js/merge.js); `all` is changed in place. -> the changes to write again. A change
+// the server turns out to have is not merged a second time: the settings' `acks` and a deck document's `wt` say which writes arrived (js/store.js).
 function applyJournal(all, prior) {
   const rewrite = [], deck = new Map(all.deck.map(d => [d.id, d]));
+  const put = d => { all.deck = all.deck.filter(x => x.id !== d.id); all.deck.push(d); deck.set(d.id, d); };
   for (const j of prior.docs) {
+    const del = !!(j.body && j.body.__delete);
     if (j.key === 'meta') {
-      if (j.body && j.body.__delete) { store.journalDrop(j.key); continue; }
-      const merged = MG.mergeMeta(prior.base, store.unpackDoc(j.body), all.meta || {});
-      if (MG.same(merged, all.meta || {})) store.journalDrop(j.key); else { all.meta = merged; rewrite.push(j); }
+      if (del) continue;
+      const theirs = all.meta || {}, acks = theirs.acks || {}, has = (j.sid && acks[j.sid]) || 0;
+      if (j.sid && has >= j.n) continue; // the server has this write, or a later one of the same page
+      const got = has && (prior.sent || []).filter(x => x.n <= has).pop(); // an earlier one of that page arrived: only what came after it counts
+      const base = got ? got.body : prior.base, ours = store.unpackDoc(j.body);
+      const newer = j.sid && Object.entries(acks).some(([s, n]) => s !== j.sid && n > j.n); // another page wrote since: of two settings its are the later
+      // (ours and theirs are apart, unless both took over the same third page's writes since the base: then equal counts may be the same work)
+      const apart = !!j.sid && !Object.entries(ours.acks || {}).some(([s, n]) => s !== j.sid && n > (((base || {}).acks || {})[s] || 0) && (acks[s] || 0) >= n);
+      const merged = newer ? MG.mergeMeta(base, theirs, ours, apart) : MG.mergeMeta(base, ours, theirs, apart);
+      if (!MG.same(merged, theirs)) { all.meta = merged; rewrite.push(j); }
     } else if (j.coll === 'deck') {
-      const theirs = deck.get(j.id);
-      if (j.body && j.body.__delete) { all.deck = all.deck.filter(d => d.id !== j.id); deck.delete(j.id); if (theirs) rewrite.push(j); else store.journalDrop(j.key); continue; }
+      const theirs = deck.get(j.id), at = (theirs && theirs.wt) || 0;
+      if (j.n && at === j.n) continue; // the server has this very write
+      const later = !!j.n && at > j.n; // theirs was written after this change: it wins a tie, and is not deleted
+      if (del) {
+        if (later) continue;
+        if (j.n) all.meta = { ...all.meta, dels: { ...(all.meta || {}).dels, [j.id]: j.n } }; // (an older layer must not bring it back)
+        if (theirs) { all.deck = all.deck.filter(d => d.id !== j.id); deck.delete(j.id); rewrite.push(j); }
+        continue;
+      }
       if (/^cards-/.test(j.id)) {
-        const ours = store.unpackCards(j.body), th = theirs ? store.unpackCards(theirs) : null;
-        const map = MG.mergeCards(ours.cards || {}, th ? th.cards : {}), doc = store.unpackDoc({ ...store.packCards(ours.tree || j.id.slice(6), map), v: store.SCHEMA });
-        all.deck = all.deck.filter(d => d.id !== j.id); all.deck.push(doc); deck.set(j.id, doc);
-        if (th && MG.same(map, th.cards)) store.journalDrop(j.key); else rewrite.push(j);
+        const ours = store.unpackCards(j.body), th = theirs ? store.unpackCards(theirs) : null, a = ours.cards || {}, b = th ? th.cards : {};
+        const map = later ? MG.mergeCards(b, a) : MG.mergeCards(a, b);
+        put({ ...store.unpackDoc({ ...store.packCards(ours.tree || j.id.slice(6), map), v: store.SCHEMA }), wt: Math.max(at, j.n || 0) });
+        if (!th || !MG.same(map, th.cards)) rewrite.push(j);
       } else {
-        const ours = store.unpackDoc(j.body), w = theirs ? MG.mergeItem(ours, store.unpackDoc(theirs)) : ours;
-        if (theirs && w !== ours) { store.journalDrop(j.key); continue; } // (the server's is the later one: nothing of ours to write)
-        all.deck = all.deck.filter(d => d.id !== j.id); all.deck.push(ours); deck.set(j.id, ours); rewrite.push(j);
+        const ours = store.unpackDoc(j.body), t = theirs && store.unpackDoc(theirs);
+        if (!t && ((all.meta || {}).dels || {})[j.id] > j.n) continue; // deleted since
+        // both numbered: the later write stands, unless the other was graded later. One not (an older version of the app): js/merge.js decides
+        const wins = !t ? true : !(j.n && at) ? MG.mergeItem(ours, t) === ours : later ? MG.itemStamp(ours) > MG.itemStamp(t) : MG.itemStamp(ours) >= MG.itemStamp(t);
+        if (!wins) continue; // the server's is the later one
+        put(ours); rewrite.push(j);
       }
     }
   }
@@ -789,7 +808,7 @@ async function loadSaved() {
     const prior = await store.journalLoad(); // (writes this device made and the server never acknowledged)
     const baseMeta = jcopy(all.meta || {}); // (what the server or this device's copy had: the settings' changes since are measured against it)
     store.setBase(baseMeta);
-    const rewrite = (prior || []).flatMap(layer => applyJournal(all, layer)); // (more than one when an earlier start could not read the journal in time)
+    const rewrite = (prior || []).slice().reverse().flatMap(layer => applyJournal(all, layer)); // (a layer per page that left changes, the newest first: what an older one holds is measured against it)
     S.meta = all.meta || {};
     const sp0 = splitSaved(all.games, { queue: S.queue, cur: S.sync.cur, byId: S.byId }); // a game still being analysed waits in the queue, never in the games list
     S.queue = sp0.queue;
@@ -800,6 +819,7 @@ async function loadSaved() {
     pruneDeck();
     if (all.fromCache) startRefresh(all, baseMeta);
     rewriteJournal(rewrite);
+    store.journalTaken(); // (merged and written: the other pages' layers may go)
   } catch (e) { S.loadError = e.code || e.message || 'unknown'; }
 }
 // ---- the start from this device's copy (store.loadAll's fromCache): the server's copy is read in the background and merged ----
