@@ -87,6 +87,12 @@ button.ghost:active:not(:disabled){background:var(--bt-gh-hi);filter:none}
 .chips button{min-height:var(--bt-h);padding:0 16px;background:var(--bt-sec-bg);color:var(--bt-sec-ink);font-weight:600;font-size:calc(15px*var(--desk-scale,1));box-shadow:none;border-radius:var(--r-chip)}
 .chips button:active:not(:disabled){background:var(--bt-sec-hi);filter:none}
 .chips button.on,.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+/* the sparring picker's two choices look like choices (a ring, filled on the chosen one), not like a button that starts something */
+#view .chips:is(.spfmt,.sparopp) button{display:inline-flex;align-items:center;gap:8px;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+#view .chips:is(.spfmt,.sparopp) button::before{content:"";width:14px;height:14px;flex:none;border-radius:50%;box-shadow:inset 0 0 0 2px var(--soft)}
+#view .chips:is(.spfmt,.sparopp) button.on{background:var(--bt-sec-bg);box-shadow:inset 0 0 0 2px var(--brand)}
+#view .chips:is(.spfmt,.sparopp) button.on::before{box-shadow:inset 0 0 0 4px var(--brand)}
+.spgo{margin:14px 0}.spgo button{display:block;width:100%;min-height:52px}.spgo p{margin:6px 0 0;text-align:center}
 
 /* ---- answer options (a question with a few answers): tinted rows ---- */
 #qopts,#qopts.list{background:none;border:0;box-shadow:none;overflow:visible;border-radius:0}

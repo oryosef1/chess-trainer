@@ -6993,8 +6993,8 @@ function vSpar(...args) {
     <div class="list" style="margin-top:12px">
       ${lastSc ? `<button type="button" class="item" data-sc="${esc(lastSc.id)}" id="spagain"><span><b>${esc(SPT.again)}</b> <span>${esc(lastSc.name)}</span></span></button>` : ''}
       ${nEnds >= 4 ? row('weak', SPT.weakest, esc(SPT.weakestSub(nEnds))) : ''}
-      ${nLearned ? row('all', SPT.everything, esc(SPT.everythingSub(nLearned))) : ''}
     </div>
+    ${nLearned ? `<div class="spgo"><button type="button" id="spall" data-sc="all">${esc(SPT.startAll)}</button><p class="note">${esc(SPT.everythingSub(nLearned))}</p></div>` : ''}
     <section class="card"><div class="sptrees">${trees.map(treeHtml).join('')}</div></section>
     <section class="card"><h2>${esc(SPT.measure)}</h2><div class="list">${measure}</div></section>`;
   wireSparOpp(view);

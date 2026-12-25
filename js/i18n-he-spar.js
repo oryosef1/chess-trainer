@@ -11,6 +11,7 @@ export const HE_SPAR = {
   '⟦0⟧ lines': '⟦0⟧ וריאנטים',
   'Again:': 'שוב:',
   'My weakest lines': 'הווריאנטים החלשים שלי',
+  'Start: everything': 'התחל: הכול',
   '⟦0⟧ lines, weakest first': '⟦0⟧ וריאנטים, החלשים קודם',
   'Everything': 'הכול',
   '⟦0⟧ line taught': "וריאנט אחד נלמד",

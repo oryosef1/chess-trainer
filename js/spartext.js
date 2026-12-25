@@ -15,6 +15,7 @@ export const T = {
   weakest: 'My weakest lines',
   weakestSub: n => `${n} lines, weakest first`,
   everything: 'Everything',
+  startAll: 'Start: everything', // (the picker's one main button)
   everythingSub: n => s(n, '1 line taught', `${n} lines taught`), // ("taught", not "learned": Openings counts the lines he remembers)
   learnedOf: (n, m) => `${n} of ${m} taught`,
   wholeTree: 'The whole tree',
