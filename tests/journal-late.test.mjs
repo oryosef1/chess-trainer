@@ -156,3 +156,23 @@ test('a backup brings no proofs of delivery with it: they speak of writes to the
   assert.equal(wrote.length, 2);
   assert.deepEqual(wrote.flatMap(proofs), []);
 });
+
+// (a start that rewrites a card document while it releases its writes: e2e/gaps.mjs reads it as packed)
+test('a card document rewritten when the held writes are released stays packed, and keeps its write number', async () => {
+  const wrote = [], real = globalThis.__fb.db.doc;
+  const doc = path => ({ set: async b => { wrote.push([path, structuredClone(b)]); }, delete: async () => {}, collection: c => ({ doc: id => doc(`${path}/${c}/${id}`) }) });
+  globalThis.__fb.db.doc = doc;
+  try {
+    const { S, answer } = await start(new Map());
+    answer();
+    await S.journalLoad(500);
+    S.holdWrites({});
+    S.putCards('white', { a: { S: 1 } });
+    S.releaseWrites((coll, id) => (coll === 'deck' ? { ...S.packCards('white', { a: { S: 1 }, b: { S: 2 } }), v: S.SCHEMA } : null));
+    await sleep(50);
+    const [, body] = wrote.find(([p]) => p.endsWith('deck/cards-white'));
+    assert.deepEqual(JSON.parse(body.__json).cards, { a: { S: 1 }, b: { S: 2 } });
+    assert.ok(body.wt > 0 && !body.cards);
+    assert.equal(S.unpackDoc(body).wt, body.wt, 'read back, it still says which write made it');
+  } finally { globalThis.__fb.db.doc = real; }
+});

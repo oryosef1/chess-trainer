@@ -96,6 +96,7 @@ function migrate(doc) {
   if (!doc) return doc;
   const d = doc.__json ? JSON.parse(doc.__json) : JSON.parse(JSON.stringify(doc));
   if (!d.v) d.v = 1;
+  if (doc.__json && doc.wt !== undefined) d.wt = doc.wt; // (a card document is packed before it gets its write number, which sits beside the text)
   return d;
 }
 const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout', message: `${what} took too long` }), ms))]);
@@ -327,7 +328,7 @@ export function releaseWrites(fix) {
     let nb = q.body; try { nb = fix(j ? j.coll : null, j ? j.id : null, q.body); } catch (e) { nb = q.body; }
     if (nb === null) { q.body = null; journal.delete(key); continue; }
     if (j && nb !== q.body && !nb.__delete) { // (another body: a deck document gets a new number, the settings carry their own)
-      if (j.coll === 'deck') { j.n = writeNo(); nb = pack({ ...unpackDoc(nb), wt: j.n }); }
+      if (j.coll === 'deck') { j.n = writeNo(); nb = nb.__json ? { ...nb, wt: j.n } : pack({ ...nb, wt: j.n }); } // (a packed document stays packed)
       else { j.n = (unpackDoc(nb).acks || {})[SESSION] || j.n; remember(j.n, nb); }
     }
     q.body = nb; if (j) j.body = nb;
