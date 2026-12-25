@@ -214,6 +214,11 @@ export async function pgnshare({ url, browser }) {
       await closeSheet(page);
       // an empty board shares a position-only PGN that parses (no moves, "*")
       await go(page, 'games', 900); await go(page, 'analysis', 1800);
+      // (the plain board brings back the board he left: the whole game with the variation he played. A free board is ⚙, New board)
+      await openAnaShare(); s = await sheet(page); A = parsePgn(s.text);
+      check(dev, 'the plain board brings back the game board with its variation; its PGN is the same', !!A && A.moves.length === info.san.length && s.nvars === 1, JSON.stringify({ n: s.nvars, moves: A && A.moves.length }));
+      await closeSheet(page);
+      await barClick(page, '.topbar .aopt'); await sleep(page, 400); await page.click('#anew'); await sleep(page, 700);
       await openAnaShare(); s = await sheet(page); A = parsePgn(s.text);
       check(dev, 'a free board: the PGN parses, no moves, Result *, headers of an analysis', !!A && A.moves.length === 0 && A.headers.Result === '*' && A.headers.Event === 'Analysis', s.text.slice(0, 160));
       await closeSheet(page);

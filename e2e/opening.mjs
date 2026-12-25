@@ -1,12 +1,16 @@
 // The opening panel (docs/specs/2026-12-18-opening-panel.md) on the analysis board and on the game review step. Phone and computer, English and Hebrew.
 // Analysis: 1.e4 c5 2.Nf3 Nc6 3.d4 cxd4 4.Nxd4 g6 5.Nc3 Bg7 (the spec's screenshot), then a move out of the tree. Review: a backup game that left White's tree (CT_BACKUP).
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, openRvMore } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, openRvMore, barClick } from './helpers.mjs';
 import { existsSync } from 'node:fs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
 const mv = (page, from, to) => page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t }), [from, to]);
 const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
 const play = async (page, ucis) => { for (const u of ucis) { await mv(page, u.slice(0, 2), u.slice(2, 4)); await sleep(page, 450); } };
+// a fresh board seen from `side` (the plain board is the one he left): ⚙, New board
+const fresh = async (page, side) => { await barClick(page, '.topbar .aopt'); await sleep(page, 400); await page.click('#anew'); await sleep(page, 400); // (on a phone the options are in the ⋯ menu)
+  const black = await page.evaluate(() => document.querySelector('#b rect[data-square="a1"]').getBoundingClientRect().top < document.querySelector('#b rect[data-square="a8"]').getBoundingClientRect().top);
+  if (black !== (side === 'b')) { await page.click('#aflip'); await sleep(page, 400); } };
 // what a person does on the phone: scroll until the thing is in the free band between the sticky board (to y 524) and the action bar (from y 771), then tap it
 const band = (page, sel) => page.evaluate(q => { const e = document.querySelector(q); const r = e.getBoundingClientRect(); window.scrollTo(0, Math.max(0, scrollY + r.top - 560)); }, sel).then(() => sleep(page, 300));
 const text = (page, sel) => page.evaluate(s => document.querySelector(s)?.innerText || '', sel);
@@ -56,13 +60,18 @@ export async function opening({ url, browser }) {
       await play(page, ['g8f6']);
       t = await text(page, '#opening-panel');
       check(dev, 'your move out of the tree: You left your Accelerated Dragon here: your line plays g6', en ? /You left your Accelerated Dragon here:\s*your line plays\s*g6/.test(t) : HE.test(t) && /g6/.test(t), t.replace(/\n/g, ' | '));
+      // the move after: "here" is no longer true, so it is not said again
+      await play(page, ['h2h3']);
+      t = await text(page, '#opening-panel');
+      check(dev, 'a move after leaving the tree it is not said again', !/You left|your line plays|is not in your prep/.test(t) && !/יצאת|הקו שלך|בהכנה שלך/.test(t), t.replace(/\n/g, ' | '));
+      await page.click('#aprev'); await sleep(page, 300);
       // later: only the name (the panel collapses)
       // (fixed quiet moves, not the engine's lines: its best moves from here now walk into his Open Sicilian, and whether they did varied by run)
       await play(page, ['h2h3', 'a7a6', 'a2a3', 'h7h6', 'a3a4', 'a6a5']); await sleep(page, 600);
       t = await text(page, '#opening');
       check(dev, 'out of the opening the block collapses to the name', !/Practise|You left|prep/.test(t) && t.split('\n').filter(Boolean).length <= 2, t.replace(/\n/g, ' | '));
       // Practise this line opens the line screen
-      await go(page, 'today', 800); await go(page, 'analysis', 1000); await page.click('#aflip'); await sleep(page, 400);
+      await go(page, 'today', 800); await go(page, 'analysis', 1000); await fresh(page, 'b');
       await play(page, TRUNK);
       await page.waitForSelector('#opening-panel a.opngo', { timeout: 20000 });
       await page.click('#opening-panel a.opngo'); await sleep(page, 1200); // a real click: the actionability check fails when the sticky board covers it
@@ -100,7 +109,7 @@ export async function opening({ url, browser }) {
         check(dev, 'review: later in the game only the name is left', !/You left|Practise|prep/.test(t) && t.split('\n').filter(Boolean).length <= 2, t.replace(/\n/g, ' | '));
       }
       // the Open Sicilian (2026-12-22, js/najdorf.js): after 1.e4 c5 it answers with 2.Nf3, in place of the Alapin, and its link opens its line
-      await go(page, 'today', 800); await go(page, 'analysis', 1000);
+      await go(page, 'today', 800); await go(page, 'analysis', 1000); await fresh(page, 'w');
       await play(page, ['e2e4', 'c7c5']);
       await page.waitForSelector('#opening-panel', { timeout: 20000 });
       t = await text(page, '#opening-panel');
