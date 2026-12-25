@@ -8,7 +8,7 @@ import { fensOf, winFor, takenOf, material, goodMoves, resultScore, seeGain, tac
 import { tradeOf, settle, amountWords } from './trade.js';
 import { stands } from './explain.js';
 import { winsSurely, threatLine, shapeLine } from './facts.js';
-import { gradeTry, gradeMove, sameMove, TOL } from './retry.js';
+import { gradeTry, gradeMove, sameMove, repairs, doubtful, confirmRight, TOL } from './retry.js';
 import { keyOrder, mistakePlies, graphPoints, LOST_W, alreadyLost } from './review.js';
 import { moveSay, concrete } from './bscreen.js';
 
@@ -43,6 +43,24 @@ export function momentPlies(g, labels) {
   return pick.map(e => e.ply).sort((a, b) => a - b);
 }
 
+/* ---------- moments while the deeper check still runs ---------- */
+// The quick first pass calls some moves mistakes that a deeper search takes back, so a moment is shown only once the positions its label rests
+// on are checked: the one he moved in, the one after it, and the one before (a miss in a lost game is left out). `pend`: the positions the
+// check has not searched yet (null: it is over). A checked position is not searched again, so no later round takes a shown moment back or
+// changes its answer.
+const restsOn = p => [p, p + 1, p - 1]; // (in the order the question needs them)
+export const checkedMoments = (g, labels, pend) => momentPlies(g, labels).filter(p => !unchecked(p, pend));
+// the ones to ask now: in move order, up to the first still waiting for the check (so move 20 is never shown as the first of three)
+export const sureMoments = (g, labels, pend) => { const all = momentPlies(g, labels), k = all.findIndex(p => unchecked(p, pend)); return k < 0 ? all : all.slice(0, k); };
+export const unchecked = (p, pend) => !!pend && restsOn(p).some(i => pend.has(i));
+// whether there is still something to ask for at this move (momentPlies without its limit of three): false once the deeper check clears it
+export const isMoment = (g, labels, ply) => keyOrder(g, labels, Infinity).top.some(e => e.ply === ply && lineAt(g, e.ply) && !alreadyLost(e.wb) && !asGood(g, e.ply));
+// The position of `left` the check should search next so that the first question comes soonest: the moments' own, in move order (null: any).
+export function checkNext(g, labels, left) {
+  for (const p of momentPlies(g, labels)) for (const i of restsOn(p)) if (left.includes(i)) return i;
+  return null;
+}
+
 /* ---------- what is answered ---------- */
 // rev.kp: the key moments he has answered (plies); rev.km: every moment of this game was answered (or it has none): reviewed, and it stays so
 // when a later look at the game picks other moments. `plies`: the moments picked for the run on screen. -> { plies, answered, next, done }
@@ -74,15 +92,27 @@ export function gradeStored(g, ply, fen, uci, floor = FLOOR) {
   if (sameMove(uci, g.uci[ply])) return { right: false, own: true, end, after: null };
   if (end === 'mate' || sameMove(uci, ev.l[0].pv[0])) return { right: true, end, after: null };
   const r = gradeTry({ uci, me: g.color, lines: ev.l, end, floor });
-  return { right: r.right, end, after: r.after, tried: r.tried };
+  return better(g, ply, uci, { right: r.right, end, after: r.after, tried: r.tried, best: r.best });
 }
+// not within the rule of the best, but it repairs the mistake (retry.js repairs): right, and `better` says a stronger move is there to name
+function better(g, ply, uci, r) {
+  if (r.right !== false || !repairs(r, { uci, played: g.uci[ply], me: g.color, lines: g.ev[ply].l, next: nextLine(g, ply) })) return r;
+  return { ...r, right: true, better: true };
+}
+export const nextLine = (g, ply) => (g.ev[ply + 1] && g.ev[ply + 1].l && g.ev[ply + 1].l[0]) || null;
+// an answer of gradeStored that needs no engine at all (a narrow yes is looked at once more: retry.js confirmRight)
+export const settled = (g, ply, uci, r) => r.right === false || (r.right === true && (r.end === 'mate' || !doubtful(r, { uci, lines: g.ev[ply].l })));
 // The whole grading: what gradeStored cannot say goes to the engine (retry.js gradeMove: his move and the stored best in one search).
 // opts: { search, depth, floor, movetime, total, start }. A failed or late search: right null ("couldn't check"), never wrong.
 export async function gradeKey(g, ply, fen, uci, opts) {
   const s = gradeStored(g, ply, fen, uci, opts.floor);
-  if (s.right != null) return s;
-  const r = await gradeMove({ fen, uci, me: g.color, lines: g.ev[ply].l, end: s.end, ...opts });
-  return { right: r.right, end: s.end, after: r.after, tried: r.tried, best: r.best, error: r.error };
+  let out = s;
+  if (s.right == null) {
+    const r = await gradeMove({ fen, uci, me: g.color, lines: g.ev[ply].l, end: s.end, ...opts });
+    out = better(g, ply, uci, { right: r.right, end: s.end, after: r.after, tried: r.tried, best: r.best, error: r.error });
+  }
+  if (settled(g, ply, uci, out)) return out;
+  return confirmRight(out, { fen, search: opts.search, end: s.end, uci, played: g.uci[ply], me: g.color, lines: g.ev[ply].l, next: nextLine(g, ply) });
 }
 // right without asking the engine
 export const accepted = (g, ply, fen, uci, floor = FLOOR) => gradeStored(g, ply, fen, uci, floor).right === true;
@@ -315,7 +345,8 @@ export function reason(g, ply, uci, searched = null) {
     }
   }
   const s = moveSay(fen, uci, true, g.uci[ply]);
-  if (s && concrete(s) && /attacks|pins|check|safe|no longer|idea/.test(s) && s.split(/\s+/).length <= 16) return done('move', s);
+  // (that it gives check, alone, is no reason)
+  if (s && s !== `${m} gives check.` && concrete(s) && /attacks|pins|check|safe|no longer|idea/.test(s) && s.split(/\s+/).length <= 16) return done('move', s);
   if (pun && pun.kind === 'threat') return done('threat', pun.say);
   if (line && reply) {
     const a = bandOfLine(line, me, fen), b = bandOfLine(reply, me, fenAfter);
@@ -331,6 +362,14 @@ export function reason(g, ply, uci, searched = null) {
   }
   return done('plain', `${m} was stronger than ${played}.`);
 }
+
+// The answer's one sentence names the better move first ("After e5 he answers dxe5" alone never said what to play instead).
+export function betterSay({ kind, m, say }) {
+  if (kind === 'plain') return `Better was ${m}.`;
+  return `Better was ${m}: ${say.startsWith(m + ' ') ? `it${say.slice(m.length)}` : say.replace(/^(After|With) /, w => w.toLowerCase())}`;
+}
+// the caption under the better move while it is on the board: about that move
+export const captionSay = ({ m, say }) => (say.startsWith(m + ' ') ? say : `Better was ${m}.`);
 const balance = (fen, me) => { const c = new Chess(fen); return material(c, me) - material(c, me === 'w' ? 'b' : 'w'); };
 const winSign = me => me === 'w' ? 1 : -1;
 const afterOf = (fen, uci) => { const c = new Chess(fen); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); return c.fen(); };
@@ -353,6 +392,12 @@ function rememberAt(g, p) {
   const fens = fensOf(g), no = moveNo(fens, p), r = reason(g, p, g.ev[p].l[0].pv[0]), { m, played } = r;
   // advice about checks only when the mating move is one
   const checks = san => /[+#]/.test(san), one = (say, ex = '') => ({ say, ex });
+  // under a lesson, never where each move left him (VERDICTS): what the better move does, or only its name
+  const fact = () => {
+    if (!VERDICTS.includes(r.kind)) return r.say;
+    const s = moveSay(fens[p], g.ev[p].l[0].pv[0], true, g.uci[p]);
+    return s && concrete(s) && s.split(/\s+/).length <= 16 ? s : `Better was ${m}.`;
+  };
   if (r.kind === 'mate') return checks(m) ? one(`Look at every check first: on move ${no}, ${m} would have led to mate.`) : one('Before you move, look for a forced mate.', r.say);
   if (r.kind === 'stalemate') return one(`When you are winning, check that he still has a move: ${played} was stalemate.`);
   if (r.kind === 'allowed') return checks(sanOf(fens[p + 1], g.ev[p + 1].l[0].pv[0])) ? one(`Before you move, look at his checks: ${played} allowed a mate.`) : one('Before you move, ask what he threatens.', r.say);
@@ -362,8 +407,8 @@ function rememberAt(g, p) {
   if (r.kind === 'threat') return one('Before you move, ask what he threatens.', r.say);
   if (r.kind === 'move') return one(/attacks|pins/.test(r.say) ? 'Look at captures and threats first.' : /gives check/.test(r.say) ? 'Look at every check first.' : 'Before you move, ask what he threatens.', r.say);
   const t = spentOn(g, p);
-  if (t && t.spent >= 2 && t.spent <= 10 && t.had >= 60) return one(`You spent ${t.spent} seconds on move ${no}. Next time, check his replies.`, r.say);
-  return one('Before you move, check what he can answer.', r.say);
+  if (t && t.spent >= 2 && t.spent <= 10 && t.had >= 60) return one(`You spent ${t.spent} seconds on move ${no}. Next time, check his replies.`, fact());
+  return one('Before you move, check what he can answer.', fact());
 }
 // The one thing to remember: from his biggest slip, the moment the start of the review names. -> { ply, say, ex }, or null without a moment
 export function rememberPick(g, labels, plies) {

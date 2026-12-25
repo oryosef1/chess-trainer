@@ -201,6 +201,7 @@ async function gamesWalk(page, at, only) {
   if (!(await page.$('#kr-start'))) { const g = await page.$('a.item[href^="#game-"]:has(.p5res.loss)') || await page.$('a.item[href^="#game-"]'); if (g) { await g.click(); await sleep(page, 2500); } } // (a phone lists the games: open one)
   // the start of the review, then its Full game (the summary, move by move and all that goes with them)
   if (await page.$('#kr-start')) { await at('review-start', {}); await page.click('main#view > .topbar .tmb'); await page.click('#krfull'); await sleep(page, 2500); }
+  else if (await page.$('.bs')) { await at('review-moment', { board: true }); await page.evaluate(() => { location.hash += '-full'; }); await sleep(page, 2500); }
   await at('review-intro', {});
   await page.click(await page.$('#rv-mine') ? '#rv-mine' : '#rv-start'); await sleep(page, 2000);
   await at('review-step', { board: true });

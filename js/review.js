@@ -5,7 +5,7 @@ import { fensOf, winFor, seeGain, material } from './core.js';
 import { posKey, fnv } from './cards.js';
 
 // The version of the stored label counts (lab, labv on a game document): stored counts with another version are made again. Bump it with any rule change.
-export const LABV = 4; // 2: strict Brilliant and Great (a real sacrifice, the only good move, hard to find by the quick search; 2026-12-18); 3: "already winning" is the SECOND line's (what he has without finding the move), not the best move's; an exchange sacrifice won back within 2 plies is Great (2026-12-20); 4: a Brilliant whose stored second line is a gray 20-60% waits for the deep second line, ev.s2 (2026-12-20)
+export const LABV = 5; // 5: a Miss leaves him no worse than before the opponent's slip and loses no material (missed()), else it is a Mistake or Blunder; 2: strict Brilliant and Great (a real sacrifice, the only good move, hard to find by the quick search; 2026-12-18); 3: "already winning" is the SECOND line's (what he has without finding the move), not the best move's; an exchange sacrifice won back within 2 plies is Great (2026-12-20); 4: a Brilliant whose stored second line is a gray 20-60% waits for the deep second line, ev.s2 (2026-12-20)
 export const LABELS = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'forced', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
@@ -122,6 +122,14 @@ function notObvious(fen, fenAfter, uci, nLegal, prevCapTo, prevFens) {
   if (mv.captured && (mv.flags.includes('e') ? seeGain(fenAfter, mv.to) < 1 : seeGain(fen, mv.to) > 0)) return false;
   return true;
 }
+// A Miss is a chance not taken: after the opponent's move lost 10 or more, his move gives 10 or more back and still leaves him about where he
+// was before that move. A move that itself loses material (the reply's line: down after it and still down after his next move) or leaves him
+// 10 or more worse than before the opponent's move is a Mistake or a Blunder, by its own loss (LABV 5).
+function missed(fen, fenAfter, evNext, w, L, prevLoss) {
+  if (!(L >= 10 && prevLoss != null && prevLoss >= 10) || w.wa <= w.wb - prevLoss - 10) return false;
+  const d = sacrifice(fen, fenAfter, evNext && evNext.l.length ? evNext.l[0] : null).deficits;
+  return !(d.length >= 3 && d[1] >= 1 && d[2] >= 1);
+}
 // The label of ONE move: the single rule set behind labelGame (every move of a game) and the analysis board (every move he plays there).
 // { fen, fenAfter, uci } the position before, after and the move (e2e4, e7e8q); { ev, evNext } the engine's results for the position before and after
 // ({ b, l: lines in White's view, q: the quick search's move } each; evNext null = game over); prevLoss = the loss of the move just before (null when there is none);
@@ -145,7 +153,7 @@ export function labelMove({ fen, fenAfter, uci, ev, evNext, prevLoss = null, pre
     if (sp.wait2) label = sp.great ? 'great' : null; // (the deep second line first: labelled again when it is there)
     else if (sp.kind === 'brilliant' && (ev.q || sp.free)) label = sp.free || ev.q !== uci ? 'brilliant' : sp.great ? 'great' : null;
     else if (sp.kind === 'great') label = 'great';
-    if (!label) label = L >= 10 && prevLoss != null && prevLoss >= 10 ? 'miss' : isBest ? 'best'
+    if (!label) label = missed(fen, fenAfter, evNext, w, L, prevLoss) ? 'miss' : isBest ? 'best'
       : L < 2 ? 'excellent' : L < 5 ? 'good' : L < 10 ? 'inaccuracy' : L < 20 ? 'mistake' : 'blunder';
     if (sp.wait2) quick = 's2';
     else if (sp.kind === 'brilliant' && !ev.q && !sp.free) quick = 'brilliant';

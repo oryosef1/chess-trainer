@@ -69,7 +69,10 @@ line; Or's positions have 3 lines, his 1):
     `tools/repair_pv.mjs --apply`, `tools/reclassify_seeds.mjs`, `tools/quick_labels.mjs --apply`.
   - Measured on the 471 seed and backup games (`tools/quick_labels.mjs`): Brilliant 71 → 2 (15.1 → 0.4 per 100 games), Great 459 → 175
     (97.5 → 37.2 per 100 games).
-  5. **Miss**: the opponent's previous move (ply i − 1) had `L >= 10` and this move has `L >= 10`.
+  5. **Miss**: a chance not taken. The opponent's previous move (ply i − 1) had `L >= 10`, this move has `L >= 10`, it leaves him less
+     than 10 worse than he was before the opponent's move, and it loses no material (the first two plies of the reply's line). A move
+     that drops something or throws the game away is a Mistake or Blunder, whatever came before it (`missed`, LABV 5). Every screen
+     shows the game's own labels: the analysis board takes them for the moves of a game handed to it.
   6. **Best** `L < 1` or the engine's move; **Excellent** `L < 2`; **Good** `L < 5`; **Inaccuracy** `L < 10`; **Mistake** `L < 20`;
      **Blunder** `L >= 20`.
 - **Book** = every position along every line of his active trees (both sides) and of `data/openings.json`, keyed by `posKey`
@@ -131,7 +134,7 @@ is why one source matters.)
   (`lostMiss`). It is left out of what "reviewed" needs too (`mistakePlies`).
 - Kept from today: the "you left your line" box (`caroMatch`) and, after a loss, "Replay the turning point".
 - Buttons: **Start review** (move 1), **Your mistakes** (first key moment), **Play on**, **Analyze here**.
-- (2026-12-17) A lost game: the primary button is **Fix my mistakes (n)** (n = the moments the drill asks, 1 or 2; Start review is the grey one).
+- (2026-12-17) A lost game: the primary button is **Fix my mistakes (n)** (n = the moments the drill asks, 1 or 2; Start review is the grey one). (2026-12-25) Once a finished key review has asked all of those positions, the two swap: Start review is primary and the drill is the grey one.
   It opens his 1 or 2 biggest drops (`fixMoments`) as a retry first: the position before his move, one try or Skip, and only after
   the try the engine's move (named, and a green arrow; his wrong try in red). A tried moment counts as seen. After the last one
   (2026-12-25): "Done", "That was both of them.", and Back to the summary as the one main button; the arrows go on through the game. Ids `#rv-fix`, `#rv-skip`, `#rv-fnext`.

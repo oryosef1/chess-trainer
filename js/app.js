@@ -13,6 +13,7 @@ import { hasClocks, clockAt, spentAt, timeStats, clockText, spentText, spentTone
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, labelsOfAsync, labelsReady, compactLabels, primeLabels, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
 import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey } from './core.js';
+import { checkNext, sureMoments } from './keyrev.js';
 import { keyReview } from './keyrevui.js'; // the game review's start, key moments and end (js/keyrevui.js)
 import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, onMore, oneLine, words, puzzleWhy, barGuard, hintNext } from './bscreen.js';
 import { dropLine, dangerOf, refuteOk, quizPly, otherLineWith, otherOpening, askMarks } from './truth.js';
@@ -55,7 +56,7 @@ import * as HU from './human.js'; // the "Human" opponent: Maia-1 picks the move
 import { T as SPT } from './spartext.js';
 const HUT = { loading: 'Loading the human opponent…', failed: "Couldn't load the human opponent: playing the 1500 engine for now", after: 'After the book he plays:', club: 'Like your opponents', human: 'Like a human' };
 import { installKeys, mainButtons } from './keys.js';
-import { gradeMove, closer, retryPlies, nextPly, nearestPly, sameMove, TOL, MARGIN } from './retry.js';
+import { gradeMove, confirmRight, closer, repairs, retryPlies, nextPly, nearestPly, sameMove, TOL, MARGIN } from './retry.js';
 import * as RVL from './rvlines.js';
 import { openSetup } from './setupview.js';
 import { seedVars, badMove } from './setup.js';
@@ -278,7 +279,7 @@ const qm = html => `<details class="qm"><summary aria-label="What is this?">?</s
 /* ---------------- state ---------------- */
 const S = { games: [], queue: [], byId: {}, byRid: {}, cls: {}, clsStale: new Set(), labels: {}, labm: {}, skf: {}, openings: null, reviews: {}, deck: {}, cards: {}, meta: {}, imported: new Set(), seedCount: 0,
   roast: { sync: false, popped: false }, // the weekly roast: has the first sync of this session finished, was the pop-up shown
-  sync: { running: null, cur: null, pct: 0, line: null, err: null, errAt: 0, ready: null, fetching: false, fetchErr: null, chkMem: {}, skip: new Map() } };
+  sync: { running: null, cur: null, pct: 0, line: null, err: null, errAt: 0, ready: null, fetching: false, fetchErr: null, chkMem: {}, skip: new Map(), hand: null } };
 
 /* ---------------- settings (per device) ---------------- */
 const PREF = (() => {
@@ -529,7 +530,7 @@ async function loadSeed2() {
       // only on the positions, so a copy whose ev was replaced keeps them too)
       let took = false;
       if (g.thr && g.thr.p) { const P = (have.thr ||= { v: THR_V, p: {} }).p; for (const [k, v] of Object.entries(g.thr.p)) if (!P[k]) { P[k] = v; took = true; } }
-      if (g.deep && !have.deep) { have.ev = g.ev; have.deep = g.deep; if (g.anav) have.anav = g.anav; S.cls[have.id] = classifyGame(have); setLabels(have); store.put('games', have.id, gameDoc(have)).catch(() => {}); }
+      if (g.deep && !have.deep) { have.ev = g.ev; have.deep = g.deep; delete have.half; if (g.anav) have.anav = g.anav; S.cls[have.id] = classifyGame(have); setLabels(have); store.put('games', have.id, gameDoc(have)).catch(() => {}); }
       else if (took) later.push(have); // classified again (and stored) in idle slices after the first screen
       continue;
     }
@@ -616,6 +617,7 @@ async function loadBackupMemory(data) {
   pruneDeck(); await ensureConvOk(); refMig(); // (the owner rule needs drill D's file)
   syncKick(); // (only with ?sync)
   repairKick(); quickKick(); // (only with ?repair; ?quick)
+  restResume();
   window.__backupLoaded = { games: all.games.length, deck: all.deck.length, reviews: all.reviews.length, at: Date.now() }; // for the e2e tests
 }
 // Today for a fresh profile (no username, nothing saved): the first run (docs/specs/2026-12-19-new-users.md D1-D5) is not built yet, so a
@@ -934,37 +936,56 @@ function pruneDeck() {
 // because a deeper eval can reveal a new key moment. Marks checked positions with d:1. Returns how many changed.
 // Its searches are background ones (the engine serves screens first). `save(g)` keeps a game being analysed in the background (a pending game).
 // resume: its searches go on after a stop instead of starting over (the review's check, which a Retry's search stops; js/engine.js requeue)
-async function deepCheck(g, onStep = null, sid = null, { save = null, stale = null, resume = false } = {}) {
+// The order within a round is the key moments' first (js/keyrev.js checkNext); onPly() after each position; enough() true: stop there, the game
+// not marked as checked (the rest is searched later).
+// the positions the tablebase can still answer (seven pieces or fewer)
+const tbLeft = (g, fens) => fens.map((f, i) => i).filter(i => g.ev[i] && !g.ev[i].tb && TB.pieces(fens[i]) <= 7);
+async function deepCheck(g, onStep = null, sid = null, { save = null, stale = null, resume = false, onPly = null, enough = null, owner = null, probed = null } = {}) {
   if (onStep) onStep(0, 0);
+  if (recheckPlies(g).length) g.half = 1; // (kept with the game until the check ends: one left half done is finished later, restCheck)
+  const search = (window.__ct && window.__ct.deepSearch) || ((f, o) => engine.search(f, o)); // (?dev: the e2e stands in for the engine)
   const fens = fensOf(g); let k = 0, total = 0;
   // endgames with 7 pieces or fewer: the tablebase's exact result replaces the engine's guess
-  for (let i = 0; i < g.ev.length; i++) {
-    if (!g.ev[i] || g.ev[i].tb || TB.pieces(fens[i]) > 7) continue;
+  // the positions a key moment waits on first; after two in a row without an answer (no connection) the rest are not asked for.
+  // probed: told which positions have had their turn, answered or not (an open review holds a question until then)
+  const ends = tbLeft(g, fens);
+  for (let miss = 0; ends.length;) {
     if (sid != null && sid !== SID) return -1;
-    const res = await TB.probe(fens[i]); if (!res) continue;
+    if (stale && stale()) return -1;
+    const want = checkNext(g, labelGame(g), ends), i = ends.splice(want == null ? 0 : ends.indexOf(want), 1)[0];
+    const res = miss < 2 ? await TB.probe(fens[i]) : null;
+    miss = res ? 0 : miss + 1;
+    if (!res) { if (probed) { probed.add(i); if (onPly) onPly(); } continue; }
     const stm = fens[i].split(' ')[1] === 'w' ? 1 : -1, val = c => (c === 'win' ? 1500 : c === 'loss' ? -1500 : 0) * stm;
     const mine = fens[i].split(' ')[1] === g.color;
     const seen = new Set(), lines = [];
     for (const m of res.moves) { if (seen.has(m.cat) && lines.length >= 1 && !mine) break; lines.push({ t: 'c', v: val(m.cat), pv: [m.uci], tb: 1 }); seen.add(m.cat); if (lines.length >= (mine ? 3 : 1)) break; }
     if (!lines.length) lines.push({ t: 'c', v: val(res.cat), pv: [], tb: 1 });
     g.ev[i] = { b: res.best ? res.best.uci : null, l: lines, d: 1, tb: 1 };
+    if (probed) probed.add(i);
+    if (onPly) onPly();
   }
   for (let round = 0; round < 3; round++) {
     const plies = recheckPlies(g);
     if (!round && g.lev) { for (const i of LI.levPlies(g)) if (!plies.includes(i)) plies.push(i); plies.sort((x, y) => x - y); } // where Lichess's deeper look flags a move the quick pass did not (js/sites.js)
     if (!plies.length) break;
     total += plies.length;
-    for (const i of plies) {
+    while (plies.length) {
       if (sid != null && sid !== SID) return -1;
       if (stale && stale()) return -1;
+      const want = checkNext(g, labelGame(g), plies), i = plies.splice(want == null ? 0 : plies.indexOf(want), 1)[0];
+      if (g.ev[i] && g.ev[i].d) { total--; continue; } // (checked meanwhile: the queue and an open review check the same game)
       if (onStep) onStep(++k, total);
       const mine = fens[i].split(' ')[1] === g.color;
-      const r = await engine.search(fens[i], { nodes: engine.budget('deep'), multipv: mine ? 3 : 1, bg: true, full: true, resume }); // the same budget for both sides; lines of 6+ plies (js/pv.js)
+      const r = await search(fens[i], { nodes: engine.budget('deep'), multipv: mine ? 3 : 1, bg: true, full: true, resume, owner }); // the same budget for both sides; lines of 6+ plies (js/pv.js)
       if (!r.l.length) return -1; // cancelled
       g.ev[i] = { ...r, d: 1 };
       if (save && k % 3 === 0) save(g);
+      if (onPly) onPly();
+      if (enough && enough()) return k;
     }
   }
+  delete g.half;
   const rule = !g.deep ? RECHECK_RULE : g.deep.r >= 2 ? g.deep.r : null; // a game first checked with an older rule stays on it (recheckPlies), so opening it never starts a new round of deep work
   g.deep = { engine: engine.kind(), at: Date.now(), ...(rule ? { r: rule } : {}) }; // r: 2 = checked with the rule that also looks at his losing moves of 10; 3 = his moves by the same rule as yours
   const dv = S.meta.devices && S.meta.devices[engine.isPhone() ? 'phone' : 'pc'];
@@ -1051,10 +1072,20 @@ function addGame(g, cls, { lazy = false } = {}) {
 // The one-time labelling of games stored before js/review.js (about 15-50 ms each): in idle slices after the first screen, each saved with its
 // labels; then the lists on screen are drawn again with the real counts. A game labelled meanwhile (opened, deepened) is left alone.
 function relabelLater(list) {
+  for (const g of list) BGW.lab.add(g.id);
   bgAll(list, g => { const l = S.labels[g.id]; return S.byId[g.id] === g && !!l && l.lazy ? { lab: true } : null; }, g => {
-    const l = S.labels[g.id]; if (S.byId[g.id] !== g || !l || !l.lazy) return;
-    setLabels(g); store.put('games', g.id, gameDoc(g)).catch(() => {});
+    const l = S.labels[g.id]; BGW.lab.delete(g.id);
+    if (S.byId[g.id] === g && l && l.lazy) { setLabels(g); BGW.due.add(g.id); }
+    keepWhenDone(g.id);
   }, () => { if (list.length && listPage(['today', 'games', 'me', 'progress'])) routeIdle(); quickKick(); });
+}
+// After a start up to three background jobs change a stored game (relabelLater, clsLater, its skill facts): it is written once, by the one
+// that finishes with it last, and not at all when nothing came out different.
+const BGW = { lab: new Set(), cls: new Set(), due: new Set() };
+function keepWhenDone(id) {
+  if (!BGW.due.has(id) || BGW.lab.has(id) || BGW.cls.has(id) || SKQ.cur === id || SKQ.q.includes(id)) return;
+  BGW.due.delete(id);
+  const g = S.byId[id]; if (g) store.put('games', id, gameDoc(g)).catch(() => {});
 }
 // ---- the background classifications and labels, in slices (docs/notes/2026-12-18-perf.md) ----
 // One queue, one game at a time, after the page is idle: the game is copied (its moves, lines and threat searches as they are now), classified
@@ -1141,8 +1172,12 @@ const gameDoc = g => ({ ...asStored(g), cls: S.cls[g.id], clsv: S.clsStale.has(g
 // (S.thrVer) and the list screens are drawn again.
 function clsLater(list) {
   if (!list.length) return;
-  for (const g of list) S.clsStale.add(g.id);
-  bgAll(list, g => (S.byId[g.id] === g ? { cls: true } : null), (g, r) => { if (S.byId[g.id] !== g) { S.clsStale.delete(g.id); return; } if (r.ok) S.clsStale.delete(g.id); store.put('games', g.id, gameDoc(g)).catch(() => {}); },
+  for (const g of list) { S.clsStale.add(g.id); BGW.cls.add(g.id); }
+  bgAll(list, g => (S.byId[g.id] === g ? { cls: true } : null), (g, r) => {
+    BGW.cls.delete(g.id);
+    if (S.byId[g.id] !== g) S.clsStale.delete(g.id); else { if (r.ok) S.clsStale.delete(g.id); BGW.due.add(g.id); }
+    keepWhenDone(g.id);
+  },
     () => { S.thrVer = (S.thrVer || 0) + 1; if (listPage(['today', 'games', 'me', 'progress'])) routeIdle(); });
 }
 // The one blunder number (Blunder plus Miss with a loss of 20 or more) for the games list, the week, the streak, the XP and the import message.
@@ -1475,7 +1510,7 @@ let holding = false;
 function holdEngine() { if (!holding) { holding = true; engine.hold(); } }
 function releaseEngine() { if (holding) { holding = false; engine.release(); } }
 const LEAVERS = new Set(); // things a screen undoes when it is left (a key listener)
-function cleanup() { ANAFN = null; DEMO = null; NAVP = null; ONFLIP.clear(); if (rvKeyH) { document.removeEventListener('keydown', rvKeyH); rvKeyH = null; } SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); S.guard = null; releaseEngine(); HU.humanRelease(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
+function cleanup() { ANAFN = null; DEMO = null; NAVP = null; ONFLIP.clear(); if (rvKeyH) { document.removeEventListener('keydown', rvKeyH); rvKeyH = null; } SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); setTimeout(() => restKick(), 0); S.guard = null; releaseEngine(); HU.humanRelease(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
 const NEW_FEATURES = ['surprise', 'refute', 'convert', 'rush', 'vision', 'blind', 'see', 'spar', 'models', 'dtree', 'trades', 'rookend', 'dragon', 'grtree'];
 // nav: a real navigation (a hashchange, go(), leaving a session) animates; 1 = deeper, -1 = shallower. A redraw (routeIdle, a language change) passes nothing.
 let lastDepth = 0, routed = false;
@@ -1776,7 +1811,8 @@ function anaOpen() {
   try { history.pushState({ ana: id, d: (S.navDepth || 0) + 1 }, '', location.href); } catch (e) { /* not allowed here */ }
   navSync();
   window.scrollTo(0, 0);
-  ANA.done = anaBoard(ov, { start: a.fen, color: FLIPPED ? (a.color === 'w' ? 'b' : 'w') : a.color, side: a.color, moves: a.moves, ply: a.ply, back: here(), alive: () => !!ANA && ANA.id === id, own: true });
+  let src = null; try { src = ANA.fn().src || null; } catch (e) { /* a screen that names no game */ } // (his game's rid: its moves keep the review's labels)
+  ANA.done = anaBoard(ov, { start: a.fen, color: FLIPPED ? (a.color === 'w' ? 'b' : 'w') : a.color, side: a.color, moves: a.moves, ply: a.ply, src, back: here(), alive: () => !!ANA && ANA.id === id, own: true });
   { const z = view.querySelector('.bsz span'), oz = ov.querySelector('.bsz span'); if (z && oz) oz.textContent = z.textContent; }
   barPaint();
   if (window.__ct) window.__ct.anaOpenAt = Date.now();
@@ -2432,8 +2468,10 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     // key moments: the 3 biggest drops first, then the rest in move order; a Miss in a game already lost is left out (and counted in a note)
     const ko = keyOrder(g, LB), km = keyMoments(g, LB), ev = c.events.slice().sort((a, b) => a.ply - b.ply);
     const nLost = LB.filter(e => e.color === me && lostMiss(e, LB)).length;
-    // a lost game: Fix my mistakes (the mistakes that matter) is the primary button
-    const nFix = fixMoments(g, LB).length, fixOn = c.score === 0 && nFix > 0; // (the button says what the drill asks)
+    // a lost game: Fix my mistakes (the mistakes that matter) is the primary button; when the review has just asked all of those positions,
+    // stepping through the game is, and the drill is the quiet button beside it
+    const fixes = fixMoments(g, LB), nFix = fixes.length, lostFix = c.score === 0 && nFix > 0; // (the button says what the drill asks)
+    const fixed = lostFix && fixes.every(e => ((rev && rev.kp) || []).includes(e.ply)), fixOn = lostFix && !fixed;
     const kmRow = e => `<button type="button" class="item" data-p="${e.ply}"><span>${lbIcon(e.label, '', e.ply)} <b>${esc(moveLabel(e.ply))}</b> <small>${esc(LABEL_EN[e.label])}</small><br><small>${Math.round(e.wb)}% → ${Math.round(e.wa)}%</small></span></button>`;
     const kmHtml = !km.length ? '<p id="rv-key">No mistakes worth flagging in this game.</p>'
       : `<div id="rv-key"><div class="list">${(ko.top.length ? ko.top : ko.rest).map(kmRow).join('')}</div>${ko.top.length && ko.rest.length ? `<p class="note rvkrest">${esc(RT.kmRest)}</p><div class="list">${ko.rest.map(kmRow).join('')}</div>` : ''}</div>`;
@@ -2478,7 +2516,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
         </div>
       </section>
       <div class="actions">${fixOn ? `<button type="button" class="alt" id="rv-start">${esc(RT.startReview)}</button><button type="button" id="rv-fix">${esc(RT.fixMine(nFix))}</button>`
-        : `${first ? `<button type="button" class="alt" id="rv-mine">${esc(RT.yourMistakes)}</button>` : ''}<button type="button" id="rv-start">${esc(RT.startReview)}</button>`}</div>`;
+        : `${fixed ? `<button type="button" class="alt" id="rv-fix">${esc(RT.fixMine(nFix))}</button>` : first ? `<button type="button" class="alt" id="rv-mine">${esc(RT.yourMistakes)}</button>` : ''}<button type="button" id="rv-start">${esc(RT.startReview)}</button>`}</div>`;
     menuAdd(view, [['playhere', 'Play on'], ['analyze', 'Analyze here']]);
     wireFolds();
     setDeep(deepMsg); paintGraph(); hookGraph();
@@ -2674,7 +2712,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     $('#rv-lback').hidden = !off;
     const plain = !!retry && !fx, done = s === 'right' || s === 'shown', after = plain && done && nextPly(retryPlies(LB, me), retry.p) != null;
     stateBtn('rv-again', s === 'wrong' && !fx || s === 'unknown', 'Try again', retryAgain, { main: true });
-    stateBtn('rv-showme', (plain && s === 'wrong') || stuck, 'Show me', stuck ? fixGiveUp : retryShowMe);
+    stateBtn('rv-showme', (plain && (s === 'wrong' || s === 'ask' && !!retry.closer)) || stuck, 'Show me', stuck ? fixGiveUp : retryShowMe);
     stateBtn('rv-rnext', after, RT.nextMistake, nextRetry, { main: true, key: !!(window.matchMedia && matchMedia('(pointer: fine)').matches) });
     stateBtn('rv-rback', plain, 'Back to the game', () => showPos(cur), { main: done && !after, inBar: s !== 'wrong' });
     for (const [id, show] of [['rv-sum', !off && dn.hidden], ['playhere', !off], ['analyze', !off]]) { const b = $('#' + id); if (b) b.hidden = !show; }
@@ -2980,11 +3018,11 @@ function vGame(rid, plyArg, { preview = false } = {}) {
       const L = LB[p];
       el.innerHTML = `<p class="rvfixk"><b>${esc(RT.fixOf(fix.k + 1, fix.list.length))}</b></p>` + (s === 'ask' ? `${asking}${retry.closer ? '' : `<p class="note">${esc(RT.fixOnce)}</p>`}` : s === 'check' ? checking
         : s === 'unknown' ? `<p class="msg warn" id="rv-unknown">${esc(vUnknown)}</p>`
-        : `<p class="msg ${s === 'right' ? 'ok' : 'bad'}">${esc(s === 'right' ? vRight : vNot)}</p>${bestSan && differs ? `<p>${esc(s === 'right' ? RT.alsoGood(bestSan) : RT.bestWas(bestSan))}</p>` : ''}${s === 'wrong' && retry.why ? `<p>${esc(retry.why)}</p>` : ''}<p><span>${esc(RT.head(L.label, san))}</span> <span data-notr>${Math.round(L.wb)}% → ${Math.round(L.wa)}%</span></p>`);
+        : `<p class="msg ${s === 'right' ? 'ok' : 'bad'}">${esc(s === 'right' ? vRight : vNot)}</p>${bestSan && differs ? `<p>${esc(s !== 'right' ? RT.bestWas(bestSan) : retry.better ? RT.evenStronger(bestSan) : RT.alsoGood(bestSan))}</p>` : ''}${s === 'wrong' && retry.why ? `<p>${esc(retry.why)}</p>` : ''}<p><span>${esc(RT.head(L.label, san))}</span> <span data-notr>${Math.round(L.wb)}% → ${Math.round(L.wa)}%</span></p>`);
       return;
     }
     el.innerHTML = s === 'ask' ? asking : s === 'check' ? checking
-      : s === 'right' ? `<p class="msg ok">${esc(vRight)}</p>${differs && bestSan ? `<p>${esc(RT.alsoGood(bestSan))}</p>` : ''}`
+      : s === 'right' ? `<p class="msg ok">${esc(vRight)}</p>${differs && bestSan ? `<p>${esc(retry.better ? RT.evenStronger(bestSan) : RT.alsoGood(bestSan))}</p>` : ''}`
       : s === 'shown' ? `<p>${esc(RT.bestWas(bestSan))}</p>`
       : s === 'unknown' ? `<p class="msg warn" id="rv-unknown">${esc(vUnknown)}</p>`
       : `<p class="msg bad">${esc(vNot)}</p>${retry.why ? `<p class="rvwhy">${esc(retry.why)}</p>` : ''}`;
@@ -2997,13 +3035,18 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     // his move and the best one, from one search at one depth (js/retry.js gradeMove, js/engine.js retryDepth); a failed search: "couldn't check"
     // (?dev: window.__ct.retrySearch stands in for the engine, so the e2e can make a search fail)
     const search = (window.__ct && window.__ct.retrySearch) || ((f, o) => engine.search(f, o));
-    const gr = await gradeMove({ fen: fens[p], uci, me, lines: ev && ev.l ? ev.l : [], end, search, ...engine.retryDepth(), start: t0, played: g.uci[p] });
+    let gr = await gradeMove({ fen: fens[p], uci, me, lines: ev && ev.l ? ev.l : [], end, search, ...engine.retryDepth(), start: t0, played: g.uci[p] });
+    // a narrow yes is looked at once more, deeper (js/retry.js confirmRight)
+    if (sid === SID) gr = await confirmRight(gr, { fen: fens[p], search, end, uci, played: g.uci[p], me, lines: ev && ev.l ? ev.l : [], next: g.ev[p + 1] && g.ev[p + 1].l && g.ev[p + 1].l[0] });
     if (sid !== SID) return;
     if (!retry || retry.p !== p || retry.state !== 'check') return; // (skipped while the engine looked)
     if (gr.right == null) { retry.state = 'unknown'; retry.tried = uci; if (window.__ct) window.__ct.retry = { right: null, ms: Date.now() - t0, uci, error: gr.error || 'no lines' }; renderCoach(); renderBar(); return; }
-    const right = gr.right === true;
-    if (closer(gr, { uci, played: g.uci[p], me, lines: ev && ev.l ? ev.l : [], next: g.ev[p + 1] && g.ev[p + 1].l && g.ev[p + 1].l[0] })) { // better than the game's move, not good enough: no try, his to move again
-      retry.state = 'ask'; retry.closer = true; if (retry.fix) retry.had = uci; if (window.__ct) window.__ct.retry = { right: false, closer: true, tried: gr.tried, best: gr.best, ms: Date.now() - t0, uci };
+    const judged = { uci, played: g.uci[p], me, lines: ev && ev.l ? ev.l : [], next: g.ev[p + 1] && g.ev[p + 1].l && g.ev[p + 1].l[0] };
+    // a move that repairs the mistake is right too, and the sentence names the stronger one (js/retry.js repairs)
+    const better = gr.right === false && repairs(gr, judged), right = gr.right === true || better;
+    retry.better = better;
+    if (!better && closer(gr, judged)) { // better than the game's move, not good enough: no try, his to move again
+      retry.state = 'ask'; retry.closer = true; retry.best = ev && ev.l.length ? ev.l[0].pv[0] : null; if (retry.fix) retry.had = uci; if (window.__ct) window.__ct.retry = { right: false, closer: true, tried: gr.tried, best: gr.best, ms: Date.now() - t0, uci };
       renderCoach(); renderBar(); const my = tok;
       setTimeout(() => { if (my === tok && sid === SID && retry && retry.p === p && retry.closer && retry.state === 'ask') retryAgain(); }, 500);
       return;
@@ -3087,9 +3130,11 @@ function vGame(rid, plyArg, { preview = false } = {}) {
 
   // the start, the key moments and the end. A game with no analysed move of his has no start: its summary says where the analysis stands.
   const kr = keyReview({ view, g, rev, sfx, esc, resultKind: c.score === 1 ? 'win' : c.score === 0 ? 'loss' : 'draw', startFen: g.startFen || ANA_START,
-    labels: () => LB, alive: () => sid === SID, tracked: () => track, busy: () => !!deepPend, engage, save: () => checkDone(true),
+    labels: () => LB, alive: () => sid === SID, preview: () => preview, tracked: () => track, pending: () => deepPend, wait: () => window.__ct && window.__ct.krWait, engage, save: () => checkDone(true),
     header: head, badge: () => fpHead(), bar: topbar, newBoard: (el, o) => { if (board) board.destroy(); board = new Board(el, o); return board; },
-    dropBoard: () => { if (board) { board.destroy(); board = null; } }, board: () => board, demo: boardDemo, anaHere,
+    dropBoard: () => { if (board) { board.destroy(); board = null; } }, board: () => board, demo: boardDemo,
+    anaHere: fn => anaHere(() => { const a = fn(); return a && { ...a, src: rid }; }), // (the game's own moves keep its labels there)
+    leftLine: () => (track ? leftOwnLine(g) : null),
     full: () => go(`game-${rid}-full`), mode: m => { mode = m; }, whyWrong, soon,
     // a try the stored lines do not settle is graded as Retry grades it (e2e/keyrev.mjs stands in for the engine with retrySearch)
     search: (f, o) => ((window.__ct && window.__ct.retrySearch) || ((a, b) => engine.search(a, b)))(f, o), depth: () => engine.retryDepth(),
@@ -3126,11 +3171,20 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const y = window.scrollY; renderSummary(); window.scrollTo(0, y); // (the folds he opened are in S.folds)
   }
   // games analyzed before the deeper check: check their key moments now, while you look
-  if (!(recheckPlies(g).length || fens.some((f, i) => g.ev[i] && !g.ev[i].tb && TB.pieces(f) <= 7))) quickNow();
+  if (!(recheckPlies(g).length || tbLeft(g, fens).length)) quickNow();
   else {
-    deepPend = new Set(recheckPlies(g));
-    const unhold = () => { if (!deepPend) return; deepPend = null; if (sid !== SID) return; if (mode === 'start') kr.start(); else if (mode === 'step' && !retry && !lineOn) renderCoach(); }; // the check stopped: say what the quick evals say
-    engine.start().then(() => deepCheck(g, (k, n) => setDeep(n ? `Double-checking the key moments deeper (${k} of ${n})…` : 'Checking the endgame with the tablebase…'), sid, { resume: true })).then(n => {
+    // not yet known: the positions still to be searched and the endings the tablebase has not been asked about
+    const probed = new Set(), pendNow = () => new Set([...recheckPlies(g), ...tbLeft(g, fens).filter(i => !probed.has(i))]);
+    deepPend = pendNow();
+    const inKr = () => mode === 'start' || mode === 'moment' || mode === 'end';
+    const unhold = () => { if (!deepPend) return; deepPend = null; if (sid !== SID) return; if (inKr()) kr.checked(); else if (mode === 'step' && !retry && !lineOn) renderCoach(); }; // the check stopped: say what the quick evals say
+    // one more position checked: a key moment waiting for it may be shown now (js/keyrev.js sureMoments)
+    const onPly = () => { if (sid !== SID || !deepPend) return; deepPend = pendNow(); if (inKr()) { relabel(); kr.checked(); } };
+    // left before the check ends: the rest is searched in the background (restCheck), a reload or a closed tab included (g.half)
+    if (recheckPlies(g).length && !g.half) { g.half = 1; keepGame(g); }
+    restStop();
+    LEAVERS.add(() => { if (recheckPlies(g).length) restCheck(g); else restKick(); });
+    engine.start().then(() => deepCheck(g, (k, n) => setDeep(n ? `Double-checking the key moments deeper (${k} of ${n})…` : 'Checking the endgame with the tablebase…'), sid, { resume: true, onPly, probed })).then(n => {
       if (n < 0 || sid !== SID) return unhold();
       deepPend = null;
       const before = c.events.map(e => e.ply + e.sev).join();
@@ -3143,7 +3197,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
       // panel (a late deep result never redraws it); they are taken when the Retry ends (flushLate: showPos, renderStep, renderSummary)
       if (retry) { lateDeep = true; return; }
       relabel(); checkDone();
-      if (mode === 'sum') renderSummary(); else if (mode === 'start') kr.start(); else if (mode === 'step' && !lineOn) decorate();
+      if (mode === 'sum') renderSummary(); else if (inKr()) kr.checked(); else if (mode === 'step' && !lineOn) decorate();
       quickNow();
     }).catch(() => { setDeep(''); unhold(); });
   }
@@ -3162,7 +3216,7 @@ function vFix(rid, plyStr, mode = 'review') {
 function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
   const accepted = goodMoves(g.ev[e.ply], g.color), before = fens[e.ply];
   if (window.__ct) window.__ct.fixNow = { accepted, best: e.best }; // (for the e2e: the moves this screen accepts)
-  let tries = 0, finished = false, hinted = false;
+  let tries = 0, finished = false, hinted = false, stronger = false; // stronger: his move was accepted because it repairs the mistake
   const thing = e.kind === 'missed' ? 'missed a win' : e.kind === 'slip' ? 'let a win slip' : e.sev === 'blunder' ? 'blundered' : 'made a mistake';
   const side = g.color === 'w' ? 'White' : 'Black';
   const task = mode === 'deck' ? `As ${side} you ${thing} here: find the best move.` : `As ${side} you played ${moveLabel(e.ply, e.san)}: find something better.`;
@@ -3204,9 +3258,12 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
       if (j.ok == null) { ask(); bsSet(view, 'ask', { prompt: '', msg: PLAYED_TEXT.unsure }); return reset(sidA); } // (no try lost)
     }
     tries++;
-    if (accepted.includes(uci) || (j && j.ok)) {
+    // the same question as the review's Retry: a move that repairs the mistake of the game is right too (js/retry.js repairs)
+    const better = !!j && !j.ok && repairs(j, { uci, played: g.uci[e.ply], me: g.color, lines: g.ev[e.ply].l, next: g.ev[e.ply + 1] && g.ev[e.ply + 1].l && g.ev[e.ply + 1].l[0] });
+    if (accepted.includes(uci) || (j && j.ok) || better) {
       sfx.good(); finished = true; board.disable(); board.clearMarks();
-      answer(true, uci, j && j.tried !== 100 ? PLAYED_TEXT.also(uciToSan(before, uci), uciToSan(before, e.best)) : '');
+      if (better) stronger = true;
+      answer(true, uci, better ? RT.evenStronger(uciToSan(before, e.best)) : j && j.tried !== 100 ? PLAYED_TEXT.also(uciToSan(before, uci), uciToSan(before, e.best)) : '');
       if (onGraded) onGraded(tries === 1 && !hinted);
       return;
     }
@@ -3247,7 +3304,7 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
     })().catch(() => {}).then(() => { checked = true; }); // the check failed: the line as it is
     const bw = explainBetter({ fenBefore: before, best: e.best, betterLine: bef.l[0].pv, betterEval: bef.l[0], me: g.color,
       afterBadLine: after && after.l[0], punishFirst: after && after.l[0] ? after.l[0].pv[0] : null, punishSan: x.punish[0], fenAfterBad: fens[e.ply + 1] });
-    const shown = solved ? uci : e.best;
+    const shown = solved && !stronger ? uci : e.best; // (a repair: what is said and played is the stronger move)
     const say = moveSay(before, shown, true, g.uci[e.ply]) || (shown === e.best && oneSentence(bw.filter(concrete), 14)) || (solved ? 'That was a good move.' : `The best move was ${uciToSan(before, e.best)}.`);
     const showMe = async which => {
       const sid = SID;
@@ -4883,6 +4940,14 @@ function caroMatch(g) {
   return res;
 }
 const plyLabel = (L, san) => `${Math.floor(L / 2) + 1}${L % 2 ? '...' : '.'}${san}`;
+// The game where HE left one of his lines, for the end of its review: -> { say, hash (that line) } or null. Nothing when the opponent
+// left first, when the line ran to its end, or when he never played the opening (it parts at his first move).
+function leftOwnLine(g) {
+  const r = g.startFen ? null : caroMatch(g);
+  if (!r || r.who !== 'me' || r.L < 2 || !r.P) return null;
+  const book = r.book.split(' or '), mv = r.P.moves.split(' ')[r.L];
+  return { say: `You left your line at ${plyLabel(r.L, r.played)} (your line: ${plyLabel(r.L, book.includes(mv) ? mv : book[0])}).`, hash: `${r.T.line}-${r.P.id}` };
+}
 
 /* ---- the opening panel (docs/specs/2026-12-18-opening-panel.md): the name, your repertoire, where you left it, your games ---- */
 // Fills `el` for the position after `moves` (SAN from the start, or from startFen). color = the side he looks from; exclude = a game id left out of "your games".
@@ -9478,10 +9543,21 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
   function moved(uci) { play(uci); }
 
   /* ----- a label for every move he plays (the same rules as the game review: labelMove in js/review.js) ----- */
+  // A move of the game handed over (src) has one label on every screen: the review's, from the game's stored analysis. -> what h.lab holds, or
+  // null (not a game move, or not analysed: it is labelled from this board's searches)
+  let gameLB = null;
+  function gameLab(h) {
+    const g = src && S.byRid[src]; if (!g || (g.startFen || ANA_START) !== R.fen || main[h.k - 1] !== h || !main.slice(0, h.k).every((m, i) => m.uci === g.uci[i])) return null;
+    const L = (gameLB || (gameLB = labelGame(g, { book: bookNow() })))[h.k - 1], before = g.ev[h.k - 1], after = g.ev[h.k];
+    if (!L || !L.label || !before || !before.l || !before.l.length || (after && !(after.l && after.l.length))) return null;
+    return { label: L.label, loss: L.loss, wb: L.wb, wa: L.wa, before, after: after || null, best: before.l[0].pv[0] };
+  }
   // the loss of the move before h (the Miss rule): its label's when it has one (or is being made), else made quietly from its own two searches, one move deep
   // (not the labels of the whole game before it: a game handed over is never labelled as a whole, only the move he stands on and the lines he plays)
   async function lossOf(m) {
-    if (!m.prev || !m.prev.prev) return null;
+    if (!m.prev) return null;
+    { const G = gameLab(m); if (G) return G.loss; }
+    if (!m.prev.prev) return null;
     if (m.labP) { const l = await m.labP; return l ? l.loss : null; }
     if (m.lab) return m.lab.loss;
     return (m.q || (m.q = (async () => {
@@ -9496,6 +9572,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
     const prev = h.prev; if (!prev || !engOn()) return Promise.resolve(null);
     if (h.labP) return h.labP;
     return h.labP = (async () => {
+      const G = gameLab(h); if (G) return (h.lab = G);
       const pl = await lossOf(prev), p2 = prev.prev, p3 = p2 && p2.prev;
       const before = await search(prev.fen), over = new Chess(h.fen).isGameOver(), after = over ? null : await search(h.fen);
       if (!alive() || !before.l.length || (after && !after.l.length)) return null;
@@ -11018,7 +11095,7 @@ const SKL = SX.SK;
 // time in idle slices here. setSkill(g) asks for them again (every path that makes labels calls it); ver: an answer for an older ask is dropped.
 // The worker stops after idleMs without work and starts again on demand; a game it does not answer within ms is made in idle slices instead
 // (the worker is restarted for the next one), so the card never stays on "Reading your games". Three such games in a row: slices only.
-const SKQ = { q: [], ver: {}, running: null, worker: null, dead: false, wait: new Map(), t: 0, bad: new Set(), ms: 10000, idleMs: 30000, idle: 0, late: 0 };
+const SKQ = { q: [], cur: null, ver: {}, running: null, worker: null, dead: false, wait: new Map(), t: 0, bad: new Set(), ms: 10000, idleMs: 30000, idle: 0, late: 0 };
 function setSkill(g) {
   if (!g || !g.ev || !g.ev.length || g.pending) return;
   SKQ.ver[g.id] = (SKQ.ver[g.id] || 0) + 1; SKQ.bad.delete(g.id);
@@ -11064,13 +11141,17 @@ function skillPump() {
       await idleWait();
       while (SKQ.q.length) {
         const id = SKQ.q.shift(), g = S.byId[id], ver = SKQ.ver[id];
-        if (!g || !g.ev || g.pending) continue;
-        let f = null; try { f = await skillFactsOf(g); } catch (e) { f = null; }
-        if (S.byId[id] !== g || SKQ.ver[id] !== ver) continue; // gone, or asked again meanwhile (queued again)
-        if (!f) { SKQ.bad.add(id); continue; }
-        S.skf[id] = f;
-        if (S.imported.has(id)) store.put('games', id, gameDoc(g)).catch(() => {});
-        skillDirty();
+        SKQ.cur = id;
+        try {
+          if (!g || !g.ev || g.pending) continue;
+          let f = null; try { f = await skillFactsOf(g); } catch (e) { f = null; }
+          if (S.byId[id] !== g || SKQ.ver[id] !== ver) continue; // gone, or asked again meanwhile (queued again)
+          if (!f) { SKQ.bad.add(id); continue; }
+          const same = !!S.skf[id] && JSON.stringify(S.skf[id]) === JSON.stringify(f);
+          S.skf[id] = f;
+          if (!same && S.imported.has(id)) BGW.due.add(id);
+          skillDirty();
+        } finally { SKQ.cur = null; keepWhenDone(id); }
       }
     } finally {
       SKQ.running = null; skillDirty(true);
@@ -12035,20 +12116,60 @@ async function analyseGame(g) {
   const w = auto ? 0.6 : 1; // the quick pass is about 60% of a game's time, the deep check of its key moments the rest (a game that is not checked deep: all of it)
   const ok = await analyseQuick(g, { stale, search: engine.search, budget: engine.budget, save: savePending, progress: (k, n) => setProg(g, w * k / n, { move: Math.ceil(k / 2), of: Math.ceil((n - 1) / 2) }) });
   if (!ok) return false;
+  let early = false;
   if (auto) {
-    const r = await deepCheck(g, (k, n) => setProg(g, 0.6 + 0.4 * (n ? k / n : 0), n ? { key: k, of: n } : { tb: 1 }), null, { save: savePending, stale });
+    // the game he brought himself and is waiting for: ready as soon as its first key moment is checked (the rest behind it: restCheck)
+    const enough = Y.hand === g.id ? () => (early = sureMoments(g, labelGame(g), new Set(recheckPlies(g))).length > 0) : null;
+    const r = await deepCheck(g, (k, n) => setProg(g, 0.6 + 0.4 * (n ? k / n : 0), n ? { key: k, of: n } : { tb: 1 }), null, { save: savePending, stale, enough });
     if (r < 0) return false;
   }
   await quickCheck(g, { stale }); // a label that still waits (stopped here, or a failed search) is done by quickKick later
-  const T = anaTimes()[kind]; T.push(Date.now() - t0); if (T.length > 5) T.shift();
+  const T = anaTimes()[kind]; if (!early) T.push(Date.now() - t0); if (T.length > 5) T.shift();
   try { localStorage.setItem(ANA_KEY, JSON.stringify(Y.times)); } catch (e) { /* none */ }
   return true;
+}
+// Games whose deeper check is half done (g.half): finished at their first checked moment (analyseGame), left in the middle of their review, or
+// cut by a reload or a closed tab (restResume). One background queue, one game at a time, the newest first. It waits while he waits for
+// something else: a game being analysed, or a game open (its review runs its own check).
+const REST = { q: new Set(), running: null, cut: 0, fails: new Map() };
+const restBusy = () => !!S.sync.running || location.hash.startsWith('#game-');
+const keepGame = g => store.put('games', g.id, gameDoc(g)).catch(() => {});
+function restCheck(g) { REST.q.add(g.id); restKick(); }
+function restResume() { for (const g of S.games) if (g.half && recheckPlies(g).length) REST.q.add(g.id); restKick(); }
+// its search gives way at once to what he waits for
+function restStop() { REST.cut++; engine.cancelOwner('rest'); }
+function restKick() {
+  if (REST.running || S.loadError || !REST.q.size || restBusy()) return REST.running;
+  return REST.running = (async () => {
+    try {
+      await engine.startBackground();
+      while (!restBusy()) {
+        const g = [...REST.q].map(id => S.byId[id]).filter(Boolean).sort((a, b) => b.end - a.end)[0];
+        if (!g) { REST.q.clear(); break; }
+        if (!recheckPlies(g).length) { REST.q.delete(g.id); continue; }
+        const before = (S.cls[g.id]?.events || []).map(e => e.ply + e.sev).join(), cut = REST.cut;
+        const stale = () => S.byId[g.id] !== g || restBusy();
+        const n = await deepCheck(g, null, null, { stale, save: keepGame, owner: 'rest' }).catch(() => -1);
+        if (n < 0) { // cut short: again later; a search that fails twice by itself waits for the next start (g.half stays)
+          if (!stale() && cut === REST.cut) { const k = (REST.fails.get(g.id) || 0) + 1; REST.fails.set(g.id, k); if (k > 1) REST.q.delete(g.id); }
+          continue;
+        }
+        REST.q.delete(g.id);
+        if (S.byId[g.id] !== g) continue;
+        S.cls[g.id] = classifyGame(g); setLabels(g); keepGame(g);
+        if (before === S.cls[g.id].events.map(e => e.ply + e.sev).join()) continue;
+        if (g.thr) { delete g.thr.k; delete g.thr.done; if (thrAuto()) thrCatchUp(); }
+        if (listPage(['today', 'games'])) routeIdle();
+      }
+    } finally { REST.running = null; }
+  })();
 }
 function pumpQueue() {
   const Y = S.sync;
   if (Y.running) return Y.running;
   if (S.loadError || seedHold || !S.queue.length || (Y.err && Date.now() - Y.errAt < 30000)) return Promise.resolve();
   Y.err = null;
+  restStop();
   return Y.running = (async () => {
     let any = false;
     try {
@@ -12067,6 +12188,7 @@ function pumpQueue() {
         if (Y.skip.has(g.id)) { adoptStored(Y.skip.get(g.id)); Y.skip.delete(g.id); continue; }
         const first = !S.games.length;
         finishGame(g, { scan: false }); any = true; if (thrAuto()) thrCatchUp(); // its threat searches, in the background
+        if (Y.hand === g.id) { Y.hand = null; if (anaKind(g) === 'deep' && recheckPlies(g).length) restCheck(g); } // (its check: once this queue is done)
         if (first && listPage(['today', 'games'])) routeIdle(); // the very first game shows at once, not when the whole run ends
         if (g.end >= (Y.doneEnd || 0)) { Y.doneEnd = g.end; Y.ready = { rid: g.rid, opp: g.opp }; } // ("ready" names the newest game of the run: they come newest first, an older one finishing later does not take its place)
       }
@@ -12076,6 +12198,7 @@ function pumpQueue() {
       if (any) { caroCheckGames(); surpriseScan(); quickKick(); fpKick(); } // (fpKick: the new games' opponents)
       refreshPill();
       if (any && listPage(['today', 'games', 'dayplay'])) routeIdle(); // the list and Today show the new game
+      restKick();
     }
   })();
 }
@@ -12128,7 +12251,7 @@ async function namesKick() {
   } catch (e) { /* silent */ }
   finally { NAMES.busy = false; }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { syncKick(); repairKick(); quickKick(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { syncKick(); repairKick(); quickKick(); restKick(); } });
 window.addEventListener('focus', () => { if (document.visibilityState === 'visible') syncKick(); }); // (a desktop window in front again: the tab was never hidden)
 window.addEventListener('online', () => { if (document.visibilityState === 'visible') syncKick(); });
 // While the app is open and in front: a fetch every 3 minutes, and the "2 min ago" on Today and Games kept true. Nothing while it is hidden.
@@ -12180,6 +12303,7 @@ async function runImport2(text, li = null, own = false) {
   }
   prog.innerHTML = `${brokenNote(true)}<div id="qprog"></div>`;
   const todo = new Set((await takeStored(fresh)).map(g => g.id)); // (a game the cloud job or another device finished is taken as it is)
+  if (todo.size === 1) S.sync.hand = [...todo][0]; // (one game, and he waits for it here: analyseGame)
   enqueue([...c.fresh, ...LI.queueOrder(l.fresh)].filter(g => todo.has(g.id))); // (Lichess's games where it saw a big mistake of his first)
   tickImport();
   if (S.sync.running) await S.sync.running; else await pumpQueue();
@@ -12282,7 +12406,7 @@ async function bootWarm(rep, url) {
   }
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { store, addXP, setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, engineRequests: () => engine.requests(), ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, startOver, bringBack, resetOf, oldLeft, dayLimit, mergeServer, startLearn, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { store, addXP, setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, engineRequests: () => engine.requests(), ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, startOver, bringBack, resetOf, oldLeft, dayLimit, mergeServer, startLearn, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), ingest: ingestGames, thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { RC: RCD, resultScreen, lessonList: () => LESSONS, navState: () => ({ inSession, guard: !!S.guard, ana: !!ANA, depth: S.navDepth || 0 }) }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
   // dev only (e2e/todaywork.mjs): Today counted again from nothing: every game at once, as before the slices, or all of it in slices; keep: the page shown stays
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { weakSpots, todayAgain: ({ sliced = false, keep = false } = {}) => { punCache = swapCache = todayJob = null; matchCache.clear(); for (const g of S.games) thrKept.delete((S.cls[g.id] || {}).events); if (!sliced) { swapPoolNow(); convPoolNow(); } else todayBudget = 0; if (!keep) view.innerHTML = ''; route(); todayBudget = TODAY_MS; } });
@@ -12372,7 +12496,7 @@ async function bootWarm(rep, url) {
   // the derived data (js/dcache.js) is kept for the next start: once the first background work is likely done, and whenever the page is hidden
   setTimeout(dcKeep, 20000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') dcKeep(); });
-  if (store.storageMode() === 'db') { syncKick(); repairKick(); quickKick(); } // (memory mode starts them after a backup is loaded, see loadBackupMemory)
+  if (store.storageMode() === 'db') { syncKick(); repairKick(); quickKick(); restResume(); } // (memory mode starts them after a backup is loaded, see loadBackupMemory)
   if (thrAuto()) setTimeout(thrCatchUp, 4000); // the threat searches his games still lack, after the first screen
   if (store.storageMode() !== 'db' && fpOn()) setTimeout(fpKick, 1500); // (memory mode, ?dev&fp: the opponents' statuses without a sync; db mode starts them from syncKick)
   // not signed in (the dev mode, or a real visitor without an account): said for 5 s, then gone, so it never sits on the buttons of a session

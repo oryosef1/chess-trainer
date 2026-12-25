@@ -95,6 +95,8 @@ export async function keys({ url, browser }) {
 
       // the game review: Enter on the summary is Fix my mistakes; in the step-through Next key moment; Esc leaves the review
       const rid = await page.evaluate(() => { const S = window.__ct.S; const g = S.games.find(x => S.imported.has(x.id) && S.cls[x.id].score === 0 && window.__ct.nBl(x) > 0); return g && g.rid; });
+      // (a game not reviewed opens on its first question: the start page, and Enter on it, is a reviewed game's)
+      await page.evaluate(rid => { const S = window.__ct.S, g = S.byRid[rid]; S.reviews[g.id] = { id: g.id, flags: {}, done: true }; }, rid);
       await go(page, 'games', 1200); await go(page, 'game-' + rid, 2500);
       // the start of the review: Enter is its one button, and on a moment the board waits (Enter does nothing), Esc leaves
       check(dev, 'review start: the main button shows Enter in its title', (await title(page, '#krgo')) === 'Enter', '');

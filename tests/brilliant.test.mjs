@@ -24,7 +24,7 @@ const GREEK = 'r1bq1rk1/pppn1ppp/4p3/3pP3/3P4/3B1N2/PPP2PPP/RNBQK2R w KQ - 0 8';
 const greek = o => label(GREEK, 'd3h7', { best: [150, ['d3h7', 'g8h7', 'f3g5']], second: [20, ['e1g1']], reply: [150, ['g8h7', 'f3g5', 'h7g8', 'd1h5', 'f8e8', 'h5h7']], ...o });
 
 test('a real sacrifice the quick search does not see is Brilliant', () => {
-  assert.equal(LABV, 4);
+  assert.equal(LABV, 5);
   assert.equal(greek({ q: 'e1g1' }).label, 'brilliant');
   // the deficits: +1 after Bxh7+ (a pawn taken), then 2 down after Kxh7 and still 2 after Ng5+
   assert.deepEqual(sacrifice(GREEK, after(GREEK, 'd3h7'), line(150, ['g8h7', 'f3g5', 'h7g8'])).deficits, [-1, 2, 2]);

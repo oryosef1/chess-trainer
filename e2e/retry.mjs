@@ -113,7 +113,7 @@ export async function retry({ url, browser }) {
         await waitFor(page, () => window.__tb.inputOn, 5000); s = await st(page);
         const txt = await page.evaluate(() => [document.querySelector('#rv-closer')?.textContent || '', document.querySelector('#rv-closer + p')?.textContent || '']);
         check(dev, 'a move better than the game\'s but not good enough: "Closer", "Better than ..., but there is a stronger move.", not wrong, the position again, his to move',
-          (en ? txt[0] === 'Closer' && txt[1] === `Better than ${san}, but there is a stronger move.` : txt[0] === 'קרוב יותר' && /^עדיף .*אבל יש מסע חזק יותר\.$/.test(txt[1])) && s.state === 'ask' && s.fen === fens[p0] && s.input && s.bad === 0 && s.good === 0 && !(await page.$('#rv-showme')),
+          (en ? txt[0] === 'Closer' && txt[1] === `Better than ${san}, but there is a stronger move.` : txt[0] === 'קרוב יותר' && /^עדיף .*אבל יש מסע חזק יותר\.$/.test(txt[1])) && s.state === 'ask' && s.fen === fens[p0] && s.input && s.bad === 0 && s.good === 0 && !!(await page.$('#rv-showme')),
           JSON.stringify({ txt, ...s }).slice(0, 300));
         await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `retry-closer-${dev}`);
         await page.evaluate(() => { delete window.__ct.retrySearch; });

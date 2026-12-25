@@ -8,6 +8,7 @@ const { Chess } = await import('../lib/chess.js');
 const { fensOf, winFor, material, resultScore, goodMoves } = await import('../js/core.js');
 const { makeBook, labelGame, mistakePlies, reviewState, keyOrder, graphPoints, LOST_W } = await import('../js/review.js');
 const K = await import('../js/keyrev.js');
+const { repairs } = await import('../js/retry.js');
 const { mask, unmaskHe, queenFix, hasHebrew } = await import('../js/i18n.js');
 const { HE } = await import('../js/i18n-he.js');
 
@@ -59,6 +60,39 @@ test('moments: a missed win replaces the smallest of three bigger drops; the sam
   assert.deepEqual(K.momentPlies(fake, L).filter(p => p >= ply(12)), [ply(13)], 'one of the two positions with the same better move');
 });
 
+/* ---------- while the deeper check runs ---------- */
+test('moments while the check runs: only one whose own positions are checked, and those are searched first, in move order', () => {
+  let seen = 0;
+  for (const { g, L, plies } of all()) {
+    const rests = p => [p - 1, p, p + 1];
+    assert.deepEqual(K.sureMoments(g, L, null), plies, g.id);
+    assert.deepEqual(K.sureMoments(g, L, new Set()), plies, g.id);
+    for (const p of plies) for (const i of rests(p)) assert.ok(!K.sureMoments(g, L, new Set([i])).includes(p), `${g.id} ${p}: shown while ${i} is not checked`);
+    if (!plies.length) { assert.equal(K.checkNext(g, L, [0, 1, 2]), null, g.id); continue; }
+    seen++;
+    // every position flagged at once: the first moment is sure after at most 3 searches
+    const left = g.san.map((_, i) => i), pend = new Set(left);
+    let n = 0;
+    while (!K.sureMoments(g, L, pend).length) { const i = K.checkNext(g, L, left); left.splice(left.indexOf(i), 1); pend.delete(i); n++; }
+    assert.ok(n <= 3 && K.sureMoments(g, L, pend)[0] === plies[0], `${g.id}: ${n} searches`);
+  }
+  assert.ok(seen >= 10);
+});
+
+test('moments are asked in move order: a later one waits while an earlier one is not checked, and a stalled check still has the checked ones', () => {
+  let seen = 0;
+  for (const { g, L, plies } of all()) {
+    if (plies.length < 2 || plies[1] - plies[0] <= 2) continue;
+    seen++;
+    const pend = new Set([plies[0]]);
+    assert.deepEqual(K.sureMoments(g, L, pend), [], g.id);
+    assert.ok(K.checkedMoments(g, L, pend).includes(plies[1]) && !K.checkedMoments(g, L, pend).includes(plies[0]), g.id);
+    assert.ok(K.unchecked(plies[0], pend) && !K.unchecked(plies[1], pend), g.id);
+    for (const p of plies) assert.ok(K.isMoment(g, L, p), `${g.id} ${p}`);
+  }
+  assert.ok(seen >= 3);
+});
+
 /* ---------- answered, and reviewed ---------- */
 test('state: answering all the moments reviews the game; it stays reviewed; old reviews still count', () => {
   const rev = { id: 'x', gameId: 'x' }, plies = [10, 20, 30];
@@ -96,8 +130,11 @@ test('accepted: the stored lines close to the best, and any mate', () => {
     const fen = x.fens[p];
     assert.ok(K.accepted(x.g, p, fen, x.g.ev[p].l[0].pv[0]), where(x, p));
     assert.ok(!K.accepted(x.g, p, fen, x.g.uci[p]), `${where(x, p)}: the move he played is not an answer`);
-    for (const l of x.g.ev[p].l) if (K.accepted(x.g, p, fen, l.pv[0]) && !new Chess(after(fen, l.pv[0])).isCheckmate())
-      assert.ok(winFor(x.g.ev[p].l[0], x.g.color) - winFor(l, x.g.color) <= 5, where(x, p));
+    for (const l of x.g.ev[p].l) if (K.accepted(x.g, p, fen, l.pv[0]) && !new Chess(after(fen, l.pv[0])).isCheckmate()) {
+      // within 5 of the best, or a repair of the mistake (retry.js): under 10 from the best
+      const loss = winFor(x.g.ev[p].l[0], x.g.color) - winFor(l, x.g.color);
+      assert.ok(loss <= 5 || loss < 10 && repairs({ tried: winFor(l, x.g.color), best: winFor(x.g.ev[p].l[0], x.g.color) }, { uci: l.pv[0], played: x.g.uci[p], me: x.g.color, lines: x.g.ev[p].l, next: K.nextLine(x.g, p) }), where(x, p));
+    }
   }
 });
 
@@ -168,6 +205,10 @@ test('reasons: every sentence is true on its board', () => {
     const punishes = ['fork', 'defender', 'threat'].includes(r.kind) || r.kind === 'loses' && !r.say.includes(r.m);
     assert.ok(r.say.includes(punishes ? r.played : r.m) && /\.$/.test(r.say) && !/undefined|null|NaN/.test(r.say), `${at}: ${r.say}`);
     assert.ok(r.say.split(/\s+/).length <= 16, `${at}: too long: ${r.say}`);
+    // the answer names the better move first; the caption under that move is about it
+    const answer = K.betterSay(r);
+    assert.ok(answer.startsWith(`Better was ${r.m}`) && /^Better was \S+(\.|: .+\.)$/.test(answer) && answer.split(/\s+/).length <= 19, `${at}: ${answer}`);
+    assert.ok(K.captionSay(r).includes(r.m) && !K.captionSay(r).startsWith('After '), `${at}: ${K.captionSay(r)}`);
     const line = g.ev[p].l.find(l => l.pv[0] === u), reply = g.ev[p + 1] && g.ev[p + 1].l && g.ev[p + 1].l[0];
     const mateFor = l => l && l.t === 'm' && l.v !== 0 ? ((me === 'w') === (l.v > 0) ? Math.abs(l.v) : -Math.abs(l.v)) : 0;
     if (r.kind === 'mate') {
@@ -241,7 +282,11 @@ test('the end: a lesson from the biggest slip, always a general one, the fact of
     assert.match(pick.say, LESSON, where(x, p));
     assert.equal(K.rememberSay(g, L, plies), pick.say);
     // under it only what is true of this board: the reason the moment's own screen gives, and nothing when the lesson already names the move
-    if (pick.ex) { examples++; assert.equal(pick.ex, r.say, where(x, p)); } else assert.ok(pick.say.includes(r.m) || pick.say.includes(r.played), `${where(x, p)}: ${pick.say}`);
+    if (K.VERDICTS.includes(r.kind)) { // never where each move left him: what the better move does, or only its name
+      assert.ok(pick.ex.includes(r.m), `${where(x, p)}: ${pick.ex}`);
+      assert.doesNotMatch(pick.ex, /keeps you (winning|clearly|a bit|about)|you were|you are (winning|clearly|a bit|about)|was about|stronger than/, where(x, p));
+      examples++;
+    } else if (pick.ex) { examples++; assert.equal(pick.ex, r.say, where(x, p)); } else assert.ok(pick.say.includes(r.m) || pick.say.includes(r.played), `${where(x, p)}: ${pick.say}`);
     const m = /move (\d+)/.exec(pick.say);
     if (m) assert.equal(+m[1], K.moveNo(fens, p), `${where(x, p)}: ${pick.say}`);
     const t = /spent (\d+) seconds/.exec(pick.say);
@@ -285,6 +330,17 @@ test('grading: a search that fails, comes back shallow or comes too late is "not
     const r = await K.gradeKey(g, 0, PAWN, 'e4e5', { ...OPTS, total: name === 'late' ? 120 : 1000, search });
     assert.equal(r.right, null, name);
   }
+});
+
+test('grading: a move that repairs the mistake is right and marked so (the best is named), stored or searched', async () => {
+  const g = pawnGame([line(450, 18, 'e4d5', 'e8d7'), line(330, 18, 'e4e5', 'e8e7'), line(-80, 18, 'h1h2', 'd5e4')], line(-80, 18, 'd5e4'));
+  const stored = K.gradeStored(g, 0, PAWN, 'e4e5');
+  assert.deepEqual([stored.right, stored.better], [true, true]);
+  assert.equal(K.accepted(g, 0, PAWN, 'e4e5'), true);
+  assert.equal(K.gradeStored(g, 0, PAWN, 'e4d5').better, undefined, 'the best move itself names nothing');
+  const searched = await K.gradeKey(g, 0, PAWN, 'e1d1', { ...OPTS, search: engine({ e4d5: 450, e1d1: 300 }) });
+  assert.deepEqual([searched.right, searched.better], [true, true]);
+  assert.equal((await K.gradeKey(g, 0, PAWN, 'e1d1', { ...OPTS, search: engine({ e4d5: 450, e1d1: 150 }) })).right, false);
 });
 
 test('picking: a move that is within the rule by what the position after it is worth is not a moment', () => {
@@ -340,7 +396,7 @@ test('every sentence the review can say has Hebrew', () => {
     const last = K.rememberPick(x.g, x.L, x.plies);
     for (const s of [say, none, last && last.say, last && last.ex]) if (s) said.add(s);
   }
-  for (const { r } of reasons()) said.add(r.say);
+  for (const { r } of reasons()) for (const s of [r.say, K.betterSay(r), K.captionSay(r)]) said.add(s);
   for (const x of all()) for (const q of x.plies) { const p = K.punishOf(x.g, q); if (p && p.cap) said.add(p.cap); if (p && p.say) said.add(p.say); }
   for (const b of K.BANDS) said.add(`Now you are ${b}.`);
   for (const s of ['After g5, Nf3 forks your king and rook.', 'Nf3 forks your king and rook.', 'After g5, Nf3 takes the only defender of your bishop.', 'Nf3 takes the only defender of your bishop.',
@@ -355,6 +411,11 @@ test('every sentence the review can say has Hebrew', () => {
     'Nf3 was about a pawn better than h3.', 'Nf3 was about 1.5 pawns better than h3.', 'Nf3 was stronger than h3.', 'Look at every check first: on move 9, Qh7# would have led to mate.',
     'When you are winning, check that he still has a move: h3 was stalemate.', 'Before you move, look at his checks: h3 allowed a mate.', 'You spent 4 seconds on move 9. Next time, check his replies.',
     'Look at captures and threats first.', 'Look at every check first.', 'Before you move, ask what he threatens.', 'Before you move, look for a forced mate.', 'Before you move, check what he can answer.']) said.add(s);
+  // the answer's form, for every kind of reason
+  for (const s of ['Better was Nf3.', 'Better was Nf3: it is checkmate.', 'Better was Nf3: it starts a forced mate in 4.', 'Better was Nf3: h3 was stalemate; Nf3 keeps the game going.',
+    'Better was Nf3: h3 allows mate in one; Nf3 does not.', 'Better was Nf3: it wins a pawn.', 'Better was Nf3: it wins back the exchange.', 'Better was Nf3: after h3 he wins a pawn; after Nf3 he does not.',
+    'Better was Nf3: after h3 he answers Bxe4, threatening mate.', 'Better was Nf3: with Nf3 you are clearly worse; after h3 you were losing.', 'Better was Nf3: it keeps you about equal; after h3 you were losing.',
+    'Better was Nf3: it was about a pawn better than h3.']) said.add(s);
   const missing = [...said].filter(s => !hasHebrew(s));
   assert.deepEqual([...new Set(missing.map(s => mask(s).t))].slice(0, 30), []);
   for (const s of said) {
@@ -369,4 +430,13 @@ test('queenFix: the queen\'s own predicate turns feminine; a word about a place,
   assert.equal(q('ה⟦0⟧ שלך מותקף.'), 'ה⟦0⟧ שלך מותקפת.');
   assert.equal(q('תשים את ה⟦0⟧ במקום שבו היא שומר על ⟦1⟧.'), 'תשים את ה⟦0⟧ במקום שבו היא שומרת על ⟦1⟧.');
   for (const s of ['תזיז את ה⟦0⟧ למקום בטוח.', 'ל⟦0⟧ שלו אין מקום בטוח.', 'עם ה⟦0⟧ זה פשוט וחזק יותר.']) assert.equal(q(s), s);
+});
+
+test('a sentence names the pinned piece once, and a check alone is no reason', async () => {
+  const { moveSay } = await import('../js/bscreen.js');
+  assert.equal(moveSay('4k3/8/2n5/8/8/8/8/4KB2 w - - 0 1', 'f1b5', true), 'Bb5 pins his knight on c6 to his king.');
+  const check = { id: 'check-only', color: 'w', san: ['a3'], uci: ['a2a3'], startFen: '1k6/8/8/8/8/8/P7/R3K3 w - - 0 1', ev: [{ b: 'a1b1', l: [{ t: 'c', v: 500, pv: ['a1b1'], dp: 16 }] }, { b: null, l: [] }] };
+  const r = K.reason(check, 0, 'a1b1');
+  assert.equal(r.m, 'Rb1+');
+  assert.equal(r.kind, 'plain', r.say);
 });

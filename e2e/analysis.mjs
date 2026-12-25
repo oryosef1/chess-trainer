@@ -99,6 +99,22 @@ export async function analysis({ url, browser }) {
         await page.waitForSelector('#lines [data-l="0"]', { timeout: 90000 }); await clickLine(page);
         const l4 = await badge(page); st = await state(page);
         check(dev, 'a move played from "Analyze here" is labelled (the whole game is in the list; only the moves up to it have a label, the rest of the game none)', !!l4 && st.moves > 20 && st.icons >= 1 && st.icons <= +st.cur, JSON.stringify(st).slice(0, 160));
+        // a game's own moves keep the review's label here (one source): every Miss, Mistake and Blunder of one game, tapped in the list
+        const pick = await page.evaluate(async () => {
+          const R = await import('./js/review.js');
+          for (const g of window.__ct.S.games) {
+            if (!g.ev || g.startFen) continue;
+            const L = R.labelGame(g), ks = L.map((x, p) => (p >= 14 && x && ['miss', 'mistake', 'blunder'].includes(x.label) ? [p + 1, x.label] : null)).filter(Boolean);
+            if (ks.length >= 3 && ks.some(k => k[1] === 'miss')) return { rid: g.rid, ks: ks.slice(0, 6) };
+          }
+          return null;
+        });
+        await go(page, 'today', 700); await go(page, 'game-' + pick.rid + '-full', 2500);
+        if (await page.$('#rv-start')) { await page.click('#rv-start'); await sleep(page, 900); } // (a game just stepped through opens on its moves)
+        await tapMore(page, '#analyze'); await sleep(page, 1500);
+        const seen = [];
+        for (const [k] of pick.ks) { await page.click(`#mv button[data-i="${k}"]`); await sleep(page, 900); seen.push([k, await badge(page, 30000)]); }
+        check(dev, "a game's own moves have the review's label on the analysis board", JSON.stringify(seen) === JSON.stringify(pick.ks), JSON.stringify([pick.ks, seen]));
       }
       check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     } catch (e) { check(dev, 'the run finished', false, String(e).slice(0, 200)); }
