@@ -24,6 +24,7 @@ export const T = {
   optFeedbackSub: "Labels and the coach's words on your moves",
   optExplorer: 'Opening explorer',
   optExplorerSub: 'The explorer panel, when the board has one',
+  newBoard: 'New board',
   hideEngine: 'Hide engine',
   showEngine: 'Show engine',
 };

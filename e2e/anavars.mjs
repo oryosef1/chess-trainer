@@ -5,7 +5,7 @@
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json CT_E2E=anavars node e2e/run.mjs   (CT_ONLY=phone-en,3440-he)
 // Shots: e2e/shots/anavars-{phone,3440}-{en,he}.png
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, shot, visibleEnglish, opponentNames, seedLook, noHorizontalScroll, tapMore, openRvMore } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, shot, visibleEnglish, opponentNames, seedLook, noHorizontalScroll, tapMore, openRvMore, barClick } from './helpers.mjs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
 const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
@@ -152,7 +152,12 @@ export async function anavars({ url, browser }) {
       if (!en) { const e = await visibleEnglish(page, ign); check(dev, 'no English on the board after deleting', e.length === 0, e.slice(0, 5).join(' | ')); }
 
       // 8. free analysis: the first line is the main line; a take-back and another move is a variation
+      const startBoard = async () => { await page.click('#apos'); await sleep(page, 400); await page.click('#pstart'); await sleep(page, 200); await page.click('#pset'); await sleep(page, 900); };
       await go(page, 'today', 900); await go(page, 'analysis', 1800); await waitFor(page, () => !!window.__tb && document.querySelector('#b rect[data-square="e2"]'), 10000);
+      s = await st(page);
+      check(dev, 'the plain board is the one he left: the game, with the variations deleted on it gone', s.main.length === N && s.vars.length === 0, JSON.stringify({ n: s.main.length, N, vars: s.vars.length }));
+      await page.evaluate(() => window.scrollTo(0, 0)); await startBoard(); s = await st(page);
+      check(dev, 'Set up position, Start position, Analyse: a fresh board', s.main.length === 0 && s.vars.length === 0 && s.fen.startsWith('rnbqkbnr/pppppppp/8/8/8/8/'), JSON.stringify({ main: s.main, fen: s.fen }));
       await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 400);
       for (const u of ['e2e4', 'e7e5', 'g1f3']) { await realMove(page, u, phone); await sleep(page, 700); }
       s = await st(page);
@@ -168,6 +173,46 @@ export async function anavars({ url, browser }) {
       check(dev, '▶ goes on along the main line (e5)', s.cur === '2', s.cur);
       await clickMid(page, '#mv .rvvar .rvx'); await sleep(page, 600); s = await st(page);
       check(dev, 'delete the free variation: the main line stays', s.vars.length === 0 && s.main.length === 3, JSON.stringify({ n: s.main.length }));
+      // 8b. the board is kept: left and opened again, and after a reload, with its variation and the move he was on; a position from another screen is not
+      // kept until he plays on it
+      await page.click('#aprev'); await sleep(page, 400); await realMove(page, 'b8c6', phone); await sleep(page, 700); await clickMid(page, '#aflip'); await sleep(page, 500);
+      const left = await st(page), shape = x => JSON.stringify([x.fen, x.main.length, x.vars.map(v => [v.after, v.n, v.cur])]);
+      const bottom = () => page.evaluate(() => document.querySelector('#b rect[data-square="a1"]').getBoundingClientRect().top > document.querySelector('#b rect[data-square="a8"]').getBoundingClientRect().top);
+      check(dev, 'there is a main line, a variation and a flipped board to keep', left.main.length === 3 && left.vars.length === 1 && !(await bottom()), shape(left));
+      await go(page, 'today', 900); await go(page, 'analysis', 1800); s = await st(page);
+      check(dev, 'left and opened again: the same main line, variation, move and side of the board', shape(s) === shape(left) && !(await bottom()), shape(s) + ' / ' + shape(left));
+      await page.reload(); await waitFor(page, () => !!window.__tb && document.querySelectorAll('#mv > button[data-i]').length > 0, 30000); await sleep(page, 900); s = await st(page);
+      check(dev, 'and after a reload', shape(s) === shape(left) && !(await bottom()), shape(s) + ' / ' + shape(left));
+      await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `anavars-kept-${wide ? '3440' : 'phone'}-${lang}`);
+      const given = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3';
+      const hand = async () => { await go(page, 'today', 900); await page.evaluate(f => { window.__ct.S.analysisFen = f; location.hash = 'analysis'; }, given); await sleep(page, 1800); };
+      await hand(); s = await st(page);
+      check(dev, 'a position handed over by another screen opens that position', s.fen === given && s.main.length === 0, s.fen);
+      await go(page, 'today', 900); await go(page, 'analysis', 1800); s = await st(page);
+      check(dev, 'nothing played on it: the plain board is still the one he left', shape(s) === shape(left), shape(s));
+      await hand(); await realMove(page, 'g7g6', phone); await sleep(page, 900);
+      await go(page, 'today', 900); await go(page, 'analysis', 1800); s = await st(page);
+      check(dev, 'a move played on it: now it is the board he left', s.main.length === 1 && s.fen.startsWith('r1bqkbnr/pppp1p1p/2n3p1/'), shape(s));
+      // Start position on a board that already stands on it (stepped back to the start) is fresh too
+      await page.evaluate(() => window.scrollTo(0, 0)); await startBoard(); await realMove(page, 'd2d4', phone); await sleep(page, 700); await page.click('#aprev'); await sleep(page, 400);
+      await startBoard(); s = await st(page);
+      check(dev, 'back at the start position, Start position and Analyse still clears the moves', s.main.length === 0 && s.vars.length === 0, JSON.stringify(s.main));
+      // ⚙, New board: from inside a variation too, and it stays fresh
+      await startBoard();
+      for (const u of ['e2e4', 'e7e5']) { await realMove(page, u, phone); await sleep(page, 700); }
+      await page.click('#aprev'); await sleep(page, 400); await realMove(page, 'c7c5', phone); await sleep(page, 700);
+      await barClick(page, '.topbar .aopt', { tap: phone }); await sleep(page, 400); await page.click('#anew'); await sleep(page, 900);
+      await go(page, 'today', 900); await go(page, 'analysis', 1800); s = await st(page);
+      check(dev, '⚙, New board clears the board from inside a variation, and it stays cleared', s.main.length === 0 && s.vars.length === 0 && !s.back && s.fen.startsWith('rnbqkbnr/pppppppp/8/8/8/8/'), shape(s));
+      await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 400);
+      for (const u of ['e2e4', 'e7e5', 'g1f3']) { await realMove(page, u, phone); await sleep(page, 700); }
+      if (phone) { // the Engine: line and the button open the same three lines, and the button says so
+        await waitFor(page, () => !!document.querySelector('#lines.one [data-l="0"]'));
+        await page.evaluate(() => document.querySelector('#lines [data-l="0"]').click()); await waitFor(page, () => document.querySelectorAll('#lines [data-l]').length > 1);
+        const label = await page.textContent('#morel');
+        check(dev, 'a tap on the Engine: line opens the lines and the button offers one line', en ? label === 'Show one line' : /אחד|אחת/.test(label), label);
+      }
+      await loadBackup(page, backup); // (the reload above emptied the memory store)
       // 9. the eval follows the position on the board (English; Or, 2026-12-20): stepping into a variation never leaves the branch point's number on the bar
       if (en) {
         await go(page, 'game-' + rid + '-full', 2500); await page.click('#rv-start').catch(() => {}); await sleep(page, 1200); await openRvMore(page); // (on a phone the move list is under More)

@@ -67,6 +67,7 @@ import { T as SHT } from './pgntext.js';
 import { idleWait, slicer } from './idle.js';
 import { dcLoad, dcSave, movesSig } from './dcache.js';
 import { anaArgs, lineShown, gameLineTo, prefixTo, START as ANA_START, posOf as anaPos } from './anahere.js';
+import * as AK from './anakeep.js';
 import * as DK from './desk.js';
 window.__appStarted = true;
 // step-by-step lessons go right after the Fundamentals, so they come up early
@@ -4751,8 +4752,9 @@ function openingPanel(el, { moves, startFen, color, exclude = null, fen, leftCol
   const onm = nameOf(moves, O, startFen), rep = repAt(trees, moves, startFen, color), left = leftAt([...trees, ...preps], moves, leftColor, startFen);
   const prep0 = preps.length ? repAt(preps, moves, startFen, color) : null;
   const prepRep = prep0 && (!rep || rep.tree.side !== prep0.tree.side || (prep0.mine && prep0.ourMove !== rep.ourMove)) ? prep0 : null;
-  const leftNow = left && cur - left.ply <= 2 ? left : null; // the move that leaves it, and the one after
-  const full = cur > 0 && (cur <= onm.bookPly + 2 || rep || prepRep || leftNow);
+  const near = !!left && cur - left.ply <= 2; // the move that leaves it, and the one after: the panel stays open
+  const leftNow = left && cur === left.ply + 1 ? left : null; // "here" is true only on the move that leaves it
+  const full = cur > 0 && (cur <= onm.bookPly + 2 || rep || prepRep || near);
   const name = onm.name ? `<p class="opnname"><b data-notr>${esc(onm.name)}</b>${onm.eco ? ` <small data-notr>${esc(onm.eco)}</small>` : ''}</p>` : '';
   if (!full) { el.innerHTML = name ? `<div class="opn opn1" id="opening-panel">${name}</div>` : ''; return; }
   const sans = l => l.map(x => `<bdi data-notr>${esc(x)}</bdi>`).join(', ');
@@ -9060,13 +9062,15 @@ const sanToUci = (fen, san) => { try { const m = new Chess(fen).move(san); retur
 /* ---- analysis board with a coach ---- */
 function vAnalysis() {
   const start = S.analysisFen || new Chess().fen(), startLast = S.analysisLast || null, given = S.analysisColor || null, color = given || 'w', back = S.analysisBack || 'train', moves = S.analysisMoves, ply = S.analysisPly, src = S.analysisSrc;
-  S.analysisFen = null; S.analysisColor = null; S.analysisBack = null; S.analysisLast = null; S.analysisMoves = null; S.analysisPly = null; S.analysisSrc = null;
+  // the plain board (no position handed over) is the one he left; a game he pasted on the board is his at once, a position from another screen when he plays on it
+  const plain = !S.analysisFen, his = plain || !!S.analysisMine, saved = plain ? AK.unpack(AT.load(AK.FLOW, AK.ID)) : null;
+  S.analysisFen = null; S.analysisColor = null; S.analysisBack = null; S.analysisLast = null; S.analysisMoves = null; S.analysisPly = null; S.analysisSrc = null; S.analysisMine = null;
   const sid = SID;
-  anaBoard(view, { start, startLast, color, side: given, back, moves, ply, src, alive: () => sid === SID });
+  anaBoard(view, { start: saved ? saved.start : start, startLast, color, side: given, back, moves, ply, src, saved, his, alive: () => sid === SID });
 }
 // The analysis board in root: the #analysis page (root = #view, its board the app's `board`), or over a screen ("Analyze from here": root = #anaview,
 // own: its own board and badge observer, so the screen's board stays as it is). alive(): it is still on screen. -> a function that takes it down (own).
-function anaBoard(root, { start, startLast = null, color = 'w', side = null, back = 'train', moves: am = null, ply: ap = null, src = null, alive, own = false }) {
+function anaBoard(root, { start, startLast = null, color = 'w', side = null, back = 'train', moves: am = null, ply: ap = null, src = null, saved = null, his = false, alive, own = false }) {
   const $ = q => root.querySelector(q);
   let bd = null, ro = null; const setBd = b => { bd = b; b.free = true; if (!own) board = b; }; // (free: the board takes a move any time, so Enter is Back to the game from a variation)
   // The moves are a tree (js/rvlines.js, as the review's lines): the main line (the game handed over, else the first line he plays) and the variations
@@ -9092,6 +9096,15 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
       cur = Math.max(0, Math.min(line.length - 1, ap == null ? line.length - 1 : ap));
     }
   }
+  if (saved) { // the board he left (js/anakeep.js); a handed game's main line is this session's own when it has one, with its labels
+    const s = saved.free ? {} : RVL.recOf('ana:' + saved.start + ':' + saved.main.map(m => m.uci).join(','));
+    if (!s.main || !s.R) { s.R = saved.R; s.main = saved.main; }
+    s.vars = saved.vars; s.seq = saved.vars.length;
+    rec = s; R = s.R; main = s.main; for (const v of rec.vars) link(v);
+    ({ free, sel, cur, orient, side, src } = saved); line = pathOf(sel);
+  }
+  // the board is kept after every change once it is his
+  const keep = () => { if (his) AT.save(AK.FLOW, AK.ID, cur, AK.pack({ start: R.fen, last: R.uci, main, vars: rec.vars, sel, cur, free, orient, side, src })); };
   let showAll = DESKQ.matches; // a computer shows the engine's three lines at once (the panel beside the board has the room)
   const cache = {}, done = {}, quickOf = {}; // the search of each position (a promise), its result, and the quick search's move there (labels)
   loadOpenings(); // the book for the Book label: loaded in a moment; a move labelled before that is not Book
@@ -9110,7 +9123,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
       ${PHONEQ.matches ? '<div id="alower"><div id="opening"></div><div id="expl" class="explwrap"></div></div>' : ''}
     </section>
     <div class="actions" id="aact"><button type="button" class="alt" id="aprev" aria-label="Back">◀</button><button type="button" class="alt" id="anext" aria-label="Forward">▶</button><button type="button" id="aback" data-key="enter" data-esc hidden>Back to the game</button><button type="button" class="alt" id="aflip">Flip</button><button type="button" class="alt" id="apos">Set up position</button></div>`;
-  setBd(new Board($('#b'), { fen: start, orientation: orient, onMove: uci => moved(uci), noFlip: true }));
+  setBd(new Board($('#b'), { fen: saved ? line[cur].fen : start, orientation: orient, onMove: uci => moved(uci), noFlip: true }));
   keepTall($('#alower')); // (the opening panel with the explorer, under everything, only grows while this board is open)
   // on a computer the ◀ ▶ Flip Position row sits right under the eval bar, above the boxes that change height with each move, so it never moves while he steps (Or, 2026-12-19)
   if (DESKQ.matches) { const act = $('#aact'), ev = $('#evrow'); if (act && ev) { act.classList.add('anatop'); ev.after(act); } }
@@ -9166,6 +9179,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
   }
   async function show() {
     const my = ++token, h = line[cur];
+    keep();
     paintEv(h); // the bar and the number are this position's at once: its own value if known, else an even bar and "…" (never the last position's)
     await bd.set(h.fen, true); if (my !== token) return; bd.lastMove(h.uci); bd.enable(null); // (he moved on while the board turned: the newer show() paints)
     paintMoves(); paintMark(); paintAGraph(); paintOpening(); paintExpl();
@@ -9184,7 +9198,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
     paintEv(h); paintAGraph();
     if (!lnOn()) return;
     $('#lines').innerHTML = res.l.slice(0, showAll ? 3 : 1).map((l, k) => `<button type="button" class="item" data-l="${k}"><span>${one ? `<em>${esc(trNow('Engine'))}:</em> <bdi dir="ltr">` : ''}<b>${esc(pvToSan(h.fen, l.pv, 1)[0] || '')}</b> <small>${esc(pvToSan(h.fen, l.pv, 6).slice(1).join(' '))}</small>${one ? '</bdi>' : ''}</span><span class="tag">${esc(l.t === 'm' ? `M${Math.abs(l.v)}` : `${l.v > 0 ? '+' : ''}${(l.v / 100).toFixed(1)}`)}</span></button>`).join('');
-    for (const b of $('#lines').querySelectorAll('[data-l]')) b.onclick = () => { if (one) { showAll = true; show(); return; } play(res.l[+b.dataset.l].pv[0]); };
+    for (const b of $('#lines').querySelectorAll('[data-l]')) b.onclick = () => { if (one) { setAll(true); return; } play(res.l[+b.dataset.l].pv[0]); };
   }
   // a move on the board (or an engine line's): the main line's next move steps on; at the end of a free main line it goes on; any other
   // move opens a variation (or steps into the one he has already, js/rvlines.js place) and never takes a main move away
@@ -9200,7 +9214,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
       if (r.v) link(r.v);
       sel = r.v || null; line = pathOf(sel); cur = sel ? sel.at + r.k : r.at;
     }
-    const nh = line[cur]; show(); coach(nh);
+    his = true; const nh = line[cur]; show(); coach(nh);
   }
   const legalOf = (fen, u) => !!RVL.legal(fen, u);
   function moved(uci) { play(uci); }
@@ -9311,7 +9325,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
   const toVar = (vid, k) => { const v = rec.vars.find(x => x.id === vid); if (!v || k < 1 || k > v.moves.length) return; sel = v; line = pathOf(v); cur = v.at + k; show(); };
   const delVar = vid => {
     const v = rec.vars.find(x => x.id === vid); if (!v) return;
-    RVL.removeVar(rec, vid);
+    RVL.removeVar(rec, vid); his = true;
     if (sel === v) { sel = null; line = pathOf(null); cur = Math.min(cur, v.at); } // (the branch point on the main line)
     show();
   };
@@ -9324,13 +9338,14 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
   };
   $('#aback').onclick = backToGame;
   $('#aprev').onclick = () => { if (cur > 0) { cur--; show(); } };
-  $('#morel').onclick = () => { showAll = !showAll; $('#morel').textContent = showAll ? 'Show one line' : 'Show 3 lines'; show(); };
+  const setAll = on => { showAll = on; $('#morel').textContent = on ? 'Show one line' : 'Show 3 lines'; show(); }; // (the button and the Engine: line open and close the same thing)
+  $('#morel').onclick = () => setAll(!showAll);
   $('#anext').onclick = () => { if (cur < line.length - 1) { cur++; show(); } };
-  const turnTo = o => { orient = o; evSide(); bd.destroy(); setBd(new Board($('#b'), { fen: line[cur].fen, orientation: orient, onMove: uci => moved(uci), noFlip: true })); ensureLayer(); bd.lastMove(line[cur].uci); bd.enable(null); paintMark(); };
+  const turnTo = o => { orient = o; evSide(); bd.destroy(); setBd(new Board($('#b'), { fen: line[cur].fen, orientation: orient, onMove: uci => moved(uci), noFlip: true })); ensureLayer(); bd.lastMove(line[cur].uci); bd.enable(null); paintMark(); keep(); };
   $('#aflip').onclick = () => turnTo(orient === 'w' ? 'b' : 'w');
   // the set-up screen (js/setupview.js) covers this page until Analyse, a game of his, or Back
   let closeSetup = null;
-  const reset = (fen, o) => { R = { fen, uci: null, san: null, k: 0, prev: null }; main = []; rec = { vars: [], seq: 0 }; free = true; sel = null; line = [R]; cur = 0; if (orient !== o) turnTo(o); show(); window.scrollTo(0, 0); };
+  const reset = (fen, o) => { R = { fen, uci: null, san: null, k: 0, prev: null }; main = []; rec = { vars: [], seq: 0 }; free = true; sel = null; line = [R]; cur = 0; side = null; src = null; his = true; Object.assign(mineShare, shareOf()); if (orient !== o) turnTo(o); show(); window.scrollTo(0, 0); };
   $('#apos').onclick = () => {
     closeSetup = openSetup(root, {
       fen: line[cur].fen, orientation: orient, onGame: openReview,
@@ -9338,7 +9353,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
       onAnalyse: ({ fen, orientation, pgn, same }) => {
         if (pgn) { // a pasted game (his, a study, an analysis with side lines): its main line from its start, its side lines in the move list
           seedVars(RVL.recOf('ana:' + pgn.start + ':' + pgn.moves.join(',')), pgn.vars);
-          openAnalysis(pgn.start, orientation, back, { moves: pgn.moves, ply: pgn.moves.length });
+          S.analysisMine = true; openAnalysis(pgn.start, orientation, back, { moves: pgn.moves, ply: pgn.moves.length });
         } else if (!same) reset(fen, orientation);
         else if (orientation !== orient) turnTo(orientation);
       },
@@ -9357,6 +9372,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
   const optRows = [['anaEngine', 'optEngine', 'optEngineSub'], ['anaArrow', 'optArrow', 'optArrowSub'], ['anaEval', 'optEval', 'optEvalSub'], ['anaLines', 'optLines', 'optLinesSub'], ['anaFeedback', 'optFeedback', 'optFeedbackSub'], ['anaExplorer', 'optExplorer', 'optExplorerSub']];
   const optHtml = () => `<div class="scrim" data-x="1"></div><div class="sheet" role="group" aria-label="${esc(trNow(LT.options))}"><div class="sh"><b>${esc(LT.options)}</b><button type="button" class="x" id="aoptx" data-esc aria-label="${esc(trNow(LT.optClose))}">×</button></div>
     <button type="button" class="alt" id="ashare"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8l7.4-4.1M8.3 13.2l7.4 4.1"/></svg><span>${esc(SHT.titleAna)}</span></button>
+    <button type="button" class="alt" id="anew">${esc(LT.newBoard)}</button>
     <button type="button" class="alt" id="ahide">${esc(engOn() ? LT.hideEngine : LT.showEngine)}</button>
     <div class="list">${optRows.map(([k, t, sub]) => `<button type="button" class="item nochev sw" data-ao="${k}" role="switch" aria-checked="${PREF[k] !== false}"${k !== 'anaEngine' && k !== 'anaExplorer' && !engOn() ? ' aria-disabled="true"' : ''}><span><b>${esc(LT[t])}</b><br><small>${esc(LT[sub])}</small></span><span class="switch"><i></i></span></button>`).join('')}</div></div>`;
   const closeOpts = () => { const o = $('#aopts'); if (o) { o.remove(); const b = $('.topbar .tmb'); if (b) b.focus(); } };
@@ -9367,6 +9383,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
     const o = document.createElement('div'); o.className = 'aopts'; o.id = 'aopts'; o.innerHTML = optHtml(); root.prepend(o); o.querySelector('#aoptx').focus();
     o.onclick = e => {
       if (e.target.closest('#aoptx') || e.target.dataset.x) return closeOpts();
+      if (e.target.closest('#anew')) { closeOpts(); reset(ANA_START, orient); return; } // (the board is kept when he leaves: this starts over, also from inside a variation, where a phone's bar has no Set up position)
       if (e.target.closest('#ashare')) { closeOpts(); shareNow(); return; } // (Share is here, not in the top bar: a phone's bar has no room for it beside Flip and the options)
       if (e.target.closest('#ahide')) { // one tap: the engine and everything that comes from it off for thinking alone (or all back on)
         const hide = engOn(); for (const k of ['anaEngine', 'anaArrow', 'anaEval', 'anaLines']) PREF[k] = !hide;
@@ -9376,24 +9393,25 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
     };
   };
   /* ----- Share: the PGN of the board (the game handed over, or the moves he made) with his variations ----- */
-  const srcG = src && S.byRid[src] && S.byRid[src].uci.length === main.length && S.byRid[src].uci.every((u, i) => u === main[i].uci) ? S.byRid[src] : null; // (a game handed over whole keeps its names, clocks and stored analysis)
   const doneLine = fen => firstLine(done[fen]);
-  const mineShare = (() => {
+  const shareOf = () => { // (made again when the board starts over: another start, no game)
+    const srcG = src && S.byRid[src] && S.byRid[src].uci.length === main.length && S.byRid[src].uci.every((u, i) => u === main[i].uci) ? S.byRid[src] : null; // (a game handed over whole keeps its names, clocks and stored analysis)
     const g = srcG, me = g ? myName(g) : '', c = g && S.cls[g.id];
     const headers = g ? PGN.gameHeaders(g, { me, score: c ? c.score : null, opening: openingName(g, S.openings), eco: PGN.ecoCode(g, S.openings) }) : PGN.analysisHeaders();
     return { kind: 'analysis', who: g ? `${me || '?'} vs ${oppName(g.opp)}` : '', file: g ? PGN.fileName(g, me) : `analysis-${PGN.fileDate(Date.now())}.pgn`, fen: () => line[cur].fen,
       counts: () => ({ vars: rec.vars.filter(v => v.moves.length && v.at < main.length).length }),
-      link: ({ labels }) => (main.length ? gameLink({ headers, startFen: start, san: main.map(h => h.san), flip: orient === 'b', labels: !labels ? null : g ? labelGame(g, { book: bookNow() }).map(x => x && x.label) : main.map(h => h.lab && h.lab.label) }, location.href) : null),
+      link: ({ labels }) => (main.length ? gameLink({ headers, startFen: R.fen, san: main.map(h => h.san), flip: orient === 'b', labels: !labels ? null : g ? labelGame(g, { book: bookNow() }).map(x => x && x.label) : main.map(h => h.lab && h.lab.label) }, location.href) : null),
       build: ({ vars, labels }) => {
         const lines = vars ? rec.vars : [];
         let moves;
         if (g) { const LB = labels ? labelGame(g, { book: bookNow() }) : null; moves = PGN.gameMoves(g, { LB, vars: [], evOf: doneLine }); }
         else moves = main.map(h => ({ san: h.san, label: h.lab ? h.lab.label : null, ev: doneLine(h.fen) || (h.lab && h.lab.after ? firstLine(h.lab.after) : null) }));
         PGN.attach(moves, lines, doneLine);
-        const o = { headers, startFen: start, moves };
+        const o = { headers, startFen: R.fen, moves };
         return { pgn: PGN.buildPgn(o, { vars, labels }), url: PGN.lichessUrl({ ...o, fen: line[cur].fen }, { vars }) };
       } };
-  })();
+  };
+  const mineShare = shareOf();
   const prevShare = SHARE; SHARE = mineShare;
   const unshare = () => { if (SHARE === mineShare) SHARE = own ? prevShare : null; };
   if (!own) LEAVERS.add(() => { shutSetup(); unshare(); closeShare(); });

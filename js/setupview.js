@@ -28,7 +28,7 @@ const ERASER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15.5 13.
 export function openSetup(root, o) {
   if (live) return live.drop;
   const tb = window.__tb, y = window.scrollY, first = fenOf(readFen(o.fen) || readFen(START_FEN));
-  let state = readFen(first), pgn = null, invalid = false, said = '', tool = null, from = null, drag = null;
+  let state = readFen(first), pgn = null, invalid = false, said = '', tool = null, from = null, drag = null, fresh = false; // fresh: he asked for the start position: a new board, whatever was on it
   const el = document.createElement('section'); el.className = 'su';
   el.innerHTML = `<header class="topbar su-top"><button type="button" class="x" data-esc aria-label="${trNow('Back')}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="tt"><b>Set up a position</b></div></header>
     <div class="su-bw"><div class="board su-board"></div></div>
@@ -63,7 +63,7 @@ export function openSetup(root, o) {
     $('#pset').disabled = !!bad;
   };
   // he changed the position by hand: what was pasted no longer describes the board
-  const change = next => { state = next; pgn = null; invalid = false; said = ''; paste.value = ''; paste.dir = ''; paint(); };
+  const change = next => { state = next; fresh = false; pgn = null; invalid = false; said = ''; paste.value = ''; paste.dir = ''; paint(); };
   const setPieces = pieces => change({ pieces, turn: state.turn, castling: castlingOf(pieces), ep: '-', half: 0, full: 1 });
   const move = (a, b) => { const p = { ...state.pieces }, x = p[a]; delete p[a]; if (b) p[b] = x; from = null; setPieces(p); };
   const tapSquare = sq => {
@@ -115,7 +115,7 @@ export function openSetup(root, o) {
   paste.oninput = () => {
     const text = paste.value.trim(), x = readPaste(text);
     paste.dir = paste.value ? 'ltr' : ''; said = ''; from = null; tool = null;
-    invalid = !!text && !x; pgn = null;
+    invalid = !!text && !x; pgn = null; fresh = false;
     if (x && x.kind === 'fen') state = x.state;
     else if (x) { state = readFen(x.end); if (x.moves.length) pgn = x; }
     paint();
@@ -139,7 +139,7 @@ export function openSetup(root, o) {
   $('.su-top .x').onclick = e => { e.stopPropagation(); leave(); }; // (not the app's own top-bar back)
   for (const b of el.querySelectorAll('[data-turn]')) b.onclick = () => { if (state.turn !== b.dataset.turn) change({ ...state, turn: b.dataset.turn, ep: '-' }); };
   $('#suclear').onclick = () => { from = null; setPieces({}); };
-  $('#pstart').onclick = () => { from = null; change(readFen(START_FEN)); };
+  $('#pstart').onclick = () => { from = null; change(readFen(START_FEN)); fresh = true; };
   $('#suflip').onclick = async () => { await board.flip(); paint(); };
   $('#pcopy').onclick = async () => { const fen = fenOf(state); try { await navigator.clipboard.writeText(fen); said = 'Copied.'; } catch (e) { said = fen; } paint(); };
   if (o.games) {
@@ -148,7 +148,7 @@ export function openSetup(root, o) {
     list.onclick = e => { const b = e.target.closest('[data-rv]'); if (b) leave(() => o.onGame(b.dataset.rv)); };
   }
   $('#pset').onclick = () => {
-    const fen = fenOf(state), r = { fen, orientation: board.orient, pgn, same: !pgn && fen === first };
+    const fen = fenOf(state), r = { fen, orientation: board.orient, pgn, same: !pgn && !fresh && fen === first };
     leave(() => o.onAnalyse(r));
   };
   paint(); window.scrollTo(0, 0);

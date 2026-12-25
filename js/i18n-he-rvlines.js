@@ -22,6 +22,7 @@ export const HE_RVLINES = {
   "Labels and the coach's words on your moves": 'סימונים ודברי המאמן על המסעים שלך',
   'Opening explorer': 'סייר פתיחות',
   'The explorer panel, when the board has one': 'לוח הסייר, כשיש ללוח כזה',
+  'New board': 'לוח חדש',
   'Hide engine': 'הסתר מנוע',
   'Show engine': 'הצג מנוע',
 };

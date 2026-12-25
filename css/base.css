@@ -846,7 +846,7 @@ html.rtl .exp .expbar{direction:ltr}
 .aopts .sheet{position:relative;width:min(100%,520px);max-height:88vh;overflow:auto;background:var(--surface);border-radius:calc(var(--r) * 1.4) calc(var(--r) * 1.4) 0 0;padding:10px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px var(--shadow);animation:rvsheet-in .16s var(--ease)}
 .aopts .sh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 6px;font-size:calc(17px*var(--desk-scale,1))}
 .aopts .sh .x{width:44px;min-height:44px;padding:0;background:transparent;color:var(--soft);font-size:calc(24px*var(--desk-scale,1));line-height:1}
-.aopts #ahide,.aopts #ashare{width:100%;min-height:48px;margin:4px 0 8px}
+.aopts #ahide,.aopts #ashare,.aopts #anew{width:100%;min-height:48px;margin:4px 0 8px}
 .aopts #ashare{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:0}.aopts #ashare .ico{width:20px;height:20px;flex:none}
 .aopts .sw[aria-disabled=true]{opacity:.45}
 @media (min-width:760px){.aopts{align-items:center}.aopts .sheet{border-radius:calc(var(--r) * 1.4);width:min(520px,92vw);padding-bottom:16px;font-size:calc(16px*var(--desk-scale,1))}}
