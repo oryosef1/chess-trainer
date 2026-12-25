@@ -5,6 +5,7 @@ export const HE_SPAR = {
   'Pick what to practise': 'בחר מה לתרגל',
   'Pick a tree, a group or a line, then play it': 'תבחר עץ, קבוצה או וריאנט, ותשחק אותו',
   'Spar': 'ספארינג',
+  '⟦0⟧ is fine too. Your line plays ⟦1⟧.': 'גם ⟦0⟧ מסע טוב. בווריאנט שלך משחקים כאן ⟦1⟧.',
   '⟦0⟧ lines, then play on': '⟦0⟧ וריאנטים, ואז ממשיכים לשחק',
   'Recall': "שחזור",
   '⟦0⟧ lines': '⟦0⟧ וריאנטים',

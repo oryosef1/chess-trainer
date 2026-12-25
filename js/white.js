@@ -747,7 +747,7 @@ export const WPIECES = [
    "text": "The knight on e7 is pinned and Black's pieces are tied up. Keep adding attackers: Nbd2, Re1, Qe2. Black cannot hold the e7 knight and his king.",
    "q": "Why can't Black move the e7 knight?",
    "options": [
-    "It is pinned to the queen on d8",
+    "It is pinned to the king",
     "It is protected by a pawn",
     "It is on the edge"
    ],
@@ -2853,7 +2853,7 @@ export const WPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "Keep d5 with c4 and Nc3, then castle. Black's ...c6 and ...e6 breaks are his only plan. Do not push g4 here: the bishop on d7 is not attacked and you only weaken your king.",
+   "text": "Black has broken with ...c6 and ...e6. Castle and finish developing. Do not push g4 here: it attacks nothing and only weakens your king.",
    "q": "Why do you not play g4 here?",
    "options": [
     "The bishop is not on g4, so g4 only weakens your king",
@@ -6130,6 +6130,7 @@ export const WPIECES = [
    "c3": "Support d4 and keep a big centre."
   },
   "quiz": {
+   "fine": ["c4"],
    "before": "Be2",
    "q": "Black's ...h5 stops you from kicking his bishop. How do you develop?",
    "options": [

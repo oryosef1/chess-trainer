@@ -90,12 +90,12 @@ export async function openreset({ url, browser }) {
 
       // 4. a line learned before the reset is taught as a new one; only "I remember it" in the line's menu (the guided step) asks it from memory
       const open = id => page.evaluate(([k, x]) => { const c = window.__ct; c.startLearn(c.TREES[k].P.find(P => P.id === x)); }, [K, id]);
-      const ready = () => page.waitForFunction(() => { const l = window.__ct.line, on = l && l.k() < l.moves.length && window.__tb.inputOn; return document.querySelector('#qopts') || document.querySelector('#qnext') || document.querySelector('#pq') || document.querySelector('#go2') || (on && (document.querySelector('#hint') || l.round() === 'guided')); }, null, { timeout: 30000 });
+      const ready = () => page.waitForFunction(() => { const l = window.__ct.line, on = l && l.k() < l.moves.length && window.__tb.inputOn; return document.querySelector('#qopts') || document.querySelector('#qnext') || document.querySelector('#go2') || (on && (document.querySelector('#hint') || l.round() === 'guided')); }, null, { timeout: 30000 });
       // one step of the line: answers the question, plays the move, or (slip) a wrong one first
       const drive = async slip => {
         for (let i = 0; i < 120; i++) {
           await ready(); await sleep(120);
-          const at = await page.evaluate(() => (document.querySelector('#pq') ? 'plan' : document.querySelector('#go2') ? 'end' : document.querySelector('#qnext') ? 'next' : document.querySelector('#qopts') ? 'quiz' : 'move'));
+          const at = await page.evaluate(() => (document.querySelector('#qopts[data-plan]') ? 'plan' : document.querySelector('#go2') ? 'end' : document.querySelector('#qnext') ? 'next' : document.querySelector('#qopts') ? 'quiz' : 'move'));
           if (at === 'plan' || at === 'end') return at;
           if (at === 'next') { await page.evaluate(() => document.querySelector('#qnext').click()); continue; }
           if (at === 'quiz') { await page.evaluate(() => document.querySelector('#qopts button:not([hidden])').click()); await sleep(150); continue; }
@@ -106,7 +106,6 @@ export async function openreset({ url, browser }) {
         return 'stuck';
       };
       const finishPlan = async () => {
-        await page.evaluate(() => document.querySelector('#pq').click());
         for (let i = 0; i < 8 && !(await page.$('#nx')); i++) { await sleep(250); await page.evaluate(() => (document.querySelector('#qnext') || document.querySelector('#qopts button:not([hidden])'))?.click()); }
       };
       const at = () => page.evaluate(() => { const l = window.__ct.line, b = document.querySelector('#irem'); return { id: l.id, round: l.round(), phase: (document.querySelector('#phase')?.textContent || '').replace(/[⁦-⁩]/g, '').trim(), item: !!b && !b.hidden, green: !!document.querySelector('#msg')?.textContent.trim() }; });

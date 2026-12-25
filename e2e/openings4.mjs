@@ -256,8 +256,8 @@ export async function openings4({ url, browser }) {
         for (let i = 0; i < 200 && after === 'stuck'; i++) {
           if (await page.$('#skip')) { after = 'question'; break; }
           if (await page.$('#more, #totree')) { after = (await page.$('#sursee')) ? 'offer' : 'end'; break; }
-          if (await page.$('#qopts')) { for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext')) break; await b.click().catch(() => {}); await sleep(150); } if (await page.$('#qnext')) await page.click('#qnext').catch(() => {}); await sleep(300); continue; }
-          const next = (await page.$('#pq')) ? '#pq' : (await page.$('#go2')) ? '#go2' : (await page.$('#nx')) ? '#nx' : '';
+          if (await page.$('#qopts')) { for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext, #nx')) break; await b.click().catch(() => {}); await sleep(150); } if (await page.$('#qnext')) await page.click('#qnext').catch(() => {}); await sleep(300); continue; }
+          const next = (await page.$('#go2')) ? '#go2' : (await page.$('#nx')) ? '#nx' : '';
           if (next) { await page.click(next).catch(() => {}); await sleep(400); continue; }
           const mv = await page.evaluate(sans => {
             const tb = window.__tb; if (!tb || !tb.inputOn) return null;

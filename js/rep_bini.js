@@ -127,7 +127,7 @@ const S_PIECES = [
       'Bxd2+': 'Trade on d2 and keep your lead in development.',
       Qe7: 'Queen to the e-file, at White\'s king. Next ...Nc6 and ...O-O-O (engine: about equal).',
     },
-    quiz: { before: 'e6', q: 'White protected the d5 pawn with c4. What does your repertoire play?', mark: ['c4', 'd5'],
+    quiz: { fine: ['c6'], before: 'e6', q: 'White protected the d5 pawn with c4. What does your repertoire play?', mark: ['c4', 'd5'],
       options: [
         { san: 'e6', t: 'e6, the Icelandic gambit', why: 'Right. You give a pawn and get fast development and open lines. (3...c6 is also good.)' },
         { san: 'Bf5', t: 'Bf5, developing', why: 'Too slow: White keeps the extra pawn with Nc3 and d4.' },
@@ -249,7 +249,7 @@ const S_PIECES = [
       Nb6: 'c4 chased the knight: b6 is safe, and from there it still hits c4.',
       Be7: 'Get ready to castle (engine: White a little better).',
     },
-    quiz: { before: 'Nxd5', q: 'White played 3.Nf3. When do you take the pawn back?', mark: ['d5'],
+    quiz: { fine: ['Qxd5'], before: 'Nxd5', q: 'White played 3.Nf3. When do you take the pawn back?', mark: ['d5'],
       options: [
         { san: 'Nxd5', t: 'Nxd5, now', why: 'Right. Take it while you can. (3...Qxd5 is also fine.)' },
         { san: 'e6', t: 'e6, a gambit', why: 'Not needed here: after dxe6 Bxe6 you are just a pawn down.' },
@@ -305,7 +305,7 @@ const S_PIECES = [
       Nc6: 'More pressure on d4.',
       Qb6: 'The queen hits b2, and after ...cxd4 it hits d4 too (engine: equal).',
     },
-    quiz: { before: 'Bf5', q: 'White pushed past with 2.e5. Your c8 bishop is still at home. What do you play?', mark: ['c8', 'f5'],
+    quiz: { fine: ['c5'], before: 'Bf5', q: 'White pushed past with 2.e5. Your c8 bishop is still at home. What do you play?', mark: ['c8', 'f5'],
       options: [
         { san: 'Bf5', t: 'Bf5, the bishop out first', why: 'Right. After ...e6 the bishop would be stuck behind your pawns. (2...c5 is also good.)' },
         { san: 'Qd7', t: 'Qd7, preparing ...b6', why: 'The queen blocks your bishop and does nothing: White takes space with d4 and c4.' },
@@ -326,7 +326,7 @@ const S_PIECES = [
       Bxd3: 'Trade the bishops: White\'s was his best attacker.',
       Ngf6: 'Develop and castle soon. Solid and equal.',
     },
-    quiz: { before: 'dxe4', q: 'White defended e4 with 2.Nc3. What is the simple answer?', mark: ['e4'],
+    quiz: { fine: ['d4'], before: 'dxe4', q: 'White defended e4 with 2.Nc3. What is the simple answer?', mark: ['e4'],
       options: [
         { san: 'dxe4', t: 'dxe4, take it', why: 'Right. After Nxe4 Bf5 you get a solid Caro-Kann position. (2...d4 is also good.)' },
         { san: 'Nc6', t: 'Nc6, developing', why: 'After exd5 the d5 pawn is gone and your knight is hit: White is better.' },
@@ -379,7 +379,7 @@ const D_PIECES = [
       g6: 'Prepare ...Bg7: the bishop will aim at d4 down the long diagonal.',
       d5: 'The Grunfeld: hit the centre at once. If White builds a big centre with e4, you attack it.',
     },
-    quiz: { before: 'd5', q: 'White played 3.Nc3, ready for e4. What is your move?', mark: ['e4', 'd5'],
+    quiz: { fine: ['Bg7'], before: 'd5', q: 'White played 3.Nc3, ready for e4. What is your move?', mark: ['e4', 'd5'],
       options: [
         { san: 'd5', t: 'd5, the Grunfeld', why: 'Right. You stop e4 for now, and if White builds the centre later, you attack it. (3...Bg7 is the King\'s Indian, also fine.)' },
         { san: 'e5', t: 'e5, a gambit', why: 'This just loses a pawn: dxe5 and the knight has to move.' },
@@ -420,7 +420,7 @@ const D_PIECES = [
       'O-O': 'King safe.',
       b6: 'A safe move: it protects c5, and the bishop can go to b7 (engine: equal).',
     },
-    quiz: { before: 'c5', q: 'White played 7.Bc4. Which move fits the Grunfeld plan?', mark: ['d4', 'c5'],
+    quiz: { fine: ['O-O'], before: 'c5', q: 'White played 7.Bc4. Which move fits the Grunfeld plan?', mark: ['d4', 'c5'],
       options: [
         { san: 'c5', t: 'c5, hit the centre', why: 'Right. You attack d4 before White can support it with Ne2 and Be3. (7...O-O is also fine.)' },
         { san: 'Be6', t: 'Be6, trade bishops', why: 'After Bxe6 fxe6 your pawns and king get weak.' },
@@ -520,7 +520,7 @@ const D_PIECES = [
       Nc6: 'Hit d4.',
       Na5: 'd5 chased the knight: a5 eyes the c4 square (engine: equal).',
     },
-    quiz: { before: 'd5', q: 'White played 3.f3 to build a big centre with e4. What do you do?', mark: ['e4', 'd5'],
+    quiz: { fine: ['c5', 'e6'], before: 'd5', q: 'White played 3.f3 to build a big centre with e4. What do you do?', mark: ['e4', 'd5'],
       options: [
         { san: 'd5', t: 'd5, hit the centre', why: 'Right. Like the Grunfeld: let White build, then attack it. (3...c5 and 3...e6 are also good.)' },
         { san: 'e5', t: 'e5, a gambit', why: 'After dxe5 the knight has to move and you are a pawn down.' },
@@ -540,7 +540,7 @@ const D_PIECES = [
       c5: 'Hit d4.',
       e6: 'Break up White\'s d5 pawn (engine: White a little better).',
     },
-    quiz: { before: 'd5', q: 'White fianchettoed with Bg2. What is your move?', mark: ['d5'],
+    quiz: { fine: ['c5'], before: 'd5', q: 'White fianchettoed with Bg2. What is your move?', mark: ['d5'],
       options: [
         { san: 'd5', t: 'd5, the centre', why: 'Right. The Grunfeld idea against the fianchetto. (4...c5 is also good.)' },
         { san: 'e5', t: 'e5, a gambit', why: 'After dxe5 the knight has to move and you are a pawn down.' },
@@ -557,7 +557,7 @@ const D_PIECES = [
       Bg7: 'Develop the bishop.',
       d5: 'Back in the Grunfeld.',
     },
-    quiz: { before: 'g6', q: 'White played 2.Nf3. Which move keeps your setup?', mark: ['g6', 'g7'],
+    quiz: { fine: ['d5'], before: 'g6', q: 'White played 2.Nf3. Which move keeps your setup?', mark: ['g6', 'g7'],
       options: [
         { san: 'g6', t: 'g6, the fianchetto', why: 'Right. ...Bg7, ...O-O and ...d5 against everything. (2...d5 is also fine.)' },
         { san: 'e5', t: 'e5, a gambit', why: 'After dxe5 your knight is hit and you are a pawn down.' },
@@ -616,7 +616,7 @@ const D_PIECES = [
       Nbd7: 'Support ...e5.',
       e5: 'Strike in the centre (engine: equal).',
     },
-    quiz: { before: 'O-O', q: 'White plays a quiet 3.e3 and Bd3. What now?', mark: ['g8'],
+    quiz: { fine: ['c5', 'd5'], before: 'O-O', q: 'White plays a quiet 3.e3 and Bd3. What now?', mark: ['g8'],
       options: [
         { san: 'O-O', t: 'O-O, castle', why: 'Right. King safe, then ...d6 and ...e5. (...c5 or ...d5 are also good.)' },
         { san: 'e5', t: 'e5, at once', why: 'Too early: dxe5 and your knight has to move, and you are a pawn down.' },
@@ -655,7 +655,7 @@ const D_PIECES = [
       cxd4: 'Trade pawns. Now ...Bg4 can pin the f3 knight, which defends d4.',
       Bg4: 'Pin the defender of d4 (engine: equal).',
     },
-    quiz: { before: 'c5', q: 'White plays the London with 2.Bf4. What is the sharpest answer?', mark: ['d4', 'c5'],
+    quiz: { fine: ['d5'], before: 'c5', q: 'White plays the London with 2.Bf4. What is the sharpest answer?', mark: ['d4', 'c5'],
       options: [
         { san: 'c5', t: 'c5, hit d4', why: 'Right. The f4 bishop has left the queenside: ...Qb6 against b2 can follow. (2...d5 is also fine.)' },
         { san: 'e5', t: 'e5, a gambit', why: 'After dxe5 your knight is hit and you are a pawn down.' },
@@ -691,7 +691,7 @@ const D_PIECES = [
       Qxb2: 'Take the pawn: White gets some play, but a pawn is a pawn.',
       d6: 'Solid: hold the centre, then ...g6 and ...Bg7 (engine: White has some play for the pawn).',
     },
-    quiz: { before: 'Qb6', q: 'White pushed 3.d5. How do you use the weak b2 pawn?', mark: ['b2', 'b6'],
+    quiz: { fine: ['a6'], before: 'Qb6', q: 'White pushed 3.d5. How do you use the weak b2 pawn?', mark: ['b2', 'b6'],
       options: [
         { san: 'Qb6', t: 'Qb6, hit b2', why: 'Right. White has to give the b2 pawn or play passively. (3...a6 is also good.)' },
         { san: 'Ne4', t: 'Ne4, jump in', why: 'The knight gets chased by f3 or Nd2 and you lose time.' },
@@ -712,7 +712,7 @@ const D_PIECES = [
       Bg4: 'Attack the knight that defends d4.',
       e6: 'Solid: open the f8 bishop (engine: equal).',
     },
-    quiz: { before: 'c5', q: 'White plays the Jobava London with Nc3 and Bf4. What do you do?', mark: ['d4', 'c5'],
+    quiz: { fine: ['a6'], before: 'c5', q: 'White plays the Jobava London with Nc3 and Bf4. What do you do?', mark: ['d4', 'c5'],
       options: [
         { san: 'c5', t: 'c5, hit d4', why: 'Right. Hit the centre before White builds it. (3...a6 is also good.)' },
         { san: 'e5', t: 'e5, a gambit', why: 'After dxe5 or Bxe5 you are a pawn down for nothing.' },
@@ -736,8 +736,8 @@ const D_PIECES = [
         { san: 'Na6', t: 'Na6, guarding c7', why: 'It guards c7, but after e3 e6 the game is only equal. You missed ...Qa5+, which wins material.' },
         { san: 'e5', t: 'e5, a counter-attack', why: 'After dxe5 Qa5+ Nc3 Ne4 Bd2 White is a pawn up and his knight is safe (about +0.9). You gave up the win.' },
       ], answer: 0 },
-    plan: { text: 'Play ...e5 and ...Nb4 at once: c2 and the a4 knight are weak, and you win material.',
-      q: 'Why does ...Qa5+ work so well?', options: ['The check also hits the loose knight on b5', 'It wins the queen', 'It stops castling for ever'], answer: 0 },
+    plan: { text: 'After 8.Nxa4 play ...e5 and ...Nb4: c2 and the a4 knight are weak, and you win material.',
+      q: 'Why does ...Qa5+ work so well?', options: ['It checks and also hits the knight that jumped to b5', 'It wins the queen', 'It stops castling for ever'], answer: 0 },
   },
   {
     id: 'd-c4', group: 'Against 1.c4, 1.Nf3 and the rest', name: '1.c4 e5', requires: [],
@@ -835,7 +835,7 @@ const D_PIECES = [
       bxc6: 'Take back towards the centre.',
       Bg7: 'Develop. An equal endgame, and your bishop on the long diagonal is strong.',
     },
-    quiz: { before: 'Nf6', q: 'White opened with 1.Nf3. What is your move?', mark: ['f6'],
+    quiz: { fine: ['d5'], before: 'Nf6', q: 'White opened with 1.Nf3. What is your move?', mark: ['f6'],
       options: [
         { san: 'Nf6', t: 'Nf6, develop', why: 'Right. Set up with ...g6, ...Bg7 and ...d5. (1...d5 is also fine.)' },
         { san: 'e5', t: 'e5, a gambit', why: 'After Nxe5 you are just a pawn down.' },
@@ -1045,7 +1045,7 @@ const D_PIECES = [
   {"id":"d-gr-g3-cxd5","group":"Against 3.f3 and 3.g3","name":"3.g3 Bg7 4.Bg2 d5 5.cxd5 Nxd5 6.Nf3","requires":["d-gr-g3"],"moves":"d4 Nf6 c4 g6 g3 Bg7 Bg2 d5 cxd5 Nxd5 Nf3 O-O O-O Nb6 Nc3 Nc6 d5 Na5 e4 c6","from":10,"why":{"O-O":"King safe.","Nb6":"Step aside: the g7 bishop sees d4.","Nc6":"Hit d4 again.","Na5":"d5 chased the knight: a5 hits c4.","c6":"Break the d5 pawn: next ...cxd5 opens the c-file (engine: equal)."},"quiz":{"before":"Nb6","q":"White castled. Where does your d5 knight go?","mark":["d5","b6"],"options":[{"san":"Nb6","t":"...Nb6, open the diagonal","why":"Right. The g7 bishop sees d4 and you play ...Nc6."},{"san":"Nc3","t":"...Nc3","why":"After ...Nc3?, Nxc3 (or bxc3) simply wins the knight: nothing protects c3 (about +8)."},{"san":"Nf6","t":"...Nf6","why":"After ...Nf6?, Nc3 Nd5 e4 Nxc3 bxc3 and White has a big centre for free (about +1.2)."}],"answer":0},"plan":{"text":"The position is equal. You play against d4 and e4, and you use the c4 square for your knights.","q":"Where does your knight go after d5?","options":["a5, hitting c4","h5","e4"],"answer":0}},
   {"id":"d-nf3-g3-b2","group":"Against 2.Nf3","name":"2.Nf3 g6 3.g3: 9.Bb2","requires":["d-nf3-g3"],"moves":"d4 Nf6 Nf3 g6 g3 Bg7 Bg2 O-O O-O d5 c4 dxc4 Na3 c3 bxc3 c5 Bb2 Nc6 Re1 Qb6 Nc4 Qb5 Qb3 Qa6","from":16,"why":{"Nc6":"Hit d4 again.","Qb6":"Hit the d4 pawn and the b2 bishop.","Qb5":"Hit the knight on c4 with the queen.","Qa6":"The queen stays active and keeps the pressure (engine: equal)."},"quiz":{"before":"Nc6","q":"White put the bishop on b2 and hits g7. How do you keep up the pressure on d4?","mark":["d4","c6"],"options":[{"san":"Nc6","t":"...Nc6, hit d4","why":"Right. Two attackers, and the queen joins with ...Qb6."},{"san":"Bg4","t":"...Bg4, attacking the knight","why":"After ...Bg4?, Ne5 hits the bishop and the c6 knight, and you lose time (about +1.1)."},{"san":"Qd6","t":"...Qd6, bring the queen out","why":"After ...Qd6?, you lose time: Nd2 and Nb3, or Re1 and Nc4 against your queen. White is clearly better (about +1.2)."}],"answer":0},"plan":{"text":"You win time with the queen and keep the pressure on d4. White's a2 and c3 pawns are weak. Aim for ...Be6 and ...Rfd8.","q":"What is White's weakness?","options":["The weak a2 and c3 pawns","The h-pawn","The king"],"answer":0}},
   {"id":"d-nf3-bf4-nbd2","group":"Against 2.Nf3","name":"2.Nf3 g6 3.Bf4: 9.Nbd2","requires":["d-nf3-bf4"],"moves":"d4 Nf6 Nf3 g6 Bf4 Bg7 e3 O-O Be2 d6 h3 c5 c3 b6 O-O Bb7 Nbd2 Nbd7 a4 a6 Re1 Re8 Bh2 Bf8","from":16,"why":{"Nbd7":"Develop and support ...e5.","a6":"A waiting move that takes b5 away from White\'s pieces.","Re8":"Support ...e5 and watch the e-file.","Bf8":"Bring the bishop back to f8 to guard e7 and d6 (engine: equal)."},"quiz":{"before":"Nbd7","q":"White has castled and put the knight on d2. Which move develops?","mark":["d7"],"options":[{"san":"Nbd7","t":"...Nbd7","why":"Right. The knight supports ...e5 and ...Qc7."},{"san":"e5","t":"...e5, strike now","why":"After ...e5?, dxe5 dxe5 Nxe5 wins a pawn (about +2.5)."},{"san":"b5","t":"...b5, gain space","why":"After ...b5?, Bxb5 wins a pawn: nothing guards it (about +1.5 to +2.5)."}],"answer":0},"plan":{"text":"Your set-up is solid and the bishop on f8 guards d6 and e7. Next you want ...e5, backed by the d6 pawn, the d7 knight and the e8 rook.","q":"Which pawn break do you want?","options":["...e5","...b5","...h5"],"answer":0}},
-  {"id":"d-nf3-e3-e4","group":"Against 2.Nf3","name":"2.Nf3 g6 3.e3: 8.e4 exd4","requires":["d-nf3-e3"],"moves":"d4 Nf6 Nf3 g6 e3 Bg7 Bd3 O-O O-O d6 c4 Nbd7 Nc3 e5 e4 exd4 Nxd4 Nc5 Bc2 c6 f3 Re8 Be3 d5","from":14,"why":{"exd4":"Take: White's centre pawn is gone.","Nc5":"Hit the e4 pawn and the d3 bishop.","c6":"Solid: prepare ...d5.","Re8":"Hit e4: the pawn has to be protected.","d5":"Strike in the centre and open the game (engine: equal)."},"quiz":{"before":"exd4","q":"White pushed e4. What do you do?","mark":["e5","d4"],"options":[{"san":"exd4","t":"...exd4, take","why":"Right. Nxd4 Nc5 and your knight is great."},{"san":"Nxe4","t":"...Nxe4, grab a pawn","why":"After ...Nxe4?, Bxe4 (or Nxe4) wins a piece: the e4 pawn is guarded twice."},{"san":"Ng4","t":"...Ng4, hit f2","why":"After ...Ng4?, Bg5 hits your queen: after ...Ndf6 d5 h6 Bd2 White has time and space (about +0.7)."}],"answer":0},"plan":{"text":"After ...d5 the game is open and equal. If White takes exd5, play ...cxd5: your knight on c5 and rook on e8 are active.","q":"What does ...Nc5 attack?","options":["The bishop on d3 and the pawn on e4","The queen","The h2 pawn"],"answer":0}},
+  {"id":"d-nf3-e3-e4","group":"Against 2.Nf3","name":"2.Nf3 g6 3.e3: 8.e4 exd4","requires":["d-nf3-e3"],"moves":"d4 Nf6 Nf3 g6 e3 Bg7 Bd3 O-O O-O d6 c4 Nbd7 Nc3 e5 e4 exd4 Nxd4 Nc5 Bc2 c6 f3 Re8 Be3 d5","from":14,"why":{"exd4":"Take: White's centre pawn is gone.","Nc5":"Hit the e4 pawn and the d3 bishop.","c6":"Solid: prepare ...d5.","Re8":"Hit e4: the pawn has to be protected.","d5":"Strike in the centre and open the game (engine: equal)."},"quiz":{"before":"exd4","q":"White pushed e4. What do you do?","mark":["e5","d4"],"options":[{"san":"exd4","t":"...exd4, take","why":"Right. Nxd4 Nc5 and your knight is great."},{"san":"Nxe4","t":"...Nxe4, grab a pawn","why":"After ...Nxe4?, Bxe4 (or Nxe4) wins a piece: the e4 pawn is guarded twice."},{"san":"Ng4","t":"...Ng4, hit f2","why":"After ...Ng4?, Bg5 hits your queen: after ...Ndf6 d5 h6 Bd2 White has time and space (about +0.7)."}],"answer":0},"plan":{"text":"After ...d5 the game is open and equal. If White takes exd5, play ...cxd5: your knight on c5 and rook on e8 are active.","q":"What did ...Nc5 attack?","options":["White's light bishop and the e4 pawn","The queen","The h2 pawn"],"answer":0}},
   {"id":"d-nf3-bg5-a4","group":"Against 2.Nf3","name":"2.Nf3 g6 3.Bg5: 9.a4","requires":["d-nf3-bg5"],"moves":"d4 Nf6 Nf3 g6 Bg5 Bg7 Nbd2 d5 e3 O-O Be2 c5 c3 Nbd7 O-O b6 a4 Bb7 Bh4 Ne8 Bg3 Nd6 h4 Re8","from":16,"why":{"Bb7":"Bishop to the long diagonal.","Ne8":"Move the knight away from the bishop and get it ready for d6.","Nd6":"A good square: it hits c4 and e4.","Re8":"Support ...e5 (engine: equal)."},"quiz":{"before":"Bb7","q":"White played a4 to gain space. How do you develop?","mark":["b7"],"options":[{"san":"Bb7","t":"...Bb7","why":"Right. The bishop hits the long diagonal and the e4 pawn."},{"san":"b5","t":"...b5, gain space","why":"After ...b5?, axb5 (or Bxb5) just wins a pawn: nothing guards b5 (about +1.8 or more)."},{"san":"Ne4","t":"...Ne4, trade","why":"After ...Ne4?, Nxe4 dxe4 Nd2 and your e4 pawn is a target (about +0.5)."}],"answer":0},"plan":{"text":"Your knight on d6 stands well, hitting c4 and e4. Next you want ...e5, backed by the knight and the rook on e8. The bishop on b7 hits the long diagonal, and White's h4 is slow.","q":"Which square is best for your knight?","options":["d6","h5","a6"],"answer":0}},
   {"id":"d-london-nc6","group":"The London and 2.Nc3","name":"London: 5.c3 Qb6","requires":["d-london"],"moves":"d4 Nf6 Bf4 c5 e3 d5 Nf3 Nc6 c3 Qb6 Qb3 c4 Qc2 Bf5 Qc1 Nh5","from":8,"why":{"Qb6":"Hit b2 and b3, and guard the c5 pawn.","c4":"Gain space and keep the queenside closed: Qxb6 axb6 is fine for you.","Bf5":"Hit the queen on c2.","Nh5":"Trade the bishop (engine: equal)."},"quiz":{"before":"Qb6","q":"White played c3, ready for Nbd2. How do you use the weak b2?","mark":["b2","b6"],"options":[{"san":"Qb6","t":"...Qb6, hit b2","why":"Right. The queen hits b2 and White has to deal with it."},{"san":"e5","t":"...e5, hit the centre","why":"After ...e5?, Bxe5 (or Nxe5) just wins a pawn (about +1.4)."},{"san":"Be6","t":"...Be6, develop","why":"After ...Be6?, dxc5 wins a pawn: only ...Qb6 guards c5 (about +0.7 to +1.0)."}],"answer":0},"plan":{"text":"You are fine: your knight on h5 hits the London bishop, so trade it (Bg3 Nxg3 hxg3), then play ...e6, ...Be7 and castle. If White trades queens on b6, take back with the a-pawn.","q":"What do you do to the London bishop?","options":["Trade it with the h5 knight","Ignore it","Attack it with ...h5"],"answer":0}},
   {"id":"d-london-nbd2","group":"The London and 2.Nc3","name":"London: 5.Nbd2 Qb6 6.Qc1","requires":["d-london"],"moves":"d4 Nf6 Bf4 c5 e3 d5 Nf3 Nc6 Nbd2 Qb6 Qc1 cxd4 exd4 Nxd4 Nxd4 Qxd4","from":8,"why":{"Qb6":"Hit b2 right away.","cxd4":"Take: now the d4 pawn is only held by the f3 knight.","Nxd4":"Win a pawn: the d4 pawn was not defended enough.","Qxd4":"Take back with the queen: you are a pawn up and the queen hits b2 (engine: Black is better)."},"quiz":{"before":"Qb6","q":"White played Nbd2 and leaves b2 alone. What is your move?","mark":["b2","b6"],"options":[{"san":"Qb6","t":"...Qb6, hit b2","why":"Right. White has to play Qc1 or Rb1 and loses time."},{"san":"Ne4","t":"...Ne4, jump in","why":"After ...Ne4?, Nxe4 dxe4 d5 exf3 dxc6 and White is clearly better (about +1.7)."},{"san":"e5","t":"...e5, break","why":"After ...e5?, Bxe5 (or dxe5) wins a pawn (about +1.4)."}],"answer":0},"plan":{"text":"You are a pawn up: develop with ...e6, ...Bd6 and ...O-O, and keep an eye on b2.","q":"What does ...Qb6 achieve?","options":["White loses time defending b2","It wins a pawn","It traps the queen"],"answer":0}},
@@ -1072,7 +1072,7 @@ const W_NEW = [
       'O-O-O': 'Castle long: your rook comes to d1, against the d6 pawn.',
       Rhe1: 'Both rooks in the centre, ready for e5 (engine: equal).',
     },
-    quiz: { before: 'Qxd4', q: 'Black took on d4. What do you play in your repertoire?', mark: ['d4'],
+    quiz: { fine: ['Nxd4'], before: 'Qxd4', q: 'Black took on d4. What do you play in your repertoire?', mark: ['d4'],
       options: [
         { san: 'Qxd4', t: 'Qxd4, with the queen', why: 'Right. The Chekhover: Bb5 next stops the c6 knight from chasing your queen. (Nxd4 is the Open Sicilian, also good.)' },
         { san: 'Bf4', t: 'Bf4, develop first', why: 'You lose the d4 pawn for nothing: Black stays a pawn up.' },
@@ -1091,7 +1091,7 @@ const W_NEW = [
       h3: 'Take g4 from Black\'s pieces: no ...Ng4 or ...Bg4.',
       'O-O': 'King safe (engine: equal).',
     },
-    quiz: { before: 'Qd2', q: 'The c6 knight attacks your queen. Where does it go?', mark: ['d4', 'c6'],
+    quiz: { fine: ['Qe3', 'Qd3'], before: 'Qd2', q: 'The c6 knight attacks your queen. Where does it go?', mark: ['d4', 'c6'],
       options: [
         { san: 'Qd2', t: 'Qd2, a safe square', why: 'Right. The queen is safe and can support Bh6 later. (Qe3 and Qd3 are fine too.)' },
         { san: 'Qd5', t: 'Qd5, to the centre', why: 'Nxd5 and you lose the queen.' },
@@ -1190,14 +1190,14 @@ const W_NEW = [
       Bg5: 'Pin the f6 knight.',
       'O-O-O': 'Castle long: the same position as your main Qxd4 line (engine: equal).',
     },
-    quiz: { before: 'd4', q: 'Black played 3...d6. What is your move?', mark: ['d4'],
+    quiz: { fine: ['O-O'], before: 'd4', q: 'Black played 3...d6. What is your move?', mark: ['d4'],
       options: [
         { san: 'd4', t: 'd4, open up', why: 'Right. After ...cxd4 Qxd4 you are in your Qxd4 lines. (O-O is also good.)' },
         { san: 'Ng5', t: 'Ng5, attacking f7', why: 'Nothing to attack: ...Nf6 or ...h6 and your knight has wasted time.' },
         { san: 'Bc4', t: 'Bc4, at f7', why: 'You lose time: ...Nf6 and ...e6 shut the bishop out.' },
       ], answer: 0 },
     plan: { text: 'The same plans as your main Qxd4 line: rooks on d1 and e1, e4-e5 or Nd5 when it opens lines.',
-      q: 'Why is Qxd4 safe here?', options: ['The c6 knight is pinned by the b5 bishop', 'The queen is protected', 'Black has no knights'], answer: 0 },
+      q: 'Why was 5.Qxd4 safe?', options: ['Your bishop had pinned his knight to the king', 'The queen is protected', 'Black has no knights'], answer: 0 },
   },
   {
     id: 'w-si-e6', group: 'Against the Sicilian (2.Nf3)', name: '2...e6 3.c3 d5 4.e5', requires: ['w-si', 'w-fr-adv'],
@@ -1208,7 +1208,7 @@ const W_NEW = [
       d4: 'The pawn chain is built.',
       a3: 'Prepare b4 and keep Black\'s knight out of b4. The same as your Advance French.',
     },
-    quiz: { before: 'e5', q: 'Black played 3...d5. What is your plan?', mark: ['d5', 'e5'],
+    quiz: { fine: ['exd5'], before: 'e5', q: 'Black played 3...d5. What is your plan?', mark: ['d5', 'e5'],
       options: [
         { san: 'e5', t: 'e5, the Advance French', why: 'Right. It reaches your Advance French, with your knight already on f3. (exd5 is also fine.)' },
         { san: 'd4', t: 'd4, at once', why: 'After ...dxe4 your knight is hit and the centre falls apart.' },
@@ -1228,7 +1228,7 @@ const W_NEW = [
       Bb3: 'Keep the bishop on the a2-g8 diagonal, aiming at e6 and f7.',
       Nxe5: 'Put the knight in the centre (engine: White a little better).',
     },
-    quiz: { before: 'e5', q: 'Black played 3...Nf6, hitting e4. What now?', mark: ['e4', 'f6'],
+    quiz: { fine: ['Bd3'], before: 'e5', q: 'Black played 3...Nf6, hitting e4. What now?', mark: ['e4', 'f6'],
       options: [
         { san: 'e5', t: 'e5, chase the knight', why: 'Right. The knight must move, and you build the centre with d4. (Bd3 is also good.)' },
         { san: 'd4', t: 'd4, at once', why: 'After ...Nxe4 your centre is gone.' },
@@ -1294,7 +1294,7 @@ const W_NEW = [
       Bd2: 'Develop and get ready to castle long.',
       'O-O-O': 'Castle long: your king is safe, and the h5 pawn cramps Black (engine: White a little better).',
     },
-    quiz: { before: 'Nc3', q: 'Black played 2...d5. Which move is your Classical?', mark: ['e4', 'c3'],
+    quiz: { fine: ['e5'], before: 'Nc3', q: 'Black played 2...d5. Which move is your Classical?', mark: ['e4', 'c3'],
       options: [
         { san: 'Nc3', t: 'Nc3, protect e4', why: 'Right. After ...dxe4 Nxe4 you get easy development. (e5, the Advance, is also good.)' },
         { san: 'c4', t: 'c4, a gambit', why: 'After ...dxe4 you have given a pawn for little.' },
@@ -1351,16 +1351,16 @@ const W_NEW = [
       Ne4: 'The knight goes back to the centre and offers a trade.',
       Qxe4: 'Take back. Your queen is active and Black is a bit cramped (engine: White a little better).',
     },
-    quiz: { before: 'Ng5', q: 'Black played 4...Nd7. Which move is your sharp try?', mark: ['g5', 'f7'],
+    quiz: { fine: ['Nf3'], before: 'Ng5', q: 'Black played 4...Nd7. Which move is your sharp try?', mark: ['g5', 'f7'],
       options: [
         { san: 'Ng5', t: 'Ng5, aim at f7', why: 'Right. The knight aims at f7 and e6, and Black has to be careful. (Nf3 is also good.)' },
         { san: 'Nd6+', t: 'Nd6+, a check', why: 'After ...exd6 you have just lost the knight.' },
         { san: 'Bb5', t: 'Bb5, developing the bishop', why: 'The c6 pawn takes it: ...cxb5 and you lose the bishop.' },
       ], answer: 0 },
     plan: { text: 'Castle, play Bd2 and Rad1 or c3, and keep pressure on e6 and the kingside. Black has no active play.',
-      q: 'What does the g5 knight aim at?', options: ['f7 and e6', 'h7 only', 'The queenside'], answer: 0 },
+      q: 'What did your knight aim at from g5?', options: ['f7 and e6', 'h7 only', 'The queenside'], answer: 0 },
   },
-  {"id": "w-ros-nd4", "group": "Against the Sicilian (2.Nf3)", "name": "Rossolimo: 3...Nd4", "requires": ["w-ros"], "moves": "e4 c5 Nf3 Nc6 Bb5 Nd4 Nxd4 cxd4 c3 a6 Ba4 b5 Bc2 g6 cxd4 Bg7 d5", "from": 5, "why": {"Nxd4": "Trade the knight that jumped in. Black's pawn on d4 becomes a target.", "c3": "Attack d4 at once.", "Ba4": "Keep the bishop: it will sit on c2, behind your centre.", "Bc2": "Safe square, and it supports e4.", "cxd4": "Win the centre: two pawns on d4 and e4.", "d5": "Take space and shut the g7 bishop's view of the centre. White is better."}, "quiz": {"before": "Nxd4", "q": "Black's knight jumped to d4. What is simplest?", "mark": ["d4"], "options": [{"san": "Nxd4", "t": "Nxd4, trading", "why": "Right. After ...cxd4 c3 Black's d4 pawn is weak and you get the centre."}, {"san": "Ba4", "t": "Ba4, keeping the bishop", "why": "After ...Qa5 Black gets active play on the queenside. About equal."}, {"san": "O-O", "t": "O-O, ignoring it", "why": "After ...Nxb5 Black has won your bishop."}], "answer": 0}, "plan": {"text": "Big centre with d4 and e4, then d5 to gain space. Develop with d3 or Nc3 later, O-O, and play on the kingside or with a4 against b5.", "q": "Why did you play c3 at once?", "options": ["To attack the pawn on d4", "To prepare Qb3", "To stop ...b5"], "answer": 0}},
+  {"id": "w-ros-nd4", "group": "Against the Sicilian (2.Nf3)", "name": "Rossolimo: 3...Nd4", "requires": ["w-ros"], "moves": "e4 c5 Nf3 Nc6 Bb5 Nd4 Nxd4 cxd4 c3 a6 Ba4 b5 Bc2 g6 cxd4 Bg7 d5", "from": 5, "why": {"Nxd4": "Trade the knight that jumped in. Black's pawn on d4 becomes a target.", "c3": "Attack d4 at once.", "Ba4": "Keep the bishop: it will sit on c2, behind your centre.", "Bc2": "Safe square, and it supports e4.", "cxd4": "Win the centre: two pawns on d4 and e4.", "d5": "Take space and shut the g7 bishop's view of the centre. White is better."}, "quiz": {"before": "Nxd4", "q": "Black's knight jumped to d4. What is simplest?", "mark": ["d4"], "options": [{"san": "Nxd4", "t": "Nxd4, trading", "why": "Right. After ...cxd4 c3 Black's d4 pawn is weak and you get the centre."}, {"san": "Ba4", "t": "Ba4, keeping the bishop", "why": "After ...Qa5 Black gets active play on the queenside. About equal."}, {"san": "O-O", "t": "O-O, ignoring it", "why": "After ...Nxb5 Black has won your bishop."}], "answer": 0}, "plan": {"text": "Big centre with d4 and e4, then d5 to gain space. Develop with d3 or Nc3 later, O-O, and play on the kingside or with a4 against b5.", "q": "Why did you play c3 at once?", "options": ["To attack the pawn that reached d4", "To prepare Qb3", "To stop ...b5"], "answer": 0}},
   {"id": "w-si-g6nf6", "group": "Against the Sicilian (2.Nf3)", "name": "2...g6 3.c3 Nf6", "requires": ["w-si-g6"], "moves": "e4 c5 Nf3 g6 c3 Nf6 e5 Nd5 d4 cxd4 Qb3 e6 cxd4 Qb6 Nc3 Qxb3 axb3", "from": 5, "why": {"e5": "Kick the knight: Black played ...g6 instead of ...e6, so d5 is not stable.", "d4": "Take the centre with tempo ideas against d5.", "Qb3": "Hit the d5 knight and b7. Black has to make concessions.", "cxd4": "Rebuild the big centre.", "Nc3": "Challenge the d5 knight.", "axb3": "Take back towards the centre. The a-file opens for your rook. White is better: more space."}, "quiz": {"before": "e5", "q": "Black played 3...Nf6 before ...Bg7. How do you use it?", "mark": ["f6", "e5"], "options": [{"san": "e5", "t": "e5, kicking the knight", "why": "Right. The knight has no good square, and after d4 and Qb3 you are clearly better."}, {"san": "Bd3", "t": "Bd3, protecting e4", "why": "Too slow. After ...Bg7 and ...d5 Black is fine."}, {"san": "Qc2", "t": "Qc2, protecting e4", "why": "After ...Nc6 Black develops normally. Equal."}], "answer": 0}, "plan": {"text": "Use your space: Bc4 or Bd3, O-O, and keep the e5 pawn. Black's ...g6 left holes on d6 and f6.", "q": "Why is e5 strong here?", "options": ["The f6 knight has no good square", "It wins a pawn", "It opens your queen"], "answer": 0}},
   {"id": "w-si-g6d5", "group": "Against the Sicilian (2.Nf3)", "name": "2...g6 3.c3 d5", "requires": ["w-si-g6"], "moves": "e4 c5 Nf3 g6 c3 d5 e5 Nc6 Bb5 Bg4 O-O Bxf3 Qxf3 e6 d4", "from": 5, "why": {"e5": "Gain space and keep the position closed: the g7 bishop will bite on granite.", "Bb5": "Pin the knight and prepare d4.", "O-O": "King safe first; the f3 knight can be traded.", "Qxf3": "Take back with the queen: your pawns stay healthy and the queen eyes f7.", "d4": "Build the full centre. White is a little better."}, "quiz": {"before": "Qxf3", "q": "Black took on f3. How do you take back?", "mark": ["f3"], "options": [{"san": "Qxf3", "t": "Qxf3, with the queen", "why": "Right. Healthy pawns, active queen. A little better for White."}, {"san": "gxf3", "t": "gxf3, with the pawn", "why": "Your king is open, and after ...Nh6-f5 Black is better."}], "answer": 0}, "plan": {"text": "Keep the e5-d4 chain. Develop Be3 or Bf4, Nd2, and attack on the kingside. Black's light squares are weak without his light bishop.", "q": "Which bishop did Black give up?", "options": ["The light-squared one", "The dark-squared one", "Neither"], "answer": 0}},
   {"id": "w-cc-h5", "group": "Against the Caro-Kann (3.Nc3)", "name": "Classical: 6.h4 h5", "requires": ["w-cc"], "moves": "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h5 Nh3 Nd7 Nf4 Bh7 Bc4 Ngf6 Nfxh5", "from": 11, "why": {"Nh3": "The knight heads for f4, where it hits g6 and h5.", "Nf4": "Attack the bishop and the h5 pawn.", "Bc4": "Develop and aim at e6 and f7.", "Nfxh5": "Win the h5 pawn. White is clearly better."}, "quiz": {"before": "Nf4", "q": "Black's pawn is on h5, not h6. Which move makes it a target?", "mark": ["h5", "f4"], "options": [{"san": "Nf4", "t": "Nf4, hitting g6 and h5", "why": "Right. The bishop must go to h7, and the h5 pawn soon falls."}, {"san": "Be2", "t": "Be2, also hitting h5", "why": "After ...e5! Black frees his game. White is only a little better."}], "answer": 0}, "plan": {"text": "The h5 pawn is weak without ...h6 support: Nh3-f4, Be2 or Bc4, and take it. Against 7...e5, play 8.Be3 or dxe5 and keep the extra time.", "q": "Why is 6...h5 worse than 6...h6?", "options": ["The h5 pawn becomes a target", "It blocks the bishop", "It loses castling"], "answer": 0}},
