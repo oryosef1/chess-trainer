@@ -69,7 +69,7 @@ No new screen, no new setting, no new question.
 
 ### 3. After starting over: the normal limit
 - `RELEARN_TIMES` goes and `dayLimit()` is his setting. The young-opening cap stays off while old lines are left, so it is 25 and not 10.
-- A line he had learned before the reset is taught like any new one (guided, the run from memory, the plan; one clean run since 2026-12-25): people start over because they do not
+- A line he had learned before the reset is taught like any new one (guided, the run from memory, the plan; one run since 2026-12-25, after a slip only the missed moves again): people start over because they do not
   remember. For one he does remember, the line's ⋮ menu has "I remember it: play it from memory" during the guided step: from memory at once, one clean run
   and the plan question, and a slip goes back to the three steps. Its moves count as new either way, with new cards.
 - Screen: that menu item, and one sentence in the reset sheet: "Every line is taught from the start. One you still remember can be played from memory, from

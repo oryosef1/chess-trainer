@@ -5542,7 +5542,8 @@ const sharesMoves = T => !!T.gambit || (T.side === 'w' && activeTrees().some(U =
 // said when he plays the other opening's move: which one that is, and which one is asked
 const otherOpeningHtml = (U, T) => `<span>That move is from your other opening:</span> <b>${esc(U.name)}</b><span>. This one is</span> <b>${esc(T.name)}</b><span>: try again.</span>`;
 // The lesson (2026-12-25): each new move with its reason, then the new part once from memory; what is missed comes again until it is right
-// without help. No move he knows is asked. also: shorter lines this lesson teaches on its way (joinLesson), learned with it.
+// without help (the whole line is not run again after that). No move he knows is asked. also: shorter lines this lesson teaches on its way
+// (joinLesson), learned with it.
 // fromMemory: he said "I remember it" in the menu of a line learned before a reset (the screen is drawn again, from memory)
 function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
   const T = treeOf(P0), mine = T.side === 'w' ? 0 : 1;
@@ -5627,9 +5628,12 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
     if (guided) { board.arrow(ucis[k], 'good'); showWhy(k); phase(); } else $('#hint').onclick = hint;
     say(ALSO_SAY, 'ok'); if (hinted) board.mark(ucis[k].slice(0, 2), 'hint'); board.enable(T.side); if (NAVP) NAVP();
   };
+  // A joined lesson says so at its first move: it opens under the longer line's name (joinLesson)
+  const joined = also.length ? `<p class="note" id="joined"><span>These lines are learned together:</span> ${[...also, P0].map(L => `<b>${esc(L.name)}</b>`).join('<i data-notr> · </i>')}</p>` : '';
+  const joinedAt = n => (n === Math.min(...asked) ? joined : '');
   const showWhy = n => {
     const r = P.why[moves[n]];
-    $('#why').innerHTML = r ? `<div class="helpbox"><p>${esc(r)}</p></div>` : ''; // (the line above already names the move)
+    $('#why').innerHTML = joinedAt(n) + (r ? `<div class="helpbox"><p>${esc(r)}</p></div>` : ''); // (the line above already names the move)
   };
   // a question or the plan needs the room: the move strip and the step buttons step aside (the board stays where it is)
   const bare = on => { for (const id of ['#bnav', '#lm', '#phase']) $(id).hidden = on; };
@@ -5653,7 +5657,7 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
     const first = intro ? intro + ' ' : ''; intro = '';
     if (round === 'guided') { board.arrow(ucis[k], 'good'); showWhy(k); say(`${first}${played()}Play ${moves[k]} (green arrow).`); }
     else {
-      say(`${first}${played()}Your move.`); $('#why').innerHTML = '';
+      say(`${first}${played()}Your move.`); $('#why').innerHTML = knew ? joinedAt(k) : '';
       $('#act').innerHTML = btns(['hint', 'Hint', 'alt']); $('#hint').onclick = hint;
     }
     board.enable(T.side); if (NAVP) NAVP();
@@ -5781,6 +5785,13 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
     if (!errors) sfx.good();
     if (!ask(planStep)) planStep();
   }
+  // the shorter lines of a joined lesson have their own question and plan: not asked, shown under "Show me" at the end
+  const earlier = () => also.map(L => {
+    const Q = L.quiz, o = Q && Q.q !== P.quiz.q ? Q.options[Q.answer] : null;
+    const quizText = o ? `<p>${esc(Q.q)}</p><p><b>The answer:</b> <span>${esc(o.t || o)}</span></p>${o.why ? `<p>${esc(trNow(o.why).replace(/^(?:Right|נכון)[.!]\s*/, ''))}</p>` : ''}` : '';
+    const planText = L.plan.text !== P.plan.text ? `<p>${esc(L.plan.text)}</p>` : '';
+    return quizText || planText ? `<p><b>${esc(L.name)}</b></p>${quizText}${planText}` : '';
+  }).join('');
   function planStep() {
     // the plan is about the end of the line: after a missed move played again, or the line's own question, the board is elsewhere
     if (k !== ucis.length) { k = ucis.length; paint(); board.set(fenAt(k), false).then(() => { if (sidP === SID) board.lastMove(ucis[k - 1]); }); }
@@ -5790,7 +5801,7 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
     const opts = shuffle(P.plan.options.map((t, i) => ({ t, ok: i === P.plan.answer })));
     bsSet(view, 'ask', { prompt: P.plan.q, msg: '', say: '', act: '', why: `<div class="list" id="qopts" data-plan="1">${opts.map((o, i) => `<button type="button" class="alt" data-i="${i}">${esc(o.t)}</button>`).join('')}</div>` }); bare(true);
     keep(true);
-    // (a lesson ends with a clean run, so weak is empty here; only a place kept by an older version at its plan still has moves in it)
+    // (the plan comes only when no move is still missed, so weak is empty here; only a place kept by an older version at its plan still has moves in it)
     if (weak.size) say(weak.size > 1 ? 'The moves you missed will be asked more often.' : 'The move you missed will be asked more often.');
     else say(slippedOnce ? 'You got it.' : 'Clean from memory!', 'ok');
     for (const bt of $('#qopts').querySelectorAll('button')) bt.onclick = () => {
@@ -5810,7 +5821,9 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
         S.deck[item.id] = item; store.put('deck', item.id, item).catch(() => {});
       }
       const right = opts.find(x => x.ok).t;
-      bsSet(view, o.ok ? 'right' : 'wrong', { prompt: '', say: '', why: `<div class="helpbox">${o.ok ? '' : `<p><b>The answer:</b> <span>${esc(right)}</span></p>`}<p>${esc(P.plan.text)}</p></div>`, act: btns(['nx', 'Next']) });
+      const rest = earlier();
+      bsSet(view, o.ok ? 'right' : 'wrong', { prompt: '', say: '', why: `<div class="helpbox">${o.ok ? '' : `<p><b>The answer:</b> <span>${esc(right)}</span></p>`}<p>${esc(P.plan.text)}</p></div>${moreBox(rest && `<div class="helpbox">${rest}</div>`)}`, act: btns(rest && ['more', 'Show me', 'alt'], ['nx', 'Next']) });
+      wireMore(view, true);
       bare(false); if (NAVP) NAVP(); // the line's moves and the small line again
       $('#phase').textContent = made.length ? `${made.length} new move${made.length > 1 ? 's' : ''}. Play ${made.length > 1 ? 'them' : 'it'} right tomorrow and the line counts.` : 'Learned. Every move in it was already one of your cards.';
       $('#nx').onclick = done;

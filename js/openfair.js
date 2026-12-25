@@ -76,7 +76,8 @@ export async function alsoGood({ lines, side, moves, ply, san, pieces = [], sear
 }
 
 // After a run from memory. errors: its slips; missed: the plies still wrong at their last try; knew: he said he remembers the line.
-// -> { do: 'plan' | 'relearn' | 'redo' (plies) }: a missed move comes again until it is right once without help; a clean run ends it
+// -> { do: 'plan' | 'relearn' | 'redo' (plies) }: a missed move comes again until it is right once without help; then the plan, with no
+// run of the whole line after it
 export function nextRun({ errors = 0, missed = [], knew = false }) {
   if (knew && errors) return { do: 'relearn' };
   return missed.length ? { do: 'redo', plies: [...missed].sort((a, b) => a - b) } : { do: 'plan' };

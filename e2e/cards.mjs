@@ -830,6 +830,44 @@ export async function cards({ url, browser }) {
     } catch (e) { failures.push(`${where}: ${e.message.split('\n')[0]}`); }
     await close();
   }
+  /* 18. a joined lesson says which lines it teaches, and the shorter line's own question and plan are under "Show me" at its end */
+  if (want(18)) for (const lang of ['en', 'he']) {
+    const { page, close } = await launch({ phone: true, lang, baseURL: url, browser });
+    const errs = errors(page), where = `18 ${lang}`;
+    try {
+      await openApp(page, 'openings', { caro: true }); await page.waitForTimeout(600);
+      await page.evaluate(() => { location.hash = 'dragonline-ad-start'; }); await page.waitForTimeout(900); await page.click('#rev'); await page.waitForTimeout(900);
+      const at = () => page.evaluate(() => { const l = window.__ct.line; return l && { k: l.k(), moves: l.moves, asked: l.asked, id: l.id, also: l.also, on: !!window.__tb && window.__tb.inputOn, fen: window.__tb && window.__tb.fen() }; });
+      const first = await at();
+      check(first.id === 'ad-nf3' && first.also.join() === 'ad-start', `${where}: the two lines are joined: ${first.id} ${first.also}`);
+      const said = async () => ((await page.$('#joined')) ? (await page.innerText('#joined')) : '');
+      const names = lang === 'en' ? /These lines are learned together: The start: 1\.e4 c5.*Developing: 2\.Nf3 Nc6/s : /את הווריאנטים האלה לומדים יחד:.+ההתחלה.+התפתחות/s;
+      check(names.test(await said()), `${where}: said at the first move: ${await said()}`);
+      await shot(page, `cards-joined-${lang}`);
+      let later = null;
+      for (let i = 0; i < 200; i++) {
+        if (await page.$('#nx')) break;
+        if (await page.$('#qopts')) { for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext, #nx')) break; await b.click().catch(() => {}); await sleep(150); } if (await page.$('#qnext')) await page.click('#qnext'); await sleep(300); continue; }
+        const a = await at();
+        if (!a || !a.on || a.k >= a.moves.length) { await sleep(150); continue; }
+        if (a.k > Math.min(...a.asked) && later === null) later = await said();
+        await playSan(page, a.fen, a.moves[a.k]); await sleep(300);
+      }
+      check(later === '', `${where}: said once, not on the next move: ${later}`);
+      const more = '#why .bmore';
+      check(!!(await page.$('#more')) && !(await page.isVisible(more)), `${where}: one "Show me" at the end, closed`);
+      await page.click('#more'); await sleep(300);
+      const text = await page.innerText(more);
+      const wanted = lang === 'en' ? [/The start: 1\.e4 c5/, /What is your move\?/, /c5, the Sicilian/, /White has many second moves/] : [/ההתחלה/, /[א-ת]+.*c5/s];
+      check(wanted.every(r => r.test(text)), `${where}: the first line's question and plan: ${text.slice(0, 300)}`);
+      if (lang === 'he') { const en = (await visibleEnglish(page)).filter(x => !/^[\w-]+$/.test(x)); check(!en.length, `${where}: English left: ${JSON.stringify(en.slice(0, 6))}`); }
+      await shot(page, `cards-joined-end-${lang}`);
+      const sc = await noHorizontalScroll(page); check(sc.ok, `${where}: no horizontal scroll`);
+      check(errs.list.length === 0, `${where}: errors ${errs.list.join(' | ')}`);
+      rows.push({ test: where });
+    } catch (e) { failures.push(`${where}: ${e.message.split('\n')[0]}`); }
+    await close();
+  }
   console.table(rows);
   for (const f of failures) console.log('FAIL ' + f);
   const nb =!process.env.CT_CARDS || process.env.CT_CARDS.split(',').includes('book') ? await book({ url, browser }) : 0;

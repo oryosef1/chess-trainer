@@ -113,12 +113,13 @@ Changed:
   at most) and asks nothing there. A move with no card and in no learned line anywhere is taught, also from move 1. A line he knows to its
   end still teaches its last move. A known move later in the line is played for him too (`newPlies`): only new moves are asked.
 - **Step 2 from memory** (2026-12-25): it starts by itself, with no page between: the board goes back and the app plays up to the first new
-  move. Each new move is asked once. A slip shows the move and its reason, you play it on the spot and the run goes on. **One clean run**
+  move. Each new move is asked once. A slip shows the move and its reason, you play it on the spot and the run goes on. A run with no slip
   finishes. After a run with a slip only the missed moves are asked again (each from one move before it), until each has been right once
-  without help; then the question and the plan. A move put right in the lesson takes no FSRS slip. The second look and tomorrow's review
+  without help; then the question and the plan (the whole line is not run again). A move put right in the lesson takes no FSRS slip. The second look and tomorrow's review
   follow as before.
 - **A lesson with one new move joins the next line's** (2026-12-25, `joinLesson`): when the next line in the list starts from the same
-  place, both are taught as one lesson (the longer line's moves, question and plan) and both are learned at its end.
+  place, both are taught as one lesson (the longer line's moves, question and plan) and both are learned at its end. The lesson says at its
+  first move which lines it teaches, and the shorter lines' own question and plan are under "Show me" at its end.
 - **A good move is not a miss** (2026-12-24, learning and spaced review alike, `js/openfair.js`): a legal move from
   memory that is not the line's, and is not already "your move in another line or opening", is looked at before it
   counts. The position right after it is in one of your lines for that side, or the engine gives it at most 3 points
