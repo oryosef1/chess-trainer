@@ -184,18 +184,35 @@ export async function walkms71({ url, browser }) {
 
       const M = await page.evaluate(async () => (await (await fetch('data/models.json')).json())[0]);
       await go(page, 'model-0', 1800);
-      let seen = '';
+      // the game's opening sentence, the note after a guess and the closing sentence, in the page's language
+      const own = (sel, str) => page.evaluate(([sel, str]) => { const e = document.querySelector(sel), t = e?.offsetParent ? e.textContent : ''; return { t, same: t === str }; }, [sel, str]);
+      const inLang = r => en ? r.same : !r.same && HE.test(r.t);
+      const intro = await own('#intro', M.intro);
+      check('the opening sentence stands before the first question', inLang(intro), intro.t);
+      await fits(page, 'the master game, its opening sentence'); await shot(page, `walkms71-intro-${lang}`);
+      let seen = '', noted = false;
       for (let i = 0; i < 40; i++) {
         await page.click('#nextq'); await sleep(page, 700);
         const k = await page.$$eval('#lm span', e => e.length), mom = M.moments.find(m => m.ply === k);
-        if (mom && await page.evaluate(() => window.__tb.inputOn)) { await playUci(page, mom.uci); await sleep(page, 1200); }
+        if (mom && await page.evaluate(() => window.__tb.inputOn)) {
+          await playUci(page, mom.uci); await sleep(page, 1200);
+          if (!noted) {
+            noted = true;
+            const note = await own('#why p', mom.note), gone = !(await own('#intro', M.intro)).t;
+            check('after a guess: the note, and the opening sentence is gone', inLang(note) && gone, note.t);
+            await fits(page, 'the master game, a note'); await see(page, '#why'); await shot(page, `walkms71-note-${lang}`);
+          }
+        }
         const s = await page.evaluate(() => ({ p: document.querySelector('#prompt').textContent, n: document.querySelectorAll('#lm span').length, b: document.querySelector('#nextq').textContent }));
         if (s.n >= M.moments[M.moments.length - 1].ply + 1) { seen = JSON.stringify(s); break; }
       }
       const s = JSON.parse(seen || '{}'), over = s.n === M.san.length;
       check('after the last key move: no "0 key moments left"', !!seen && !/\b0 key|jump to the next/.test(s.p) && (over || (en ? s.p === 'No more key moments. Step through to the end.' && s.b === 'To the end' : HE.test(s.p) && HE.test(s.b))), seen);
-      // (the game's own notes, data/models.json, have no Hebrew yet: only what the page itself says is checked here)
       await english(page, 'the master game, the line above the board', '#prompt'); await english(page, 'the master game, its button', '#nextq'); await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `walkms71-model-${lang}`);
+      for (let i = 0; i < 3 && !(await page.$('#why .helpbox b')); i++) { await page.click('#nextq'); await sleep(page, 900); }
+      const last = await own('#why .helpbox p:last-child', M.outro);
+      check('at the end: the closing sentence', inLang(last), last.t);
+      await fits(page, 'the master game, its end'); await see(page, '#why'); await shot(page, `walkms71-end-${lang}`);
 
       await go(page, 'settings-games', 900);
       const sel = await page.$('#ccn') ? 'settings-games' : (await go(page, 'settings-data', 900), 'settings-data');
