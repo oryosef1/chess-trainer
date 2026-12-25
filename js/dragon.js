@@ -687,7 +687,7 @@ export const DRPIECES = [
   "why": {
    "Nxd5": "Take the pawn with the knight. His centre pawn is gone and your pieces are active.",
    "Qxd5": "Take back with the queen. It is safe in the centre, and it hits the knight on d4.",
-   "Qxc6": "Take the knight back. Material is level, and his king is stuck in the middle.",
+   "Qxc6": "Take the knight back. Material is level.",
    "Be6": "Develop with ease. You are ahead in development and his king has not castled yet.",
    "Rfd8": "Put the rook on the open d-file, where his queen sits."
   },
@@ -1938,7 +1938,7 @@ export const DRPIECES = [
   "from": 8,
   "why": {
    "d5": "Answer a flank rush with a blow in the centre. His king is still in the middle, and ...d5 hits e4 at once.",
-   "Qxd5": "Take back with the queen. It is safe here and White has no piece to chase it.",
+   "Qxd5": "Take back with the queen. It is well placed here.",
    "Bg4": "Pin the knight on f3 and take aim at h5. If he takes on g6, you take back and trade rooks.",
    "Qxb3": "Trade queens. His attack loses its sting.",
    "Bxh5": "Take the pawn. You are a pawn up with the better game."
@@ -3079,7 +3079,7 @@ export const DRPIECES = [
   "moves": "e4 c5 d4 cxd4 c3 dxc3 Bc4 e6 Nxc3 Nc6 Nf3 d6 O-O Nf6",
   "from": 6,
   "why": {
-   "e6": "Block the bishop at once. White has to take back on c3, and you are in the main line.",
+   "e6": "Block the bishop at once. White usually takes back on c3, and you are in the main line.",
    "Nc6": "Develop and watch d4, as in the main line.",
    "d6": "Guard e5 and open the diagonal for your bishop on c8. The game is the same as 4.Nxc3 Nc6 5.Nf3 d6 6.Bc4 e6.",
    "Nf6": "Develop and hit e4. Your king is safe and you are still a pawn up."

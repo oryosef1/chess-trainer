@@ -20,7 +20,7 @@ export const HE_SCANDI = {
  "Rook to the open e-file, at the ⟦0⟧ ⟦1⟧. You have a strong attack for the pawns (engine: Black clearly better, about +⟦2⟧).": "הצריח לטור e הפתוח, מול ה⟦1⟧ ב־⟦0⟧. יש לך התקפה חזקה תמורת הרגלים (המנוע: השחור עדיף בבירור, בערך +⟦2⟧).",
  "White played ⟦0⟧ to keep his extra ⟦1⟧. What is the sharpest way to play?": "הלבן שיחק ⟦0⟧ כדי לשמור על ה⟦1⟧ העודף. מה הדרך החדה ביותר לשחק?",
  "Right. Lines open while White's ⟦0⟧ is in the centre, and your pieces come out with tempo.": "נכון. קווים נפתחים כל עוד ה⟦0⟧ של הלבן במרכז, והכלים שלך יוצאים עם טמפו.",
- "Too slow: White keeps his extra ⟦0⟧ with ⟦1⟧ and ⟦2⟧, and you have little for it.": "איטי מדי: הלבן שומר על ה⟦0⟧ העודף עם ⟦1⟧ ו־⟦2⟧, ויש לך מעט תמורתו.",
+ "Too slow: ⟦0⟧ hits your ⟦1⟧, and you have little for the ⟦2⟧.": "איטי מדי: ⟦0⟧ תוקף את ה⟦1⟧ שלך, ויש לך מעט תמורת ה⟦2⟧.",
  "⟦0⟧, the ⟦1⟧ to ⟦2⟧": "⟦0⟧, ה⟦1⟧ ל־⟦2⟧",
  "Too slow: White is a ⟦0⟧ up and still has a big centre.": "איטי מדי: ללבן יש ⟦0⟧ יותר ועדיין מרכז גדול.",
  "You gave pawns for fast development and open lines. Put your ⟦0⟧ and rooks on the d- and e-files and aim at ⟦1⟧ and White's ⟦2⟧, which can't castle easily.": "נתת רגלים תמורת התפתחות מהירה וקווים פתוחים. תשים את ה⟦0⟧ והצריחים בטורים d ו־e ותכוון אל ⟦1⟧ ואל ה⟦2⟧ של הלבן, שלא יכול להצריח בקלות.",

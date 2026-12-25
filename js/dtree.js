@@ -746,7 +746,7 @@ export const DPIECES = [
     {
      "san": "g6",
      "t": "g6, defending f5",
-     "why": "Then Qb5+ or Qb3 picks up b7. You can't cover both with a pawn."
+     "why": "Then Qb5+ is check and also hits b7, so you lose a pawn. White is better."
     },
     {
      "san": "b6",
@@ -855,7 +855,7 @@ export const DPIECES = [
     {
      "san": "Ne4",
      "t": "Ne4, jumping in at once",
-     "why": "After Bxe4 dxe4 Nd2 your e4 pawn needs ...f5 to hold, and your c8 bishop is still shut in."
+     "why": "After Bxe4 dxe4 White plays d5, hits your knight and goes after the e4 pawn. You lose your good start."
     }
    ],
    "answer": 0
@@ -1162,7 +1162,7 @@ export const DPIECES = [
     {
      "san": "Bg4",
      "t": "Bg4, pinning",
-     "why": "Nothing is pinned yet: f3 or Qb3 hits your bishop and b7."
+     "why": "Nothing is pinned yet: f3 hits your bishop, and Qb3 goes after b7."
     },
     {
      "san": "e5",
@@ -1605,7 +1605,7 @@ export const DPIECES = [
   "why": {
    "c5": "Hit d4 at once, the same plan as against the London.",
    "Nc6": "Add a second attacker on d4.",
-   "cxd4": "Take, so White must take back with the e-pawn. His f4 bishop now has less support.",
+   "cxd4": "Take. If White takes back with the e-pawn, his f4 bishop has less support.",
    "Bf5": "Your bishop gets out before ...e6. It is as active as White's bishop."
   },
   "quiz": {
@@ -2254,7 +2254,7 @@ export const DPIECES = [
     {
      "san": "Nb4",
      "t": "Nb4, hitting c2",
-     "why": "Look at your knight: Qxb4 wins a piece."
+     "why": "Look at your knight: cxb4 wins it."
     }
    ],
    "answer": 0
@@ -2353,7 +2353,7 @@ export const DPIECES = [
     {
      "san": "Ne4",
      "t": "Ne4, a knight jump",
-     "why": "After Nxe4 fxe4 the queen takes it: Qxe4+ wins a pawn. White is clearly better."
+     "why": "The knight leaves d5 without a guard: Nxd5 wins a pawn. White is clearly better."
     },
     {
      "san": "Nbd7",
