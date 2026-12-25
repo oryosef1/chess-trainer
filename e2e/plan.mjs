@@ -54,7 +54,9 @@ export async function plan({ url, browser }) {
       check(`${dev} ${tag}: the saved choice is ${h}`, await page.evaluate(() => __ct.S.meta.dayHours) === h);
       const shape = h === 5 ? { learn1: 75, games1: 2, learn2: 75, games2: 1 } : { learn1: 30, games1: 0, learn2: 0, games2: 0 };
       check(`${dev} ${tag}: the day has that shape`, JSON.stringify(D.shape) === JSON.stringify(shape), JSON.stringify(D.shape));
-      check(`${dev} ${tag}: a box for every step (${D.steps})`, (await page.$$eval('.t2 .t2step', x => x.map(e => e.dataset.step))).join() === D.steps.join() && D.steps.join() === (h === 5 ? 'learn1,games1,learn2,games2' : 'learn1'));
+      // the game planted above waits for its review and is on no step, so Today shows it as a row of its own on top of the day's steps (js/todayui.js reviewRow)
+      const boxes = await page.$$eval('.t2 .t2step', x => x.map(e => e.dataset.step));
+      check(`${dev} ${tag}: a box for every step (${D.steps})`, boxes.join() === (backup ? ['review', ...D.steps] : D.steps).join() && D.steps.join() === (h === 5 ? 'learn1,games1,learn2,games2' : 'learn1'), JSON.stringify({ boxes, next: D.kind }));
       check(`${dev} ${tag}: one main button`, await page.$$eval('.t2 .t2main', x => x.length) === 1);
       const learn1 = ['warm', 'tactics', 'openings'].map(k => D.parts[k]).reduce((a, p) => a + p.used, 0);
       console.log(`   ${tag}: ` + Object.entries(D.parts).map(([k, p]) => `${k} ${Math.round(p.used)}/${p.budget}`).join(', '));
