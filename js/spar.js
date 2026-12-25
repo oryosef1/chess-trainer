@@ -3,7 +3,8 @@
 // Positions are compared by CD.posKey (placement, side to move, castling), so a line that reaches a position by another move order counts.
 import { Chess } from '../lib/chess.js';
 import { walkPiece, posKey, isMine, cardIdAt, isDue, recall, pieceCardIds } from './cards.js';
-import { winFor } from './core.js';
+import { winFor, classifyGame } from './core.js';
+import { explain, BEYOND } from './explain.js';
 import { labelMove } from './review.js';
 import { T as TX } from './spartext.js';
 
@@ -182,9 +183,16 @@ export function clubPick(lines, side, rng = Math.random, opts) {
 /* ---------- the play-out verdict ---------- */
 export const plyText = (ply, san) => `${Math.floor(ply / 2) + 1}${ply % 2 ? '...' : '.'}${san}`;
 const BAD = new Set(['mistake', 'miss', 'blunder']), PUNISH = new Set(['brilliant', 'great', 'best', 'excellent', 'good']);
+// one move of a play-out as a game of its own, for classifyGame and explain (the worst-move block reads the same one)
+export const miniGame = (x, color) => ({ startFen: x.fen, color, san: [x.san], uci: [x.uci], clk: [], tc: '0', ev: [x.ev, { b: x.evNext.l[0].pv[0], l: [x.evNext.l[0]] }] });
+// a mistake whose explanation says it is not counted against him: then no count of this verdict holds it either
+function unseen(x, color) {
+  if (!x.ev || !x.ev.l.length || !x.evNext || !x.evNext.l.length) return false;
+  try { const g = miniGame(x, color), ev = classifyGame(g).events[0]; return !!ev && explain(g, ev).lines.includes(BEYOND); } catch (e) { return false; }
+}
 // record: { color, startPly (plies before the first one here), plies: [{ fen, fenAfter, uci, san, ev, evNext }] } (ev: the search before the
 // move, evNext after it, null = game over). book: a makeBook() book or null.
-// -> { color, labels: [{ i, ply, color, label, loss, san, uci, text, quick? (js/review.js labelMove: the label waits on the quick search) }], mine: { label: n }, myMoves, mistakes, worst, oppErrors: [{ i, ply, loss, text, punished }],
+// -> { color, labels: [{ i, ply, color, label, loss, san, uci, text, beyond? (not counted), quick? (js/review.js labelMove: the label waits on the quick search) }], mine: { label: n }, myMoves, mistakes, worst, oppErrors: [{ i, ply, loss, text, punished }],
 //      startW, endW, sentence, oppSentence }
 export function verdict(record, book = null) {
   const { color, startPly = 0, plies } = record, labels = [];
@@ -196,7 +204,8 @@ export function verdict(record, book = null) {
     labels.push({ i, ply, color: mover, label: r ? r.label : null, loss: r ? r.loss : null, wb: r ? r.wb : null, wa: r ? r.wa : null, san: x.san, uci: x.uci, text: plyText(ply, x.san), ...(r && r.quick ? { quick: r.quick } : {}) });
     prevLoss = r ? r.loss : null; prevCapTo = x.san && x.san.includes('x') ? x.uci.slice(2, 4) : null;
   });
-  const mineL = labels.filter(e => e.color === color), mine = {};
+  for (const e of labels) if (e.color === color && BAD.has(e.label) && unseen(plies[e.i], color)) e.beyond = true;
+  const all = labels.filter(e => e.color === color), mineL = all.filter(e => !e.beyond), mine = {};
   for (const e of mineL) if (e.label) mine[e.label] = (mine[e.label] || 0) + 1;
   const mistakes = mineL.filter(e => BAD.has(e.label));
   const worst = mineL.filter(e => e.loss != null).sort((a, b) => b.loss - a.loss || a.i - b.i)[0] || null;
@@ -211,9 +220,9 @@ export function verdict(record, book = null) {
   const lastMine = [...plies].reverse().find(x => x.fen.split(' ')[1] === color);
   const w1 = lastMine ? (lastMine.evNext && lastMine.evNext.l.length ? winFor(lastMine.evNext.l[0], color) : lastMine.evNext === null ? (new Chess(lastMine.fenAfter).isCheckmate() ? 100 : 50) : null) : w0;
   const worstBad = mistakes.slice().sort((a, b) => b.loss - a.loss)[0];
-  const sentence = !mistakes.length ? TX.noMistakes(mineL.length) : mistakes.length === 1 ? TX.oneMistake(worstBad.text, pct(worstBad.loss)) : TX.nMistakes(mistakes.length, worstBad.text, pct(worstBad.loss));
+  const sentence = !mistakes.length ? (mineL.length < all.length ? TX.noneCounted : TX.noMistakes(all.length)) : mistakes.length === 1 ? TX.oneMistake(worstBad.text, pct(worstBad.loss)) : TX.nMistakes(mistakes.length, worstBad.text, pct(worstBad.loss));
   const oppSentence = !oppErrors.length ? TX.oppNone : oppErrors.length === 1 ? TX.oppOnce(oppErrors[0].text, pct(oppErrors[0].loss), oppErrors[0].punished) : TX.oppMany(oppErrors.length, oppErrors.filter(e => e.punished).length);
-  return { color, labels, mine, myMoves: mineL.length, mistakes, worst, oppErrors, startW: w0, endW: w1, sentence, oppSentence };
+  return { color, labels, mine, myMoves: all.length, mistakes, worst, oppErrors, startW: w0, endW: w1, sentence, oppSentence };
 }
 
 /* ---------- book depth in his games ---------- */

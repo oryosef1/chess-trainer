@@ -13,6 +13,12 @@ export function failKind(e, online = true) {
   if ((e && (e.name === 'AbortError' || e.name === 'TimeoutError')) || code === 'li-idle') return 'slow';
   return 'other';
 }
+// a sign-in that failed -> { say: the plain sentence, code: what Firebase called it, for small print ('' when the sentence says it all) }
+export function signInFail(e, online = true) {
+  const code = (e && e.code) || '';
+  if (code === 'auth/network-request-failed' || failKind(e, online) === 'offline') return { say: NO_NET, code: '' };
+  return { say: 'Sign-in did not work. Try again.', code };
+}
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // the message of a scout that could not read his games
 export function scoutFailHtml(site, user, e, online = true) {

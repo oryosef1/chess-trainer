@@ -27,7 +27,7 @@ import { NPIECES, NORDER } from './najdorf.js';
 import { EPIECES, EORDER, EABOUT } from './evans.js'; // the two gambits to try (docs/specs/2026-12-24-gambits.md)
 import { VPIECES, VORDER, VABOUT } from './vienna.js';
 import * as SC from './scout.js';
-import { NO_NET, busyText, failKind, scoutFailHtml } from './neterr.js';
+import { NO_NET, busyText, failKind, scoutFailHtml, signInFail } from './neterr.js';
 import * as PR from './prep.js';
 import { T as PT } from './preptext.js';
 import * as RC from './repcat.js';
@@ -554,11 +554,16 @@ function signInScreen(msg = '') {
   if (!msg) { const m = /[?&]why=([^&#]*)/.exec(location.search); if (m) msg = decodeURIComponent(m[1]); }
   document.body.classList.add('setup');
   view.innerHTML = `<section class="hero next" style="margin-top:40px"><div class="nx">${ic('board', 'var(--brand)', 'big')}<div><h2>Chess trainer</h2><p>Sign in with Google. Your progress is saved to your account, on your phone and your computer.</p></div></div>
-    <button type="button" id="gsign">Sign in with Google</button><p class="msg bad" id="smsg">${esc(msg)}</p></section>`;
+    <button type="button" id="gsign">Sign in with Google</button><p class="msg bad" id="smsg">${esc(msg)}</p>
+    <div class="langsw" id="slang" role="group" aria-label="Language" data-notr>${[['en', 'English'], ['he', 'עברית']].map(([l, n]) => `<button type="button" class="ghost" data-l="${l}" aria-pressed="${getLang() === l}">${n}</button>`).join('')}</div></section>`;
+  for (const b of view.querySelectorAll('#slang [data-l]')) b.onclick = () => { setLang(b.dataset.l); applyDir(); for (const x of view.querySelectorAll('#slang [data-l]')) x.setAttribute('aria-pressed', x === b); };
   $('#gsign').onclick = async () => {
     $('#gsign').disabled = true; $('#smsg').textContent = '';
     try { const u = await store.signIn(); if (u) location.replace('./' + location.hash); }
-    catch (e) { $('#gsign').disabled = false; $('#smsg').replaceChildren('Sign-in failed.', ' ', asIs(e.code || e.message)); }
+    catch (e) { // plain words; a code Firebase gave that the words do not cover stays as small print (js/neterr.js)
+      $('#gsign').disabled = false; const f = signInFail(e, navigator.onLine);
+      $('#smsg').innerHTML = `<span>${f.say}</span>${f.code ? `<small class="note" dir="ltr" data-notr style="display:block">${esc(f.code)}</small>` : ''}`;
+    }
   };
 }
 // bring over the progress saved in the Claude version (Me, Save backup file there)
@@ -650,7 +655,7 @@ function vWelcome() {
     if (fresh) S.meta.dayHours ??= hours;
   };
   const go1 = async () => {
-    const u = $('#ccu').value.trim().toLowerCase(), li = site === 'lichess';
+    const li = site === 'lichess', u = (li ? $('#ccu').value.trim() : LI.ccName($('#ccu').value)).toLowerCase(); // (a pasted profile link is the name in it)
     if (!(li ? LI.LI_NAME : /^[a-z0-9_-]{3,25}$/).test(u)) return say(li ? 'Type your username as it shows on Lichess.' : 'Type your username as it shows on Chess.com.');
     $('#ccgo').disabled = true; say(li ? 'Checking Lichess…' : 'Checking Chess.com…', false);
     const no = li ? syncOn() && await noLiPlayer(u) : await noCcPlayer(u) && 'missing'; // (a test run in memory asks nothing outside: noCcPlayer)
@@ -1975,7 +1980,7 @@ function vToday() {
   const { D, X } = dayState();
   if (!needsPicker(PREF) && firstDay() && (D.five.done || D.steps.some(s => s.done))) rankCheck(true);
   const legacy = S.meta.legacy && !S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size;
-  const notices = `${syncPill()}${chkLine()}${legacy ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
+  const notices = `${syncPill()}${chkLine()}${firstGetLine()}${legacy ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
     ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
     ${offerWeek({ games: weekPool(), seen: S.meta.weekSeen, now: Date.now() }) ? weekOffer() : ''}`;
   const wk = weekNow();
@@ -2555,7 +2560,8 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const nx = nextKey(), inV = rv.inLine(), off = lineOn || inV, normal = !retry && !off;
     const bn = $('#rv-next'); bn.hidden = !normal || nx == null; bn.textContent = RT.nextKey;
     const dn = $('#rv-done'); dn.hidden = s !== 'over' && (!normal || nx != null); // the last key moment (or Fix my mistakes) is behind him: the main button leads back
-    $('#rv-skip').hidden = !fx || tried || s === 'over';
+    const stuck = fx && !!retry.had && !tried && s !== 'over'; // after a "Closer" try in Fix my mistakes, Skip gives way to "Show me": no leaving without the move
+    $('#rv-skip').hidden = !fx || tried || s === 'over' || stuck;
     const fn = $('#rv-fnext'); fn.hidden = !tried; fn.textContent = fix && fix.k + 1 < fix.list.length ? RT.nextMistake : RT.fixLast;
     const here = !!(L && L.color === me && RV_RETRY.includes(L.label)), canRetry = normal && (here || retryPlies(LB, me).length > 0); // never a dead button
     const canLine = normal && cur > 0 && !!(g.ev[cur - 1] && g.ev[cur - 1].l.length);
@@ -2567,7 +2573,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     $('#rv-lback').hidden = !off;
     const plain = !!retry && !fx, done = s === 'right' || s === 'shown', after = plain && done && nextPly(retryPlies(LB, me), retry.p) != null;
     stateBtn('rv-again', s === 'wrong' && !fx || s === 'unknown', 'Try again', retryAgain, { main: true });
-    stateBtn('rv-showme', plain && s === 'wrong', 'Show me', retryShowMe);
+    stateBtn('rv-showme', (plain && s === 'wrong') || stuck, 'Show me', stuck ? fixGiveUp : retryShowMe);
     stateBtn('rv-rnext', after, RT.nextMistake, nextRetry, { main: true, key: !!(window.matchMedia && matchMedia('(pointer: fine)').matches) });
     stateBtn('rv-rback', plain, 'Back to the game', () => showPos(cur), { main: done && !after, inBar: s !== 'wrong' });
     for (const [id, show] of [['rv-sum', !off && dn.hidden], ['playhere', !off], ['analyze', !off]]) { const b = $('#' + id); if (b) b.hidden = !show; }
@@ -2896,7 +2902,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     if (gr.right == null) { retry.state = 'unknown'; retry.tried = uci; if (window.__ct) window.__ct.retry = { right: null, ms: Date.now() - t0, uci, error: gr.error || 'no lines' }; renderCoach(); renderBar(); return; }
     const right = gr.right === true;
     if (closer(gr, { uci, played: g.uci[p], me, lines: ev && ev.l ? ev.l : [], next: g.ev[p + 1] && g.ev[p + 1].l && g.ev[p + 1].l[0] })) { // better than the game's move, not good enough: no try, his to move again
-      retry.state = 'ask'; retry.closer = true; if (window.__ct) window.__ct.retry = { right: false, closer: true, tried: gr.tried, best: gr.best, ms: Date.now() - t0, uci };
+      retry.state = 'ask'; retry.closer = true; if (retry.fix) retry.had = uci; if (window.__ct) window.__ct.retry = { right: false, closer: true, tried: gr.tried, best: gr.best, ms: Date.now() - t0, uci };
       renderCoach(); renderBar(); const my = tok;
       setTimeout(() => { if (my === tok && sid === SID && retry && retry.p === p && retry.closer && retry.state === 'ask') retryAgain(); }, 500);
       return;
@@ -2939,6 +2945,13 @@ function vGame(rid, plyArg, { preview = false } = {}) {
       if (retry.best) board.arrow(retry.best, 'good');
     });
     renderCoach(); renderBar();
+  }
+  // "Show me" after a "Closer" try: the answer state of a wrong try, with the closer try in red
+  function fixGiveUp() {
+    if (!retry || !retry.had) return;
+    const p = retry.p;
+    retry.state = 'wrong'; retry.closer = false; retry.why = ''; revealed.add(p); board.disable();
+    fixShow(retry.had);
   }
   // Skip, or Next after a try: the next moment; after the last one its end (one word, one sentence, back to the summary)
   function fixNext() {
@@ -3233,8 +3246,8 @@ function pickReply(res, fen, lvKey = level()) {
 // `goal` (optional) turns it into a challenge: won at +6 or mate, lost below 60% or after 40 moves.
 // exam (opening sparring, docs/specs/2026-12-18-sparring.md D6): as in a real game. No check of his moves, no takeback, no eval bar, no
 // strength chips, no Undo or Restart; the only button is exitLabel ("Stop here", on his turn). It ends after maxMoves of his moves, at the end
-// of the game, or when he stops: onDone(record, why, more) with why 'max' | 'stop' | 'over' | 'decided'; more() (after 'max' or 'stop') plays
-// on to the end of the game: mate, a draw, or 3 searches in a row at 97% or more or at 3% or less. The record holds every ply:
+// of the game, or when he stops: onDone(record, why, more) with why 'max' | 'stop' | 'over'; more() (after 'max' or 'stop') plays
+// on to the end of the game: mate, a draw (by repetition too) or his own stop. The record holds every ply:
 // { color, startPly, plies: [{ fen, fenAfter, uci, san, ev, evNext }] } (ev: the search before the move, evNext after it, null = game over).
 // countText(k, max) fills the move counter (k = the move he is about to play).
 // from: { start, moves } leading to startFen (the game from move 1, for "Analyze from here"; else the analysis starts at startFen)
@@ -3244,16 +3257,14 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   const lvk = () => strength || level();
   const maxNow = () => (limit && maxMoves !== Infinity ? Math.min(maxMoves, limit(rec)) : maxMoves);
   const f0 = startFen.split(' '), rec = { color, startPly: (Math.max(1, parseInt(f0[5], 10) || 1) - 1) * 2 + (f0[1] === 'b' ? 1 : 0), plies: [] };
-  let examDone = false, streak = 0, unlimited = false, judged = false; // judged: there was a result, so leaving is no longer a skip (skipLabel)
+  let examDone = false, unlimited = false, keptAt = 0, judged = false; // judged: there was a result, so leaving is no longer a skip (skipLabel)
   // exam: the end, and the way on
   const examEnd = why => {
     if (examDone) return; examDone = true; ended = true; busy = false; board.disable(); delete document.body.dataset.poReady;
-    const more = why === 'max' || why === 'stop' ? () => { if (!examDone) return; /* once per verdict: a second call would start a second reply */ examDone = false; ended = false; unlimited = true; maxMoves = Infinity; streak = 0; resume(); } : null;
+    const more = why === 'max' || why === 'stop' ? () => { if (!examDone) return; /* once per verdict: a second call would start a second reply */ examDone = false; ended = false; unlimited = true; keptAt = hist.length - 1; maxMoves = Infinity; resume(); } : null;
     if (window.__ct && window.__ct.badRecord && rec.plies.length > 1) rec.plies[rec.plies.length - 1].uci = 'a1a1'; // dev only: a record that does not replay (e2e/nav-flows.mjs)
     if (onDone) onDone(rec, why, more);
   };
-  // exam: a search seen from his side; after Keep playing, 3 in a row at 97% or more (or 3% or less) decide the game
-  const noteSearch = line => { if (!exam || !line) return false; const w = winFor(line, color); streak = w >= 97 || w <= 3 ? streak + 1 : 0; if (unlimited && streak >= 3) { examEnd('decided'); return true; } return false; };
   let exited = false;
   const sid = SID, myBoard = board, gone = () => exited || sid !== SID || board !== myBoard || !$('#prompt');
   const sc = $('#scrub'); if (sc) sc.hidden = true;
@@ -3335,8 +3346,10 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     };
   }
   const over = fen => {
-    const c = new Chess(fen);
-    if (!c.isGameOver()) return false;
+    const c = new Chess(fen), fens = hist.slice(keptAt).map(h => h.fen); if (fens[fens.length - 1] !== fen) fens.push(fen);
+    // (a game played on to its end has nothing else to stop a repetition: a Chess made from a FEN has no history. Counted from Keep playing:
+    // a repetition inside the 10 moves must not end the game the moment he asks to play on)
+    if (!c.isGameOver() && !(unlimited && threefold(fens))) return false;
     const iWon = c.isCheckmate() && c.turn() !== color;
     if ($('#evt')) $('#evt').textContent = c.isCheckmate() ? (iWon ? 'Checkmate!' : 'You are mated') : 'Draw';
     const gt = goal ? goal.type || 'convert' : null;
@@ -3411,7 +3424,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     busy = true;
     try { mine = await engine.search(top.fen, { nodes: 120000, multipv: 3 }); } catch (e) { mine = { l: [] }; }
     if (gone()) return;
-    if (exam && mine.l.length) { const lp = rec.plies[rec.plies.length - 1]; if (lp && lp.evNext === undefined) lp.evNext = mine; if (noteSearch(mine.l[0])) return; }
+    if (exam && mine.l.length) { const lp = rec.plies[rec.plies.length - 1]; if (lp && lp.evNext === undefined) lp.evNext = mine; }
     if (!mine.l.length) { busy = false; say(exam ? 'The engine did not answer.' : 'The engine did not answer. Tap Restart, or Undo.', 'bad'); return; }
     setBar(mine.l[0]); tries = 0; helped = false; busy = false;
     if (goal && goal.type === 'hold' && !hold) { const w0 = winFor(mine.l[0], color); hold = { startWin: w0, floor: Math.round(holdFloor(w0)) }; const h = $('#holdinfo'); if (h) h.textContent = CT.holdNote(Math.round(w0), hold.floor); }
@@ -3457,7 +3470,6 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     if (exam) { // as in a real game: the move stands, nothing is checked or said
       rec.plies.push({ fen: before, fenAfter: after, uci, san, ev: mine, evNext: reply });
       hist.push({ fen: after, uci }); movesText(); // (busy stays on through his reply: Stop is refused meanwhile, or it would end the exam with a reply still to be played)
-      if (noteSearch(reply.l[0])) return;
       if (myMoves() >= maxNow()) return examEnd('max');
       return engineMove(reply, after);
     }
@@ -6395,7 +6407,8 @@ function modelScreen(m, K, { close, onFinish, extra = '', bar = `${m.w} vs ${m.b
     $('#lm').scrollTop = 1e6;
     $('#back').disabled = k <= 0 || !!asking; $('#fwd').disabled = !!asking; // (while a move is asked, the steps do nothing)
     const left = m.moments.filter(x => x.ply >= k && !answered.has(x.ply)).length;
-    $('#prompt').textContent = asking ? `Move ${Math.floor(k / 2) + 1}: what did ${winName} play?` : k >= m.san.length ? `Game over: ${m.result}.` : `${left} key moment${left === 1 ? '' : 's'} left. Step through, or jump to the next question.`;
+    $('#prompt').textContent = asking ? `Move ${Math.floor(k / 2) + 1}: what did ${winName} play?` : k >= m.san.length ? `Game over: ${m.result}.` : !left ? 'No more key moments. Step through to the end.' : `${left} key moment${left === 1 ? '' : 's'} left. Step through, or jump to the next question.`;
+    if (!after) $('#nextq').textContent = asking || left || k >= m.san.length ? 'Next question' : 'To the end';
     keep();
   };
   const show = async (n, animate = false) => {
@@ -6989,8 +7002,8 @@ function vSpar(...args) {
     <div class="list" style="margin-top:12px">
       ${lastSc ? `<button type="button" class="item" data-sc="${esc(lastSc.id)}" id="spagain"><span><b>${esc(SPT.again)}</b> <span>${esc(lastSc.name)}</span></span></button>` : ''}
       ${nEnds >= 4 ? row('weak', SPT.weakest, esc(SPT.weakestSub(nEnds))) : ''}
-      ${nLearned ? row('all', SPT.everything, esc(SPT.everythingSub(nLearned))) : ''}
     </div>
+    ${nLearned ? `<div class="spgo"><button type="button" id="spall" data-sc="all">${esc(SPT.startAll)}</button><p class="note">${esc(SPT.everythingSub(nLearned))}</p></div>` : ''}
     <section class="card"><div class="sptrees">${trees.map(treeHtml).join('')}</div></section>
     <section class="card"><h2>${esc(SPT.measure)}</h2><div class="list">${measure}</div></section>`;
   wireSparOpp(view);
@@ -7189,7 +7202,6 @@ const sparEndText = (rec, why, color) => {
   if (why === 'stop') return SPT.stopped;
   const last = rec.plies[rec.plies.length - 1];
   if (why === 'over' && last) { const c = new Chess(last.fenAfter); return c.isCheckmate() ? (c.turn() === color ? SPT.lostMate : SPT.wonMate) : SPT.drawn; }
-  if (why === 'decided' && last && last.evNext && last.evNext.l.length) return winFor(last.evNext.l[0], color) >= 50 ? SPT.decidedWin : SPT.decidedLoss;
   return '';
 };
 // the worst move, if it is a Mistake or worse: its position, the arrows and the explanation (as at the end of a coach game)
@@ -7203,7 +7215,7 @@ function sparWorstOf(round) {
   const w = v.mistakes.slice().sort((a, b) => b.loss - a.loss)[0], x = rec.plies[w.i];
   if (!x.ev || !x.ev.l.length || !x.evNext || !x.evNext.l.length) return { w, x, best: null, lines: [], practice: null };
   const best = x.ev.l[0].pv[0], bestSan = uciToSan(x.fen, best);
-  const mini = { startFen: x.fen, color: v.color, san: [x.san], uci: [x.uci], clk: [], tc: '0', ev: [x.ev, { b: x.evNext.l[0].pv[0], l: [x.evNext.l[0]] }] };
+  const mini = SP.miniGame(x, v.color);
   const ev = classifyGame(mini).events[0], ex = ev ? explain(mini, ev) : null;
   let lines = ex ? ex.lines.filter(l => typeof l === 'string') : [];
   if (!lines.length && ex) lines = lessBest(ex, bestSan);
@@ -7227,10 +7239,10 @@ function sparShowVerdict(sess, round, { more = null, restored = false } = {}) {
   const chips = LABELS.filter(l => v.mine[l]).map(l => `<span class="tag spl">${lbIconH(l, 'sm')} <span>${esc(LABEL_EN[l])}</span> <b>${v.mine[l]}</b></span>`).join(' ');
   const wst = sparWorst(round), tm = sparTreeMoves(round);
   $('#prompt').textContent = round.endText || '';
-  if (!restored && (round.endText === SPT.wonMate || round.endText === SPT.decidedWin)) motion.confetti();
+  if (!restored && round.endText === SPT.wonMate) motion.confetti();
   $('#msg').className = 'msg ' + (v.mistakes.length ? 'bad' : 'ok'); $('#msg').textContent = v.sentence;
   $('#exp').innerHTML = `<div class="helpbox spv" id="spverdict"><p>${esc(v.oppSentence)}</p><p class="spchips" style="display:flex;flex-wrap:wrap;gap:6px">${chips}</p>
-      ${v.startW != null && v.endW != null ? `<p class="soft">${esc(SPT.winFact(Math.round(v.startW), Math.round(v.endW)))}</p><div class="rvgraph small" role="img">${rvGraphHtml(WP, N, N, v.labels.filter(e => e.color === color && OWN_BAD.includes(e.label)).map(e => ({ pos: e.i + 1, label: e.label })))}</div>` : ''}
+      ${v.startW != null && v.endW != null ? `<p class="soft">${esc(SPT.winFact(Math.round(v.startW), Math.round(v.endW)))}</p><div class="rvgraph small" role="img">${rvGraphHtml(WP, N, N, v.labels.filter(e => e.color === color && !e.beyond && OWN_BAD.includes(e.label)).map(e => ({ pos: e.i + 1, label: e.label })))}</div>` : ''}
       ${tm.length ? `<p class="note"><span>${esc(SPT.treeMove(tm[0].text))}</span> <b>${esc(tm[0].P.name)}</b></p>` : ''}</div>
     ${wst && wst.best ? `<div class="helpbox" id="spworst"><p><b>${esc(SPT.worstHead)}</b></p><p><b>${esc(SPT.worstArrows(wst.w.text, wst.bestSan))}</b></p>${wst.lines.map(l => `<p>${esc(l)}</p>`).join('')}${wst.practice ? `<div class="row"><button type="button" class="alt" id="spprac">${esc(SPT.practise)}</button></div>` : ''}</div>` : ''}`;
   anaHere(() => ({ moves: [...round.ucis, ...rec.plies.slice(0, wst && wst.best ? wst.w.i : N).map(x => x.uci)], color }));
@@ -11488,7 +11500,7 @@ function vSettings(arg) {
   remindWire(view.querySelector('#remind-s')); deleteDataWire();
   let srcAgain = null; // a source chosen before the Chess.com name was given: saved once it is (srcWire)
   one('ccnsave', async () => {
-    const u = $('#ccn').value.trim().toLowerCase(), msg = $('#ccnmsg');
+    const u = LI.ccName($('#ccn').value).toLowerCase(), msg = $('#ccnmsg');
     if (!/^[a-z0-9_-]{3,25}$/.test(u)) { msg.className = 'msg bad'; msg.textContent = trNow('Type your username as it shows on Chess.com.'); return; }
     let unchecked = '';
     if (u !== USER) {
@@ -11497,6 +11509,7 @@ function vSettings(arg) {
       await setUsername(u);
     }
     document.body.classList.toggle('norep', !hasRep());
+    if ($('#ccn')) $('#ccn').value = u; // a pasted link: the box shows the name that was saved
     msg.className = 'msg ok'; msg.textContent = trNow('Saved.');
     if (unchecked) { msg.className = 'msg warn'; msg.innerHTML = `<span>Saved. The name was not checked.</span> <span>${unchecked}</span>`; }
     if (srcAgain) srcAgain();
@@ -11585,9 +11598,10 @@ function vImport() {
   wireBackTo('games');
   tickImport();
   if (S.openPaste) { S.openPaste = false; const d = $('#paste') && $('#paste').closest('details'); if (d) { d.open = true; $('#paste').focus(); } } // (from Paste a game on Today and Games)
+  const progTo = put => { const p = $('#prog'); if (p) put(p); }; // what an import says stands in the section it was started from
   // straight from the sites: Chess.com's month (and last month in the first days of a new month), Lichess's games after the newest one here
   $('#fetchcc').onclick = async () => {
-    const bt = $('#fetchcc'); bt.disabled = true;
+    const bt = $('#fetchcc'); bt.disabled = true; progTo(p => $('#byfile').before(p));
     let text = '', liGames = null, once = 0; const errs = []; // once: a second site with the same "no connection", said one time
     if (cc) try {
       bt.textContent = 'Getting your games from Chess.com…';
@@ -11614,8 +11628,8 @@ function vImport() {
     runImport(text, liGames);
     if (errs.length) pr.insertAdjacentHTML('afterbegin', errs.join(''));
   };
-  $('#file').onchange = async ev => { const f = ev.target.files && ev.target.files[0]; if (f) { runImport(await f.text(), null, true); ev.target.value = ''; } };
-  $('#go').onclick = () => { const t = $('#paste').value.trim(); if (t) { $('#prog').scrollIntoView({ block: 'center' }); runImport(t, null, true); } };
+  $('#file').onchange = async ev => { const f = ev.target.files && ev.target.files[0]; if (f) { progTo(p => $('#byfile').append(p)); runImport(await f.text(), null, true); ev.target.value = ''; } };
+  $('#go').onclick = () => { const t = $('#paste').value.trim(); if (t) { progTo(p => $('#bypaste').append(p)); $('#prog').scrollIntoView({ block: 'center' }); runImport(t, null, true); } };
 }
 const header = (pgn, k) => { const m = new RegExp('\\[' + k + ' "([^"]*)"\\]').exec(pgn); return m ? m[1] : ''; };
 function parsePgn(pgn) {
@@ -11748,7 +11762,18 @@ function chkInner() {
   return { k: 'ok' + t + (late ? 'late' : ''), html: `<span class="ct"><span>${esc(t)}</span>${late ? ' · <span class="ch">A game you just finished can take a few minutes to reach Chess.com\'s list</span>' : ''}</span><button type="button" class="ghost" id="chknow">Check now</button>${chkPaste}` };
 }
 const chkLine = () => (syncOn() && (fromSite('chesscom') || fromSite('lichess')) ? `<div class="chk" id="chk" role="status">${chkInner().html}</div>` : '');
+// Before the first game is in, Today says in one quiet line what is happening: the games are being fetched, or none were found under that name
+function firstInner() {
+  const Y = S.sync, cc = fromSite('chesscom'), li = fromSite('lichess');
+  if (S.games.length || S.queue.length || S.loadError || !(cc || li)) return '';
+  if (Y.fetching) return `<span>Getting your games from ${SITE_NAME[chkSite()]}…</span>`;
+  if (Y.fetchErr || !chkGet().at) return ''; // (no answer yet; a failed check says so on its own line)
+  return `<span>${isBlitz() ? 'No recent rapid or blitz games found under this name:' : 'No recent rapid games found under this name:'}</span> <b data-notr dir="ltr">${esc([cc && USER, li && liUser()].filter(Boolean).join(', '))}</b>`;
+}
+const firstGetLine = () => (syncOn() && !S.games.length && !S.queue.length && !noOnline() ? `<p class="note" id="firstget" role="status">${firstInner()}</p>` : '');
 function refreshChk() {
+  const f = document.getElementById('firstget');
+  if (f) { const h = firstInner(); if (f.dataset.h !== h) { f.dataset.h = h; f.innerHTML = h; } }
   const el = document.getElementById('chk'); if (!el) return;
   const n = chkInner(); if (el.dataset.k !== n.k) { el.dataset.k = n.k; el.innerHTML = n.html; }
 }

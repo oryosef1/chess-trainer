@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { failKind, scoutFailHtml } from '../js/neterr.js';
+import { failKind, scoutFailHtml, signInFail, NO_NET } from '../js/neterr.js';
 
 const offline = new TypeError('Failed to fetch');
 const status = s => Object.assign(new Error('answered ' + s), { status: s });
@@ -23,4 +23,13 @@ test('the scout says which it was, never the raw error', () => {
   assert.doesNotMatch(scoutFailHtml('chesscom', 'demo_user', offline), /Failed to fetch|username/);
   assert.match(scoutFailHtml('chesscom', 'demo_user', status(404)), /No Chess\.com player called<\/span> <b data-notr>demo_user<\/b>/);
   assert.match(scoutFailHtml('lichess', 'demo_user', status(502)), /Lichess is busy\. Try again later\./);
+});
+
+test('a failed sign-in is said in plain words, the code only apart from them', () => {
+  const code = c => Object.assign(new Error('Firebase: Error (' + c + ').'), { code: c });
+  assert.deepEqual(signInFail(code('auth/network-request-failed')), { say: NO_NET, code: '' });
+  assert.deepEqual(signInFail(new TypeError('Failed to fetch')), { say: NO_NET, code: '' });
+  assert.deepEqual(signInFail(code('auth/internal-error'), false), { say: NO_NET, code: '' });
+  assert.deepEqual(signInFail(code('auth/unauthorized-domain')), { say: 'Sign-in did not work. Try again.', code: 'auth/unauthorized-domain' });
+  assert.deepEqual(signInFail(new Error('boom')), { say: 'Sign-in did not work. Try again.', code: '' });
 });

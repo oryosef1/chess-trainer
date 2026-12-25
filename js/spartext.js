@@ -15,6 +15,7 @@ export const T = {
   weakest: 'My weakest lines',
   weakestSub: n => `${n} lines, weakest first`,
   everything: 'Everything',
+  startAll: 'Start: everything', // (the picker's one main button)
   everythingSub: n => s(n, '1 line taught', `${n} lines taught`), // ("taught", not "learned": Openings counts the lines he remembers)
   learnedOf: (n, m) => `${n} of ${m} taught`,
   wholeTree: 'The whole tree',
@@ -56,6 +57,7 @@ export const T = {
   practise: 'Practise it',
   checking: 'Looking at your moves again…',
   noMistakes: n => s(n, 'No mistakes in 1 move', `No mistakes in ${n} moves`),
+  noneCounted: 'No mistakes are counted against you.',
   oneMistake: (mv, loss) => `1 mistake: ${mv} (−${loss}%)`,
   nMistakes: (n, mv, loss) => `${n} mistakes; the worst: ${mv} (−${loss}%)`,
   oppNone: 'He made no big error.',
@@ -67,8 +69,6 @@ export const T = {
   wonMate: 'Checkmate. You won.',
   lostMate: 'He checkmated you.',
   drawn: 'The game ended in a draw.',
-  decidedWin: 'The game is decided: you are winning.',
-  decidedLoss: 'The game is decided: he is winning.',
   stopped: 'You stopped here.',
   noReview: "Couldn't review this line.",
   noReviewSub: 'Its moves did not replay cleanly, so nothing is counted. Analyse opens at the last good move.',
