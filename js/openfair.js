@@ -2,7 +2,7 @@
 // 1. A move that is not the line's is not a miss when it is fine (alsoGood): learning, review, sparring and the questions alike.
 // 2. What comes after a run from memory (nextRun). 3. The place he left a line at (placeState, placeMidway).
 // 4. How a surprise's answer is called (surVerdict). 5. The trees one Openings row counts (rowTrees).
-// 6. What he already knows of a line he is learning (knownMoves, knownStart).
+// 6. What he already knows of a line he is learning (knownMoves, knownStart, newPlies).
 import { Chess } from '../lib/chess.js';
 import { gradeMove } from './retry.js';
 import { posKey, walkPiece } from './cards.js';
@@ -75,16 +75,11 @@ export async function alsoGood({ lines, side, moves, ply, san, pieces = [], sear
   } catch (e) { return false; }
 }
 
-// After a run from memory. redo: the plies that run asked again (null: a whole run); last: it was the one last run;
-// errors: its slips; missed: the plies still wrong; streak: clean runs so far; knew: he said he remembers the line.
-// -> { do: 'plan' | 'last' | 'relearn' | 'redo' (plies) | 'again' (streak) }
-// One missed move is asked again alone and that is all; two or more: those, then one last run.
-export function nextRun({ redo = null, last = false, errors = 0, missed = [], streak = 0, knew = false, need = 2 }) {
-  if (redo) return redo.length === 1 ? { do: 'plan' } : { do: 'last' };
+// After a run from memory. errors: its slips; missed: the plies still wrong at their last try; knew: he said he remembers the line.
+// -> { do: 'plan' | 'relearn' | 'redo' (plies) }: a missed move comes again until it is right once without help; a clean run ends it
+export function nextRun({ errors = 0, missed = [], knew = false }) {
   if (knew && errors) return { do: 'relearn' };
-  if (errors && !last && missed.length) return { do: 'redo', plies: [...missed].sort((a, b) => a - b) };
-  if (!errors && !last && !knew && streak + 1 < need) return { do: 'again', streak: streak + 1 };
-  return { do: 'plan' };
+  return missed.length ? { do: 'redo', plies: [...missed].sort((a, b) => a - b) } : { do: 'plan' };
 }
 
 // The kept place of a line (js/resume.js), checked: -> the state to go on from, or null. n: the line's length
@@ -92,8 +87,8 @@ export function placeState(s, n) {
   if (!s || (s.round !== 'guided' && s.round !== 'memory') || !(s.step <= n)) return null;
   const plies = a => (Array.isArray(a) ? a.filter(x => Number.isInteger(x) && x >= 0 && x < n) : []);
   const redo = plies(s.redo);
-  return { step: s.step, round: s.round, errors: s.errors || 0, streak: s.streak || 0, redo: redo.length ? redo : null, last: !!s.last,
-    weak: plies(s.weak), quizDone: !!s.quizDone, knew: !!s.knew, leadSlips: s.leadSlips || 0, missedHere: !!s.missedHere, slipped: !!s.slipped, plan: !!s.plan };
+  return { step: s.step, round: s.round, errors: s.errors || 0, redo: redo.length ? redo : null,
+    weak: plies(s.weak), quizDone: !!s.quizDone, knew: !!s.knew, missedHere: !!s.missedHere, slipped: !!s.slipped, plan: !!s.plan };
 }
 // was he past the very beginning? first: the ply of his first move
 export const placeMidway = (s, first) => !!s && (s.plan || s.round !== 'guided' || s.step > first);
@@ -127,4 +122,12 @@ export function knownStart(P, mine, known) {
   let n = mine;
   while (n + 2 < m.length && known.has(moveKey(pos[n], m[n]))) n += 2;
   return n;
+}
+
+// The moves a lesson asks, from knownStart on: those he does not know, at least the last one. -> plies
+export function newPlies(P, mine, known) {
+  const { pos } = walkPiece(P), m = P.moves.split(' '), out = [];
+  for (let n = knownStart(P, mine, known); n < m.length; n += 2) if (!known.has(moveKey(pos[n], m[n]))) out.push(n);
+  if (!out.length) out.push(m.length - 1 - ((m.length - 1 - mine) % 2));
+  return out;
 }

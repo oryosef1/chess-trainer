@@ -77,9 +77,9 @@ Weights w0..w16 = 0.4872, 1.4003, 3.7145, 13.8206, 5.1618, 1.2298, 0.8975, 0.031
   every one of his own moves before the cards, his replies play themselves in 250 ms at most, and a wrong lead-in move shows the right one.
   In a review (and the prep drill) that wrong move, if it has a card, is a slip of the card: due tomorrow, once a day per move (not when its
   `last` is today), and it joins the session's slips, so it is asked again at the end and is in "back tomorrow"
-  (`2026-12-24-remembering-openings.md`). A move of another of your lines is no slip, and a right lead-in move is not graded. With `'auto'` it is as described here. In the memory runs of learning the setting rules only the two moves before the new part (see
-  "Learning a new piece"; a lead-in slip is not a slip of the new part), the prep drill (same run) and a toggle on the line, run and learn screens.
-  Not affected: the guided round of learning (it never asks a move he knows), "Your lines, blind" (always from move 1) and sparring (its start is set
+  (`2026-12-24-remembering-openings.md`). A move of another of your lines is no slip, and a right lead-in move is not graded. With `'auto'` it is as described here. The setting also rules the prep drill (same run) and has a
+  toggle on a learned line's page and in the run. Not affected: learning (both of its rounds ask only what is new to him, see "Learning a new
+  piece"), "Your lines, blind" (always from move 1) and sparring (its start is set
   at once; lines start at their own ply). Remove those cards; repeat.
 - **The second look at missed moves** (2026-12-25, both settings, the prep drill's too): a run starts two of your moves before its first missed
   move and the lead-in plays itself but for your ONE move before each missed one, which you play. The first pass is as above. One miss at move 6
@@ -111,15 +111,14 @@ Changed:
   tree's 1.e4, 2.Nf3, 3.Bc4 count for an Evans line, a gambit's first moves included). What was learned before its opening was started over
   does not count. Teaching begins at the first move of the line that is new to him: the guided step plays what is before it (250 ms a move
   at most) and asks nothing there. A move with no card and in no learned line anywhere is taught, also from move 1. A line he knows to its
-  end still teaches its last move.
-- **Step 2 from memory** (2026-12-24): the new part starts at that first new move; the app plays what comes before it,
-  from two of your moves earlier (with "I play them" you play those two; at the start if there are fewer). A slip shows the move and its reason,
-  you play it on the spot and the run goes on. **Two clean runs in a row** finish. After a run with a slip only the
-  missed moves are asked again (each from one move before it). ONE missed move: it is asked again and that is all, on to
-  the question and the plan. Two or more: then one last run of the new part finishes the line, clean or not (three runs
-  at most). A move still wrong at its last try takes the usual FSRS slip, so it comes back
-  more often (a new card keeps the second look 30 minutes later; an older one is due by tomorrow). The second look
-  and tomorrow's review follow automatically.
+  end still teaches its last move. A known move later in the line is played for him too (`newPlies`): only new moves are asked.
+- **Step 2 from memory** (2026-12-25): it starts by itself, with no page between: the board goes back and the app plays up to the first new
+  move. Each new move is asked once. A slip shows the move and its reason, you play it on the spot and the run goes on. **One clean run**
+  finishes. After a run with a slip only the missed moves are asked again (each from one move before it), until each has been right once
+  without help; then the question and the plan. A move put right in the lesson takes no FSRS slip. The second look and tomorrow's review
+  follow as before.
+- **A lesson with one new move joins the next line's** (2026-12-25, `joinLesson`): when the next line in the list starts from the same
+  place, both are taught as one lesson (the longer line's moves, question and plan) and both are learned at its end.
 - **A good move is not a miss** (2026-12-24, learning and spaced review alike, `js/openfair.js`): a legal move from
   memory that is not the line's, and is not already "your move in another line or opening", is looked at before it
   counts. The position right after it is in one of your lines for that side, or the engine gives it at most 3 points

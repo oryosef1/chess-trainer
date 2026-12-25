@@ -128,12 +128,12 @@ export async function uirules({ url, browser: given } = {}) {
     await run('learn', async () => {
       await go('caro'); await page.click('#learn'); await page.waitForSelector('#qopts, #hint, .panel.bs #msg', { state: 'attached', timeout: 30000 }); await sleep(1500);
       await state('guided');
-      for (let i = 0; i < 80 && !(await page.$('#go2')); i++) {
+      for (let i = 0; i < 80 && (await page.evaluate(() => window.__ct.line.round())) !== 'memory'; i++) {
         if (await page.$('#qopts')) { for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext')) break; await b.click().catch(() => {}); await sleep(200); } await page.click('#qnext'); await sleep(500); continue; }
         if (await page.evaluate(() => window.__tb.inputOn)) { await tap(await lineMove('line')); await sleep(600); continue; }
         await sleep(300);
       }
-      await page.click('#go2'); await ready('#hint'); await state('ask', false);
+      await ready('#hint'); await state('ask', false); // (the run from memory starts by itself)
       await page.click('#hint'); await state('hint', false);
     });
 

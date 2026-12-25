@@ -58,7 +58,7 @@ Starting an opening over ("Start over" under More; `js/openreset.js`, wiring in 
 `-s` for the starter repertoire); anything of that opening learned at or before `at` is dropped on every device (`applyResets`, `pruneResets`), in memory only, so
 a stale device cannot bring it back and nothing learned again is deleted. What went is kept 90 days in the deck document `opundo-<tree>` ("Undo" right after,
 "Bring back" in the sheet). The day's new moves stay his setting; while lines he knew are left the young-opening cap is off. Nothing kept counts as known: every line is taught like a new one
-(the guided step, two clean runs from memory, the plan; after a slip only the missed moves again and one last run). A line learned before the reset has one item in its ⋮ menu during the guided step, "I remember it: play it
+(the guided step, one clean run from memory, the plan; after a slip only the missed moves again until each is right once without help). A line learned before the reset has one item in its ⋮ menu during the guided step, "I remember it: play it
 from memory": from memory at once, one clean run is enough, and a slip goes back to the three steps (`piece(…, fromMemory)`).
 Lines that are switched off at that moment (the Alapin, under More) are not part of it: they keep their lines and cards, and so does a card they share with the
 others (the first move, a few transpositions), which may then still be due there. The record lists them (`keep`), so they also stay on the other device and after they are switched on again; the sheet does not count

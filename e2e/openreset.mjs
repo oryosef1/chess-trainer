@@ -90,13 +90,14 @@ export async function openreset({ url, browser }) {
 
       // 4. a line learned before the reset is taught as a new one; only "I remember it" in the line's menu (the guided step) asks it from memory
       const open = id => page.evaluate(([k, x]) => { const c = window.__ct; c.startLearn(c.TREES[k].P.find(P => P.id === x)); }, [K, id]);
-      const ready = () => page.waitForFunction(() => { const l = window.__ct.line, on = l && l.k() < l.moves.length && window.__tb.inputOn; return document.querySelector('#qopts') || document.querySelector('#qnext') || document.querySelector('#go2') || (on && (document.querySelector('#hint') || l.round() === 'guided')); }, null, { timeout: 30000 });
-      // one step of the line: answers the question, plays the move, or (slip) a wrong one first
-      const drive = async slip => {
+      const ready = () => page.waitForFunction(() => { const l = window.__ct.line, on = l && l.k() < l.moves.length && window.__tb.inputOn; return document.querySelector('#qopts') || document.querySelector('#qnext') || (on && (document.querySelector('#hint') || l.round() === 'guided')); }, null, { timeout: 30000 });
+      // one step of the line: answers the question, plays the move, or (slip) a wrong one first. It stops at the plan, or when
+      // the lesson has gone on by itself to the round `until`
+      const drive = async (slip, until = null) => {
         for (let i = 0; i < 120; i++) {
           await ready(); await sleep(120);
-          const at = await page.evaluate(() => (document.querySelector('#qopts[data-plan]') ? 'plan' : document.querySelector('#go2') ? 'end' : document.querySelector('#qnext') ? 'next' : document.querySelector('#qopts') ? 'quiz' : 'move'));
-          if (at === 'plan' || at === 'end') return at;
+          const at = await page.evaluate(r => (document.querySelector('#qopts[data-plan]') ? 'plan' : r && window.__ct.line.round() === r ? 'round' : document.querySelector('#qnext') ? 'next' : document.querySelector('#qopts') ? 'quiz' : 'move'), until);
+          if (at === 'plan' || at === 'round') return at;
           if (at === 'next') { await page.evaluate(() => document.querySelector('#qnext').click()); continue; }
           if (at === 'quiz') { await page.evaluate(() => document.querySelector('#qopts button:not([hidden])').click()); await sleep(150); continue; }
           if (slip && await page.$('#hint')) { slip = false; await page.evaluate(() => document.querySelector('#hint').click()); }
@@ -132,8 +133,8 @@ export async function openreset({ url, browser }) {
       await tap('#irem'); await sleep(300); await ready();
       const a1 = await at();
       check(`${dev} the item asks it from memory, and is gone`, a1.id === A && a1.round === 'memory' && a1.phase === MEMORY && !a1.item && !!(await page.$('#hint')), JSON.stringify(a1)); await snap('memory'); await noEnglish('the line from memory', '#view');
-      const e1 = await drive(true), a2 = await at();
-      check(`${dev} after a slip it goes back to step 1`, e1 === 'end' && guided(a2) && !a2.item, JSON.stringify([e1, a2])); await snap('slip'); await noEnglish('after a slip', '#view');
+      const e1 = await drive(true, 'guided'), a2 = await at();
+      check(`${dev} after a slip it goes back to step 1`, e1 === 'round' && guided(a2) && !a2.item, JSON.stringify([e1, a2])); await snap('slip'); await noEnglish('after a slip', '#view');
 
       // remembered: one clean run is enough
       await go('openings'); await open(A); await ready(); await sleep(200);
@@ -142,15 +143,11 @@ export async function openreset({ url, browser }) {
       await finishPlan();
       const s2 = await state(); check(`${dev} the line is learned, with cards, and one less is left`, s2[K].lines === 1 && s2[K].cards > 0 && s2[K].old === s1[K].old - 1, JSON.stringify(s2[K]));
 
-      // without the item: the guided step, then two clean runs from memory, then the plan
+      // without the item: the guided step, then one clean run from memory, then the plan
       await go('openings'); const B = await nextId(); await open(B); await ready();
-      const e3 = await drive(false), b1 = await at();
-      check(`${dev} another old line: the guided step ends in "now from memory", with no item there`, oldIds.has(B) && e3 === 'end' && b1.round === 'memory' && !b1.item, JSON.stringify([e3, b1]));
-      await page.evaluate(() => document.querySelector('#go2').click()); await sleep(300);
-      const e4 = await drive(false), n1 = await page.evaluate(() => window.__ct.line.streak());
-      check(`${dev} one clean run is not enough there`, e4 === 'end' && n1 === 1, JSON.stringify([e4, n1]));
-      await page.evaluate(() => document.querySelector('#go2').click()); await sleep(300);
-      const e5 = await drive(false); check(`${dev} two clean runs, then the plan`, e5 === 'plan', e5);
+      const e3 = await drive(false, 'memory'), b1 = await at();
+      check(`${dev} another old line: the guided step goes on to memory by itself, with no item there`, oldIds.has(B) && e3 === 'round' && b1.round === 'memory' && !b1.item, JSON.stringify([e3, b1]));
+      const e4 = await drive(false); check(`${dev} one clean run, then the plan`, e4 === 'plan', e4);
       await finishPlan();
       check(`${dev} both lines are learned`, (await state())[K].lines === 2);
 
