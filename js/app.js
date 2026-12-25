@@ -55,7 +55,7 @@ import * as HU from './human.js'; // the "Human" opponent: Maia-1 picks the move
 import { T as SPT } from './spartext.js';
 const HUT = { loading: 'Loading the human opponent…', failed: "Couldn't load the human opponent: playing the 1500 engine for now", after: 'After the book he plays:', club: 'Like your opponents', human: 'Like a human' };
 import { installKeys, mainButtons } from './keys.js';
-import { gradeMove, closer, retryPlies, nextPly, nearestPly, sameMove, TOL, MARGIN } from './retry.js';
+import { gradeMove, closer, repairs, retryPlies, nextPly, nearestPly, sameMove, TOL, MARGIN } from './retry.js';
 import * as RVL from './rvlines.js';
 import { openSetup } from './setupview.js';
 import { seedVars, badMove } from './setup.js';
@@ -2654,7 +2654,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     $('#rv-lback').hidden = !off;
     const plain = !!retry && !fx, done = s === 'right' || s === 'shown', after = plain && done && nextPly(retryPlies(LB, me), retry.p) != null;
     stateBtn('rv-again', s === 'wrong' && !fx || s === 'unknown', 'Try again', retryAgain, { main: true });
-    stateBtn('rv-showme', (plain && s === 'wrong') || stuck, 'Show me', stuck ? fixGiveUp : retryShowMe);
+    stateBtn('rv-showme', (plain && (s === 'wrong' || s === 'ask' && !!retry.closer)) || stuck, 'Show me', stuck ? fixGiveUp : retryShowMe);
     stateBtn('rv-rnext', after, RT.nextMistake, nextRetry, { main: true, key: !!(window.matchMedia && matchMedia('(pointer: fine)').matches) });
     stateBtn('rv-rback', plain, 'Back to the game', () => showPos(cur), { main: done && !after, inBar: s !== 'wrong' });
     for (const [id, show] of [['rv-sum', !off && dn.hidden], ['playhere', !off], ['analyze', !off]]) { const b = $('#' + id); if (b) b.hidden = !show; }
@@ -2960,11 +2960,11 @@ function vGame(rid, plyArg, { preview = false } = {}) {
       const L = LB[p];
       el.innerHTML = `<p class="rvfixk"><b>${esc(RT.fixOf(fix.k + 1, fix.list.length))}</b></p>` + (s === 'ask' ? `${asking}${retry.closer ? '' : `<p class="note">${esc(RT.fixOnce)}</p>`}` : s === 'check' ? checking
         : s === 'unknown' ? `<p class="msg warn" id="rv-unknown">${esc(vUnknown)}</p>`
-        : `<p class="msg ${s === 'right' ? 'ok' : 'bad'}">${esc(s === 'right' ? vRight : vNot)}</p>${bestSan && differs ? `<p>${esc(s === 'right' ? RT.alsoGood(bestSan) : RT.bestWas(bestSan))}</p>` : ''}${s === 'wrong' && retry.why ? `<p>${esc(retry.why)}</p>` : ''}<p><span>${esc(RT.head(L.label, san))}</span> <span data-notr>${Math.round(L.wb)}% → ${Math.round(L.wa)}%</span></p>`);
+        : `<p class="msg ${s === 'right' ? 'ok' : 'bad'}">${esc(s === 'right' ? vRight : vNot)}</p>${bestSan && differs ? `<p>${esc(s !== 'right' ? RT.bestWas(bestSan) : retry.better ? RT.evenStronger(bestSan) : RT.alsoGood(bestSan))}</p>` : ''}${s === 'wrong' && retry.why ? `<p>${esc(retry.why)}</p>` : ''}<p><span>${esc(RT.head(L.label, san))}</span> <span data-notr>${Math.round(L.wb)}% → ${Math.round(L.wa)}%</span></p>`);
       return;
     }
     el.innerHTML = s === 'ask' ? asking : s === 'check' ? checking
-      : s === 'right' ? `<p class="msg ok">${esc(vRight)}</p>${differs && bestSan ? `<p>${esc(RT.alsoGood(bestSan))}</p>` : ''}`
+      : s === 'right' ? `<p class="msg ok">${esc(vRight)}</p>${differs && bestSan ? `<p>${esc(retry.better ? RT.evenStronger(bestSan) : RT.alsoGood(bestSan))}</p>` : ''}`
       : s === 'shown' ? `<p>${esc(RT.bestWas(bestSan))}</p>`
       : s === 'unknown' ? `<p class="msg warn" id="rv-unknown">${esc(vUnknown)}</p>`
       : `<p class="msg bad">${esc(vNot)}</p>${retry.why ? `<p class="rvwhy">${esc(retry.why)}</p>` : ''}`;
@@ -2981,9 +2981,12 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     if (sid !== SID) return;
     if (!retry || retry.p !== p || retry.state !== 'check') return; // (skipped while the engine looked)
     if (gr.right == null) { retry.state = 'unknown'; retry.tried = uci; if (window.__ct) window.__ct.retry = { right: null, ms: Date.now() - t0, uci, error: gr.error || 'no lines' }; renderCoach(); renderBar(); return; }
-    const right = gr.right === true;
-    if (closer(gr, { uci, played: g.uci[p], me, lines: ev && ev.l ? ev.l : [], next: g.ev[p + 1] && g.ev[p + 1].l && g.ev[p + 1].l[0] })) { // better than the game's move, not good enough: no try, his to move again
-      retry.state = 'ask'; retry.closer = true; if (retry.fix) retry.had = uci; if (window.__ct) window.__ct.retry = { right: false, closer: true, tried: gr.tried, best: gr.best, ms: Date.now() - t0, uci };
+    const judged = { uci, played: g.uci[p], me, lines: ev && ev.l ? ev.l : [], next: g.ev[p + 1] && g.ev[p + 1].l && g.ev[p + 1].l[0] };
+    // a move that repairs the mistake is right too, and the sentence names the stronger one (js/retry.js repairs)
+    const better = gr.right === false && repairs(gr, judged), right = gr.right === true || better;
+    retry.better = better;
+    if (!better && closer(gr, judged)) { // better than the game's move, not good enough: no try, his to move again
+      retry.state = 'ask'; retry.closer = true; retry.best = ev && ev.l.length ? ev.l[0].pv[0] : null; if (retry.fix) retry.had = uci; if (window.__ct) window.__ct.retry = { right: false, closer: true, tried: gr.tried, best: gr.best, ms: Date.now() - t0, uci };
       renderCoach(); renderBar(); const my = tok;
       setTimeout(() => { if (my === tok && sid === SID && retry && retry.p === p && retry.closer && retry.state === 'ask') retryAgain(); }, 500);
       return;
@@ -3142,7 +3145,7 @@ function vFix(rid, plyStr, mode = 'review') {
 function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
   const accepted = goodMoves(g.ev[e.ply], g.color), before = fens[e.ply];
   if (window.__ct) window.__ct.fixNow = { accepted, best: e.best }; // (for the e2e: the moves this screen accepts)
-  let tries = 0, finished = false, hinted = false;
+  let tries = 0, finished = false, hinted = false, stronger = false; // stronger: his move was accepted because it repairs the mistake
   const thing = e.kind === 'missed' ? 'missed a win' : e.kind === 'slip' ? 'let a win slip' : e.sev === 'blunder' ? 'blundered' : 'made a mistake';
   const side = g.color === 'w' ? 'White' : 'Black';
   const task = mode === 'deck' ? `As ${side} you ${thing} here: find the best move.` : `As ${side} you played ${moveLabel(e.ply, e.san)}: find something better.`;
@@ -3184,9 +3187,12 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
       if (j.ok == null) { ask(); bsSet(view, 'ask', { prompt: '', msg: PLAYED_TEXT.unsure }); return reset(sidA); } // (no try lost)
     }
     tries++;
-    if (accepted.includes(uci) || (j && j.ok)) {
+    // the same question as the review's Retry: a move that repairs the mistake of the game is right too (js/retry.js repairs)
+    const better = !!j && !j.ok && repairs(j, { uci, played: g.uci[e.ply], me: g.color, lines: g.ev[e.ply].l, next: g.ev[e.ply + 1] && g.ev[e.ply + 1].l && g.ev[e.ply + 1].l[0] });
+    if (accepted.includes(uci) || (j && j.ok) || better) {
       sfx.good(); finished = true; board.disable(); board.clearMarks();
-      answer(true, uci, j && j.tried !== 100 ? PLAYED_TEXT.also(uciToSan(before, uci), uciToSan(before, e.best)) : '');
+      if (better) stronger = true;
+      answer(true, uci, better ? RT.evenStronger(uciToSan(before, e.best)) : j && j.tried !== 100 ? PLAYED_TEXT.also(uciToSan(before, uci), uciToSan(before, e.best)) : '');
       if (onGraded) onGraded(tries === 1 && !hinted);
       return;
     }
@@ -3227,7 +3233,7 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
     })().catch(() => {}).then(() => { checked = true; }); // the check failed: the line as it is
     const bw = explainBetter({ fenBefore: before, best: e.best, betterLine: bef.l[0].pv, betterEval: bef.l[0], me: g.color,
       afterBadLine: after && after.l[0], punishFirst: after && after.l[0] ? after.l[0].pv[0] : null, punishSan: x.punish[0], fenAfterBad: fens[e.ply + 1] });
-    const shown = solved ? uci : e.best;
+    const shown = solved && !stronger ? uci : e.best; // (a repair: what is said and played is the stronger move)
     const say = moveSay(before, shown, true, g.uci[e.ply]) || (shown === e.best && oneSentence(bw.filter(concrete), 14)) || (solved ? 'That was a good move.' : `The best move was ${uciToSan(before, e.best)}.`);
     const showMe = async which => {
       const sid = SID;

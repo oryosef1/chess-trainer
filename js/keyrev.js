@@ -8,7 +8,7 @@ import { fensOf, winFor, takenOf, material, goodMoves, resultScore, seeGain, tac
 import { tradeOf, settle, amountWords } from './trade.js';
 import { stands } from './explain.js';
 import { winsSurely, threatLine, shapeLine } from './facts.js';
-import { gradeTry, gradeMove, sameMove, TOL } from './retry.js';
+import { gradeTry, gradeMove, sameMove, repairs, TOL } from './retry.js';
 import { keyOrder, mistakePlies, graphPoints, LOST_W, alreadyLost } from './review.js';
 import { moveSay, concrete } from './bscreen.js';
 
@@ -74,15 +74,21 @@ export function gradeStored(g, ply, fen, uci, floor = FLOOR) {
   if (sameMove(uci, g.uci[ply])) return { right: false, own: true, end, after: null };
   if (end === 'mate' || sameMove(uci, ev.l[0].pv[0])) return { right: true, end, after: null };
   const r = gradeTry({ uci, me: g.color, lines: ev.l, end, floor });
-  return { right: r.right, end, after: r.after, tried: r.tried };
+  return better(g, ply, uci, { right: r.right, end, after: r.after, tried: r.tried, best: r.best });
 }
+// not within the rule of the best, but it repairs the mistake (retry.js repairs): right, and `better` says a stronger move is there to name
+function better(g, ply, uci, r) {
+  if (r.right !== false || !repairs(r, { uci, played: g.uci[ply], me: g.color, lines: g.ev[ply].l, next: nextLine(g, ply) })) return r;
+  return { ...r, right: true, better: true };
+}
+export const nextLine = (g, ply) => (g.ev[ply + 1] && g.ev[ply + 1].l && g.ev[ply + 1].l[0]) || null;
 // The whole grading: what gradeStored cannot say goes to the engine (retry.js gradeMove: his move and the stored best in one search).
 // opts: { search, depth, floor, movetime, total, start }. A failed or late search: right null ("couldn't check"), never wrong.
 export async function gradeKey(g, ply, fen, uci, opts) {
   const s = gradeStored(g, ply, fen, uci, opts.floor);
   if (s.right != null) return s;
   const r = await gradeMove({ fen, uci, me: g.color, lines: g.ev[ply].l, end: s.end, ...opts });
-  return { right: r.right, end: s.end, after: r.after, tried: r.tried, best: r.best, error: r.error };
+  return better(g, ply, uci, { right: r.right, end: s.end, after: r.after, tried: r.tried, best: r.best, error: r.error });
 }
 // right without asking the engine
 export const accepted = (g, ply, fen, uci, floor = FLOOR) => gradeStored(g, ply, fen, uci, floor).right === true;

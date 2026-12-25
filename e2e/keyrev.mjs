@@ -220,7 +220,7 @@ export async function keyrev({ url, browser: given } = {}) {
         await tap(await unstored()); await page.waitForFunction(() => { const s = document.querySelector('.bs')?.dataset.bs; return s === 'wrong' || s === 'right' || !!document.querySelector('.bs #msg')?.textContent; }, null, { timeout: 30000 });
         const said = [await text('#msg'), await text('#say')];
         check(dev, 'a move better than the game\'s but not good enough: "Closer", one sentence, not wrong',
-          !!(await page.$('.bs[data-bs="ask"]')) && !(await page.$('#retry')) && (lang === 'en' ? said[0] === 'Closer' && said[1] === `Better than ${san}, but there is a stronger move.` : said[0] === 'קרוב יותר' && /^עדיף .*אבל יש מסע חזק יותר\.$/.test(said[1])), JSON.stringify(said));
+          !!(await page.$('.bs[data-bs="ask"]')) && !(await page.$('#retry')) && !!(await page.$('#show')) && !!(await page.$('#hint')) && (lang === 'en' ? said[0] === 'Closer' && said[1] === `Better than ${san}, but there is a stronger move.` : said[0] === 'קרוב יותר' && /^עדיף .*אבל יש מסע חזק יותר\.$/.test(said[1])), JSON.stringify(said));
         await state('closer', MAX.after);
         await page.evaluate(() => { delete window.__ct.retrySearch; });
         await ready(); await tap(x.uci[0]); await has('#retry, #cont');

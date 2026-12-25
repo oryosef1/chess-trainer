@@ -83,7 +83,7 @@ export function keyReview(ctx) {
     const here = () => !!el && el.isConnected && ctx.alive(); // (still on this stop: an engine answer for one he left is dropped)
     const prev = () => { if (ply > 0) ctx.board().lastMove(g.uci[ply - 1]); };
     const after = uci => { const c = new Chess(before); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); return c.fen(); };
-    let solvedWith = null, solvedLine = null; // the move accepted, and its line when a search gave it
+    let solvedWith = null, solvedLine = null, stronger = null; // the move accepted, its line when a search gave it, and the best move when the accepted one only repairs the mistake
     const mount = () => {
       view.innerHTML = bsHtml(ctx.bar('Game review', { cnt: `${i + 1} / ${run.plies.length}`, close: 'games' }));
       view.querySelector('.topbar').dataset.kr = i; el = view.querySelector('.bs');
@@ -96,10 +96,12 @@ export function keyReview(ctx) {
         return { start: ctx.startFen, moves: on ? [...g.uci.slice(0, ply), solvedWith] : g.uci.slice(0, ply), color: me };
       });
     };
-    const ask = () => {
-      bsSet(view, 'ask', { prompt: `Find a better move than ${played}.`, msg: '', say: '', small, act: btns(['hint', hinted ? 'Show move' : 'Hint', 'alt']) });
+    // tried: after a "Closer" try "Show me" stands beside Hint (the answer, played out; after a hint it is the only one: both would give the move)
+    const ask = (tried = false) => {
+      bsSet(view, 'ask', { prompt: `Find a better move than ${played}.`, msg: '', say: '', small, act: btns(!(tried && hinted) && ['hint', hinted ? 'Show move' : 'Hint', 'alt'], tried && ['show', 'Show me', 'alt']) });
       menuAdd(view, menuRows([])); wireMenu();
-      $('#hint').onclick = () => {
+      if (tried) $('#show').onclick = () => { giveUp(); if ($('#show')) $('#show').click(); };
+      if ($('#hint')) $('#hint').onclick = () => {
         if (finished) return;
         if (hinted) return giveUp(); // the second tap shows the answer
         hinted = true; ctx.board().mark(best.slice(0, 2), 'hint'); hintNext();
@@ -138,11 +140,12 @@ export function keyReview(ctx) {
       }
       // better than the game's move, not good enough (retry.js closer): no try and nothing called wrong, he looks on
       if (closer(gr, { uci, played: g.uci[ply], me, lines: ev.l, next: g.ev[ply + 1] && g.ev[ply + 1].l && g.ev[ply + 1].l[0] })) {
-        ask(); bsSet(view, 'ask', { prompt: '', msg: T.retryCloser, say: T.retryCloserSay(played) });
+        ask(true); bsSet(view, 'ask', { prompt: '', msg: T.retryCloser, say: T.retryCloserSay(played) });
         return setTimeout(again, 500);
       }
       tries++;
       if (gr.right) {
+        stronger = gr.better ? best : null;
         sfx.good(); answered(); solvedWith = uci;
         solvedLine = gr.after && !ev.l.some(l => l.pv[0] === uci) ? { ...gr.after, pv: [uci, ...gr.after.pv] } : null;
         answer(true, uci); return;
@@ -164,9 +167,10 @@ export function keyReview(ctx) {
     };
     // one word, one sentence, Next. "Show me" plays the move of the game and his answer to it, then the better move and its line
     function answer(solved, uci) {
-      const shown = solved ? uci : best, r = reason(g, ply, shown, solved ? solvedLine : null), pun = punishOf(g, ply);
+      // (a repair: what is named, said and played is the stronger move; his own stays on the board)
+      const own = solved && !stronger, shown = own ? uci : best, r = reason(g, ply, shown, own ? solvedLine : null), pun = punishOf(g, ply);
       const legal = moves => { const c = new Chess(before), out = []; for (const u of moves) { try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); out.push(u); } catch (e) { break; } } return out; };
-      const line = (solved && solvedLine) || ev.l.find(l => l.pv[0] === shown), reply = g.ev[ply + 1] && g.ev[ply + 1].l && g.ev[ply + 1].l[0];
+      const line = (own && solvedLine) || ev.l.find(l => l.pv[0] === shown), reply = g.ev[ply + 1] && g.ev[ply + 1].l && g.ev[ply + 1].l[0];
       // the stored line, as far as the sentence looks (a mate: to its end)
       const better = legal([shown, ...(line ? line.pv.slice(1, line.t === 'm' ? 20 : 7) : [])]);
       const inGame = `In the game you played ${played}.`;
@@ -190,7 +194,7 @@ export function keyReview(ctx) {
         const b = ctx.board(); b.disable(); b.clearArrows(); b.clearMarks();
         const why = whyBad ? await whyBad : ''; // (no wait otherwise: the first try's "Show me" taps this screen's own button at once)
         if (!here()) return;
-        bsSet(view, solved ? 'right' : 'wrong', { msg: solved ? 'Right' : uci ? 'Not this' : 'Answer', prompt: '', say: why || r.say, why: '', small: `In the game: ${esc(played)}`, act: btns(['show', 'Show me', 'alt'], ['cont', 'Next']) });
+        bsSet(view, solved ? 'right' : 'wrong', { msg: solved ? 'Right' : uci ? 'Not this' : 'Answer', prompt: '', say: solved && stronger ? T.evenStronger(r.m) : why || r.say, why: '', small: `In the game: ${esc(played)}`, act: btns(['show', 'Show me', 'alt'], ['cont', 'Next']) });
         $('#cont').onclick = next;
         $('#show').onclick = () => show('bad');
         menuAdd(view, menuRows([['whatline', `What happened after ${esc(played)}`]])); wireMenu();

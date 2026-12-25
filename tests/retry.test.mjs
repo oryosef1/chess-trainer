@@ -3,7 +3,7 @@
 // two moves of his own the engine must reject; the retry moments and Next mistake. (The deep check going on through a Retry: resumesearch.test.mjs.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gradeTry, gradeMove, closer, sameMove, retryPlies, nextPly, nearestPly, TOL, MARGIN } from '../js/retry.js';
+import { gradeTry, gradeMove, closer, repairs, sameMove, retryPlies, nextPly, nearestPly, TOL, MARGIN } from '../js/retry.js';
 import { LiteWorker, haveLite } from '../tools/sfnode.mjs';
 import { readFileSync } from 'node:fs';
 import { after } from 'node:test';
@@ -169,4 +169,27 @@ test('closer: not good enough, yet clearly better than the move he played in the
   // its stored line and the line after it disagree: it must be clearly better than both
   assert.equal(closer(no(old + 15), { ...o, lines: [L(40, ['e2e4']), L(-100, ['f2f3'])] }), false);
   assert.equal(closer(no(60), { ...o, me: 'b', next: L(300, ['e7e5']), played: 'f7f6', uci: 'g8f6' }), true, 'as Black');
+});
+
+// Or 2026-12-25: a move that repairs the mistake is the move found. He played a move worth -0.8 where +4.5 was there.
+test('repairs: within 10 % of the best and 70 % of what was lost won back is right; an only move that changes the result is not', () => {
+  const played = L(-80, ['g3f5']), best = L(450, ['g3h5']), say = (tried, lines) => repairs({ tried: winFor(L(tried, []), 'w'), best: winFor(best, 'w') }, { uci: 'f2f6', played: 'g3f5', me: 'w', lines });
+  const lines = [best, L(360, ['g3e2']), played];
+  assert.equal(say(330, lines), true, '+3.3'); assert.equal(say(360, lines), true, '+3.6');
+  assert.equal(say(150, lines), false, 'more than 10 % under the best');
+  // a smaller mistake: the same try wins back less than 70 % of it
+  assert.equal(say(330, [best, L(360, ['g3e2']), L(150, ['g3f5'])]), false);
+  // the only move that keeps the win: a try that only draws stays "Closer"; with a second winning move it is right
+  const only = [L(300, ['g3h5']), L(0, ['g3e2']), L(-600, ['g3f5'])], two = [L(300, ['g3h5']), L(280, ['g3e2']), L(-600, ['g3f5'])];
+  const at = l => repairs({ tried: winFor(L(200, []), 'w'), best: winFor(l[0], 'w') }, { uci: 'f2f6', played: 'g3f5', me: 'w', lines: l });
+  assert.equal(at(only), false); assert.equal(at(two), true);
+  // a mate given up: right only when the position stays clearly winning (which "within 10 %" of a mate is)
+  const mate = [{ t: 'm', v: 3, pv: ['g3h5'], dp: 16 }, L(900, ['g3e2']), L(-80, ['g3f5'])];
+  const m = v => repairs({ tried: winFor(L(v, []), 'w'), best: winFor(mate[0], 'w') }, { uci: 'f2f6', played: 'g3f5', me: 'w', lines: mate });
+  assert.equal(m(900), true); assert.equal(m(300), false);
+  // never the move of the game, never without a value of it
+  assert.equal(repairs({ tried: 80, best: 82 }, { uci: 'g3f5', played: 'g3f5', me: 'w', lines }), false);
+  assert.equal(repairs({ tried: 80, best: 82 }, { uci: 'f2f6', played: 'h2h3', me: 'w', lines }), false);
+  // Black's side, the game move valued by the line after it
+  assert.equal(repairs({ tried: winFor(L(-330, []), 'b'), best: winFor(L(-450, []), 'b') }, { uci: 'd8d5', played: 'd8d1', me: 'b', lines: [L(-450, ['d8d4']), L(-400, ['d8d6'])], next: L(80, ['a2a3']) }), true);
 });

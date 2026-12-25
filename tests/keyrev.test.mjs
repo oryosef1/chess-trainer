@@ -8,6 +8,7 @@ const { Chess } = await import('../lib/chess.js');
 const { fensOf, winFor, material, resultScore, goodMoves } = await import('../js/core.js');
 const { makeBook, labelGame, mistakePlies, reviewState, keyOrder, graphPoints, LOST_W } = await import('../js/review.js');
 const K = await import('../js/keyrev.js');
+const { repairs } = await import('../js/retry.js');
 const { mask, unmaskHe, queenFix, hasHebrew } = await import('../js/i18n.js');
 const { HE } = await import('../js/i18n-he.js');
 
@@ -96,8 +97,11 @@ test('accepted: the stored lines close to the best, and any mate', () => {
     const fen = x.fens[p];
     assert.ok(K.accepted(x.g, p, fen, x.g.ev[p].l[0].pv[0]), where(x, p));
     assert.ok(!K.accepted(x.g, p, fen, x.g.uci[p]), `${where(x, p)}: the move he played is not an answer`);
-    for (const l of x.g.ev[p].l) if (K.accepted(x.g, p, fen, l.pv[0]) && !new Chess(after(fen, l.pv[0])).isCheckmate())
-      assert.ok(winFor(x.g.ev[p].l[0], x.g.color) - winFor(l, x.g.color) <= 5, where(x, p));
+    for (const l of x.g.ev[p].l) if (K.accepted(x.g, p, fen, l.pv[0]) && !new Chess(after(fen, l.pv[0])).isCheckmate()) {
+      // within 5 of the best, or a repair of the mistake (retry.js): under 10 from the best
+      const loss = winFor(x.g.ev[p].l[0], x.g.color) - winFor(l, x.g.color);
+      assert.ok(loss <= 5 || loss < 10 && repairs({ tried: winFor(l, x.g.color), best: winFor(x.g.ev[p].l[0], x.g.color) }, { uci: l.pv[0], played: x.g.uci[p], me: x.g.color, lines: x.g.ev[p].l, next: K.nextLine(x.g, p) }), where(x, p));
+    }
   }
 });
 
@@ -285,6 +289,17 @@ test('grading: a search that fails, comes back shallow or comes too late is "not
     const r = await K.gradeKey(g, 0, PAWN, 'e4e5', { ...OPTS, total: name === 'late' ? 120 : 1000, search });
     assert.equal(r.right, null, name);
   }
+});
+
+test('grading: a move that repairs the mistake is right and marked so (the best is named), stored or searched', async () => {
+  const g = pawnGame([line(450, 18, 'e4d5', 'e8d7'), line(330, 18, 'e4e5', 'e8e7'), line(-80, 18, 'h1h2', 'd5e4')], line(-80, 18, 'd5e4'));
+  const stored = K.gradeStored(g, 0, PAWN, 'e4e5');
+  assert.deepEqual([stored.right, stored.better], [true, true]);
+  assert.equal(K.accepted(g, 0, PAWN, 'e4e5'), true);
+  assert.equal(K.gradeStored(g, 0, PAWN, 'e4d5').better, undefined, 'the best move itself names nothing');
+  const searched = await K.gradeKey(g, 0, PAWN, 'e1d1', { ...OPTS, search: engine({ e4d5: 450, e1d1: 300 }) });
+  assert.deepEqual([searched.right, searched.better], [true, true]);
+  assert.equal((await K.gradeKey(g, 0, PAWN, 'e1d1', { ...OPTS, search: engine({ e4d5: 450, e1d1: 150 }) })).right, false);
 });
 
 test('picking: a move that is within the rule by what the position after it is worth is not a moment', () => {

@@ -23,8 +23,31 @@ export const sameMove = (a, b) => !!a && !!b && a.slice(0, 4) === b.slice(0, 4) 
 // be off. The game move's value is the higher of its stored line's and the best line's after it (next), so the sentence holds by either.
 export function closer({ right, tried }, { uci, played, me, lines = [], next = null }) {
   if (right !== false || tried == null || !played || sameMove(uci, played)) return false;
+  const had = hadOf({ played, me, lines, next });
+  return had != null && tried - had > TOL + MARGIN;
+}
+
+// A move that REPAIRS the mistake is right too: it loses under REPAIR_LOSS win % against the best and wins back at least REPAIR_SHARE of what
+// the move of the game lost (+3.3 where he played -0.8 and +4.5 was there is the move found, not "a stronger move"). The loss of the tried move
+// is taken inside the grade's own search (best - tried), the game move's loss inside the stored analysis (the best line minus its value, as
+// closer() takes it). Two exceptions stay "Closer": on an only move (the second stored line has a worse result than the best, or there is no
+// second line) a tried move whose result is worse too (win to draw, draw to loss); and a forced mate given up where the position is not clearly
+// winning without it, which REPAIR_LOSS already covers (a mate counts 97 %, so what is within 10 of it is winning).
+export const REPAIR_LOSS = 10, REPAIR_SHARE = 0.7;
+export const WON_AT = 70, LOST_AT = 30; // a result by win %: won (2), drawn (1), lost (0)
+export const resultOf = w => (w >= WON_AT ? 2 : w <= LOST_AT ? 0 : 1);
+// the game move's value: the higher of its stored line's and the best line's after it (next); null when neither is stored
+function hadOf({ played, me, lines = [], next = null }) {
   const had = [lines.find(l => l && l.pv && sameMove(l.pv[0], played)), next].filter(Boolean);
-  return had.length > 0 && tried - Math.max(...had.map(l => winFor(l, me))) > TOL + MARGIN;
+  return had.length ? Math.max(...had.map(l => winFor(l, me))) : null;
+}
+export function repairs({ tried, best }, { uci, played, me, lines = [], next = null }) {
+  if (tried == null || best == null || !played || sameMove(uci, played) || !lines[0]) return false;
+  const had = hadOf({ played, me, lines, next }); if (had == null) return false;
+  const top = winFor(lines[0], me), loss = Math.max(0, best - tried), was = top - had;
+  if (!(loss < REPAIR_LOSS && was > 0 && loss <= (1 - REPAIR_SHARE) * was + 1e-9)) return false;
+  const only = !lines[1] || resultOf(winFor(lines[1], me)) < resultOf(top);
+  return !(only && resultOf(tried) < resultOf(best));
 }
 
 // -> { right: true | false | null (not known: search, or the search failed), tried, best, after, from }
