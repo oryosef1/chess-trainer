@@ -97,7 +97,7 @@ import { T } from './bctext.js';
 import { swapOf } from './see.js';
 import { swapId, staticId, gameItem, staticItem, itemAt as swapItemAt, swapChips, swapRating, swapCandidates, pickItems, playoutNew, playoutMoves, playoutPlay, playoutStop, playoutRight, needsTakeKeep, takeKeepAnswer, swapFacts } from './swap.js';
 import { T as ST, swapSteps, swapExplain } from './swaptext.js';
-import { servedByDrill, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, legalCount, convNumbers, convRating, pickConv, looseFree, looseOf, holdFloor, holdStep, HOLD_MOVES, capturesOfMoved, holdTB, holdFloorAfter, rookNext } from './conv.js';
+import { servedByDrill, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, legalCount, convNumbers, convRating, pickConv, pickSpare, looseFree, looseOf, holdFloor, holdStep, HOLD_MOVES, capturesOfMoved, holdTB, holdFloorAfter, rookNext } from './conv.js';
 import { T as CT } from './convtext.js';
 import { judgeWin, mayWin, rightFact, creditFor, CLEAR_WIN } from './punwin.js';
 import { convLessonSteps } from './convlesson.js';
@@ -8793,12 +8793,14 @@ function convRecSync(it) {
 }
 // an item of a game the file has seen but did not write was dropped by the verification; any other item is checked live, once
 const convKnown = it => servedByDrill(it, { file: CONV_OK, bad: convBad(), hasRec: !!convRecSync(it) });
-const convPending = new Map();
-// one live MultiPV of the position before his move -> the record, or null when the item fails the rules (then it is remembered in S.meta.convBad)
-async function convLive(it, g) {
+const convPending = new Map(), convMiss = new Set();   // convMiss: failed the check in this page, not asked again before the next one
+// one live MultiPV of the position before his move -> the record, null when the item fails the rules (then it is remembered in S.meta.convBad),
+// 'timeout' when the engine gave no lines. ahead: he is not waiting for it, so the search runs behind the screen's own (engine.promote moves it up)
+async function convLive(it, g, ahead) {
   const fen = fensOf(g)[it.ply], me = g.color;
-  const res = await (window.__ct && window.__ct.convSearchFn ? window.__ct.convSearchFn(fen) : engine.search(fen, { nodes: Math.max(700000, Math.min(engine.budget('deep'), Math.round((engine.speed() || 300000) * 4))), multipv: 6 })); // about 4 s at this device's measured speed (floor 700000 nodes): the limit below is 8 s
-  if (!res || !res.l || !res.l.length || !res.l[0].pv || !res.l[0].pv.length) return null;
+  const how = ahead ? { bg: true, front: true, resume: true } : { keep: true };
+  const res = await (window.__ct && window.__ct.convSearchFn ? window.__ct.convSearchFn(fen) : engine.search(fen, { nodes: Math.max(700000, Math.min(engine.budget('deep'), Math.round((engine.speed() || 300000) * 4))), multipv: 6, owner: 'conv:' + it.id, ...how })); // about 4 s at this device's measured speed (floor 700000 nodes): the limit below is 6 s
+  if (!res || !res.l || !res.l.length || !res.l[0].pv || !res.l[0].pv.length) return 'timeout';
   const lines = res.l.map(l => ({ uci: l.pv[0], win: Math.round(winFor(l, me) * 10) / 10 }));
   lines[0].pv = res.l[0].pv.slice(0, 8);
   const rec = { top: lines[0].win, lines }, after = g.ev[it.ply + 1];
@@ -8814,16 +8816,36 @@ async function convLive(it, g) {
   saveMeta();
   return rec;
 }
-// the record with a time limit (8 s): null when it fails the rules, 'timeout' when the engine is too slow (the item is skipped now and not recorded)
-function convRec(it, g) {
+// the record of an item: null when it fails the rules, 'timeout' when the engine has none within the limit (not recorded). lim 0: asked ahead
+function convRec(it, g, lim = (window.__ct && window.__ct.convTimeout) || 6000) {
   const have = convRecSync(it); if (have) return Promise.resolve(have);
-  if (convBad().includes(it.id)) return Promise.resolve(null);
-  if (!convPending.has(it.id)) convPending.set(it.id, convLive(it, g).catch(() => 'error').finally(() => convPending.delete(it.id)));
-  const p = convPending.get(it.id), lim = (window.__ct && window.__ct.convTimeout) || 8000;
-  return Promise.race([p, new Promise(r => setTimeout(() => r('timeout'), lim))]).then(r => (r === 'error' ? 'timeout' : r));
+  if (convBad().includes(it.id) || convMiss.has(it.id)) return Promise.resolve(null);
+  if (!convPending.has(it.id)) convPending.set(it.id, convLive(it, g, !lim).then(r => { if (r === null) convMiss.add(it.id); return r; }, () => 'timeout').finally(() => convPending.delete(it.id)));
+  else if (lim) engine.promote('conv:' + it.id);
+  const p = convPending.get(it.id);
+  return lim ? Promise.race([p, new Promise(r => setTimeout(() => r('timeout'), lim))]) : p;
 }
-// start the next item's search while the previous explanation is on screen
-const convWarm = it => { if (it && !convRecSync(it) && !convBad().includes(it.id)) { const g = S.byId[it.gameId]; if (g) convRec(it, g); } };
+// a position to take the place of one that cannot be used, not already in the session (`taken`): see js/conv.js pickSpare
+function punSpare(dead, taken, { onlyPunish = false, live = true } = {}) {
+  const P = convPoolNow(), fresh = x => !taken.has(x.id) && !S.deck[x.id] && !convBad().includes(x.id) && !convMiss.has(x.id);
+  const punish = () => shuffle(P.punish.filter(fresh));
+  const control = () => shuffle([...P.byTempt.t, ...P.byTempt.p].filter(fresh)).slice(0, 8).map(convCtl).filter(Boolean);
+  return pickSpare(onlyPunish ? [punish] : dead.kind === 'punish' ? [punish, control] : [control, punish], x => !!convRecSync(x), live);
+}
+// q[k] made ready before it is shown: its record, or another position put in its place, so the count he sees does not change. lim 0: while he
+// solves the one before. -> the record; null or 'timeout' when nothing could take its place
+async function punSettle(q, k, o, lim) {
+  for (let n = 0; n < 4 && q[k]; n++) {
+    const e = q[k], rec = await convRec(e.it, S.byId[e.it.gameId], lim);
+    if (q[k] !== e) { n--; continue; }   // (the other call, ahead or waited for, has put another one here)
+    if (rec && rec !== 'timeout') return rec;
+    // after a timeout the engine is too slow to check another one: only one whose record is ready
+    const it = punSpare(e.it, new Set(q.map(x => x.it.id)), { onlyPunish: o.fz, live: rec !== 'timeout' });
+    if (!it) return rec;
+    q[k] = { it, replay: false };
+  }
+  return null;
+}
 
 let punCache = null;
 function convPoolNow() {
@@ -8939,24 +8961,24 @@ function punRun(o) {
       $('#hub').onclick = () => go(o.close); $('#again').onclick = o.again;
       return;
     }
-    const { it, replay } = q[i], g = S.byId[it.gameId], sid1 = SID;
+    const sid1 = SID;
     keep(i);
     const header = topbar(o.title, { sub: CT.rating(D.rating), cnt: `${i + 1} / ${q.length}`, pct: i / q.length * 100, close: o.close });
-    let rec = convRecSync(it);
-    if (!rec) { // a game the file has not seen: one live search, with a time limit
-      puzzleLayout(header); document.body.dataset.pun = it.id;
-      board = new Board($('#b'), { fen: fensOf(g)[it.ply], orientation: g.color }); board.lastMove(it.opp);
-      $('#msg').className = 'msg'; $('#msg').textContent = CT.checking; $('#prompt').textContent = CT.checkingSub;
-      rec = await convRec(it, g); if (sid1 !== SID) return;
+    let rec = convRecSync(q[i].it);
+    if (!rec) { // not in the file: checked before any of it is shown, with a time limit
+      view.innerHTML = `${header}<section class="hero" style="margin-top:12px"><p class="msg" id="msg" role="status">${esc(CT.checking)}</p><p id="prompt">${esc(CT.checkingSub)}</p></section>`;
+      rec = await punSettle(q, i, o); if (sid1 !== SID) return;
       if (!rec || rec === 'timeout') { if (rec === 'timeout') { $('#msg').textContent = CT.skipped; await new Promise(r => setTimeout(r, 900)); if (sid1 !== SID) return; } q.splice(i, 1); return next(); }
+      keep(i);
     }
+    const { it, replay } = q[i], g = S.byId[it.gameId];
     punAsk(it, g, rec, {
       header, replay,
       // answered: a reload from here on opens the next one, so nothing is graded or counted twice
       onGraded: (ok, said) => { if (replay) { keep(i + 1); return 0; } if (o.newMode && !daily().punNew) { daily().punNew = true; saveMeta(); } firsts++; if (ok) right++; if (o.fz) fzAdd('punish'); const d = punGrade(it, ok, said && it.kind === 'punish'); if (!ok && !repeated.has(it.id)) { repeated.add(it.id); q.push({ it, replay: true }); } keep(i + 1); return d; },
-      onShown: () => convWarm((q[i + 1] || {}).it),
       onNext: () => { i++; next(); },
     });
+    if (q[i + 1]) punSettle(q, i + 1, o, 0);   // the next one is checked while he solves this one
   };
   next();
 }
@@ -8970,7 +8992,7 @@ function punWhy(it, g, rec, line = null) {
   return W;
 }
 // one question: the board shows the position before his move, the opponent's last move as an arrow
-function punAsk(it, g, rec, { header, replay, onGraded, onShown, onNext }) {
+function punAsk(it, g, rec, { header, replay, onGraded, onNext }) {
   puzzleLayout(header);
   document.body.dataset.pun = it.id; if (window.__ct) window.__ct.asking = it;
   const fens = fensOf(g), fen = fens[it.ply], me = g.color, sid = SID, lines = rec.lines;
@@ -9036,7 +9058,7 @@ function punAsk(it, g, rec, { header, replay, onGraded, onShown, onNext }) {
     await board.set(fen, false); if (sid !== SID) return; board.lastMove(it.opp);
     if (demo) boardDemo($('#sd'), { ...demo, me, firstLast: it.opp })(0);
     $('#act').innerHTML = btns(more && ['more', 'Show me', 'alt'], ['nx', esc(CT.next)]); $('#nx').onclick = onNext; wireMore(view, true);
-    showBelowBoard($('#msg')); if (onShown) onShown();
+    showBelowBoard($('#msg'));
     if (ok) return;
     // a miss: why, under the word, when the engine has looked. A punishment missed: what his move loses, else what the punishment does.
     // A quiet position got wrong: what is wrong with his move.

@@ -312,48 +312,60 @@ export async function conv({ url, browser }) {
         if (full) check(/is a sound move/.test(await text(page)), tag('plain control right by a move')); }
       await page.click('#nx'); await sleep(700);
 
-      /* a game the file has not seen: Checking..., the next item is prefetched, a timeout drops the item */
+      /* a game the file has not seen: checked before it is shown, the next one while he solves; one that cannot be used never appears */
       const live = await page.evaluate(async () => {
         const ct = window.__ct, C = await import('/js/conv.js'), { legalCount } = C, ok = await ct.ensureConvOk(), P = ct.convPoolNow(), { fensOf, winFor } = await import('/js/core.js');
         const cpOf = (w, me) => { const x = Math.max(0.5, Math.min(99.5, w)), cp = -Math.log(2 / ((x - 50) / 50 + 1) - 1) / 0.00368208; return me === 'w' ? cp : -cp; };
         const fakes = [];
         for (const it of P.punish) {
-          const rec = ok.items[it.id]; if (!rec || fakes.length >= 3) continue;
+          const rec = ok.items[it.id]; if (!rec || fakes.length >= 5) continue;
           const g = ct.S.byId[it.gameId], me = g.color, mk = rec.lines.map((l, i) => ({ t: 'c', v: Math.round(cpOf(l.win, me)), pv: i ? [l.uci] : (l.pv || [l.uci]) }));
           const lines = mk.map(l => ({ uci: l.pv[0], win: Math.round(winFor(l, me) * 10) / 10 })); lines[0].pv = mk[0].pv;
           const aft = g.ev[it.ply + 1], v = C.recordOk(it, { top: lines[0].win, lines }, { legalN: legalCount(fensOf(g)[it.ply]), mineWin: aft && aft.l.length ? winFor(aft.l[0], me) : null });
           if (v.ok) fakes.push({ it, mk, rec });
         }
-        window.__fakes = fakes; window.__e2e.live1 = fakes[0].it; window.__e2e.live2 = fakes[1].it; window.__e2e.live3 = fakes[2].it;
+        window.__fakes = fakes; fakes.forEach((f, i) => { window.__e2e['live' + (i + 1)] = f.it; });
         return fakes.map(f => f.it.id);
       });
-      check(live.length === 3, tag('three punish items to test the live path: ' + live.length));
-      if (live.length === 3) {
+      check(live.length === 5, tag('five punish items to test the live path: ' + live.length));
+      if (live.length === 5) {
         await page.evaluate(async () => {
           const ct = window.__ct, ok = await ct.ensureConvOk(); ct.convCalls = [];
           for (const f of window.__fakes) { delete ok.items[f.it.id]; ok.cov.delete(f.it.gameId); }
-          ct.convSearchFn = async fen => { ct.convCalls.push(fen); const f = window.__fakes.find(x => window.__ct.S.byId[x.it.gameId] && x.it.fenForTest !== 0); await new Promise(r => setTimeout(r, 1200)); const cur = window.__fakes[ct.convCalls.length - 1]; return { b: null, l: cur.mk }; };
+          ct.convSearchFn = async fen => { ct.convCalls.push(fen); await new Promise(r => setTimeout(r, 1200)); const cur = window.__fakes[ct.convCalls.length - 1]; return { b: null, l: cur.mk }; };
         });
         await runList(page, ['live1', 'live2']);
         check(await waitFor(page, () => /Checking|בודק/.test(document.querySelector('#msg')?.textContent || ''), 5000), tag('a new game shows Checking…'));
-        if (full) check(/The engine is looking at this position/.test(await text(page)), tag('Checking… says what happens'));
+        if (full) check(/The engine is getting the position ready/.test(await text(page)), tag('Checking… says what happens'));
+        check(await page.evaluate(() => !document.querySelector('#view .board') && document.querySelector('.topbar .cnt')?.textContent === '1 / 2'), tag('no position is shown before it is checked'));
         await he('checking');
         check(await asked(page), tag('the live item is asked after the search'));
-        const calls0 = await page.evaluate(() => window.__ct.convCalls.length); check(calls0 === 1, tag('one search for the first item: ' + calls0));
+        const calls0 = await page.evaluate(() => window.__ct.convCalls.length); check(calls0 === 2, tag('the next item is searched while he solves this one: ' + calls0));
         const rec = await page.evaluate(() => window.__ct.convRecSync(window.__e2e.live1)); check(!!rec && !!(await page.evaluate(() => window.__ct.S.meta.convOk[window.__e2e.live1.id])), tag('the live record is stored once in S.meta.convOk'));
         await playUci(page, rec.lines[0].uci); await answered(page); await sleep(500);
-        const calls1 = await page.evaluate(() => window.__ct.convCalls.length); check(calls1 === 2, tag('the next item is searched while the explanation is on screen: ' + calls1));
-        await page.click('#nx'); await sleep(300);
+                await page.click('#nx'); await sleep(300);
         check(await waitFor(page, () => !!document.body.dataset.pun, 8000), tag('the second live item is asked'));
       }
-      // a timeout: the search never answers, so after the limit the item is dropped for this session and not recorded
+      // the second one fails the check (no move stands out): it is never shown, another takes its place and the count stays
+      await page.evaluate(async () => {
+        const ct = window.__ct, { fensOf } = await import('/js/core.js'), fen = f => fensOf(ct.S.byId[f.it.gameId])[f.it.ply];
+        const [, , a, b] = window.__fakes;
+        ct.convSearchFn = async p => { await new Promise(r => setTimeout(r, 300)); return { b: null, l: p === fen(b) ? b.mk.map(l => ({ t: 'c', v: 0, pv: l.pv })) : p === fen(a) ? a.mk : [] }; };
+      });
+      await runList(page, ['live3', 'live4']);
+      check(await asked(page), tag('the first of the pair is asked'));
+      { await sleep(1200); // (the next one has been checked by now, and failed)
+        const r = await recOf(page, 'live3'); await playUci(page, r.lines[0].uci); await answered(page); await sleep(400);
+        await page.click('#nx'); await sleep(900);
+        const st = await page.evaluate(() => ({ cnt: document.querySelector('.topbar .cnt')?.textContent, id: document.body.dataset.pun, bad: window.__e2e.live4.id, asked: !!document.querySelector('#nothing') }));
+        check(st.asked && st.cnt === '2 / 2' && st.id !== st.bad, tag('a position that fails the check is replaced, the count stays: ' + JSON.stringify(st))); }
+      // a timeout: the search never answers, so after the limit a position that is ready takes its place; nothing is recorded
       await page.evaluate(() => { const ct = window.__ct; ct.convTimeout = 700; ct.convSearchFn = () => new Promise(() => {}); });
-      await runList(page, ['live3']);
+      await runList(page, ['live5']);
       check(await waitFor(page, () => /Checking|בודק/.test(document.querySelector('#msg')?.textContent || ''), 5000), tag('the slow item shows Checking…'));
-      check(await waitFor(page, () => /could not be checked in time|לא הצלחנו/.test(document.querySelector('#msg')?.textContent || '') || /of 0 right|מתוך 0/.test(document.querySelector('#view')?.innerText || ''), 6000), tag('after the limit the item is skipped'));
-      await sleep(1500);
-      { const st = await page.evaluate(() => ({ stored: !!window.__ct.S.meta.convOk && !!window.__ct.S.meta.convOk[window.__e2e.live3.id], bad: (window.__ct.S.meta.convBad || []).includes(window.__e2e.live3.id) }));
-        check(!st.stored && !st.bad, tag('a timeout is not recorded: ' + JSON.stringify(st))); await he('timeout'); }
+      check(await asked(page), tag('after the limit another position is asked'));
+      { const st = await page.evaluate(() => ({ cnt: document.querySelector('.topbar .cnt')?.textContent, other: document.body.dataset.pun !== window.__e2e.live5.id, stored: !!window.__ct.S.meta.convOk && !!window.__ct.S.meta.convOk[window.__e2e.live5.id], bad: (window.__ct.S.meta.convBad || []).includes(window.__e2e.live5.id) }));
+        check(st.cnt === '1 / 1' && st.other && !st.stored && !st.bad, tag('the slow one is not shown and not recorded: ' + JSON.stringify(st))); await he('timeout'); }
       await page.evaluate(() => { const ct = window.__ct; delete ct.convSearchFn; delete ct.convTimeout; });
 
       /* the hold goal */

@@ -154,6 +154,14 @@ export function cancelOwner(owner) {
   for (let i = fgQ.length - 1; i >= 0; i--) if (fgQ[i].owner === owner) { const [j] = fgQ.splice(i, 1); j.resolve({ b: null, l: [] }); }
   if (running && running.owner === owner && !running.drop) { running.drop = true; if (running.sent) { try { send('stop'); } catch (e) { /* gone */ } } }
 }
+// A background search someone now waits for (drill D checks the next position ahead): it goes to the screen's queue, is kept when the screen
+// changes, and is not stopped for other searches; a running one goes on.
+export function promote(owner) {
+  if (!owner) return;
+  if (running && running.owner === owner) { running.bg = false; running.keep = true; }
+  const i = bgQ.findIndex(j => j.owner === owner); if (i < 0) return;
+  const [j] = bgQ.splice(i, 1); j.bg = false; j.keep = true; fgQ.push(j); stopBg(); kick();
+}
 // hold() keeps background searches out of the engine (a coach game, a timed drill); every hold() needs a release()
 export function hold() { held++; stopBg(); }
 // Background searches never start the engine at startup: they wait for allowBackground() (the app: once the first screen is up and the page
@@ -244,7 +252,7 @@ const requeue = (job, infos = null, nodesDone = 0) => {
   if (!job.spent) { job.first = nodesDone; job.firstDepth = infoDepth(infos); }
   job.spent += nodesDone;
   if (job.resume && infos && infos.length) job.prev = deeper(job.prev, infos);
-  bgQ.unshift(job);
+  (job.bg ? bgQ : fgQ).unshift(job);
 };
 // the depth of a run's info lines: its last exact first line
 export const infoDepth = xs => { let m = -1; for (const s of xs || []) { const mm = / depth (\d+) /.exec(s); if (mm && !/ (lower|upper)bound /.test(s) && !/ multipv [2-9]/.test(s)) m = Math.max(m, +mm[1]); } return m; };

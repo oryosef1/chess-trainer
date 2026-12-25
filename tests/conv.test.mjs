@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { fensOf, classifyGame, winFor, cpOf } from '../js/core.js';
-import { servedByDrill, looseOf, controlKind, punishItem, controlItem, controlCandidates, punishPool, convItemAt, acceptedOf, judgeMove, recordOk, holdFloor, holdStep, holdTB, holdFloorAfter, HOLD_MOVES, convStats, pickConv, convRating, legalCount, rookNext, X } from '../js/conv.js';
+import { servedByDrill, looseOf, controlKind, punishItem, controlItem, controlCandidates, punishPool, convItemAt, acceptedOf, judgeMove, recordOk, holdFloor, holdStep, holdTB, holdFloorAfter, HOLD_MOVES, convStats, pickConv, convRating, legalCount, rookNext, X, pickSpare } from '../js/conv.js';
 import { mineWinsToo } from '../js/punwin.js';
 
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
@@ -276,4 +276,13 @@ test('real rook endings: a position nobody can hold is not asked, and the others
   assert.equal(asked.length, 22);
   assert.ok(asked.every(i => !rows[i].off) && asked.includes(18) && asked.includes(23));
   assert.equal(rookNext(rows, new Set(asked)), -1, 'all done once every asked one is');
+});
+
+test('pickSpare: a ready position first, of the best kind that has one; an unchecked one only while the engine can check', () => {
+  const lists = [() => ['a', 'b'], () => ['c', 'D']], ready = x => x === x.toUpperCase();
+  assert.equal(pickSpare(lists, ready), 'D');
+  assert.equal(pickSpare([() => ['a', 'B'], () => ['C']], ready), 'B');
+  assert.equal(pickSpare([() => ['a']], ready), 'a');
+  assert.equal(pickSpare([() => ['a']], ready, false), null);
+  assert.equal(pickSpare([() => []], ready), null);
 });
