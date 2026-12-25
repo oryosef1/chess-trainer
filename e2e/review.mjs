@@ -282,8 +282,8 @@ export async function review({ url, browser }) {
         await mv(page, uci.slice(0, 2), uci.slice(2, 4));
         await page.waitForFunction(() => document.querySelector('#rv-closer') && window.__tb.inputOn, null, { timeout: 20000 }).catch(() => {});
         await sleep(page, 900);
-        const cl = await page.evaluate(() => ({ coach: document.querySelector('#rv-coach')?.innerText.replace(/\s+/g, ' ').trim() || '', input: window.__tb.inputOn, skip: !document.querySelector('#rv-skip').hidden }));
-        check(dev, 'Fix my mistakes, "Closer": the try is not spent, so no "One try" note', cl.input && cl.skip && (en ? new RegExp(`^Mistake 1 of ${n} Closer Better than \\S+, but there is a stronger move\\.$`).test(cl.coach) : /קרוב יותר/.test(cl.coach) && !/ניסיון אחד/.test(cl.coach)), JSON.stringify(cl));
+        const cl = await page.evaluate(() => ({ coach: document.querySelector('#rv-coach')?.innerText.replace(/\s+/g, ' ').trim() || '', input: window.__tb.inputOn, skip: !document.querySelector('#rv-skip').hidden, showme: !!document.querySelector('#rv-showme') }));
+        check(dev, 'Fix my mistakes, "Closer": the try is not spent, so no "One try" note; Show me stands where Skip was', cl.input && !cl.skip && cl.showme && (en ? new RegExp(`^Mistake 1 of ${n} Closer Better than \\S+, but there is a stronger move\\.$`).test(cl.coach) : /קרוב יותר/.test(cl.coach) && !/ניסיון אחד/.test(cl.coach)), JSON.stringify(cl));
         await page.evaluate(() => { delete window.__ct.retrySearch; window.scrollTo(0, 0); }); await shot(page, `review-fix-closer-${sfx}${en ? '' : '-he'}`);
       }
       // his own move again: not accepted; one try only (no Try again), the engine's move named and drawn, his try in red; the moment counts as seen

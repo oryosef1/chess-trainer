@@ -1980,7 +1980,7 @@ function vToday() {
   const { D, X } = dayState();
   if (!needsPicker(PREF) && firstDay() && (D.five.done || D.steps.some(s => s.done))) rankCheck(true);
   const legacy = S.meta.legacy && !S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size;
-  const notices = `${syncPill()}${chkLine()}${firstLine()}${legacy ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
+  const notices = `${syncPill()}${chkLine()}${firstGetLine()}${legacy ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
     ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
     ${offerWeek({ games: weekPool(), seen: S.meta.weekSeen, now: Date.now() }) ? weekOffer() : ''}`;
   const wk = weekNow();
@@ -2560,7 +2560,8 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const nx = nextKey(), inV = rv.inLine(), off = lineOn || inV, normal = !retry && !off;
     const bn = $('#rv-next'); bn.hidden = !normal || nx == null; bn.textContent = RT.nextKey;
     const dn = $('#rv-done'); dn.hidden = s !== 'over' && (!normal || nx != null); // the last key moment (or Fix my mistakes) is behind him: the main button leads back
-    $('#rv-skip').hidden = !fx || tried || s === 'over';
+    const stuck = fx && !!retry.had && !tried && s !== 'over'; // after a "Closer" try in Fix my mistakes, Skip gives way to "Show me": no leaving without the move
+    $('#rv-skip').hidden = !fx || tried || s === 'over' || stuck;
     const fn = $('#rv-fnext'); fn.hidden = !tried; fn.textContent = fix && fix.k + 1 < fix.list.length ? RT.nextMistake : RT.fixLast;
     const here = !!(L && L.color === me && RV_RETRY.includes(L.label)), canRetry = normal && (here || retryPlies(LB, me).length > 0); // never a dead button
     const canLine = normal && cur > 0 && !!(g.ev[cur - 1] && g.ev[cur - 1].l.length);
@@ -2572,7 +2573,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     $('#rv-lback').hidden = !off;
     const plain = !!retry && !fx, done = s === 'right' || s === 'shown', after = plain && done && nextPly(retryPlies(LB, me), retry.p) != null;
     stateBtn('rv-again', s === 'wrong' && !fx || s === 'unknown', 'Try again', retryAgain, { main: true });
-    stateBtn('rv-showme', plain && s === 'wrong', 'Show me', retryShowMe);
+    stateBtn('rv-showme', (plain && s === 'wrong') || stuck, 'Show me', stuck ? fixGiveUp : retryShowMe);
     stateBtn('rv-rnext', after, RT.nextMistake, nextRetry, { main: true, key: !!(window.matchMedia && matchMedia('(pointer: fine)').matches) });
     stateBtn('rv-rback', plain, 'Back to the game', () => showPos(cur), { main: done && !after, inBar: s !== 'wrong' });
     for (const [id, show] of [['rv-sum', !off && dn.hidden], ['playhere', !off], ['analyze', !off]]) { const b = $('#' + id); if (b) b.hidden = !show; }
@@ -2901,7 +2902,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     if (gr.right == null) { retry.state = 'unknown'; retry.tried = uci; if (window.__ct) window.__ct.retry = { right: null, ms: Date.now() - t0, uci, error: gr.error || 'no lines' }; renderCoach(); renderBar(); return; }
     const right = gr.right === true;
     if (closer(gr, { uci, played: g.uci[p], me, lines: ev && ev.l ? ev.l : [], next: g.ev[p + 1] && g.ev[p + 1].l && g.ev[p + 1].l[0] })) { // better than the game's move, not good enough: no try, his to move again
-      retry.state = 'ask'; retry.closer = true; if (window.__ct) window.__ct.retry = { right: false, closer: true, tried: gr.tried, best: gr.best, ms: Date.now() - t0, uci };
+      retry.state = 'ask'; retry.closer = true; if (retry.fix) retry.had = uci; if (window.__ct) window.__ct.retry = { right: false, closer: true, tried: gr.tried, best: gr.best, ms: Date.now() - t0, uci };
       renderCoach(); renderBar(); const my = tok;
       setTimeout(() => { if (my === tok && sid === SID && retry && retry.p === p && retry.closer && retry.state === 'ask') retryAgain(); }, 500);
       return;
@@ -2944,6 +2945,13 @@ function vGame(rid, plyArg, { preview = false } = {}) {
       if (retry.best) board.arrow(retry.best, 'good');
     });
     renderCoach(); renderBar();
+  }
+  // "Show me" after a "Closer" try: the answer state of a wrong try, with the closer try in red
+  function fixGiveUp() {
+    if (!retry || !retry.had) return;
+    const p = retry.p;
+    retry.state = 'wrong'; retry.closer = false; retry.why = ''; revealed.add(p); board.disable();
+    fixShow(retry.had);
   }
   // Skip, or Next after a try: the next moment; after the last one its end (one word, one sentence, back to the summary)
   function fixNext() {
@@ -11760,7 +11768,7 @@ function firstInner() {
   if (Y.fetchErr || !chkGet().at) return ''; // (no answer yet; a failed check says so on its own line)
   return `<span>${isBlitz() ? 'No recent rapid or blitz games found under this name:' : 'No recent rapid games found under this name:'}</span> <b data-notr dir="ltr">${esc([cc && USER, li && liUser()].filter(Boolean).join(', '))}</b>`;
 }
-const firstLine = () => (syncOn() && !S.games.length && !S.queue.length && !noOnline() ? `<p class="note" id="firstget" role="status">${firstInner()}</p>` : '');
+const firstGetLine = () => (syncOn() && !S.games.length && !S.queue.length && !noOnline() ? `<p class="note" id="firstget" role="status">${firstInner()}</p>` : '');
 function refreshChk() {
   const f = document.getElementById('firstget');
   if (f) { const h = firstInner(); if (f.dataset.h !== h) { f.dataset.h = h; f.innerHTML = h; } }
