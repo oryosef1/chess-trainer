@@ -4,7 +4,7 @@
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, barClick } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, barClick, twiceIds } from './helpers.mjs';
 
 const posOf = fen => fen.split(' ').slice(0, 3).join(' ');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -358,7 +358,10 @@ export async function cards({ url, browser }) {
       await page.click('.topbar .x'); await page.waitForTimeout(500);
       await page.evaluate(() => { __ct.daily().newMoves = 0; __ct.S.cards.caro = JSON.parse(window.__kept); location.hash = 'openings'; }); await page.waitForTimeout(400);
       await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(600);
-      await page.click('#chk'); await until(page, ['ask']);
+      // the check line refreshes itself every 20 s: it must not write over this one (they once had the same id)
+      await page.evaluate(() => __ct.chkTick()); await page.waitForTimeout(200);
+      check((await page.$eval('#pendrev', a => a.textContent).catch(() => '')) === 'Review now' && !(await twiceIds(page)).length, '"Review now" stays after the check line ticks, and no id is used twice: ' + (await page.innerText('#view')).slice(0, 200));
+      await page.click('#pendrev'); await until(page, ['ask']);
       check(await page.evaluate(() => /^1 \/ 2$/.test(document.querySelector('.topbar .cnt').textContent)), 'Review now asks the 2 waiting moves');
       await page.click('.topbar .x'); await page.waitForTimeout(600);
       // 31 minutes later the new moves are due

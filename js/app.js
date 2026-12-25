@@ -4821,7 +4821,7 @@ function vTree(T, { show = '' } = {}) {
   const main = dueN ? { id: 'rev', label: reviewLabel(dueN) } : next ? { id: 'learn', label: 'Learn the next line' } : null;
   const quiet = dueN && next ? { id: 'learn', label: 'Learn the next line' } : null;
   const reason = dueN ? '' : next ? nextReason(next.name) : textReason('Moves come back on their own schedule: the better you know one, the later.');
-  const pendHtml = pendN ? `<p class="oppend" id="pend">${pendN} new move${pendN > 1 ? 's come' : ' comes'} back at ${hhmm(pendAt)} · <a href="#${T.route}" id="chk"><b>Review now</b></a></p>` : '';
+  const pendHtml = pendN ? `<p class="oppend" id="pend">${pendN} new move${pendN > 1 ? 's come' : ' comes'} back at ${hhmm(pendAt)} · <a href="#${T.route}" id="pendrev"><b>Review now</b></a></p>` : '';
   // at most 12 actions before a chapter is opened: back, the chapters, More, the buttons, and Review now where it fits
   const pendInline = 2 + chapters.length + (main ? 1 : 0) + (quiet ? 1 : 0) + 1 <= 12;
   const parked = T.parked ? `<details class="tgroup" id="parked"><summary><b>The Alapin (2.c3)</b><span class="tag">Off</span></summary><p class="note" style="margin:8px 0">Nothing from these lines comes up. Your progress is saved. To switch them back on: <a href="#openings">Openings</a>.</p><div class="list">${T.parked.map(P => `<a class="item" href="#${T.line}-${P.id}"><span><b>${esc(P.name)}</b></span>${pieceItem(P) ? '<span class="tag win">Learned</span>' : ''}</a>`).join('')}</div></details>` : '';
@@ -4836,7 +4836,7 @@ function vTree(T, { show = '' } = {}) {
   if ($('#opreset')) $('#opreset').onclick = () => resetSheet(keys);
   if ($('#opundo')) $('#opundo').onclick = () => bringBack(S.opJust.keys);
   if ($('#rev')) $('#rev').onclick = () => reviewMoves({ treeKeys: keys });
-  if ($('#chk')) $('#chk').onclick = ev => { ev.preventDefault(); reviewMoves({ treeKeys: keys, pending: true }); };
+  if ($('#pendrev')) $('#pendrev').onclick = ev => { ev.preventDefault(); reviewMoves({ treeKeys: keys, pending: true }); };
   if ($('#learn')) $('#learn').onclick = () => startLearn(next);
   if ($('#gaway')) $('#gaway').onclick = () => { switchGambit(T.key, false); go('openings'); };
   for (const b of view.querySelectorAll('[data-spar]')) b.onclick = () => go('spar-' + b.dataset.spar);
@@ -11967,7 +11967,7 @@ function chkInner() {
   const at = chkGet().at, t = checkedText(chkSite(), at), late = fromSite('chesscom') && at && Y.lastN === 0 && Date.now() - at < RECENT_GAME;
   return { k: 'ok' + t + (late ? 'late' : ''), html: `<span class="ct"><span>${esc(t)}</span>${late ? ' · <span class="ch">A game you just finished can take a few minutes to reach Chess.com\'s list</span>' : ''}</span><button type="button" class="ghost" id="chknow">Check now</button>${chkPaste}` };
 }
-const chkLine = () => (syncOn() && (fromSite('chesscom') || fromSite('lichess')) ? `<div class="chk" id="chk" role="status">${chkInner().html}</div>` : '');
+const chkLine = () => (syncOn() && (fromSite('chesscom') || fromSite('lichess')) ? `<div class="chk" id="chkline" role="status">${chkInner().html}</div>` : '');
 // Before the first game is in, Today says in one quiet line what is happening: the games are being fetched, or none were found under that name
 function firstInner() {
   const Y = S.sync, cc = fromSite('chesscom'), li = fromSite('lichess');
@@ -11980,7 +11980,7 @@ const firstGetLine = () => (syncOn() && !S.games.length && !S.queue.length && !n
 function refreshChk() {
   const f = document.getElementById('firstget');
   if (f) { const h = firstInner(); if (f.dataset.h !== h) { f.dataset.h = h; f.innerHTML = h; } }
-  const el = document.getElementById('chk'); if (!el) return;
+  const el = document.getElementById('chkline'); if (!el) return;
   const n = chkInner(); if (el.dataset.k !== n.k) { el.dataset.k = n.k; el.innerHTML = n.html; }
 }
 document.addEventListener('click', e => {
