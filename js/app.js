@@ -570,21 +570,23 @@ function signInScreen(msg = '') {
 function backupPicker(el, after) {
   // (the browser's own "Choose File / No file chosen" is English whatever the app's language: a styled button and the chosen file's name instead)
   el.innerHTML = `<label class="btnlink" for="bkf"><span>Choose backup file</span></label><input type="file" id="bkf" accept=".json,application/json" style="position:absolute;width:1px;height:1px;opacity:0"><p class="soft" id="bkname" data-notr></p><p class="msg" id="bkm"></p>`;
-  $('#bkf').onchange = async () => {
-    const f = $('#bkf').files[0]; if (!f) return; $('#bkname').textContent = f.name;
-    let data; try { data = JSON.parse(await f.text()); } catch (e) { $('#bkm').className = 'msg bad'; $('#bkm').textContent = "That file isn't a backup from Chess trainer."; return; }
-    if (!data.meta) { $('#bkm').className = 'msg bad'; $('#bkm').textContent = "That file isn't a backup from Chess trainer."; return; }
-    $('#bkf').disabled = true; $('#bkm').className = 'msg';
+  // (the page around it may be drawn again while the file is read or saved: a backup must not stop half way because its button is gone)
+  const inp = $('#bkf'), say = $('#bkm'), nm = $('#bkname');
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return; nm.textContent = f.name;
+    let data; try { data = JSON.parse(await f.text()); } catch (e) { say.className = 'msg bad'; say.textContent = "That file isn't a backup from Chess trainer."; return; }
+    if (!data.meta) { say.className = 'msg bad'; say.textContent = "That file isn't a backup from Chess trainer."; return; }
+    inp.disabled = true; say.className = 'msg';
     if (store.storageMode() !== 'db') { // localhost ?dev: no database, so fill the memory and re-render (nothing is saved)
-      try { await loadBackupMemory(data); $('#bkm').className = 'msg ok'; $('#bkm').textContent = 'Loaded into memory.'; if (after) after(); route(); }
-      catch (e) { $('#bkf').disabled = false; $('#bkm').className = 'msg bad'; $('#bkm').innerHTML = `<span>It did not work:</span> <bdi data-notr>${esc(e.code || e.message)}</bdi>`; }
+      try { await loadBackupMemory(data); say.className = 'msg ok'; say.textContent = 'Loaded into memory.'; if (after) after(); route(); }
+      catch (e) { inp.disabled = false; say.className = 'msg bad'; say.innerHTML = `<span>It did not work:</span> <bdi data-notr>${esc(e.code || e.message)}</bdi>`; }
       return;
     }
     try {
-      await store.importBackup(data, (k, n) => { $('#bkm').textContent = `Bringing over your progress: ${k} of ${n}…`; });
-      $('#bkm').className = 'msg ok'; $('#bkm').textContent = 'Done. Opening your progress…';
+      await store.importBackup(data, (k, n) => { say.textContent = `Bringing over your progress: ${k} of ${n}…`; });
+      say.className = 'msg ok'; say.textContent = 'Done. Opening your progress…';
       setTimeout(() => { if (after) after(); location.reload(); }, 900);
-    } catch (e) { $('#bkf').disabled = false; $('#bkm').className = 'msg bad'; $('#bkm').innerHTML = `<span>It did not work:</span> <bdi data-notr>${esc(e.code || e.message)}</bdi>`; }
+    } catch (e) { inp.disabled = false; say.className = 'msg bad'; say.innerHTML = `<span>It did not work:</span> <bdi data-notr>${esc(e.code || e.message)}</bdi>`; }
   };
 }
 // Memory mode (localhost ?dev): load a backup into the store's memory and the app state S, as loadSaved + decideUser would after a real import.
