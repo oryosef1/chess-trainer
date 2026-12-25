@@ -49,7 +49,9 @@ export function momentPlies(g, labels) {
 // check has not searched yet (null: it is over). A checked position is not searched again, so no later round takes a shown moment back or
 // changes its answer.
 const restsOn = p => [p, p + 1, p - 1]; // (in the order the question needs them)
-export const sureMoments = (g, labels, pend) => momentPlies(g, labels).filter(p => !pend || restsOn(p).every(i => !pend.has(i)));
+export const checkedMoments = (g, labels, pend) => momentPlies(g, labels).filter(p => !unchecked(p, pend));
+// the ones to ask now: in move order, up to the first still waiting for the check (so move 20 is never shown as the first of three)
+export const sureMoments = (g, labels, pend) => { const all = momentPlies(g, labels), k = all.findIndex(p => unchecked(p, pend)); return k < 0 ? all : all.slice(0, k); };
 export const unchecked = (p, pend) => !!pend && restsOn(p).some(i => pend.has(i));
 // whether there is still something to ask for at this move (momentPlies without its limit of three): false once the deeper check clears it
 export const isMoment = (g, labels, ply) => keyOrder(g, labels, Infinity).top.some(e => e.ply === ply && lineAt(g, e.ply) && !alreadyLost(e.wb) && !asGood(g, e.ply));

@@ -151,6 +151,13 @@ export async function krcheck({ url, browser: given } = {}) {
     await uncheck(page, x.id, holdAll ? x.m : [x.m[0]]);
     return x;
   };
+  await part('e', async page => {
+    const x = await stalled(page, false);
+    await goto(page, `game-${x.rid}`); await sleep(page, 1200);
+    check('a later moment is not put up first while the first is being checked', !(await page.$('#hint')), `asked ${await nowPly(page)}, moments ${x.m}`);
+    await page.waitForSelector('#hint', { timeout: 30000 }); await sleep(page, 600);
+    check('after a stall the first moment asked is a checked one', (await nowPly(page)) === x.m[1], `asked ${await nowPly(page)}, moments ${x.m}`);
+  });
   // the check comes back saying the move of the game was the best one at the first moment
   const clear = (page, x) => page.evaluate(async ([id, ply]) => {
     const C = await import('./js/core.js'), g = window.__ct.S.byId[id], f = C.fensOf(g), D = window.__dc, next = D.map[f[ply + 1]].e.l[0];

@@ -4,7 +4,7 @@
 import { Chess } from '../lib/chess.js';
 import { fensOf } from './core.js';
 import { bsHtml, bsSet, btns, showLine, menuAdd, hintNext, moveSay } from './bscreen.js';
-import { momentPlies, sureMoments, unchecked, isMoment, MOMENTS, keyState, nextMoment, markAnswered, accepted, gradeStored, gradeKey, moveNo, resultWord, startLines, reason, punishOf, rememberPick, betterSay, captionSay } from './keyrev.js';
+import { momentPlies, sureMoments, checkedMoments, unchecked, isMoment, MOMENTS, keyState, nextMoment, markAnswered, accepted, gradeStored, gradeKey, moveNo, resultWord, startLines, reason, punishOf, rememberPick, betterSay, captionSay } from './keyrev.js';
 import { reviewStructure, fitWords } from './gamestruct.js';
 import { closer } from './retry.js';
 import { T } from './reviewtext.js';
@@ -29,7 +29,7 @@ export function keyReview(ctx) {
   // (a check that stalled: still the moments it has passed, when there is one)
   const sure = () => {
     if (!waited) return sureMoments(g, ctx.labels(), ctx.pending());
-    const s = sureMoments(g, ctx.labels(), ctx.pending());
+    const s = checkedMoments(g, ctx.labels(), ctx.pending());
     return s.length ? s : picks();
   };
   // after a stall: the moments of the game not yet in the run (the unchecked ones), asked after the checked ones

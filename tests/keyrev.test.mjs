@@ -79,6 +79,20 @@ test('moments while the check runs: only one whose own positions are checked, an
   assert.ok(seen >= 10);
 });
 
+test('moments are asked in move order: a later one waits while an earlier one is not checked, and a stalled check still has the checked ones', () => {
+  let seen = 0;
+  for (const { g, L, plies } of all()) {
+    if (plies.length < 2 || plies[1] - plies[0] <= 2) continue;
+    seen++;
+    const pend = new Set([plies[0]]);
+    assert.deepEqual(K.sureMoments(g, L, pend), [], g.id);
+    assert.ok(K.checkedMoments(g, L, pend).includes(plies[1]) && !K.checkedMoments(g, L, pend).includes(plies[0]), g.id);
+    assert.ok(K.unchecked(plies[0], pend) && !K.unchecked(plies[1], pend), g.id);
+    for (const p of plies) assert.ok(K.isMoment(g, L, p), `${g.id} ${p}`);
+  }
+  assert.ok(seen >= 3);
+});
+
 /* ---------- answered, and reviewed ---------- */
 test('state: answering all the moments reviews the game; it stays reviewed; old reviews still count', () => {
   const rev = { id: 'x', gameId: 'x' }, plies = [10, 20, 30];
