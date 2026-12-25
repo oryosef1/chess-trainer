@@ -12299,7 +12299,8 @@ async function bootWarm(rep, url) {
   await Promise.race([dcReady, new Promise(r => setTimeout(r, bootLeft(2700)))]); // the kept positions, unless the browser's storage is slow
   // a newer version that is waiting is taken between two pages (index.html __applyUpdate): from a tab's first page to a tab's first page, so never
   // into or out of an exercise, a game, a review or the analysis board
-  const tabPage = url => { const h = new URL(url).hash.slice(1); return !h || TABPAGES.includes(h); };
+  // (an event without its addresses is no tab page: the update waits, the page still opens)
+  const tabPage = url => { let h; try { h = new URL(url).hash.slice(1); } catch (e) { return false; } return !h || TABPAGES.includes(h); };
   const applyUpdate = e => tabPage(e.oldURL) && tabPage(e.newURL) && !inSession && !S.guard && !ANA
     && window.__applyUpdate?.(() => route(true), () => { paceStop(PACE && PACE.count ? PACE.count() : 0); return store.journalFlush(); });
   window.addEventListener('hashchange', e => { if (!applyUpdate(e)) route(true); });
