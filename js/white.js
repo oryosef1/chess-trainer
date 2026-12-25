@@ -83,7 +83,7 @@ export const WPIECES = [
     {
      "san": "c3",
      "t": "c3, offering another pawn",
-     "why": "Black just takes e4 with ...Nxe4. Now he is a pawn up, and your pieces are not faster than his (engine: Black about +0.5)."
+     "why": "Black just takes e4 with ...Nxe4. Now he is a pawn up, and your pieces are not faster than his (engine: Black about +0.9)."
     }
    ],
    "answer": 0
@@ -792,7 +792,7 @@ export const WPIECES = [
     {
      "san": "h3",
      "t": "h3, kicking the knight at once",
-     "why": "...Ngxe5 Nxe5 Nxe5 and Black has won two pawns, with a good position (engine: Black about +0.5)."
+     "why": "...Ngxe5 Nxe5 Nxe5 and Black has won two pawns, with a good position (engine: Black about +0.9)."
     }
    ],
    "answer": 0

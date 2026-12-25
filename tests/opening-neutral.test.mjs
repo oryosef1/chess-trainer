@@ -9,6 +9,7 @@ const js = new URL('../js/', import.meta.url);
 const isTree = v => Array.isArray(v) && v.length > 0 && v.every(p => p && typeof p.id === 'string' && typeof p.moves === 'string');
 
 const CLAIMS = [
+  /\byou have won with (it|this)\b/i,
   /\b(in|from) (one of )?your (own |last |recent )?games?\b/i,
   /\b(this|that) (was|is) your game\b/i,
   /\bwhat you (played|did)\b/i,

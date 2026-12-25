@@ -27,7 +27,8 @@ test('a month file adds only the new games', () => {
 test('months to fetch and when', () => {
   assert.deepEqual(monthUrls('me', new Date(2026, 11, 16)), ['https://api.chess.com/pub/player/me/games/2026/12/pgn']);
   assert.deepEqual(monthUrls('me', new Date(2026, 0, 2)), ['https://api.chess.com/pub/player/me/games/2025/12/pgn', 'https://api.chess.com/pub/player/me/games/2026/01/pgn']);
-  assert.ok(due(0)); assert.ok(!due(Date.now() - 60000)); assert.ok(due(Date.now() - 11 * 60000)); assert.ok(due(Date.now() + 60000), 'a clock set back is due');
+  const now = Date.now();   // one reading: the computer's clock may be set while the tests run
+  assert.ok(due(0)); assert.ok(!due(now - 60000, now)); assert.ok(due(now - 11 * 60000, now)); assert.ok(due(now + 60000, now), 'a clock set back is due');
   // a first import looks at the two months before those, the newer first
   const months = d => olderUrls('me', d).map(u => u.split('/games/')[1]);
   assert.deepEqual(months(new Date(2026, 11, 16)), ['2026/11/pgn', '2026/10/pgn']);

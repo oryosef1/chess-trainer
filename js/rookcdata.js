@@ -12,7 +12,7 @@ export const CARDS_LESSON = 'mine';
 // why the move of a card is right, one sentence a move that keeps the result: keyed by the card's position (checked on the board with the engine)
 export const CARD_WHY = {
   '8/8/5k2/2r2pRK/7P/6P1/8/8 w - - 3 49': { g3g4: 'g4 hits his f5 pawn: if it takes on g4, your rook takes his rook.' },
-  '8/8/6p1/6P1/2R5/8/1rp2k2/2K5 b - - 1 60': { b2b5: 'Your rook goes after g5, his only pawn, and he cannot keep it.', b2b1: 'He takes your c2 pawn, and then Rb5 goes after his g5 pawn. Only that rook move still wins.' },
+  '8/8/6p1/6P1/2R5/8/1rp2k2/2K5 b - - 1 60': { b2b5: 'Your rook goes after g5, his only pawn, and he cannot keep it.', b2b1: 'He takes your c2 pawn, then only Rb5 wins: it hits his g5 pawn.' },
   '8/5k2/5pR1/5P2/4K1pp/7r/8/8 w - - 7 66': { g6g4: 'Your rook takes one of his two passed pawns, and one alone will not beat you.' },
   '8/8/1p6/p3Rkp1/4r1p1/2P1p1P1/PP2R2P/5K2 b - - 0 35': { e4e5: 'Take with the rook: your king can then walk to e4 and d3 and help your e3 pawn.' },
   '7r/8/pp1k4/5p2/1P1P3p/P3PPP1/2R1K3/8 b - - 0 33': { h4g3: 'hxg3 leaves you a passed g-pawn and opens the h-file for your rook.' },
@@ -22,6 +22,7 @@ export const LESSONS = [
   {
     id: 'cut', level: 'essential', name: 'Cutting off the king',
     hint: 'put your rook on the line next to his king, between it and the pawn, then push the pawn and bring your king.',
+    rule: 'Cut his king off, push, then bring your king.',
     take: 'In your games: cut his king off from your pawn with your rook, then bring your own king.',
     idea: [
       'A rook can wall the enemy king off along a file or a rank, and the king cannot cross the line.',
@@ -47,6 +48,7 @@ export const LESSONS = [
   {
     id: 'lucena', level: 'essential', name: 'The Lucena position: build the bridge',
     hint: 'check his king one file further away, put your rook on the fourth rank, walk your king out, then block a check with the rook.',
+    rule: 'Rook to the fourth rank, then build the bridge.',
     take: 'In your games: king stuck in front of your pawn on the seventh rank? Cut his king off, then build the bridge.',
     idea: [
       'In the Lucena position your pawn is on the seventh rank, your king stands in front of it, and his king is cut off by at least one file.',
@@ -74,6 +76,7 @@ export const LESSONS = [
   {
     id: 'philidor', level: 'essential', name: 'The Philidor position: the third-rank defence',
     hint: 'keep your rook on your third rank until the pawn steps onto it, then go all the way back and check from behind.',
+    rule: 'Rook on your third rank until the pawn steps there.',
     take: 'In your games: with your king in front of his pawn, keep your rook on your third rank until the pawn steps onto it.',
     follow: 'philidor',      // the hint holds when followed literally from every practice position (tools/rookc_build.py, tests/rookc.test.mjs)
     idea: [
@@ -99,6 +102,7 @@ export const LESSONS = [
   {
     id: 'longside', level: 'key', name: 'Side checks: king on the short side, rook on the long side',
     hint: 'keep your king on the short side and your rook far away on the long side, then check along the ranks.',
+    rule: 'King on the short side, rook far away.',
     take: 'In your games: when you defend with checks, put your king on the short side and your rook far away.',
     idea: [
       'When his pawn and king are far advanced, you cannot stop them, so you defend with checks.',
@@ -122,6 +126,7 @@ export const LESSONS = [
   {
     id: 'vancura', level: 'key', name: 'The Vancura position: rook against the a-pawn',
     hint: 'hit the pawn from the side, keep your king on g7 or h7, check when his king comes, and go behind the pawn when it reaches the seventh rank.',
+    rule: 'Rook works from the side, king on g7 or h7.',
     take: 'In your games: if his rook is in front of his a-pawn or h-pawn, attack that pawn from the side.',
     idea: [
       'A pawn on the edge of the board is the hardest pawn to win with, because the edge takes away its king’s shelter.',
@@ -146,6 +151,7 @@ export const LESSONS = [
   {
     id: 'tarrasch', level: 'key', name: 'Rook behind passed pawns: Tarrasch’s rule',
     hint: 'put your rook behind the passed pawn, yours or his, then push the pawn or attack it.',
+    rule: 'Rook behind the passed pawn, yours or his.',
     take: 'In your games: when a passed pawn appears, try first to get your rook behind it.',
     idea: [
       'Tarrasch’s rule: put your rook behind a passed pawn, yours or his.',
@@ -170,6 +176,7 @@ export const LESSONS = [
   {
     id: 'active', level: 'key', name: 'An active rook beats material: the seventh rank', bar: 'The active rook',
     hint: 'put your rook on the seventh rank, with check if you can, before you think about pawns.',
+    rule: 'Rook to the seventh rank, with check if possible.',
     take: 'In your games: before your rook sits down to guard a pawn, look for an active square.',
     idea: [
       'In a rook ending, activity matters more than material: an active rook can be worth a whole pawn.',
@@ -193,6 +200,7 @@ export const LESSONS = [
   {
     id: 'fourthree', level: 'practical', name: 'Rook and four against rook and three: how to hold', bar: 'Four pawns against three',
     hint: 'keep your rook active, your king near your pawns, and do not push pawns or trade rooks.',
+    rule: 'Active rook, king by your pawns, no rook trade.',
     take: 'In your games: a pawn down with all pawns on one side? Do not trade rooks, and keep yours active.',
     idea: [
       'Rook and four pawns against rook and three, all on the same side, is usually a draw, and you hold it with activity.',
@@ -215,6 +223,7 @@ export const LESSONS = [
   {
     id: 'trade', level: 'practical', name: 'When to trade into a pawn ending: count first', bar: 'Trade the rooks?',
     hint: 'count the pawn’s square and the opposition before you trade, and when it is close, keep the rooks.',
+    rule: 'Count the pawn ending before you trade rooks.',
     take: 'In your games: before you trade rooks, count the pawn ending to the end; if you cannot, keep them.',
     idea: [
       'Before you trade rooks into a pawn ending, count it to the end: a pawn ending leaves no second chances.',

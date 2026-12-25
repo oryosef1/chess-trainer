@@ -117,7 +117,7 @@ export const NPIECES = [
     quiz: { before: 'Nxd4', q: 'He played 2...g6 and took on d4. What do you play?', mark: ['d4'],
       options: [
         { san: 'Nxd4', t: 'Nxd4, with the knight', why: 'Right. You reach the same set-up as against 2...Nc6 (engine: about +0.5).' },
-        { san: 'Qxd4', t: 'Qxd4, with the queen', why: 'Playable, and you have won with it (engine: about +0.4). But ...Nc6 then hits your queen, and it is a different set-up to learn.' },
+        { san: 'Qxd4', t: 'Qxd4, with the queen', why: 'Playable (engine: about +0.4). But ...Nc6 then hits your queen, and it is a different set-up to learn.' },
         { san: 'c3', t: 'c3, offering a pawn', why: 'After ...dxc3 Nxc3 you are a pawn down and only have quick development for it (engine: about equal).' },
       ], answer: 0 },
     plan: { text: 'After 5...Nc6 6.Be3 Nf6 7.Bc4 this is the same position as in your main line, so the lines there are yours from here.',
@@ -540,8 +540,8 @@ export const NPIECES = [
     quiz: { before: 'Nb5', q: 'He plays 4...e5 and hits your d4 knight. Where does it go?', mark: ['e5', 'd4', 'd6'],
       options: [
         { san: 'Nb5', t: 'Nb5, aiming at d6', why: 'Right. The knight goes at the weak d6 square (engine: about +0.5).' },
-        { san: 'Nxc6', t: 'Nxc6, trading', why: 'Playable, and you have won with it (engine: about equal). But ...bxc6 gives him a strong centre.' },
-        { san: 'Nb3', t: 'Nb3, back', why: 'Playable, and you have won with it (engine: about equal). But nothing presses on d6 from b3.' },
+        { san: 'Nxc6', t: 'Nxc6, trading', why: 'Playable (engine: about equal). But ...bxc6 gives him a strong centre.' },
+        { san: 'Nb3', t: 'Nb3, back', why: 'Playable (engine: about equal). But nothing presses on d6 from b3.' },
       ], answer: 0 },
     plan: { text: 'Next c4 to hit his queenside pawns; if ...b4 comes, your a3 knight goes to c2. Then Be2 and castle. The knight on d5 is your best piece.',
       q: 'Which square is your knight\'s home?', options: ['d5', 'a3', 'f3'], answer: 0 },

@@ -28,6 +28,9 @@ test('there are ten lessons, each with an idea of three to six sentences, one to
     assert.ok(L.idea.length >= 3 && L.idea.length <= 6, `${L.id}: ${L.idea.length} idea sentences`);
     for (const s of L.idea) assert.ok(s.length > 20 && s.length < 330 && /[.!?]$/.test(s), `${L.id}: ${s}`);
     assert.ok(L.hint && L.hint.length > 20, L.id);
+    // said under a failed move, where the whole answer has 25 words: every lesson has one, short, but the cards (they are not played out)
+    if (L.id !== CARDS_LESSON) assert.ok(L.rule && L.rule.split(' ').length <= 10, `${L.id}: a rule of at most ten words`);
+    else assert.equal(L.rule, undefined, L.id);
     assert.ok(L.practice.length >= 3 && L.practice.length <= 6, `${L.id}: ${L.practice.length} positions`);
     assert.ok(L.demos.length >= 1 && L.demos.length <= 3, `${L.id}: ${L.demos.length} demos`);
   }
@@ -296,7 +299,7 @@ test('the words: every sentence of the lessons and the screens has Hebrew, with 
   const { keepsPlaceholders } = await import('./he-ph.mjs');
   const texts = new Set();
   const add = s => { if (typeof s === 'string' && s.trim()) texts.add(s.trim()); };
-  for (const L of LESSONS) { add(L.name); add(L.bar); add(L.hint); add(L.take); L.idea.forEach(add); for (const D of L.demos) { add(D.title); D.notes.forEach(add); } }
+  for (const L of LESSONS) { add(L.name); add(L.bar); add(L.hint); if (L.rule) add(L.rule); add(L.take); L.idea.forEach(add); for (const D of L.demos) { add(D.title); D.notes.forEach(add); } }
   for (const x of allTexts()) add(x);
   for (const w of Object.values(CARD_WHY)) Object.values(w).forEach(add);
   const miss = [...texts].filter(s => { const t = mask(s).t; return /[A-Za-z]{2}/.test(t) && !HE[t]; });

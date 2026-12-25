@@ -191,10 +191,9 @@ export function makeRookCUI(env) {
       const best = tries >= 2 ? await bestFor(before) : null;
       if (gone()) return;
       if (best) { helped = true; failed.best = best; keep(); }
-      // why stays on the screen: under it his reply in words (what it takes, or the move), the second time the best move
-      let under = best ? T.bestWas(env.uciToSan(before, best)) : '';
-      if (!best && r) { const did = moveSay(after, r.uci, false); under = did && did.split(' ').length <= 7 ? did : T.hisReply(env.uciToSan(after, r.uci)); }
-      bsSet(view, 'wrong', { say: why, small: [spans(under), spans(T.remember, L.hint)].filter(Boolean).join('<br>'), act: btns(['showme', 'Show me', 'alt'], ['retry', esc(T.retry)]) });
+      // why stays on the screen (his reply is on the board, with its arrow): under it the rule in one short line, the second time the best move
+      const under = best ? T.bestWas(env.uciToSan(before, best)) : L.rule;
+      bsSet(view, 'wrong', { say: why, small: spans(under), act: btns(['showme', 'Show me', 'alt'], ['retry', esc(T.retry)]) });
       busy = false; menu(); on('#showme', showMe); on('#retry', retry);
       state('fail');   // (the screen is complete: the e2e waits for this)
     };
