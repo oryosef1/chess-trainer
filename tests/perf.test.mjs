@@ -74,6 +74,19 @@ test('lib/chess.js patch: verbose moves, move() and playUci give what the librar
   assert.equal(new Chess().playUci('e2e5'), false); assert.equal(new Chess().playUci('e7e8'), false);
 });
 
+test('lib/chess.js patch: the yes/no attack test answers as the list of attackers does, on every square', () => {
+  const files = 'abcdefgh';
+  let yes = 0;
+  for (const g of some) for (const fen of fensOf(g).filter((f, i) => i % 2 === 0)) {
+    const c = new Chess(fen);
+    for (const by of ['w', 'b']) for (let i = 0; i < 64; i++) {
+      const sq = files[i % 8] + (1 + ((i / 8) | 0)), a = c.isAttacked(sq, by);
+      assert.equal(a, c.attackers(sq, by).length > 0, `${fen} ${sq} ${by}`); if (a) yes++;
+    }
+  }
+  assert.ok(yes > 10000);
+});
+
 test('fensOf by UCI gives the FENs of a SAN replay (his seed games and the backup-like ones)', () => {
   for (const g0 of seed) {
     const g = { ...g0 }, c = new Chess(g.startFen || undefined), ref = [c.fen()];
