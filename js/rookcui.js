@@ -8,9 +8,9 @@
 // and its verdict to the engine's evaluation (an engine read of a tablebase position is near perfect, but not exact: the cache is).
 import { Chess } from '../lib/chess.js';
 import * as R from './rookc.js';
-import { LESSONS, CARDS_LESSON } from './rookcdata.js';
+import { LESSONS, CARDS_LESSON, CARD_WHY } from './rookcdata.js';
 import { T } from './rookctext.js';
-import { bsHtml, bsSet, btns, showLine, menuAdd, moveSay, oneSentence, hintNext } from './bscreen.js';
+import { bsHtml, bsSet, btns, showLine, menuAdd, moveSay, hintNext } from './bscreen.js';
 import { contentId } from './resume.js';
 import { provenWhy, PLAYED_TEXT } from './played.js';
 
@@ -194,7 +194,7 @@ export function makeRookCUI(env) {
       // why stays on the screen: under it his reply in words (what it takes, or the move), the second time the best move
       let under = best ? T.bestWas(env.uciToSan(before, best)) : '';
       if (!best && r) { const did = moveSay(after, r.uci, false); under = did && did.split(' ').length <= 7 ? did : T.hisReply(env.uciToSan(after, r.uci)); }
-      bsSet(view, 'wrong', { say: why, small: spans(under), act: btns(['showme', 'Show me', 'alt'], ['retry', esc(T.retry)]) });
+      bsSet(view, 'wrong', { say: why, small: [spans(under), spans(T.remember, L.hint)].filter(Boolean).join('<br>'), act: btns(['showme', 'Show me', 'alt'], ['retry', esc(T.retry)]) });
       busy = false; menu(); on('#showme', showMe); on('#retry', retry);
       state('fail');   // (the screen is complete: the e2e waits for this)
     };
@@ -264,7 +264,8 @@ export function makeRookCUI(env) {
   /* ---------- find the move: cards from real games ---------- */
   async function cards(L, k, results, at = null) {
     env.cleanup(); env.enterSession(); await loadDb();
-    const sid = env.sid(), C = L.practice[k], n = L.practice.length, own = !!S.meta.owner, best = C.ok[0], ok = new Set(C.ok);
+    const sid = env.sid(), C = L.practice[k], n = L.practice.length, own = !!S.meta.owner, best = C.ok[0], ok = new Set(C.ok), why = CARD_WHY[C.fen] || {};
+    const winning = C.src === 'tb' ? C.verdict === 'win' : C.cp >= 250;
     env.paceStart('rookc', n);
     view.innerHTML = bsHtml(env.topbar(L.bar || L.name, { sub: T.cardTitle, cnt: `${k + 1} / ${n}`, pct: k / n * 100, close: 'rookc-' + L.id }));
     const board = env.makeBoard($('#b'), { fen: C.fen, orientation: C.me });
@@ -291,13 +292,13 @@ export function makeRookCUI(env) {
     const show = async uci => {
       if (!over) end(false);
       menu(); await board.set(C.fen, false); if (gone()) return;
-      await showLine(view, { demo: env.demo, start: C.fen, moves: [uci], me: C.me, done: ['exit', label()], onDone: next });
+      await showLine(view, { demo: env.demo, start: C.fen, moves: [uci], me: C.me, says: why[uci] ? [why[uci]] : null, done: ['exit', label()], onDone: next });
     };
-    const ask = () => { bsSet(view, 'ask', { msg: '', say: '', why: '', prompt: own ? T.cardAsk : T.cardAskG, small: spans(own ? T.cardFrom : T.cardFromReal), act: btns(['hintb', hints ? 'Show move' : esc(T.hint), 'alt']) }); on('#hintb', hint); };
+    const ask = () => { bsSet(view, 'ask', { msg: '', say: '', why: '', prompt: winning ? T.cardWin : T.cardDraw, small: spans(own ? T.cardFrom : T.cardFromReal), act: btns(['hintb', hints ? 'Show move' : esc(T.hint), 'alt']) }); on('#hintb', hint); };
     const hint = () => { if (busy || over) return; if (!hints++) return keep(), hintNext(), bsSet(view, 'ask', { prompt: '', why: hintHtml(L), small: '' }); show(best); };
     board.onMove = async uci => {
       if (busy || over) return; busy = true; board.disable(); board.clearArrows && board.clearArrows();
-      if (ok.has(uci)) { env.sfx.good(); end(true); verdict(true, oneSentence([moveSay(C.fen, uci, true), T.cardRight], 12), uci); busy = false; return; }
+      if (ok.has(uci)) { env.sfx.good(); end(true); verdict(true, why[uci], uci); busy = false; return; }
       // a card checked by the engine (not the tablebase, whose list is complete): another move is searched against the stored one (js/played.js)
       let j = null;
       if (C.src !== 'tb') {
@@ -308,13 +309,13 @@ export function makeRookCUI(env) {
       }
       tries++; keep(); env.sfx.bad();
       await board.set(C.fen, false); if (gone()) return;
-      // what the engine sees wrong with his move, said when it is ready in place of the general line; on the last try the answer goes under it
-      const n = tries, reason = then => Promise.resolve(j ? provenWhy(j) : env.whyWrong(C.fen, uci, C.me)).then(t => { if (t && !gone() && tries === n && view.querySelector('.bs[data-bs=wrong]')) then(t); }, () => {});
+      // on the last try: why the right move works, and the move under it
       if (tries >= 2) {
-        const ans = T.cardAnswer(env.uciToSan(C.fen, best));
-        end(false); board.arrow(best, 'good'); verdict(false, ans, best); busy = false;
-        reason(t => { $('#say').textContent = t; $('#bsmall').innerHTML = spans(ans); }); return;
+        end(false); board.arrow(best, 'good'); verdict(false, why[best], best); busy = false;
+        $('#bsmall').innerHTML = spans(T.cardAnswer(env.uciToSan(C.fen, best))); return;
       }
+      // what the engine sees wrong with his move, said when it is ready in place of the general line
+      const n = tries, reason = then => Promise.resolve(j ? provenWhy(j) : env.whyWrong(C.fen, uci, C.me)).then(t => { if (t && !gone() && tries === n && view.querySelector('.bs[data-bs=wrong]')) then(t); }, () => {});
       bsSet(view, 'wrong', { say: T.cardWrong, why: '', small: '', act: btns(['showme', 'Show me', 'alt'], ['retry', esc(T.retry)]) });
       on('#showme', () => show(best)); on('#retry', () => { board.lastMove(null); ask(); state('play'); });
       busy = false; board.enable(C.me);
@@ -330,7 +331,7 @@ export function makeRookCUI(env) {
     env.cleanup(); env.at.clear(flowOf(L));
     const n = L.practice.length, firsts = results.filter(Boolean).length, s = R.lessonState(prog(), L);
     const nx = R.nextLesson(LESSONS, prog());
-    const body = `<p>${esc(s.done ? (firsts === n ? T.resultClean : T.resultOk) : T.resultMore)}</p>${nx && nx.id !== L.id ? `<p class="note"><span>${esc(T.nextIs)}</span> <b>${esc(nx.name)}</b></p>` : ''}`;
+    const body = `<p>${esc(L.take)}</p><p>${esc(s.done ? (firsts === n ? T.resultClean : T.resultOk) : T.resultMore)}</p>${nx && nx.id !== L.id ? `<p class="note"><span>${esc(T.nextIs)}</span> <b>${esc(nx.name)}</b></p>` : ''}`;
     const actions = `<button type="button" class="alt" id="back">${esc(T.toCourse)}</button>${s.done ? '' : `<button type="button" class="alt" id="again">${esc(T.again)}</button>`}${nx && nx.id !== L.id ? `<button type="button" id="nxl">${esc(T.nextLesson)}</button>` : ''}`;
     env.resultScreen(L.name, 'rookc', esc(T.result(firsts, n)), body, actions, { cheer: s.done });
     $('#back').onclick = () => env.go('rookc');

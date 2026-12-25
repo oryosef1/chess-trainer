@@ -95,7 +95,7 @@ export async function rookend({ url, browser }) {
       await playUci(page, losing.u);
       const failed = await waitFor(page, () => document.body.dataset.rcState === 'fail', 20000);
       const why = await page.innerText('#say');
-      check(dev, 'a losing move in the Philidor position fails: the engine wins, and the screen says so', failed && /Not this|לא זה/.test(await msg(page)) && /tablebase|טבלת/.test(why), `${await msg(page)} | ${why}`);
+      check(dev, 'a losing move in the Philidor position fails: the engine wins, and the screen says so', failed && /Not this|לא זה/.test(await msg(page)) && /force a win|לכפות/.test(why), `${await msg(page)} | ${why}`);
       check(dev, 'Show me beside Try again, the main button', (await bar()) === 'showme:alt,retry', await bar());
       if (!en) { const e = await visibleEnglish(page, opponentNames()); check(dev, 'no English left on the failed-move screen', e.length === 0, e.join(' | ')); }
       const under = await page.innerText('#bsmall');
