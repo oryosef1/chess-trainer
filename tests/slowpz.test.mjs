@@ -183,3 +183,14 @@ test('a line of his game goes on only while one move takes or checks and no othe
   const c = new Chess(fen); for (const u of got) c.move({ from: u.slice(0, 2), to: u.slice(2, 4) });
   assert.deepEqual(await SL.ownLine(fen, 'c4f7', async () => { throw new Error('no engine'); }), ['c4f7']);
 });
+
+test('a position of his own game is asked only while the best move leaves something to play for', () => {
+  const g = (color, v, t = 'cp') => ({ color, ev: [null, { l: [{ t, v, pv: ['e2e4'] }] }] });
+  // (the engine's numbers are White's)
+  assert.equal(SL.playable(g('w', -360), 1), false, '-3.6 with White to play: nothing left');
+  assert.equal(SL.playable(g('b', 330), 1), false, '+3.3 with Black to play');
+  assert.equal(SL.playable(g('w', -150), 1), true);
+  assert.equal(SL.playable(g('b', -600), 1), true, 'he is the one winning');
+  assert.equal(SL.playable(g('w', -3, 'm'), 1), false, 'getting mated');
+  assert.equal(SL.playable(g('w', 0), 2), false, 'no stored line');
+});

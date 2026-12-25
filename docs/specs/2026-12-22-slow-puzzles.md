@@ -8,6 +8,7 @@ thought through, not a pile of fast ones.
 - Chosen once a day, from the date: the same day always gives the same 5. It is kept in `S.meta.slow`, so leaving and coming back
   continues on the same position.
 - At most **2 of his own** missed moments: the due ones first, then ones never retried (newest game first).
+  A position of his is asked only while the best move still keeps a game (30%+ for him, the review's own limit).
 - The rest from `data/puzzles*.json`: rated at his level to 200 above (wider only when that band is empty), two or more moves of his
   when the files have them, no mate in 1, no very long puzzles. Each is from a different theme; themes he misses more often come up
   more often (his missed puzzles, his games' weak spots, the skill of the week).
