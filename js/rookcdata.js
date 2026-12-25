@@ -76,7 +76,7 @@ export const LESSONS = [
   {
     id: 'philidor', level: 'essential', name: 'The Philidor position: the third-rank defence',
     hint: 'keep your rook on your third rank until the pawn steps onto it, then go all the way back and check from behind.',
-    rule: 'Rook on your third rank until the pawn steps there.',
+    rule: 'Hold your third rank, then check him from behind.',
     take: 'In your games: with your king in front of his pawn, keep your rook on your third rank until the pawn steps onto it.',
     follow: 'philidor',      // the hint holds when followed literally from every practice position (tools/rookc_build.py, tests/rookc.test.mjs)
     idea: [

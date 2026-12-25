@@ -99,7 +99,9 @@ export async function rookend({ url, browser }) {
       check(dev, 'Show me beside Try again, the main button', (await bar()) === 'showme:alt,retry', await bar());
       if (!en) { const e = await visibleEnglish(page, opponentNames()); check(dev, 'no English left on the failed-move screen', e.length === 0, e.join(' | ')); }
       const under = await page.innerText('#bsmall');
-      check(dev, 'his reply to the losing move is said in words under the reason', /[a-h][1-8]|O-O/.test(under), under);
+      const { mask } = await import('../js/i18n.js'), { LESSONS } = await import('../js/rookcdata.js');
+      const rule = LESSONS.find(l => l.id === 'philidor').rule, he = (await import('../js/i18n-he-rookc.js')).HE_ROOKC;
+      check(dev, "under the reason: what his reply wins, or the lesson's rule when it wins nothing", / (takes|attacks) your /.test(under) || under.trim() === (en ? rule : he[mask(rule).t]), under);
       await shot(page, `rookend-${dev}-fail`);
       await page.click('#retry'); await sleep(page, 700);
       const fenR = await page.evaluate(() => window.__tb.fen());

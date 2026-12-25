@@ -123,7 +123,7 @@ export const HE_ROOKC = {
   // the rule in one short line, under a move that failed
   "Cut his ⟦0⟧ off, push, then bring your ⟦1⟧.": "תנתק את ה⟦0⟧ שלו, תדחוף, ואז תביא את ה⟦1⟧ שלך.",
   "Rook to the fourth rank, then build the bridge.": "צריח לשורה הרביעית, ואז תבנה את הגשר.",
-  "Rook on your third rank until the ⟦0⟧ steps there.": "צריח בשורה השלישית שלך עד שה⟦0⟧ עולה אליה.",
+  "Hold your third rank, then check him from behind.": "תחזיק את השורה השלישית שלך, ואז תיתן לו שח מאחור.",
   "King on the short side, ⟦0⟧ far away.": "מלך בצד הקצר, ⟦0⟧ רחוק.",
   "Rook works from the side, ⟦0⟧ on ⟦1⟧ or ⟦2⟧.": "צריח פועל מהצד, ⟦0⟧ על ⟦1⟧ או ⟦2⟧.",
   "Rook behind the passed ⟦0⟧, yours or his.": "צריח מאחורי ה⟦0⟧ החופשי, שלך או שלו.",
