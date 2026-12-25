@@ -62,7 +62,7 @@ export function mayWin(rec, fen, uci, mine) {
 }
 // The rule on a move the player tried. -> { ok, win, gap, pv } ; gap: how much his chance is below the best move's, pv: a line from `fen` for the
 // sentence about it. A stored move whose win is proved on the board needs no search. Else a quick search of it and the best move together, as
-// the review's Retry grades (js/retry.js gradeMove); ok false when the rule fails or the engine could not say (then as before).
+// the review's Retry grades (js/retry.js gradeMove); ok false when the rule fails; unchecked: the engine could not say (the screen asks again).
 export async function judgeWin({ rec, fen, uci, me, mine, credit = '', search, ...depth }) {
   const no = { ok: false, win: null, gap: null, pv: null };
   if (!mayWin(rec, fen, uci, mine)) return no;
@@ -70,7 +70,8 @@ export async function judgeWin({ rec, fen, uci, me, mine, credit = '', search, .
   const listed = rec.lines.find(x => sameMove(x.uci, uci));
   if (listed && winsClearly(fen, uci, { win: listed.win, pv: [uci], credit })) return { ok: true, win: listed.win, gap: rec.top - listed.win, pv: [uci] };
   const gr = await gradeMove({ fen, uci, me, lines: rec.lines.map(l => ({ pv: l.pv && l.pv.length ? l.pv : [l.uci] })), search, ...depth });
-  if (gr.right == null || !gr.after) return no;
+  if (gr.right == null) return { ...no, unchecked: true }; // (not a wrong move: nobody looked)
+  if (!gr.after) return no;
   const win = listed ? listed.win : gr.tried, pv = [uci, ...(gr.after.pv || [])]; // (a listed move's stored value was searched far deeper)
   const ok = winsClearly(fen, uci, { win, mate: gr.after.t === 'm' && win >= CLEAR_WIN, pv, credit });
   return { ok, win, gap: listed ? rec.top - listed.win : gr.best - gr.tried, pv };

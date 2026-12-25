@@ -22,9 +22,9 @@ const ENDS = [
   'You reached a clearly won position (+6.2). Well played!', 'You reached a clearly won position (+6.2). Boss beaten!',
   'You reached a clearly won position (forced mate). Well played!', 'You reached a clearly won position (forced mate). Boss beaten!',
   'The advantage is gone (45% winning chances).', '40 moves and still not won. Retry, or start over.',
-  // what it says on the way: the mate after he gave up his pieces, and the engine's failures (the browser's error stays apart, data-notr)
+  // what it says on the way: the mate after he gave up his pieces, and the engine's failures
   'Mate him within 30 moves. Wall with the rook, bring your king, check when the kings face each other.',
-  'The engine did not answer. Try your move again.', 'The engine could not start:',
+  'The engine did not answer. Try your move again.', 'The engine did not answer.', 'The engine is not running.',
 ];
 
 test('every way a played-out position ends, and what it says on the way, has Hebrew, with its placeholders', () => {
@@ -43,7 +43,7 @@ test('the list follows js/app.js: each wording is still written there', () => {
     'against a bare king is a win, so this counts as solved.', 'winning chances). Undo and find a better plan.', 'yet. Restart and look for a faster plan.',
     'for you). Undo and try again.', 'moves.`); return true; }', 'You reached a clearly won position (', 'The advantage is gone (', '40 moves and still not won. Retry, or start over.',
     'Mate him within 30 moves. Wall with the rook, bring your king, check when the kings face each other.', 'The engine did not answer. Try your move again.',
-    '<span>The engine could not start:</span> <span data-notr>'])
+    "engFail('The engine is not running.', begin)", "engFail('The engine did not answer.', resume)"])
     assert.ok(app.includes(part), part);
 });
 

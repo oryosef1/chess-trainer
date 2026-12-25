@@ -382,7 +382,16 @@ export function makeSeeUI(env) {
     const engineMove = async () => {
       draw(); $('#prompt').textContent = T.thinking; setAct(''); for (const b of view.querySelectorAll('.pkkey')) b.disabled = true;
       const t0 = Date.now();
-      let u = null; try { u = await env.reply(c.fen(), strength); } catch (e) { u = null; }
+      let u = null;
+      for (;;) { // (no answer is said, never played as a random move under the strength's name; Try again asks again)
+        try { u = await env.reply(c.fen(), strength); } catch (e) { u = null; }
+        if (!alive(sid)) return false;
+        if (u) break;
+        $('#prompt').textContent = ''; $('#msg').className = 'msg bad'; $('#msg').textContent = 'The engine did not answer.'; setAct('<button type="button" class="alt" id="bgretry">Try again</button>');
+        await new Promise(res => { $('#bgretry').onclick = res; });
+        if (!alive(sid)) return false;
+        $('#msg').textContent = ''; $('#prompt').textContent = T.thinking; setAct('');
+      }
       if (boardOn) await sleep(Math.max(0, 700 - (Date.now() - t0)));   // his own piece stays in sight for a moment
       if (!alive(sid)) return false;
       const legal = c.moves({ verbose: true });

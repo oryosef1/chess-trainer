@@ -76,11 +76,12 @@ export const T = {
   headClean: (c, n) => `${c} of ${n} lines clean`,
   headPlay: k => (k === 0 ? 'a mistake in every play-out' : s(k, 'no mistakes in 1 play-out', `no mistakes in ${k} play-outs`)),
   rowSlip: (right, played) => `Slip: ${right} (you played ${played})`,
-  rowMistakes: n => (n === 0 ? 'No mistakes' : s(n, '1 mistake', `${n} mistakes`)),
+  // (of the play-out: the row's "Clean" beside it is about the line from memory)
+  rowMistakes: n => (n === 0 ? 'No mistakes in the play-out' : s(n, '1 mistake in the play-out', `${n} mistakes in the play-out`)),
   rowStopped: 'Not played out',
   allClean: 'Every line from memory.',
   slipsBack: 'The moves you slipped on come back in your reviews tomorrow.',
-  tapRow: 'Tap a line to see its slip or its worst move.',
+  tapRow: 'Tap a line to see its game.',
   againSlipped: 'Again: the slipped lines',
   newLines: 'New lines',
   // links and the plan

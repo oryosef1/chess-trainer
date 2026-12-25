@@ -130,7 +130,8 @@ export function makeRookCUI(env) {
     const hint = async () => {
       if (busy || ended || gone()) return;
       if (!hints++) return hintNext(), bsSet(view, 'ask', { prompt: '', why: hintHtml(L), small: '' });
-      const fen = top().fen, best = await bestFor(fen); if (gone() || busy || !best || top().fen !== fen) return;
+      const fen = top().fen, best = await bestFor(fen); if (gone() || busy || top().fen !== fen) return;
+      if (!best) return bsSet(view, 'ask', { msg: 'The engine did not answer.' }); // (the button is still there: another tap asks again)
       helped = true; keep(); board.arrow(best, 'good');
       bsSet(view, 'ask', { why: '', prompt: '', say: T.bestWas(env.uciToSan(fen, best)), act: '' });
     };
@@ -152,16 +153,18 @@ export function makeRookCUI(env) {
     const search = (fen, nodes = 400000) => env.search(fen, { nodes, multipv: 1 });
     const replyFor = async fen => {
       const c = R.cachedReply(DB, fen); if (c) return { uci: c, src: 'tb' };
-      const r = await search(fen);
+      let r; try { r = await search(fen); } catch (e) { return null; } // (an engine that fails answers null: every caller says so or goes without)
       return r.l.length ? { uci: r.l[0].pv[0], src: 'sf', line: r.l[0] } : null;
     };
     const bestFor = async fen => {
       const c = R.cachedReply(DB, fen); if (c) return c;
-      const r = await search(fen, 300000); return r.l.length ? r.l[0].pv[0] : null;
+      let r; try { r = await search(fen, 300000); } catch (e) { return null; }
+      return r.l.length ? r.l[0].pv[0] : null;
     };
     // the verdict of a move not in the cache: the engine's evaluation of the position after it
     const engineJudge = async after => {
-      const r = await search(after); if (!r.l.length) return { ok: true, cp: 0, line: null };
+      let r; try { r = await search(after); } catch (e) { return null; }
+      if (!r.l.length) return { ok: true, cp: 0, line: null };
       const cp = cpFor(r.l[0], me);
       const ok = goal.type === 'promote' ? cp >= 250 : cp >= (goal.floor == null ? -120 : goal.floor);
       return { ok, cp, line: r.l[0], v: ok ? (goal.type === 'promote' ? 'w' : 'd') : (cp > -120 ? 'd' : 'l') };
@@ -173,7 +176,11 @@ export function makeRookCUI(env) {
     };
     const engineMove = async fen => {
       poReady(false);
-      const r = await replyFor(fen); if (gone() || !r) return;
+      const r = await replyFor(fen); if (gone()) return;
+      if (!r) { // no reply: said, and asked again on a tap
+        bsSet(view, 'ask', { msg: 'The engine did not answer.', say: '', why: '', act: btns(['again', 'Try again', 'alt']) });
+        on('#again', () => { bsSet(view, 'checking', { msg: '', act: '' }); engineMove(fen); }); state('noengine'); return;
+      }
       const mv = await board.play(r.uci); env.moveSound(mv); if (gone()) return;
       hist.push({ fen: board.fen(), uci: r.uci }); reply = mv ? mv.san : r.uci; movesText();
       const es = R.endState(board.fen(), me, goal, { moves });
@@ -208,7 +215,8 @@ export function makeRookCUI(env) {
     };
     const showMe = async () => {
       if (busy || !failed) return;
-      const f = failed, best = f.best || await bestFor(f.before); if (gone() || failed !== f || !best) return;
+      const f = failed, best = f.best || await bestFor(f.before); if (gone() || failed !== f) return;
+      if (!best) return bsSet(view, 'wrong', { small: 'The engine did not answer.' });
       f.best = best; helped = true; keep();
       await showLine(view, { demo: env.demo, start: f.before, moves: [best], me, done: ['retry', esc(T.retry)], onDone: retry });
     };
@@ -217,7 +225,15 @@ export function makeRookCUI(env) {
       busy = true; board.disable(); env.moveSound(mv); poReady(false); board.clearArrows && board.clearArrows();
       const before = top().fen, after = board.fen(), promoted = !!(mv && mv.promotion);
       let j = R.judgeMove(DB, before, uci, P), line = null;
-      if (j.ok === null || isSf) { const e = await engineJudge(after); if (gone()) return; j = { ok: e.ok, v: e.v }; line = e.line; }
+      if (j.ok === null || isSf) {
+        const e = await engineJudge(after); if (gone()) return;
+        if (!e) { // a move nobody looked at is not a wrong one: it goes back, and costs nothing
+          await board.set(before, false); if (gone()) return; board.lastMove(top().uci);
+          ask(); bsSet(view, 'ask', { msg: 'The engine did not answer. Try your move again.' });
+          busy = false; menu(); board.enable(me); state('play'); poReady(true); return;
+        }
+        j = { ok: e.ok, v: e.v }; line = e.line;
+      }
       if (!j.ok) {
         const win = goal.type === 'promote';
         return failMove(before, after, isSf || j.v === null ? (win ? T.lossEngineDraw : T.lossEngine) : j.v === 'l' ? T.lossToLost : win ? T.lossWinToDraw : T.lossToLost);
