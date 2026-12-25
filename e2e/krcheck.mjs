@@ -1,7 +1,8 @@
 // The game review while the deeper check is still running (js/app.js deepCheck, restCheck; js/keyrevui.js): a review left in the middle is
 // checked to the end, a half-checked game is taken up at the next start and waits while a game is open, a tablebase ending is not asked before the
 // tablebase answers, a stalled check asks a checked moment first and drops a moment the check clears, and a review whose questions are all
-// answered is done when opened. The searches are stood in for (window.__ct.deepSearch) by the backup's own stored lines.
+// answered is done when opened, and the background jobs after a start save each game once. The searches are stood in for
+// (window.__ct.deepSearch) by the backup's own stored lines.
 //   CT_BACKUP=... CT_E2E=krcheck node e2e/run.mjs      (CT_ONLY=a|b|... picks parts)
 import { chromium } from 'playwright';
 import { existsSync, readFileSync } from 'node:fs';
@@ -52,8 +53,12 @@ export async function krcheck({ url, browser: given } = {}) {
 
   // one part: a fresh page. tb: how the tablebase answers (none: no connection); file: the backup to load; hook(page) before it is loaded
   async function part(name, fn, { tb = null, file = backup, hook = null } = {}) {
-    if (process.env.CT_ONLY && /^[a-gs]$/.test(process.env.CT_ONLY) && process.env.CT_ONLY !== name) return;
+    if (process.env.CT_ONLY && /^[a-gst]$/.test(process.env.CT_ONLY) && process.env.CT_ONLY !== name) return;
     const L = await launch({ phone: true, baseURL: url, browser }), { page } = L, errs = errors(page);
+    await L.ctx.route(/\/js\/store\.js/, async r => {
+      const res = await r.fetch(), body = (await res.text()).replace('export function put(coll, id, body) {', "export function put(coll, id, body) {\n  (window.__puts ||= []).push(coll + '/' + id);");
+      await r.fulfill({ response: res, body });
+    });
     await L.ctx.route(/^https?:\/\/([^/]*\.)?(chess\.com|lichess\.org|lichess\.ovh)\//, r => (tb && /tablebase/.test(r.request().url()) ? tb(r) : /tablebase/.test(r.request().url()) ? r.abort() : r.fulfill(EMPTY)));
     try {
       await openApp(page, 'today');
@@ -191,6 +196,28 @@ export async function krcheck({ url, browser: given } = {}) {
     check('a review with every question answered is done once opened', rev.km === true && rev.done === true, JSON.stringify({ km: rev.km, done: rev.done }));
     await goto(page, 'today'); await sleep(page, 1200);
     check('and the day no longer asks for it', (await asks()) !== x.rid);
+  });
+
+  /* games whose labels are of an older rule, taken in as a start takes them in (not the backup loader): labelled and their facts made in the
+     background, each saved once */
+  await part('t', async page => {
+    const ids = await page.evaluate(() => window.__ct.S.games.filter(g => g.ev && g.ev.length && window.__ct.S.imported.has(g.id)).map(g => g.id));
+    const count = () => page.evaluate(ids => ids.map(id => (window.__puts || []).filter(k => k === 'games/' + id).length), ids);
+    const ready = () => page.evaluate(ids => ids.every(id => window.__ct.skillFacts()[id] && !window.__ct.S.labels[id].lazy) && !window.__ct.SKQ.q.length && !window.__ct.SKQ.running, ids);
+    await until(page, ready, 60000); await sleep(page, 1500);
+    const games = JSON.parse(readFileSync(backup, 'utf8')).games.filter(g => ids.includes(g.id));
+    for (const g of games) for (const k of ['lab', 'labv', 'labm', 'skf', 'skfv']) delete g[k];
+    await page.evaluate(games => {
+      const { S, ingest } = window.__ct;
+      for (const g of S.games) { delete S.byId[g.id]; delete S.byRid[g.rid]; delete S.cls[g.id]; delete S.labels[g.id]; delete window.__ct.skillFacts()[g.id]; }
+      S.games = []; S.imported = new Set(); window.__puts = []; ingest(games);
+    }, games);
+    const done = await until(page, ready, 60000); await sleep(page, 3000);
+    const c = await count();
+    check('each game labelled again is saved once', done && c.every(n => n === 1), `${done} ${JSON.stringify(c)}`);
+    await page.evaluate(id => window.__ct.setSkill(window.__ct.S.byId[id]), ids[0]);
+    await sleep(page, 500); await until(page, ready, 20000); await sleep(page, 500);
+    check('and not again when its facts come out the same', (await count())[0] === c[0], `${c[0]} then ${(await count())[0]}`);
   });
 
   console.log(`krcheck: ${n} checks, ${fails.length} failed`);

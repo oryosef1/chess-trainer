@@ -1052,10 +1052,20 @@ function addGame(g, cls, { lazy = false } = {}) {
 // The one-time labelling of games stored before js/review.js (about 15-50 ms each): in idle slices after the first screen, each saved with its
 // labels; then the lists on screen are drawn again with the real counts. A game labelled meanwhile (opened, deepened) is left alone.
 function relabelLater(list) {
+  for (const g of list) BGW.lab.add(g.id);
   bgAll(list, g => { const l = S.labels[g.id]; return S.byId[g.id] === g && !!l && l.lazy ? { lab: true } : null; }, g => {
-    const l = S.labels[g.id]; if (S.byId[g.id] !== g || !l || !l.lazy) return;
-    setLabels(g); store.put('games', g.id, gameDoc(g)).catch(() => {});
+    const l = S.labels[g.id]; BGW.lab.delete(g.id);
+    if (S.byId[g.id] === g && l && l.lazy) { setLabels(g); BGW.due.add(g.id); }
+    keepWhenDone(g.id);
   }, () => { if (list.length && listPage(['today', 'games', 'me', 'progress'])) routeIdle(); quickKick(); });
+}
+// After a start up to three background jobs change a stored game (relabelLater, clsLater, its skill facts): it is written once, by the one
+// that finishes with it last, and not at all when nothing came out different.
+const BGW = { lab: new Set(), cls: new Set(), due: new Set() };
+function keepWhenDone(id) {
+  if (!BGW.due.has(id) || BGW.lab.has(id) || BGW.cls.has(id) || SKQ.cur === id || SKQ.q.includes(id)) return;
+  BGW.due.delete(id);
+  const g = S.byId[id]; if (g) store.put('games', id, gameDoc(g)).catch(() => {});
 }
 // ---- the background classifications and labels, in slices (docs/notes/2026-12-18-perf.md) ----
 // One queue, one game at a time, after the page is idle: the game is copied (its moves, lines and threat searches as they are now), classified
@@ -1142,8 +1152,12 @@ const gameDoc = g => ({ ...asStored(g), cls: S.cls[g.id], clsv: S.clsStale.has(g
 // (S.thrVer) and the list screens are drawn again.
 function clsLater(list) {
   if (!list.length) return;
-  for (const g of list) S.clsStale.add(g.id);
-  bgAll(list, g => (S.byId[g.id] === g ? { cls: true } : null), (g, r) => { if (S.byId[g.id] !== g) { S.clsStale.delete(g.id); return; } if (r.ok) S.clsStale.delete(g.id); store.put('games', g.id, gameDoc(g)).catch(() => {}); },
+  for (const g of list) { S.clsStale.add(g.id); BGW.cls.add(g.id); }
+  bgAll(list, g => (S.byId[g.id] === g ? { cls: true } : null), (g, r) => {
+    BGW.cls.delete(g.id);
+    if (S.byId[g.id] !== g) S.clsStale.delete(g.id); else { if (r.ok) S.clsStale.delete(g.id); BGW.due.add(g.id); }
+    keepWhenDone(g.id);
+  },
     () => { S.thrVer = (S.thrVer || 0) + 1; if (listPage(['today', 'games', 'me', 'progress'])) routeIdle(); });
 }
 // The one blunder number (Blunder plus Miss with a loss of 20 or more) for the games list, the week, the streak, the XP and the import message.
@@ -11059,7 +11073,7 @@ const SKL = SX.SK;
 // time in idle slices here. setSkill(g) asks for them again (every path that makes labels calls it); ver: an answer for an older ask is dropped.
 // The worker stops after idleMs without work and starts again on demand; a game it does not answer within ms is made in idle slices instead
 // (the worker is restarted for the next one), so the card never stays on "Reading your games". Three such games in a row: slices only.
-const SKQ = { q: [], ver: {}, running: null, worker: null, dead: false, wait: new Map(), t: 0, bad: new Set(), ms: 10000, idleMs: 30000, idle: 0, late: 0 };
+const SKQ = { q: [], cur: null, ver: {}, running: null, worker: null, dead: false, wait: new Map(), t: 0, bad: new Set(), ms: 10000, idleMs: 30000, idle: 0, late: 0 };
 function setSkill(g) {
   if (!g || !g.ev || !g.ev.length || g.pending) return;
   SKQ.ver[g.id] = (SKQ.ver[g.id] || 0) + 1; SKQ.bad.delete(g.id);
@@ -11105,13 +11119,17 @@ function skillPump() {
       await idleWait();
       while (SKQ.q.length) {
         const id = SKQ.q.shift(), g = S.byId[id], ver = SKQ.ver[id];
-        if (!g || !g.ev || g.pending) continue;
-        let f = null; try { f = await skillFactsOf(g); } catch (e) { f = null; }
-        if (S.byId[id] !== g || SKQ.ver[id] !== ver) continue; // gone, or asked again meanwhile (queued again)
-        if (!f) { SKQ.bad.add(id); continue; }
-        S.skf[id] = f;
-        if (S.imported.has(id)) store.put('games', id, gameDoc(g)).catch(() => {});
-        skillDirty();
+        SKQ.cur = id;
+        try {
+          if (!g || !g.ev || g.pending) continue;
+          let f = null; try { f = await skillFactsOf(g); } catch (e) { f = null; }
+          if (S.byId[id] !== g || SKQ.ver[id] !== ver) continue; // gone, or asked again meanwhile (queued again)
+          if (!f) { SKQ.bad.add(id); continue; }
+          const same = !!S.skf[id] && JSON.stringify(S.skf[id]) === JSON.stringify(f);
+          S.skf[id] = f;
+          if (!same && S.imported.has(id)) BGW.due.add(id);
+          skillDirty();
+        } finally { SKQ.cur = null; keepWhenDone(id); }
       }
     } finally {
       SKQ.running = null; skillDirty(true);
@@ -12366,7 +12384,7 @@ async function bootWarm(rep, url) {
   }
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { store, addXP, setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, engineRequests: () => engine.requests(), ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, startOver, bringBack, resetOf, oldLeft, dayLimit, mergeServer, startLearn, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { store, addXP, setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, engineRequests: () => engine.requests(), ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, startOver, bringBack, resetOf, oldLeft, dayLimit, mergeServer, startLearn, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), ingest: ingestGames, thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { RC: RCD, resultScreen, lessonList: () => LESSONS, navState: () => ({ inSession, guard: !!S.guard, ana: !!ANA, depth: S.navDepth || 0 }) }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
   // dev only (e2e/todaywork.mjs): Today counted again from nothing: every game at once, as before the slices, or all of it in slices; keep: the page shown stays
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { weakSpots, todayAgain: ({ sliced = false, keep = false } = {}) => { punCache = swapCache = todayJob = null; matchCache.clear(); for (const g of S.games) thrKept.delete((S.cls[g.id] || {}).events); if (!sliced) { swapPoolNow(); convPoolNow(); } else todayBudget = 0; if (!keep) view.innerHTML = ''; route(); todayBudget = TODAY_MS; } });
