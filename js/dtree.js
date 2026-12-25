@@ -861,7 +861,7 @@ export const DPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "White's weakness is e4 and his dark squares. Play ...Bd6, castle, then ...Ne4 or ...Qc7. Trade the bishop on f3 if a knight lands on e5.",
+   "text": "White's weakness is e4 and his dark squares. Play ...Bd6, castle, then ...Ne4 or ...Qc7. Trade your bishop for the knight on f3 if White wants to put it on e5.",
    "q": "Which square is weak in White's Stonewall?",
    "options": [
     "e4",
@@ -1948,10 +1948,10 @@ export const DPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "White lost time with the knight on a2, and you have space on the queenside. Play ...Be7, castle and keep your pawns on a5 and b4 solid. White will try Nb3 or e4 to challenge them.",
+   "text": "White lost time moving his queen's knight to a2 and back to c1, and you have space on the queenside. Play ...Be7, castle and keep your pawns on a5 and b4 solid. White will try Nb3 or e4 to challenge them.",
    "q": "Why is the pawn on b4 useful?",
    "options": [
-    "It cramps White's knight on a2",
+    "It takes a3 and c3 away from White's pieces",
     "It attacks White's king",
     "It protects your king"
    ],

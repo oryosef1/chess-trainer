@@ -324,8 +324,7 @@ export async function cards({ url, browser }) {
       // learn "The start": guided, from memory, the plan
       for (let i = 0; i < 80; i++) {
         if (await page.$('#nx')) break;
-        if (await page.$('#qopts')) { for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext')) break; await b.click().catch(() => {}); await sleep(150); } if (await page.$('#qnext')) await page.click('#qnext'); await sleep(300); continue; }
-        if (await page.$('#pq')) { await page.click('#pq'); await sleep(300); continue; }
+        if (await page.$('#qopts')) { for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext, #nx')) break; await b.click().catch(() => {}); await sleep(150); } if (await page.$('#qnext')) await page.click('#qnext'); await sleep(300); continue; }
         if (await page.$('#go2')) { await page.click('#go2'); await sleep(300); continue; }
         const s = await state(page);
         if (s.kind === 'wait' || s.kind === 'ask') /* from memory the quiet Hint is there too */ { const cs = await cardsAt(page, posOf(s.fen)); await playSan(page, s.fen, cs[0].san); await sleep(500); continue; }
@@ -637,8 +636,7 @@ export async function cards({ url, browser }) {
           await page.click('#rev'); await sleep(800);
           let viewed = false, replayed = false;
           for (let i = 0; i < 260 && !replayed; i++) {
-            if (await page.$('#qopts')) { for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext')) break; await b.click().catch(() => {}); await sleep(150); } if (await page.$('#qnext')) await page.click('#qnext'); await sleep(300); continue; }
-            if (await page.$('#pq')) { await page.click('#pq'); await sleep(300); continue; }
+            if (await page.$('#qopts')) { for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext, #nx')) break; await b.click().catch(() => {}); await sleep(150); } if (await page.$('#qnext')) await page.click('#qnext'); await sleep(300); continue; }
             if (await page.$('#go2')) { await page.click('#go2'); await sleep(300); continue; }
             const st = await page.evaluate(() => ({ on: !!window.__tb && window.__tb.inputOn, turn: window.__tb ? window.__tb.fen().split(' ')[1] : '', msg: document.querySelector('#msg')?.textContent || '', k: document.querySelectorAll('#lm span.done').length, phase: document.querySelector('#phase')?.textContent || '', rp: !!document.querySelector('#rp') && !document.querySelector('#rp').hidden }));
             if (st.rp && /memory|Step 2/.test(st.phase)) {

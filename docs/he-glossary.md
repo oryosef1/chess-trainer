@@ -14,6 +14,7 @@ One word per idea, the way Israeli club players say it. `tests/he-glossary.mjs` 
 | discovered attack | התקפה נגלית | מגולה |
 | deflection, decoy, zwischenzug | הסטה, פיתוי, מסע ביניים | |
 | file, rank, diagonal | טור, שורה, אלכסון | עמודה |
+| Exchange variation | חילופים ("החילופים", "וריאנט החילופים") | החלפה (that is one trade), אקסצ'יינג' |
 | pieces | מלך, מלכה (feminine), צריח, רץ, פרש, רגלי (plural רגלים) | |
 | blunder, mistake, inaccuracy | טעות גסה, טעות, אי־דיוק | טעות חמורה |
 | advantage, counterplay, convert | יתרון, משחק נגדי, לממש יתרון | להמיר, נגד־משחק |

@@ -202,7 +202,7 @@ export const SW_PIECES = [
         ['c3', 'c3, building the centre', 'Black plays ...f6 or ...Bf6 and e5 is safe. You missed the chance.']],
     },
     plan: {
-      text: 'Count attackers and defenders on e5: two against one wins a pawn. Then keep it simple: trade pieces, and keep your king safe. The typical mistake is to stop counting and leave the pawn on e5.',
+      text: 'Count attackers and defenders on e5: two against one wins a pawn. Then keep it simple: trade pieces, and keep your king safe. The typical mistake is to stop counting and not take on e5.',
       q: 'Why does Nxe5 work here?', a: ['The pawn is attacked twice and defended once', 'The pawn is pinned', 'The pawn is not defended at all'],
     },
   }),

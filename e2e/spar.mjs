@@ -250,7 +250,7 @@ export async function spar({ url, browser }) {
       const btn = await page.evaluate(() => {
         const qn = document.querySelector('#qnext'); if (qn) { qn.click(); qn.remove(); return 'qnext'; } // (it stays on screen after its click)
         const q = [...document.querySelectorAll('#qopts button:not([disabled])')]; if (q.length) { q[0].click(); return 'qopt'; }
-        for (const id of ['#pq', '#go2', '#nx']) if (document.querySelector(id)) { document.querySelector(id).click(); return id; }
+        for (const id of ['#go2', '#nx']) if (document.querySelector(id)) { document.querySelector(id).click(); return id; }
         return null;
       });
       if (btn) { await sleep(page, 400); continue; }

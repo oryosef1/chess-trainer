@@ -17,8 +17,7 @@ async function learn(page, id, onBoard) {
   let seen = false;
   for (let i = 0; i < 160; i++) {
     if (await page.$('#nx')) return true;
-    if (await page.$('#qopts')) { for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext')) break; await b.click().catch(() => {}); await sleep(120); } if (await page.$('#qnext')) await page.click('#qnext'); await sleep(250); continue; }
-    if (await page.$('#pq')) { await page.click('#pq'); await sleep(250); continue; }
+    if (await page.$('#qopts')) { for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext, #nx')) break; await b.click().catch(() => {}); await sleep(120); } if (await page.$('#qnext')) await page.click('#qnext'); await sleep(250); continue; }
     if (await page.$('#go2')) { await page.click('#go2'); await sleep(250); continue; }
     const fen = await page.evaluate(() => window.__tb && window.__tb.inputOn ? window.__tb.fen() : null), mv = fen && at[pos(fen)];
     if (mv) {

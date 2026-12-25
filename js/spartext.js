@@ -34,6 +34,7 @@ export const T = {
   youAre: side => `You are ${side === 'w' ? 'White' : 'Black'}. Play your line.`,
   after: moves => `After ${moves}: play your line.`,
   notMove: (san, right) => `Not ${san}. Your line: ${right}.`,
+  fineToo: (san, right) => `${san} is fine too. Your line plays ${right}.`,
   fromLine: 'From your line:',
   playGo: 'Play it and go on',
   clean: 'Clean',
@@ -106,6 +107,7 @@ export function allSamples() {
       case 'youAre': add(v('w'), v('b')); break;
       case 'after': add(v('1.e4'), v('1.e4 c5 2.Nf3 Nc6 3.d4 cxd4 4.Nxd4 g6')); break;
       case 'notMove': add(v('Nf3', 'c3'), v('9...Na5', '9...Bd7')); break;
+      case 'fineToo': add(v('O-O', 'c5'), v('g6', 'e6')); break;
       case 'treeMove': add(v('9.f3'), v('5...Nf6')); break;
       case 'oneMistake': add(v('14...Nd4', 12), v('20.Qxe5+', 31)); break;
       case 'nMistakes': add(v(3, '14...Nd4', 12)); break;

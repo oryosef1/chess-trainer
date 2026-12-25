@@ -350,7 +350,7 @@ export const EPIECES = [
       d4: 'Open the centre. His bishop on d6 stands in front of his own d7 pawn.',
       'O-O': 'Castle first. Which centre move comes next depends on how he answers.',
     },
-    quiz: { before: 'O-O', q: 'He took on d4. What is best?', mark: ['d6', 'e5'], answer: 0, options: [
+    quiz: { fine: ['cxd4'], before: 'O-O', q: 'He took on d4. What is best?', mark: ['d6', 'e5'], answer: 0, options: [
       O('O-O', 'O-O, developing first', 'Right. His pieces are tangled, so speed matters more than the pawn.'),
       O('cxd4', 'cxd4, taking the pawn back', 'Good too, but ...Bb4+ lets his bishop out with check.'),
       O('Qb3', 'Qb3, aiming at f7', 'Too early: ...Qe7 and ...Na5 hit back at your queen and bishop.'),

@@ -136,7 +136,7 @@ export const DRPIECES = [
   },
   "plan": {
    "text": "White now has many fifth moves. 5.Nc3 is the main line (it leads to Be3 and the Yugoslav ideas). 5.c4 is the Maroczy Bind. 5.Nxc6, 5.Be2 and 5.Be3 are the others.",
-   "q": "What does the bishop on g7 do?",
+   "q": "What will your bishop do from g7?",
    "options": [
     "It looks down the long diagonal at White's queenside",
     "It guards your king from the f8 square",
@@ -1264,9 +1264,9 @@ export const DRPIECES = [
   },
   "plan": {
    "text": "His knight has been chased twice and your attack comes first. Against 9.O-O-O the same ...a4! works: after 10.Nd4 a3 11.b3 the squares around his king are weak.",
-   "q": "Why is ...a4 so strong here?",
+   "q": "Why is ...a4 so strong?",
    "options": [
-    "The knight on b3 has to move again",
+    "It makes White's knight move again",
     "It wins the rook on a1",
     "It guards your king"
    ],
@@ -2975,6 +2975,9 @@ export const DRPIECES = [
   },
   "quiz": {
    "before": "e6",
+   "fine": [
+    "g6"
+   ],
    "q": "White played 3.Bc4 and eyes f7. What do you do?",
    "mark": [
     "c4",
@@ -2989,7 +2992,7 @@ export const DRPIECES = [
     {
      "san": "g6",
      "t": "...g6",
-     "why": "The usual Dragon move is not as good here. After 4.c3 e6 5.O-O Bg7 6.d4 cxd4 7.Nxd4 White has a big centre and the bishop on c4 stays active."
+     "why": "Also playable, but ...e6 is more exact. After 4.c3 e6 5.O-O Bg7 6.d4 cxd4 7.Nxd4 the game is close to level, and White's bishop on c4 stays active."
     },
     {
      "san": "d5",
@@ -3001,7 +3004,7 @@ export const DRPIECES = [
   },
   "plan": {
    "text": "You trade pieces and play ...Nf6 and ...O-O. White's bishop is the only piece with a plan, so trade it if you can. The position is level.",
-   "q": "Which pawn move hits the bishop on c4?",
+   "q": "Which pawn move attacked the bishop while it was on c4?",
    "options": [
     "...d5",
     "...h6",
@@ -3371,7 +3374,7 @@ export const DRPIECES = [
   },
   "plan": {
    "text": "After 6.Bxd7+ Qxd7 you play ...Nc6 and ...Nf6, and castle. The position is level and your pieces are active. If White plays 5.Bb3, play ...Nf6 and ...Nc6. If White checks with 6.Qe2+ instead, block with ...Be7, then play ...Nf6 and castle soon: the bishop on e7 is pinned.",
-   "q": "Why is ...d5 strong against the bishop on c4?",
+   "q": "Why is ...d5 strong against 2.Bc4?",
    "options": [
     "It attacks the bishop and the centre at once",
     "It wins a piece by force",
@@ -3772,7 +3775,7 @@ export const BINI_DR = [
    "text": "White's queen has moved four times, so develop with ...Bg7, castle and use the c-file. Against 7.Nc3? take on c3 and hit e5 (its own piece). Against 7.Bc4? play 7...Nb6: after 8.Qb3 Nxc4 9.Qxc4 you have the two bishops. Against 7.Qb3 the knight goes on to c7 or b6.",
    "q": "Why must you answer 4.Qxd4 with ...Nf6?",
    "options": [
-    "The queen on d4 hits your rook on h8",
+    "After 4.Qxd4 the queen hits your rook on h8",
     "To stop 5.e5",
     "To castle next move"
    ],
@@ -3932,7 +3935,7 @@ export const BINI_DR = [
   },
   "plan": {
    "text": "Both sides have an isolated d-pawn, and your bishop on g7 already hits White's. Play ...Ne7, ...O-O and ...Nbc6, all aiming at d4. Against 4.O-O or 4.Nc3, play ...Nc6 with the same ...e6 and ...d5 plan.",
-   "q": "What does ...e6 do against the bishop on c4?",
+   "q": "What does ...e6 do against 3.Bc4?",
    "options": [
     "It shuts it out and backs up ...d5",
     "It attacks it",
@@ -4300,10 +4303,10 @@ export const BINI_DR = [
    "answer": 1
   },
   "plan": {
-   "text": "A slow game. Keep the bishop on c4 biting on e6, castle, and break with ...d5 when it is ready, or with ...b5 after ...a6 and ...Rb8 if White closes the centre. 3.Bc4 Bg7 4.Nc3 Nc6 comes here too. If White takes 10.exd5, take back with the knight: ...Nxd5 stands well in the centre.",
+   "text": "A slow game. Your e6 pawn shuts out White's bishop, you have castled and ...d5 is in. If White closes the centre, play ...a6, ...Rb8 and ...b5. 3.Bc4 Bg7 4.Nc3 Nc6 comes here too. If White takes 10.exd5, take back with the knight: ...Nxd5 stands well in the centre.",
    "q": "Why does ...e6 suit you here?",
    "options": [
-    "It shuts out the bishop on c4 and backs up ...d5",
+    "It shuts out White's light bishop and backs up ...d5",
     "It opens the a3-f8 diagonal",
     "It prepares ...e5"
    ],

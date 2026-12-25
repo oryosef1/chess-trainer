@@ -97,7 +97,7 @@ export const SB_E4PIECES = [
         ['Nd5', '...Nd5, jumping in the centre', 'Bxd5 and the knight is gone: you lose a piece for nothing.']],
     },
     plan: {
-      text: 'Material is equal, and you have both bishops and a strong pawn on d5. Castle, and keep your pieces active. The typical mistake is to leave the knight on e4 when f3 attacks it.',
+      text: 'Material is equal, and you have both bishops and a strong pawn on d5. Castle, and keep your pieces active. The typical mistake is not to move your knight when f3 attacks it.',
       q: 'What did you get when White took on c6?', a: ['The bishop pair', 'An extra piece', 'An attack on the king'],
     },
   }),
@@ -160,7 +160,7 @@ export const SB_E4PIECES = [
       c6: 'Support d5 with a pawn. Your centre is solid now.',
     },
     quiz: {
-      before: 'Nf6', q: 'White took on d4. Which developing move hits e4?', mark: ['e4', 'f6'],
+      fine: ['Bc5'], before: 'Nf6', q: 'White took on d4. Which developing move hits e4?', mark: ['e4', 'f6'],
       ok: ['...Nf6, attacking e4', 'Right. You develop with a threat, and ...Bb4 follows.'],
       bad: [['Qh4', '...Qh4, attacking e4', 'Nb5 and White attacks c7 and the queen is out too early.'],
         ['Bc5', '...Bc5, developing', 'A good move too, but it attacks d4, not e4.']],
@@ -256,7 +256,7 @@ export const SB_E4PIECES = [
         ['Qe7', '...Qe7, guarding f7', 'Safe, but the queen is in the way of your pieces. ...g6 gains time instead.']],
     },
     plan: {
-      text: 'The queen on f3 does nothing after ...Nf6. Hit it again with ...Nd4, then play ...c6, ...Bg7 and ...b5. The typical mistake is to forget the threat on f7: mate on f7 is the whole idea of Scholar\'s mate.',
+      text: '...Nf6 shut the queen out, then ...Nd4 sent it back to d1, and ...b5 now hits the bishop on c4. The typical mistake is to forget the threat on f7: mate on f7 is the whole idea of Scholar\'s mate.',
       q: 'What does White threaten after 3.Bc4?', a: ['Qxf7 checkmate', 'Bxf7+', 'Qxe5'],
     },
     trap: {

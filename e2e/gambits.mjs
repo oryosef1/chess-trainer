@@ -61,8 +61,7 @@ export async function gambits({ url, browser }) {
       let learnShot = false, otherInLearn = false;
       for (let i = 0; i < 200; i++) {
         if (await page.$('#nx')) { const done = await page.evaluate(() => Object.keys(window.__ct.S.cards.evans || {}).length); if (done) break; }
-        if (await page.$('#qopts')) { for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext')) break; await b.click().catch(() => {}); await sleep(150); } if (await page.$('#qnext')) await page.click('#qnext'); await sleep(300); continue; }
-        if (await page.$('#pq')) { await page.click('#pq'); await sleep(300); continue; }
+        if (await page.$('#qopts')) { for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext, #nx')) break; await b.click().catch(() => {}); await sleep(150); } if (await page.$('#qnext')) await page.click('#qnext'); await sleep(300); continue; }
         if (await page.$('#go2')) { await page.click('#go2'); await sleep(300); continue; }
         const b = await board();
         if (b.on) {

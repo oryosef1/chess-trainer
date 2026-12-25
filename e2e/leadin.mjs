@@ -276,7 +276,7 @@ export async function leadin({ url, browser }) {
         while (g2++ < 200) {
           const L = await lineState(page);
           if (await page.$('#go2')) { again = true; break; }
-          if (L && L.on && L.k < L.moves.length) { const k0 = L.k; await playSan(page, L.moves[L.k]); await waitFor(page, k => window.__ct.line.k() > k || !!document.querySelector('#go2') || !!document.querySelector('#pq'), 8000, k0); continue; }
+          if (L && L.on && L.k < L.moves.length) { const k0 = L.k; await playSan(page, L.moves[L.k]); await waitFor(page, k => window.__ct.line.k() > k || !!document.querySelector('#go2') || !!document.querySelector('#qopts[data-plan]'), 8000, k0); continue; }
           await sleep(150);
         }
         check(where, 'the round ended clean (the lead-in slip did not count): "Clean! 1 of 2"', again && /1/.test(await page.innerText('#msg')) && (await lineState(page)).streak === 1, await page.innerText('#msg'));
@@ -300,12 +300,12 @@ export async function leadin({ url, browser }) {
           const at = [], due = new Set(slips); let errs = 0;
           for (let g = 0; g < 200; g++) {
             const L = await lineState(page);
-            if (await page.$('#pq')) return { at, end: 'plan' };
+            if (await page.$('#qopts[data-plan]')) return { at, end: 'plan' };
             if (at.length && await page.$('#go2')) return { at, end: 'again', msg: await page.innerText('#msg') };
             if (L && L.on && L.k < L.moves.length) {
               if (due.delete(L.k)) { await playSan(page, wrongSan(await page.evaluate(() => window.__tb.fen()), L.moves[L.k])); await page.waitForTimeout(600); const w = await lineState(page); check(where, `a slip shows the move and asks it again on the spot (ply ${L.k})`, w.k === L.k && w.on && w.errors === ++errs, JSON.stringify(w)); continue; }
               const k0 = L.k; at.push(k0); await playSan(page, L.moves[k0]); played++;
-              await waitFor(page, k => window.__ct.line.k() > k || !!document.querySelector('#go2') || !!document.querySelector('#pq'), 8000, k0); continue;
+              await waitFor(page, k => window.__ct.line.k() > k || !!document.querySelector('#go2') || !!document.querySelector('#qopts[data-plan]'), 8000, k0); continue;
             }
             await sleep(150);
           }
@@ -332,7 +332,6 @@ export async function leadin({ url, browser }) {
         const own = L0.moves.filter((m, i) => i % 2 === 1).length, fresh = L0.moves.filter((m, i) => i % 2 === 1 && i >= n).length;
         console.log(`      ${where} moves played: ${played} (${own} of his moves in the line, ${L0.moves.slice(n).filter((m, i) => i % 2 === 0).length} new, two slips in the first run and one in the last)`);
         check(where, 'the moves played: the new moves guided, two runs of the new part with its two lead-ins, two missed moves', played === fresh + 2 * whole.length + 2, `${played}`);
-        await page.click('#pq');
         for (let i = 0; i < 12 && !(await page.$('#nx')); i++) { await sleep(250); if (await page.$('#qnext')) await page.click('#qnext'); else await page.click('#qopts button:not([hidden])', { timeout: 1000 }).catch(() => {}); }
         const after = await cardsAt(L0.moves, [n + 2, n + 4]);
         const d = i => after[i] && after[i].lapses - (before[i] ? before[i].lapses : 0);
@@ -367,8 +366,8 @@ export async function leadin({ url, browser }) {
           const at = [];
           for (let g = 0; g < 200; g++) {
             const L = await line();
-            if (await p.$('#pq') || (at.length && await p.$('#go2')) || stop(L, at)) return at;
-            if (L && L.on && L.k < L.moves.length) { const k0 = L.k; at.push(k0); await playSan(p, L.moves[k0]); await waitFor(p, k => window.__ct.line.k() > k || !!document.querySelector('#go2') || !!document.querySelector('#pq'), 8000, k0); continue; }
+            if (await p.$('#qopts[data-plan]') || (at.length && await p.$('#go2')) || stop(L, at)) return at;
+            if (L && L.on && L.k < L.moves.length) { const k0 = L.k; at.push(k0); await playSan(p, L.moves[k0]); await waitFor(p, k => window.__ct.line.k() > k || !!document.querySelector('#go2') || !!document.querySelector('#qopts[data-plan]'), 8000, k0); continue; }
             await sleep(150);
           }
           return at;
@@ -420,8 +419,8 @@ export async function leadin({ url, browser }) {
           check(where, 'the run ends and offers only the missed move', !!(await p.$('#go2')) && /only the move you missed|רק המסע שפספסת/.test(await p.innerText('#msg')), await p.innerText('#view'));
           await start();
           const again = await playOn(() => false);
-          await waitFor(p, () => !!document.querySelector('#pq'), 8000);
-          check(where, 'ONE slip: only that move again, then straight to the plan', JSON.stringify(again) === JSON.stringify([slipPly]) && !!(await p.$('#pq')) && !(await p.$('#go2')), JSON.stringify({ again, slipPly }));
+          await waitFor(p, () => !!document.querySelector('#qopts[data-plan]'), 8000);
+          check(where, 'ONE slip: only that move again, then straight to the plan', JSON.stringify(again) === JSON.stringify([slipPly]) && !!(await p.$('#qopts[data-plan]')) && !(await p.$('#go2')), JSON.stringify({ again, slipPly }));
           check(where, 'it says so, not "clean"', /You got it|הצלחת/.test(await p.innerText('#msg')), await p.innerText('#msg'));
           await sleep(600);
           const pe = await onBoard();
@@ -429,8 +428,7 @@ export async function leadin({ url, browser }) {
           await shot(p, `leadin-plan-end-${where}`);
           await shot(p, `leadin-oneslip-plan-${where}`);
           await open();
-          check(where, 'left at the plan: back at the plan', !!(await p.$('#pq')), await p.innerText('#view'));
-          await p.click('#pq');
+          check(where, 'left at the plan: back at the plan', !!(await p.$('#qopts[data-plan]')), await p.innerText('#view'));
           for (let i = 0; i < 12 && !(await p.$('#nx')); i++) { await sleep(250); if (await p.$('#qnext')) await p.click('#qnext'); else await p.click('#qopts button:not([hidden])', { timeout: 1000 }).catch(() => {}); }
           check(where, 'the finished line leaves no kept place', !(await p.evaluate(id => Object.keys(localStorage).some(k => k.startsWith('ctAt:') && k.endsWith(`:line:${id}`)), lp)));
         }

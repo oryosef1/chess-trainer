@@ -1,5 +1,5 @@
 // Fairness while learning an opening line. No DOM; the engine is given (`search`).
-// 1. A move from memory that is not the line's is not a miss when it is as good (alsoGood), for learning and for the spaced review alike.
+// 1. A move that is not the line's is not a miss when it is fine (alsoGood): learning, review, sparring and the questions alike.
 // 2. What comes after a run from memory (nextRun). 3. The place he left a line at (placeState, placeMidway).
 // 4. How a surprise's answer is called (surVerdict). 5. The trees one Openings row counts (rowTrees).
 // 6. What he already knows of a line he is learning (knownMoves, knownStart).
@@ -36,9 +36,25 @@ export function transposes({ lines, moves, ply, san }) {
   return null;
 }
 
-// -> true only when `san` is known to be as good as the line's move moves[ply]; false for a worse move, and whenever it cannot be
-// told in time (engine off, not loaded, too slow), so it is then a miss as before
-export async function alsoGood({ lines, side, moves, ply, san, search = null, ms = ALSO_MS }) {
+// The moves a line's own question calls fine besides its answer (quiz.fine in the trees' data), at the very position it asks about,
+// whichever line brought him there. pieces: the lines of the trees.
+export function namedFine(pieces, fen, san) {
+  const key = posKey(fen);
+  return pieces.some(Q => {
+    if (!Q.quiz || !Q.quiz.fine || !Q.quiz.fine.includes(san)) return false;
+    const c = new Chess();
+    for (const m of Q.moves.split(' ')) {
+      if (m === Q.quiz.before && posKey(c) === key) return true;
+      try { c.move(m); } catch (e) { break; }
+    }
+    return false;
+  });
+}
+
+// The one rule for a move that is not the line's (the guided round, from memory, reviews, sparring and the questions all ask here):
+// -> true only when `san` is fine: a line's question says so (namedFine), or it is known to be as good as the line's move moves[ply];
+// false for a worse move, and whenever it cannot be told in time (engine off, not loaded, too slow), so it is then a miss as before
+export async function alsoGood({ lines, side, moves, ply, san, pieces = [], search = null, ms = ALSO_MS }) {
   const c = new Chess();
   let fen, his, theirs, mate;
   try {
@@ -48,6 +64,7 @@ export async function alsoGood({ lines, side, moves, ply, san, search = null, ms
     his = c.move(san); mate = c.isCheckmate();
   } catch (e) { return false; }
   if (his.lan === theirs.lan) return false;
+  if (namedFine(pieces, fen, his.san)) return true;
   const t = transposes({ lines, moves, ply, san: his.san });
   if (t === 'now') return true;
   if (!search) return false;

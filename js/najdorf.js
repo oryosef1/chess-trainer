@@ -41,7 +41,7 @@ export const NPIECES = [
       Bb3: 'Step back now. With the bishop on c4, ...Nxe4 and then ...d5 would fork two of your pieces. On b3 it is safe and still aims at f7.',
       f3: 'Guard e4 and take the g4 square from his knight, so your e3 bishop stays. Now Qd2 and long castling come.',
     },
-    quiz: { before: 'Bc4', q: 'He plays ...g6 and ...Bg7 with his knight on c6. Your light bishop is still at home. What do you play?', mark: ['f7', 'd5'],
+    quiz: { fine: ['f3'], before: 'Bc4', q: 'He plays ...g6 and ...Bg7 with his knight on c6. Your light bishop is still at home. What do you play?', mark: ['f7', 'd5'],
       options: [
         { san: 'Bc4', t: 'Bc4, watching d5', why: 'Right. The bishop aims at f7 and makes ...d5 hard for him (engine: about +0.3).' },
         { san: 'f3', t: 'f3, the usual set-up at once', why: 'Not yet: ...O-O and then ...d5 open the centre at once and he is equal (engine: about equal). Bc4 watches d5 first.' },
@@ -407,7 +407,7 @@ export const NPIECES = [
         { san: 'Qc1', t: 'Qc1, guarding b2', why: 'Passive: the queen does little on c1. Nb3 shuts the b-file in front of b2 and gains time (engine: about +0.4).' },
       ], answer: 0 },
     plan: { text: 'Qd2, castle long and g4, as in the main lines. His queen has already moved twice, so you are ahead in development.',
-      q: 'Why does 7.Nb3 come with tempo?', options: ['Your e3 bishop now attacks his queen on b6', 'It attacks his king', 'It wins a pawn'], answer: 0 },
+      q: 'Why does 7.Nb3 come with tempo?', options: ['It lets your e3 bishop hit his queen', 'It attacks his king', 'It wins a pawn'], answer: 0 },
     trap: { start: line(T6, 'Qb6 Nb3'), moves: 'e6 Bxb6',
       text: 'After 7.Nb3, ...e6?? loses the queen for a bishop: your e3 bishop sees b6 through d4 and c5. Bxb6.' },
   },
@@ -497,7 +497,7 @@ export const NPIECES = [
       Be3: 'The English Attack set-up again: Be3, f3, Qd2 and long castling.',
       f3: 'Guard e4 and get ready for g4. The same set-up as against ...e5: f3, Qd2, castle long.',
     },
-    quiz: { before: 'Be3', q: 'He has pawns on d6 and e6. Which set-up do you take?', mark: ['d6', 'e6'],
+    quiz: { fine: ['g4'], before: 'Be3', q: 'He has pawns on d6 and e6. Which set-up do you take?', mark: ['d6', 'e6'],
       options: [
         { san: 'Be3', t: 'Be3, the English Attack', why: 'Right. It is the same set-up as against ...e5 (engine: about +0.4).' },
         { san: 'g4', t: 'g4 at once', why: 'Also good: this is the sharp Keres Attack (engine: about +0.7). It is playable, but it is a new set-up to learn.' },

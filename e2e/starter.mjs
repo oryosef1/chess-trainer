@@ -26,12 +26,11 @@ async function learnFirst(page, lang) {
   for (let i = 0; i < 160; i++) {
     if (await page.$('#nx')) break;
     if (await page.$('#qopts')) {
-      quiz++;
+      if (await page.$('#qopts[data-plan]')) planAsked++; else quiz++; // the plan's question takes one tap
       if (lang === 'he') { const t = await page.innerText('#view'); if (!HE.test(t) || (await visibleEnglish(page, opponentNames())).length) quizHe = false; }
-      for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext')) break; await b.click().catch(() => {}); await sleep(150); }
+      for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext, #nx')) break; await b.click().catch(() => {}); await sleep(150); }
       if (await page.$('#qnext')) await page.click('#qnext'); await sleep(300); continue;
     }
-    if (await page.$('#pq')) { planAsked++; await page.click('#pq'); await sleep(300); continue; }
     if (await page.$('#go2')) { await page.click('#go2'); await sleep(300); continue; }
     const s = await page.evaluate(() => { const tb = window.__tb; return tb && tb.inputOn && document.querySelector('#msg') ? tb.fen() : null; });
     if (s) { const cs = await cardsAt(page, posOf(s)); if (cs.length) { await playSan(page, s, cs[0].san); await sleep(500); continue; } }

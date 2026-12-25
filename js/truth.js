@@ -79,6 +79,10 @@ export function otherOpening(trees, T, fen, san) {
   return null;
 }
 
+// The squares a question may mark before it is answered: those it names itself. (The rest of its marks give the answer away;
+// they are shown with it.)
+export const askMarks = Q => (Q.mark || []).filter(sq => new RegExp(`\\b${sq}\\b`).test(Q.q));
+
 // Another line of the tree that plays `san` for me from this very position (a move order the board cannot show), or null. (OP-4)
 const fenKey = fen => fen.split(' ').slice(0, 4).join(' ');
 export function otherLineWith(pieces, P0, fen, san, mine) {
