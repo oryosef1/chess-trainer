@@ -17,13 +17,24 @@ const play = (page, u) => page.evaluate(([f, t]) => {
   return tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t });
 }, [u.slice(0, 2), u.slice(2, 4)]);
 
-// the engine stub (on ?dev only, window.__ct.thrEngine): a table of answers by position, else one legal move with an even score
+// the engine stub (on ?dev only, window.__ct.thrEngine): a table of answers by position, else one legal move with an even score.
+// A search of chosen moves (`only`, how a played move is judged against the best, js/played.js): each move's line from the table of the position
+// after it, else from the table of the position; a move in neither has no line (then the drill can only say "Couldn't check").
 const STUB = () => {
   window.__thrTable = window.__thrTable || {};
   window.__ct.thrEngine = async (fen, o) => {
     const k = fen.split(' ').slice(0, 4).join(' ');
-    if (window.__thrTable[k]) return window.__thrTable[k];
-    const { Chess } = await import('/lib/chess.js'), m = new Chess(fen).moves({ verbose: true })[0];
+    const { Chess } = await import('/lib/chess.js'), here = window.__thrTable[k];
+    if (o && o.only) {
+      const l = o.only.map(u => {
+        const c = new Chess(fen); c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' });
+        const next = window.__thrTable[c.fen().split(' ').slice(0, 4).join(' ')]; if (next) return { ...next.l[0], dp: 20, pv: [u, ...next.l[0].pv] };
+        const hit = here && here.l.find(x => x.pv[0].slice(0, 4) === u.slice(0, 4)); return hit ? { ...hit, dp: 20 } : null;
+      }).filter(Boolean);
+      return { b: l.length ? l[0].pv[0] : null, l };
+    }
+    if (here) return here;
+    const m = new Chess(fen).moves({ verbose: true })[0];
     return { b: m ? m.from + m.to : null, l: m ? [{ t: 'c', v: 0, pv: [m.from + m.to + (m.promotion || '')] }] : [] };
   };
 };
@@ -137,7 +148,8 @@ export async function threats({ url, browser }) {
           if (H) break;
         }
         const W = opp.find(u => u !== H && !winsNow(u, [])), afterNm = u => { const c = new Chess(TC.nm); c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: 'q' }); return c.fen(); };
-        const half = Math.max(topC + 7, Math.min(wbC - 11, (topC + wbC) / 2));
+        window.__thrTable[key(TC.nm)] = { b: gC.thr.p[C.ply].nm[0].pv[0], l: gC.thr.p[C.ply].nm };
+        const half = Math.max(topC + 8, Math.min(wbC - 11, (topC + wbC) / 2));
         window.__thrTable[key(afterNm(H))] = { b: null, l: [LINE(meC, half, hPv)] };
         window.__thrTable[key(afterNm(W))] = { b: null, l: [LINE(meC, wbC, [])] };
         gC.thr.p[C.ply].r = [LINE(meC, 60, [gC.ev[C.ply].l[0].pv[0]])]; window.__thrTable[key(fC)] = { b: null, l: gC.thr.p[C.ply].r };
@@ -230,7 +242,8 @@ export async function threats({ url, browser }) {
       const wy = await page.evaluate(async () => {
         const { fensOf, winFor } = await import('/js/core.js');
         const it = __ct.thrPoolNow().threats.find(x => { const g = __ct.S.byId[x.gameId], R = g.thr.p[x.ply].r, u = g.uci[x.ply], hit = Array.isArray(R) && R.find(l => l.pv[0] === u); return x.step2 && hit && hit.pv.length > 3 && winFor(R[0], g.color) - winFor(hit, g.color) > 7; });
-        if (!it) return null; const g = __ct.S.byId[it.gameId]; delete document.body.dataset.thr; delete document.body.dataset.thr2; __ct.thrRunList([it]);
+        if (!it) return null; const g = __ct.S.byId[it.gameId], f = fensOf(g)[it.ply], R = g.thr.p[it.ply].r; window.__thrTable[f.split(' ').slice(0, 4).join(' ')] = { b: R[0].pv[0], l: R };
+        delete document.body.dataset.thr; delete document.body.dataset.thr2; __ct.thrRunList([it]);
         return { id: it.id, move: it.move, u: g.uci[it.ply], fen: fensOf(g)[it.ply] };
       });
       check(!!wy, tag('an item whose played move has its own deep line'));

@@ -8295,7 +8295,7 @@ function thrAsk(it, g, { header, replay, onGraded, onNext }) {
     if (it.kind === 'none') return finish('wrong', uci, 1);
     if (T0.accepted.includes(uci.slice(0, 4))) return finish('right', uci, 1);
     done = true; $('#msg').className = 'msg'; $('#msg').textContent = TT.checking; // another move: searched against his strongest (js/played.js)
-    const j = await judgeNow(T0.nm, uci, [T0.move]); if (sid !== SID) return;
+    const j = await judgeNow(T0.nm, uci, [T0.move], { search: thrEngine }); if (sid !== SID) return;
     done = false;
     if (j.ok) return finish('right', uci, 1);
     if (j.ok == null) { $('#msg').textContent = PLAYED_TEXT.unsure; await board.set(T0.nm, false); if (sid !== SID || done) return; board.lastMove(last); board.enable(him); return; }
@@ -8344,7 +8344,7 @@ function thrStop(it, g, { T0, F, deep, ok1, mult, secs, replay, onGraded, onNext
     for (const ls of sets) { const hit = ls.find(l => l.pv[0].slice(0, 4) === u4); if (hit && (w == null || winFor(hit, me) > w)) { w = winFor(hit, me); line = hit.pv; reply = { ...hit, pv: hit.pv.slice(1) }; } }
     let ok2 = w != null && w >= best - TOL - MARGIN;
     if (!ok2) { // not clearly good in the stored lines: searched against the best one before anything is said (js/played.js)
-      const j = await judgeNow(fen, uci, bestUci ? [bestUci] : []); if (sid !== SID) return;
+      const j = await judgeNow(fen, uci, bestUci ? [bestUci] : [], { played: g.uci[it.ply], search: thrEngine }); if (sid !== SID) return; // (the game's own move: no margin)
       if (j.ok == null) { $('#msg').textContent = PLAYED_TEXT.unsure; await board.set(fen, false); if (sid !== SID) return; board.lastMove(last); board.arrow(T0.move, 'bad'); done = false; board.enable(me); return; }
       ok2 = j.ok;
       if (j.tried != null) w = j.tried; if (j.best != null) best = j.best;
