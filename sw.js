@@ -1,7 +1,11 @@
 // Chess trainer service worker: makes the app open fast and work offline.
-// - The page and code: from the network when it answers within 2.5 s (so updates show at once), else from the cache.
-// - Data files and images (the move-label badges, the set tiles): from the cache at once, refreshed in the background. The data files are not
-//   copied into a new version's cache: an old copy served from there to newer code could be in an older form.
+// The one rule: an installed app starts from one complete saved version, never from a mix of old and new files, never from the network.
+// - The page and code (every SHELL file): from this version's cache, at once. The network is not asked: a new release arrives as a new worker.
+// - An install is all or nothing: every SHELL file must arrive whole (a time limit on the whole body) and be byte for byte what the release
+//   holds (shell.json, written by tools/stamp.mjs), else it fails, the old version goes on working, and the browser tries again later.
+// - A new worker waits. It takes over when a page that is just starting asks it to (index.html), or at the next page change (never in the
+//   middle of an exercise or a game). A tab still open on the older version keeps getting that version's files (pins, below).
+// - Data files and images that are not in SHELL (the move-label badges, the set tiles): from the cache at once, refreshed in the background.
 // - The Firebase code (gstatic, its version in the address, never changes): cached when first used, from the cache after that, in its own cache
 //   kept across versions (SDK).
 // - The piece sprites and board images of the sets (5.9 MB for both shapes of the 23 sets, 20-250 KB a sprite, not precached), and the roast stickers, opening crests and the coach (img/stickers, img/crests,
@@ -16,34 +20,160 @@ const SHELL = ['./js/resume.js', './js/openfair.js', './js/reason.js', './', './
 const LITE = 'engine-lite-1'; // bump when one of the small engine's files changes without a new name
 const SDK = 'firebase-ct'; // the Firebase SDK files (www.gstatic.com/firebasejs/<version>/...): kept across versions; an older SDK's files go when a newer one's arrive
 
-// (the install asks the server about every file: a copy the browser still keeps from before the release must not enter the new version's cache)
-self.addEventListener('install', e => {
-  e.waitUntil(caches.open(V).then(c => Promise.all(SHELL.map(u => c.add(new Request(u, { cache: 'no-cache' })).catch(() => {})))).then(() => self.skipWaiting()));
-});
-self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => (k.startsWith('ct-') && k !== V && k !== 'fonts-ct' && k !== 'sounds-ct' && k !== 'models-ct') || (k.startsWith('art-ct') && k !== ART)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
-});
+// ---------- the version's files ----------
+const LIST = './shell.json'; // what the release holds: { v, files: { <SHELL entry>: sha-256 } }
+const LENIENT = /^(localhost|127\.0\.0\.1)$/.test(location.hostname); // work in a branch: the list is stamped only at release, so it is not asked for here
+const STAGE = 'stage-' + V; // where an install gathers its files (not named ct-v*: nothing but this worker reads or deletes it)
+const PINS = 'pins-ct'; // which open page still runs which older version
+// limits, ms: STALL = no byte for this long, TOTAL = the whole answer
+const PAGE_STALL = 20000, PAGE_TOTAL = 120000; // a page's own request
+const FILE_STALL = 30000, FILE_TOTAL = 280000; // one file of an install
 
-const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), ms))]);
-async function networkFirst(req) {
-  const c = await caches.open(V);
+// fetch with the whole answer under a limit: a body that stops half way fails like no answer at all
+async function fetchWhole(req, stall = PAGE_STALL, total = PAGE_TOTAL) {
+  const ctl = new AbortController();
+  let still = 0;
+  const all = setTimeout(() => ctl.abort(), total);
+  const tick = () => { clearTimeout(still); still = setTimeout(() => ctl.abort(), stall); };
+  tick();
   try {
-    const r = await timeout(fetch(req), 2500);
-    if (r.ok) c.put(req, r.clone());
-    // the server is in trouble (or refuses for now): a copy kept here is better than its error
-    return (r.status >= 500 || r.status === 429) && (await c.match(req, { ignoreSearch: true })) || r;
-  } catch (e) {
-    const hit = await c.match(req, { ignoreSearch: true });
-    if (hit) return hit;
-    return fetch(req);
-  }
+    const r = await fetch(req, { signal: ctl.signal });
+    if (!r.body) return r;
+    const rd = r.body.getReader(), parts = [];
+    for (;;) { tick(); const { done, value } = await rd.read(); if (done) break; parts.push(value); }
+    return new Response(new Blob(parts), { status: r.status, statusText: r.statusText, headers: r.headers });
+  } finally { clearTimeout(still); clearTimeout(all); }
 }
-async function staleWhileRevalidate(req) {
+// an HTML page answered where code, a style or data was asked for (a portal, a broken server): never kept
+const wrongKind = (url, r) => /\.(?:js|css|json|svg|png|webp)(?:\?|$)/.test(url) && /text\/html/.test(r.headers.get('content-type') || '');
+const num = name => +(/v(\d+)$/.exec(name) || [0, 0])[1];
+const sha = async r => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await r.arrayBuffer()))].map(b => b.toString(16).padStart(2, '0')).join('');
+
+async function releaseList() {
+  const r = await fetchWhole(new Request(LIST, { cache: 'no-cache' }), FILE_STALL, FILE_TOTAL);
+  if (!r.ok) throw new Error(`shell.json: ${r.status}`);
+  const j = await r.json();
+  if (j.v !== V) throw new Error(`shell.json is of ${j.v}, this worker is ${V}`);
+  const missing = SHELL.filter(u => !j.files[u]);
+  if (missing.length) throw new Error(`shell.json misses ${missing[0]}`);
+  return j.files;
+}
+
+// Every file into STAGE first (a failed try leaves what it got for the next one), then into the version's cache: that cache exists only whole.
+// A file an older cache already holds byte for byte is not downloaded again.
+async function install() {
+  const list = LENIENT ? null : await releaseList();
+  const names = await caches.keys(), had = names.filter(k => k.startsWith('stage-') || k.startsWith('ct-v'));
+  const stage = await caches.open(STAGE);
+  const one = async u => {
+    const want = list && list[u];
+    if (want) {
+      for (const k of had) {
+        const hit = await (await caches.open(k)).match(u, { ignoreVary: true });
+        if (hit && await sha(hit.clone()) === want) return stage.put(u, hit);
+      }
+    }
+    const r = await fetchWhole(new Request(u, { cache: 'no-cache' }), FILE_STALL, FILE_TOTAL);
+    if (!r.ok || wrongKind(u, r)) throw new Error(`${u}: ${r.status}`);
+    if (want && await sha(r.clone()) !== want) throw new Error(`${u} is not the release's file`);
+    await stage.put(u, r);
+  };
+  const queue = [...SHELL];
+  let failed = null;
+  await Promise.all(Array.from({ length: 6 }, async () => { while (queue.length && !failed) await one(queue.shift()).catch(e => { failed = e; }); }));
+  if (failed) throw failed;
   const c = await caches.open(V);
-  const hit = await c.match(req);
-  const net = fetch(req).then(r => { if (r.ok) c.put(req, r.clone()); return r; }).catch(() => null);
-  return hit || (await net) || fetch(req);
+  try { for (const u of SHELL) await c.put(u, await stage.match(u)); }
+  catch (e) { if (!names.includes(V)) await caches.delete(V); throw e; }
 }
+
+// Pins: the worker under a page changes only when that page asks for it, or when another tab asked. Such another tab goes on getting the files
+// of the version it started with, and that version's cache stays until no page uses it.
+let pinsRead = null;
+const pinState = () => pinsRead || (pinsRead = caches.open(PINS).then(c => c.match('./__pins')).then(r => (r ? r.json() : null)).catch(() => null).then(s => s || { active: null, pins: {} }));
+const savePins = s => caches.open(PINS).then(c => c.put('./__pins', new Response(JSON.stringify(s)))).catch(() => {});
+
+const oldCache = k => (k.startsWith('ct-') && k !== V && k !== 'fonts-ct' && k !== 'sounds-ct' && k !== 'models-ct' && !(k.startsWith('ct-v') && num(k) > num(V))) || (k.startsWith('art-ct') && k !== ART);
+async function dropOld(s) {
+  const pinned = new Set(Object.values(s.pins));
+  for (const k of await caches.keys()) if (oldCache(k) && !pinned.has(k)) await caches.delete(k);
+}
+
+async function activate() {
+  const names = await caches.keys();
+  // (a page of the older version may have deleted this version's cache while it waited: what STAGE holds goes back)
+  if (names.includes(STAGE)) {
+    const stage = await caches.open(STAGE), c = await caches.open(V), have = new Set((await c.keys()).map(r => r.url));
+    for (const r of await stage.keys()) if (!have.has(r.url)) await c.put(r, await stage.match(r));
+  }
+  const s = await pinState();
+  const before = s.active && s.active !== V && names.includes(s.active) ? s.active : names.filter(k => k.startsWith('ct-v') && num(k) < num(V)).sort((a, b) => num(a) - num(b)).pop();
+  const pins = {};
+  for (const w of await self.clients.matchAll({ type: 'window' })) { const k = s.pins[w.id] || before; if (k && k !== V) pins[w.id] = k; }
+  Object.assign(s, { active: V, pins });
+  await savePins(s);
+  await dropOld(s);
+  for (const k of names) if (k.startsWith('stage-') && num(k) <= num(V)) await caches.delete(k);
+  await self.clients.claim();
+}
+// a new page: forget the pins of pages that are gone, and the caches nobody uses any more
+async function prune() {
+  const s = await pinState();
+  if (!Object.keys(s.pins).length) return;
+  const alive = new Set((await self.clients.matchAll({ type: 'all', includeUncontrolled: true })).map(c => c.id));
+  let gone = false;
+  for (const id of Object.keys(s.pins)) if (!alive.has(id)) { delete s.pins[id]; gone = true; }
+  if (!gone) return;
+  await savePins(s);
+  await dropOld(s);
+}
+// the cache this request's page runs from
+async function versionOf(e) {
+  if (e.request.mode === 'navigate') return V;
+  const s = await pinState(), pin = s.pins[e.clientId];
+  // (a worker a pinned page starts is its own client: it gets the same version)
+  if (pin && e.resultingClientId && /worker$/.test(e.request.destination)) { s.pins[e.resultingClientId] = pin; savePins(s); }
+  return pin || V;
+}
+
+self.addEventListener('install', e => { e.waitUntil(install()); });
+self.addEventListener('activate', e => { e.waitUntil(activate()); });
+self.addEventListener('message', e => { if (e.data === 'ct-skip') self.skipWaiting(); });
+
+let listed = null; // the paths of the SHELL files: only an install writes them
+const inShell = path => (listed || (listed = new Set(SHELL.map(u => new URL(u, location.href).pathname)))).has(path);
+
+// From the network, whole and under a limit; a copy kept under the same path beats an answer that shows the server is in trouble.
+function fromNet(req, c, keep) {
+  const p = new URL(req.url).pathname;
+  return fetchWhole(req).then(r => {
+    const bad = wrongKind(p, r);
+    if (r.ok && keep && !bad) c.put(req, r.clone());
+    // the server is in trouble (or refuses for now, or answers with a page instead): a copy kept here is better than its answer
+    return r.status >= 500 || r.status === 429 || bad ? c.match(req, { ignoreSearch: true, ignoreVary: true }).then(k => k || r) : r;
+  });
+}
+// data files and images outside SHELL: a kept copy at once, refreshed in the background
+async function staleWhileRevalidate(req, c, keep) {
+  const old = await c.match(req, { ignoreSearch: true, ignoreVary: true }), net = fromNet(req, c, keep);
+  if (!old) return net;
+  net.catch(() => {});
+  return old;
+}
+
+// The app's own files: the page's version has them; what it does not hold comes from the network.
+async function appFile(e) {
+  const req = e.request, url = new URL(req.url), p = url.pathname, nav = req.mode === 'navigate';
+  const name = await versionOf(e), c = await caches.open(name);
+  const hit = await c.match(req, { ignoreSearch: nav, ignoreVary: true });
+  // (a page on an older version is served all that its cache holds: the release after it may have dropped a file it still needs)
+  if (hit && (nav || name !== V || inShell(p))) return hit;
+  const code = nav || (/\.(js|html|css|json)$/.test(p) && !/\/data\//.test(p));
+  const keep = !nav && !url.search && name === V && !inShell(p);
+  if (!code) return /\/data\/|\/lib\/|\.(png|svg|webp)$/.test(p) ? staleWhileRevalidate(req, c, keep) : fetch(req);
+  return fromNet(req, c, keep).catch(async err => { const k = await c.match(req, { ignoreSearch: true, ignoreVary: true }); if (k) return k; throw err; });
+}
+
 // The Firebase SDK: cache-first into SDK. Only ok responses are stored; storing one removes the files of older SDK versions.
 const sdkVersion = url => new URL(url).pathname.split('/')[2];
 async function cacheFirstSdk(req) {
@@ -139,8 +269,9 @@ self.addEventListener('fetch', e => {
   if (url.origin === location.origin) {
     const own = req.mode === 'navigate' ? /[?&](signin|noiso)\b/.test(url.search) : null;
     const p = url.pathname;
-    const pick = () => /\/engine\/(?:sf19-lite-mt|stockfish-19-lite-single)\.(?:js|wasm)$/.test(p) ? cacheFirstLite(req) : /\/engine\//.test(p) ? fetch(req) : /\/data\/explorer\/s[0-9a-f]+\.json$/.test(p) ? cacheFirstExplorer(req) : /\/models\/maia1\/.+\.pb\.gz$/.test(p) ? cacheFirstModels(req) : /\/lib\/cm-assets\/pieces\/|\/img\/boards\/|\/img\/(?:stickers|crests|mascot)\//.test(p) ? cacheFirstArt(req) : /\/sounds\/.+\.wav$/.test(p) ? cacheFirstSounds(req) : (req.mode === 'navigate' || /\.(js|html|css|json)$/.test(p) && !/\/data\//.test(p)) ? networkFirst(req) : /\/data\/|\/lib\/|\.(png|svg|webp)$/.test(p) ? staleWhileRevalidate(req) : fetch(req);
+    const pick = () => /\/engine\/(?:sf19-lite-mt|stockfish-19-lite-single)\.(?:js|wasm)$/.test(p) ? cacheFirstLite(req) : /\/engine\//.test(p) ? fetch(req) : /\/data\/explorer\/s[0-9a-f]+\.json$/.test(p) ? cacheFirstExplorer(req) : /\/models\/maia1\/.+\.pb\.gz$/.test(p) ? cacheFirstModels(req) : /\/lib\/cm-assets\/pieces\/|\/img\/boards\/|\/img\/(?:stickers|crests|mascot)\//.test(p) ? cacheFirstArt(req) : /\/sounds\/.+\.wav$/.test(p) ? cacheFirstSounds(req) : appFile(e);
     e.respondWith((own !== null ? Promise.resolve(own) : clientNoIso(e)).then(no => isolate(pick(), no)));
+    if (req.mode === 'navigate') e.waitUntil(prune().catch(() => {}));
     return;
   }
   // Firebase's own traffic (sign-in, database) and Chess.com / Lichess always go to the network untouched
