@@ -68,9 +68,12 @@ test('lib/chess.js patch: verbose moves, move() and playUci give what the librar
       assert.deepEqual(JSON.stringify(d.move(m.san)), JSON.stringify(m));
       assert.equal(b.playUci(m.from + m.to + (m.promotion || '')), true);
       assert.equal(b.fen(), a.fen()); assert.equal(b.hash(), a.hash()); assert.equal(b.isThreefoldRepetition(), a.isThreefoldRepetition());
+      const p = new Chess(fen); p.playSan(m.san); assert.equal(p.fen(), a.fen()); assert.equal(p.hash(), a.hash()); assert.equal(p.history().length, 1);
     }
   }
   assert.ok(n > 1000);
+  for (const bad of ['e5', 'Nd4', 'O-O', 'x', '']) assert.throws(() => new Chess().playSan(bad), Error, bad);
+  for (const loose of ['Ng1f3', 'Pe2e4', 'e2e4', 'Nf3!?']) { const a = new Chess(), b = new Chess(); a.move(loose); b.playSan(loose); assert.equal(b.fen(), a.fen(), loose); }
   assert.equal(new Chess().playUci('e2e5'), false); assert.equal(new Chess().playUci('e7e8'), false);
 });
 
