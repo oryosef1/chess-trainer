@@ -117,4 +117,7 @@ export const HE_GAPS = {
   "check his ⟦0⟧ until it has to stand in front of the ⟦1⟧, and use that move to bring your ⟦2⟧ closer.": "תיתן שח ל⟦0⟧ שלו עד שהוא חייב לעמוד לפני ה⟦1⟧, ותנצל את המסע הזה כדי לקרב את ה⟦2⟧ שלך.",
   "put your ⟦0⟧ and ⟦1⟧ on the squares in front of his pawns, and just wait.": "תעמיד את ה⟦0⟧ וה⟦1⟧ שלך על המשבצות שלפני הרגלים שלו, ופשוט תחכה.",
   "activate your ⟦0⟧, and before every move check his checks, captures and threats.": "תפעיל את ה⟦0⟧ שלך, ולפני כל מסע תבדוק את השחים, הלקיחות והאיומים שלו.",
+  'Move ⟦0⟧ cannot be played there.': 'אי אפשר לשחק שם את המסע ⟦0⟧.',
+  '⟦0⟧ game could not be read.': 'משחק אחד לא נקרא.',
+  '⟦0⟧ games could not be read.': '⟦0⟧ משחקים לא נקראו.',
 };

@@ -2,7 +2,7 @@
 // paste field and one button, Analyse. It covers the analysis page (root: #view, or "Analyze from here") and has its own history entry: every
 // way out goes through Back, so the phone's Back returns to the board he left.
 import { Board } from './board.js';
-import { START_FEN, readFen, fenOf, placementOf, castlingOf, problemOf, readPaste } from './setup.js';
+import { START_FEN, readFen, fenOf, placementOf, castlingOf, problemOf, readPaste, badMove } from './setup.js';
 import { trNow } from './i18n.js';
 
 const NOT_VALID = 'That isn\'t a valid position or game.';
@@ -57,7 +57,8 @@ export function openSetup(root, o) {
     el.dataset.fen = fenOf(state);
     for (const b of pal.querySelectorAll('[data-p]')) b.setAttribute('aria-pressed', String(tool === b.dataset.p));
     for (const b of el.querySelectorAll('[data-turn]')) b.setAttribute('aria-pressed', String(state.turn === b.dataset.turn));
-    const bad = invalid ? NOT_VALID : problemOf(state);
+    const broken = invalid ? badMove(paste.value) : null; // (a game with a move that cannot be played says which)
+    const bad = broken ? `Move ${broken} cannot be played there.` : invalid ? NOT_VALID : problemOf(state);
     const note = bad || said || (pgn ? (pgn.vars.length ? 'A game with side lines: it opens at its last move.' : 'A game: it opens at its last move.') : '');
     const msg = $('#pmsg'); msg.textContent = note; msg.className = 'msg' + (bad ? ' bad' : '');
     $('#pset').disabled = !!bad;

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from '../lib/chess.js';
-import { START_FEN, piecesOf, placementOf, castlingOf, fenOf, readFen, completeFen, problemOf, readPgn, readPaste, seedVars } from '../js/setup.js';
+import { START_FEN, piecesOf, placementOf, castlingOf, fenOf, readFen, completeFen, problemOf, readPgn, readPaste, seedVars, badMove } from '../js/setup.js';
 
 const at = text => readFen(text);
 const why = text => problemOf(at(text));
@@ -114,4 +114,16 @@ test('pasted side lines join the board\'s kept lines without doubling', () => {
 test('a state written out is read back the same', () => {
   const s = at('r3k2r/8/8/8/8/8/8/R3K2R b Kq - 5 20');
   assert.deepEqual(at(fenOf(s)), s);
+});
+
+test('a game with a move that cannot be played says which move', () => {
+  const head = '[Event "x"]\n[White "A"]\n[Black "B"]\n\n';
+  assert.equal(badMove(`${head}1. e4 e5 2. Nf3 Nc6 3. Bc4 Nxd5 4. O-O 1-0`), '3...Nxd5');
+  assert.equal(badMove('1.e4 e5 2.Qxf7+??'), '2.Qxf7+'); // (the marks after the move are not part of it)
+  assert.equal(badMove('1. e4 (1. d5) e5 2. Ke3 *'), '2.Ke3'); // (a side line is not the game)
+  assert.equal(badMove('[FEN "4k3/8/8/8/8/8/4P3/4K3 w - - 0 30"]\n30. e4 Kd7 31. e6'), '31.e6');
+  assert.equal(badMove(`${head}1. e4 e5 1-0\n\n[Event "y"]\n\n1. e4 e5 1-0`), null); // (the first game is whole)
+  assert.equal(badMove(`${head}1. e4 e5 2. Nf3 Nc6 1/2-1/2`), null);
+  assert.equal(badMove('not a game at all'), null);
+  assert.equal(badMove(''), null);
 });

@@ -57,7 +57,7 @@ import { installKeys, mainButtons } from './keys.js';
 import { gradeMove, closer, retryPlies, nextPly, nearestPly, sameMove, TOL, MARGIN } from './retry.js';
 import * as RVL from './rvlines.js';
 import { openSetup } from './setupview.js';
-import { seedVars } from './setup.js';
+import { seedVars, badMove } from './setup.js';
 import { T as LT } from './rvlinestext.js';
 import * as PGN from './pgn.js'; // PGN export (a game or the analysis board as text)
 import { openShare, closeShare } from './pgnshare.js';
@@ -11551,8 +11551,8 @@ function vImport() {
     runImport(text, liGames);
     if (errs.length) pr.insertAdjacentHTML('afterbegin', errs.join(''));
   };
-  $('#file').onchange = async ev => { const f = ev.target.files && ev.target.files[0]; if (f) { runImport(await f.text()); ev.target.value = ''; } };
-  $('#go').onclick = () => { const t = $('#paste').value.trim(); if (t) { $('#prog').scrollIntoView({ block: 'center' }); runImport(t); } };
+  $('#file').onchange = async ev => { const f = ev.target.files && ev.target.files[0]; if (f) { runImport(await f.text(), null, true); ev.target.value = ''; } };
+  $('#go').onclick = () => { const t = $('#paste').value.trim(); if (t) { $('#prog').scrollIntoView({ block: 'center' }); runImport(t, null, true); } };
 }
 const header = (pgn, k) => { const m = new RegExp('\\[' + k + ' "([^"]*)"\\]').exec(pgn); return m ? m[1] : ''; };
 function parsePgn(pgn) {
@@ -11586,10 +11586,10 @@ function parsePgn(pgn) {
     eco: header(pgn, 'ECOUrl').split('/').pop(), term: header(pgn, 'Termination'), ...(FP.pgnOnChessCom(pgn) ? { site: 'chess.com' } : {}), // (site: the fair-play check asks only about Chess.com games)
     san: hist.map(h => h.san), uci: hist.map(h => h.lan), clk, ev: [], engine: 'sf19-lite-single', nodes: [100000, 60000] };
 }
-async function runImport(text, li = null) {
+async function runImport(text, li = null, own = false) {
   if (S.importing) { const pr = $('#prog'); if (pr) pr.insertAdjacentHTML('afterbegin', '<p class="msg warn">An import is already running. Wait for it to finish.</p>'); return; }
   S.importing = true;
-  try { await runImport2(text, li); } finally { S.importing = false; }
+  try { await runImport2(text, li, own); } finally { S.importing = false; }
 }
 // A game whose analysis is done: it joins the games, gets its labels and XP, is saved and feeds the line checks and the surprise scan.
 // `scan: false` leaves the two scans to the caller (an import of several games scans once at the end).
@@ -11894,37 +11894,41 @@ function tickImport() {
   if (pe && pe.dataset.t !== et) { pe.dataset.t = et; pe.textContent = et; }
 }
 // Import (a pasted text, a file, Chess.com, or `li`: the games Lichess's export gave, js/sites.js): the new games join the queue and this screen
-// follows it to the end.
-async function runImport2(text, li = null) {
+// follows it to the end. `own`: he brought the text himself (pasted or a file), so a game that cannot be read says which move stops it.
+async function runImport2(text, li = null, own = false) {
   surScanOnce(); // the older games are scanned first, so the count after the import is only the new games
   const prog = $('#prog');
-  const c = text ? pickNew(text, parsePgn, S.games, S.queue) : { fresh: [], dups: [], skipped: 0 };
+  const unread = [];
+  const c = text ? pickNew(text, b => { const g = parsePgn(b); if (!g) unread.push(b); return g; }, S.games, S.queue) : { fresh: [], dups: [], skipped: 0 };
+  const broken = own ? unread.map(b => badMove(b)).filter(Boolean) : [];
+  const brokenNote = others => (!broken.length ? '' : `<p class="msg ${others ? 'warn' : 'bad'}" id="broken">${others || broken.length > 1 ? `<span>${broken.length === 1 ? '1 game' : `${broken.length} games`} could not be read.</span> ` : ''}<span>Move ${esc(broken[0])} cannot be played there.</span></p>`);
   const l = li ? pickFresh(li, S.games, [...S.queue, ...c.fresh]) : { fresh: [], dups: [] };
   const fresh = [...c.fresh, ...l.fresh].sort((a, b) => a.end - b.end), dups = [...c.dups, ...l.dups], skipped = c.skipped;
   if (!fresh.length) {
     if (dups.length) prog.innerHTML = `<p class="msg ok">${dups.length === 1 ? 'This game is already in your games.' : `All ${dups.length} games are already in your games.`}</p>
-      <div class="list">${dups.slice(0, 5).map(g => `<a class="item" href="#game-${g.rid}"><span><b>${nm(oppName(g.opp))}</b><br><small>${shortDate(g.end * 1000)} · open its review</small></span></a>`).join('')}</div>`;
-    else if (S.queue.length) { prog.innerHTML = '<div id="qprog"></div>'; tickImport(); }
+      <div class="list">${dups.slice(0, 5).map(g => `<a class="item" href="#game-${g.rid}"><span><b>${nm(oppName(g.opp))}</b><br><small>${shortDate(g.end * 1000)} · open its review</small></span></a>`).join('')}</div>${brokenNote(true)}`;
+    else if (S.queue.length) { prog.innerHTML = `${brokenNote(true)}<div id="qprog"></div>`; tickImport(); }
+    else if (broken.length) prog.innerHTML = brokenNote(false);
     else if (/https?:\/\//.test(text) && !/\[Event /.test(text)) prog.innerHTML = `<p class="msg bad">That's a link, not the game itself.</p><p>The app can't open Chess.com. In the Chess.com app, open the game, tap Share, choose PGN and copy it, then paste it here.${S.meta.legacy ? ' Or send the link to Claude in your chat, and Claude can import it for you.' : ''}</p>`;
     else if (skipped) prog.innerHTML = isBlitz() ? `<p class="msg bad">No rapid or blitz games in this text.</p><p>Only your own games at 3 minutes or longer are imported; bullet is skipped.</p>` : `<p class="msg bad">No rapid games in this text.</p><p>Only your own games at 10 minutes or longer are imported; blitz and bullet are skipped.</p>${S.games.length ? '' : rapidOnlyHtml()}`;
     else prog.innerHTML = `<p class="msg bad">No game found in this text.</p><p>Paste the full PGN: it starts with lines like [Event "Live Chess"] followed by the moves.</p>`;
     return;
   }
-  prog.innerHTML = '<div id="qprog"></div>';
+  prog.innerHTML = `${brokenNote(true)}<div id="qprog"></div>`;
   const todo = new Set((await takeStored(fresh)).map(g => g.id)); // (a game the cloud job or another device finished is taken as it is)
   enqueue([...c.fresh, ...LI.queueOrder(l.fresh)].filter(g => todo.has(g.id))); // (Lichess's games where it saw a big mistake of his first)
   tickImport();
   if (S.sync.running) await S.sync.running; else await pumpQueue();
   const pr = $('#prog'); if (!pr || !pr.isConnected) return;
   const done = fresh.filter(g => S.byId[g.id]);
-  if (done.length < fresh.length) { pr.innerHTML = `<p class="msg bad"><span>The engine stopped.</span>${S.sync.err ? ` <bdi data-notr>(${esc(S.sync.err)})</bdi>` : ''} <span>${done.length} of ${fresh.length} games are added; the rest are waiting and go on when it is back.</span></p>`; if (!done.length) return; }
+  if (done.length < fresh.length) { pr.innerHTML = `<p class="msg bad"><span>The engine stopped.</span>${S.sync.err ? ` <bdi data-notr>(${esc(S.sync.err)})</bdi>` : ''} <span>${done.length} of ${fresh.length} games are added; the rest are waiting and go on when it is back.</span></p>${brokenNote(true)}`; if (!done.length) return; }
   const newest = done[done.length - 1];
   const bl = done.reduce((s, g) => s + nBl(g), 0), clean = done.filter(g => !nBl(g)).length;
   sfx.good();
   const freshIds = new Set(done.map(x => x.id)); const surN = Object.values(S.deck).filter(x => x.kind === 'sur' && surOn(x) && freshIds.has(x.gameId) && x.reps === 0).length;
   { const lg = $('#lastg'); if (lg && newest) lg.textContent = `Last game: ${oppName(newest.opp)}, ${shortDate(newest.end * 1000)}`; }
   pr.innerHTML = `<p class="msg ok"><span>${done.length} game${done.length > 1 ? 's' : ''} added.</span> <span>${clean} of ${done.length} without a clear blunder.</span>${bl ? ` <span>Blunders to fix: ${bl}.</span>` : ''}</p>${surN ? `<p class="banner"><span>${surN === 1 ? "Your opponent played a move your lines don't cover." : `Your opponents played ${surN} moves your lines don't cover.`}</span> <a href="#surprise">${surN === 1 ? 'Learn the answer' : 'Learn the answers'}</a></p>` : ''}
-    <div class="row"><a href="#game-${newest.rid}"><button type="button">Review the newest game</button></a><a href="#today"><button type="button" class="alt">Today</button></a></div>`;
+    <div class="row"><a href="#game-${newest.rid}"><button type="button">Review the newest game</button></a><a href="#today"><button type="button" class="alt">Today</button></a></div>${brokenNote(true)}`;
   S.sync.ready = null; refreshPill();
 }
 

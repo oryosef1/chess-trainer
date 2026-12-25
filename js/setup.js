@@ -92,22 +92,52 @@ export function problemOf({ pieces, turn }) {
 }
 
 /* ----- a pasted game (PGN): the main line and its side lines ----- */
+// the movetext alone: headers, comments, NAGs and move numbers gone, every result written "*"
+const movetext = s => s.replace(/\[\s*\w+\s+"(?:[^"\\]|\\.)*"\s*\]/g, ' ').replace(/\{[^}]*\}/g, ' ').replace(/;[^\n]*/g, ' ').replace(/^%.*$/gm, ' ')
+  .replace(/\$\d+/g, ' ').replace(/\b0-0-0\b/g, 'O-O-O').replace(/\b0-0\b/g, 'O-O').replace(/(1-0|0-1|1\/2-1\/2|\*)/g, ' * ').replace(/\d+\s*\.+|…/g, ' ');
+const NOT_A_MOVE = /^([!?+=\-.#/±∓⩲⩱∞□<>]+|e\.p\.|N|TN)$/;
+// where the movetext starts: the FEN header's position (null when it cannot be), else the first position
+function startOf(s) {
+  const header = /\[\s*FEN\s+"([^"]*)"\s*\]/i.exec(s);
+  const start = header ? completeFen(header[1]) : START_FEN;
+  return !start || problemOf(readFen(start)) ? null : { start, header: !!header };
+}
+// The first move of the main line that cannot be played, as "14...Nxd5", or null (also when what stops the text does not look like a move).
+// Only the first game of the text is read.
+export function badMove(text) {
+  const s = String(text || ''), from = startOf(s);
+  if (!from) return null;
+  const c = new Chess(from.start);
+  let depth = 0;
+  for (const t of movetext(s).match(/\(|\)|[^\s()]+/g) || []) {
+    if (t === '(') depth++; else if (t === ')') depth = Math.max(0, depth - 1);
+    else if (t === '*' && !depth) return null;
+    else if (!depth && t !== '*' && !NOT_A_MOVE.test(t)) {
+      const at = `${c.moveNumber()}${c.turn() === 'w' ? '.' : '...'}`;
+      try { c.move(t); } catch (e) {
+        const move = t.replace(/[!?]+$/, '');
+        return /^([KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](=?[QRBNqrbn])?|O-O(-O)?)[+#]?$/.test(move) ? at + move : null;
+      }
+    }
+  }
+  return null;
+}
+
 // -> { start: fen, end: fen (after the main line), moves: [uci], vars: [{ at, moves: [{ uci, san, fen, over }] }] }, or null when it is not a game.
 // A side line is kept as the analysis board keeps one (js/rvlines.js): from main ply `at`, one level (a line inside a line is kept as a second
 // line that carries the moves before it). A side line is cut at a move that cannot be played; an impossible main line makes the whole paste invalid.
 export function readPgn(text) {
   let s = String(text || '');
-  const header = /\[\s*FEN\s+"([^"]*)"\s*\]/i.exec(s);
-  const start = header ? completeFen(header[1]) : START_FEN;
-  if (!start || problemOf(readFen(start))) return null;
-  s = s.replace(/\[\s*\w+\s+"(?:[^"\\]|\\.)*"\s*\]/g, ' ').replace(/\{[^}]*\}/g, ' ').replace(/;[^\n]*/g, ' ').replace(/^%.*$/gm, ' ')
-    .replace(/\$\d+/g, ' ').replace(/\b0-0-0\b/g, 'O-O-O').replace(/\b0-0\b/g, 'O-O').replace(/(1-0|0-1|1\/2-1\/2|\*)/g, ' ').replace(/\d+\s*\.+|…/g, ' ');
+  const from = startOf(s);
+  if (!from) return null;
+  const { start, header } = from;
+  s = movetext(s).replace(/\*/g, ' ');
   const main = { moves: [], dead: false }, sides = [], stack = [];
   let line = main;
   for (const t of s.match(/\(|\)|[^\s()]+/g) || []) {
     if (t === '(') { stack.push(line); line = { moves: line.moves.slice(0, -1), dead: line.dead || !line.moves.length }; sides.push(line); continue; }
     if (t === ')') { if (stack.length) line = stack.pop(); continue; }
-    if (/^([!?+=\-.#/±∓⩲⩱∞□<>]+|e\.p\.|N|TN)$/.test(t) || line.dead) continue;
+    if (NOT_A_MOVE.test(t) || line.dead) continue;
     const c = new Chess(line.moves.length ? line.moves[line.moves.length - 1].fen : start);
     let m; try { m = c.move(t); } catch (e) { if (line === main) return null; line.dead = true; continue; }
     line.moves.push({ uci: m.lan, san: m.san, fen: c.fen(), over: c.isGameOver() });
