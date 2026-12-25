@@ -120,7 +120,8 @@ export async function analyzehere({ url, browser }) {
         if (quizSeen) check(dev, 'line: no button while the question is open (and it does not open)', !quizSeen.shown && !quizSeen.opened, JSON.stringify(quizSeen));
         let s0 = await page.evaluate(() => ({ k: window.__ct.line.k(), fen: window.__tb.fen() }));
         const legal = new Chess(s0.fen).moves({ verbose: true }).filter(m => m.san !== pick.moves[s0.k] && !m.captured).sort((a, b) => (a.san < b.san ? 1 : -1));
-        for (const m of legal) { await playUci(page, uciOf(m)); await sleep(page, 700); if (await page.evaluate(() => window.__ct.line.errors() > 0)) break; await waitFor(page, () => window.__tb.inputOn, 4000); }
+        // (a wrong move is first asked of the engine, "Checking…" with the board shut: the next one only once that verdict is in, so it is one slip)
+        for (const m of legal) { await playUci(page, uciOf(m)); await sleep(page, 700); await waitFor(page, () => window.__ct.line.errors() > 0 || window.__tb.inputOn, 30000); if (await page.evaluate(() => window.__ct.line.errors() > 0)) break; }
         await waitFor(page, () => window.__tb.inputOn, 6000);
         const before = await page.evaluate(() => ({ k: window.__ct.line.k(), errors: window.__ct.line.errors(), round: window.__ct.line.round(), fen: window.__tb.fen(), input: window.__tb.inputOn, msg: document.querySelector('#msg').textContent }));
         check(dev, 'line: mid-round with a slip, the board waits for his move', before.errors === 1 && before.input && before.k >= pick.from, JSON.stringify(before));
@@ -190,28 +191,32 @@ export async function analyzehere({ url, browser }) {
         const c1 = await a1At(page, '#view');
         check(dev, `flip: ${phone ? 'the button' : 'F'} turns the line's board (a1 to the other corner${pick.side === 'w' ? ', the top right' : ''})`, turned(c0, c1) && (pick.side !== 'w' || (c1.right && c1.top)) && await page.evaluate(() => window.__tb.inputOn), JSON.stringify({ c0, c1 }));
         await page.evaluate(() => window.scrollTo(0, 0)); if (phone) await shot(page, `flip-line-${sfx}`);
-        { const st = await page.evaluate(() => ({ k: window.__ct.line.k(), fen: window.__tb.fen() })), m = new Chess(st.fen).move(pick.moves[st.k]);
-          await tapSq(page, '#view', m.from, phone); await sleep(page, 300); await tapSq(page, '#view', m.to, phone);
-          const mv = await waitFor(page, k => window.__ct.line.k() !== k && !/^Not this one/.test(document.querySelector('#msg').textContent), 6000, st.k); // (the last move ends the round: k goes back to its start)
-          const dbg = mv ? null : await page.evaluate(() => ({ k: window.__ct.line.k(), fen: window.__tb.fen(), input: window.__tb.inputOn, held: window.__tb.held, sel: document.querySelectorAll('#view #b .mk-sel').length, msg: document.querySelector('#msg').textContent, y: window.scrollY, top: document.querySelector('#view #b').getBoundingClientRect().top }));
-          check(dev, 'flip: a move by taps on the turned board is taken (the right square)', mv, JSON.stringify({ st, san: m.san, dbg })); }
         if (phone) { // the top bar at 360 px: the "..." button beside the title; its menu lists the three actions; no sideways scroll
+          // (before the move by taps: that one may be the line's last, and while the line's question is coming the analysis button is rightly gone)
           await page.setViewportSize({ width: 360, height: 780 }); await sleep(page, 600);
           await page.click('#view .topbar .tmb');
-          const tb = await page.evaluate(() => { const t = document.querySelector('#view .topbar .tt b').getBoundingClientRect(), m = document.querySelector('#view .topbar .tmb').getBoundingClientRect(), ic = [...document.querySelectorAll('#view .topbar .ana, #view .topbar .flip, #view .topbar .bsz')].filter(b => b.getClientRects().length).map(b => b.getBoundingClientRect()); return { icons: ic.length, ok: [m, ...ic].every(r => r.right <= innerWidth + 1 && r.left >= 0), clear: document.documentElement.dir === 'rtl' ? m.right <= t.left + 1 : m.left >= t.right - 1 }; });
+          const tb = await page.evaluate(() => { const t = document.querySelector('#view .topbar .tt b').getBoundingClientRect(), m = document.querySelector('#view .topbar .tmb').getBoundingClientRect(), el = [...document.querySelectorAll('#view .topbar .ana, #view .topbar .flip, #view .topbar .bsz')].filter(b => b.getClientRects().length), ic = el.map(b => b.getBoundingClientRect()); return { icons: ic.length, which: el.map(b => b.classList[0]), round: window.__ct.line.round(), k: window.__ct.line.k(), quiz: !!document.querySelector('#qopts'), ok: [m, ...ic].every(r => r.right <= innerWidth + 1 && r.left >= 0), clear: document.documentElement.dir === 'rtl' ? m.right <= t.left + 1 : m.left >= t.right - 1 }; });
           await page.keyboard.press('Escape');
           const sc = await noHorizontalScroll(page);
           check(dev, 'flip: the top bar at 360 px holds the menu beside the title, and the menu its three actions', tb.icons === 3 && tb.ok && tb.clear && sc.ok, JSON.stringify({ tb, sc: sc.ok }));
           await shot(page, `flip-topbar-360${en ? '' : '-he'}`);
           await page.setViewportSize({ width: 390, height: 844 }); await sleep(page, 400);
         }
+        { const st = await page.evaluate(() => ({ k: window.__ct.line.k(), fen: window.__tb.fen() })), m = new Chess(st.fen).move(pick.moves[st.k]);
+          await tapSq(page, '#view', m.from, phone); await sleep(page, 300); await tapSq(page, '#view', m.to, phone);
+          const mv = await waitFor(page, k => window.__ct.line.k() !== k && !/^Not this/.test(document.querySelector('#msg').textContent), 6000, st.k); // (the last move ends the round: k goes back to its start)
+          const dbg = mv ? null : await page.evaluate(() => ({ k: window.__ct.line.k(), fen: window.__tb.fen(), input: window.__tb.inputOn, held: window.__tb.held, sel: document.querySelectorAll('#view #b .mk-sel').length, msg: document.querySelector('#msg').textContent, y: window.scrollY, top: document.querySelector('#view #b').getBoundingClientRect().top }));
+          check(dev, 'flip: a move by taps on the turned board is taken (the right square)', mv, JSON.stringify({ st, san: m.san, dbg })); }
       }
 
       /* ---------- 1b. ◀ ▶ under the board on a tree line; no flicker (Or 2026-12-18) ---------- */
       if (want('lineui')) {
         await page.evaluate(() => { const t = __ct.CD.addDays(__ct.nowCtx().today, 1); for (const T of __ct.activeTrees()) for (const c of Object.values(__ct.cardsOf(T))) { c.due = t; delete c.at; } __ct.daily().newMoves = 0; });
         const pk = await page.evaluate(() => { const learned = P => !!P && !!__ct.pieceItem(P); for (const T of __ct.activeTrees()) { const P = T.P.find(P => !learned(P) && P.requires.length && P.requires.every(r => learned(T.P.find(x => x.id === r))) && P.from >= 6 && P.moves.split(' ').length >= P.from + 4); if (P) return { tree: T.key, id: P.id, line: T.line, side: T.side, moves: P.moves.split(' ') }; } return null; });
-        await go(page, 'openings', 600); await go(page, `${pk.line}-${pk.id}`, 1200); await tap(page, '#rev', phone);
+        await go(page, 'openings', 600);
+        // (part 1 may have left this same line part way, which the app keeps for a day and goes on from: these checks start it guided, from move 1)
+        await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('ctAt:')) localStorage.removeItem(k); });
+        await go(page, `${pk.line}-${pk.id}`, 1200); await tap(page, '#rev', phone);
         await waitFor(page, () => !!(window.__ct.line && window.__tb), 10000);
         const L = () => page.evaluate(() => ({ k: window.__ct.line.k(), errors: window.__ct.line.errors(), round: window.__ct.line.round(), fen: window.__tb.fen(), input: window.__tb.inputOn, shown: window.__tb.cb.getPosition(), viewing: window.__tb.viewing, now: !!document.querySelector('#lm span.now'),
           nav: [...document.querySelectorAll('#bnav button')].map(b => ({ id: b.id, off: b.disabled, hidden: b.hidden, w: Math.round(b.getBoundingClientRect().width), h: Math.round(b.getBoundingClientRect().height) })) }));
