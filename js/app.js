@@ -1746,8 +1746,9 @@ function anaNow() {
   return x;
 }
 function anaPaint() { const b = view.querySelector('.topbar .ana'); if (b) { const off = !anaNow(); if (b.hidden !== off) b.hidden = off; } }
-function anaOpen() {
-  if (ANA || view.hidden) return; const a = anaNow(); if (!a) return;
+// line: { moves, color } to open instead of the position on the board (a move tapped under "What people play here")
+function anaOpen(line = null) {
+  if (ANA || view.hidden) return; const a = line ? anaArgs(line) : anaNow(); if (!a) return;
   const id = ++anaSeq, ov = document.createElement('main');
   ov.id = 'anaview';
   ANA = { id, ov, fn: ANAFN, y: window.scrollY, pace: PACE, tb: window.__tb, done: null };
@@ -5026,7 +5027,8 @@ function vCaroLine(...parts) {
   const paintExpl = () => {
     const fen = lfens[lat], mine = lat < moves.length ? moves[lat] : null, yours = new Chess(fen).turn() === T.side;
     explorerAt($('#expl'), { fen, mark: mine ? { san: mine } : null, markLabel: yours ? 'Your move' : 'In your line', markSays: yours ? 'Your line plays' : 'Your line expects',
-      onPlay: san => { const u = sanToUci(fen, san); if (u) openAnalysis(ANA_START, T.side, here(), { moves: [...shownU, u] }); } });
+      // (the analysis board over this page: Back comes to the same move, with what was open and the place on the page)
+      onPlay: san => { const u = sanToUci(fen, san); if (u) anaOpen({ moves: [...shownU, u], color: T.side }); } });
   };
   boardNav({ at: () => lat, n: () => end.u.length, noLive: true, go: async p => { lat = Math.max(0, Math.min(p, end.u.length)); shownU = end.u.slice(0, lat); await board.set(lfens[lat], true); board.lastMove(lat ? end.u[lat - 1] : null); paintExpl(); } });
   paintExpl();

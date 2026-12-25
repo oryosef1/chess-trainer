@@ -125,8 +125,15 @@ export async function explorer({ url, browser }) {
       for (let k = 0; k < 12 && !marked; k++) { await page.click('#nprev'); await sleep(page, 500); marked = await page.evaluate(() => document.querySelector('#expl .expm.mine')?.dataset.san || ''); }
       const t = await page.evaluate(() => document.querySelector('#expl').innerText);
       check(dev, 'the line screen marks his tree\'s move in the list and says how popular it is', !!marked && /\d+%/.test(t) && (en ? /Your line (plays|expects)/.test(t) && /(Your move|In your line)/.test(t) : HE.test(t)), `${marked} ${t.replace(/\n/g, ' | ').slice(0, 100)}`);
+      // the analysis board opens over the page, so Back comes to the same move, with More still open and the page where it was
+      const place = () => page.evaluate(() => ({ hash: location.hash, more: document.querySelector('#lmore')?.open, y: Math.round(window.scrollY), fen: window.__tb.fen(), moves: document.querySelector('#view .linemoves') !== null }));
+      await page.evaluate(() => document.querySelector('#expl .expm:not(.mine)')?.scrollIntoView({ block: 'center' })); await sleep(page, 400);
+      const was = await place();
       await page.evaluate(() => document.querySelector('#expl .expm:not(.mine)')?.click()); await sleep(page, 1800);
-      check(dev, 'a tap on a move opens the analysis board with it played', await page.evaluate(() => location.hash.startsWith('#analysis') && document.querySelectorAll('#mv button').length >= 1), await page.evaluate(() => location.hash));
+      check(dev, 'a tap on a move opens the analysis board with it played', await page.evaluate(() => document.querySelectorAll('#anaview #mv button').length >= 1), await page.evaluate(() => location.hash));
+      await page.evaluate(() => history.back()); await sleep(page, 1200);
+      const is = await place();
+      check(dev, 'Back: the same move on the board, More still open, the same place on the page', !(await page.$('#anaview')) && is.more === true && is.fen === was.fen && is.hash === was.hash && Math.abs(is.y - was.y) <= 2 && was.y > 0, JSON.stringify({ was, is }));
       check(dev, 'no page errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     } catch (e) { check(dev, 'run finished', false, e.stack || e); }
     await close();
