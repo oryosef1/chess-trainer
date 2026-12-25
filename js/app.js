@@ -6463,7 +6463,7 @@ function structPlay({ title, bar, sub, close, fen, me, note: [text, src], goalTe
     <section class="panel"><p class="prompt" id="prompt"></p><p><b>${esc(SWT.goalPrefix)}</b> <span>${esc(goalText)}</span></p><p class="note" id="stnote">${esc(text)}</p><p class="msg" id="msg"></p><div id="exp" class="explain"></div>
     <p class="note">${esc(src)}</p><div class="row" id="actions"></div></section>`;
   board = new Board($('#b'), { fen, orientation: me });
-  playOut({ startFen: fen, color: me, title, goal, exitLabel: 'Done', onExit, saved, onMoves });
+  playOut({ startFen: fen, color: me, title, goal, exitLabel: 'Done', skipLabel: 'Back', onExit, saved, onMoves });
 }
 // the structure of the week. The Open Sicilian only for someone whose openings lead to it (a Sicilian as White or Black);
 // the others for everyone. `structNow`: the current one (the last one when all are finished), for Today and the Learn pages.

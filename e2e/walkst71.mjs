@@ -80,6 +80,7 @@ export async function walkst71({ url, browser }) {
       };
       check('caro day 5 opens', await start('caro', 5));
       check('no line at the start', !(await text('#stlive')));
+      check('no main button before a result: leaving is a quiet Back', !(await mains()).length && (await text('#exit')) === (en ? 'Back' : 'חזרה'), (await mains()).join());
       await move('f3e5', 'b8d7');
       let t = await text('#stlive');
       check('the taker is named', en ? t === 'On e5, but his knight on d7 can take it.' : hebrew(t) && t.includes('d7'), t);
