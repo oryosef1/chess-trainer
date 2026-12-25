@@ -530,7 +530,7 @@ async function loadSeed2() {
       // only on the positions, so a copy whose ev was replaced keeps them too)
       let took = false;
       if (g.thr && g.thr.p) { const P = (have.thr ||= { v: THR_V, p: {} }).p; for (const [k, v] of Object.entries(g.thr.p)) if (!P[k]) { P[k] = v; took = true; } }
-      if (g.deep && !have.deep) { have.ev = g.ev; have.deep = g.deep; if (g.anav) have.anav = g.anav; S.cls[have.id] = classifyGame(have); setLabels(have); store.put('games', have.id, gameDoc(have)).catch(() => {}); }
+      if (g.deep && !have.deep) { have.ev = g.ev; have.deep = g.deep; delete have.half; if (g.anav) have.anav = g.anav; S.cls[have.id] = classifyGame(have); setLabels(have); store.put('games', have.id, gameDoc(have)).catch(() => {}); }
       else if (took) later.push(have); // classified again (and stored) in idle slices after the first screen
       continue;
     }
@@ -617,6 +617,7 @@ async function loadBackupMemory(data) {
   pruneDeck(); await ensureConvOk(); refMig(); // (the owner rule needs drill D's file)
   syncKick(); // (only with ?sync)
   repairKick(); quickKick(); // (only with ?repair; ?quick)
+  restResume();
   window.__backupLoaded = { games: all.games.length, deck: all.deck.length, reviews: all.reviews.length, at: Date.now() }; // for the e2e tests
 }
 // Today for a fresh profile (no username, nothing saved): the first run (docs/specs/2026-12-19-new-users.md D1-D5) is not built yet, so a
@@ -917,13 +918,16 @@ function pruneDeck() {
 // resume: its searches go on after a stop instead of starting over (the review's check, which a Retry's search stops; js/engine.js requeue)
 // The order within a round is the key moments' first (js/keyrev.js checkNext); onPly() after each position; enough() true: stop there, the game
 // not marked as checked (the rest is searched later).
-async function deepCheck(g, onStep = null, sid = null, { save = null, stale = null, resume = false, onPly = null, enough = null } = {}) {
+async function deepCheck(g, onStep = null, sid = null, { save = null, stale = null, resume = false, onPly = null, enough = null, owner = null } = {}) {
   if (onStep) onStep(0, 0);
+  if (recheckPlies(g).length) g.half = 1; // (kept with the game until the check ends: one left half done is finished later, restCheck)
+  const search = (window.__ct && window.__ct.deepSearch) || ((f, o) => engine.search(f, o)); // (?dev: the e2e stands in for the engine)
   const fens = fensOf(g); let k = 0, total = 0;
   // endgames with 7 pieces or fewer: the tablebase's exact result replaces the engine's guess
   for (let i = 0; i < g.ev.length; i++) {
     if (!g.ev[i] || g.ev[i].tb || TB.pieces(fens[i]) > 7) continue;
     if (sid != null && sid !== SID) return -1;
+    if (stale && stale()) return -1;
     const res = await TB.probe(fens[i]); if (!res) continue;
     const stm = fens[i].split(' ')[1] === 'w' ? 1 : -1, val = c => (c === 'win' ? 1500 : c === 'loss' ? -1500 : 0) * stm;
     const mine = fens[i].split(' ')[1] === g.color;
@@ -944,7 +948,7 @@ async function deepCheck(g, onStep = null, sid = null, { save = null, stale = nu
       if (g.ev[i] && g.ev[i].d) { total--; continue; } // (checked meanwhile: the queue and an open review check the same game)
       if (onStep) onStep(++k, total);
       const mine = fens[i].split(' ')[1] === g.color;
-      const r = await engine.search(fens[i], { nodes: engine.budget('deep'), multipv: mine ? 3 : 1, bg: true, full: true, resume }); // the same budget for both sides; lines of 6+ plies (js/pv.js)
+      const r = await search(fens[i], { nodes: engine.budget('deep'), multipv: mine ? 3 : 1, bg: true, full: true, resume, owner }); // the same budget for both sides; lines of 6+ plies (js/pv.js)
       if (!r.l.length) return -1; // cancelled
       g.ev[i] = { ...r, d: 1 };
       if (save && k % 3 === 0) save(g);
@@ -952,6 +956,7 @@ async function deepCheck(g, onStep = null, sid = null, { save = null, stale = nu
       if (enough && enough()) return k;
     }
   }
+  delete g.half;
   const rule = !g.deep ? RECHECK_RULE : g.deep.r >= 2 ? g.deep.r : null; // a game first checked with an older rule stays on it (recheckPlies), so opening it never starts a new round of deep work
   g.deep = { engine: engine.kind(), at: Date.now(), ...(rule ? { r: rule } : {}) }; // r: 2 = checked with the rule that also looks at his losing moves of 10; 3 = his moves by the same rule as yours
   const dv = S.meta.devices && S.meta.devices[engine.isPhone() ? 'phone' : 'pc'];
@@ -1462,7 +1467,7 @@ let holding = false;
 function holdEngine() { if (!holding) { holding = true; engine.hold(); } }
 function releaseEngine() { if (holding) { holding = false; engine.release(); } }
 const LEAVERS = new Set(); // things a screen undoes when it is left (a key listener)
-function cleanup() { ANAFN = null; DEMO = null; NAVP = null; ONFLIP.clear(); if (rvKeyH) { document.removeEventListener('keydown', rvKeyH); rvKeyH = null; } SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); S.guard = null; releaseEngine(); HU.humanRelease(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
+function cleanup() { ANAFN = null; DEMO = null; NAVP = null; ONFLIP.clear(); if (rvKeyH) { document.removeEventListener('keydown', rvKeyH); rvKeyH = null; } SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); setTimeout(() => restKick(), 0); S.guard = null; releaseEngine(); HU.humanRelease(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
 const NEW_FEATURES = ['surprise', 'refute', 'convert', 'rush', 'vision', 'blind', 'see', 'spar', 'models', 'dtree', 'trades', 'rookend', 'dragon', 'grtree'];
 // nav: a real navigation (a hashchange, go(), leaving a session) animates; 1 = deeper, -1 = shallower. A redraw (routeIdle, a language change) passes nothing.
 let lastDepth = 0, routed = false;
@@ -3128,6 +3133,10 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const unhold = () => { if (!deepPend) return; deepPend = null; if (sid !== SID) return; if (inKr()) kr.checked(); else if (mode === 'step' && !retry && !lineOn) renderCoach(); }; // the check stopped: say what the quick evals say
     // one more position checked: a key moment waiting for it may be shown now (js/keyrev.js sureMoments)
     const onPly = () => { if (sid !== SID || !deepPend) return; deepPend = new Set(recheckPlies(g)); if (inKr()) { relabel(); kr.checked(); } };
+    // left before the check ends: the rest is searched in the background (restCheck), a reload or a closed tab included (g.half)
+    if (deepPend.size && !g.half) { g.half = 1; keepGame(g); }
+    restStop();
+    LEAVERS.add(() => { if (recheckPlies(g).length) restCheck(g); else restKick(); });
     engine.start().then(() => deepCheck(g, (k, n) => setDeep(n ? `Double-checking the key moments deeper (${k} of ${n})…` : 'Checking the endgame with the tablebase…'), sid, { resume: true, onPly })).then(n => {
       if (n < 0 || sid !== SID) return unhold();
       deepPend = null;
@@ -12068,20 +12077,48 @@ async function analyseGame(g) {
   try { localStorage.setItem(ANA_KEY, JSON.stringify(Y.times)); } catch (e) { /* none */ }
   return true;
 }
-// The rest of the deeper check of a game finished at its first checked moment (analyseGame), in the background. Given up while that game is
-// open: its review runs the check itself.
-async function restCheck(g) {
-  const before = (S.cls[g.id]?.events || []).map(e => e.ply + e.sev).join();
-  const n = await deepCheck(g, null, null, { stale: () => S.byId[g.id] !== g || location.hash.startsWith(`#game-${g.rid}`) }).catch(() => -1);
-  if (n < 0 || location.hash.startsWith(`#game-${g.rid}`)) return;
-  S.cls[g.id] = classifyGame(g); setLabels(g); store.put('games', g.id, gameDoc(g)).catch(() => {});
-  if (g.thr && before !== S.cls[g.id].events.map(e => e.ply + e.sev).join()) { delete g.thr.k; delete g.thr.done; if (thrAuto()) thrCatchUp(); }
+// Games whose deeper check is half done (g.half): finished at their first checked moment (analyseGame), left in the middle of their review, or
+// cut by a reload or a closed tab (restResume). One background queue, one game at a time, the newest first. It waits while he waits for
+// something else: a game being analysed, or a game open (its review runs its own check).
+const REST = { q: new Set(), running: null, cut: 0, fails: new Map() };
+const restBusy = () => !!S.sync.running || location.hash.startsWith('#game-');
+const keepGame = g => store.put('games', g.id, gameDoc(g)).catch(() => {});
+function restCheck(g) { REST.q.add(g.id); restKick(); }
+function restResume() { for (const g of S.games) if (g.half && recheckPlies(g).length) REST.q.add(g.id); restKick(); }
+// its search gives way at once to what he waits for
+function restStop() { REST.cut++; engine.cancelOwner('rest'); }
+function restKick() {
+  if (REST.running || S.loadError || !REST.q.size || restBusy()) return REST.running;
+  return REST.running = (async () => {
+    try {
+      await engine.startBackground();
+      while (!restBusy()) {
+        const g = [...REST.q].map(id => S.byId[id]).filter(Boolean).sort((a, b) => b.end - a.end)[0];
+        if (!g) { REST.q.clear(); break; }
+        if (!recheckPlies(g).length) { REST.q.delete(g.id); continue; }
+        const before = (S.cls[g.id]?.events || []).map(e => e.ply + e.sev).join(), cut = REST.cut;
+        const stale = () => S.byId[g.id] !== g || restBusy();
+        const n = await deepCheck(g, null, null, { stale, save: keepGame, owner: 'rest' }).catch(() => -1);
+        if (n < 0) { // cut short: again later; a search that fails twice by itself waits for the next start (g.half stays)
+          if (!stale() && cut === REST.cut) { const k = (REST.fails.get(g.id) || 0) + 1; REST.fails.set(g.id, k); if (k > 1) REST.q.delete(g.id); }
+          continue;
+        }
+        REST.q.delete(g.id);
+        if (S.byId[g.id] !== g) continue;
+        S.cls[g.id] = classifyGame(g); setLabels(g); keepGame(g);
+        if (before === S.cls[g.id].events.map(e => e.ply + e.sev).join()) continue;
+        if (g.thr) { delete g.thr.k; delete g.thr.done; if (thrAuto()) thrCatchUp(); }
+        if (listPage(['today', 'games'])) routeIdle();
+      }
+    } finally { REST.running = null; }
+  })();
 }
 function pumpQueue() {
   const Y = S.sync;
   if (Y.running) return Y.running;
   if (S.loadError || seedHold || !S.queue.length || (Y.err && Date.now() - Y.errAt < 30000)) return Promise.resolve();
   Y.err = null;
+  restStop();
   return Y.running = (async () => {
     let any = false;
     try {
@@ -12100,7 +12137,7 @@ function pumpQueue() {
         if (Y.skip.has(g.id)) { adoptStored(Y.skip.get(g.id)); Y.skip.delete(g.id); continue; }
         const first = !S.games.length;
         finishGame(g, { scan: false }); any = true; if (thrAuto()) thrCatchUp(); // its threat searches, in the background
-        if (Y.hand === g.id) { Y.hand = null; if (anaKind(g) === 'deep' && recheckPlies(g).length) restCheck(g); }
+        if (Y.hand === g.id) { Y.hand = null; if (anaKind(g) === 'deep' && recheckPlies(g).length) restCheck(g); } // (its check: once this queue is done)
         if (first && listPage(['today', 'games'])) routeIdle(); // the very first game shows at once, not when the whole run ends
         if (g.end >= (Y.doneEnd || 0)) { Y.doneEnd = g.end; Y.ready = { rid: g.rid, opp: g.opp }; } // ("ready" names the newest game of the run: they come newest first, an older one finishing later does not take its place)
       }
@@ -12110,6 +12147,7 @@ function pumpQueue() {
       if (any) { caroCheckGames(); surpriseScan(); quickKick(); fpKick(); } // (fpKick: the new games' opponents)
       refreshPill();
       if (any && listPage(['today', 'games', 'dayplay'])) routeIdle(); // the list and Today show the new game
+      restKick();
     }
   })();
 }
@@ -12162,7 +12200,7 @@ async function namesKick() {
   } catch (e) { /* silent */ }
   finally { NAMES.busy = false; }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { syncKick(); repairKick(); quickKick(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { syncKick(); repairKick(); quickKick(); restKick(); } });
 window.addEventListener('focus', () => { if (document.visibilityState === 'visible') syncKick(); }); // (a desktop window in front again: the tab was never hidden)
 window.addEventListener('online', () => { if (document.visibilityState === 'visible') syncKick(); });
 // While the app is open and in front: a fetch every 3 minutes, and the "2 min ago" on Today and Games kept true. Nothing while it is hidden.
@@ -12400,7 +12438,7 @@ async function bootWarm(rep, url) {
   // the derived data (js/dcache.js) is kept for the next start: once the first background work is likely done, and whenever the page is hidden
   setTimeout(dcKeep, 20000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') dcKeep(); });
-  if (store.storageMode() === 'db') { syncKick(); repairKick(); quickKick(); } // (memory mode starts them after a backup is loaded, see loadBackupMemory)
+  if (store.storageMode() === 'db') { syncKick(); repairKick(); quickKick(); restResume(); } // (memory mode starts them after a backup is loaded, see loadBackupMemory)
   if (thrAuto()) setTimeout(thrCatchUp, 4000); // the threat searches his games still lack, after the first screen
   if (store.storageMode() !== 'db' && fpOn()) setTimeout(fpKick, 1500); // (memory mode, ?dev&fp: the opponents' statuses without a sync; db mode starts them from syncKick)
   // not signed in (the dev mode, or a real visitor without an account): said for 5 s, then gone, so it never sits on the buttons of a session

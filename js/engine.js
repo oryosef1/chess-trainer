@@ -226,7 +226,7 @@ export function cancelAll() { gen++; standOff(); }
 export function cancelOwner(owner) {
   if (!owner) return;
   if (lent && lent.owner === owner) standOff();
-  for (let i = fgQ.length - 1; i >= 0; i--) if (fgQ[i].owner === owner) { const [j] = fgQ.splice(i, 1); j.resolve({ b: null, l: [] }); }
+  for (const q of [fgQ, bgQ]) for (let i = q.length - 1; i >= 0; i--) if (q[i].owner === owner) { const [j] = q.splice(i, 1); j.resolve({ b: null, l: [] }); }
   if (running && running.owner === owner && !running.drop) { running.drop = true; if (running.sent) { try { send('stop'); } catch (e) { /* gone */ } } }
 }
 // A background search someone now waits for (drill D checks the next position ahead): it goes to the screen's queue, is kept when the screen
@@ -306,8 +306,8 @@ export function search(fen, { nodes = 60000, multipv = 1, keep = false, bg = fal
   });
   if (!full) return p;
   const ext = Math.min(nodes, budget('quick'));
-  const again = () => search(fen, { nodes, multipv, keep, bg, front: true, resume });
-  const more = f => search(f, { nodes: ext, multipv: 1, keep, bg, front: true, resume }).then(r => r.l[0] || null);
+  const again = () => search(fen, { nodes, multipv, keep, bg, front: true, resume, owner });
+  const more = f => search(f, { nodes: ext, multipv: 1, keep, bg, front: true, resume, owner }).then(r => r.l[0] || null);
   return p.then(async r0 => {
     if (!r0.l.length) return r0;
     const r = await exactFirst(r0, again);
