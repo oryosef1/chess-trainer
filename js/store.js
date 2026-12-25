@@ -63,7 +63,7 @@ export const storageMode = () => mode;
 export async function getDoc(coll, id) {
   if (mode !== 'db') return peek(coll, id);
   const s = await withTimeout(base.collection(coll).doc(id).get(), 15000, 'Reading ' + id);
-  return s.exists ? migrate(s.data()) : null;
+  return s.exists ? adopt(s.data()) : null;
 }
 // Many stored documents of one collection, read together in queries of 30 ids (`in`). -> { found: Map id -> doc, complete }. It never throws and
 // never waits long: at the first query that fails or takes more than 15 s it stops (complete: false, found has what came before), so a big first
@@ -75,7 +75,7 @@ export async function getMany(coll, ids) {
   for (let i = 0; i < want.length; i += MANY) {
     try {
       const snap = await withTimeout(base.collection(coll).where('__name__', 'in', want.slice(i, i + MANY)).get(), 15000, 'Reading games');
-      for (const d of snap.docs) found.set(String(d.id), migrate(d.data()));
+      for (const d of snap.docs) found.set(String(d.id), adopt(d.data()));
     } catch (e) { return { found, complete: false }; }
   }
   return { found, complete: true };
@@ -84,20 +84,37 @@ export async function getMany(coll, ids) {
 export const peek = (coll, id) => (mode !== 'db' && mem && mem[coll] && mem[coll][id] ? JSON.parse(JSON.stringify(mem[coll][id])) : null);
 export const canSave = () => ready;
 
-// Snapshots from the database are frozen: always work on a deep, editable copy.
+// A document from the database is the caller's own, deep and editable. The SDK's data() makes a new object at every call (it converts its stored
+// value each time), so what it has just handed over needs no second copy (adopt): that copy took seconds of the start with 3,000 saved games on a
+// slow CPU. Only a frozen one is copied. Objects this app keeps (the journal's bodies) are always copied (unpackDoc).
 // Firestore can't hold an array inside an array: such a document is kept as JSON text instead.
 // What Firestore refuses in a document (invalid-argument, on every try): a list inside a list, an empty field name, a name like __x__, and a field that
 // is undefined. Such a document is kept as one JSON text; the settings have no id, and an `id: undefined` beside the text is refused too, which kept
-// every settings save of Or's phone from the server (S.meta.convOk, 2026-12-23).
+// every settings save of one phone from the server (S.meta.convOk, 2026-12-23).
 const nested = x => Array.isArray(x) ? x.some(y => Array.isArray(y) || nested(y)) : (x && typeof x === 'object' ? Object.entries(x).some(([k, y]) => !k || /^__.*__$/.test(k) || nested(y)) : false);
 export const pack = b => nested(b) ? { ...(b.id === undefined ? {} : { id: b.id }), v: b.v, __json: JSON.stringify(b) } : b;
 export const unpackDoc = doc => migrate(doc);
-function migrate(doc) {
+// a new object from data(), made for this call and held by nobody else
+function adopt(doc) {
   if (!doc) return doc;
-  const d = doc.__json ? JSON.parse(doc.__json) : JSON.parse(JSON.stringify(doc));
+  const d = doc.__json ? JSON.parse(doc.__json) : Object.isFrozen(doc) ? JSON.parse(JSON.stringify(doc)) : doc;
   if (!d.v) d.v = 1;
   if (doc.__json && doc.wt !== undefined) d.wt = doc.wt; // (a card document is packed before it gets its write number, which sits beside the text)
   return d;
+}
+// the same for an object something else still holds: a deep copy of it
+const migrate = doc => adopt(doc && !doc.__json ? JSON.parse(JSON.stringify(doc)) : doc);
+// The documents of one answer, unpacked in slices: after SLICE_MS of work the page gets a turn (a tap, a frame). A message, not a timer: a
+// hidden tab's timers run once a second.
+export const SLICE_MS = 30;
+const turn = () => new Promise(res => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); res(); }; c.port2.postMessage(0); });
+async function unpackAll(snaps) {
+  const out = []; let t0 = performance.now();
+  for (const s of snaps) {
+    if (performance.now() - t0 >= SLICE_MS) { await turn(); t0 = performance.now(); }
+    out.push(adopt(s.data()));
+  }
+  return out;
 }
 const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout', message: `${what} took too long` }), ms))]);
 // Read a whole collection in pages by the `id` field every document carries. A page of 1000 games is a 15 MB answer that a slow link cannot finish
@@ -119,7 +136,7 @@ async function readColl(name, onProgress) {
       catch (e) { if (t >= PAGE_TRIES || fatal(e) || (e && e.code === 'permission-denied')) throw e; size = nextPageSize(size, 0, !!(e && e.code === 'timeout')); await delay(500 * t); }
     }
     if (snap.metadata && snap.metadata.fromCache) throw { code: 'unavailable', message: 'only an old copy of ' + name + ' was available' };
-    const docs = snap.docs.map(s => migrate(s.data()));
+    const docs = await unpackAll(snap.docs);
     out.push(...docs);
     if (onProgress) try { onProgress(name, out.length); } catch (e) { /* only a display */ }
     if (docs.length < got) break;
@@ -153,7 +170,7 @@ async function readMeta() {
   setPart(mark);
   const m = await withTimeout(base.get(), 30000, 'Loading your progress');
   if (m.metadata && m.metadata.fromCache) throw { code: 'unavailable', message: 'only an old copy of your progress was available' };
-  return { meta: m.exists ? migrate(m.data()) : null, own: !!(m.metadata && m.metadata.pending), mark, was };
+  return { meta: m.exists ? adopt(m.data()) : null, own: !!(m.metadata && m.metadata.pending), mark, was };
 }
 const setPart = v => { const r = fullRec(); if (!r) return; if (v) r.part = v; else delete r.part; putRec(r); };
 const unmark = a => { if ((fullRec() || {}).part === a.mark) setPart(a.was); };
@@ -165,7 +182,7 @@ async function holdsCards(mine) {
     const s = await withTimeout(base.collection('deck').doc(cardsDocId(k)).get(), 30000, 'Loading your cards');
     if (s.metadata && (s.metadata.fromCache || s.metadata.pending)) return false;
     if (!s.exists) return true;
-    const o = cards || {}; return same(mergeCards(o, unpackCards(migrate(s.data())).cards || {}), o);
+    const o = cards || {}; return same(mergeCards(o, unpackCards(adopt(s.data())).cards || {}), o);
   }));
   return all.every(Boolean);
 }
@@ -193,7 +210,7 @@ function noteDeleted(coll) { const r = fullRec(); if (!r) return; r.del = r.del 
 async function fromDevice(meta) {
   try {
     if (!meta) return null;
-    const rd = async n => (await withTimeout(base.collection(n).getCached(), COPY_MAX_MS, 'Reading this device')).docs.map(s => migrate(s.data()));
+    const rd = async n => unpackAll((await withTimeout(base.collection(n).getCached(), COPY_MAX_MS, 'Reading this device')).docs);
     const [games, reviews, deck] = await Promise.all([rd('games'), rd('reviews'), rd('deck')]);
     at('copy read');
     // Firestore's cache may have dropped documents (its size limit, a cleared store): the copy must hold as many as the full read found, less what this
@@ -204,7 +221,7 @@ async function fromDevice(meta) {
   } catch (e) { return null; }
 }
 // -> { meta, own } (own: with a write of this device that the server has not acknowledged)
-const keptMeta = async () => { try { const m = await withTimeout(base.getCached(), COPY_MS, 'Reading this device'); return m.exists ? { meta: migrate(m.data()), own: !!(m.metadata && m.metadata.pending) } : null; } catch (e) { return null; } };
+const keptMeta = async () => { try { const m = await withTimeout(base.getCached(), COPY_MS, 'Reading this device'); return m.exists ? { meta: adopt(m.data()), own: !!(m.metadata && m.metadata.pending) } : null; } catch (e) { return null; } };
 // How long the server may take before the start goes on from this device's copy: until 1.6 s after the page began (at least 0.25 s from now), so
 // the first screen is up in about 3 s on any link (the app's other waits at the start end at about the same moments: app.js bootLeft)
 export const LOCAL_WAIT_AT = 1600;
@@ -485,7 +502,7 @@ export const deferredCount = () => deferred.size;
 export function onFinishedElsewhere(f) { staleHooks.add(f); } // f(coll, id, doc): a deferred checkpoint found its document finished
 async function transactPending(coll, id, body) {
   const r = await withTimeout(base.collection(coll).doc(id).transact(d => (d && !isPend(d) ? null : pack(body))), 15000, 'Saving ' + id);
-  return r.wrote ? { saved: true } : { finished: migrate(r.data) };
+  return r.wrote ? { saved: true } : { finished: adopt(r.data) };
 }
 async function flushDeferred() {
   if (flushing || !deferred.size || mode !== 'db') return;
