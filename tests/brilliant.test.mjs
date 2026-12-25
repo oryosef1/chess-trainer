@@ -148,7 +148,7 @@ test('Game A: 16...Nf3+ stays not Brilliant (he was already winning without it)'
   const r = real(NF3, 'e5f3', [line(-701, ['e5f3', 'g1h1', 'h8g8', 'b3d4', 'f5h5', 'd4f3']), line(-558, ['h8g8', 'e1e5', 'f5e5', 'c1g5']), line(-520, ['h7h6', 'e1e5'])], line(-701, ['g2f3', 'h8g8', 'b3d4', 'f5h5']), { q: 'h7h6' });
   assert.equal(r.label, 'best');
 });
-// Game B (Or's, chess.com 190186890532), 39...Bxc4!!: a bishop given (dxc4 Rxf3); +1.5 against -6.0 for the next best: the only move that does not lose.
+// Game B, 39...Bxc4!!: a bishop given (dxc4 Rxf3); +1.5 against -6.0 for the next best: the only move that does not lose.
 const BXC4 = '5k2/5p2/2p1b3/R7/1pPpP2P/pr1P1P2/2K5/3N4 b - - 3 39';
 test('Game B: 39...Bxc4!! is Brilliant: the only move that does not lose, and the bishop stays given', () => {
   const r = real(BXC4, 'e6c4', [line(-150, ['e6c4', 'd3c4', 'b3f3', 'c4c5', 'b4b3', 'c2b1']), line(603, ['b3d3', 'c2d3']), line(723, ['b3c3', 'd1c3'])], line(-150, ['d3c4', 'b3f3', 'c4c5', 'b4b3', 'c2b1']), { q: 'b3d3' });
@@ -178,7 +178,7 @@ test('no label from missing data: one stored line, or a second line that is only
 });
 
 /* ---- the deep second line (ev.s2): a Brilliant in the gray zone waits for it, never Brilliant before it ---- */
-// Or's game 190186890532, 39...Bxc4!!: Stockfish 20 plies has Bxc4 +1.7 (Black) and the next best, Rc3+, -5.8; the quick pass stored a second line of 35% (+1.7 White)
+// Game B, 39...Bxc4!!: Stockfish 20 plies has Bxc4 +1.7 (Black) and the next best, Rc3+, -5.8; the quick pass stored a second line of 35% (+1.7 White)
 const SHALLOW = line(168, ['b3d3', 'c2d3']), BEST = line(-170, ['e6c4', 'd3c4', 'b3f3', 'c4c5']), NEXT = line(-170, ['d3c4', 'b3f3', 'c4c5', 'b4b3']);
 const DEEP = { b: 'e6c4', t: { t: 'c', v: -170 }, l: { t: 'c', v: 650, pv: ['b3c3', 'd1c3', 'd4c3'] } }; // Rc3+, about 8%
 test('Game B: a shallow second line of 35% is Great until the deep one says 8%, then Brilliant', () => {

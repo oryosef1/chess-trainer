@@ -195,7 +195,7 @@ export function labelCounts(g, { book = null, labels = null } = {}) {
 
 /* ---------- accuracy (Lichess AccuracyPercent, modules/analyse/src/main/AccuracyPercent.scala, file last changed in lila commit 7245313a) ---------- */
 // Kept after the 2026-12-18 test (tools/acc_eval.mjs on 737 of our games): a curve fitted to our games, leaving out recaptures and decided
-// moves, and harsher move curves were each worse on one of: who won, the game 189939130130, the spread of one player's accuracy.
+// moves, and harsher move curves were each worse on one of: who won, the reference game, the spread of one player's accuracy.
 // Lichess's fromWinPercents adds 1 to the fitted curve ("uncertainty bonus (due to imperfect analysis)") before clamping to 0..100: confirmed.
 const accOf = (before, after) => after >= before ? 100 : clamp(103.1668100711649 * Math.exp(-0.04354415386753951 * (before - after)) - 3.166924740191411 + 1, 0, 100);
 const stddev = xs => { const m = xs.reduce((a, b) => a + b, 0) / xs.length; return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length); };

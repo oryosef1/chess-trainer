@@ -1,6 +1,6 @@
 // Accuracy (js/review.js accuracy(), 2026-12-18) on real games, no network: tests/fixtures/acc-games.json, made by
 // `node tools/acc_eval.mjs --cache DIR --fixture 15` (held-out games with chess.com's numbers and the evaluations the app stores, the
-// game 189939130130 searched deeper, and the error of the app's formula (Lichess's) measured on all the held-out games).
+// a reference game searched deeper, and the error of the app's formula (Lichess's) measured on all the held-out games).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -10,10 +10,10 @@ const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const F = read('./fixtures/acc-games.json'), book = makeBook({ openings: read('../data/openings.json') });
 const appGame = x => ({ id: x.id, color: x.color || 'w', startFen: x.startFen, san: x.san, uci: x.uci, ev: x.ev, clk: [], tc: x.tc || '600' });
 
-// 189939130130 (Or Black, lost): searched deep (1.5M nodes a position, as the app's deeper check). Every candidate that brought Black to 80
+// The reference game (Black lost): searched deep (1.5M nodes a position, as the app's deeper check). Every candidate that brought Black to 80
 // failed another test (tools/acc_eval.mjs, the builder's report of 2026-12-18): the deep search finds three real mistakes of his (7...Nf6,
 // 15...Ne5, 16...Rad8) and the engine's own moves after them. Measured: White 99.1, Black 90.0.
-test('189939130130: White (no mistake) at 97 or more, Black (Or) between 88 and 92', () => {
+test('the reference game: White (no mistake) at 97 or more, Black between 88 and 92', () => {
   const a = accuracy(appGame({ ...F.sanity, color: 'b' }), { book });
   assert.ok(a.w >= 97, `White ${a.w.toFixed(1)}`);
   assert.ok(a.b >= 88 && a.b <= 92, `Black ${a.b.toFixed(1)}`);
@@ -35,7 +35,7 @@ test('one move\'s accuracy for a drop of 5, 15 and 30 win% points, worked out by
 });
 
 test('a game with no mistakes stays at 95 or more', () => {
-  // the moves of 189939130130 with every position near equal: each move gives away at most about 1% (wobbles of 4 to 12 centipawns)
+  // the moves of the reference game with every position near equal: each move gives away at most about 1% (wobbles of 4 to 12 centipawns)
   const s = F.sanity, ev = s.ev.map((e, i) => e === null ? null : { b: s.uci[i] || null, l: [{ t: 'c', v: [20, 32, 24, 12, 28, 16][i % 6], pv: [s.uci[i] || 'a2a3'] }] });
   const a = accuracy(appGame({ ...s, ev, color: 'w' }), { book });
   assert.ok(a.w >= 95 && a.b >= 95, JSON.stringify(a));

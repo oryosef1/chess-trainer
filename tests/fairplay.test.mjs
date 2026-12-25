@@ -231,7 +231,7 @@ test("Bini's profile: his own opponents are asked (his seed's), by the same rule
   const newest = bini.slice().sort((a, b) => b.end - a.end)[0];
   assert.equal(names[0], FP.nameKey(newest.opp));
   const orOnly = or.map(g => FP.nameKey(g.opp)).filter(n => !want.has(n));
-  assert.ok(orOnly.length > 0 && orOnly.every(n => !names.includes(n)), 'none of Or\'s own opponents');
+  assert.ok(orOnly.length > 0 && orOnly.every(n => !names.includes(n)), 'none of the only-one-player opponents');
   // a cheater among his opponents: his result there is left out the same way
   const g = bini[0], cache = { [FP.nameKey(g.opp)]: { s: 'closed:fair_play_violations', t: NOW } };
   assert.ok(FP.voided(g, cache)); assert.ok(!FP.voided(bini.find(x => FP.nameKey(x.opp) !== FP.nameKey(g.opp)), cache));
@@ -265,7 +265,7 @@ test('a pasted Lichess PGN has no Chess.com marker: its opponent is never asked 
   const chesscom = `[Event "Live Chess"]\n[Site "Chess.com"]\n[White "oryosef2030"]\n[Black "closedplayer_xydemo"]\n[Result "0-1"]\n\n1. e4 c6 0-1\n`;
   assert.equal(FP.pgnOnChessCom(lichess), false);
   assert.equal(FP.pgnOnChessCom(chesscom), true);
-  assert.equal(FP.pgnOnChessCom('[Link "https://www.chess.com/game/live/189939130130"]'), true);
+  assert.equal(FP.pgnOnChessCom('[Link "https://www.chess.com/game/live/123456789"]'), true);
   assert.equal(FP.pgnOnChessCom('[ECOUrl "https://www.chess.com/openings/Caro-Kann-Defense"]'), true);
   // the game the import makes of it (js/app.js parsePgn: no Link, ECOUrl empty, no site)
   const g = { id: 'p1', url: '', eco: '', opp: 'SomeLichessName', end: sec(NOW - DAY), ...(FP.pgnOnChessCom(lichess) ? { site: 'chess.com' } : {}) };

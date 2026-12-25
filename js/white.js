@@ -376,7 +376,7 @@ export const WPIECES = [
    "Ng3": "Attack the queen. The knight also aims at f5.",
    "b4": "Offer a pawn to pull the queen off the fifth rank, so it cannot answer Nf5+ with ...Qxf5.",
    "Nf5+": "Check. Your rook pins the bishop on e6, so nothing can take the knight.",
-   "Rb1": "The rook takes the open b-file and hits the queen.",
+   "Rb1": "The rook takes the half-open b-file and hits the queen.",
    "N5xd4": "Take the d4 pawn. Your knights stand in the centre."
   },
   "quiz": {

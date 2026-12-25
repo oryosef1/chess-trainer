@@ -1204,7 +1204,7 @@ export const HE_WHITE2 = {
  "Attack the ⟦0⟧. The ⟦1⟧ also aims at ⟦2⟧.": "תתקוף את ה⟦0⟧, ותכוון עם ה⟦1⟧ גם אל ⟦2⟧.",
  "Offer a ⟦0⟧ to pull the ⟦1⟧ off the fifth rank, so it cannot answer ⟦2⟧ with ...⟦3⟧.": "תציע ⟦0⟧ כדי למשוך את ה⟦1⟧ מהשורה החמישית, כך שלא תהיה תשובה ...⟦3⟧ ל־⟦2⟧.",
  "Check. Your ⟦0⟧ pins the ⟦1⟧ on ⟦2⟧, so nothing can take the ⟦3⟧.": "שח. יש ריתוק של ה⟦1⟧ ב־⟦2⟧ על ידי ה⟦0⟧ שלך, אז אין מי שיכול לקחת את ה⟦3⟧.",
- "The ⟦0⟧ takes the open b-file and hits the ⟦1⟧.": "תתפוס עם ה⟦0⟧ את הטור הפתוח b, עם איום על ה⟦1⟧.",
+ "The ⟦0⟧ takes the half-open b-file and hits the ⟦1⟧.": "תתפוס עם ה⟦0⟧ את טור b החצי־פתוח, עם איום על ה⟦1⟧.",
  "Take the ⟦0⟧ ⟦1⟧. Your knights stand in the centre.": "תיקח את ה⟦1⟧ ב־⟦0⟧. הפרשים שלך עומדים במרכז.",
  "Black offers a trade with ...⟦0⟧. What is best?": "השחור מציע החלפה עם ...⟦0⟧. מה הכי טוב?",
  "Right. Black's ⟦0⟧ has to come to the middle, or his ⟦1⟧ takes and you win the ⟦2⟧ ⟦3⟧ (engine: White about +⟦4⟧).": "נכון. או שהשחור מוציא את ה⟦0⟧ למרכז, או שאחרי לקיחה עם ה⟦1⟧ תיקח את ה⟦3⟧ ב־⟦2⟧ (המנוע: ללבן בערך ⟦4⟧+).",
