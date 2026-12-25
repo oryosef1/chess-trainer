@@ -87,9 +87,9 @@ export async function walkst71({ url, browser }) {
       await page.click('#undo'); await poReady(page); await page.waitForTimeout(500);
       check('the line goes with the move', !(await text('#stlive')));
 
-      /* a miss: out of moves (the limit set to 1 for the test) in a position that is not worse */
+      /* a miss: out of moves (the limit set to 1 for the test) after he leaves his bishop to be taken */
       await page.evaluate(() => { __ct.structPlay.goal.max = 1; });
-      await move('f3e5', 'g6h7');
+      await move('f3e5', 'g6d3');
       await waitFor(page, () => !!document.querySelector('#msg.bad')?.textContent, 60000);
       t = await text('#msg');
       check('out of time in a better position', en ? /^You did not reach the goal in time\. Your position is still (better|winning)\.$/.test(t) : hebrew(t), t);
@@ -116,7 +116,8 @@ export async function walkst71({ url, browser }) {
       await waitFor(page, () => !!document.querySelector('#msg.bad')?.textContent, 60000);
       check('one main button after a lost position', (await mains()).join() === 'undo', (await mains()).join());
       check('not saved', !(await done('iqp', 5)));
-      await page.click('#undo'); await poReady(page); await page.waitForTimeout(500);
+      await page.evaluate(() => { __ct.structPlay.goal.floor = 30; delete document.body.dataset.poReady; });
+      await page.click('#undo'); await poReady(page); await page.waitForTimeout(800);
       check('after Undo no main button competes', (await mains()).length === 0, (await mains()).join());
       check('still not saved after Undo', !(await done('iqp', 5)));
 
