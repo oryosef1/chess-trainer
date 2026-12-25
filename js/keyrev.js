@@ -339,7 +339,8 @@ export function reason(g, ply, uci, searched = null) {
     }
   }
   const s = moveSay(fen, uci, true, g.uci[ply]);
-  if (s && concrete(s) && /attacks|pins|check|safe|no longer|idea/.test(s) && s.split(/\s+/).length <= 16) return done('move', s);
+  // (that it gives check, alone, is no reason)
+  if (s && s !== `${m} gives check.` && concrete(s) && /attacks|pins|check|safe|no longer|idea/.test(s) && s.split(/\s+/).length <= 16) return done('move', s);
   if (pun && pun.kind === 'threat') return done('threat', pun.say);
   if (line && reply) {
     const a = bandOfLine(line, me, fen), b = bandOfLine(reply, me, fenAfter);

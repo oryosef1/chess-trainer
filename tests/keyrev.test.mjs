@@ -431,3 +431,12 @@ test('queenFix: the queen\'s own predicate turns feminine; a word about a place,
   assert.equal(q('תשים את ה⟦0⟧ במקום שבו היא שומר על ⟦1⟧.'), 'תשים את ה⟦0⟧ במקום שבו היא שומרת על ⟦1⟧.');
   for (const s of ['תזיז את ה⟦0⟧ למקום בטוח.', 'ל⟦0⟧ שלו אין מקום בטוח.', 'עם ה⟦0⟧ זה פשוט וחזק יותר.']) assert.equal(q(s), s);
 });
+
+test('a sentence names the pinned piece once, and a check alone is no reason', async () => {
+  const { moveSay } = await import('../js/bscreen.js');
+  assert.equal(moveSay('4k3/8/2n5/8/8/8/8/4KB2 w - - 0 1', 'f1b5', true), 'Bb5 pins his knight on c6 to his king.');
+  const check = { id: 'check-only', color: 'w', san: ['a3'], uci: ['a2a3'], startFen: '1k6/8/8/8/8/8/P7/R3K3 w - - 0 1', ev: [{ b: 'a1b1', l: [{ t: 'c', v: 500, pv: ['a1b1'], dp: 16 }] }, { b: null, l: [] }] };
+  const r = K.reason(check, 0, 'a1b1');
+  assert.equal(r.m, 'Rb1+');
+  assert.equal(r.kind, 'plain', r.say);
+});
