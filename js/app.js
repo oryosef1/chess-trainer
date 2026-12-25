@@ -1980,7 +1980,7 @@ function vToday() {
   const { D, X } = dayState();
   if (!needsPicker(PREF) && firstDay() && (D.five.done || D.steps.some(s => s.done))) rankCheck(true);
   const legacy = S.meta.legacy && !S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size;
-  const notices = `${syncPill()}${chkLine()}${legacy ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
+  const notices = `${syncPill()}${chkLine()}${firstLine()}${legacy ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
     ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
     ${offerWeek({ games: weekPool(), seen: S.meta.weekSeen, now: Date.now() }) ? weekOffer() : ''}`;
   const wk = weekNow();
@@ -11752,7 +11752,18 @@ function chkInner() {
   return { k: 'ok' + t + (late ? 'late' : ''), html: `<span class="ct"><span>${esc(t)}</span>${late ? ' · <span class="ch">A game you just finished can take a few minutes to reach Chess.com\'s list</span>' : ''}</span><button type="button" class="ghost" id="chknow">Check now</button>${chkPaste}` };
 }
 const chkLine = () => (syncOn() && (fromSite('chesscom') || fromSite('lichess')) ? `<div class="chk" id="chk" role="status">${chkInner().html}</div>` : '');
+// Before the first game is in, Today says in one quiet line what is happening: the games are being fetched, or none were found under that name
+function firstInner() {
+  const Y = S.sync, cc = fromSite('chesscom'), li = fromSite('lichess');
+  if (S.games.length || S.queue.length || S.loadError || !(cc || li)) return '';
+  if (Y.fetching) return `<span>Getting your games from ${SITE_NAME[chkSite()]}…</span>`;
+  if (Y.fetchErr || !chkGet().at) return ''; // (no answer yet; a failed check says so on its own line)
+  return `<span>${isBlitz() ? 'No recent rapid or blitz games found under this name:' : 'No recent rapid games found under this name:'}</span> <b data-notr dir="ltr">${esc([cc && USER, li && liUser()].filter(Boolean).join(', '))}</b>`;
+}
+const firstLine = () => (syncOn() && !S.games.length && !S.queue.length && !noOnline() ? `<p class="note" id="firstget" role="status">${firstInner()}</p>` : '');
 function refreshChk() {
+  const f = document.getElementById('firstget');
+  if (f) { const h = firstInner(); if (f.dataset.h !== h) { f.dataset.h = h; f.innerHTML = h; } }
   const el = document.getElementById('chk'); if (!el) return;
   const n = chkInner(); if (el.dataset.k !== n.k) { el.dataset.k = n.k; el.innerHTML = n.html; }
 }
