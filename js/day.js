@@ -157,8 +157,9 @@ function nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiv
     if (!s || s.done) return null;
     if (gate.why === 'break') return learn2() || step('break', 'Do a few puzzles', 'a calm head plays better.', { step: id, until: o.breakUntil });
     const n = games.length + 1, why = id === 'games2' ? 'one more, then you are done.' : n === 1 ? 'play while you are fresh.' : 'your last game is reviewed.';
-    if (o.waitFrom) return step('waiting', 'Waiting for your game', 'review it as soon as it ends.', { step: id, n });
-    return step('play', `Play game ${n}`, why, { step: id, n });
+    const later = id === 'games1' ? learn2() : null; // he cannot play now: Learn 2 can go first, the game step stays open
+    if (o.waitFrom) return step('waiting', 'Waiting for your game', 'review it as soon as it ends.', { step: id, n, later });
+    return step('play', `Play game ${n}`, why, { step: id, n, later });
   };
   const learn2 = () => {
     const p = two[0];

@@ -311,3 +311,17 @@ test('after the date: no share of its own, asked until answered; put away and br
   PR.setDate(by('old'), '2026-12-01', 8);
   assert.deepEqual(PR.askable(preps, today).map(p => p.id), ['old'], 'a new date is a new question after it');
 });
+
+test('nothing learned: the line to learn is the one that follows his line, from its start', async () => {
+  const { NPIECES } = await import('../js/najdorf.js');
+  const najdorf = sp('e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be6 f3');
+  const learn = (san, known = []) => PR.firstToLearn(san, NPIECES, 'w', P => known.includes(P.id))?.id ?? null;
+  assert.equal(learn(najdorf), 'nj-trunk'); // not the Accelerated Dragon, though 2.Nf3 is in that line too
+  assert.equal(learn(najdorf, ['nj-trunk']), 'nj-e5');
+  assert.equal(learn(sp('e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3')), 'nj-acc');
+  assert.equal(learn(sp('d4 d5 c4')), null);
+  // as Black, a line that never gets to a reply of his teaches nothing
+  const black = [{ id: 'b1', moves: 'e4 c5 Nf3 d6', requires: [] }];
+  assert.equal(PR.firstToLearn(sp('e4 e5 Nf3'), black, 'b', () => false), null);
+  assert.equal(PR.firstToLearn(sp('e4 c5 Nc3'), black, 'b', () => false)?.id, 'b1');
+});

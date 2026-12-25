@@ -241,6 +241,19 @@ export function readiness(moves, cards, today, now) {
   }
   return { total, known, due, ready, pct: total ? Math.round(ready / total * 100) : 0 };
 }
+// The line to learn for one of his likely lines (san, from the first move). pieces: my trees' pieces on that side; learned(piece).
+// The piece that follows his line furthest, walked back to the first one on the way not learned yet. null: nothing new on this line.
+export function firstToLearn(san, pieces, side, learned) {
+  let best = null, far = 0, len = 0;
+  for (const P of pieces) {
+    const moves = P.moves.split(' '), from = P.from || 0, mine = from + (isMine(side, from) ? 0 : 1); // (its first own move)
+    let n = 0; while (n < moves.length && n < san.length && moves[n] === san[n]) n++;
+    if (n <= mine) continue; // his line never gets to a move this piece teaches
+    if (n > far || (n === far && moves.length < len)) { best = P; far = n; len = moves.length; }
+  }
+  for (let k = 0; best && k < 8; k++) { const need = best.requires.find(id => !learned({ id })); if (!need) break; best = pieces.find(P => P.id === need); }
+  return best && !learned(best) ? best : null;
+}
 // the cards to drill: one per known move (the one due soonest), each move once
 export function drillCards(moves, cards) {
   const seen = new Set(), out = [];

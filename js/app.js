@@ -27,6 +27,7 @@ import { NPIECES, NORDER } from './najdorf.js';
 import { EPIECES, EORDER, EABOUT } from './evans.js'; // the two gambits to try (docs/specs/2026-12-24-gambits.md)
 import { VPIECES, VORDER, VABOUT } from './vienna.js';
 import * as SC from './scout.js';
+import { NO_NET, busyText, failKind, scoutFailHtml } from './neterr.js';
 import * as PR from './prep.js';
 import { T as PT } from './preptext.js';
 import * as RC from './repcat.js';
@@ -673,19 +674,21 @@ function vWelcome() {
 }
 // A mistyped Chess.com name brings no games and nothing ever says why, so it is asked before it is kept. true only when Chess.com answers
 // that there is no such player: offline, slow or busy, the name is kept. (The app itself only: a test run in memory asks nothing outside.)
-async function noCcPlayer(u) {
+async function noCcPlayer(u, why = null) { // why(sentence): the name could not be checked (no connection, or the site is busy)
   if (!syncOn()) return false;
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), 6000);
-  try { return (await fetch(FP.playerUrl(u), { signal: ac.signal })).status === 404; }
-  catch (e) { return false; }
+  const not = e => { const k = failKind(e, navigator.onLine); if (why && (k === 'offline' || k === 'busy')) why(k === 'offline' ? NO_NET : busyText('chesscom')); };
+  try { const { status } = await fetch(FP.playerUrl(u), { signal: ac.signal }); if (status !== 404 && status >= 400) not({ status }); return status === 404; }
+  catch (e) { not(e); return false; }
   finally { clearTimeout(t); }
 }
 const noCcHtml = u => `<span>No Chess.com player called</span> <b data-notr>${esc(u)}</b>.`;
 // the same for Lichess (the welcome, Settings) -> 'missing' | 'closed' | null (there, or it cannot be told)
-async function noLiPlayer(li) {
+async function noLiPlayer(li, why = null) {
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), 6000);
   let u = null;
-  try { u = await LI.LIQ.run(LI.userUrl(li), { headers: { Accept: 'application/json' }, signal: ac.signal }, async r => (r.status === 404 ? { missing: true } : r.ok ? r.json() : null)); } catch (e) { u = null; }
+  const not = e => { const k = failKind(e, navigator.onLine); if (why && (k === 'offline' || k === 'busy')) why(k === 'offline' ? NO_NET : busyText('lichess')); };
+  try { u = await LI.LIQ.run(LI.userUrl(li), { headers: { Accept: 'application/json' }, signal: ac.signal }, async r => { if (r.status === 404) return { missing: true }; if (r.ok) return r.json(); not({ status: r.status }); return null; }); } catch (e) { not(e); u = null; }
   finally { clearTimeout(t); }
   return u && u.missing ? 'missing' : u && (u.disabled || u.closed) ? 'closed' : null;
 }
@@ -1980,6 +1983,7 @@ function vToday() {
   if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; }
   $('#daygo').onclick = () => dayAct(D.next, X);
   if ($('#dayfive')) $('#dayfive').onclick = () => { const dl = daily(); dl.five = Date.now(); dl.fiveFrom = itemsToday(dl); saveMeta(); vToday(); };
+  if ($('#daylater')) $('#daylater').onclick = () => dayAct(D.next.later, X);
   if ($('#dayfull')) $('#dayfull').onclick = () => { daily().full = Date.now(); saveMeta(); vToday(); };
   if ($('#daysee')) $('#daysee').onclick = () => go('daydone');
   // a session started from here ended on "Next in plan": the next thing starts
@@ -3899,7 +3903,7 @@ async function vScout(site, ...rest) {
       if (!games.length) { out.innerHTML = `<p class="msg warn">No games found for ${esc(user)} (bullet and variants are left out).</p>`; return; }
       A = SC.analyze(games); scoutCache.set(key, A);
     }
-  } catch (e) { if (location.hash === h0) out.innerHTML = `<p class="msg bad">${esc(e.message)}. Check the username and the site.</p>`; return; }
+  } catch (e) { if (location.hash === h0) out.innerHTML = `<p class="msg bad" id="scfail">${scoutFailHtml(pick, user, e, navigator.onLine)}</p>`; return; }
   if (location.hash !== h0) return;
   S.meta.scouts = [{ site: pick, user, at: Date.now() }, ...S.meta.scouts.filter(x => !(x.site === pick && x.user.toLowerCase() === user.toLowerCase()))].slice(0, 30); saveMeta();
   $('#scform').innerHTML = '';
@@ -4020,7 +4024,7 @@ const prepForHtml = () => `<section class="opfor" id="prepfor"><label class="sof
 function prepForWire(site, user) {
   for (const b of view.querySelectorAll('[data-pc]')) b.onclick = async () => {
     $('#pmsg').className = 'msg'; $('#pmsg').textContent = PT.making;
-    let games; try { games = await scoutGames(site, user); } catch (e) { $('#pmsg').className = 'msg bad'; $('#pmsg').textContent = e.message; return; }
+    let games; try { games = await scoutGames(site, user); } catch (e) { $('#pmsg').className = 'msg bad'; $('#pmsg').innerHTML = scoutFailHtml(site, user, e, navigator.onLine); return; }
     await new Promise(r => setTimeout(r, 30));
     const prep = prepMake({ mode: 'games', name: user, site, user, color: b.dataset.pc, date: $('#pdate').value || null, games });
     prepSave(prep); go('prep-' + prep.id);
@@ -4113,11 +4117,14 @@ function vPrep(id) {
     <label class="soft" for="pdate2">${esc(PT.dateLabel)}</label><input type="date" id="pdate2" class="field" value="${esc(prep.date || '')}">
     ${prep.mode === 'games' && prep.user ? `<a class="opelse" id="prescout" href="#scout-${prep.site}-${esc(prep.user)}">Scout him again</a>` : ''}
     <div class="row">${prep.date && !prep.dismissed && dl >= 0 ? `<button type="button" class="ghost" id="phide">${esc(PT.dismiss)}</button>` : ''}<button type="button" class="ghost" id="pdel">${esc(PT.del)}</button></div>`;
+  // nothing of these lines learned yet: there is nothing to practise, so the main button learns the first of them (the likeliest, as listed)
+  const first = PR.drillCards(R.moves, Object.fromEntries(oppTrees().map(T => [T.key, cardsOf(T)]))).length ? null
+    : learnAlong(prep.parts.flatMap(pt => (pt.lines || []).map(L => ({ side: pt.side, san: L.san || [] }))), oppTrees());
   view.innerHTML = topbar('Next opponent', { sub: PT.against, subName: prep.name, close: 'prep' })
     + opponentHtml(`${head}${parts}${moreHtml(rest)}`,
-      { page: 'prep', main: { id: 'pdrill', label: 'Practise his lines' }, quiet: { id: 'pspar', label: PT.spar } });
+      { page: 'prep', main: { id: 'pdrill', label: first ? 'Learn the first line' : 'Practise his lines' }, quiet: { id: 'pspar', label: PT.spar } });
   if (window.__ct) window.__ct.prep = { id: prep.id, prep, ready: R };
-  $('#pdrill').onclick = () => prepDrill(prep);
+  $('#pdrill').onclick = first ? () => runPieces([{ P: first, mode: 'learn' }], { onDone: () => go(back) }) : () => prepDrill(prep);
   wireSparOpp(view); $('#pspar').onclick = () => prepSparStart(prep);
   for (const b of view.querySelectorAll('[data-line]')) b.onclick = () => { const [pi, k] = b.dataset.line.split(':').map(Number), pt = prep.parts[pi], L = pt.lines[k]; openAnalysis(new Chess().fen(), pt.side, back, { moves: sanUcis(L.san), ply: L.san.length }); };
   for (const b of view.querySelectorAll('[data-gan]')) b.onclick = () => { const [pi, k] = b.dataset.gan.split(':').map(Number), pt = prep.parts[pi], g = pt.gaps[k]; openAnalysis(new Chess().fen(), pt.side, back, { moves: sanUcis([...g.path, g.san]), ply: g.path.length + 1 }); };
@@ -4628,11 +4635,11 @@ function treeReach(T) {
 function prepMainNext(T) {
   const rec = prepFor(T) || prepsOpen().find(p => !p.dismissed && (p.parts || []).some(pt => pt.prepTree === T.name)); if (!rec) return null;
   const reg = regOf(T), lines = (rec.parts || []).filter(pt => pt.side === T.side).flatMap(pt => pt.lines || []).sort((a, b) => (b.p || 0) - (a.p || 0));
-  for (const L of lines) for (const mv of PR.lineCards({ [T.key]: reg }, L.san || [], T.side)) for (const c of mv.cards) {
-    const own = reg.cards.get(c.id).pieces.find(x => x.ply >= (x.P.from || 0)); if (!own || pieceItem(own.P)) continue;
-    let P = own.P; for (let n = 0; P && !treeUnlocked(T, P) && n < 8; n++) P = T.P.find(x => x.id === P.requires.find(r => !pieceItem(T.P.find(y => y.id === r))));
-    if (P && !pieceItem(P)) return P;
-  }
+  return learnAlong(lines.map(L => ({ side: T.side, san: L.san || [] })), [T]);
+}
+// the first line to learn along his likely lines, in the order given, out of these trees
+function learnAlong(lines, trees) {
+  for (const L of lines) { const P = PR.firstToLearn(L.san, trees.filter(T => T.side === L.side).flatMap(T => T.P), L.side, x => !!pieceItem(x)); if (P) return P; }
   return null;
 }
 const treeNext = (T, { deep = false } = {}) => {
@@ -11266,12 +11273,13 @@ function srcWire() {
     const need = t => { msg.className = byButton ? 'msg bad' : 'msg'; msg.textContent = t; };
     const li = $('#liname').value.trim().toLowerCase(), needCc = s !== 'lichess', needLi = s !== 'chesscom';
     bt.disabled = false; waiting = needCc && !USER;
+    let unchecked = '';
     if (waiting) { const c = $('#ccn'); if (c && byButton) c.focus(); return need('Type your username as it shows on Chess.com.'); } // (the Chess.com username has its own card: setUsername)
     if (needLi && !LI.LI_NAME.test(li)) return need('Type your username as it shows on Lichess.');
     const liNew = needLi && li !== liUser();
     if (liNew) { // is there such a player? (offline or busy: kept; the import says it if the name is wrong)
       msg.className = 'msg'; msg.textContent = 'Checking Lichess…'; bt.disabled = true;
-      const no = await noLiPlayer(li);
+      const no = await noLiPlayer(li, t => { unchecked = t; });
       if (my !== turn) return;
       bt.disabled = false;
       if (no === 'missing') { msg.className = 'msg bad'; msg.innerHTML = noLiHtml(li); return; }
@@ -11283,6 +11291,7 @@ function srcWire() {
     if (liNew) S.meta.liCur = { u: li, t: null }; // a new account: its last 90 days, as a first import
     chkSet({ tried: 0 }); saveMeta(); applyConfig(); ensureCards();
     msg.className = 'msg ok'; msg.textContent = 'Saved. Your new games come in by themselves.';
+    if (unchecked) { msg.className = 'msg warn'; msg.innerHTML = `<span>Saved. The name was not checked.</span> <span>${unchecked}</span>`; }
     const note = $('#gmnote'); if (note) note.textContent = s === 'chesscom' ? 'Which of your Chess.com games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.' : 'Which of your games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.';
     if (syncOn()) fetchNew({ force: true }).then(() => pumpQueue()).catch(() => {});
   }
@@ -11435,13 +11444,15 @@ function vSettings(arg) {
   one('ccnsave', async () => {
     const u = $('#ccn').value.trim().toLowerCase(), msg = $('#ccnmsg');
     if (!/^[a-z0-9_-]{3,25}$/.test(u)) { msg.className = 'msg bad'; msg.textContent = trNow('Type your username as it shows on Chess.com.'); return; }
+    let unchecked = '';
     if (u !== USER) {
       msg.className = 'msg'; msg.textContent = '';
-      if (await noCcPlayer(u)) { msg.className = 'msg bad'; msg.innerHTML = noCcHtml(u); return; }
+      if (await noCcPlayer(u, t => { unchecked = t; })) { msg.className = 'msg bad'; msg.innerHTML = noCcHtml(u); return; }
       await setUsername(u);
     }
     document.body.classList.toggle('norep', !hasRep());
     msg.className = 'msg ok'; msg.textContent = trNow('Saved.');
+    if (unchecked) { msg.className = 'msg warn'; msg.innerHTML = `<span>Saved. The name was not checked.</span> <span>${unchecked}</span>`; }
     if (srcAgain) srcAgain();
   });
   // Enter in a username field saves it, like the button (js/keys.js leaves Enter alone while he types)
@@ -11531,21 +11542,27 @@ function vImport() {
   // straight from the sites: Chess.com's month (and last month in the first days of a new month), Lichess's games after the newest one here
   $('#fetchcc').onclick = async () => {
     const bt = $('#fetchcc'); bt.disabled = true;
-    let text = '', liGames = null; const errs = [];
+    let text = '', liGames = null, once = 0; const errs = []; // once: a second site with the same "no connection", said one time
     if (cc) try {
       bt.textContent = 'Getting your games from Chess.com…';
       text = await ccText(now);
-    } catch (e) { errs.push(e.name === 'AbortError' ? '<p class="msg bad">Chess.com did not answer. Try again, or use a downloaded file.</p>' : `<p class="msg bad"><span>Couldn't reach Chess.com:</span> <bdi data-notr>${esc(e.message)}</bdi>. <span>Try again, or use a downloaded file.</span></p>`); }
+    } catch (e) {
+      const kind = failKind(e, navigator.onLine), one = t => `<p class="msg bad" id="ccerr">${t}</p>`;
+      errs.push(kind === 'offline' ? one(NO_NET) : kind === 'busy' ? one(busyText('chesscom')) : kind === 'slow' ? one('Chess.com did not answer. Try again, or use a downloaded file.')
+        : one(`<span>Couldn't reach Chess.com:</span> <bdi data-notr>${esc(e.message)}</bdi>. <span>Try again, or use a downloaded file.</span>`));
+    }
     if (li) try {
       bt.textContent = 'Getting your games from Lichess…';
       const r = await fetchLichess(n => { const p = $('#prog'); if (p) p.innerHTML = `<p class="msg" id="liread">Reading Lichess: ${n} games</p>`; });
       liGames = r.games;
-    } catch (e) { errs.push(`<p class="msg bad" id="lierr">${liErrHtml(e)}</p>`); }
+    } catch (e) { if (failKind(e, navigator.onLine) === 'offline' && errs.some(x => x.includes(NO_NET))) once++; else errs.push(`<p class="msg bad" id="lierr">${liErrHtml(e)}</p>`); }
     bt.textContent = 'Check for new games'; bt.disabled = false;
-    if (errs.length < (cc ? 1 : 0) + (li ? 1 : 0)) { chkSet({ at: Date.now(), tried: Date.now() }); refreshChk(); }
+    if (errs.length + once < (cc ? 1 : 0) + (li ? 1 : 0)) { chkSet({ at: Date.now(), tried: Date.now() }); refreshChk(); }
     const pr = $('#prog'); if (!pr) return;
     if (!text.trim() && !(liGames && liGames.length)) {
-      pr.innerHTML = errs.join('') + (errs.length === (cc ? 1 : 0) + (li ? 1 : 0) ? '' : [cc && !text.trim() ? `<p class="msg">${isBlitz() ? 'No rapid or blitz games this month yet.' : 'No rapid games this month yet.'}</p>` : '', li ? '<p class="msg" id="linone">No new games on Lichess.</p>' : '', !isBlitz() && !S.games.length ? rapidOnlyHtml() : ''].join(''));
+      // nothing from Chess.com may also be a name that is not there (kept unchecked: offline or busy when it was given)
+      if (cc && !li && !text.trim() && !errs.length && await noCcPlayer(USER)) { pr.innerHTML = `<p class="msg bad" id="ccerr">${noCcHtml(USER)} <span>Check your username in Settings.</span></p>`; return; }
+      pr.innerHTML = errs.join('') + (errs.length + once === (cc ? 1 : 0) + (li ? 1 : 0) ? '' : [cc && !text.trim() ? `<p class="msg">${isBlitz() ? 'No rapid or blitz games this month yet.' : 'No rapid games this month yet.'}</p>` : '', li ? '<p class="msg" id="linone">No new games on Lichess.</p>' : '', !isBlitz() && !S.games.length ? rapidOnlyHtml() : ''].join(''));
       return;
     }
     runImport(text, liGames);
@@ -11708,7 +11725,7 @@ const FIRST_CC = 30;
 async function ccText(now = new Date()) {
   const get = async u => {
     const ac = new AbortController(), t = setTimeout(() => ac.abort(), S.fetchMs || 20000);
-    try { const r = await fetch(u, { signal: ac.signal }); if (r.ok) return await r.text(); if (r.status !== 404) throw new Error('Chess.com answered ' + r.status); return ''; }
+    try { const r = await fetch(u, { signal: ac.signal }); if (r.ok) return await r.text(); if (r.status !== 404) throw Object.assign(new Error('Chess.com answered ' + r.status), { status: r.status }); return ''; }
     finally { clearTimeout(t); }
   };
   let text = '';
@@ -11726,7 +11743,9 @@ async function fetchChessCom() {
 }
 // What went wrong with Lichess, in words that have their Hebrew (the name stays as it is)
 function liErrHtml(e) {
-  const c = e && e.code;
+  const c = e && e.code, kind = failKind(e, navigator.onLine);
+  if (kind === 'offline') return `<span>${NO_NET}</span>`;
+  if (kind === 'busy' && c !== 'li-429') return `<span>${busyText('lichess')}</span>`;
   if (c === 'li-404') return `<span>No Lichess player called</span> <b data-notr>${esc(e.user)}</b>. <span>Check your username in Settings.</span>`;
   if (c === 'li-429') return '<span>Lichess asked the app to slow down. Try again later.</span>';
   if (c === 'li-status') return `<span>Lichess answered ${+e.status}. Try again, or use a downloaded file.</span>`;
