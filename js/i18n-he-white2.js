@@ -1158,4 +1158,8 @@ export const HE_WHITE2 = {
  "Your pieces are active, and Black's ⟦0⟧ has no safe place. Keep making threats. Black's pawns on ⟦1⟧ and ⟦2⟧ are weak and you should win one back (engine: about +⟦3⟧).": "הכלים שלך פעילים, ול⟦0⟧ של השחור אין מקום בטוח. תמשיך לאיים. הרגלים של השחור על ⟦1⟧ ו־⟦2⟧ חלשים ואתה אמור להחזיר אחד (המנוע: בערך +⟦3⟧).",
  "Material is level, and your pieces are more active. Black's ⟦0⟧ is out in the open, and his ⟦1⟧ on ⟦2⟧ and ⟦3⟧ on ⟦4⟧ are still at home. Bring a ⟦5⟧ to ⟦6⟧, and don't rush ⟦7⟧: the ⟦8⟧ ⟦9⟧ guards that square.": "החומר שווה, והכלים שלך פעילים יותר. ה⟦0⟧ של השחור בחוץ, וה⟦1⟧ ב־⟦2⟧ וה⟦3⟧ ב־⟦4⟧ שלו עדיין בבית. תביא ⟦5⟧ ל־⟦6⟧, ואל תמהר עם ⟦7⟧: ה⟦9⟧ ב־⟦8⟧ שומר על המשבצת הזאת.",
  "Move the ⟦0⟧ away from the ⟦1⟧ ⟦2⟧ and guard your ⟦3⟧ ⟦4⟧.": "תזיז את ה⟦0⟧ מה⟦2⟧ ב־⟦1⟧ ותגן על ה⟦4⟧ שלך ב־⟦3⟧.",
+ "This is what you played. After ...⟦0⟧ Black is better: his pieces come out easily (engine: Black about +⟦1⟧).": "זה מה ששיחקת. אחרי ...⟦0⟧ השחור עדיף: הכלים שלו יוצאים בקלות (המנוע: לשחור בערך ⟦1⟧+).",
+ "Good, but Black gets time to defend the ⟦0⟧ with ...⟦1⟧ or ...⟦2⟧. Take it while nothing defends it.": "טוב, אבל השחור מקבל זמן להגן על ה⟦0⟧ עם ...⟦1⟧ או ...⟦2⟧. תיקח אותו כשאין עליו הגנה.",
+ "...⟦0⟧ and Black has won the ⟦1⟧ for a ⟦2⟧.": "...⟦0⟧ והשחור זכה ב⟦1⟧ בשביל ⟦2⟧.",
+ "After ...⟦0⟧ Black is better: his pieces come out easily (engine: Black about +⟦1⟧).": "אחרי ...⟦0⟧ השחור עדיף: הכלים שלו יוצאים בקלות (המנוע: לשחור בערך ⟦1⟧+).",
 };

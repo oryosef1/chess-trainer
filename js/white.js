@@ -288,7 +288,7 @@ export const WPIECES = [
     {
      "san": "Rxe4+",
      "t": "Rxe4+ at once",
-     "why": "This is what you played. After ...Be6 Black is fine: he keeps the d4 pawn and his pieces come out easily (engine: Black about +1)."
+     "why": "This is what you played. After ...Be6 Black is better: his pieces come out easily (engine: Black about +1)."
     },
     {
      "san": "Nxe4",
@@ -569,7 +569,7 @@ export const WPIECES = [
     {
      "san": "Bxf6",
      "t": "Bxf6, taking the pawn",
-     "why": "...Qxf6 and Black has won the bishop for a pawn. Do the check first and then take."
+     "why": "...Qxf6 and Black has won the bishop for a pawn."
     }
    ],
    "answer": 0
@@ -3587,7 +3587,7 @@ export const WPIECES = [
     {
      "san": "Nxd4",
      "t": "Nxd4, taking the pawn",
-     "why": "Good, but Black gets time to save the knight with ...d5 or ...f5. Take the piece first."
+     "why": "Good, but Black gets time to defend the knight with ...d5 or ...f5. Take it while nothing defends it."
     },
     {
      "san": "Bd3",
@@ -3643,7 +3643,7 @@ export const WPIECES = [
     {
      "san": "Nxd4",
      "t": "Nxd4, winning the pawn back",
-     "why": "After ...Nxd4 Qxd4 Nf6 Black's king gets away. Much less than after Bg5 (engine: about +0.2, against +1.3)."
+     "why": "After ...Nxd4 Qxd4 Nf6 Black's king gets away. Much less than after Bg5 (engine: about +0.2, against +1.9)."
     }
    ],
    "answer": 0
@@ -3688,7 +3688,7 @@ export const WPIECES = [
     {
      "san": "Bf4",
      "t": "Bf4, attacking the queen",
-     "why": "Good, but much less (engine: about +1.2, against +6.9 for Nxe4). Take the knight first."
+     "why": "Good, but much less (engine: about +1.9, against +7.8 for Nxe4). Take the knight first."
     },
     {
      "san": "Nb5",
