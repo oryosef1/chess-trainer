@@ -5653,7 +5653,7 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false) {
     // the question first, without the plan's text; one tap answers it, and the text is then the one explanation
     board.disable(); asking = true; if (NAVP) NAVP();
     const opts = shuffle(P.plan.options.map((t, i) => ({ t, ok: i === P.plan.answer })));
-    bsSet(view, 'ask', { prompt: P.plan.q, say: '', act: '', why: `<div class="list" id="qopts" data-plan="1">${opts.map((o, i) => `<button type="button" class="alt" data-i="${i}">${esc(o.t)}</button>`).join('')}</div>` }); bare(true);
+    bsSet(view, 'ask', { prompt: P.plan.q, msg: '', say: '', act: '', why: `<div class="list" id="qopts" data-plan="1">${opts.map((o, i) => `<button type="button" class="alt" data-i="${i}">${esc(o.t)}</button>`).join('')}</div>` }); bare(true);
     keep(true);
     if (weak.size) say(weak.size > 1 ? 'The moves you missed will be asked more often.' : 'The move you missed will be asked more often.');
     else say(slippedOnce ? 'You got it.' : 'Clean from memory!', 'ok');
