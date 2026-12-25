@@ -1978,7 +1978,7 @@ const wireBack = () => { const b = view.querySelector('.t2back'); if (b) b.oncli
    game at a time (js/todaywork.js, and the opening matches and missed threats on the way) and put in the caches the pool functions keep, so the
    page then counts exactly as before. A small account is done within TODAY_MS and draws at once; else the page draws without the steps and the
    main button (never a button that may turn into another one), or keeps the Today already shown, until it is done. */
-const TODAY_MS = 80, TODAY_SLICE = 10;
+const TODAY_MS = 50, TODAY_SLICE = 10;
 let todayJob = null, todayRun = 0, todayBudget = TODAY_MS; // (todayBudget: dev only changes it, see todayAgain)
 const todayReady = () => !!(punCache && swapCache && punCache.key === convKey() && swapCache.key === poolStamp());
 function* todayWork(games) {
