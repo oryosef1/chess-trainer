@@ -2420,8 +2420,10 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     // key moments: the 3 biggest drops first, then the rest in move order; a Miss in a game already lost is left out (and counted in a note)
     const ko = keyOrder(g, LB), km = keyMoments(g, LB), ev = c.events.slice().sort((a, b) => a.ply - b.ply);
     const nLost = LB.filter(e => e.color === me && lostMiss(e, LB)).length;
-    // a lost game: Fix my mistakes (the mistakes that matter) is the primary button
-    const nFix = fixMoments(g, LB).length, fixOn = c.score === 0 && nFix > 0; // (the button says what the drill asks)
+    // a lost game: Fix my mistakes (the mistakes that matter) is the primary button; when the review has just asked all of those positions,
+    // stepping through the game is, and the drill is the quiet button beside it
+    const fixes = fixMoments(g, LB), nFix = fixes.length, lostFix = c.score === 0 && nFix > 0; // (the button says what the drill asks)
+    const fixed = lostFix && fixes.every(e => ((rev && rev.kp) || []).includes(e.ply)), fixOn = lostFix && !fixed;
     const kmRow = e => `<button type="button" class="item" data-p="${e.ply}"><span>${lbIcon(e.label, '', e.ply)} <b>${esc(moveLabel(e.ply))}</b> <small>${esc(LABEL_EN[e.label])}</small><br><small>${Math.round(e.wb)}% → ${Math.round(e.wa)}%</small></span></button>`;
     const kmHtml = !km.length ? '<p id="rv-key">No mistakes worth flagging in this game.</p>'
       : `<div id="rv-key"><div class="list">${(ko.top.length ? ko.top : ko.rest).map(kmRow).join('')}</div>${ko.top.length && ko.rest.length ? `<p class="note rvkrest">${esc(RT.kmRest)}</p><div class="list">${ko.rest.map(kmRow).join('')}</div>` : ''}</div>`;
@@ -2466,7 +2468,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
         </div>
       </section>
       <div class="actions">${fixOn ? `<button type="button" class="alt" id="rv-start">${esc(RT.startReview)}</button><button type="button" id="rv-fix">${esc(RT.fixMine(nFix))}</button>`
-        : `${first ? `<button type="button" class="alt" id="rv-mine">${esc(RT.yourMistakes)}</button>` : ''}<button type="button" id="rv-start">${esc(RT.startReview)}</button>`}</div>`;
+        : `${fixed ? `<button type="button" class="alt" id="rv-fix">${esc(RT.fixMine(nFix))}</button>` : first ? `<button type="button" class="alt" id="rv-mine">${esc(RT.yourMistakes)}</button>` : ''}<button type="button" id="rv-start">${esc(RT.startReview)}</button>`}</div>`;
     menuAdd(view, [['playhere', 'Play on'], ['analyze', 'Analyze here']]);
     wireFolds();
     setDeep(deepMsg); paintGraph(); hookGraph();

@@ -138,6 +138,13 @@ export async function keyrev({ url, browser: given } = {}) {
         await page.click('#krall'); await has('#rv-summary'); await sleep(page, 900);
         check(dev, 'Full game opens the whole review', (await page.evaluate(() => location.hash)) === `#game-${x.rid}-full` && !!(await page.$('#rv-start')) && !!(await page.$('#rv-fix, #rv-mine')));
         await state('full', MAX.step);
+        const bar = await page.evaluate(async id => {
+          const R = await import('./js/review.js'), { S, bookNow } = window.__ct, g = S.games.find(x => x.id === id), kp = (S.reviews[id] || {}).kp || [];
+          const b = s => document.querySelector(s);
+          return { asked: R.fixMoments(g, R.labelGame(g, { book: bookNow() })).every(e => kp.includes(e.ply)), main: b('#view > .actions button:not(.alt)')?.id || '', quiet: b('#view > .actions button.alt')?.id || '' };
+        }, x.id);
+        check(dev, 'after the review the main button steps through the game; Fix my mistakes is the quiet one when those moments were just asked', bar.asked ? bar.main === 'rv-start' && bar.quiet === 'rv-fix' : bar.main === 'rv-fix' && bar.quiet === 'rv-start', JSON.stringify(bar));
+        if (bar.asked) await shot(page, `keyrev-full-after-${dev}`);
         await page.click('#rv-start'); await has('#rv-panel'); await sleep(page, 900);
         await state('full-step', MAX.step, true);
 
