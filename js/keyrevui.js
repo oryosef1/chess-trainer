@@ -4,7 +4,7 @@
 import { Chess } from '../lib/chess.js';
 import { fensOf } from './core.js';
 import { bsHtml, bsSet, btns, showLine, menuAdd, hintNext, moveSay } from './bscreen.js';
-import { momentPlies, keyState, nextMoment, markAnswered, accepted, gradeStored, gradeKey, moveNo, resultWord, startLines, reason, punishOf, rememberPick } from './keyrev.js';
+import { momentPlies, keyState, nextMoment, markAnswered, accepted, gradeStored, gradeKey, moveNo, resultWord, startLines, reason, punishOf, rememberPick, betterSay, captionSay } from './keyrev.js';
 import { reviewStructure, fitWords } from './gamestruct.js';
 import { closer } from './retry.js';
 import { T } from './reviewtext.js';
@@ -181,20 +181,16 @@ export function keyReview(ctx) {
       const badSays = facts(bad); badSays[0] = inGame; if (pun && pun.cap) badSays[1] = pun.cap;
       // what was really played next
       const real = legal(g.uci.slice(ply, ply + 6)), realSays = facts(real); realSays[0] = inGame;
-      // after a wrong move the one sentence says why it is wrong (the better move is the green arrow, and "Show me" says what it does)
-      const whyBad = !solved && uci && uci !== g.uci[ply] ? ctx.soon(ctx.whyWrong(before, uci, me, ev)) : null;
       const show = which => {
         const b = ctx.board(); b.disable(); b.clearArrows();
         const opts = { demo: ctx.demo, start: before, me, onBack: paint };
         showLine(view, which === 'bad' ? { ...opts, moves: bad, says: badSays, done: ['better', 'Better move'], onDone: () => show('better') }
           : which === 'real' ? { ...opts, moves: real, says: realSays, done: ['cont', 'Next'], onDone: next }
-            : { ...opts, moves: better, done: ['cont', 'Next'], onDone: next, first: r.say });
+            : { ...opts, moves: better, done: ['cont', 'Next'], onDone: next, first: captionSay(r) });
       };
       const paint = async () => {
         const b = ctx.board(); b.disable(); b.clearArrows(); b.clearMarks();
-        const why = whyBad ? await whyBad : ''; // (no wait otherwise: the first try's "Show me" taps this screen's own button at once)
-        if (!here()) return;
-        bsSet(view, solved ? 'right' : 'wrong', { msg: solved ? 'Right' : uci ? 'Not this' : 'Answer', prompt: '', say: solved && stronger ? T.evenStronger(r.m) : why || r.say, why: '', small: `In the game: ${esc(played)}`, act: btns(['show', 'Show me', 'alt'], ['cont', 'Next']) });
+        bsSet(view, solved ? 'right' : 'wrong', { msg: solved ? 'Right' : uci ? 'Not this' : 'Answer', prompt: '', say: solved && stronger ? T.evenStronger(r.m) : betterSay(r), why: '', small: `In the game: ${esc(played)}`, act: btns(['show', 'Show me', 'alt'], ['cont', 'Next']) });
         $('#cont').onclick = next;
         $('#show').onclick = () => show('bad');
         menuAdd(view, menuRows([['whatline', `What happened after ${esc(played)}`]])); wireMenu();

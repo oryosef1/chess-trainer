@@ -172,6 +172,10 @@ test('reasons: every sentence is true on its board', () => {
     const punishes = ['fork', 'defender', 'threat'].includes(r.kind) || r.kind === 'loses' && !r.say.includes(r.m);
     assert.ok(r.say.includes(punishes ? r.played : r.m) && /\.$/.test(r.say) && !/undefined|null|NaN/.test(r.say), `${at}: ${r.say}`);
     assert.ok(r.say.split(/\s+/).length <= 16, `${at}: too long: ${r.say}`);
+    // the answer names the better move first; the caption under that move is about it (Or 2026-12-25)
+    const answer = K.betterSay(r);
+    assert.ok(answer.startsWith(`Better was ${r.m}`) && /^Better was \S+(\.|: .+\.)$/.test(answer) && answer.split(/\s+/).length <= 19, `${at}: ${answer}`);
+    assert.ok(K.captionSay(r).includes(r.m) && !K.captionSay(r).startsWith('After '), `${at}: ${K.captionSay(r)}`);
     const line = g.ev[p].l.find(l => l.pv[0] === u), reply = g.ev[p + 1] && g.ev[p + 1].l && g.ev[p + 1].l[0];
     const mateFor = l => l && l.t === 'm' && l.v !== 0 ? ((me === 'w') === (l.v > 0) ? Math.abs(l.v) : -Math.abs(l.v)) : 0;
     if (r.kind === 'mate') {
@@ -355,7 +359,7 @@ test('every sentence the review can say has Hebrew', () => {
     const last = K.rememberPick(x.g, x.L, x.plies);
     for (const s of [say, none, last && last.say, last && last.ex]) if (s) said.add(s);
   }
-  for (const { r } of reasons()) said.add(r.say);
+  for (const { r } of reasons()) for (const s of [r.say, K.betterSay(r), K.captionSay(r)]) said.add(s);
   for (const x of all()) for (const q of x.plies) { const p = K.punishOf(x.g, q); if (p && p.cap) said.add(p.cap); if (p && p.say) said.add(p.say); }
   for (const b of K.BANDS) said.add(`Now you are ${b}.`);
   for (const s of ['After g5, Nf3 forks your king and rook.', 'Nf3 forks your king and rook.', 'After g5, Nf3 takes the only defender of your bishop.', 'Nf3 takes the only defender of your bishop.',
@@ -370,6 +374,11 @@ test('every sentence the review can say has Hebrew', () => {
     'Nf3 was about a pawn better than h3.', 'Nf3 was about 1.5 pawns better than h3.', 'Nf3 was stronger than h3.', 'Look at every check first: on move 9, Qh7# would have led to mate.',
     'When you are winning, check that he still has a move: h3 was stalemate.', 'Before you move, look at his checks: h3 allowed a mate.', 'You spent 4 seconds on move 9. Next time, check his replies.',
     'Look at captures and threats first.', 'Look at every check first.', 'Before you move, ask what he threatens.', 'Before you move, look for a forced mate.', 'Before you move, check what he can answer.']) said.add(s);
+  // the answer's form, for every kind of reason
+  for (const s of ['Better was Nf3.', 'Better was Nf3: it is checkmate.', 'Better was Nf3: it starts a forced mate in 4.', 'Better was Nf3: h3 was stalemate; Nf3 keeps the game going.',
+    'Better was Nf3: h3 allows mate in one; Nf3 does not.', 'Better was Nf3: it wins a pawn.', 'Better was Nf3: it wins back the exchange.', 'Better was Nf3: after h3 he wins a pawn; after Nf3 he does not.',
+    'Better was Nf3: after h3 he answers Bxe4, threatening mate.', 'Better was Nf3: with Nf3 you are clearly worse; after h3 you were losing.', 'Better was Nf3: it keeps you about equal; after h3 you were losing.',
+    'Better was Nf3: it was about a pawn better than h3.']) said.add(s);
   const missing = [...said].filter(s => !hasHebrew(s));
   assert.deepEqual([...new Set(missing.map(s => mask(s).t))].slice(0, 30), []);
   for (const s of said) {

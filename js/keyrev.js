@@ -337,6 +337,14 @@ export function reason(g, ply, uci, searched = null) {
   }
   return done('plain', `${m} was stronger than ${played}.`);
 }
+
+// The answer's one sentence names the better move first (Or 2026-12-25: "After e5 he answers dxe5" never said what to play instead).
+export function betterSay({ kind, m, say }) {
+  if (kind === 'plain') return `Better was ${m}.`;
+  return `Better was ${m}: ${say.startsWith(m + ' ') ? `it${say.slice(m.length)}` : say.replace(/^(After|With) /, w => w.toLowerCase())}`;
+}
+// the caption under the better move while it is on the board: about that move
+export const captionSay = ({ m, say }) => (say.startsWith(m + ' ') ? say : `Better was ${m}.`);
 const balance = (fen, me) => { const c = new Chess(fen); return material(c, me) - material(c, me === 'w' ? 'b' : 'w'); };
 const winSign = me => me === 'w' ? 1 : -1;
 const afterOf = (fen, uci) => { const c = new Chess(fen); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); return c.fen(); };

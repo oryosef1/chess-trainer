@@ -51,6 +51,7 @@ for (const [a, ha] of BANDS) for (const [b, hb] of BANDS) {
 }
 
 // ---- a moment: the reason
+add(`Better was ${ph(0)}.`, `עדיף היה ${ph(0)}.`);
 add(`${ph(0)} was stalemate; ${ph(1)} keeps the game going.`, `${ph(0)} היה פט; ${ph(1)} משאיר את המשחק חי.`);
 add(`${ph(0)} starts a forced mate in ${ph(1)}.`, `${ph(0)} מתחיל מט כפוי ב־${ph(1)}.`);
 add(`${ph(0)} allows mate in one; ${ph(1)} does not.`, `${ph(0)} מאפשר מט במסע אחד; ${ph(1)} לא.`);
