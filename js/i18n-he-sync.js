@@ -134,6 +134,7 @@ Object.assign(HE_SYNC, {
   'None yet': 'עוד אין',
   'Not loaded': 'לא נטען',
   'The engine is not running.': 'המנוע לא פועל.',
+  'The engine is still loading.': 'המנוע עדיין נטען.',
   'Could not load this page. Check the connection and try again.': 'הדף לא נטען. תבדוק את החיבור ותנסה שוב.',
   'When you find the only good move in one of your games, it shows up here.': 'כשתמצא באחד המשחקים שלך את המסע הטוב היחיד, הוא יופיע כאן.',
   'The plan:': 'התוכנית:',

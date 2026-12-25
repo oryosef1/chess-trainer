@@ -1701,9 +1701,11 @@ const resultScreen = (title, close, headline, body, actions, o = {}) => {
 };
 // an empty state's coach (a hero with nothing to do yet)
 const emptyFig = () => PICS.img('mascot', 'neutral', { size: 84, lang: getLang(), cls: 'coachfig endfig' });
-// a page that has nothing to offer: what and why, with the top bar's Back and Home as the way on
+// a page that has nothing to offer: what and why, and one button on (to import games when there are none, else back to Learn)
 function emptyScreen(title, close, why, head = CT.nothingYet) {
-  view.innerHTML = `${topbar(title, { close })}<section class="hero" style="margin-top:12px">${emptyFig()}<h2>${esc(head)}</h2><p>${esc(why)}</p></section>`;
+  const none = !S.games.length;
+  view.innerHTML = `${topbar(title, { close })}<section class="hero" style="margin-top:12px">${emptyFig()}<h2>${esc(head)}</h2><p>${esc(why)}</p><button type="button" id="enext">${esc(trNow(none ? 'Import your games' : 'Back to Learn'))}</button></section>`;
+  $('#enext').onclick = () => go(none ? 'import' : 'train');
 }
 /* ---- sessions sized to the plan (docs/specs/2026-12-19-today-plan.md D2) ---- */
 // Today sets S.planCap = { id, n, waiting } (js/plan.js planCap: the count its row shows) when it starts an entry. The session of that entry
@@ -6059,9 +6061,7 @@ function vSurprise() {
   const all = Object.values(S.deck).filter(x => x.kind === 'sur' && !x.retired && surOn(x));
   const cap = planTake('sur'), list = surDue().slice(0, cap ? cap.n : 10);
   if (!list.length) {
-    view.innerHTML = `${topbar('Opening surprises', { close: 'openings' })}<section class="hero" style="margin-top:12px">${emptyFig()}<h2>${all.length ? 'Nothing due right now' : 'No surprises yet'}</h2>
-      <p>${all.length ? `You know the answers to all ${all.length}. They come back on a schedule.` : 'When an opponent plays a move your lines don\'t cover, it shows up here after you import the game: you learn the best answer once, and it comes back until you know it.'}</p></section>`;
-    return;
+    return emptyScreen('Opening surprises', 'openings', all.length ? `You know the answers to all ${all.length}. They come back on a schedule.` : 'When an opponent plays a move your lines don\'t cover, it shows up here after you import the game: you learn the best answer once, and it comes back until you know it.', all.length ? 'Nothing due right now' : 'No surprises yet');
   }
   paceStart('card', list.length); surStep(list, 0, 0);
 }
@@ -6874,7 +6874,7 @@ const SEE = makeSeeUI({ S, view, $, esc, topbar, go, enterSession, cleanup, sfx,
   puzzles: async () => { await ensurePuzzles(); return PZ.allPuzzles(); } });
 
 /* ---- Check his reply (docs/specs/2026-12-21-check-his-reply.md): js/reply.js (items, motifs), js/replyui.js (the screens), js/replytext.js (the words) ---- */
-const RCD = makeReplyUI({ S, view, $, esc, topbar, go, enterSession, cleanup, sfx, saveMeta, addXP, resultScreen, Board, puzzleLayout, boardDemo, showBelowBoard, paceStart, paceStop, paceCount, planTake, daily, grade, dueItems, localDate, setTab,
+const RCD = makeReplyUI({ S, view, $, esc, topbar, emptyScreen, go, enterSession, cleanup, sfx, saveMeta, addXP, resultScreen, Board, puzzleLayout, boardDemo, showBelowBoard, paceStart, paceStop, paceCount, planTake, daily, grade, dueItems, localDate, setTab,
   engine, judge: (fen, uci, accept, o) => judgeNow(fen, uci, accept, o), anaHere, anaStart: ANA_START, sid: () => SID, skeleton: () => motion.skeleton('lesson'), makeBoard: (el, o) => (board = new Board(el, o)) });
 
 /* ---- blindfold calculation: picture moves without seeing them, then find the next move ---- */
@@ -8097,8 +8097,7 @@ async function vBcDrill(mode) {
   const cap = planTake(mode === 'new' ? 'bcnew' : 'bc'), n = cap ? cap.n : 10;
   const due = mode === 'due' ? bcDue().slice(0, n) : [], list = due.length ? due : bcPick(n, mode === 'new', { puzzles: true });
   if (!list.length) {
-    view.innerHTML = `${topbar(T.drillA, { close: 'tr-calc' })}<section class="hero" style="margin-top:12px"><h2>${esc(S.games.length ? T.drillA : T.nothingYet)}</h2><p>${esc(S.games.length ? T.noneLeft : T.needGames)}</p></section>`;
-    return;
+    return emptyScreen(T.drillA, 'tr-calc', S.games.length ? T.noneLeft : T.needGames, S.games.length ? T.drillA : T.nothingYet);
   }
   bcRun({ list, title: T.drillA, close: 'tr-calc', again: () => vBcDrill(), rate: true });
 }
@@ -8411,8 +8410,7 @@ async function vThrDrill(mode) {
   else { const due = thrDue().slice(0, 10); list = [...due, ...thrPickNew(10 - due.length, new Set(due.map(x => x.id)))]; }
   if (!list.length) {
     const searched = S.games.some(g => g.thr && g.thr.p && Object.keys(g.thr.p).length);
-    view.innerHTML = `${topbar(TT.drill, { close })}<section class="hero" style="margin-top:12px"><h2>${esc(S.games.length ? TT.drill : TT.nothingYet)}</h2><p>${esc(!S.games.length ? TT.needGames : searched ? TT.noneLeft : TT.stillChecking)}</p></section>`;
-    return;
+    return emptyScreen(TT.drill, close, !S.games.length ? TT.needGames : searched ? TT.noneLeft : TT.stillChecking, S.games.length ? TT.drill : TT.nothingYet);
   }
   thrRun({ list, title: TT.drill, close, fz: mode === 'fz', again: () => vThrDrill() });
 }
@@ -8747,8 +8745,7 @@ async function vSwapDrill(mode) {
   const list = mode === 'fz' ? swapPick(5, { troubleOnly: true }) : mode === 'due' ? swapDue().slice(0, cap ? cap.n : 10) : swapPick(cap ? cap.n : mode === 'new' ? 6 : 10, { newOnly: mode === 'new' });
   const items = list.length || mode === 'due' ? list : [];
   if (!items.length) {
-    view.innerHTML = `${topbar(ST.drillC, { close: 'tr-calc' })}<section class="hero" style="margin-top:12px"><h2>${esc(S.games.length ? ST.drillC : ST.nothingYet)}</h2><p>${esc(S.games.length ? ST.noneLeft : ST.needGames)}</p></section>`;
-    return;
+    return emptyScreen(ST.drillC, 'tr-calc', S.games.length ? ST.noneLeft : ST.needGames, S.games.length ? ST.drillC : ST.nothingYet);
   }
   swapRun({ list: items, title: ST.drillC, close: mode === 'fz' ? 'today' : 'tr-calc', fz: mode === 'fz', again: () => vSwapDrill() });
 }
@@ -9127,8 +9124,7 @@ async function vPunDrill(mode) {
   if (at) return punRun({ ...o, list: at.q.map(x => x.it), at });
   const list = mode === 'due' ? punDue().slice(0, cap ? cap.n : 10) : mode === 'fz' ? punPick(5, { onlyPunish: true }) : punPick(cap ? cap.n : mode === 'new' ? 4 : 6, { newOnly: mode === 'new' });
   if (!list.length) {
-    view.innerHTML = `${topbar(CT.drillD, { close: 'tr-mine' })}<section class="hero" style="margin-top:12px"><h2>${esc(S.games.length ? CT.drillD : CT.nothingYet)}</h2><p>${esc(S.games.length ? CT.noneLeft : CT.needGames)}</p></section>`;
-    return;
+    return emptyScreen(CT.drillD, 'tr-mine', S.games.length ? CT.noneLeft : CT.needGames, S.games.length ? CT.drillD : CT.nothingYet);
   }
   punRun({ ...o, list });
 }
@@ -12183,6 +12179,13 @@ store.onSaveState((n, err) => {
   if (err && n > 0) { el.textContent = /^(invalid.argument|quota.exceeded|resource.exhausted)$/.test(err.code || '') ? (legacyNow() ? "Couldn't save. Send Claude a screenshot." : "Couldn't save. Try again later.") : "Couldn't save just now. Retrying by itself…"; el.append(asIs(` (${err.code || err.message})`)); el.className = 'savestate bad'; }
   else if (n > 0) { el.textContent = 'Saving…'; el.className = 'savestate'; }
   else { el.textContent = 'Saved'; el.className = 'savestate ok'; const t = Date.now(); el.dataset.t = t; setTimeout(() => { if (el.dataset.t === String(t)) el.textContent = ''; }, 1500); }
+});
+// an engine a screen waits for is taking long to start (js/engine.js onSlow): said, so a wait of minutes is not a silent one
+engine.onSlow(on => {
+  let el = document.getElementById('engslow');
+  if (!on) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('p'); el.id = 'engslow'; el.className = 'savestate engslow'; el.setAttribute('role', 'status'); document.body.appendChild(el); keepOff(el, BOARDS, `${CONTROLS}, .bs .bsay > *`); }
+  el.textContent = 'The engine is still loading.';
 });
 // One closable error bar, outside the page, so it never pushes the board around or stacks up.
 function showError(msg) {

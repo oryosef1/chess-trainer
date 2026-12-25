@@ -90,9 +90,12 @@ function boot(k) {
     if (isPhoneUA()) ls.set(BOOT, k + (T > 1 ? '-mt' : ''));
     try { worker = new Worker(FILES[k][buildOf(k)]); } catch (e) { ls.set(BOOT, ''); reject(e); return; }
     specNow = { file: FILES[k][buildOf(k)], hash: k === 'full' ? (T > 1 ? (isPhoneUA() ? 128 : 256) : 64) : 32, threads: T };
-    worker.onmessage = e => { const l = String(e.data); const m = /^info string download (\d+)\/(\d+)/.exec(l); if (m && onProgress) onProgress(+m[1], +m[2]); for (const f of [...listeners]) f(l); };
+    // loaded: all its files arrived and it runs (the full engine says each part it got), or it answered. A start that fails before that is
+    // the network's failure as far as anyone can tell, not the device's
+    let loaded = false;
+    worker.onmessage = e => { const l = String(e.data); const m = /^info string download (\d+)\/(\d+)/.exec(l); if (m && onProgress) onProgress(+m[1], +m[2]); if (l === 'uciok' || (m && +m[1] >= +m[2])) loaded = true; for (const f of [...listeners]) f(l); };
     let t = null;
-    const fail = err => { clearTimeout(t); bootAbort = null; ls.set(BOOT, ''); reject(err); };
+    const fail = err => { clearTimeout(t); bootAbort = null; ls.set(BOOT, ''); err.loaded = loaded; reject(err); };
     bootAbort = fail;
     // before it is up, start() handles a failure; after, a crash throws the worker away
     worker.onerror = e => { if (e.preventDefault) e.preventDefault(); const err = new Error(e.message || 'engine error'); if (up) { ls.set(BOOT, ''); reset(err); } else fail(err); };
@@ -108,7 +111,20 @@ function boot(k) {
     send('uci');
   });
 }
-export function start() {
+// An engine that takes long to start is said: f(true) once a screen has waited SLOW_MS for one, f(false) when it is up, gave up or is no longer wanted
+const SLOW_MS = 9000;
+let onSlowF = null, slow = false, asked = -1; // asked: the screen (gen) that called start() itself
+export function onSlow(f) { onSlowF = f; }
+const saySlow = on => { if (on !== slow) { slow = on; if (onSlowF) onSlowF(on); } };
+const screenWaits = () => asked === gen || fgQ.some(j => j.gen === gen || j.keep) || !!(running && !running.bg && (running.gen === gen || running.keep));
+function watchSlow(p) {
+  const t0 = Date.now(), tick = setInterval(() => saySlow(Date.now() - t0 >= SLOW_MS && screenWaits()), 500);
+  const end = () => { clearInterval(tick); saySlow(false); };
+  p.then(end, end);
+}
+// background: started for background work, so nobody waits for it
+export function start({ background = false } = {}) {
+  if (!background) asked = gen;
   if (ready) return ready;
   if (!started) { started = true; setTimeout(() => { for (const f of bgWaiters.splice(0)) f(); kick(); }, 0); } // started (a screen): background work may use it now
   const k = kind(), e0 = epoch;
@@ -118,13 +134,15 @@ export function start() {
       if (e0 !== epoch) throw err; // restart(): the worker is gone already, and a newer start may own `worker` now
       terminate();
       if (k !== 'full') throw err;
-      // the strong engine didn't load (memory, storage, network): note it and use the small one
-      ls.set('engineFail:full', String(Date.now()));
+      // The strong engine didn't start: use the small one. It is noted as too much for this device only when it had loaded and then
+      // crashed or hung (memory); a download that failed is tried again at the next start.
+      if (err.loaded) ls.set('engineFail:full', String(Date.now()));
       try { await boot('lite'); } catch (e2) { if (e0 === epoch) terminate(); throw e2; }
     }
   })();
   ready = p;
   p.catch(() => { if (ready === p) ready = null; });
+  watchSlow(p);
   return p;
 }
 
@@ -215,7 +233,7 @@ function mayFetchFull() {
 // -> a promise that is done when background work may start the engine (or it is up)
 export const backgroundReady = () => (bgReady || started ? Promise.resolve() : new Promise(r => bgWaiters.push(r)));
 // the engine for background work: started once allowed (above)
-export async function startBackground() { await backgroundReady(); return start(); }
+export async function startBackground() { await backgroundReady(); return start({ background: true }); }
 export function release() { held = Math.max(0, held - 1); kick(); }
 export const holds = () => held;
 // For checking from a distance: resumes counts the background searches that went on after a stop (it only grows); resumed: the last of
@@ -287,7 +305,7 @@ async function run(job) {
   const { fen, nodes, multipv } = job;
   try {
     if (job.drop || (!job.bg && job.gen !== gen && !job.keep)) return job.resolve({ b: null, l: [] });
-    await start();
+    await start({ background: true }); // (a screen's job is seen waiting by itself: screenWaits)
     if (job.preempt) return requeue(job);
     await calibrate();
     if (job.preempt) return requeue(job);

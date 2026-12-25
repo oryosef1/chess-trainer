@@ -72,8 +72,7 @@ export function makeReplyUI(env) {
     else if (mode === 'list' && S.rcList) { list = S.rcList; S.rcList = null; } // (the e2e tests: a chosen list)
     else { const d = due().slice(0, R.RC_DAY); list = [...d, ...pickNew(R.RC_DAY - d.length, new Set(d.map(x => x.id)))]; }
     if (!list.length) {
-      view.innerHTML = `${env.topbar(T.drill, { close })}<section class="hero" style="margin-top:12px"><h2>${esc(S.games.length ? T.drill : T.nothingYet)}</h2><p>${esc(S.games.length ? T.noneLeft : T.needGames)}</p></section>`;
-      return;
+      return env.emptyScreen(T.drill, close, S.games.length ? T.noneLeft : T.needGames, S.games.length ? T.drill : T.nothingYet);
     }
     session({ list, close, again: () => run() });
   }
