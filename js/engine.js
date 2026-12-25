@@ -9,7 +9,16 @@ let worker = null, listeners = [], ready = null, kindNow = null;
 const BOOT = 'engineBooting';
 const lsRaw = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } };
+// The marks made before 2026-12-25 are forgiven once: closing the app while the engine started made them too (now it does not: bootMark).
+if (!lsRaw('engineMarks')) { lsSet('engineMarks', '2'); lsSet(BOOT, ''); lsSet('engineFail:full', ''); lsSet('engineNoMT', ''); lsSet('engineCrash', ''); }
 if (lsRaw(BOOT)) { const b = lsRaw(BOOT); lsSet(BOOT, ''); lsSet('engineCrash', b + '@' + Date.now()); if (/full/.test(b)) lsSet('engineFail:full', String(Date.now())); if (/mt/.test(b)) lsSet('engineNoMT', '1'); }
+// The note that an engine is starting stands only while the page is on screen: a page he leaves, closes or reloads has not crashed.
+let booting = '';
+const bootMark = v => { booting = v; lsSet(BOOT, typeof document !== 'undefined' && document.hidden ? '' : v); };
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('visibilitychange', () => { if (booting) lsSet(BOOT, document.hidden ? '' : booting); });
+  if (typeof addEventListener === 'function') { addEventListener('pagehide', () => { if (booting) lsSet(BOOT, ''); }); addEventListener('pageshow', () => { if (booting && !document.hidden) lsSet(BOOT, booting); }); }
+}
 export const crashed = () => !!lsRaw('engineCrash');
 // What this page can run: threads when it is cross-origin isolated and SharedArrayBuffer works.
 const MT = typeof self !== 'undefined' && !!self.crossOriginIsolated && typeof SharedArrayBuffer === 'function' && (navigator.hardwareConcurrency || 1) > 1 && !lsRaw('engineNoMT');
@@ -63,44 +72,86 @@ function reset(err) {
   if (current) { const c = current; current = null; c(err || new Error('The engine stopped')); }
 }
 function terminate() { try { worker && worker.terminate(); } catch (e) { /* already gone */ } worker = null; listeners = []; kindNow = null; }
+// Both engines are thrown away, whatever they are doing (starting, searching, stuck), so the next search starts fresh ones: the "Try again"
+// of a screen whose engine is not running. A search that was waiting for them fails; the ones queued behind it go on.
+let epoch = 0, bootAbort = null;
+export function restart() {
+  epoch++;
+  const err = new Error('The engine was restarted');
+  if (bootAbort) bootAbort(err);
+  reset(err);
+  if (qAbort) qAbort(err); else qKill();
+}
+// the answer to a `go`: asked to stop at `limit` ms; 5 s later (or when the worker is thrown away) this fails instead of waiting for ever
+function answer(done, limit) {
+  return new Promise((resolve, reject) => {
+    let t1 = null, t2 = null;
+    current = err => { clearTimeout(t1); clearTimeout(t2); reject(err); };
+    t1 = setTimeout(() => { try { send('stop'); } catch (e) { /* gone */ } }, limit);
+    t2 = setTimeout(() => reset(new Error('The engine stopped answering')), limit + 5000);
+    done.then(l => { clearTimeout(t1); clearTimeout(t2); current = null; resolve(l); });
+  });
+}
 function boot(k) {
   return new Promise((resolve, reject) => {
     let up = false;
     const T = threadsOf(k);
-    if (isPhoneUA()) ls.set(BOOT, k + (T > 1 ? '-mt' : ''));
-    try { worker = new Worker(FILES[k][buildOf(k)]); } catch (e) { ls.set(BOOT, ''); reject(e); return; }
+    if (isPhoneUA()) bootMark(k + (T > 1 ? '-mt' : ''));
+    try { worker = new Worker(FILES[k][buildOf(k)]); } catch (e) { bootMark(''); reject(e); return; }
     specNow = { file: FILES[k][buildOf(k)], hash: k === 'full' ? (T > 1 ? (isPhoneUA() ? 128 : 256) : 64) : 32, threads: T };
-    worker.onmessage = e => { const l = String(e.data); const m = /^info string download (\d+)\/(\d+)/.exec(l); if (m && onProgress) onProgress(+m[1], +m[2]); for (const f of [...listeners]) f(l); };
+    // loaded: all its files arrived and it runs (the full engine says each part it got), or it answered. A start that fails before that is
+    // the network's failure as far as anyone can tell, not the device's
+    let loaded = false;
+    worker.onmessage = e => { const l = String(e.data); const m = /^info string download (\d+)\/(\d+)/.exec(l); if (m && onProgress) onProgress(+m[1], +m[2]); if (l === 'uciok' || (m && +m[1] >= +m[2])) loaded = true; for (const f of [...listeners]) f(l); };
+    let t = null;
+    const fail = err => { clearTimeout(t); bootAbort = null; bootMark(''); err.loaded = loaded; reject(err); };
+    bootAbort = fail;
     // before it is up, start() handles a failure; after, a crash throws the worker away
-    worker.onerror = e => { if (e.preventDefault) e.preventDefault(); const err = new Error(e.message || 'engine error'); ls.set(BOOT, ''); if (up) reset(err); else reject(err); };
+    worker.onerror = e => { if (e.preventDefault) e.preventDefault(); const err = new Error(e.message || 'engine error'); if (up) { bootMark(''); reset(err); } else fail(err); };
     // the full engine may have to download first: give it time
-    const t = setTimeout(() => { ls.set(BOOT, ''); reject(new Error('Engine did not start')); }, k === 'full' ? 240000 : 20000);
+    t = setTimeout(() => fail(new Error('Engine did not start')), k === 'full' ? 240000 : 20000);
     waitFor(l => l === 'uciok').then(async () => {
       if (T > 1) send('setoption name Threads value ' + T);
       send('setoption name Hash value ' + specNow.hash);
       const r = waitFor(l => l === 'readyok'); send('isready'); await r;
       if (k === 'full' && !lsRaw('engineFullBuild')) ls.set('engineFullBuild', buildOf(k)); // kept: this device's one full build
-      clearTimeout(t); up = true; kindNow = k; ls.set(BOOT, ''); resolve();
+      clearTimeout(t); bootAbort = null; up = true; kindNow = k; bootMark(''); resolve();
     });
     send('uci');
   });
 }
-export function start() {
+// An engine that takes long to start is said: f(true) once a screen has waited SLOW_MS for one, f(false) when it is up, gave up or is no longer wanted
+const SLOW_MS = 9000;
+let onSlowF = null, slow = false, asked = -1; // asked: the screen (gen) that called start() itself
+export function onSlow(f) { onSlowF = f; }
+const saySlow = on => { if (on !== slow) { slow = on; if (onSlowF) onSlowF(on); } };
+const screenWaits = () => asked === gen || fgQ.some(j => j.gen === gen || j.keep) || !!(running && !running.bg && (running.gen === gen || running.keep));
+function watchSlow(p) {
+  const t0 = Date.now(), tick = setInterval(() => saySlow(Date.now() - t0 >= SLOW_MS && screenWaits()), 500);
+  const end = () => { clearInterval(tick); saySlow(false); };
+  p.then(end, end);
+}
+// background: started for background work, so nobody waits for it
+export function start({ background = false } = {}) {
+  if (!background) asked = gen;
   if (ready) return ready;
   if (!started) { started = true; setTimeout(() => { for (const f of bgWaiters.splice(0)) f(); kick(); }, 0); } // started (a screen): background work may use it now
-  const k = kind();
+  const k = kind(), e0 = epoch;
   const p = (async () => {
     try { await boot(k); }
     catch (err) {
+      if (e0 !== epoch) throw err; // restart(): the worker is gone already, and a newer start may own `worker` now
       terminate();
       if (k !== 'full') throw err;
-      // the strong engine didn't load (memory, storage, network): note it and use the small one
-      ls.set('engineFail:full', String(Date.now()));
-      try { await boot('lite'); } catch (e2) { terminate(); throw e2; }
+      // The strong engine didn't start: use the small one. It is noted as too much for this device only when it had loaded and then
+      // crashed or hung (memory); a download that failed is tried again at the next start.
+      if (err.loaded) ls.set('engineFail:full', String(Date.now()));
+      try { await boot('lite'); } catch (e2) { if (e0 === epoch) terminate(); throw e2; }
     }
   })();
   ready = p;
   p.catch(() => { if (ready === p) ready = null; });
+  watchSlow(p);
   return p;
 }
 
@@ -112,9 +163,10 @@ async function calibrate() {
   const k = kindNow; if (!k || speed(k)) return;
   const t0 = performance.now();
   const done = waitFor(l => l.startsWith('bestmove'));
-  const N = threadsOf(k) > 1 ? 800000 : 150000;
+  const N = threadsOf(k) > 1 ? 800000 : 150000, LIMIT = 40000;
   send('setoption name MultiPV value 1'); send('position fen ' + CAL_FEN); send('go nodes ' + N);
-  await done;
+  await answer(done, LIMIT);
+  if (performance.now() - t0 >= LIMIT) return; // stopped early: not this device's speed
   const nps = Math.round(N / Math.max(0.05, (performance.now() - t0) / 1000));
   ls.set(spKey(k), String(nps));
 }
@@ -190,7 +242,7 @@ function mayFetchFull() {
 // -> a promise that is done when background work may start the engine (or it is up)
 export const backgroundReady = () => (bgReady || started ? Promise.resolve() : new Promise(r => bgWaiters.push(r)));
 // the engine for background work: started once allowed (above)
-export async function startBackground() { await backgroundReady(); return start(); }
+export async function startBackground() { await backgroundReady(); return start({ background: true }); }
 export function release() { held = Math.max(0, held - 1); kick(); }
 export const holds = () => held;
 // For checking from a distance: resumes counts the background searches that went on after a stop (it only grows); resumed: the last of
@@ -262,7 +314,7 @@ async function run(job) {
   const { fen, nodes, multipv } = job;
   try {
     if (job.drop || (!job.bg && job.gen !== gen && !job.keep)) return job.resolve({ b: null, l: [] });
-    await start();
+    await start({ background: true }); // (a screen's job is seen waiting by itself: screenWaits)
     if (job.preempt) return requeue(job);
     await calibrate();
     if (job.preempt) return requeue(job);
@@ -282,15 +334,7 @@ async function run(job) {
     // a node-limited search takes seconds; long past its expected time, ask it to stop, then give up on the worker
     const limit = job.depth ? Math.max(40000, (job.movetime || 10000) * 3) : Math.max(40000, left / ((speed() || 100000) / 1000) * 4);
     let bm;
-    try {
-      bm = await new Promise((resolve, reject) => {
-        let t1 = null, t2 = null;
-        current = err => { clearTimeout(t1); clearTimeout(t2); reject(err); };
-        t1 = setTimeout(() => { try { send('stop'); } catch (e) { /* gone */ } }, limit);
-        t2 = setTimeout(() => reset(new Error('The engine stopped answering')), limit + 5000);
-        done.then(l => { clearTimeout(t1); clearTimeout(t2); current = null; resolve(l); });
-      });
-    } finally { listeners = listeners.filter(x => x !== f); }
+    try { bm = await answer(done, limit); } finally { listeners = listeners.filter(x => x !== f); }
     if (job.preempt) { const nm = / nodes (\d+) /.exec(infos[infos.length - 1] || ''); return requeue(job, infos, nm ? +nm[1] : 0); } // stopped for a screen (or a hold): it goes on later
     if (job.drop) return job.resolve({ b: null, l: [] }); // its owner is gone (cancelOwner)
     const use = job.prev ? deeper(job.prev, infos) : infos; // (a resumed search: the deeper of its runs)
@@ -309,7 +353,7 @@ export function deviceInfo() {
 // Every search clears its hash first (ucinewgame) and goes to a fixed depth, so the same position gives the same move on every device and in
 // tools/ (tools/quicklib.mjs runs the same build in node). The main engine, its queue and its hash are never touched.
 const QFILE = 'engine/stockfish-19-lite-single.js', QUICK_IDLE = 30000, QUICK_LIMIT = 15000;
-let qw = null, qLs = [], qUp = null, qChain = Promise.resolve(), qIdle = null;
+let qw = null, qLs = [], qUp = null, qChain = Promise.resolve(), qIdle = null, qAbort = null;
 const qSend = c => qw.postMessage(c);
 const qWait = pred => new Promise(res => { const f = l => { if (pred(l)) { qLs = qLs.filter(x => x !== f); res(l); } }; qLs.push(f); });
 function qKill() { try { qw && qw.terminate(); } catch (e) { /* gone */ } qw = null; qLs = []; qUp = null; }
@@ -318,11 +362,14 @@ function qStart() {
   return qUp = new Promise((resolve, reject) => {
     try { qw = new Worker(QFILE); } catch (e) { qUp = null; reject(e); return; }
     qw.onmessage = e => { const l = String(e.data); for (const f of [...qLs]) f(l); };
-    qw.onerror = e => { if (e.preventDefault) e.preventDefault(); qKill(); reject(new Error(e.message || 'quick engine error')); };
-    const t = setTimeout(() => { qKill(); reject(new Error('The quick engine did not start')); }, 20000);
+    let t = null;
+    const fail = err => { clearTimeout(t); qAbort = null; qKill(); reject(err); };
+    qAbort = fail;
+    qw.onerror = e => { if (e.preventDefault) e.preventDefault(); fail(new Error(e.message || 'quick engine error')); };
+    t = setTimeout(() => fail(new Error('The quick engine did not start')), 20000);
     qWait(l => l === 'uciok').then(async () => {
       qSend('setoption name Threads value 1'); qSend('setoption name Hash value 16');
-      const r = qWait(l => l === 'readyok'); qSend('isready'); await r; clearTimeout(t); resolve();
+      const r = qWait(l => l === 'readyok'); qSend('isready'); await r; clearTimeout(t); qAbort = null; resolve();
     });
     qSend('uci');
   });
@@ -336,10 +383,14 @@ export function quickMove(fen, depth) {
     await qStart();
     let t = null;
     try {
-      const ok = qWait(l => l === 'readyok'); qSend('ucinewgame'); qSend('isready'); await ok;
-      const done = qWait(l => l.startsWith('bestmove'));
-      qSend('position fen ' + fen); qSend('go depth ' + depth);
-      const bm = await Promise.race([done, new Promise((_, rej) => { t = setTimeout(() => rej(new Error('The quick search took too long')), QUICK_LIMIT); })]);
+      // (the limit covers the readyok too: a worker that dies there answers nothing, and the chain would wait for ever)
+      const asked = (async () => {
+        const ok = qWait(l => l === 'readyok'); qSend('ucinewgame'); qSend('isready'); await ok;
+        const done = qWait(l => l.startsWith('bestmove'));
+        qSend('position fen ' + fen); qSend('go depth ' + depth);
+        return done;
+      })();
+      const bm = await Promise.race([asked, new Promise((_, rej) => { t = setTimeout(() => rej(new Error('The quick search took too long')), QUICK_LIMIT); })]);
       const m = bm.split(' ')[1];
       if (!m || m === '(none)') throw new Error('No move from the quick search');
       return m;

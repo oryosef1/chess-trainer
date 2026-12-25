@@ -42,7 +42,9 @@ test('no Hebrew entry is keyed with a number the lookup has already masked', () 
 
 // the pages with nothing on them, the drills' results, play the coach and the import's paste errors, as the source writes them
 const PAGES = [
-  'No surprises yet', 'Nothing due right now', 'No boss today', 'You have converted every winning position from your games so far.', 'Nothing to do',
+  'No surprises yet', 'Nothing due right now', 'No boss today', 'A boss is a winning position from a game you did not win. None is waiting now.', 'Nothing to do',
+  'None of your games has a position like this yet: clearly better for you, then slipped away.', 'None yet', 'When you find the only good move in one of your games, it shows up here.',
+  'Not loaded', 'Could not load this page. Check the connection and try again.',
   'No blunders from your games are waiting. Import more games, or come back when reviews are due.', 'Before you press Play', 'Preparing your positions…',
   'Your weak spot', 'Nothing left here', 'Time is up.', 'Three mistakes.', 'No more puzzles at this level.', 'Nothing left here right now', 'Stay', 'Leave',
   'Blunder check first.', 'Checking your line…', 'Unfinished game', 'Continue it', 'Discard', 'What is he threatening? Tap the piece in danger.',

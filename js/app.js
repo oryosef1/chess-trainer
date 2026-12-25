@@ -1511,11 +1511,19 @@ function route(nav) {
   else if ((name === 'evans' || name === 'vienna') ? !mayGambit() : (name === 'evansline' || name === 'viennaline') && TREES[name.slice(0, -4)].off) swapTo('#openings'); // (a gambit not started has its own page with the Start button, and no line pages)
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) swapTo('#openings'); // (replace: Back must not land on the address that sends him on again)
   else if (h === 'me-data') (FROM === 'settings-data' ? history.back() : swapTo('#settings-data')); // (Your data lives in Settings since step 6; from that very page: no second copy of it in the history)
-  else if (!deskSplit(h, views)) (views[name] || vToday)(...args);
+  else if (!deskSplit(h, views)) orNoData((views[name] || vToday)(...args), h);
   placeEnter(nav);
   roastCheck(); fpNotice();
   const depth = S.navDepth || 0, dir = nav === -1 || (nav && depth < lastDepth) ? -1 : 1; lastDepth = depth;
   if (nav) motion.enter(view, TABPAGES.includes(h) && dir > 0 ? 0 : dir);
+}
+// a page whose data file did not come (the internet dropped): said, with a new try, instead of a tap that does nothing
+function orNoData(shown, h) {
+  if (shown && shown.catch) shown.catch(e => { if (!/failed to fetch|load failed|networkerror|not valid json|unexpected token/i.test(e && e.message)) throw e; if (HERE === h) noData(); });
+}
+function noData() {
+  view.innerHTML = `${topbar('Not loaded', { close: 'today' })}<p class="banner stop" id="datafail">Could not load this page. Check the connection and try again.</p><p class="row"><button type="button" id="dataretry">Try again</button></p>`;
+  $('#dataretry').onclick = () => route();
 }
 // Background work (the analysis of a new game, the relabelling) draws the list screens again: never while a drill or a game is open on the
 // same address (a drill started from Today keeps #today), as route() would wipe it
@@ -1559,7 +1567,7 @@ function deskSplit(h, views) {
   // fk: what has the focus in the list (a row, a chip), to give it back when the detail draws itself again and takes the aside off the page
   aside.addEventListener('focusin', () => { S0.fk = focusKey(aside); });
   // the game Games opens by itself is a preview (no review starts); a game he picked is his review, as on a phone
-  views[det[0]](...det.slice(1), ...(det[0] === 'game' && !sp.detail ? [undefined, { preview: true }] : []));
+  orNoData(views[det[0]](...det.slice(1), ...(det[0] === 'game' && !sp.detail ? [undefined, { preview: true }] : [])), h);
   deskAttach();
   // the list keeps its place when a row of it opens the next detail; the game Games opens with brings its row into view (Me starts at its top)
   if (was && was.list === sp.list) aside.scrollTop = S0.st = was.st;
@@ -1693,6 +1701,12 @@ const resultScreen = (title, close, headline, body, actions, o = {}) => {
 };
 // an empty state's coach (a hero with nothing to do yet)
 const emptyFig = () => PICS.img('mascot', 'neutral', { size: 84, lang: getLang(), cls: 'coachfig endfig' });
+// a page that has nothing to offer: what and why, and one button on (to import games when there are none, else back to Learn)
+function emptyScreen(title, close, why, head = CT.nothingYet) {
+  const none = !S.games.length;
+  view.innerHTML = `${topbar(title, { close })}<section class="hero" style="margin-top:12px">${emptyFig()}<h2>${esc(head)}</h2><p>${esc(why)}</p><button type="button" id="enext">${esc(trNow(none ? 'Import your games' : 'Back to Learn'))}</button></section>`;
+  $('#enext').onclick = () => go(none ? 'import' : 'train');
+}
 /* ---- sessions sized to the plan (docs/specs/2026-12-19-today-plan.md D2) ---- */
 // Today sets S.planCap = { id, n, waiting } (js/plan.js planCap: the count its row shows) when it starts an entry. The session of that entry
 // takes it once (planTake) and stops at n; its top bar says "3 for today (20 waiting)" until it is left (CAPNOTE, cleared by route).
@@ -3350,8 +3364,8 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   });
   anaReg();
   $('#prompt').textContent = title;
-  if (exam) $('#exp').innerHTML = '<div id="help"></div><p class="soft" id="pocount"></p><p class="soft" id="pmoves"></p>';
-  else $('#exp').innerHTML = `<div id="help"></div>
+  if (exam) $('#exp').innerHTML = '<div id="poeng"></div><div id="help"></div><p class="soft" id="pocount"></p><p class="soft" id="pmoves"></p>';
+  else $('#exp').innerHTML = `<div id="poeng"></div><div id="help"></div>
     <div class="evalrow"><div class="evalbar" role="img" aria-label="Winning chances"><i id="evw"></i></div><b id="evt">…</b></div>
     <p class="msg warn" id="fifty" hidden></p>
     ${goal && goal.type === 'hold' ? '<p class="note" id="holdinfo"></p>' : ''}<p class="soft" id="pmoves"></p>
@@ -3369,6 +3383,16 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   const say = (t, cls = '') => { const m = $('#msg'); if (!m) return; m.className = 'msg ' + cls; m.textContent = t; };
   say('');
   const myMoves = () => hist.slice(1).filter((_, k) => new Chess(hist[k].fen).turn() === color).length;
+  // the engine failed where the screen cannot go on by itself: one sentence and Try again (a search, or a start, gets a fresh engine)
+  let failed = false;
+  const engFail = (sentence, again) => {
+    failed = true; busy = false; say(sentence, 'bad');
+    const t = $('#evt'); if (t && t.textContent === '…') t.textContent = '–'; // (no evaluation is on its way)
+    const box = $('#poeng'); if (!box) return;
+    box.innerHTML = '<div class="row"><button type="button" class="alt" id="poretry">Try again</button></div>';
+    $('#poretry').onclick = () => { engOk(); again(); };
+  };
+  const engOk = () => { failed = false; const box = $('#poeng'); if (box) box.innerHTML = ''; say(''); };
   const movesText = () => {
     for (const id of ['#undo', '#restart']) { const b = $(id); if (b) b.disabled = hist.length < 2; } // nothing played: nothing to undo or restart
     if (onMoves) onMoves(hist.slice(1).map(h => h.uci));
@@ -3492,7 +3516,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     try { mine = await engine.search(top.fen, { nodes: 120000, multipv: 3 }); } catch (e) { mine = { l: [] }; }
     if (gone()) return;
     if (exam && mine.l.length) { const lp = rec.plies[rec.plies.length - 1]; if (lp && lp.evNext === undefined) lp.evNext = mine; }
-    if (!mine.l.length) { busy = false; say(exam ? 'The engine did not answer.' : 'The engine did not answer. Tap Restart, or Undo.', 'bad'); return; }
+    if (!mine.l.length) return engFail('The engine did not answer.', resume);
     setBar(mine.l[0]); tries = 0; helped = false; busy = false;
     if (goal && goal.type === 'hold' && !hold) { const w0 = winFor(mine.l[0], color); hold = { startWin: w0, floor: Math.round(holdFloor(w0)) }; const h = $('#holdinfo'); if (h) h.textContent = CT.holdNote(Math.round(w0), hold.floor); }
     // the 50-move rule: no capture and no pawn move for 50 moves each is a draw
@@ -3669,13 +3693,14 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     busy = false;
   };
   const resume = async () => {
-    $('#help').innerHTML = ''; say(''); ended = false; anaReg(); // (after Keep playing too: the verdict had its own)
+    $('#help').innerHTML = ''; engOk(); ended = false; anaReg(); // (after Keep playing too: the verdict had its own)
     const top = hist[hist.length - 1];
     if (new Chess(top.fen).isGameOver()) { await board.set(top.fen, false); board.lastMove(top.uci); movesText(); over(top.fen); board.disable(); return; }
     if (new Chess(top.fen).turn() !== color) {
       busy = true; await board.set(top.fen, false); board.lastMove(top.uci);
-      const r = await engine.search(top.fen, { nodes: 120000, multipv: levelMpv(lvk()) });
+      let r; try { r = await engine.search(top.fen, { nodes: 120000, multipv: levelMpv(lvk()) }); } catch (e) { r = { l: [] }; }
       if (gone()) return;
+      if (!r.l.length) return engFail('The engine did not answer.', resume);
       busy = false; return engineMove(r, top.fen);
     }
     await yourTurn();
@@ -3699,9 +3724,9 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     }
   };
   if ($('#restart')) $('#restart').onclick = async () => { if (busy) return; goal = goal0; hold = null; holdLog = []; hist.length = 1; await resume(); };
-  $('#exit').onclick = () => { if (exam) { if (busy || examDone || !mine) return; return examEnd('stop'); } exited = true; board.onMove = null; board.disable(); onExit(judged); };
-  // (the sentence apart from the browser's error, so the sentence has its Hebrew and the error stays as it came)
-  engine.start().then(() => { if (!exited && $('#msg')) return resume(); }).catch(err => { const m = $('#msg'); if (!m) return; m.className = 'msg bad'; m.innerHTML = `<span>The engine could not start:</span> <span data-notr>${esc(err.message)}</span>`; });
+  $('#exit').onclick = () => { if (exam) { if (busy || examDone || (!mine && !failed)) return; return examEnd('stop'); } exited = true; board.onMove = null; board.disable(); onExit(judged); };
+  const begin = () => engine.start().then(() => { if (!gone() && $('#msg')) return resume(); }).catch(err => { if (gone()) return; console.warn('engine: ' + err.message); engFail('The engine is not running.', begin); });
+  begin();
 }
 
 /* ---- train hub ---- */
@@ -4379,7 +4404,8 @@ function prepSparSummary(sess) {
     sess.done = true; addXP(good * 5, PT.xpWhy);
     prep.spars = [...(prep.spars || []), { at: Date.now(), games: rs.length, mistakes: played.map(r => r.verdict.mistakes.length) }].slice(-20); prepSave(prep);
   }
-  const rows = rs.map((r, k) => `<button type="button" class="item" data-r="${k}" style="width:100%;min-width:0;margin-top:0"><span><b>${esc(PT.sparRow(k + 1))}</b><br><small data-notr>${esc(r.record ? lineText(r.record.plies.slice(0, 8).map(x => x.san)) : '')}</small><br><small>${esc(r.verdict ? r.verdict.sentence : PT.sparStopped)}</small></span></button>`).join('');
+  // a game he stopped before his first move has nothing to open: a plain row, not a button that does nothing
+  const rows = rs.map((r, k) => `<${r.record ? `button type="button" class="item" data-r="${k}"` : 'div class="item nochev"'} style="width:100%;min-width:0;margin-top:0"><span><b>${esc(PT.sparRow(k + 1))}</b><br><small data-notr>${esc(r.record ? lineText(r.record.plies.slice(0, 8).map(x => x.san)) : '')}</small><br><small>${esc(r.verdict ? r.verdict.sentence : PT.sparStopped)}</small></span></${r.record ? 'button' : 'div'}>`).join('');
   resultScreen(PT.sparTitle, 'prep-' + prep.id, esc(PT.sparHead(good, rs.length)), `<p class="note">${esc(PT.sparTap)}</p><div class="list">${rows}</div>`,
     `<button type="button" class="alt" id="spagain">${esc(PT.sparAgain)}</button><button type="button" id="hub">${esc(PT.backPrep)}</button>`);
   if (window.__ct) window.__ct.spar = { ...(window.__ct.spar || {}), done: true, sess };
@@ -4404,7 +4430,7 @@ async function vDeck() {
   const kinds = {};
   const next = () => {
     cleanup();
-    if (i >= queue.length) return closing();
+    if (i >= queue.length) return queue.length || S.games.length ? closing() : emptyScreen('Missed positions', 'tr-mine', CT.needGames);
     const item = queue[i], g = S.byId[item.gameId];
     const e = g && S.cls[g.id].events.find(x => x.ply === item.ply);
     if (!e) { item.due = addDays(localDate(), 3650); store.put('deck', item.id, item).catch(() => {}); i++; return next(); }
@@ -4430,7 +4456,7 @@ async function vDeck() {
 /* ---- boss ---- */
 function vBoss() {
   const b = todaysBoss(), dl = daily();
-  if (!b) { view.innerHTML = '<section class="card"><h2>No boss today</h2><p>You have converted every winning position from your games so far.</p></section>'; return; }
+  if (!b) return emptyScreen('Boss of the day', S.lastPage || 'today', S.games.length ? 'A boss is a winning position from a game you did not win. None is waiting now.' : CT.needGames, S.games.length ? 'No boss today' : undefined);
   const g = b.g, e = b.e, fens = fensOf(g);
   view.innerHTML = `${topbar('Boss of the day', { sub: `Against ${oppName(g.opp)}, ${shortDate(g.end * 1000)}`, close: S.lastPage || 'today' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
@@ -5898,6 +5924,7 @@ function vConvert() {
   paceStart('position', 0);
   const list = convertCandidates(), won = new Set(S.meta.converted || []);
   const n = list.filter(x => won.has(x.id)).length;
+  if (!list.length) return emptyScreen(CT.holdTitle, 'tr-mine', S.games.length ? 'None of your games has a position like this yet: clearly better for you, then slipped away.' : CT.needGames);
   view.innerHTML = `${topbar(CT.holdTitle, { sub: `${n} of ${list.length} won`, close: 'tr-mine' })}
     <section class="hero" style="margin-top:8px"><h2>${esc(CT.convertHero)}</h2><p>${esc(CT.convertText)}</p>
     ${list.find(x => !won.has(x.id)) ? '<button type="button" id="go">Play the next one</button>' : ''}</section>
@@ -6034,9 +6061,7 @@ function vSurprise() {
   const all = Object.values(S.deck).filter(x => x.kind === 'sur' && !x.retired && surOn(x));
   const cap = planTake('sur'), list = surDue().slice(0, cap ? cap.n : 10);
   if (!list.length) {
-    view.innerHTML = `${topbar('Opening surprises', { close: 'openings' })}<section class="hero" style="margin-top:12px">${emptyFig()}<h2>${all.length ? 'Nothing due right now' : 'No surprises yet'}</h2>
-      <p>${all.length ? `You know the answers to all ${all.length}. They come back on a schedule.` : 'When an opponent plays a move your lines don\'t cover, it shows up here after you import the game: you learn the best answer once, and it comes back until you know it.'}</p></section>`;
-    return;
+    return emptyScreen('Opening surprises', 'openings', all.length ? `You know the answers to all ${all.length}. They come back on a schedule.` : 'When an opponent plays a move your lines don\'t cover, it shows up here after you import the game: you learn the best answer once, and it comes back until you know it.', all.length ? 'Nothing due right now' : 'No surprises yet');
   }
   paceStart('card', list.length); surStep(list, 0, 0);
 }
@@ -6162,12 +6187,18 @@ function surStep(list, i, right, after = null) {
     let verdict = hit ? surVerdict(hit.w, best[0].w) : 'no';
     if (!hit) {
       bsSet(view, 'checking', { msg: 'Checking…', act: '' });
+      let checked = true;
       try {
         const c = new Chess(item.fen); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
         if (c.isCheckmate()) verdict = 'right';
-        else { const r = c.isGameOver() ? null : await engine.search(c.fen(), { nodes: 300000, multipv: 1 }); if (r && r.l.length) verdict = surVerdict(winFor(r.l[0], me) - 0.5, best[0].w); } // (a shallower look than the best one's: half a point more is asked of it)
-      } catch (e) { verdict = 'no'; }
+        else { const r = c.isGameOver() ? null : await engine.search(c.fen(), { nodes: 300000, multipv: 1 }); if (r) { if (r.l.length) verdict = surVerdict(winFor(r.l[0], me) - 0.5, best[0].w); else checked = false; } } // (a shallower look than the best one's: half a point more is asked of it)
+      } catch (e) { checked = false; }
       if (sid !== SID || done) return;
+      if (!checked) { // a move nobody looked at is not a wrong one: the question again, and it costs nothing
+        ask(); bsSet(view, 'ask', { msg: 'The engine did not answer. Try your move again.' });
+        await board.set(item.fen, false); if (sid !== SID || done) return;
+        board.lastMove(item.lastUci); board.enable(me); return;
+      }
     }
     if (verdict === 'right') return finish(true, uci);
     if (verdict === 'good') return finish(false, uci, '', true);
@@ -6846,7 +6877,7 @@ const SEE = makeSeeUI({ S, view, $, esc, topbar, go, enterSession, cleanup, sfx,
   puzzles: async () => { await ensurePuzzles(); return PZ.allPuzzles(); } });
 
 /* ---- Check his reply (docs/specs/2026-12-21-check-his-reply.md): js/reply.js (items, motifs), js/replyui.js (the screens), js/replytext.js (the words) ---- */
-const RCD = makeReplyUI({ S, view, $, esc, topbar, go, enterSession, cleanup, sfx, saveMeta, addXP, resultScreen, Board, puzzleLayout, boardDemo, showBelowBoard, paceStart, paceStop, paceCount, planTake, daily, grade, dueItems, localDate, setTab,
+const RCD = makeReplyUI({ S, view, $, esc, topbar, emptyScreen, go, enterSession, cleanup, sfx, saveMeta, addXP, resultScreen, Board, puzzleLayout, boardDemo, showBelowBoard, paceStart, paceStop, paceCount, planTake, daily, grade, dueItems, localDate, setTab,
   engine, judge: (fen, uci, accept, o) => judgeNow(fen, uci, accept, o), anaHere, anaStart: ANA_START, sid: () => SID, skeleton: () => motion.skeleton('lesson'), makeBoard: (el, o) => (board = new Board(el, o)) });
 
 /* ---- blindfold calculation: picture moves without seeing them, then find the next move ---- */
@@ -7380,27 +7411,31 @@ function sparSummary(sess, { again = false } = {}) {
   const slipped = rs.filter(r => r.slips.length);
   const rows = rs.map((r, k) => {
     const s0 = r.slips[0], mist = r.verdict ? SPT.rowMistakes(r.verdict.mistakes.length) : sess.fmt === 'spar' ? SPT.rowStopped : '';
-    return `<button type="button" class="item" data-r="${k}" style="width:100%;min-width:0;margin-top:0"><span><b>${esc(r.P.name)}</b><br><small class="${s0 ? 'lb2' : ''}">${esc(s0 ? SPT.rowSlip(SP.plyText(s0.ply, s0.right), SP.plyText(s0.ply, s0.played)) : SPT.clean)}</small>${mist ? `<br><small>${esc(mist)}</small>` : ''}</span><span class="tag ${s0 ? 'loss' : 'win'}">${esc(s0 ? SPT.slips(r.slips.length) : SPT.clean)}</span></button>`;
+    return `<button type="button" class="item" data-r="${k}" style="width:100%;min-width:0;margin-top:0"><span><b>${esc(r.P.name)}</b><br>${s0 ? `<small class="lb2">${esc(SPT.rowSlip(SP.plyText(s0.ply, s0.right), SP.plyText(s0.ply, s0.played)))}</small>` : ''}${mist ? `${s0 ? '<br>' : ''}<small>${esc(mist)}</small>` : ''}</span><span class="tag ${s0 ? 'loss' : 'win'}">${esc(s0 ? SPT.slips(r.slips.length) : SPT.clean)}</span></button>`;
   }).join('');
   const head = `<span>${esc(SPT.headClean(clean, n))}</span>${sess.fmt === 'spar' && played.length ? ` · <span>${esc(SPT.headPlay(good))}</span>` : ''}`;
   resultScreen(SPT.title, 'spar', head,
     `<p>${esc(slipped.length ? SPT.slipsBack : SPT.allClean)}</p><p class="note">${esc(SPT.tapRow)}</p><div class="list" id="sprows">${rows}</div>
-     <div id="spshow" hidden><div class="boardwrap" style="max-width:340px;margin:12px auto 0"><div class="board" id="b"></div></div><p class="note" id="spshowt" style="text-align:center"></p></div>`,
-    `${slipped.length ? `<button type="button" class="alt" id="spslip">${esc(SPT.againSlipped)}</button>` : ''}<button type="button" class="alt" id="spnew">${esc(SPT.newLines)}</button><button type="button" id="hub">Done</button>`);
+     <div id="spshow" hidden><div class="boardwrap" style="max-width:340px;margin:12px auto 0"><div class="board" id="b"></div></div><p class="note" id="spshowt" style="text-align:center"></p><div class="row" style="justify-content:center"><button type="button" class="alt" id="spgame">${esc(SPT.analyse)}</button></div></div>`,
+    // one main button (from Today's plan it is resultScreen's "Next in plan", else back to the picker) and one quiet one beside it
+    `${slipped.length ? `<button type="button" class="alt" id="spslip">${esc(SPT.againSlipped)}</button>` : `<button type="button" class="alt" id="spnew">${esc(SPT.newLines)}</button>`}${S.fromPlan ? '' : '<button type="button" id="hub">Done</button>'}`);
   void again;
   if (window.__ct) window.__ct.spar = { ...(window.__ct.spar || {}), done: true, sess };
-  $('#hub').onclick = () => go('spar');
-  $('#spnew').onclick = () => sparStart(sparScope(sess.scope.id) || sess.scope, sess.fmt);
+  if ($('#hub')) $('#hub').onclick = () => go('spar');
+  if ($('#spnew')) $('#spnew').onclick = () => sparStart(sparScope(sess.scope.id) || sess.scope, sess.fmt);
   if ($('#spslip')) $('#spslip').onclick = () => sparStart(sess.scope, 'recall', { only: [...new Set(slipped.map(r => r.T.key + ':' + r.P.id))] });
+  // every row opens its game: the slip, else the worst move, else where the game ended; Analyse has all its moves
   for (const b of view.querySelectorAll('[data-r]')) b.onclick = async () => {
     const r = rs[+b.dataset.r], s0 = r.slips[0], wst = !s0 ? sparWorst(r) : null;
-    if (!s0 && !(wst && wst.best)) return;
     $('#spshow').hidden = false;
-    const fen = s0 ? s0.fen : wst.x.fen;
+    $('#spgame').onclick = () => { sess.i = +b.dataset.r; sparAnalyse(sess, r); };
+    const end = new Chess(); for (const u of [...r.ucis, ...(r.record ? r.record.plies.map(x => x.uci) : [])]) if (!end.playUci(u)) break;
+    const fen = s0 ? s0.fen : wst && wst.best ? wst.x.fen : end.fen();
     if (!board) board = new Board($('#b'), { fen, orientation: r.T.side }); else await board.set(fen, false);
     board.disable(); board.clearArrows();
     if (s0) { board.arrow(s0.uci, 'bad'); board.arrow(s0.rightUci, 'good'); $('#spshowt').textContent = SPT.rowSlip(SP.plyText(s0.ply, s0.right), SP.plyText(s0.ply, s0.played)); }
-    else { board.arrow(wst.x.uci, 'bad'); board.arrow(wst.best, 'good'); $('#spshowt').textContent = SPT.worstArrows(wst.w.text, wst.bestSan); }
+    else if (wst && wst.best) { board.arrow(wst.x.uci, 'bad'); board.arrow(wst.best, 'good'); $('#spshowt').textContent = SPT.worstArrows(wst.w.text, wst.bestSan); }
+    else $('#spshowt').textContent = r.P.name;
     $('#spshow').scrollIntoView({ block: 'center', behavior: 'smooth' });
   };
 }
@@ -8065,8 +8100,7 @@ async function vBcDrill(mode) {
   const cap = planTake(mode === 'new' ? 'bcnew' : 'bc'), n = cap ? cap.n : 10;
   const due = mode === 'due' ? bcDue().slice(0, n) : [], list = due.length ? due : bcPick(n, mode === 'new', { puzzles: true });
   if (!list.length) {
-    view.innerHTML = `${topbar(T.drillA, { close: 'tr-calc' })}<section class="hero" style="margin-top:12px"><h2>${esc(S.games.length ? T.drillA : T.nothingYet)}</h2><p>${esc(S.games.length ? T.noneLeft : T.needGames)}</p></section>`;
-    return;
+    return emptyScreen(T.drillA, 'tr-calc', S.games.length ? T.noneLeft : T.needGames, S.games.length ? T.drillA : T.nothingYet);
   }
   bcRun({ list, title: T.drillA, close: 'tr-calc', again: () => vBcDrill(), rate: true });
 }
@@ -8379,8 +8413,7 @@ async function vThrDrill(mode) {
   else { const due = thrDue().slice(0, 10); list = [...due, ...thrPickNew(10 - due.length, new Set(due.map(x => x.id)))]; }
   if (!list.length) {
     const searched = S.games.some(g => g.thr && g.thr.p && Object.keys(g.thr.p).length);
-    view.innerHTML = `${topbar(TT.drill, { close })}<section class="hero" style="margin-top:12px"><h2>${esc(S.games.length ? TT.drill : TT.nothingYet)}</h2><p>${esc(!S.games.length ? TT.needGames : searched ? TT.noneLeft : TT.stillChecking)}</p></section>`;
-    return;
+    return emptyScreen(TT.drill, close, !S.games.length ? TT.needGames : searched ? TT.noneLeft : TT.stillChecking, S.games.length ? TT.drill : TT.nothingYet);
   }
   thrRun({ list, title: TT.drill, close, fz: mode === 'fz', again: () => vThrDrill() });
 }
@@ -8715,8 +8748,7 @@ async function vSwapDrill(mode) {
   const list = mode === 'fz' ? swapPick(5, { troubleOnly: true }) : mode === 'due' ? swapDue().slice(0, cap ? cap.n : 10) : swapPick(cap ? cap.n : mode === 'new' ? 6 : 10, { newOnly: mode === 'new' });
   const items = list.length || mode === 'due' ? list : [];
   if (!items.length) {
-    view.innerHTML = `${topbar(ST.drillC, { close: 'tr-calc' })}<section class="hero" style="margin-top:12px"><h2>${esc(S.games.length ? ST.drillC : ST.nothingYet)}</h2><p>${esc(S.games.length ? ST.noneLeft : ST.needGames)}</p></section>`;
-    return;
+    return emptyScreen(ST.drillC, 'tr-calc', S.games.length ? ST.noneLeft : ST.needGames, S.games.length ? ST.drillC : ST.nothingYet);
   }
   swapRun({ list: items, title: ST.drillC, close: mode === 'fz' ? 'today' : 'tr-calc', fz: mode === 'fz', again: () => vSwapDrill() });
 }
@@ -9095,8 +9127,7 @@ async function vPunDrill(mode) {
   if (at) return punRun({ ...o, list: at.q.map(x => x.it), at });
   const list = mode === 'due' ? punDue().slice(0, cap ? cap.n : 10) : mode === 'fz' ? punPick(5, { onlyPunish: true }) : punPick(cap ? cap.n : mode === 'new' ? 4 : 6, { newOnly: mode === 'new' });
   if (!list.length) {
-    view.innerHTML = `${topbar(CT.drillD, { close: 'tr-mine' })}<section class="hero" style="margin-top:12px"><h2>${esc(S.games.length ? CT.drillD : CT.nothingYet)}</h2><p>${esc(S.games.length ? CT.noneLeft : CT.needGames)}</p></section>`;
-    return;
+    return emptyScreen(CT.drillD, 'tr-mine', S.games.length ? CT.noneLeft : CT.needGames, S.games.length ? CT.drillD : CT.nothingYet);
   }
   punRun({ ...o, list });
 }
@@ -9187,8 +9218,12 @@ function punAsk(it, g, rec, { header, replay, onGraded, onNext }) {
     // not one of the accepted moves, but it may win as well, and a winning move is not refused (js/punwin.js): a quick look
     judging = true; board.disable(); $('#nothing').disabled = true; $('#msg').textContent = CT.checking;
     const search = (window.__ct && window.__ct.retrySearch) || ((f, o) => engine.search(f, o));
-    const J = await judgeWin({ rec, fen, uci, me, mine: it.mine, credit: creditFor(g, it.ply), search, ...engine.retryDepth() }).catch(() => ({ ok: false }));
+    const J = await judgeWin({ rec, fen, uci, me, mine: it.mine, credit: creditFor(g, it.ply), search, ...engine.retryDepth() }).catch(() => ({ ok: false, unchecked: true }));
     if (sid !== SID) return;
+    if (J.unchecked) { // the engine could not look: nothing is called wrong, the move goes back and he goes on
+      await board.set(fen, false); if (sid !== SID || done) return;
+      judging = false; board.enable(me); $('#nothing').disabled = false; $('#msg').textContent = PLAYED_TEXT.unsure; return;
+    }
     finish(J.ok, false, uci, J);
   };
   async function finish(ok, saidNothing, uci, J = null) {
@@ -9307,6 +9342,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
     <div class="boardwrap"><div class="board" id="b" style="position:relative"></div></div>
     <section class="panel${compact ? ' ana1' : ''}">
       <div class="evalrow" id="evrow"><div class="evalbar" role="img" aria-label="White's winning chances"><i id="evw"></i></div><b id="evt" style="font-size:calc(14px*var(--desk-scale,1))">…</b></div>
+      <div id="engdown" hidden><div style="display:flex;gap:10px;align-items:center;justify-content:space-between"><p class="msg bad">The engine is not running.</p><button type="button" class="alt" id="engretry" style="flex:none;width:auto;min-height:44px">Try again</button></div></div>
       ${compact ? `${moveList}${bestMove}` : bestMove}${PHONEQ.matches ? '' : compact ? '' : '<div id="opening"></div>'}<div id="coach"></div>
       <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances" hidden></div>
       ${compact ? '' : moveList}${vHint}
@@ -9328,7 +9364,10 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
   const owner = {}; // its searches are dropped when it closes (never the screen's own) and when the Engine switch goes off
   // the options (the ⚙ sheet): a pref each, all on unless he turned one off; the engine off means nothing is searched, so nothing that comes from a search shows
   const engOn = () => PREF.anaEngine !== false, evOn = () => engOn() && PREF.anaEval !== false, lnOn = () => engOn() && PREF.anaLines !== false, arOn = () => engOn() && PREF.anaArrow !== false, fbOn = () => engOn() && PREF.anaFeedback !== false;
-  const search = (fen, front = false) => (!alive() || !engOn() ? Promise.resolve({ b: null, l: [] }) : cache[fen] || (cache[fen] = engine.search(fen, { nodes: NODES(), multipv: 3, owner, front }).then(r => { if (!r.l.length) delete cache[fen]; else done[fen] = r; return r; }, e => { delete cache[fen]; throw e; }))); // (gone: no more searches, its move labels stop)
+  // down: the engine failed (did not load, died, stopped answering). Nothing more is asked of it until he taps Try again (tries counts the
+  // taps, so a late failure of the thrown-away engine does not take the fresh one down).
+  let down = false, tries = 0;
+  const search = (fen, front = false) => { if (!alive() || !engOn() || down) return Promise.resolve({ b: null, l: [] }); const t = tries; return cache[fen] || (cache[fen] = engine.search(fen, { nodes: NODES(), multipv: 3, owner, front }).then(r => { if (!r.l.length) delete cache[fen]; else done[fen] = r; return r; }, e => { delete cache[fen]; if (t === tries) engineDown(); throw e; })); }; // (gone: no more searches, its move labels stop)
   const paintMoves = () => {
     const f0 = R.fen.split(' '), st = f0[1], n0 = Math.max(1, parseInt(f0[5], 10) || 1), N = main.length; // the position's own move number
     const after = new Set(rec.vars.map(v => Math.min(v.at + 1, N))); // the main moves a variation follows: Black's move after it carries its number again
@@ -9366,6 +9405,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
     let pct = 50, txt = '…', st = 'pending';
     if (c.isGameOver()) { pct = c.isCheckmate() ? (c.turn() === 'w' ? 0 : 100) : 50; txt = c.isCheckmate() ? 'Checkmate' : 'Draw'; st = 'over'; }
     else if (r && r.l.length) { pct = winFor(r.l[0], 'w'); txt = evalWords(r.l[0]); st = 'ready'; }
+    else if (down) { txt = '–'; st = 'off'; }
     w.style.width = Math.round(pct) + '%'; t.textContent = txt; $('#evrow').dataset.fen = h.fen; $('#evrow').dataset.ev = st;
   }
   async function show() {
@@ -9376,14 +9416,14 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
     paintMoves(); paintMark(); paintAGraph(); paintOpening(); paintExpl();
     $('#aprev').disabled = cur <= 0; $('#anext').disabled = cur >= line.length - 1; // (a button at the end of the line does nothing: it says so)
     putCoach(h);
-    if (cur > 0 && !h.coach && engOn() && (fbOn() || arOn())) coach(h);
+    if (cur > 0 && !h.coach && engOn() && !down && (fbOn() || arOn())) coach(h);
     const one = compact && !showAll; // a phone: one line with the best move; a tap on it opens the three
     $('#lines').classList.toggle('one', one); root.querySelector('.panel').classList.toggle('lopen', compact && showAll);
-    $('#lines').innerHTML = lnOn() ? '<p class="note" style="padding:12px 14px">Thinking…</p>' : '';
+    $('#lines').innerHTML = lnOn() && !down ? '<p class="note" style="padding:12px 14px">Thinking…</p>' : '';
     const c = new Chess(h.fen);
     if (c.isGameOver()) { $('#lines').innerHTML = ''; return; } // (paintEv has said Checkmate or Draw)
     if (!evOn() && !lnOn()) return; // (nothing on screen comes from a search of this position)
-    let res; try { res = await search(h.fen, true); } catch (e) { if (alive()) $('#lines').innerHTML = `<p class="msg bad">${esc(e.message)}</p>`; return; }
+    let res; try { res = await search(h.fen, true); } catch (e) { return; } // (engineDown has said it)
     if (!alive() || !res.l.length) return;
     if (my !== token) return;
     paintEv(h); paintAGraph();
@@ -9475,11 +9515,13 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
   rvGraphHook($('#rv-graph'), () => line.length - 1, { down: jump, move: jump, up: () => {}, cancel: () => {} });
   // the coach's words on the move that led to position k: the label's heading, the best move, and the explanation
   async function coach(h) {
+    if (down) return;
     const prev = h.prev, k = h.k, mover = prev.fen.split(' ')[1];
     h.coach = `<div class="helpbox rvcoach"><div class="rvhead"><b>${esc(h.san)}</b> <span class="soft">…</span></div></div>`; h.face = 'thinking';
     if (line[cur] === h) putCoach(h);
     const L = await labelAt(h);
-    if (!alive() || !L) return;
+    if (!alive()) return;
+    if (!L) { delete h.coach; if (line[cur] === h) putCoach(h); return; } // (no label will come: no "…" that waits for ever)
     const { before, after, label } = L, differs = L.best.slice(0, 4) !== h.uci.slice(0, 4), mine = !side || mover === side; // (side: his colour in the position or game handed over; a free board is all his)
     const rvl = l => Array.isArray(l) ? `<p>${l.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : `<p>${esc(l)}</p>`;
     const { lines, warn } = moveWords({ fenBefore: prev.fen, fenAfter: h.fen, uci: h.uci, san: h.san, before, after, label, loss: L.loss, wb: L.wb, wa: L.wa, best: L.best, mine });
@@ -9556,10 +9598,22 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
   const applyOpts = () => {
     $('#evrow').style.display = evOn() ? '' : 'none';
     paintExpl();
-    $('#lh').style.display = $('#lines').style.display = lnOn() ? '' : 'none';
     if (!engOn()) engine.cancelOwner(owner); // (the running search stops, the queued ones answer with nothing)
+    paintDown();
   };
-  const startEngine = () => engine.start().then(() => { if (alive()) return show(); }, e => { if (alive()) $('#lines').innerHTML = `<p class="msg bad">The engine could not start: ${esc(e.message)}</p>`; });
+  const paintDown = () => { // (a dead engine leaves no empty "best move" box behind its own sentence)
+    const el = $('#engdown'); if (!el) return;
+    el.hidden = !(down && engOn()); $('#lh').style.display = $('#lines').style.display = lnOn() && !down ? '' : 'none';
+  };
+  function engineDown() {
+    if (down || !alive()) return;
+    down = true; engine.cancelOwner(owner); // (the queued ones answer now, not one failed start after another)
+    paintDown(); show();
+  }
+  // the moves are on screen at once; the engine's words follow when it is up. (Only a failed start or search says the engine is not running:
+  // an error of the board's own drawing is not the engine's.)
+  const startEngine = () => { down = false; paintDown(); show(); const t = tries; engine.start().catch(() => { if (t === tries) engineDown(); }); };
+  $('#engretry').onclick = () => { tries++; engine.cancelOwner(owner); engine.restart(); for (const k in cache) if (!done[k]) delete cache[k]; startEngine(); };
   const optRows = [['anaEngine', 'optEngine', 'optEngineSub'], ['anaArrow', 'optArrow', 'optArrowSub'], ['anaEval', 'optEval', 'optEvalSub'], ['anaLines', 'optLines', 'optLinesSub'], ['anaFeedback', 'optFeedback', 'optFeedbackSub'], ['anaExplorer', 'optExplorer', 'optExplorerSub']];
   const optHtml = () => `<div class="scrim" data-x="1"></div><div class="sheet" role="group" aria-label="${esc(trNow(LT.options))}"><div class="sh"><b>${esc(LT.options)}</b><button type="button" class="x" id="aoptx" data-esc aria-label="${esc(trNow(LT.optClose))}">×</button></div>
     <button type="button" class="alt" id="ashare"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8l7.4-4.1M8.3 13.2l7.4 4.1"/></svg><span>${esc(SHT.titleAna)}</span></button>
@@ -9607,7 +9661,6 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
   const unshare = () => { if (SHARE === mineShare) SHARE = own ? prevShare : null; };
   if (!own) LEAVERS.add(() => { shutSetup(); unshare(); closeShare(); });
   applyOpts();
-  // (only a failed start says the engine could not start: an error of the board's own drawing is not the engine's)
   if (engOn()) startEngine(); else show();
   return () => { engine.cancelOwner(owner); shutSetup(); closeOpts(); unshare(); closeShare(); if (ro) ro.disconnect(); if (bd) bd.destroy(); };
 }
@@ -9786,7 +9839,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     const nf = nullMoveFen(fen);
     let threat = null;
     if (nf) {
-      const r = await engine.search(nf, { nodes: 80000, multipv: 1 });
+      const r = await safe(engine.search(nf, { nodes: 80000, multipv: 1 })); // (no answer: no question; the game goes on)
       if (gone()) return;
       if (!r.l.length) return;
       const u = r.l[0].pv[0];
@@ -10009,7 +10062,11 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
   if (resume && hist.length >= 2 && color === 'b' && hasRep() && !persona) bookTree = slotBook(hist[1].san === 'e4' ? 'e4' : 'd');
   if (resume) movesLine();
   if (persona) keepGame(); // (from the start, so a reload before the first move keeps the colour and the clock)
-  engine.start().then(() => (resume && gameOver()) || (hist[hist.length - 1].fen.split(' ')[1] === color ? myTurn() : engineTurn())).catch(err => say('The engine could not start: ' + err.message, 'bad'));
+  const begin = () => engine.start().then(() => (resume && gameOver()) || (hist[hist.length - 1].fen.split(' ')[1] === color ? myTurn() : engineTurn())).catch(err => {
+    if (gone()) return; console.warn('engine: ' + err.message); say('The engine is not running.', 'bad');
+    $('#gact').innerHTML = '<button type="button" class="alt" id="eretry">Try again</button>'; $('#eretry').onclick = () => { resignBar(); say(''); begin(); };
+  });
+  begin();
 }
 
 // Play a person (js/persbotui.js): the entry, a player's card, his repertoire; the game itself is coachGame with a `persona`
@@ -10662,7 +10719,7 @@ function bestTrophies(n) {
 function vTrophies() {
   const ts = bestTrophies(24);
   view.innerHTML = `${topbar('Trophy wall', { sub: 'Only-moves you found in real games', close: 'me' })}
-    <div class="trophies" style="margin-top:12px">${ts.map((t, i) => `<a href="#game-${t.g.rid}" style="text-decoration:none;color:inherit"><div class="mini" id="t${i}"></div><small><b>${esc(t.san)}</b> vs ${esc(oppName(t.g.opp))}, ${shortDate(t.g.end * 1000)}</small>${fpBadge(t.g) ? `<br>${fpBadge(t.g)}` : ''}</a>`).join('')}</div>`;
+    ${ts.length ? '' : `<section class="hero" style="margin-top:12px">${emptyFig()}<h2>None yet</h2><p>When you find the only good move in one of your games, it shows up here.</p></section>`}<div class="trophies" style="margin-top:12px">${ts.map((t, i) => `<a href="#game-${t.g.rid}" style="text-decoration:none;color:inherit"><div class="mini" id="t${i}"></div><small><b>${esc(t.san)}</b> vs ${esc(oppName(t.g.opp))}, ${shortDate(t.g.end * 1000)}</small>${fpBadge(t.g) ? `<br>${fpBadge(t.g)}` : ''}</a>`).join('')}</div>`;
   const boards = ts.map((t, i) => { const b = new Board($('#t' + i), { fen: t.fen, orientation: t.g.color, coords: false }); b.arrow(t.g.uci[t.ply]); return b; });
   board = { destroy: () => boards.forEach(b => b.destroy()) };
 }
@@ -12125,6 +12182,13 @@ store.onSaveState((n, err) => {
   if (err && n > 0) { el.textContent = /^(invalid.argument|quota.exceeded|resource.exhausted)$/.test(err.code || '') ? (legacyNow() ? "Couldn't save. Send Claude a screenshot." : "Couldn't save. Try again later.") : "Couldn't save just now. Retrying by itself…"; el.append(asIs(` (${err.code || err.message})`)); el.className = 'savestate bad'; }
   else if (n > 0) { el.textContent = 'Saving…'; el.className = 'savestate'; }
   else { el.textContent = 'Saved'; el.className = 'savestate ok'; const t = Date.now(); el.dataset.t = t; setTimeout(() => { if (el.dataset.t === String(t)) el.textContent = ''; }, 1500); }
+});
+// an engine a screen waits for is taking long to start (js/engine.js onSlow): said, so a wait of minutes is not a silent one
+engine.onSlow(on => {
+  let el = document.getElementById('engslow');
+  if (!on) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('p'); el.id = 'engslow'; el.className = 'savestate engslow'; el.setAttribute('role', 'status'); document.body.appendChild(el); keepOff(el, BOARDS, `${CONTROLS}, ${TITLES}, .bs .bsay > *`); }
+  el.textContent = 'The engine is still loading.';
 });
 // One closable error bar, outside the page, so it never pushes the board around or stacks up.
 function showError(msg) {
