@@ -4,7 +4,8 @@
 // 2. Hebrew: a lesson's source line says "נגד" between the two players, each name isolated; "Not saved: ... Use Copy instead." is Hebrew.
 // 3. Toasts (js/keepoff.js): the "Saved" line never covers a board; the XP toast never covers a title or a button of an end card.
 // 4. A Structure of the week day begun before midnight and ended after it counts for the day it was begun.
-// 5. The coach stays inside an end card, however short the card is, and what follows keeps its full width.
+// 5. A lesson step he leaves while his move is still being judged says nothing on the step he went to, and makes no page error.
+// 6. The coach stays inside an end card, however short the card is, and what follows keeps its full width.
 import { readFileSync } from 'node:fs';
 import { serve } from './serve.mjs';
 import { launch, errors, shot, openApp } from './helpers.mjs';
@@ -19,6 +20,7 @@ export async function leftovers({ browser }) {
   if (want('toasts')) await withServer(url => toasts({ browser, check, url }));
   if (want('badanswer')) await withServer(url => badAnswer({ browser, check, url }));
   if (want('midnight')) await withServer(url => midnight({ browser, check, url }));
+  if (want('leave')) await withServer(url => leave({ browser, check, url }));
   if (want('mascot')) await withServer(url => mascot({ browser, check, url }));
   console.log(fails.length ? `\nleftovers: ${fails.length} FAILED\n  ` + fails.join('\n  ') : '\nleftovers: all passed');
   return fails.length;
@@ -221,6 +223,34 @@ async function midnight({ browser, check, url }) {
     check("the new date still has its own day in Today's plan", task?.kind === 'day' && task.day === 2, JSON.stringify(task));
     check('midnight: no page errors', !errs.list.length, errs.list.slice(0, 3).join(' | '));
   } catch (e) { check('midnight run finished', false, e.message); }
+  await close();
+}
+
+async function leave({ browser, check, url }) {
+  console.log('a lesson step left while the move is judged');
+  const { page, close } = await launch({ phone: true, baseURL: url, browser });
+  const errs = errors(page);
+  try {
+    await openApp(page, 'today', { wait: 1500 });
+    // a lesson of three steps: an idea with no board, a move to find, a question with no board
+    const id = await page.evaluate(async () => {
+      const { LESSONS } = await import('/js/lessons.js'), L = LESSONS.find(x => x.kind === 'course' && !x.build);
+      L.steps = [{ t: 'show', title: 'One', text: ['An idea.'] },
+        { t: 'find', fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3', accept: ['Bc4'], why: 'It aims at f7.' },
+        { t: 'pick', q: 'Which?', options: [{ t: 'This', ok: true, why: 'Yes.' }, { t: 'That', why: 'No.' }] }];
+      location.hash = '#lesson-' + L.id; return L.id;
+    });
+    await page.waitForFunction(() => window.__ct.step?.title === 'One', null, { timeout: 20000 });
+    for (const uci of ['h2h4', 'f1b5', 'b1c3']) {   // a bad move, two good ones that are not the lesson's: every verdict has its own words
+      await page.click('#cnext'); await page.waitForFunction(() => window.__ct.step.t === 'find' && !!document.querySelector('#b'));
+      await page.waitForTimeout(500);
+      await page.evaluate(u => { window.__tb.handle({ type: 'validateMoveInput', squareFrom: u.slice(0, 2), squareTo: u.slice(2) }); document.querySelector('#cprev').click(); }, uci);
+      await page.waitForTimeout(6000);
+      const r = await page.evaluate(() => ({ title: window.__ct.step.title, msg: !!document.querySelector('#msg'), next: !document.querySelector('#cnext').disabled }));
+      check(`${id} ${uci}: still on the step he went to`, r.title === 'One' && !r.msg && r.next, JSON.stringify(r));
+    }
+    check('leave: no page errors', !errs.list.length, errs.list.slice(0, 3).join(' | '));
+  } catch (e) { check('leave run finished', false, e.message); }
   await close();
 }
 

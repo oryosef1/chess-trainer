@@ -78,7 +78,7 @@ const IGNORED_ERR = /service ?worker|serviceWorker|sw\.js/i;
 // Collect page errors and console errors. -> { list, clear() }
 export function errors(page) {
   const list = [];
-  page.on('pageerror', e => { if (!IGNORED_ERR.test(e.message)) list.push('pageerror: ' + e.message); });
+  page.on('pageerror', e => { if (!IGNORED_ERR.test(e.message)) list.push('pageerror: ' + e.message + ' at ' + ((e.stack || '').match(/[\w-]+\.js:\d+:\d+/g) || []).slice(0, 3).join(' < ')); });
   page.on('console', m => { if (m.type() === 'error' && !IGNORED_ERR.test(m.text())) list.push('console: ' + m.text().slice(0, 300)); });
   page.on('requestfailed', r => { /* network blips (fonts, CDN) are not app errors */ });
   return { list, clear: () => { list.length = 0; } };

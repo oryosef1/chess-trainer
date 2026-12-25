@@ -9947,7 +9947,7 @@ function vCourse(L, i, score) {
     boardNav({ at: () => dr.at(), n: () => dr.n(), go: p => dr(p), noLive: true });
   }
   let tries = 0, hinted = false, others = 0;   // others: good moves that are not the move this step is about
-  const mine = board, left = () => board !== mine || !$('#cnext');   // he went on (or away) while the board was drawing
+  const mine = board, next = $('#cnext'), left = () => board !== mine || $('#cnext') !== next;   // he went on (or away) while the move was judged: a step with no board keeps the old one, so its own Next button tells it
   async function onMove(uci) {
     const c = new Chess(st.fen); let mv;
     try { mv = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return; }
