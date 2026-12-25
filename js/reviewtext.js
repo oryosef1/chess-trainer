@@ -44,7 +44,7 @@ export const T = {
   // a lost game (UX and learning reviews 2026-12-17): Fix my mistakes retries his biggest moments first, one try each, then the step-through
   fixMine: n => `Fix my mistakes (${n})`, fixOf: (k, n) => `Mistake ${k} of ${n}`, fixOnce: 'One try, then the engine shows its move.',
   skip: 'Skip', nextMistake: 'Next mistake', fixLast: 'Finish',
-  fixEnd: 'Done', fixAll: n => n === 1 ? 'That was the only one.' : `That was all ${n}.`,
+  fixEnd: 'Done', fixAll: n => n === 1 ? 'That was the only one.' : n === 2 ? 'That was both of them.' : `Those were all ${n}.`,
   // the summary's numbers folded into one line; the key moments
   foldBl: n => n === 0 ? 'No blunders' : n === 1 ? '1 blunder' : `${n} blunders`, foldMi: n => n === 1 ? '1 mistake' : `${n} mistakes`,
   kmRest: 'The rest, in move order',
@@ -70,6 +70,6 @@ export function allSamples() {
   out.push(T.alsoGood('Nf3'));
   out.push(T.onlyMoves(2, 5));
   out.push(T.equalAlt('Nf3'), T.slightlyPreferred('Nf3'), T.bestWas('Nf3'), T.yourBest('Qxd4'), T.instead('Bb5+'), T.hisFall(62, 31), ...[[1, 1], [1, 2], [2, 1], [2, 2]].map(([b, m]) => T.blSplit(b + m, b, m)), T.retryPrompt('Qh5'), T.retryCloserSay('Qh5'), T.of(2, 3), T.price(39, 73, 49));
-  out.push(T.fixMine(3), T.fixOf(1, 2), T.fixAll(1), T.fixAll(2), ...[0, 1, 2].map(T.foldBl), ...[1, 3].map(T.foldMi), ...[1, 4].map(T.kmLost));
+  out.push(T.fixMine(3), T.fixOf(1, 2), T.fixAll(1), T.fixAll(2), T.fixAll(3), ...[0, 1, 2].map(T.foldBl), ...[1, 3].map(T.foldMi), ...[1, 4].map(T.kmLost));
   return out;
 }

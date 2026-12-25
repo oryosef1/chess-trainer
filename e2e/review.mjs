@@ -309,8 +309,8 @@ export async function review({ url, browser }) {
       const endState = () => page.evaluate(() => ({ coach: document.querySelector('#rv-coach')?.innerText.replace(/\s+/g, ' ').trim() || '', done: !document.querySelector('#rv-done').hidden, input: window.__tb.inputOn, nav: document.querySelector('#prev').disabled,
         bar: [...document.querySelectorAll('#gameact button')].filter(b => b.checkVisibility()).map(b => b.id) }));
       const e1 = await endState();
-      check(dev, 'after the last mistake: "Done", "That was all n.", and one main button, back to the summary', e1.done && e1.bar.join() === 'rv-done' && !e1.input && !e1.nav
-        && (en ? e1.coach === (n > 1 ? `Done That was all ${n}.` : 'Done That was the only one.') : /[֐-׿]/.test(e1.coach) && !/[A-Za-z]{3}/.test(e1.coach)), JSON.stringify(e1));
+      check(dev, 'after the last mistake: "Done", "That was both of them.", and one main button, back to the summary', e1.done && e1.bar.join() === 'rv-done' && !e1.input && !e1.nav
+        && (en ? e1.coach === (n > 1 ? 'Done That was both of them.' : 'Done That was the only one.') : /[֐-׿]/.test(e1.coach) && !/[A-Za-z]{3}/.test(e1.coach)), JSON.stringify(e1));
       await he('Fix my mistakes (the end)'); await noScroll('Fix my mistakes, the end'); await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `review-fix-end-${sfx}${en ? '' : '-he'}`);
       await page.click('#prev'); await sleep(page, 1500);
       const st2 = await page.evaluate(r => { const S = window.__ct.S, v = S.reviews[S.byRid[r].id]; return { fen: window.__tb.fen(), input: window.__tb.inputOn, free: !!window.__tb.free, want: window.__tb.want, fix: !!document.querySelector('#rv-coach .rvfixk, #rv-fixend'),
