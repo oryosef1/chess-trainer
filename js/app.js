@@ -11508,6 +11508,7 @@ function vSettings(arg) {
       await setUsername(u);
     }
     document.body.classList.toggle('norep', !hasRep());
+    if ($('#ccn')) $('#ccn').value = u; // a pasted link: the box shows the name that was saved
     msg.className = 'msg ok'; msg.textContent = trNow('Saved.');
     if (unchecked) { msg.className = 'msg warn'; msg.innerHTML = `<span>Saved. The name was not checked.</span> <span>${unchecked}</span>`; }
     if (srcAgain) srcAgain();

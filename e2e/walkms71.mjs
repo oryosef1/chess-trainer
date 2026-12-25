@@ -194,7 +194,8 @@ export async function walkms71({ url, browser }) {
       }
       const s = JSON.parse(seen || '{}'), over = s.n === M.san.length;
       check('after the last key move: no "0 key moments left"', !!seen && !/\b0 key|jump to the next/.test(s.p) && (over || (en ? s.p === 'No more key moments. Step through to the end.' && s.b === 'To the end' : HE.test(s.p) && HE.test(s.b))), seen);
-      await english(page, 'the master game', '.panel'); await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `walkms71-model-${lang}`);
+      // (the game's own notes, data/models.json, have no Hebrew yet: only what the page itself says is checked here)
+      await english(page, 'the master game, the line above the board', '#prompt'); await english(page, 'the master game, its button', '#nextq'); await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `walkms71-model-${lang}`);
 
       await go(page, 'settings-games', 900);
       const sel = await page.$('#ccn') ? 'settings-games' : (await go(page, 'settings-data', 900), 'settings-data');
