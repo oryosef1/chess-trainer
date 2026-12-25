@@ -51,9 +51,9 @@ async function page(v, { cached = release(v), network = cached } = {}) {
   const net = { files: network }, asked = [];
   globalThis.fetch = async (url, { cache }) => {
     asked.push([url, cache]);
-    const from = cache === 'no-cache' ? net.files : cached;
+    const from = cache === 'no-cache' ? net.files : cached, file = url.split('?')[0]; // (a query is the same file on the server)
     if (!from) throw new TypeError('offline');
-    return { ok: url in from, status: url in from ? 200 : 404, text: async () => from[url] };
+    return { ok: file in from, status: file in from ? 200 : 404, text: async () => from[file] };
   };
   return { ...dc, net, asked };
 }
@@ -114,7 +114,8 @@ test('the network is asked for the version once, at the first save; not by a loa
   p.net.files = release('ct-v62');
   assert.equal(await p.dcSave(games), true);
   assert.equal(await p.dcSave(games), true);
-  assert.deepEqual(p.asked.filter(a => a[1] === 'no-cache'), [['js/version.js', 'no-cache'], ['js/version.js', 'no-cache']]);
+  // (with a query: the service worker answers the bare name from the version's own cache, sw.js appFile)
+  assert.deepEqual(p.asked.filter(a => a[1] === 'no-cache'), [['js/version.js?latest', 'no-cache'], ['js/version.js?latest', 'no-cache']]);
 }));
 
 test('an older page never takes what a newer version saved', () => withStore(async () => {

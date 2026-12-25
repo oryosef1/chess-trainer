@@ -5,13 +5,14 @@
 // any change to that code starts it empty, a release that changes none of it (only js/version.js V) keeps it. A game's positions are taken
 // only when its moves are the ones they were made from. No progress is kept here: it is a cache, and a failure anywhere leaves the app
 // working it all out as before.
-// A page can run a mix of releases, and what it saved would outlast the next release: the host lets the browser keep a file for 10 minutes,
-// so just after a release a new js/version.js may sit beside an old module, and an older release's service worker answers a slow network
-// from its older cache. So a page saves only when it was loaded SETTLE after this device first ran its V (every module has been asked for
-// again since; kept in localStorage, and without it nothing is saved) and it was not served by another release's worker. Also: nothing is
-// taken or saved unless the text of js/version.js names the version this page runs; before the first save the network's js/version.js must
-// name it too (the time rule does not see a newer release whose files reach the browser's cache while this older page starts); and a
-// snapshot saved by a newer version is never taken by an older page.
+// A page can run a mix of releases, and what it saved would outlast the next release. An installed app runs one version, from its service
+// worker's cache (sw.js). A page with no worker (a first visit, a reload past it) reads the server, and the host lets the browser keep a file
+// for 10 minutes, so just after a release a new js/version.js may sit beside an old module. So a page saves only when it was loaded SETTLE
+// after this device first ran its V (every module has been asked for again since; kept in localStorage, and without it nothing is saved) and
+// it was not served by another release's worker (the worker keeps an older cache for a tab still on it, and a newer one waiting has its own:
+// neither of those saves). Also: nothing is taken or saved unless the text of js/version.js names the version this page runs; before the first
+// save the server's js/version.js must name it too (the time rule does not see a newer release whose files reach the browser's cache while
+// this older page starts); and a snapshot saved by a newer version is never taken by an older page.
 import { memoDump, memoFill } from './memo.js';
 import { V } from './version.js';
 
@@ -38,7 +39,7 @@ const versionNo = v => +(/\d+$/.exec(v || '') || [0])[0]; // 'ct-v62' -> 62
 const text = (url, cache) => fetch(url, { cache }).then(r => (r.ok ? r.text() : Promise.reject(new Error(url + ' ' + r.status))));
 
 let codeKeyP = null;
-// the key of the code as this page runs it (the modules' text from the HTTP cache: the bytes the page loaded). Rejects when the cache's
+// the key of the code as this page runs it (the modules' text as the page loaded it: from the version's cache, or the browser's). Rejects when its
 // js/version.js is another version's than the one running: the other texts may then not be this page's code.
 export function codeKey(base = '') {
   return codeKeyP ||= Promise.all([...CODE, VERSION].map(f => text(base + f, 'force-cache'))).then(ts => {
@@ -47,10 +48,11 @@ export function codeKey(base = '') {
   });
 }
 let latestP = null;
-// no newer release is out: the network's js/version.js (offline, the service worker's kept copy) names this page's version. Asked once, at
-// the first save (in the background, never while the app starts); a failed request is asked again at the next save.
+// no newer release is out: the server's js/version.js names this page's version. The query takes the request past the version's cache (sw.js
+// answers it from the network, and offline with the kept copy). Asked once, at the first save (in the background, never while the app starts);
+// a failed request is asked again at the next save.
 function latest(base = '') {
-  return latestP ||= text(base + VERSION, 'no-cache').then(t => versionIn(t) === V, e => { latestP = null; throw e; });
+  return latestP ||= text(base + VERSION + '?latest', 'no-cache').then(t => versionIn(t) === V, e => { latestP = null; throw e; });
 }
 
 export const SETTLE = 15 * 60 * 1000;
@@ -64,8 +66,8 @@ function firstRan() {
   } catch (e) { return Infinity; }
 }
 let ownP = null;
-// No worker served this page, or this release's did: its activation removed the older releases' code caches, so only V's is left. Asked
-// once, as the page starts (index.html registers a newer worker later).
+// No worker served this page, or this release's did and only V's code cache is there (no older one kept for another tab, no newer one
+// waiting). Asked once, as the page starts (index.html registers a newer worker later).
 function ownWorker() {
   return ownP ||= (async () => {
     if (!globalThis.navigator?.serviceWorker?.controller) return true;

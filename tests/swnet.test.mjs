@@ -235,3 +235,10 @@ test('the Firebase SDK: from its own cache first, only good answers kept, an old
   await cacheFirstSdk({ url: sdk('9.23.0', 'app') }); await settle(); // (a page still on the older SDK: the newer files stay)
   assert.deepEqual(kept(), [sdk('10.12.2', 'app'), sdk('10.12.2', 'auth'), sdk('9.23.0', 'app')]);
 });
+
+test("index.html's question whether the server answers is not the worker's to answer", () => {
+  const w = worker(store({ [V]: ['js/version.js'] }).caches, offline);
+  let answered = false;
+  w.on.fetch({ request: new Req('js/version.js?ct-net=1'), respondWith: () => { answered = true; }, waitUntil: () => {} });
+  assert.equal(answered, false);
+});
