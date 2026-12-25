@@ -1,5 +1,6 @@
 // Pure chess logic shared by the app and the build scripts (no DOM).
-import { Chess } from '../lib/chess.js';
+import { Chess, DEFAULT_POSITION } from '../lib/chess.js';
+import { replayFens } from './replay.js';
 import { seeGainSwap, swapOf } from './see.js';
 import { memo } from './memo.js';
 import { tradeOf } from './trade.js';
@@ -56,11 +57,16 @@ export const setFensFrom = f => { fensFrom = f; };
 export function fensOf(game) {
   if (game._fens) return game._fens;
   if (fensFrom) { const f = fensFrom(game); if (f) { Object.defineProperty(game, '_fens', { value: f, enumerable: false }); return f; } }
-  const c = new Chess(game.startFen || undefined);
-  const fens = [c.fen()], uci = Array.isArray(game.uci) && game.uci.length === game.san.length ? game.uci : null;
-  // each move by its UCI when the game has them (playUci, lib/chess.js: no Move object made), else (or when that is not legal) by its SAN
-  for (let i = 0; i < game.san.length; i++) { if (!uci || !c.playUci(uci[i])) c.move(game.san[i]); fens.push(c.fen()); }
+  const uci = Array.isArray(game.uci) && game.uci.length === game.san.length ? game.uci : null;
+  // by its UCI moves on a plain board (js/replay.js); a game it cannot play is played by lib/chess.js
+  const fens = (uci && replayFens(game.startFen ? new Chess(game.startFen).fen() : DEFAULT_POSITION, uci)) || playedFens(game, uci);
   Object.defineProperty(game, '_fens', { value: fens, enumerable: false });
+  return fens;
+}
+// each move by its UCI when the game has them (playUci, lib/chess.js: no Move object made), else (or when that is not legal) by its SAN
+export function playedFens(game, uci) {
+  const c = new Chess(game.startFen || undefined), fens = [c.fen()];
+  for (let i = 0; i < game.san.length; i++) { if (!uci || !c.playUci(uci[i])) c.move(game.san[i]); fens.push(c.fen()); }
   return fens;
 }
 export function material(chess, color) {

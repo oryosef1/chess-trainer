@@ -99,7 +99,7 @@ export function walkPiece(P) {
       fen.push(f); pos.push(posKey(f));
       if (i === m.length) break;
       const next = key ? key + ' ' + m[i] : m[i];
-      if (prefixFen.has(next)) c = null; else { if (!c) c = new Chess(f); c.move(m[i]); }
+      if (prefixFen.has(next)) c = null; else { if (!c) c = new Chess(f); c.playSan(m[i]); }
       key = next;
     }
     walks.set(P, w = { pos, fen });
