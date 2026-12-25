@@ -461,7 +461,7 @@ board, a review, a game). `tools/engine_quality.mjs` measures the two builds at 
 While the full engine starts (over a second: a slow device, or its first download) the analysis board's bar and lines come from a small
 one-thread engine (`engine.standIn`, `#evrow[data-ev=soon]`), ended when an engine is up. `search()` never answers with it: labels, grading,
 drills' replies and everything stored wait for the engine itself. An engine silent after it started (nothing for 7 s, `isready`
-unanswered; or no search line for 10 s and no move when told to stop) is replaced once and the search run again; silent twice, the screen
+unanswered; or no search line for 20 s and no move when told to stop) is replaced once and the search run again; silent twice, the screen
 says so. Silence is judged by the engine's output, never by how long a search takes. Tests: `tests/enginewait.test.mjs`.
 
 Offline after the first visit (`js/warm.js`; tests/warm.test.mjs, e2e/leftovers.mjs): once the service worker controls the page and it is idle,

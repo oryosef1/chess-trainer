@@ -86,9 +86,9 @@ export function restart() {
 // An engine that went silent is judged by what it says, never by how long a search takes: a slow phone keeps printing its lines. Counted
 // in ticks of TICK ms, so a page whose timers were frozen or slowed is not taken for a silent engine, and a hidden page is not judged.
 // Nothing at all for ASK ticks (3 s): asked isready; nothing for DEAD more (4 s): silent. It answers but no line of the search for STALL
-// ticks (10 s; the longest gap measured in a search is 5.5 s, depth 29 on one thread): asked to stop, which a searching engine answers
+// ticks (20 s; the longest gap measured in a search is 5.5 s, depth 29 on one thread of a computer, and a phone is slower): asked to stop, which a searching engine answers
 // at once with its move; no move DEAD ticks later: silent. (Measured: all four builds answer `isready` during a search within 40 ms.)
-const TICK = 500, ASK = 6, DEAD = 8, STALL = 20;
+const TICK = 500, ASK = 6, DEAD = 8, STALL = 40;
 let said = 0, searched = 0; // the engine's messages: all of them; a search's lines and moves
 const silent = () => Object.assign(new Error('The engine stopped answering'), { silent: true });
 // the answer to a `go`. Fails (and the worker is thrown away) when the engine is silent, instead of waiting for ever; past `limit` ms it

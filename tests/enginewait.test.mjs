@@ -133,7 +133,7 @@ test('silent twice: the screen is told, and the next search starts fresh', async
 test('an engine that answers isready but does not search is silent too', async () => {
   const E = await page(); plan = w => { if (full().length === 1) w.onGo = () => {}; };
   const real = watch(E.search(FEN));
-  await tick(9500);
+  await tick(19500);
   assert.ok(!full()[0].got.includes('stop') && !full()[0].dead);
   await tick(6000);
   assert.ok(full()[0].got.includes('stop') && full()[0].dead);
@@ -150,7 +150,7 @@ test('a slow engine is not a silent one, however long the search takes', async (
   // no line for a long while, but asked to stop it gives its move: it was searching
   const quiet = await page(); plan = w => { w.onGo = () => {}; w.onStop = () => { w.say(info(30, 'c2c4')); w.say('bestmove c2c4'); }; };
   const r = watch(quiet.search(FEN));
-  await tick(11000);
+  await tick(21000);
   assert.equal(r.v.l[0].v, 30); assert.equal(full().length, 1); assert.ok(!full()[0].dead);
 });
 
