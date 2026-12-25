@@ -786,7 +786,7 @@ async function loadSaved() {
     const prior = await store.journalLoad(); // (writes this device made and the server never acknowledged)
     const baseMeta = jcopy(all.meta || {}); // (what the server or this device's copy had: the settings' changes since are measured against it)
     store.setBase(baseMeta);
-    const rewrite = prior ? applyJournal(all, prior) : [];
+    const rewrite = (prior || []).flatMap(layer => applyJournal(all, layer)); // (more than one when an earlier start could not read the journal in time)
     S.meta = all.meta || {};
     const sp0 = splitSaved(all.games, { queue: S.queue, cur: S.sync.cur, byId: S.byId }); // a game still being analysed waits in the queue, never in the games list
     S.queue = sp0.queue;

@@ -278,6 +278,8 @@ const fatal = e => e && ['invalid_argument', 'quota_exceeded', 'revoked', 'not_g
 // not be queued by Firestore to overwrite the server's when the link returns. Every write of those documents is also kept on this device (the
 // journal, in the kv store below, keyed by account and profile) from the moment it is made until the server has it, so closing the app offline loses
 // nothing: the next start merges the journal with what it loads (journalLoad; app.js applyJournal) and writes the result.
+// The database may answer late or never, and the start does not wait for it. So the record from before this start is read once, with no limit, and
+// nothing is written over it before that read has answered; what the start did not take in time is kept beside the new record as an older layer.
 let holding = false, journalBase = null, jTimer = null, jUid = '';
 const heldKey = k => k === 'meta' || k.startsWith('deck/');
 const journal = new Map(); // key -> { key, coll, id, body }: written or held, not yet acknowledged
@@ -311,19 +313,35 @@ export function releaseWrites(fix) {
 }
 const jKey = () => 'journal:' + (user ? user.uid : jUid);
 function persistSoon() { clearTimeout(jTimer); jTimer = setTimeout(persistNow, 300); }
+let before = null; // { key, read: the record as this start found it, taken: journalLoad has given it to the app }
+function journalRecord() {
+  const key = cacheKey(jKey());
+  if (!before || before.key !== key) before = { key, read: dbGet(key).catch(() => null), taken: false };
+  return before;
+}
+const layers = rec => (rec ? [...(rec.older || []), rec] : []).filter(l => l && l.docs && l.docs.length).map(l => ({ base: l.base, docs: l.docs }));
+let written = Promise.resolve();
 function persistNow() {
   clearTimeout(jTimer); jTimer = null;
-  const docs = [...journal.values()];
-  return cachePut(jKey(), docs.length ? { base: journalBase, docs } : null).catch(() => false);
+  const r = journalRecord();
+  return (written = r.read.then(rec => {
+    if (r.key !== cacheKey(jKey())) return false;
+    const older = r.taken ? [] : layers(rec), docs = [...journal.values()];
+    return dbPut(r.key, docs.length || older.length ? { base: journalBase, docs, older } : null);
+  }).catch(() => false));
 }
+// the journal is on the device (or the database did not answer in time): for a reload the app makes itself
+export const journalFlush = (ms = IDB_MS) => within(jTimer ? persistNow() : written, ms, false);
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && jTimer) persistNow(); });
-// the journal this device kept (null when none). Its documents go back into the queue's journal, so they stay on the device until a write succeeds.
-export async function journalLoad() {
-  const rec = await cacheGet(jKey()).catch(() => null);
-  if (!rec || !rec.docs || !rec.docs.length) return null;
-  for (const d of rec.docs) if (!journal.has(d.key)) journal.set(d.key, d);
-  if (!journalBase) journalBase = rec.base || null;
-  return rec;
+// the journal this device kept, as layers [{ base, docs }], oldest first (null when none, and when the database has not answered within `ms`: the
+// record then stays on the device and a later start merges it). The documents go back into the queue's journal, so they stay until a write succeeds.
+export async function journalLoad(ms = IDB_MS) {
+  const r = journalRecord(), found = layers(await within(r.read, ms, null));
+  if (!found.length) return null;
+  r.taken = true;
+  for (const l of [...found].reverse()) for (const d of l.docs) if (!journal.has(d.key)) journal.set(d.key, d);
+  if (!journalBase) journalBase = found[found.length - 1].base || null;
+  return found;
 }
 export const journalDrop = key => { if (journal.delete(key)) persistSoon(); };
 export const journalHas = key => journal.has(key);
@@ -484,7 +502,7 @@ export async function eraseProfile(onStep) {
   deferred.clear(); clearTimeout(flushTimer); flushTimer = null;
   for (const q of queue.values()) { q.body = null; clearTimeout(q.timer); }
   for (let i = 0; i < 100 && [...queue.values()].some(q => q.running); i++) await new Promise(r => setTimeout(r, 50));
-  queue.clear(); journal.clear(); holding = false; persistSoon(); emit();
+  queue.clear(); journal.clear(); journalRecord().taken = true; holding = false; persistSoon(); emit();
   if (mode !== 'db') {
     const n = Object.fromEntries(COLLS.map(c => [c, Object.keys((mem && mem[c]) || {}).length])); n.meta = mem && mem.meta ? 1 : 0;
     mem = { meta: null, games: {}, reviews: {}, deck: {} };
@@ -536,7 +554,8 @@ export const finishRedirect = () => fb.finishRedirect();
 /* ---- a small cache on this device (IndexedDB 'ct-cache', object store 'kv'), per profile ----
    For data that can be fetched or computed again (a scouted player's games, engine checks): never synced, never part of a backup.
    A read keeps the value in memory; a write changes the memory copy only once IndexedDB has it, so the two never disagree. Without
-   IndexedDB (a private window, node) it keeps the values in memory for the session. */
+   IndexedDB (a private window, node) it keeps the values in memory for the session. A database that does not answer holds nobody: after
+   IDB_MS a read answers null and a write false (the work itself goes on, and lands if the database answers later). */
 let cdb = null;
 const cmem = new Map();
 const cacheKey = k => `${currentProfile() || 'app'}:${k}`;
@@ -551,17 +570,24 @@ function cacheDb() {
   });
   return cdb;
 }
+export const IDB_MS = 3000;
+function within(p, ms, late) {
+  let t;
+  return Promise.race([p, new Promise(res => { t = setTimeout(() => res(late), ms); })]).finally(() => clearTimeout(t));
+}
 // -> the value kept under k for this profile, or null
-export async function cacheGet(k) {
-  const key = cacheKey(k); if (cmem.has(key)) return cmem.get(key);
+export const cacheGet = (k, ms = IDB_MS) => within(dbGet(cacheKey(k)), ms, null);
+async function dbGet(key) {
+  if (cmem.has(key)) return cmem.get(key);
   const db = await cacheDb(); if (!db) return null;
   const v = await new Promise(res => { try { const q = db.transaction('kv').objectStore('kv').get(key); q.onsuccess = () => res(q.result ?? null); q.onerror = () => res(null); } catch (e) { res(null); } });
   if (!cmem.has(key)) cmem.set(key, v);
   return cmem.get(key);
 }
 // -> true when kept. On a failed write the memory copy stays as it was.
-export async function cachePut(k, v) {
-  const key = cacheKey(k), db = await cacheDb();
+export const cachePut = (k, v, ms = IDB_MS) => within(dbPut(cacheKey(k), v), ms, false);
+async function dbPut(key, v) {
+  const db = await cacheDb();
   if (!db) { cmem.set(key, v); return true; }
   const ok = await new Promise(res => { try { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, key); tx.oncomplete = () => res(true); tx.onerror = tx.onabort = () => res(false); } catch (e) { res(false); } });
   if (ok) cmem.set(key, v);
@@ -573,9 +599,8 @@ export async function cachePut(k, v) {
 export async function eraseLocal() {
   const prefix = `${currentProfile() || 'app'}:`;
   for (const k of [...cmem.keys()]) if (k.startsWith(prefix)) cmem.delete(k);
-  try {
-    const db = await cacheDb();
-    if (db) await new Promise(res => { try { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(IDBKeyRange.bound(prefix, prefix + '￿')); tx.oncomplete = tx.onerror = tx.onabort = () => res(); } catch (e) { res(); } });
-  } catch (e) { /* nothing kept */ }
+  // (a database that answers late still gets the delete)
+  const gone = cacheDb().then(db => db && new Promise(res => { try { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(IDBKeyRange.bound(prefix, prefix + '￿')); tx.oncomplete = tx.onerror = tx.onabort = () => res(); } catch (e) { res(); } }));
+  await within(gone.catch(() => {}), IDB_MS);
   try { if (typeof indexedDB !== 'undefined') await new Promise(res => { const r = indexedDB.deleteDatabase('ct-derived'); r.onsuccess = r.onerror = r.onblocked = () => res(); setTimeout(res, 1500); }); } catch (e) { /* none */ }
 }
