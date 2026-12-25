@@ -76,20 +76,41 @@ function terminate() { try { worker && worker.terminate(); } catch (e) { /* alre
 // of a screen whose engine is not running. A search that was waiting for them fails; the ones queued behind it go on.
 let epoch = 0, bootAbort = null;
 export function restart() {
+  standOff();
   epoch++;
   const err = new Error('The engine was restarted');
   if (bootAbort) bootAbort(err);
   reset(err);
   if (qAbort) qAbort(err); else qKill();
 }
-// the answer to a `go`: asked to stop at `limit` ms; 5 s later (or when the worker is thrown away) this fails instead of waiting for ever
+// An engine that went silent is judged by what it says, never by how long a search takes: a slow phone keeps printing its lines. Counted
+// in ticks of TICK ms, so a page whose timers were frozen or slowed is not taken for a silent engine, and a hidden page is not judged.
+// Nothing at all for ASK ticks (3 s): asked isready; nothing for DEAD more (4 s): silent. It answers but no line of the search for STALL
+// ticks (20 s; the longest gap measured in a search is 5.5 s, depth 29 on one thread of a computer, and a phone is slower): asked to stop, which a searching engine answers
+// at once with its move; no move DEAD ticks later: silent. (Measured: all four builds answer `isready` during a search within 40 ms.)
+const TICK = 500, ASK = 6, DEAD = 8, STALL = 40;
+let said = 0, searched = 0; // the engine's messages: all of them; a search's lines and moves
+const silent = () => Object.assign(new Error('The engine stopped answering'), { silent: true });
+// the answer to a `go`. Fails (and the worker is thrown away) when the engine is silent, instead of waiting for ever; past `limit` ms it
+// is asked to stop whatever it says, and 5 s later given up
 function answer(done, limit) {
   return new Promise((resolve, reject) => {
-    let t1 = null, t2 = null;
-    current = err => { clearTimeout(t1); clearTimeout(t2); reject(err); };
-    t1 = setTimeout(() => { try { send('stop'); } catch (e) { /* gone */ } }, limit);
-    t2 = setTimeout(() => reset(new Error('The engine stopped answering')), limit + 5000);
-    done.then(l => { clearTimeout(t1); clearTimeout(t2); current = null; resolve(l); });
+    let t1 = null, t2 = null, tick = null, n = said, m = searched, mute = 0, still = 0, stopped = 0;
+    const end = () => { clearTimeout(t1); clearTimeout(t2); clearInterval(tick); };
+    const stop = () => { try { send('stop'); } catch (e) { /* gone */ } };
+    current = err => { end(); reject(err); };
+    t1 = setTimeout(stop, limit);
+    t2 = setTimeout(() => reset(silent()), limit + 5000);
+    tick = setInterval(() => {
+      const hidden = typeof document !== 'undefined' && document.hidden;
+      mute = hidden || said !== n ? 0 : mute + 1; n = said;
+      still = hidden || searched !== m ? 0 : still + 1; m = searched;
+      if (hidden) { stopped = 0; return; }
+      if (mute >= ASK + DEAD || (stopped && ++stopped > DEAD + 1)) return reset(silent());
+      if (mute === ASK) { try { send('isready'); } catch (e) { /* gone */ } }
+      if (still >= STALL && !stopped) { stopped = 1; stop(); }
+    }, TICK);
+    done.then(l => { end(); current = null; resolve(l); });
   });
 }
 function boot(k) {
@@ -102,7 +123,8 @@ function boot(k) {
     // loaded: all its files arrived and it runs (the full engine says each part it got), or it answered. A start that fails before that is
     // the network's failure as far as anyone can tell, not the device's
     let loaded = false;
-    worker.onmessage = e => { const l = String(e.data); const m = /^info string download (\d+)\/(\d+)/.exec(l); if (m && onProgress) onProgress(+m[1], +m[2]); if (l === 'uciok' || (m && +m[1] >= +m[2])) loaded = true; for (const f of [...listeners]) f(l); };
+    if (k === 'full') bootAt = Date.now();
+    worker.onmessage = e => { const l = String(e.data); said++; if (l.startsWith('info') || l.startsWith('bestmove')) searched++; const m = /^info string download (\d+)\/(\d+)/.exec(l); if (m && onProgress) onProgress(+m[1], +m[2]); if (l === 'uciok' || (m && +m[1] >= +m[2])) loaded = true; for (const f of [...listeners]) f(l); };
     let t = null;
     const fail = err => { clearTimeout(t); bootAbort = null; bootMark(''); err.loaded = loaded; reject(err); };
     bootAbort = fail;
@@ -115,7 +137,7 @@ function boot(k) {
       send('setoption name Hash value ' + specNow.hash);
       const r = waitFor(l => l === 'readyok'); send('isready'); await r;
       if (k === 'full' && !lsRaw('engineFullBuild')) ls.set('engineFullBuild', buildOf(k)); // kept: this device's one full build
-      clearTimeout(t); bootAbort = null; up = true; kindNow = k; bootMark(''); resolve();
+      clearTimeout(t); bootAbort = null; up = true; kindNow = k; bootMark(''); standOff(); resolve();
     });
     send('uci');
   });
@@ -198,11 +220,12 @@ export const label = () => (kind() === 'full' ? 'Stockfish 19 (full)' : 'Stockfi
 // are skipped (they answer with no lines), so they don't slow the next screen; background searches ignore cancelAll.
 let gen = 0, held = 0, running = null;
 const fgQ = [], bgQ = [];
-export function cancelAll() { gen++; }
+export function cancelAll() { gen++; standOff(); }
 // The searches of one owner only (the analysis board opened over a screen, when it closes): the queued ones answer with no lines at once,
 // the running one is stopped and answers with no lines; everyone else's searches go on.
 export function cancelOwner(owner) {
   if (!owner) return;
+  if (lent && lent.owner === owner) standOff();
   for (let i = fgQ.length - 1; i >= 0; i--) if (fgQ[i].owner === owner) { const [j] = fgQ.splice(i, 1); j.resolve({ b: null, l: [] }); }
   if (running && running.owner === owner && !running.drop) { running.drop = true; if (running.sent) { try { send('stop'); } catch (e) { /* gone */ } } }
 }
@@ -312,9 +335,14 @@ export const infoDepth = xs => { let m = -1; for (const s of xs || []) { const m
 export function deeper(a, b) { return !a || !a.length ? b : !b || !b.length ? a : infoDepth(b) >= infoDepth(a) ? b : a; }
 async function run(job) {
   const { fen, nodes, multipv } = job;
+  let k = null; // the engine this run searches with
   try {
     if (job.drop || (!job.bg && job.gen !== gen && !job.keep)) return job.resolve({ b: null, l: [] });
     await start({ background: true }); // (a screen's job is seen waiting by itself: screenWaits)
+    k = kindNow;
+    // (the fresh engine after a silent one is the small one because the full one did not start: this search may be one side of a comparison
+    // whose other side the full engine searched, so it is not repeated with another engine)
+    if (job.retried && k !== job.retried) throw new Error('The engine stopped answering');
     if (job.preempt) return requeue(job);
     await calibrate();
     if (job.preempt) return requeue(job);
@@ -340,7 +368,46 @@ async function run(job) {
     const use = job.prev ? deeper(job.prev, infos) : infos; // (a resumed search: the deeper of its runs)
     if (job.runs > 1 && job.resume) { resumed.push({ fen, nodes, multipv, runs: job.runs, first: job.first, spent: job.spent + (job.at || 0), asked: job.asked, firstDepth: job.firstDepth, depth: infoDepth(use) }); if (resumed.length > 10) resumed.shift(); }
     job.resolve({ b: use === infos ? bm.split(' ')[1] : (pickLines(use, fen, 1)[0] || {}).pv?.[0] || bm.split(' ')[1], l: pickLines(use, fen, multipv) });
-  } catch (e) { job.reject(e); }
+  } catch (e) {
+    // a silent engine was thrown away: the search is run once more, first, on a fresh one; silent again, whoever asked is told
+    if (e.silent && !job.retried) { job.retried = k || kind(); job.preempt = job.sent = false; (job.bg ? bgQ : fgQ).unshift(job); return; }
+    job.reject(e);
+  }
+}
+
+/* ---------- a stand-in while the full engine starts: for what is only shown ---------- */
+// The full engine takes a second or more to start, and its first download much longer. standIn answers with the small one (one thread,
+// Hash 16 MB) for what a screen shows and then replaces (the analysis board's bar and lines). search() never answers with it, so no
+// verdict, comparison or stored value holds a small engine's number beside a full one's. The small worker is made only when the full
+// engine is not up LEND ms after its start, and ends as soon as an engine is up. A device that runs the small engine only never makes one.
+const LEND = 1000, STAND_GO = 'go depth 16 movetime 1500';
+let bootAt = 0, lent = null; // lent: the one position asked for: { owner, w, timer, done }
+function standOff(res = null) {
+  const h = lent; if (!h) return;
+  lent = null; clearTimeout(h.timer);
+  try { h.w && h.w.terminate(); } catch (e) { /* gone */ }
+  h.done(res);
+}
+// -> { b, l } like search(), or null: the engine is up (or not a full one, or not starting), a newer position was asked, or nothing came
+export function standIn(fen, { multipv = 3, owner = null } = {}) {
+  standOff();
+  if (!ready || kindNow || kind() !== 'full') return Promise.resolve(null);
+  return new Promise(done => {
+    const h = lent = { owner, w: null, timer: 0, done };
+    h.timer = setTimeout(() => {
+      const infos = [];
+      try { h.w = new Worker(FILES.lite.single); } catch (e) { standOff(); return; }
+      h.w.onerror = e => { if (e.preventDefault) e.preventDefault(); if (lent === h) standOff(); };
+      h.w.onmessage = e => {
+        if (lent !== h) return;
+        const l = String(e.data);
+        if (l === 'uciok') { for (const c of ['setoption name Hash value 16', 'setoption name MultiPV value ' + multipv, 'position fen ' + fen, STAND_GO]) h.w.postMessage(c); }
+        else if (l.startsWith('info') && l.includes(' pv ') && l.includes(' score ')) infos.push(l);
+        else if (l.startsWith('bestmove')) standOff({ b: l.split(' ')[1], l: pickLines(infos, fen, multipv) });
+      };
+      h.w.postMessage('uci');
+    }, Math.max(0, bootAt + LEND - Date.now()));
+  });
 }
 // what this device can do, for the settings screen and for checking from a distance
 export function deviceInfo() {
