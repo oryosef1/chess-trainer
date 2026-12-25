@@ -1,5 +1,5 @@
 // The Anti-Sicilian section of the Accelerated Dragon: 2.f4 (Grand Prix), 2.c3 (Alapin), 2.Nc3 (Closed Sicilian), 2.d3 (King's Indian Attack),
-// five groups of their own, a plan in each root piece, and his two game notes (game 190330060698 and game 189779252308).
+// five groups of their own, a plan in each root piece, and two notes on traps.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from '../lib/chess.js';
@@ -39,22 +39,22 @@ test('every Grand Prix root piece and group carries a plan in plain words (one p
   assert.ok(byId.get('ad-f4').plan.text.includes('...d5') && byId.get('ad-f4').plan.text.includes('h4-h5'));
   assert.ok(byId.get('ad-alapin').plan.text.includes('2...d5, not 2...g6'));
 });
-test('game note, game 190330060698: his move 14 castling blunder, 5...d5! and 14...Na5!, all legal, from his own game', () => {
+test('the 2.f4 note: the move 14 castling blunder, 5...d5! and 14...Na5!, all legal', () => {
   const P = byId.get('ad-f4-h4'), T = P.trap;
   assert.equal(T.start.split(' ').slice(-1)[0], 'Ng5');
   assert.equal(T.start.split(' ').length, 27, '14.Ng5 is ply 27');
-  assert.ok(T.start.startsWith('e4 c5 f4 Nc6 Nf3 g6 c3 Bg7 h4 d6 h5 Nf6 hxg6 fxg6 Bc4 Nxe4 d3 Ng3 Rh2 Bg4 Kf2 Nf5 Qb3 d5 Bxd5 Qd7 Ng5'), 'his game');
+  assert.ok(T.start.startsWith('e4 c5 f4 Nc6 Nf3 g6 c3 Bg7 h4 d6 h5 Nf6 hxg6 fxg6 Bc4 Nxe4 d3 Ng3 Rh2 Bg4 Kf2 Nf5 Qb3 d5 Bxd5 Qd7 Ng5'), 'the position of the note');
   assert.deepEqual(T.moves.split(' ').slice(0, 2), ['O-O-O', 'Be6']);
-  for (const w of ['190330060698', '5...d6', '5...d5!', '14...O-O-O??', '15.Be6!', '14...Na5!']) assert.ok(T.text.includes(w), w);
+  for (const w of ['5...d6', '5...d5!', '14...O-O-O??', '15.Be6!', '14...Na5!']) assert.ok(T.text.includes(w), w);
   play(`${T.start} ${T.moves}`);
   const g = play(T.start); assert.ok(g.move('Na5'), '14...Na5 is legal');
   const h = play('e4 c5 f4 Nc6 Nf3 g6 c3 Bg7 h4'); assert.ok(h.move('d5'), '5...d5 is legal');
 });
-test('game note, game 189779252308: 2.c3 g6 3.d4 c4? 4.Bxc4, and the quiz of 2...d5 has ...g6 as a wrong option', () => {
+test('the Alapin note: 2.c3 g6 3.d4 c4? 4.Bxc4, and the quiz of 2...d5 has ...g6 as a wrong option', () => {
   const P = byId.get('ad-alapin'), T = P.trap;
   assert.equal(T.start, 'e4 c5 c3 g6 d4');
   assert.deepEqual(T.moves.split(' ').slice(0, 2), ['c4', 'Bxc4']);
-  for (const w of ['189779252308', '3...c4?', '4.Bxc4', '2...d5']) assert.ok(T.text.includes(w), w);
+  for (const w of ['3...c4?', '4.Bxc4', '2...d5']) assert.ok(T.text.includes(w), w);
   play(`${T.start} ${T.moves}`);
   assert.ok(P.quiz.options.some(o => o.san === 'g6') && P.quiz.options[P.quiz.answer].san === 'd5');
   // the old 8...Nxd4? trap moved with its line

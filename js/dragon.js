@@ -1,4 +1,4 @@
-// Accelerated Dragon tree for Or (Black): the second answer to 1.e4. Same shape as PIECES in caro.js, plus group and an optional trap.
+// Accelerated Dragon tree (Black): the second answer to 1.e4. Same shape as PIECES in caro.js, plus group and an optional trap.
 // Every taught move, quiz option, trap and line end was checked with Stockfish 19 at depth 22 (tools/check.py js/dragon.js DRPIECES b --sf --depth 22).
 export const DRPIECES = [
  {
@@ -1704,7 +1704,7 @@ export const DRPIECES = [
   "trap": {
    "start": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Nxc6 bxc6 Be3 Nf6 Bc4 e6 Bg5",
    "moves": "d5 e5 h6 exf6 Bf8 Be3 dxc4 Qf3",
-   "text": "Game note (game 190173261512): Black went 6.Nxc6 bxc6 7.Be3 Nf6 8.Bc4 e6 9.Bg5 and played 9...d5? The bishop on g5 pins the knight on f6 to the queen, so 10.e5! wins a piece: the knight cannot move, and 11.exf6 takes it. White played 10.exd5 and missed it. The move was 9...h6! (10.Be3 d5 is then safe). Remember: when a bishop on g5 pins your knight on f6, check e4-e5 before ...d5."
+   "text": "After 6.Nxc6 bxc6 7.Be3 Nf6 8.Bc4 e6 9.Bg5, do not play 9...d5? yet. The bishop on g5 pins the knight on f6 to the queen, so 10.e5! wins a piece: the knight cannot move, and 11.exf6 takes it. The move is 9...h6! (10.Be3 d5 is then safe). Remember: when a bishop on g5 pins your knight on f6, check e4-e5 before ...d5."
   },
   "group": "Main line: other fifth and sixth moves"
  },
@@ -1954,7 +1954,7 @@ export const DRPIECES = [
     {
      "san": "d6",
      "t": "...d6",
-     "why": "This is the move from your game. It is playable but slow: after 6.d4 cxd4 7.cxd4 Nf6 8.Nc3 O-O 9.Be3 his centre holds and his h-pawn is ready. The break ...d5 is much stronger."
+     "why": "Playable but slow: after 6.d4 cxd4 7.cxd4 Nf6 8.Nc3 O-O 9.Be3 his centre holds and his h-pawn is ready. The break ...d5 is much stronger."
     },
     {
      "san": "a6",
@@ -1982,7 +1982,7 @@ export const DRPIECES = [
   "trap": {
    "start": "e4 c5 f4 Nc6 Nf3 g6 c3 Bg7 h4 d6 h5 Nf6 hxg6 fxg6 Bc4 Nxe4 d3 Ng3 Rh2 Bg4 Kf2 Nf5 Qb3 d5 Bxd5 Qd7 Ng5",
    "moves": "O-O-O Be6 Ncd4 cxd4 Nxd4 Bxd7+ Rxd7",
-   "text": "Game note (game 190330060698): Black answered 5.h4 with 5...d6 and not 5...d5!, which was much stronger (Stockfish: about +0.5 for Black against +1.7). Even so he won a pawn and was about +5 on move 10, then drifted. After 14.Ng5 he castled long with 14...O-O-O?? and 15.Be6! won the queen. The move was 14...Na5!, which hits the queen on b3 and keeps the game roughly level. Rule: when his bishop and knight both point at e6 and f7, check his forcing moves before you castle."
+   "text": "Against 5.h4, 5...d5! is much stronger than 5...d6 (Stockfish: about +1.7 for Black against +0.5). If you do play 5...d6, there is a trap later: after 14.Ng5, castling long with 14...O-O-O?? loses the queen to 15.Be6!. The move is 14...Na5!, which hits the queen on b3 and keeps the game roughly level. Rule: when his bishop and knight both point at e6 and f7, check his forcing moves before you castle."
   },
   "group": "Grand Prix Attack: 2.f4 Nc6 3.Nf3 g6"
  },
@@ -2049,7 +2049,7 @@ export const DRPIECES = [
   "from": 6,
   "why": {
    "cxd4": "Take the pawn. White has given up his centre for nothing.",
-   "Bg7": "The Accelerated Dragon you already know, with an extra f4 for White.",
+   "Bg7": "The Accelerated Dragon set-up, with an extra f4 for White.",
    "Nf6": "Develop and hit e4.",
    "d6": "Support e5 and open the way for your bishop on c8.",
    "O-O": "Castle. Your king is safe, and you can play ...Qb6 or ...e5 later."
@@ -2129,7 +2129,7 @@ export const DRPIECES = [
     {
      "san": "g6",
      "t": "...g6",
-     "why": "This is the Dragon habit, and it lets White build the centre for free after 3.d4. In your game 3...c4? then lost a pawn at once to 4.Bxc4. Hit the centre first: 2...d5."
+     "why": "This is the usual Dragon move, but here it lets White build the centre for free after 3.d4. Hit the centre first: 2...d5."
     }
    ],
    "answer": 0
@@ -2147,7 +2147,7 @@ export const DRPIECES = [
   "trap": {
    "start": "e4 c5 c3 g6 d4",
    "moves": "c4 Bxc4 Bg7 Nf3 e6 O-O Nf6 e5 Ne4 Re1",
-   "text": "Game note (game 189779252308): Black answered 2.c3 with 2...g6 and after 3.d4 played 3...c4? The pawn is lost at once to 4.Bxc4, and White has a big centre and a free development (Stockfish: about +3.5). After 2.c3 play 2...d5 at once. If you do reach 2...g6 3.d4, play 3...d5 or 3...cxd4, never 3...c4."
+   "text": "After 2.c3 g6 3.d4, the push 3...c4? loses the pawn at once to 4.Bxc4, and White has a big centre and a free development (Stockfish: about +3.5). After 2.c3 play 2...d5 at once. If you do reach 2...g6 3.d4, play 3...d5 or 3...cxd4, never 3...c4."
   },
   "group": "Alapin: 2.c3 d5"
  },
@@ -2747,7 +2747,7 @@ export const DRPIECES = [
   "trap": {
    "start": "e4 c5 d4 cxd4 c3 e5 Nf3 Nc6 Bc4 Be7 O-O Nf6 Re1",
    "moves": "h6 cxd4 exd4 Nxd4",
-   "text": "Game note (a rapid game from December 2026): Black answered 3.c3 with 3...e5 and went 4.Nf3 Nc6 5.Bc4 Be7 6.O-O Nf6 7.Re1. Then 7...h6? let White play 8.cxd4 exd4 9.Nxd4: the pawn was back, White had the better game and won. The move was 7...dxc3! After 8.Nxc3 O-O Black is a pawn up and fine. Best of all, take the pawn at once with 3...dxc3."
+   "text": "Take care after 3.c3 e5 4.Nf3 Nc6 5.Bc4 Be7 6.O-O Nf6 7.Re1: 7...h6? lets White play 8.cxd4 exd4 9.Nxd4, the pawn is back and White has the better game. The move is 7...dxc3! After 8.Nxc3 O-O Black is a pawn up and fine. Best of all, take the pawn at once with 3...dxc3."
   },
   "group": "Smith-Morra Gambit: 2.d4 cxd4 3.c3 dxc3"
  },
@@ -2895,7 +2895,7 @@ export const DRPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "Your usual plan: ...Qa5, ...Rd8 and ...Be6, or ...d5 at the right moment. White's knight on e2 is passive and his centre is less flexible.",
+   "text": "The plan: ...Qa5, ...Rd8 and ...Be6, or ...d5 at the right moment. White's knight on e2 is passive and his centre is less flexible.",
    "q": "Why is 6.Nde2 a quiet move?",
    "options": [
     "It wins a pawn",
@@ -2989,7 +2989,7 @@ export const DRPIECES = [
     {
      "san": "g6",
      "t": "...g6",
-     "why": "Your usual move is not as good here. After 4.c3 e6 5.O-O Bg7 6.d4 cxd4 7.Nxd4 White has a big centre and the bishop on c4 stays active."
+     "why": "The usual Dragon move is not as good here. After 4.c3 e6 5.O-O Bg7 6.d4 cxd4 7.Nxd4 White has a big centre and the bishop on c4 stays active."
     },
     {
      "san": "d5",
@@ -3198,7 +3198,7 @@ export const DRPIECES = [
     {
      "san": "g6",
      "t": "...g6",
-     "why": "This is the Dragon habit, and here it is too slow. After 7.Bc4 Bg7 8.Qb3 Nh6 9.Bxh6 Bxh6 10.Bxf7+ Kf8 White wins your pawn back and attacks."
+     "why": "This is the usual Dragon move, and here it is too slow. After 7.Bc4 Bg7 8.Qb3 Nh6 9.Bxh6 Bxh6 10.Bxf7+ Kf8 White wins your pawn back and attacks."
     },
     {
      "san": "h6",
@@ -3406,7 +3406,7 @@ export const DRPIECES = [
     {
      "san": "g6",
      "t": "...g6",
-     "why": "Your usual move loses a rook: 4.Bxh8 takes it, because g7 is empty."
+     "why": "This move loses a rook: 4.Bxh8 takes it, because g7 is empty."
     },
     {
      "san": "e5",
@@ -3434,7 +3434,7 @@ export const DRPIECES = [
   "trap": {
    "start": "e4 c5 b3 Nc6 Bb2",
    "moves": "g6 Bxh8",
-   "text": "After 3.Bb2 the long diagonal points at h8. If you play your usual 3...g6?, 4.Bxh8 wins your rook."
+   "text": "After 3.Bb2 the long diagonal points at h8. If you play the Dragon move 3...g6?, 4.Bxh8 wins your rook."
   },
   "group": "Other second moves: 2.Bc4, 2.b3, 2.b4"
  },
@@ -3563,29 +3563,29 @@ export const DRORDER = [
  "ad-2b4"
 ];
 
-// ---- Bini's Dragon: the same tree through his own move order (Or, 2026-12-18: "each keeps his own move order") ----
-// Or plays 2...Nc6 and 4...g6. Bini plays 2...g6 (the Hyper-Accelerated order), then 4...Bg7 and 5...Nc6 (his own games: 4...Bg7 in 3 of 4).
-// After 1.e4 c5 2.Nf3 g6 3.d4 cxd4 4.Nxd4 Bg7 5.X Nc6 the position is the one after Or's 2...Nc6 3.d4 cxd4 4.Nxd4 g6 5.X Bg7 (X = 5.Nc3,
-// 5.c4 or 5.Be2), so every piece of Or's that goes on from there is his too, shown through his order: same id, same moves from move 6 on and
-// the same cards (a card is a position and a move: js/cards.js). Where Or's piece teaches 5...Bg7, Bini's teaches 5...Nc6 (BINI_FIFTH: its
-// reason, and its quiz and plan where Or's spoke about 5...Bg7). Or's 5.Nxc6 piece cannot happen after 4...Bg7 and is left out.
-// His own pieces (BINI_DR) replace Or's 2...Nc6 and 4...g6 pieces and add White's tries against his order (4.Qxd4, 3.c3, 3.Nc3, 3.Bc4,
+// ---- The same tree through the 2...g6 move order (the second repertoire) ----
+// The main order is 2...Nc6 and 4...g6. The other order is 2...g6 (the Hyper-Accelerated order), then 4...Bg7 and 5...Nc6.
+// After 1.e4 c5 2.Nf3 g6 3.d4 cxd4 4.Nxd4 Bg7 5.X Nc6 the position is the one after 2...Nc6 3.d4 cxd4 4.Nxd4 g6 5.X Bg7 (X = 5.Nc3,
+// 5.c4 or 5.Be2), so every main piece that goes on from there belongs to both, shown through this order: same id, same moves from move 6 on
+// and the same cards (a card is a position and a move: js/cards.js). Where the main piece teaches 5...Bg7, this one teaches 5...Nc6
+// (BINI_FIFTH: its reason, and its quiz and plan where the main ones are about 5...Bg7). The 5.Nxc6 piece cannot happen after 4...Bg7.
+// The extra pieces (BINI_DR) replace the 2...Nc6 and 4...g6 pieces and add White's tries against this order (4.Qxd4, 3.c3, 3.Nc3, 3.Bc4,
 // 3.c4, and 5.Be3 and 5.Nb3 after 4...Bg7). The pieces reachable only through 2...Nc6 (the Rossolimo 3.Bb5, 3.c3 d5, 3.Nc3 g6,
-// 3.Bc4 e6) are not his. DRPIECES and DRORDER never change: binisDragon builds new objects for his profile only (js/app.js applyRep).
+// 3.Bc4 e6) are left out. DRPIECES and DRORDER never change: binisDragon builds new objects for that repertoire only (js/app.js applyRep).
 const OR_ORDER = 'e4 c5 Nf3 Nc6', OR_TRUNK = 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6', HIS_TRUNK = 'e4 c5 Nf3 g6 d4 cxd4 Nxd4 Bg7';
 const OR_START = 'The start: 1.e4 c5 2.Nf3 Nc6', HIS_START = 'The start: 1.e4 c5 2.Nf3 g6';
-const HIS_ID = { 'ad-nf3': 'adg-nf3', 'ad-trunk': 'adg-trunk' }; // Or's piece -> the piece of Bini's that takes its place
+const HIS_ID = { 'ad-nf3': 'adg-nf3', 'ad-trunk': 'adg-trunk' }; // main piece -> the piece that takes its place in the 2...g6 order
 const startsWith = (moves, line) => moves === line || moves.startsWith(line + ' ');
-// Or's "... 4...g6 5.X Bg7 rest" -> Bini's "... 4...Bg7 5.X Nc6 rest" (the same position after move 5); null when his order cannot reach it
+// "... 4...g6 5.X Bg7 rest" -> "... 4...Bg7 5.X Nc6 rest" (the same position after move 5); null when the 2...g6 order cannot reach it
 const viaHis = moves => {
   if (!startsWith(moves, OR_TRUNK)) return moves;
   const m = moves.split(' ');
   return m[9] === 'Bg7' && !m[8].includes('x') ? [HIS_TRUNK, m[8], 'Nc6', ...m.slice(10)].join(' ') : null;
 };
-// Bini's Dragon pieces from Or's (P) and his own (own): a pure function, it changes neither list
+// the 2...g6 order's pieces from the main ones (P) and the extra ones (own): a pure function, it changes neither list
 export function binisDragon(P = DRPIECES, own = BINI_DR, fifth = BINI_FIFTH) {
   const byId = new Map(own.map(x => [x.id, x])), mine = new Set(Object.values(HIS_ID));
-  let rest = own.filter(x => !mine.has(x.id)); // his tries go where Or's 2...Nc6 tries were
+  let rest = own.filter(x => !mine.has(x.id)); // the extra tries go where the 2...Nc6 tries were
   const out = [];
   for (const x of P) {
     if (HIS_ID[x.id]) { out.push(byId.get(HIS_ID[x.id])); continue; }
@@ -3595,7 +3595,7 @@ export function binisDragon(P = DRPIECES, own = BINI_DR, fifth = BINI_FIFTH) {
       const X = x.moves.split(' ')[8], re = s => s.replace(`5.${X} Bg7`, `5.${X} Nc6`); // "Main line: 5.Nc3 Bg7 6.Be3 Nf6" -> "5.Nc3 Nc6"
       const y = { ...x, moves, requires: x.requires.map(r => HIS_ID[r] || r), name: re(x.name), group: re(x.group) };
       if (x.trap) { y.trap = { ...x.trap, start: viaHis(x.trap.start) }; if (!y.trap.start) throw new Error(`binisDragon: ${x.id}: its trap is not in his order`); }
-      if (x.from < 10) { // Or's piece teaches 5...Bg7: Bini's teaches 5...Nc6 there
+      if (x.from < 10) { // the main piece teaches 5...Bg7: this order teaches 5...Nc6 there
         const f = fifth[x.id];
         if (x.from !== 8 || !f || x.why.Nc6 || (x.quiz.before === 'Bg7' && !f.quiz)) throw new Error(`binisDragon: ${x.id} needs its 5...Nc6 in BINI_FIFTH`);
         const { Bg7, ...why } = x.why; void Bg7;
@@ -3604,14 +3604,14 @@ export function binisDragon(P = DRPIECES, own = BINI_DR, fifth = BINI_FIFTH) {
         if (f.plan) y.plan = f.plan;
       }
       out.push(y);
-    } else if (startsWith(x.moves, OR_ORDER)) { // only through 2...Nc6: not his
+    } else if (startsWith(x.moves, OR_ORDER)) { // only through 2...Nc6: left out
       if (rest) { out.push(...rest); rest = null; }
     } else out.push(x.group === OR_START ? { ...x, group: HIS_START } : x);
   }
   if (rest) out.push(...rest);
   return out;
 }
-// His learning order: Or's, with his own pieces in place of Or's start and 2...Nc6 tries (4.Qxd4 right after the trunk: it is the try his order invites)
+// The learning order: the main one, with the extra pieces in place of the start and the 2...Nc6 tries (4.Qxd4 right after the trunk: it is the try this order invites)
 export function binisOrder(order = DRORDER, P = binisDragon()) {
   const have = new Set(P.map(x => x.id)), out = [], put = id => { if (have.has(id) && !out.includes(id)) out.push(id); };
   for (const id of order) {
@@ -3623,7 +3623,7 @@ export function binisOrder(order = DRORDER, P = binisDragon()) {
   return out;
 }
 
-// Bini's own pieces, in his learning order: 2...g6, 4...Bg7, White's tries against his order, and 5.Be3 and 5.Nb3 after 4...Bg7.
+// The extra pieces of the 2...g6 order, in learning order: 2...g6, 4...Bg7, White's tries against his order, and 5.Be3 and 5.Nb3 after 4...Bg7.
 // Checked like the rest of the tree: tools/check.py js/dragon.js BINI_DRPIECES b --sf --depth 22 --only <these ids and the BINI_FIFTH ids>.
 export const BINI_DR = [
  {
@@ -4370,7 +4370,7 @@ export const BINI_DR = [
   "group": "Other third moves: 3.c3, 3.Nc3, 3.Bc4, 3.c4"
  }
 ];
-// Bini's 5...Nc6 in Or's pieces that teach 5...Bg7 (the same position one move later): its reason, and its quiz and plan where Or's are about 5...Bg7
+// 5...Nc6 in the main pieces that teach 5...Bg7 (the same position one move later): its reason, and its quiz and plan where the main ones are about 5...Bg7
 export const BINI_FIFTH = {
  "ad-nc3": {
   "Nc6": "Hit the knight a second time: the knight on c6 and the bishop on g7 both attack d4. This is the main line of the Accelerated Dragon, the same position as after 2...Nc6 3.d4 cxd4 4.Nxd4 g6 5.Nc3 Bg7.",

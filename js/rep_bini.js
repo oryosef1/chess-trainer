@@ -1,8 +1,8 @@
-// Bini's repertoire.
+// The second repertoire.
 // Black against 1.e4: the Scandinavian with 2...Nf6 (Portuguese 3...Bg4 against 3.d4, Icelandic 3...e6 against 3.c4).
 // Black against 1.d4: the Grunfeld, and a ...g6 / ...Bg7 / ...d5 setup against everything else.
 // White: 1.e4 with 2.Nf3 against the Sicilian (Qxd4 lines and the Rossolimo), the Classical against the Caro-Kann,
-// and Or's engine-checked lines against 1...e5, the French, the Scandinavian, the Pirc and the rest.
+// and the engine-checked lines of js/white.js against 1...e5, the French, the Scandinavian, the Pirc and the rest.
 // Same piece shape as caro.js. Every taught move and every quiz answer was checked with Stockfish.
 
 const S_PIECES = [
@@ -837,7 +837,7 @@ const D_PIECES = [
     },
     quiz: { before: 'Nf6', q: 'White opened with 1.Nf3. What is your move?', mark: ['f6'],
       options: [
-        { san: 'Nf6', t: 'Nf6, develop', why: 'Right. Your usual setup: ...g6, ...Bg7 and ...d5. (1...d5 is also fine.)' },
+        { san: 'Nf6', t: 'Nf6, develop', why: 'Right. Set up with ...g6, ...Bg7 and ...d5. (1...d5 is also fine.)' },
         { san: 'e5', t: 'e5, a gambit', why: 'After Nxe5 you are just a pawn down.' },
         { san: 'g5', t: 'g5, a gambit', why: 'After Nxg5 you are a pawn down with a weak king.' },
       ], answer: 0 },
@@ -870,7 +870,7 @@ const D_PIECES = [
     moves: 'e3 Nf6 d4 g6 Nf3 Bg7 c4 O-O Nc3 d5 cxd5 Nxd5 Bc4 Nxc3 bxc3 c5 O-O Nc6', from: 0,
     why: {
       Nf6: 'Develop and take e4 and d5.',
-      g6: 'Your usual setup.',
+      g6: 'The same setup.',
       Bg7: 'Develop.',
       'O-O': 'King safe.',
       d5: 'Hit c4 and the centre: a Grunfeld.',
@@ -893,7 +893,7 @@ const D_PIECES = [
     moves: 'g3 Nf6 Bg2 g6 c4 Bg7 Nc3 c5 Nf3 d5 d4 cxd4 Nxd4 e5 Qa4+ Bd7', from: 0,
     why: {
       Nf6: 'Develop and take e4 and d5.',
-      g6: 'Your usual setup.',
+      g6: 'The same setup.',
       Bg7: 'Develop.',
       c5: 'Hit d4 before White gets it.',
       d5: 'Hit c4 and take the centre.',
@@ -1366,16 +1366,8 @@ const W_NEW = [
   {"id": "w-cc-h5", "group": "Against the Caro-Kann (3.Nc3)", "name": "Classical: 6.h4 h5", "requires": ["w-cc"], "moves": "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h5 Nh3 Nd7 Nf4 Bh7 Bc4 Ngf6 Nfxh5", "from": 11, "why": {"Nh3": "The knight heads for f4, where it hits g6 and h5.", "Nf4": "Attack the bishop and the h5 pawn.", "Bc4": "Develop and aim at e6 and f7.", "Nfxh5": "Win the h5 pawn. White is clearly better."}, "quiz": {"before": "Nf4", "q": "Black's pawn is on h5, not h6. Which move makes it a target?", "mark": ["h5", "f4"], "options": [{"san": "Nf4", "t": "Nf4, hitting g6 and h5", "why": "Right. The bishop must go to h7, and the h5 pawn soon falls."}, {"san": "Be2", "t": "Be2, also hitting h5", "why": "After ...e5! Black frees his game. White is only a little better."}], "answer": 0}, "plan": {"text": "The h5 pawn is weak without ...h6 support: Nh3-f4, Be2 or Bc4, and take it. Against 7...e5, play 8.Be3 or dxe5 and keep the extra time.", "q": "Why is 6...h5 worse than 6...h6?", "options": ["The h5 pawn becomes a target", "It blocks the bishop", "It loses castling"], "answer": 0}},
 ];
 
-// Or's lines kept for Bini: everything except his Alapin (2.c3) and the Advance Caro-Kann.
-// Sentences about Or's own games are taken out.
-const strip = t => (typeof t === 'string' ? t.replace(/\s*(In your game[^.]*\.|Twice in your games[^.]*\.|That was your game[^.]*\.|This is what you played\.)/g, '').trim() : t);
-function clean(p) {
-  const c = JSON.parse(JSON.stringify(p));
-  for (const k of Object.keys(c.why || {})) c.why[k] = strip(c.why[k]);
-  if (c.quiz) { c.quiz.q = strip(c.quiz.q); for (const o of c.quiz.options) o.why = strip(o.why); }
-  if (c.plan) c.plan.text = strip(c.plan.text);
-  return c;
-}
+// The lines of js/white.js kept here: everything except the Alapin (2.c3) and the Advance Caro-Kann. Each is a copy.
+const clean = p => JSON.parse(JSON.stringify(p));
 
 export function binifyRep({ WPIECES, WORDER }) {
   const keep = WPIECES.filter(p => !/^w-(al|ck)-/.test(p.id)).map(clean);

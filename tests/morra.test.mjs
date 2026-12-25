@@ -1,4 +1,4 @@
-// The Smith-Morra section of the Accelerated Dragon (1.e4 c5 2.d4 cxd4 3.c3): one group, accepted with 3...dxc3, and the game note of his game of 20 December 2026.
+// The Smith-Morra section of the Accelerated Dragon (1.e4 c5 2.d4 cxd4 3.c3): one group, accepted with 3...dxc3, and the note on 7...h6?.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from '../lib/chess.js';
@@ -15,12 +15,12 @@ test('Smith-Morra: seven pieces in one group, all in the learning order, all thr
   }
   assert.deepEqual(DRPIECES.filter(P => P.group === GROUP).map(P => P.id).sort(), morra.map(P => P.id).sort());
 });
-test('Smith-Morra: the game note names his mistake and the better move, and its board is his game', () => {
+test('Smith-Morra: the note names the mistake and the better move, on its board', () => {
   const P = DRPIECES.find(x => x.id === 'ad-morra');
-  assert.equal(P.trap.start, 'e4 c5 d4 cxd4 c3 e5 Nf3 Nc6 Bc4 Be7 O-O Nf6 Re1', 'his game up to 7.Re1');
+  assert.equal(P.trap.start, 'e4 c5 d4 cxd4 c3 e5 Nf3 Nc6 Bc4 Be7 O-O Nf6 Re1', 'the position after 7.Re1');
   assert.ok(P.trap.moves.startsWith('h6 '), '7...h6');
   assert.ok(P.trap.text.includes('7...h6?') && P.trap.text.includes('7...dxc3!') && P.trap.text.includes('3...dxc3'));
   const c = new Chess(); for (const m of [...P.trap.start.split(' '), ...P.trap.moves.split(' ')]) assert.ok(c.move(m), m);
-  // the better move is legal in the game position
+  // the better move is legal there
   const d = new Chess(); for (const m of P.trap.start.split(' ')) d.move(m); assert.ok(d.move('dxc3'));
 });

@@ -1,4 +1,4 @@
-// Black repertoire against 1.d4, 1.c4, 1.Nf3 and the rest, for Or: built on the Slav, so the ideas match his Caro-Kann.
+// Black repertoire against 1.d4, 1.c4, 1.Nf3 and the rest: built on the Slav, so the ideas match the Caro-Kann.
 // Same shape as PIECES in caro.js, plus group. Every move, quiz option and line end checked with Stockfish.
 export const DPIECES = [
  {
@@ -1554,7 +1554,7 @@ export const DPIECES = [
   "moves": "d4 d5 Nf3 Nf6 c4 c6",
   "from": 4,
   "why": {
-   "c6": "Protect d5 with a pawn. This is the Slav position you already know, only reached in another order."
+   "c6": "Protect d5 with a pawn. This is a Slav position, only reached in another order."
   },
   "quiz": {
    "before": "c6",

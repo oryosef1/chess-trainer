@@ -1,20 +1,9 @@
 // Hebrew for Bini's own White lines (js/rep_bini.js: the reasons, questions, answers and plans of the lines he plays; hunt OP-7).
 // Keys are the English with moves, numbers and piece names as ⟦n⟧, as js/i18n.js looks them up.
 export const HE_BINI = {
-  "Black hit your ⟦0⟧ with ...⟦1⟧. What is the right move?": "השחור תקף את ה⟦0⟧ שלך עם ...⟦1⟧. מה המסע הנכון?",
   "...⟦0⟧: the ⟦1⟧ ⟦2⟧ protects the ⟦3⟧ ⟦4⟧, your ⟦5⟧ is still attacked, and Black is clearly better (engine: Black about +⟦6⟧).": "...⟦0⟧: ⟦2⟧ ⟦1⟧ מגן על ה⟦4⟧ ב־⟦3⟧, ה⟦5⟧ שלך עדיין מותקף, ולשחור יתרון ברור (המנוע: לשחור בערך +⟦6⟧).",
-  "Black castled. What is the clean move?": "השחור הצריח. מה המסע הנקי?",
   "...⟦0⟧ hits the ⟦1⟧ and ...⟦2⟧ follows: your ⟦3⟧ and ⟦4⟧ get pushed around and Black wins material (engine: Black about +⟦5⟧).": "...⟦0⟧ תוקף את ה⟦1⟧ ואחריו בא ...⟦2⟧: ה⟦3⟧ וה⟦4⟧ שלך נדחקים ממקום למקום והשחור מרוויח חומר (המנוע: לשחור בערך +⟦5⟧).",
-  "Black's ⟦0⟧ went to ⟦1⟧. Is there something better?": "ה⟦0⟧ של השחור הלכה ל־⟦1⟧. יש משהו טוב יותר?",
   "After ...⟦0⟧ Black is fine: he keeps the ⟦1⟧ ⟦2⟧ and his pieces come out easily (engine: Black about +⟦3⟧).": "אחרי ...⟦0⟧ השחור בסדר: הוא שומר על ⟦2⟧ ⟦1⟧ והכלים שלו יוצאים בקלות (המנוע: לשחור בערך +⟦3⟧).",
-  "Black's ⟦0⟧ jumped to ⟦1⟧, attacking ⟦2⟧. What is best?": "ה⟦0⟧ של השחור קפץ ל־⟦1⟧ ותוקף את ⟦2⟧. מה הכי טוב?",
-  "It is fine, but Black holds on and you only keep an edge (engine: about +⟦0⟧, against +⟦1⟧). You missed winning a piece.": "זה בסדר, אבל השחור מחזיק מעמד ואתה שומר רק על יתרון (המנוע: בערך +⟦0⟧, לעומת +⟦1⟧). פספסת זכייה בכלי.",
-  "Black's ⟦0⟧ took back on ⟦1⟧. What is simplest and strongest?": "ה⟦0⟧ של השחור לקח בחזרה ב־⟦1⟧. מה הכי פשוט והכי חזק?",
-  "Black's ⟦0⟧ went back to ⟦1⟧. Is there a tactic?": "ה⟦0⟧ של השחור חזר ל־⟦1⟧. יש טקטיקה?",
-  "It is safe, but you missed winning a ⟦0⟧ with a great position.": "זה בטוח, אבל פספסת זכייה ב⟦0⟧ בעמדה מצוינת.",
-  "Black answered ⟦0⟧ with ⟦1⟧. What is best?": "השחור ענה על ⟦0⟧ עם ⟦1⟧. מה הכי טוב?",
-  "Black's ⟦0⟧ went back to ⟦1⟧. What is best?": "ה⟦0⟧ של השחור חזר ל־⟦1⟧. מה הכי טוב?",
-  "Black played ⟦0⟧. What is best?": "השחור שיחק ⟦0⟧. מה הכי טוב?",
   "Develop, ready for ⟦0⟧.": "תפתח, מוכנים ל־⟦0⟧.",
   "Open the centre.": "תפתח את המרכז.",
   "Take back with the ⟦0⟧ (the Chekhover). You avoid the big Open Sicilian theory.": "תיקח בחזרה עם ה⟦0⟧ (ה־Chekhover). אתה נמנע מהתיאוריה הגדולה של הסיציליאנית הפתוחה.",

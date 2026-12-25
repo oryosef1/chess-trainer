@@ -285,7 +285,7 @@ test('5: "Max Lange" names only lines through 5...Bc5 6.e5; 5...Nxe4 6.Re1 d5 7.
     if (/^Anderssen Attack/.test(p.name)) { assert.ok(at(p.moves).includes(AA), p.id); aa++; }
     if (at(p.moves).includes(AA)) assert.doesNotMatch(p.name, /Max Lange/, p.id);
   }
-  assert.ok(ml >= 8 && aa === 8, `${ml} Max Lange, ${aa} Anderssen pieces`);
+  assert.ok(ml >= 8 && aa === 9, `${ml} Max Lange, ${aa} Anderssen pieces`);
   const { openingName } = await import('../js/review.js');
   const c = new Chess(), san = 'e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O Nxe4 Re1 d5 Bxd5 Qxd5 Nc3'.split(' '), uci = san.map(s => { const m = c.move(s); return m.from + m.to; });
   assert.match(openingName({ san, uci }, read('../data/openings.json')), /Anderssen Attack/);
