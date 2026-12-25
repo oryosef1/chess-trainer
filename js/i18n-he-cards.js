@@ -10,6 +10,8 @@ export const HE_CARDS = {
   '⟦0⟧ new moves come back at ⟦1⟧ ·': '⟦0⟧ מסעים חדשים יחזרו ב־⟦1⟧ ·',
   '⟦0⟧ new move comes back at ⟦1⟧ ·': 'מסע חדש אחד יחזור ב־⟦1⟧ ·',
   'Check now': 'בדוק עכשיו',
+  // the line page
+  'Practise': 'תרגול',
   '⟦0⟧ moves due': '⟦0⟧ מסעים לחזרה',
   '⟦0⟧ move due': 'מסע אחד לחזרה',
   'Nothing is due right now.': 'אין כרגע מה לחזור עליו.',

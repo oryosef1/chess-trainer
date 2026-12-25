@@ -822,6 +822,8 @@ html.rtl .sktr{justify-content:flex-start}
 
 /* the opening explorer (js/explorer.js): what people play here, a row per move with the white / draw / black bar like lichess */
 .explwrap{margin-top:12px}.explwrap:empty{display:none}
+/* on a line page the panel is on the page itself, so it keeps that screen's two sizes */
+.panel.bs[data-page="line"] .exp *{font-size:calc(14px*var(--desk-scale,1))}.panel.bs[data-page="line"] .exp .expsan{font-size:calc(17px*var(--desk-scale,1))}
 .exp{margin:0;padding:12px 12px 10px}.exp .exph{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}.exp .exph b{font-size:calc(15px*var(--desk-scale,1))}
 .exp .expsrc{font-size:calc(12.5px*var(--desk-scale,1));unicode-bidi:isolate}
 .exp .expbands{margin:8px 0 6px;gap:6px}.exp .expbands button{min-height:40px;padding:0 12px;font-size:calc(13px*var(--desk-scale,1))}
@@ -840,7 +842,7 @@ html.rtl .sktr{justify-content:flex-start}
 .exp .expmark{margin:4px 0 8px;font-size:calc(14px*var(--desk-scale,1))}.exp .expfoot{margin:6px 0 0}.exp .expmsg{margin:8px 0 2px}
 html.rtl .exp .expbar{direction:ltr}
 @media (max-width:420px){.exp .expct{font-size:calc(11.5px*var(--desk-scale,1))}}
-/* ---- the analysis board's variations: Back to the game in the bar while he is in one (a phone's bar has no room for Flip and Set up position then: Flip is in the top bar) ---- */
+/* ---- the analysis board's variations: Back to the game in the bar while he is in one (a phone's bar has no room for Flip then: it is in the menu; Set up position stays, without its icon) ---- */
 #aact #aback{flex:1 1 auto}
 #aact #aflip{flex:0 0 auto;padding-inline:10px}            /* Flip takes what it needs */
 #aact #apos{flex:1 1 auto;min-width:min-content;padding-inline:4px}   /* "Set up position" goes onto two lines where the bar is narrow, never cut */

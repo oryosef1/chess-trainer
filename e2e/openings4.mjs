@@ -61,10 +61,12 @@ export async function openings4({ url, browser }) {
       await noEnglish(what); return m;
     };
     // the rules of a board screen (e2e/uirules.mjs)
-    const board = async (what, { words = 0 } = {}) => {
+    // read: a page that goes on below the fold (the line page's "What people play here"): the board and its one sentence are above the bar
+    const board = async (what, { words = 0, read = false } = {}) => {
       await sleep(400);
       const m = await measure(page); await snap(what.replace(/ /g, '-'));
-      check(`${dev} ${what}: ${m.words} words, ${m.main} main, ${m.quiet} quiet`, m.main <= 1 && m.quiet <= 1 && !m.badSize.length && !m.side && !m.cut && !m.clipped.length && (!words || m.words <= words) && (!phone || (!m.under.length && m.scroll <= 1 && m.edges)), JSON.stringify(m));
+      if (read) check(`${dev} ${what}: the board and the sentence are seen without scrolling`, await page.evaluate(() => { const a = document.querySelector('#act').getBoundingClientRect(), phone = innerWidth < 760; return ['#b', '#prompt'].every(q => document.querySelector(q).getBoundingClientRect().bottom <= (phone ? a.top : innerHeight) + 1); }));
+      check(`${dev} ${what}: ${m.words} words, ${m.main} main, ${m.quiet} quiet`, m.main <= 1 && m.quiet <= 1 && !m.badSize.length && !m.side && !m.cut && !m.clipped.length && (!words || m.words <= words) && (!phone || ((read || (!m.under.length && m.scroll <= 1)) && m.edges)), JSON.stringify(m));
       await noEnglish(what);
     };
     const progress = () => page.evaluate(() => JSON.stringify({ deck: Object.keys(__ct.S.deck).sort().map(k => [k, __ct.S.deck[k]]), preps: __ct.S.meta.preps || [], alapin: __ct.S.meta.alapinOn ?? null, rep: __ct.S.meta.rep ?? null }));
@@ -149,20 +151,35 @@ export async function openings4({ url, browser }) {
       });
       check(`${dev}: a learned line to test with`, !!due);
       // two of the line's cards are due today (memory mode)
-      const makeDue = () => page.evaluate(([k, id]) => {
+      const makeDue = (when = null) => page.evaluate(([k, id, when]) => {
         const T = __ct.TREES[k], P = T.P.find(p => p.id === id), today = __ct.nowCtx().today;
         const reg = __ct.CD.buildRegistry({ key: k, P: [P], side: T.side }), cards = __ct.cardsOf(T);
-        for (const cid of [...reg.cards.keys()].filter(c => cards[c]).slice(0, 2)) { cards[cid].due = today; delete cards[cid].at; }
-      }, [due.k, due.id]);
+        const all = [...reg.cards.keys()].filter(c => cards[c]);
+        for (const cid of when ? all : all.slice(0, 2)) { cards[cid].due = when || today; delete cards[cid].at; }
+      }, [due.k, due.id, when]);
       await page.evaluate(async () => { window.__Chess = (await import('/lib/chess.js')).Chess; });
+      await makeDue('2099-01-01'); // (nothing of the line due: the page offers Practise)
       await go(due.route, 1200);
       const ln = await page.evaluate(() => ({ moves: document.querySelector('.linemoves')?.textContent || '', say: document.querySelector('#prompt')?.textContent || '', more: document.querySelector('#lmore')?.open, btns: [...document.querySelectorAll('#act button')].map(b => b.id) }));
       check(`${dev} line page: the moves, one sentence of the plan, More closed, Play it out`, ln.moves.startsWith('1.') && ln.say.length > 10 && ln.more === false && ln.btns.includes('sparit'), JSON.stringify(ln));
-      await board('line page');
+      const pg = await page.evaluate(() => ({ expl: !!document.querySelector('#why > #expl'), main: [...document.querySelectorAll('#act button:not(.alt):not(.ghost)')].map(b => b.id), prac: !!document.querySelector('#act #prac') }));
+      check(`${dev} line page: what people play is on the page itself; a learned line with nothing due has Practise as its one main button`, pg.expl && pg.prac && pg.main.join() === 'prac', JSON.stringify(pg));
+      await board('line page', { read: true });
       await tap('#lmore summary'); await sleep(400);
       const more = await page.evaluate(() => ({ plan: document.querySelector('#lmore .helpbox')?.innerText.length || 0, play: !!document.querySelector('#lmore #play'), wrong: document.querySelectorAll('#lmore [data-w]').length }));
       check(`${dev} line page More: the whole plan, the wrong moves (${more.wrong}) and Play on from here`, more.plan > 40 && more.play, JSON.stringify(more));
       await noEnglish('line More'); await snap('line-more');
+
+      step = 'practise';
+      await makeDue(); await go(due.route, 1000);
+      const act = await page.evaluate(() => [...document.querySelectorAll('#act button')].map(b => b.id + (b.classList.contains('alt') ? '' : '*')).join());
+      check(`${dev}: a due line's main button is Review it`, act === 'sparit,rev*', act);
+      await board('line page due', { read: true });
+      await makeDue('2099-01-01'); await go(due.route, 1000); await tap('#prac'); await sleep(2000);
+      const pr = await page.evaluate(() => ({ h: location.hash.slice(1), fmt: __ct.S.sparSess?.fmt, close: __ct.S.sparSess?.close, ids: __ct.S.sparSess?.queue.map(t => t.id), board: !!document.querySelector('#b') }));
+      check(`${dev}: Practise plays the line from memory, at the line's address`, pr.board && pr.fmt === 'recall' && pr.h === due.route && pr.close === due.route && pr.ids.length >= 1 && new Set(pr.ids).size === pr.ids.length, JSON.stringify(pr));
+      await snap('line-practise'); await tap('#view .topbar .x'); await sleep(900);
+      check(`${dev}: leaving Practise comes back to the line page`, await page.evaluate(r => location.hash.slice(1) === r && !!document.querySelector('#act #prac'), due.route));
 
       step = 'play it out';
       await go(due.route, 1000); await tap('#sparit'); await sleep(2500);

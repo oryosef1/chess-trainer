@@ -117,7 +117,8 @@ export async function explorer({ url, browser }) {
       await openApp(page, 'today');
       const route = await page.evaluate(async () => { const { DRPIECES } = await import('./js/dragon.js'); return 'dragonline-' + DRPIECES[1].id; });
       await go(page, route, 2000);
-      await page.evaluate(() => { const d = document.querySelector('#lmore'); if (d) d.open = true; }); await sleep(page, 600); // (the panel sits behind "More")
+      check(dev, 'the panel stands on the line page itself, not under More', await page.evaluate(() => !!document.querySelector('#why > #expl') && !document.querySelector('#lmore #expl') && document.querySelector('#lmore').open === false));
+      await page.evaluate(() => { const d = document.querySelector('#lmore'); if (d) d.open = true; }); await sleep(page, 600); // (More open, to see that Back keeps it open)
       await page.evaluate(() => document.querySelector('#expl').scrollIntoView({ block: 'center' })); await sleep(page, 1500);
       await page.waitForSelector('#expl .expm', { timeout: 20000 });
       // back to the start of the line with ◀ until the move marked is the first move

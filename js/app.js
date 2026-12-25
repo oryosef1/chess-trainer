@@ -5017,22 +5017,24 @@ function vCaroLine(...parts) {
   const qfen = sanLine(moves.slice(0, qk).join(' ')).fen;
   const wrong = Q.options.filter((o, i) => i !== Q.answer && typeof o === 'object' && !(Q.fine || []).includes(o.san));
   const trap = TRAPS[P.id] || P0.trap;
-  // the board screen (js/bscreen.js): the board, the moves, one sentence of the plan, one main button; the rest behind one closed "More"
+  // the board screen (js/bscreen.js): the board, the moves, one sentence of the plan, what people play here, one main button; the rest behind one closed "More"
   const due = st ? st.due : 0;
   view.innerHTML = bsHtml(topbar(P.name, { sub: parked ? 'Switched off' : it ? `Learned · ${!st.n ? 'no moves yet' : due ? `${due} of ${st.n} moves due` : `next move ${egDaysLike(st.nextDue)}`}` : 'Not learned yet', close: T.route }),
     { nav: navHtml(), extra: `<p class="linemoves">${inPairs(moves.map((m, n) => `${n % 2 === 0 ? (n / 2 + 1) + '.' : ''}${m}`))}</p>` });
   view.querySelector('.panel.bs').dataset.page = 'line';
   $('#prompt').innerHTML = `<span data-notr>${esc(firstSentence(trNow(P.plan.text)))}</span>`;
   $('#why').innerHTML = `${parked ? '<div class="helpbox warn" id="parkednote"><p>This line is switched off, so nothing from it comes up. Your progress is saved. To switch it back on: <a href="#openings">Openings</a>.</p></div>' : ''}
-    ${moreHtml(`<div id="expl" class="explwrap"></div>
-      <div class="helpbox"><p><b>The plan from here</b></p><p>${esc(P.plan.text)}</p></div>
+    <div id="expl" class="explwrap"></div>
+    ${moreHtml(`<div class="helpbox"><p><b>The plan from here</b></p><p>${esc(P.plan.text)}</p></div>
       ${it && P0.from >= 2 ? leadRow() : ''}
       ${wrong.length ? `<h3>Natural moves that are wrong</h3><div class="list">${wrong.map((o, i) => `<button type="button" class="item" data-w="${i}"><span><b>${esc(o.t)}</b></span></button>`).join('')}</div><div id="wwhy"></div>` : ''}
       ${trap ? `<h3>A trap to know</h3><div class="helpbox warn"><p>${esc(trap.text)}</p><div id="trap"></div></div>` : ''}
       ${parked ? '' : '<button type="button" class="alt" id="play">Play on from here</button>'}`, { id: 'lmore', cls: 'lmore' })}`;
+  // one main button, the thing to do next: Learn it, Review it while moves are due, else Practise (the line from memory)
   $('#act').innerHTML = parked ? btns(['play', 'Play on from here'])
-    : !it || due ? btns(['sparit', 'Play it out', 'alt'], ['rev', it ? 'Review it' : 'Learn it'])
-    : btns(['sparit', 'Play it out']);
+    : !it ? btns(['sparit', 'Play it out', 'alt'], ['rev', 'Learn it'])
+    : due ? btns(['sparit', 'Play it out', 'alt'], ['rev', 'Review it'])
+    : btns(['sparit', 'Play it out', 'alt'], ['prac', 'Practise']);
   board = new Board($('#b'), { fen: end.fen, orientation: T.side });
   board.lastMove(end.u[end.u.length - 1]);
   let shownU = end.u; // the moves from move 1 to the position on the board (the trap's steps: boardDemo's from)
@@ -5063,6 +5065,8 @@ function vCaroLine(...parts) {
   wireLead();
   if ($('#rev')) $('#rev').onclick = () => (it ? reviewMoves({ only: new Set([P0.id]), nothing: 'Nothing from this line is due.' }) : startLearn(P0));
   if ($('#sparit')) $('#sparit').onclick = () => (it ? go(`spar-${T.key}-p-${P0.id}`) : learnThenSpar(T, P0));
+  // Practise: sparring's Recall on this line only (a learned line that goes on is played to its end), once each; leaving comes back here
+  if ($('#prac')) $('#prac').onclick = () => { const sc = sparScope(`${T.key}-p-${P0.id}`); sparStart(sc, 'recall', { only: sparTargets(sc).map(t => t.id), home: `${T.line}-${P0.id}` }); };
   $('#play').onclick = () => {
     cleanup();
     view.innerHTML = `${topbar(P.name, { sub: `Play on · You are ${T.you}. The engine plays ${T.him}.`, close: T.line + '-' + P.id })}
@@ -7187,7 +7191,8 @@ function vSpar(...args) {
 
 // A session: the targets drawn up front (D4), then one round per target. remember: the picker's own starts set "Again: {scope}" and the
 // format; the plan, the must-do, "Learn this line, then spar it" and "Again: the slipped lines" leave them as they are
-function sparStart(scope, fmt, { only = null, remember = !only } = {}) {
+// (home: the page it was started from, for the top bar's way out and the summary's Done; without one, sparring's own page)
+function sparStart(scope, fmt, { only = null, remember = !only, home = null } = {}) {
   if (!scope) return;
   const all = sparTargets(scope), targets = only ? all.filter(t => only.includes(t.id)) : all;
   if (!targets.length) return sparBanner(SPT.noTargets);
@@ -7195,7 +7200,7 @@ function sparStart(scope, fmt, { only = null, remember = !only } = {}) {
   const statsOf = t => ({ last: M.lines[t.P.id] || null, ...SP.lineStats(regOf(t.T), cardsOf(t.T), t.P, ctx.today) });
   const queue = SP.drawLines({ targets, n, mode: scope.kind === 'weak' && !only ? 'weakest' : 'mixed', weightOf: t => t.w, statsOf, now: ctx.now });
   if (remember) { M.last = { scope: scope.id, fmt }; saveMeta(); }
-  const sess = S.sparSess = { scope, fmt, queue, i: 0, rounds: [], graded: new Set(), done: false };
+  const sess = S.sparSess = { scope, fmt, queue, i: 0, rounds: [], graded: new Set(), done: false, ...(home ? { close: home } : {}) };
   paceStart('spar', queue.length); paceCount(() => sess.rounds.filter(r => r.ended).length);
   sparRound({ T: queue[0].T, scope, target: queue[0], fmt, sess });
 }
@@ -7213,7 +7218,7 @@ function sparRound({ T, scope, target, fmt, sess }) {
   const c = new Chess(), setupSans = P.moves.split(' ').slice(0, ply);
   for (const m of setupSans) round.ucis.push(c.move(m).lan);
   sparHook(sess, round);
-  sparLayout(topbar(SPT.title, { sub: scope.name, ...(sharesMoves(T) && scope.name !== T.name ? { subHtml: `<span>${esc(T.name)}</span><i data-notr> · </i><span>${esc(scope.name)}</span>` } : {}), cnt: `${i + 1} / ${total}`, pct: i / total * 100, close: 'spar' }));
+  sparLayout(topbar(SPT.title, { sub: scope.name, ...(sharesMoves(T) && scope.name !== T.name ? { subHtml: `<span>${esc(T.name)}</span><i data-notr> · </i><span>${esc(scope.name)}</span>` } : {}), cnt: `${i + 1} / ${total}`, pct: i / total * 100, close: sess.close || 'spar' }));
   warmFair();
   board = new Board($('#b'), { fen: c.fen(), orientation: me, onMove: uci => mine(uci) });
   if (round.ucis.length) board.lastMove(round.ucis[round.ucis.length - 1]);
@@ -7482,16 +7487,17 @@ function sparSummary(sess, { again = false } = {}) {
     return `<button type="button" class="item" data-r="${k}" style="width:100%;min-width:0;margin-top:0"><span><b>${esc(r.P.name)}</b><br>${s0 ? `<small class="lb2">${esc(SPT.rowSlip(SP.plyText(s0.ply, s0.right), SP.plyText(s0.ply, s0.played)))}</small>` : ''}${mist ? `${s0 ? '<br>' : ''}<small>${esc(mist)}</small>` : ''}</span><span class="tag ${s0 ? 'loss' : 'win'}">${esc(s0 ? SPT.slips(r.slips.length) : SPT.clean)}</span></button>`;
   }).join('');
   const head = `<span>${esc(SPT.headClean(clean, n))}</span>${sess.fmt === 'spar' && played.length ? ` · <span>${esc(SPT.headPlay(good))}</span>` : ''}`;
-  resultScreen(SPT.title, 'spar', head,
+  resultScreen(SPT.title, sess.close || 'spar', head,
     `<p>${esc(slipped.length ? SPT.slipsBack : SPT.allClean)}</p><p class="note">${esc(SPT.tapRow)}</p><div class="list" id="sprows">${rows}</div>
      <div id="spshow" hidden><div class="boardwrap" style="max-width:340px;margin:12px auto 0"><div class="board" id="b"></div></div><p class="note" id="spshowt" style="text-align:center"></p><div class="row" style="justify-content:center"><button type="button" class="alt" id="spgame">${esc(SPT.analyse)}</button></div></div>`,
     // one main button (from Today's plan it is resultScreen's "Next in plan", else back to the picker) and one quiet one beside it
-    `${slipped.length ? `<button type="button" class="alt" id="spslip">${esc(SPT.againSlipped)}</button>` : `<button type="button" class="alt" id="spnew">${esc(SPT.newLines)}</button>`}${S.fromPlan ? '' : '<button type="button" id="hub">Done</button>'}`);
+    `${slipped.length ? `<button type="button" class="alt" id="spslip">${esc(SPT.againSlipped)}</button>` : `<button type="button" class="alt" id="spnew">${sess.close ? 'Again' : esc(SPT.newLines)}</button>`}${S.fromPlan ? '' : '<button type="button" id="hub">Done</button>'}`);
   void again;
   if (window.__ct) window.__ct.spar = { ...(window.__ct.spar || {}), done: true, sess };
-  if ($('#hub')) $('#hub').onclick = () => go('spar');
-  if ($('#spnew')) $('#spnew').onclick = () => sparStart(sparScope(sess.scope.id) || sess.scope, sess.fmt);
-  if ($('#spslip')) $('#spslip').onclick = () => sparStart(sess.scope, 'recall', { only: [...new Set(slipped.map(r => r.T.key + ':' + r.P.id))] });
+  const home = sess.close || null; // a practice from a line page: the same line again, and Done back to it
+  if ($('#hub')) $('#hub').onclick = () => go(home || 'spar');
+  if ($('#spnew')) $('#spnew').onclick = () => sparStart(sparScope(sess.scope.id) || sess.scope, sess.fmt, home ? { only: sess.queue.map(t => t.id), home } : {});
+  if ($('#spslip')) $('#spslip').onclick = () => sparStart(sess.scope, 'recall', { only: [...new Set(slipped.map(r => r.T.key + ':' + r.P.id))], home });
   // every row opens its game: the slip, else the worst move, else where the game ended; Analyse has all its moves
   for (const b of view.querySelectorAll('[data-r]')) b.onclick = async () => {
     const r = rs[+b.dataset.r], s0 = r.slips[0], wst = !s0 ? sparWorst(r) : null;

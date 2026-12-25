@@ -42,7 +42,7 @@ export const measure = page => page.evaluate(() => {
     texts.push(el);
   }
   const panel = view.querySelector('.panel.bs') || view, act = panel.querySelector('#act, #gameact') || view.querySelector(':scope > .actions') || document.createElement('div');
-  const buttons = [...panel.querySelectorAll('button')].filter(b => vis(b) && !b.closest('.linemoves, .moves, .demo, .chips, #qopts, .topbar, .tmenu, .dsk-list') && !b.matches('.rvfolds :is(.rvchip, .cnt, .item, .rvjump)')); // (inside the full game's folds these are rows, the plan's third kind)
+  const buttons = [...panel.querySelectorAll('button')].filter(b => vis(b) && !b.closest('.linemoves, .moves, .demo, .chips, #qopts, .topbar, .tmenu, .dsk-list') && !b.matches('.expm') && !b.matches('.rvfolds :is(.rvchip, .cnt, .item, .rvjump)')); // (inside the full game's folds these are rows, the plan's third kind)
   const boardEl = view.querySelector('.panel.bs') && view.querySelector('#b'), r = boardEl ? boardEl.getBoundingClientRect() : null;
   const actTop = act.children.length ? act.getBoundingClientRect().top : innerHeight, phone = innerWidth < 760;
   const under = [...new Set(texts)].filter(e => !act.contains(e) && e.getBoundingClientRect().bottom > (phone ? actTop : innerHeight) + 1).map(e => e.textContent.trim().slice(0, 30));
