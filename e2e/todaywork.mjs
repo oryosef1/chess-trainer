@@ -20,7 +20,7 @@ export async function todaywork({ url, browser }) {
 
     const ready = () => page.waitForSelector('#view .t2[data-page=today]:not([data-pending]) #daygo', { timeout: 60000 });
     const read = () => page.evaluate(() => ({
-      html: document.querySelector('#view .t2').outerHTML,
+      html: document.querySelector('#view .t2').outerHTML.replace(/ (title="Enter"|aria-keyshortcuts="Enter"|data-keyhint="enter")/g, ''), // (the key hints come a moment after the page)
       plan: JSON.stringify(__ct.lastPlan), next: JSON.stringify({ kind: __ct.lastDay.next.kind, label: __ct.lastDay.next.label }),
       spots: JSON.stringify(__ct.weakSpots().map(x => [x.key, x.score, x.title, x.why, x.task.target, x.task.label || ''])),
       pools: JSON.stringify([__ct.S.meta.punPoolN, __ct.S.meta.swapPoolN]),
@@ -33,7 +33,10 @@ export async function todaywork({ url, browser }) {
       const waiting = await page.evaluate(() => ({ pending: !!document.querySelector('#view .t2[data-pending]'), button: !!document.querySelector('#view #daygo') }));
       if (await page.evaluate(() => __ct.S.games.length > 20)) check(waiting.pending && !waiting.button, tag(`${what}: while counted, a page with no main button ${JSON.stringify(waiting)}`));
       await ready(); const sliced = await read();
-      for (const k of Object.keys(all)) check(all[k] === sliced[k], tag(`${what}: ${k} differs: ${all[k].slice(0, 300)} | ${sliced[k].slice(0, 300)}`));
+      for (const k of Object.keys(all)) {
+        let i = 0; while (i < all[k].length && all[k][i] === sliced[k][i]) i++;
+        check(all[k] === sliced[k], tag(`${what}: ${k} differs at ${i}: ${all[k].slice(Math.max(0, i - 150), i + 150).replace(/\s+/g, ' ')} ||| ${sliced[k].slice(Math.max(0, i - 150), i + 150).replace(/\s+/g, ' ')}`));
+      }
       return all;
     };
 

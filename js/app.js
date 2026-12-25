@@ -1983,33 +1983,44 @@ let todayJob = null, todayRun = 0, todayBudget = TODAY_MS; // (todayBudget: dev 
 const todayReady = () => !!(punCache && swapCache && punCache.key === convKey() && swapCache.key === poolStamp());
 function* todayWork(games) {
   const rep = hasRep();
-  return yield* poolSteps(games, poolEvents, { covered: convCovered, each: (g, i) => {
+  const made = yield* poolSteps(games, poolEvents, { covered: convCovered, each: (g, i) => {
     if (rep && i < 150) caroMatch(g); // (caroCheckGames and surpriseScan ask these)
     const evs = poolEvents(g);
     for (const e of evs) if (e.thr === 'missed') thrItemAt(g, evs, e.ply); // (thrMissedOpen asks these)
   } });
+  const punish = []; // whose move each one was (convPoolNow's filter) reads the game again: in small steps too
+  for (let i = 0; i < made.punish.length; i++) { if (punOwn(made.punish[i])) punish.push(made.punish[i]); if (i % 4 === 3) yield; }
+  return { ...made, punish };
 }
 // works until `until` (performance.now) -> true when the pools are in place. Games that changed meanwhile: from the start (what was worked
-// out for a game is kept by its own memos)
+// out for a game is kept by its own memos). convKey reads every game, so it is looked at twice a second and before the pools are taken
 function todayStep(until) {
-  const key = convKey();
-  if (!todayJob || todayJob.key !== key) todayJob = { key, steps: todayWork(S.games.slice()) };
+  const now = performance.now();
+  if (todayJob && now - todayJob.seen > 500) { if (todayJob.key !== convKey()) todayJob = null; else todayJob.seen = now; }
+  todayJob ||= { key: convKey(), seen: now, steps: todayWork(S.games.slice()) };
   try {
     while (performance.now() < until) {
       const r = todayJob.steps.next();
-      if (r.done) { todayJob = null; swapPoolNow(r.value); convPoolNow(r.value); return true; }
+      if (!r.done) continue;
+      const same = todayJob.key === convKey(); todayJob = null;
+      if (same) { swapPoolNow(r.value); convPoolNow(r.value); }
+      return same;
     }
     return false;
   } catch (e) { todayJob = null; return true; } // (the page counts it itself, and says what is wrong as it always did)
 }
-// the slices of one visit: they stop when Today is left (the work done stays for the next visit) and draw the page when it is all in
+// the slices of one visit: they stop when Today is left (the work done stays for the next visit) and draw the page when it is all in. The first
+// waits for the grey page to be painted; between the others the page only gets its turn (a timer), or a long count would take idle periods apart
 async function todaySlices(run, sid) {
+  const turn = () => new Promise(r => setTimeout(r, 0));
+  const left = () => run !== todayRun || sid !== SID || !view.querySelector('.t2[data-page=today]');
+  await idleWait();
   for (;;) {
-    await idleWait();
-    if (run !== todayRun) return;
-    if (sid !== SID || !view.querySelector('.t2[data-page=today]')) { if (curHash() !== 'today') S.autoNext = false; return; }
+    if (left()) { if (run === todayRun && curHash() !== 'today') S.autoNext = false; return; }
     if (todayStep(performance.now() + TODAY_SLICE)) break;
+    await turn();
   }
+  await turn(); if (left()) return; // (the last slice and the drawing: two tasks)
   const y = window.scrollY; vToday(); window.scrollTo(0, y);
 }
 const todayNotices = () => {
@@ -8933,6 +8944,7 @@ function convRecSync(it) {
 }
 // an item of a game the file has seen but did not write was dropped by the verification; any other item is checked live, once
 const convKnown = it => servedByDrill(it, { file: CONV_OK, bad: convBad(), hasRec: !!convRecSync(it) });
+const punOwn = it => { if (!convKnown(it)) return false; const g = S.byId[it.gameId], e = poolEvents(g).find(x => x.ply === it.ply); return !!(S.deck[it.id] || !e || ownerNow(g, e) === 'pun'); };
 const convPending = new Map(), convMiss = new Set();   // convMiss: failed the check in this page, not asked again before the next one
 // one live MultiPV of the position before his move -> the record, null when the item fails the rules (then it is remembered in S.meta.convBad),
 // 'timeout' when the engine gave no lines. ahead: he is not waiting for it, so the search runs behind the screen's own (engine.promote moves it up)
@@ -8994,7 +9006,7 @@ function convPoolNow(made) {
   const key = convKey();
   if (punCache && punCache.key === key) return punCache;
   const eventsOf = poolEvents;
-  const punish = (made ? made.punish : punishPool(S.games, eventsOf)).filter(convKnown).filter(it => { const g = S.byId[it.gameId], e = eventsOf(g).find(x => x.ply === it.ply); return S.deck[it.id] || !e || ownerNow(g, e) === 'pun'; });
+  const punish = made ? made.punish : punishPool(S.games, eventsOf).filter(punOwn);
   // controls: the written ones of the file (known by id), and the candidates of games the file has not seen (built one by one when needed)
   const byTempt = { t: [], p: [] }, open = [];
   let nFile = 0;
