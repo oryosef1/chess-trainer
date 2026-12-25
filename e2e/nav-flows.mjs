@@ -303,5 +303,12 @@ export async function flows(c) {
       await checkHealth('after the review', q);
     }
   }
+  // ---------- the arrow puts the page above in place of this one: right after the browser's Back that is no page deeper (the history's state.d) ----------
+  {
+    const depth = () => page.evaluate(() => history.state && history.state.d);
+    await goHash('settings-board'); await goHash('today'); await page.goBack().catch(() => {}); await settle(900);
+    const d0 = await depth(); await tap('#view > .t2 .t2back'); const q = await settle(900), d1 = await depth();
+    if (q.hash !== '#settings' || d1 !== d0) report(dev, 'settings-board after Back', `(b) the arrow replaces in place: depth ${d0} -> ${d1}, at ${q.hash}`);
+  }
   await goHash('today'); await tabWorks('end of flows');
 }
