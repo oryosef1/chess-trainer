@@ -115,6 +115,29 @@ export async function gradeMove({ fen, uci, me, lines = [], end = null, search, 
   } catch (e) { return no(String(e && e.message || e)); }
 }
 
+// A move about to be called right although it is not the best and loses nearly as much as the rule allows is looked at once more, deeper:
+// the first search (depth 16) is too generous there. Measured 2026-12-26 on 80 accepted answers that were not the best: 34 lose more than
+// CONFIRM_LOSS by a second engine, and the deeper pair takes back about one in three of those, for 3 to 6 s of waiting. The rule is the same
+// one with the deeper values; a deeper search that fails, is late or stays shallow changes nothing.
+export const CONFIRM_LOSS = 6, CONFIRM = { depth: 22, floor: 18, movetime: 6000, spare: 4000 };
+export const doubtful = (r, { uci, lines = [] }) => !!r && r.tried != null && r.best != null && r.best - r.tried > CONFIRM_LOSS
+  && !!(lines[0] && lines[0].pv && lines[0].pv[0]) && !sameMove(lines[0].pv[0], uci);
+// r: a grade of gradeTry / gradeMove; judged: { uci, played, me, lines, next }. -> r, or the same as wrong with the deeper values
+export async function confirmRight(r, { fen, search, end = null, ...judged }) {
+  const right = !!r && (r.right === true || (r.right === false && repairs(r, judged)));
+  if (!right || end === 'mate' || !doubtful(r, judged)) return r;
+  const { uci, me, lines, played } = judged, { depth, floor, movetime, spare } = CONFIRM;
+  let x = null, late = null;
+  try {
+    x = await Promise.race([search(fen, { multipv: 2, only: [lines[0].pv[0], uci], depth, movetime, front: true }),
+      new Promise(res => { late = setTimeout(() => res(null), movetime + spare); })]);
+  } catch (e) { x = null; } finally { clearTimeout(late); }
+  if (!x || !x.l || x.l.length < 2 || Math.min(...x.l.map(l => l.dp || 0)) < floor) return r;
+  const deeper = gradeTry({ uci, me, pair: x.l, tol: TOL + (played && sameMove(uci, played) ? 0 : MARGIN) });
+  if (deeper.right !== false || repairs(deeper, judged)) return r;
+  return { ...r, right: false, better: false, tried: deeper.tried, best: deeper.best, after: deeper.after, from: 'search', confirmed: true };
+}
+
 // his retry moments: the plies where he played an inaccuracy or worse (the review's labels, one per ply)
 export const RETRY_LABELS = ['inaccuracy', 'mistake', 'miss', 'blunder'];
 export const retryPlies = (labels, me) => labels.map((L, p) => (L && L.color === me && RETRY_LABELS.includes(L.label) ? p : -1)).filter(p => p >= 0);

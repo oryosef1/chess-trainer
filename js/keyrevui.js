@@ -4,7 +4,7 @@
 import { Chess } from '../lib/chess.js';
 import { fensOf } from './core.js';
 import { bsHtml, bsSet, btns, showLine, menuAdd, hintNext, moveSay } from './bscreen.js';
-import { momentPlies, sureMoments, checkedMoments, unchecked, isMoment, MOMENTS, keyState, nextMoment, markAnswered, accepted, gradeStored, gradeKey, moveNo, resultWord, startLines, reason, punishOf, rememberPick, betterSay, captionSay } from './keyrev.js';
+import { momentPlies, sureMoments, checkedMoments, unchecked, isMoment, MOMENTS, keyState, nextMoment, markAnswered, accepted, gradeStored, settled, gradeKey, moveNo, resultWord, startLines, reason, punishOf, rememberPick, betterSay, captionSay } from './keyrev.js';
 import { reviewStructure, fitWords } from './gamestruct.js';
 import { closer } from './retry.js';
 import { T } from './reviewtext.js';
@@ -191,7 +191,7 @@ export function keyReview(ctx) {
     // right by what is stored, or graded by the engine as Retry grades it (a quiet "Checking…", the board locked). right: null = not known
     const grade = async uci => {
       const s = gradeStored(g, ply, before, uci, ctx.depth().floor);
-      if (s.right != null) return s;
+      if (s.right != null && settled(g, ply, uci, s)) return s;
       checking = true; ctx.board().disable();
       bsSet(view, 'checking', { prompt: 'Checking…', msg: '', say: '', act: btns(['hint', hinted ? 'Show move' : 'Hint', 'alt', ' disabled']) });
       const gr = await gradeKey(g, ply, before, uci, { search: ctx.search, ...ctx.depth(), start: Date.now() });

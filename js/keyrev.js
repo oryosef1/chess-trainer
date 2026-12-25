@@ -8,7 +8,7 @@ import { fensOf, winFor, takenOf, material, goodMoves, resultScore, seeGain, tac
 import { tradeOf, settle, amountWords } from './trade.js';
 import { stands } from './explain.js';
 import { winsSurely, threatLine, shapeLine } from './facts.js';
-import { gradeTry, gradeMove, sameMove, repairs, TOL } from './retry.js';
+import { gradeTry, gradeMove, sameMove, repairs, doubtful, confirmRight, TOL } from './retry.js';
 import { keyOrder, mistakePlies, graphPoints, LOST_W, alreadyLost } from './review.js';
 import { moveSay, concrete } from './bscreen.js';
 
@@ -100,13 +100,19 @@ function better(g, ply, uci, r) {
   return { ...r, right: true, better: true };
 }
 export const nextLine = (g, ply) => (g.ev[ply + 1] && g.ev[ply + 1].l && g.ev[ply + 1].l[0]) || null;
+// an answer of gradeStored that needs no engine at all (a narrow yes is looked at once more: retry.js confirmRight)
+export const settled = (g, ply, uci, r) => r.right === false || (r.right === true && (r.end === 'mate' || !doubtful(r, { uci, lines: g.ev[ply].l })));
 // The whole grading: what gradeStored cannot say goes to the engine (retry.js gradeMove: his move and the stored best in one search).
 // opts: { search, depth, floor, movetime, total, start }. A failed or late search: right null ("couldn't check"), never wrong.
 export async function gradeKey(g, ply, fen, uci, opts) {
   const s = gradeStored(g, ply, fen, uci, opts.floor);
-  if (s.right != null) return s;
-  const r = await gradeMove({ fen, uci, me: g.color, lines: g.ev[ply].l, end: s.end, ...opts });
-  return better(g, ply, uci, { right: r.right, end: s.end, after: r.after, tried: r.tried, best: r.best, error: r.error });
+  let out = s;
+  if (s.right == null) {
+    const r = await gradeMove({ fen, uci, me: g.color, lines: g.ev[ply].l, end: s.end, ...opts });
+    out = better(g, ply, uci, { right: r.right, end: s.end, after: r.after, tried: r.tried, best: r.best, error: r.error });
+  }
+  if (settled(g, ply, uci, out)) return out;
+  return confirmRight(out, { fen, search: opts.search, end: s.end, uci, played: g.uci[ply], me: g.color, lines: g.ev[ply].l, next: nextLine(g, ply) });
 }
 // right without asking the engine
 export const accepted = (g, ply, fen, uci, floor = FLOOR) => gradeStored(g, ply, fen, uci, floor).right === true;
