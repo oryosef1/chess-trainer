@@ -13,10 +13,10 @@ const LINE_MS = 8000; // a line of his own position that the engine has not foun
 export function makeSlowUI(d) {
   const { S, view, $, esc, topbar, go, cleanup, sfx, saveMeta, addXP, resultScreen, skeleton, ensurePuzzles, solvePuzzle, puzState, markSeen, grade, store, daily, dueItems, positionCandidates, myLevel, villains, localDate, addDays, engine, sid, setTab, paceStart, paceCount, paceStop } = d;
 
-  // a position of his games as the deck and the game keep it; null when the game or its analysis is gone
+  // a position of his games as the deck and the game keep it; null when the game or its analysis is gone, or nothing is left to play for
   function moment(gameId, ply) {
     const g = S.byId[gameId], e = g && S.cls[gameId] && S.cls[gameId].events.find(x => x.ply === ply);
-    return e && ply > 0 && e.best && g.ev && g.ev[ply] && g.ev[ply].l && g.ev[ply].l.length ? { g, e } : null;
+    return e && ply > 0 && e.best && SL.playable(g, ply) ? { g, e } : null;
   }
   // his positions that may come today: the due ones, then the ones never asked, newest game first
   function ownWanted() {

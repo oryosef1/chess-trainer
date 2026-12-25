@@ -131,10 +131,10 @@ is why one source matters.)
   (`lostMiss`). It is left out of what "reviewed" needs too (`mistakePlies`).
 - Kept from today: the "you left your line" box (`caroMatch`) and, after a loss, "Replay the turning point".
 - Buttons: **Start review** (move 1), **Your mistakes** (first key moment), **Play on**, **Analyze here**.
-- (2026-12-17) A lost game: the primary button is **Fix my mistakes (n)** (n = his mistakes that matter; Start review is the grey one).
+- (2026-12-17) A lost game: the primary button is **Fix my mistakes (n)** (n = the moments the drill asks, 1 or 2; Start review is the grey one).
   It opens his 1 or 2 biggest drops (`fixMoments`) as a retry first: the position before his move, one try or Skip, and only after
-  the try the engine's move (named, and a green arrow; his wrong try in red). A tried moment counts as seen. Then the step-through
-  from his first mistake. Ids `#rv-fix`, `#rv-skip`, `#rv-fnext`.
+  the try the engine's move (named, and a green arrow; his wrong try in red). A tried moment counts as seen. After the last one
+  (2026-12-25): "Done", "That was both of them.", and Back to the summary as the one main button; the arrows go on through the game. Ids `#rv-fix`, `#rv-skip`, `#rv-fnext`.
 - The self-review step (`selfPanel`, the reason buttons, `#doneSelf`) is removed; old `rev.flags` stay in saved data, unused.
 
 ### R2. The step-through

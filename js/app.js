@@ -2327,7 +2327,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const ko = keyOrder(g, LB), km = keyMoments(g, LB), ev = c.events.slice().sort((a, b) => a.ply - b.ply);
     const nLost = LB.filter(e => e.color === me && lostMiss(e, LB)).length;
     // a lost game: Fix my mistakes (the mistakes that matter) is the primary button
-    const nFix = mistakePlies(g, LB).length, fixOn = c.score === 0 && fixMoments(g, LB).length > 0;
+    const nFix = fixMoments(g, LB).length, fixOn = c.score === 0 && nFix > 0; // (the button says what the drill asks)
     const kmRow = e => `<button type="button" class="item" data-p="${e.ply}"><span>${lbIcon(e.label, '', e.ply)} <b>${esc(moveLabel(e.ply))}</b> <small>${esc(LABEL_EN[e.label])}</small><br><small>${Math.round(e.wb)}% → ${Math.round(e.wa)}%</small></span></button>`;
     const kmHtml = !km.length ? '<p id="rv-key">No mistakes worth flagging in this game.</p>'
       : `<div id="rv-key"><div class="list">${(ko.top.length ? ko.top : ko.rest).map(kmRow).join('')}</div>${ko.top.length && ko.rest.length ? `<p class="note rvkrest">${esc(RT.kmRest)}</p><div class="list">${ko.rest.map(kmRow).join('')}</div>` : ''}</div>`;
@@ -2554,9 +2554,9 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const L = cur > 0 ? LB[cur - 1] : null, fx = !!(retry && retry.fix), s = retry ? retry.state : null, tried = fx && (s === 'right' || s === 'wrong');
     const nx = nextKey(), inV = rv.inLine(), off = lineOn || inV, normal = !retry && !off;
     const bn = $('#rv-next'); bn.hidden = !normal || nx == null; bn.textContent = RT.nextKey;
-    const dn = $('#rv-done'); dn.hidden = !normal || nx != null; // the last key moment is behind him: the main button leads back
-    $('#rv-skip').hidden = !fx || tried;
-    const fn = $('#rv-fnext'); fn.hidden = !tried; fn.textContent = fix && fix.k + 1 < fix.list.length ? RT.nextMistake : RT.fixGo;
+    const dn = $('#rv-done'); dn.hidden = s !== 'over' && (!normal || nx != null); // the last key moment (or Fix my mistakes) is behind him: the main button leads back
+    $('#rv-skip').hidden = !fx || tried || s === 'over';
+    const fn = $('#rv-fnext'); fn.hidden = !tried; fn.textContent = fix && fix.k + 1 < fix.list.length ? RT.nextMistake : RT.fixLast;
     const here = !!(L && L.color === me && RV_RETRY.includes(L.label)), canRetry = normal && (here || retryPlies(LB, me).length > 0); // never a dead button
     const canLine = normal && cur > 0 && !!(g.ev[cur - 1] && g.ev[cur - 1].l.length);
     const quiet = canRetry && here ? 'rv-retry' : canLine ? 'rv-line' : canRetry ? 'rv-retry' : null;
@@ -2571,7 +2571,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     stateBtn('rv-rnext', after, RT.nextMistake, nextRetry, { main: true, key: !!(window.matchMedia && matchMedia('(pointer: fine)').matches) });
     stateBtn('rv-rback', plain, 'Back to the game', () => showPos(cur), { main: done && !after, inBar: s !== 'wrong' });
     for (const [id, show] of [['rv-sum', !off && dn.hidden], ['playhere', !off], ['analyze', !off]]) { const b = $('#' + id); if (b) b.hidden = !show; }
-    for (const k of ['first', 'prev', 'nextm', 'last']) { const b = $('#' + k); if (b) b.disabled = !!retry; }
+    for (const k of ['first', 'prev', 'nextm', 'last']) { const b = $('#' + k); if (b) b.disabled = !!retry && s !== 'over'; }
     const fc = $('#rv-filter'); if (fc) { fc.hidden = !filt || off; if (filt) { const k = filt.plies.indexOf(cur - 1); fc.innerHTML = `${getLang() === 'he' ? '<span>מסנן:</span> ' : ''}<span>${esc(LABEL_EN[filt.label])}</span> <span>${k >= 0 ? esc(RT.of(k + 1, filt.plies.length)) : ''}</span> <span aria-hidden="true">×</span>`; } }
     barFit(view);
   }
@@ -2869,8 +2869,9 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const checking = `<p class="note rvcheck"><span>${esc(RT.checkingMove)}</span> <span class="rvprog" aria-hidden="true"><i></i></span></p>`;
     const asking = retry.closer ? `<p class="msg" id="rv-closer">${esc(RT.retryCloser)}</p><p>${esc(RT.retryCloserSay(san))}</p>` : `<p>${esc(RT.retryPrompt(san))}</p>`;
     if (retry.fix) {
+      if (s === 'over') { el.innerHTML = `<p class="msg" id="rv-fixend">${esc(RT.fixEnd)}</p><p>${esc(RT.fixAll(fix.list.length))}</p>`; return; }
       const L = LB[p];
-      el.innerHTML = `<p class="rvfixk"><b>${esc(RT.fixOf(fix.k + 1, fix.list.length))}</b></p>` + (s === 'ask' ? `${asking}<p class="note">${esc(RT.fixOnce)}</p>` : s === 'check' ? checking
+      el.innerHTML = `<p class="rvfixk"><b>${esc(RT.fixOf(fix.k + 1, fix.list.length))}</b></p>` + (s === 'ask' ? `${asking}${retry.closer ? '' : `<p class="note">${esc(RT.fixOnce)}</p>`}` : s === 'check' ? checking
         : s === 'unknown' ? `<p class="msg warn" id="rv-unknown">${esc(vUnknown)}</p>`
         : `<p class="msg ${s === 'right' ? 'ok' : 'bad'}">${esc(s === 'right' ? vRight : vNot)}</p>${bestSan && differs ? `<p>${esc(s === 'right' ? RT.alsoGood(bestSan) : RT.bestWas(bestSan))}</p>` : ''}${s === 'wrong' && retry.why ? `<p>${esc(retry.why)}</p>` : ''}<p><span>${esc(RT.head(L.label, san))}</span> <span data-notr>${Math.round(L.wb)}% → ${Math.round(L.wa)}%</span></p>`);
       return;
@@ -2891,7 +2892,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const search = (window.__ct && window.__ct.retrySearch) || ((f, o) => engine.search(f, o));
     const gr = await gradeMove({ fen: fens[p], uci, me, lines: ev && ev.l ? ev.l : [], end, search, ...engine.retryDepth(), start: t0, played: g.uci[p] });
     if (sid !== SID) return;
-    if (!retry || retry.p !== p) return;
+    if (!retry || retry.p !== p || retry.state !== 'check') return; // (skipped while the engine looked)
     if (gr.right == null) { retry.state = 'unknown'; retry.tried = uci; if (window.__ct) window.__ct.retry = { right: null, ms: Date.now() - t0, uci, error: gr.error || 'no lines' }; renderCoach(); renderBar(); return; }
     const right = gr.right === true;
     if (closer(gr, { uci, played: g.uci[p], me, lines: ev && ev.l ? ev.l : [], next: g.ev[p + 1] && g.ev[p + 1].l && g.ev[p + 1].l[0] })) { // better than the game's move, not good enough: no try, his to move again
@@ -2913,7 +2914,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   }
 
   /* ----- Fix my mistakes (a lost game; UX and learning reviews 2026-12-17): his 1 or 2 biggest moments as a retry first, one try each
-     (or Skip); the engine's move and its arrow only after his try. Then the step-through from his first mistake. ----- */
+     (or Skip); the engine's move and its arrow only after his try. After the last one: "Done", and back to the summary. ----- */
   function startFix() {
     const list = fixMoments(g, LB).map(e => e.ply);
     if (!list.length) return renderStep((mistakePlies(g, LB)[0] ?? 0) + 1);
@@ -2939,12 +2940,13 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     });
     renderCoach(); renderBar();
   }
-  // Skip, or Next after a try: the next moment, then the step-through from his first mistake in move order
+  // Skip, or Next after a try: the next moment; after the last one its end (one word, one sentence, back to the summary)
   function fixNext() {
-    if (!fix) return;
-    if (++fix.k < fix.list.length) return fixAsk();
-    const first = mistakePlies(g, LB)[0];
-    fix = null; showPos(first != null ? first + 1 : 1);
+    if (!fix || !retry) return;
+    if (fix.k + 1 < fix.list.length) { fix.k++; return fixAsk(); }
+    ++tok; retry = { p: retry.p, state: 'over', fix: true };
+    if (board.inputOn) board.disable();
+    renderCoach(); renderBar();
   }
 
   /* ----- play on from here ----- */

@@ -9,7 +9,7 @@ import { tradeOf, settle, amountWords } from './trade.js';
 import { stands } from './explain.js';
 import { winsSurely, threatLine, shapeLine } from './facts.js';
 import { gradeTry, gradeMove, sameMove, TOL } from './retry.js';
-import { keyOrder, mistakePlies, graphPoints, LOST_W } from './review.js';
+import { keyOrder, mistakePlies, graphPoints, LOST_W, alreadyLost } from './review.js';
 import { moveSay, concrete } from './bscreen.js';
 
 export const MOMENTS = 3;
@@ -31,7 +31,7 @@ const asGood = (g, ply) => goodMoves(g.ev[ply], g.color).includes(g.uci[ply])
 // already lost (under 30% before his move), a position with no engine line or where his move is within the rule, and a second
 // moment on the same missed move a few plies on. A clear missed win is always one of them.
 export function momentPlies(g, labels) {
-  const all = keyOrder(g, labels, Infinity).top.filter(e => lineAt(g, e.ply) && e.wb >= LOST_W && !asGood(g, e.ply));
+  const all = keyOrder(g, labels, Infinity).top.filter(e => lineAt(g, e.ply) && !alreadyLost(e.wb) && !asGood(g, e.ply));
   const same = (a, b) => Math.abs(a.ply - b.ply) <= 4 && lineAt(g, a.ply).pv[0] === lineAt(g, b.ply).pv[0];
   const pick = [];
   for (const e of all) if (pick.length < MOMENTS && !pick.some(p => same(p, e))) pick.push(e);

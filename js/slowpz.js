@@ -6,10 +6,13 @@
 //   m?: what the move he missed was, done: bool }. A missed one returns by the app's deck ('z-' or 'p-' items), not from here.
 import { Chess } from '../lib/chess.js';
 import { winFor } from './core.js';
+import { alreadyLost } from './review.js';
 import { VILLAIN_THEMES, DRILL_THEMES } from './puzzles.js';
 
 export const SIZE = 5, OWN_MAX = 2, REST_DAYS = 60, HREF = '#slow';
 const CALM = ['quietMove', 'defensiveMove'];
+// A position of his own game is worth asking only while the best move still leaves him something to play for (the review's limit).
+export const playable = (g, ply) => { const l = g.ev?.[ply]?.l?.[0]; return !!l && !alreadyLost(winFor(l, g.color)); };
 const THEMES = [...DRILL_THEMES, 'advancedPawn', 'promotion', 'queenEndgame', 'bishopEndgame', 'knightEndgame', 'xRayAttack', 'doubleCheck'];
 // the skill of the week (js/skills.js) -> the themes that train it
 const SKILL_THEMES = {

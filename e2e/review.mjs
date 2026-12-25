@@ -1,6 +1,6 @@
 // The game review (docs/specs/2026-12-16-game-review.md, lane R; tests 7, 8 and 11) against Or's real backup (env CT_BACKUP).
 // A lost game: the summary (the numbers folded into one line, graph, key moments with the biggest drops first and no Miss of a lost game),
-// Fix my mistakes (the biggest moments as a retry first: one try or Skip, the engine's arrow only after the try, then the step-through),
+// Fix my mistakes (the biggest moments as a retry first: one try or Skip, the engine's arrow only after the try, then its end: "Done" and back to the summary),
 // the step-through (badge, arrow, coach, show line, retry, keys, swipe, graph tap), reviewed + XP once, the price of 1...d5, the header's date in Hebrew.
 // Phone and computer in English, then Hebrew. Shots go to e2e/shots/.
 import { chromium } from 'playwright';
@@ -39,7 +39,7 @@ export async function review({ url, browser }) {
         const top = bad.slice().sort((a, b) => b.loss - a.loss || a.ply - b.ply), fixes = top.filter(e => x.g.ev[e.ply] && x.g.ev[e.ply].l.length).slice(0, 2).map(e => e.ply);
         return { rid: x.g.rid, mist: x.mist, nBl: nBl(x.g), blunder: blunder ? { ply: blunder.ply, uci: blunder.uci } : null, N: x.g.san.length,
           keys: R.keyMoments(x.g, x.L).length, mistakeAt: R.mistakePlies(x.g, x.L)[0] + 1, opp: x.g.opp, best: blunder ? x.g.ev[blunder.ply].l[0].pv[0] : null,
-          nFix: bad.length, top3: top.slice(0, 3).map(e => e.ply), lostPlies: L.filter(e => e.color === me && lost(e)).map(e => e.ply), fixes, firstBad: Math.min(...bad.map(e => e.ply)),
+          nFix: fixes.length, top3: top.slice(0, 3).map(e => e.ply), lostPlies: L.filter(e => e.color === me && lost(e)).map(e => e.ply), fixes, firstBad: Math.min(...bad.map(e => e.ply)),
           fixUci: fixes.map(p => x.g.uci[p]), only: R.keyMovesFound(x.g, x.L) };
       });
       check(dev, 'a lost, unreviewed game with a blunder exists in the backup', !!pick && !!pick.blunder, JSON.stringify(pick));
@@ -255,7 +255,7 @@ export async function review({ url, browser }) {
       await he('the coach');
 
       // Fix my mistakes (a lost game): his 1 or 2 biggest moments as a retry first, one try (or Skip), the engine's move and arrow only after the try,
-      // then the step-through from his first mistake. A fresh review, so the moments the retry marks as seen can be read.
+      // then its end. A fresh review, so the moments the retry marks as seen can be read.
       await page.evaluate(r => { const S = window.__ct.S; delete S.reviews[S.byRid[r].id]; }, pick.rid);
       await go(page, 'games', 1000); await go(page, 'game-' + pick.rid + '-full', 2500); // (the same address again would not open it anew)
       const fensOf = async () => page.evaluate(async r => { const { fensOf: f } = await import('./js/core.js'); return f(window.__ct.S.byRid[r]); }, pick.rid);
@@ -269,6 +269,23 @@ export async function review({ url, browser }) {
         && (en ? new RegExp(`^Mistake 1 of ${n} Find a better move than \\S+\\. One try, then the engine shows its move\\.$`).test(fa.coach.trim()) && !/Best was/.test(fa.coach) : /[֐-׿]/.test(fa.coach)), JSON.stringify(fa).slice(0, 220));
       if (!phone) { await page.keyboard.press('Enter'); await sleep(page, 500); check(dev, 'Enter does nothing while the board waits for his move', await page.evaluate(() => window.__tb.inputOn && !document.querySelector('#rv-coach .msg')), ''); }
       await he('Fix my mistakes (the retry)'); await noScroll('Fix my mistakes'); await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `review-fix-ask-${sfx}${en ? '' : '-he'}`);
+      // a move better than the game's but not good enough ("Closer"): the try is not spent and nothing is shown, so the one-try note is not said
+      {
+        const uci = await page.evaluate(async p => {
+          const { Chess } = await import('./lib/chess.js'), { winFor } = await import('./js/core.js'), R = window.__ct.review, g = R.g, me = R.me, sign = me === 'w' ? 1 : -1;
+          const old = Math.max(...[g.ev[p].l.find(l => l.pv[0] === g.uci[p]), g.ev[p + 1] && g.ev[p + 1].l[0]].filter(Boolean).map(l => winFor(l, me)));
+          let cp = -1000; while (cp < 1000 && winFor({ t: 'cp', v: sign * cp }, me) < old + 10) cp += 5;
+          window.__ct.retrySearch = async (f, o) => ({ l: o.only.map((u, i) => ({ t: 'cp', v: sign * (i ? cp : 1000), dp: o.depth, pv: [u] })) });
+          const stored = g.ev[p].l.map(l => l.pv[0].slice(0, 4));
+          return new Chess(R.fens[p]).moves({ verbose: true }).map(m => m.from + m.to).find(u => !stored.includes(u) && u !== g.uci[p].slice(0, 4));
+        }, pick.fixes[0]);
+        await mv(page, uci.slice(0, 2), uci.slice(2, 4));
+        await page.waitForFunction(() => document.querySelector('#rv-closer') && window.__tb.inputOn, null, { timeout: 20000 }).catch(() => {});
+        await sleep(page, 900);
+        const cl = await page.evaluate(() => ({ coach: document.querySelector('#rv-coach')?.innerText.replace(/\s+/g, ' ').trim() || '', input: window.__tb.inputOn, skip: !document.querySelector('#rv-skip').hidden }));
+        check(dev, 'Fix my mistakes, "Closer": the try is not spent, so no "One try" note', cl.input && cl.skip && (en ? new RegExp(`^Mistake 1 of ${n} Closer Better than \\S+, but there is a stronger move\\.$`).test(cl.coach) : /קרוב יותר/.test(cl.coach) && !/ניסיון אחד/.test(cl.coach)), JSON.stringify(cl));
+        await page.evaluate(() => { delete window.__ct.retrySearch; window.scrollTo(0, 0); }); await shot(page, `review-fix-closer-${sfx}${en ? '' : '-he'}`);
+      }
       // his own move again: not accepted; one try only (no Try again), the engine's move named and drawn, his try in red; the moment counts as seen
       await mv(page, pick.fixUci[0].slice(0, 2), pick.fixUci[0].slice(2, 4));
       await page.waitForFunction(() => document.querySelector('#rv-coach .msg'), null, { timeout: 90000 }).catch(() => {});
@@ -277,7 +294,7 @@ export async function review({ url, browser }) {
         good: document.querySelectorAll('#b g.arrow.ar-good').length, bad: document.querySelectorAll('#b g.arrow.ar-bad').length, again: !!document.querySelector('#rv-again, #rv-showme'), input: window.__tb.inputOn,
         fnext: !document.querySelector('#rv-fnext').hidden, fnextT: document.querySelector('#rv-fnext').textContent, skip: !document.querySelector('#rv-skip').hidden, seen: (v && v.seen) || [] }; }, pick.rid);
       check(dev, 'his own move again: Not this one, the best move named and drawn green, his try red, no second try, Next', /bad/.test(fw.msg) && fw.good === 1 && fw.bad === 1 && !fw.again && !fw.input && fw.fnext && !fw.skip
-        && (en ? /Not this one\. Best was \S+\./.test(fw.coach) && fw.fnextT === (n > 1 ? 'Next mistake' : 'Go through the game') : /[֐-׿]/.test(fw.coach)), JSON.stringify(fw).slice(0, 240));
+        && (en ? /Not this one\. Best was \S+\./.test(fw.coach) && fw.fnextT === (n > 1 ? 'Next mistake' : 'Finish') : /[֐-׿]/.test(fw.coach)), JSON.stringify(fw).slice(0, 240));
       check(dev, 'the retried moment counts as seen', fw.seen.includes(pick.fixes[0]), JSON.stringify(fw.seen));
       await he('Fix my mistakes (the answer)'); await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `review-fix-answer-${sfx}${en ? '' : '-he'}`);
       if (!phone) { await page.waitForFunction(() => document.querySelector('#rv-fnext')?.title === 'Enter', null, { timeout: 3000 }).catch(() => {}); check(dev, 'the Next button shows its key (Enter) in its title', await page.evaluate(() => document.querySelector('#rv-fnext').title === 'Enter'), ''); await page.keyboard.press('Enter'); }
@@ -288,10 +305,38 @@ export async function review({ url, browser }) {
         check(dev, (phone ? 'Next' : 'Enter') + ' opens the second moment as a retry', f2.fen === FENS[pick.fixes[1]] && f2.skip && (en ? /Mistake 2 of 2/.test(f2.coach) : true), JSON.stringify(f2).slice(0, 160));
         await page.click('#rv-skip'); await sleep(page, 1500);
       }
-      const st2 = await page.evaluate(r => { const S = window.__ct.S, v = S.reviews[S.byRid[r].id]; return { fen: window.__tb.fen(), input: window.__tb.inputOn, free: !!window.__tb.free, want: window.__tb.want, fix: !!document.querySelector('#rv-coach .rvfixk'), badge: document.querySelector('#b .rvbadge')?.dataset.label || '',
+      // after the last one: one word, one sentence, one main button (back to the summary), never a silent drop into the step view
+      const endState = () => page.evaluate(() => ({ coach: document.querySelector('#rv-coach')?.innerText.replace(/\s+/g, ' ').trim() || '', done: !document.querySelector('#rv-done').hidden, input: window.__tb.inputOn, nav: document.querySelector('#prev').disabled,
+        bar: [...document.querySelectorAll('#gameact button')].filter(b => b.checkVisibility()).map(b => b.id) }));
+      const e1 = await endState();
+      check(dev, 'after the last mistake: "Done", "That was both of them.", and one main button, back to the summary', e1.done && e1.bar.join() === 'rv-done' && !e1.input && !e1.nav
+        && (en ? e1.coach === (n > 1 ? 'Done That was both of them.' : 'Done That was the only one.') : /[֐-׿]/.test(e1.coach) && !/[A-Za-z]{3}/.test(e1.coach)), JSON.stringify(e1));
+      await he('Fix my mistakes (the end)'); await noScroll('Fix my mistakes, the end'); await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `review-fix-end-${sfx}${en ? '' : '-he'}`);
+      await page.click('#prev'); await sleep(page, 1500);
+      const st2 = await page.evaluate(r => { const S = window.__ct.S, v = S.reviews[S.byRid[r].id]; return { fen: window.__tb.fen(), input: window.__tb.inputOn, free: !!window.__tb.free, want: window.__tb.want, fix: !!document.querySelector('#rv-coach .rvfixk, #rv-fixend'),
         skip: !document.querySelector('#rv-skip').hidden, fnext: !document.querySelector('#rv-fnext').hidden, seen: (v && v.seen) || [] }; }, pick.rid);
-      check(dev, 'then the step-through from his first mistake (the badge on the board, no retry buttons, the board takes a move for either side: not a me-only Retry board)' + (n > 1 ? '; a skipped moment is not seen' : ''), st2.fen === FENS[pick.firstBad + 1] && st2.input && st2.free && st2.want === 'any' && !st2.fix && !!st2.badge && !st2.skip && !st2.fnext && (n < 2 || !st2.seen.includes(pick.fixes[1]) || pick.fixes[1] === pick.firstBad),
+      check(dev, 'and the arrows go on through the game from there (no retry buttons, the board takes a move for either side: not a me-only Retry board)' + (n > 1 ? '; a skipped moment is not seen' : ''), st2.fen === FENS[pick.fixes[n - 1]] && st2.input && st2.free && st2.want === 'any' && !st2.fix && !st2.skip && !st2.fnext && (n < 2 || !st2.seen.includes(pick.fixes[1])),
         JSON.stringify(st2).slice(0, 200));
+      // again, every one skipped: the same end, and its button is the summary
+      await go(page, 'games', 1000); await go(page, 'game-' + pick.rid + '-full', 2500);
+      await page.click('#rv-fix'); await sleep(page, 1500);
+      for (let k = 0; k < n; k++) { await page.click('#rv-skip'); await sleep(page, 1000); }
+      await page.click('#rv-done'); await sleep(page, 1200);
+      check(dev, 'skipping to the end and its button: the summary again', !!(await page.$('#rv-summary')), await text(page, '#view'));
+
+      // the button says what the drill asks (at most two), however many mistakes the game holds
+      const many = await page.evaluate(async () => {
+        const { S, bookNow } = window.__ct, R = await import('./js/review.js');
+        for (const g of S.games) { if (!S.cls[g.id] || S.cls[g.id].score !== 0 || !g.ev) continue; const L = R.labelGame(g, { book: bookNow() }); const all = R.mistakePlies(g, L).length, k = R.fixMoments(g, L).length; if (all > k && k) return { rid: g.rid, all, k, opp: g.opp }; }
+        return null;
+      });
+      check(dev, 'a lost game with more mistakes than the drill takes exists', !!many, '');
+      if (many) {
+        ign.push(many.opp.toLowerCase());
+        await go(page, 'games', 1000); await go(page, 'game-' + many.rid + '-full', 2500);
+        const b = await text(page, '#rv-fix');
+        check(dev, 'Fix my mistakes (n): n is the number it asks, not every mistake of the game', b.includes(`(${many.k})`), `${b} | asks ${many.k}, has ${many.all}`);
+      }
 
       // the price of 1...d5 (your-book part C)
       const d5 = await page.evaluate(() => { const S = window.__ct.S, f = g => g.color === 'b' && g.san[0] === 'e4' && g.san[1] === 'd5', caro = S.games.find(g => g.color === 'b' && g.san[0] === 'e4' && g.san[1] === 'c6' && S.imported.has(g.id)); const d = S.games.find(g => f(g) && Date.now() - g.end * 1000 < 20 * 86400000) || S.games.find(f) || {}; return { d5: d.rid, opp: d.opp, caro: caro && caro.rid }; });

@@ -57,7 +57,7 @@ export const HE_REVIEW = {
   // Fix my mistakes (a lost game), the folded numbers line, the key moments
   'Fix my mistakes (⟦0⟧)': 'תקן את הטעויות שלי (⟦0⟧)', 'Mistake ⟦0⟧ of ⟦1⟧': 'טעות ⟦0⟧ מתוך ⟦1⟧',
   'One try, then the engine shows its move.': 'ניסיון אחד, ואז המנוע מראה את המסע שלו.',
-  'Skip': 'דלג', 'Next mistake': 'הטעות הבאה', 'Go through the game': 'עבור על המשחק',
+  'Skip': 'דלג', 'Next mistake': 'הטעות הבאה', 'Finish': 'סיום', 'Done': 'סיום', 'That was both of them.': 'עברת על שתיהן.', 'Those were all ⟦0⟧.': 'עברת על כל ה־⟦0⟧.', 'That was the only one.': 'זו הייתה היחידה.',
   'No blunders': 'בלי טעויות גסות', '⟦0⟧ blunder': 'טעות גסה אחת', '⟦0⟧ blunders': '⟦0⟧ טעויות גסות',
   '⟦0⟧ mistake': 'טעות אחת', '⟦0⟧ mistakes': '⟦0⟧ טעויות',
   'The rest, in move order': 'השאר, לפי סדר המסעים',

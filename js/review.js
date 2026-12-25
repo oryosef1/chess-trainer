@@ -271,10 +271,12 @@ export const LABEL_COLOR = { brilliant: '#1baca6', great: '#5c8bb0', best: '#7aa
 // A Miss there is the noise of a lost game, not a moment to fix: his chances before his move, or before the opponent's slip he missed
 // (what his own move before had left him), were under it. Such a Miss is left out of the key moments, the mistakes to fix and what "reviewed" needs.
 export const LOST_W = 30;
+// The one rule for "nothing left to play for" (the key moments, the mistakes to fix, the slow puzzles): `w` is the win % of the side to move.
+export const alreadyLost = w => w < LOST_W;
 export function lostMiss(e, labels) {
   if (!e || e.label !== 'miss' || e.wb == null) return false;
   const prev = labels[e.ply - 1], pre = prev && prev.wb != null ? 100 - prev.wb : 100;
-  return Math.min(e.wb, pre) < LOST_W;
+  return alreadyLost(Math.min(e.wb, pre));
 }
 const ownBad = (g, labels, e) => !!e.label && e.color === g.color && OWN_BAD.includes(e.label) && !lostMiss(e, labels);
 // His key moments: his own Mistakes, Misses and Blunders (less the Misses of a lost game) plus his Great and Brilliant moves, in move order.

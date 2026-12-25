@@ -3,11 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
-const { threatLine, betterFact, missedFact, threatStands, punSay, punFacts, extendLine, winLine, winsSurely, shapeLine, trapped } = await import('../js/facts.js');
+const { threatLine, betterFact, missedFact, threatStands, punSay, punFacts, extendLine, winLine, winsSurely, shapeLine, trapped, pinnedAlready } = await import('../js/facts.js');
 const { T: CT } = await import('../js/convtext.js');
 const { HE } = await import('../js/i18n-he.js'); // the whole dictionary: a trade named by piece has its Hebrew in another file
 const { Chess } = await import('../lib/chess.js');
-const { _answerLine, narrate, whyNotText, wrongWhy, explainBetter, laterSteps } = await import('../js/explain.js');
+const { _answerLine, narrate, whyNotText, wrongWhy, explainBetter, laterSteps, endgameWhy } = await import('../js/explain.js');
 const { puzzleWhy } = await import('../js/bscreen.js');
 const { bcShownLine } = await import('../js/bc.js');
 const { HE_EXPLAIN } = await import('../js/i18n-he-explain.js');
@@ -248,4 +248,53 @@ test('a better move with nothing to take, check or fork still says what it does 
   assert.equal(betterFact('5b2/2R2kp1/8/p5PK/P2r4/8/8/8 b - - 0 31', 'f8e7', 'f7g8'), '');
   // an f-pawn is pushed for other things than the king's air
   assert.equal(betterFact('3rk3/8/8/8/8/8/5PPP/6K1 w - - 0 30', 'f2f3', 'g1h1'), '');
+});
+
+
+/* ---------- what was true before the move is not what the move does ---------- */
+const better = (fenBefore, best, o = {}) => explainBetter({ fenBefore, best, betterLine: [best], betterEval: { t: 'cp', v: 0, pv: [best] }, me: fenBefore.split(' ')[1],
+  afterBadLine: null, punishFirst: null, punishSan: null, ...o }).join(' ');
+
+test('a pin that was there already is not said again: explainBetter and his reply', () => {
+  // the g2 pawn is pinned by the rook on g6; the same rook comes one square nearer
+  assert.doesNotMatch(better('4r1k1/pp1N2p1/4p1rp/3pR2q/1b1P4/3Q3P/PP3PP1/2R3K1 b - - 0 1', 'g6g5'), /pins/);
+  assert.match(better('4k3/8/2n5/8/8/8/4B3/4K3 w - - 0 1', 'e2b5'), /pins his knight on c6 to his king/, 'a new pin is still said');
+  // his bishop pins my knight from b4; from a5 it is the same pin
+  assert.equal(shapeLine('4k3/8/8/8/1b6/2N5/8/4K3 b - - 0 1', 'b4a5', 'w'), '');
+  assert.match(shapeLine('4kb2/8/8/8/8/2N5/8/4K3 b - - 0 1', 'f8b4', 'w'), /pinning your knight on c3 to your king/);
+  const at = (fen, front, back, by) => pinnedAlready(new Chess(fen), front, back, by);
+  assert.equal(at('4k3/8/4n3/8/8/8/8/4R1K1 w - - 0 1', 'e6', 'e8', 'w'), true);
+  assert.equal(at('4k3/4p3/4n3/8/8/8/8/4R1K1 w - - 0 1', 'e6', 'e8', 'w'), false, 'a piece between');
+  assert.equal(at('4k3/8/4n3/4P3/8/8/8/4R1K1 w - - 0 1', 'e6', 'e8', 'w'), false, 'the line is blocked');
+  assert.equal(at('4k3/8/4n3/8/8/8/8/4B1K1 w - - 0 1', 'e6', 'e8', 'w'), false, 'a bishop does not look along a file');
+});
+
+test('a rook that already stood on an open file is not put on one', () => {
+  const fen = '6k1/5pp1/7p/8/8/8/5PPP/R5K1 w - - 0 1';
+  assert.doesNotMatch(betterFact(fen, 'a1d1'), /open file/);
+  assert.match(betterFact('6k1/5pp1/7p/8/8/8/P4PPP/R5K1 w - - 0 1', 'a1d1'), /puts your rook on an open file/, 'from a closed file it is');
+});
+
+test('"attacking" and "attacks" only for an attack the move makes', () => {
+  // his rook on d8 attacks the knight already; the bishop joining it is not the news
+  assert.equal(threatLine('3r1bk1/8/8/8/3N4/8/8/6K1 b - - 0 1', 'f8g7', 'w'), '');
+  assert.match(threatLine('5bk1/8/8/8/3N4/8/8/6K1 b - - 0 1', 'f8g7', 'w'), /attacking your knight on d4/);
+  // his knight on d5 hangs to my rook already
+  assert.doesNotMatch(better('4k3/8/8/3n4/8/8/4B3/3R2K1 w - - 0 1', 'e2f3'), /attacks/);
+  assert.match(better('4k3/8/8/3n4/8/8/4B3/6K1 w - - 0 1', 'e2f3'), /attacks his knight on d5/);
+  // his queen attacks the rook from h4 and still from g4
+  const told = fen => narrate(fen, ['h4g4'], 'w').lines.join(' ');
+  assert.doesNotMatch(told('4k3/8/8/8/R6q/8/1K6/8 b - - 0 1'), /attacks your/);
+  assert.match(narrate('4k3/7q/8/8/R7/8/1K6/8 b - - 0 1', ['h7h4'], 'w').lines.join(' '), /attacks your rook on a4/);
+  // f6 takes the defender's line away; the rook attacked the knight before it too: the pawn does not "attack" it
+  assert.deepEqual(punFacts('k6b/8/8/4nP2/8/8/8/4R2K w - - 0 1', 'f5f6').hits.filter(h => h.square === 'e5'), []);
+});
+
+test('"now safe" only for a piece that was in danger before; a rook "becomes active" only when it comes over', () => {
+  const fen = '4k3/6b1/8/8/8/2N5/1P5P/6K1 w - - 0 1', c = new Chess(fen); c.move('b3');
+  const said = better(fen, 'h2h3', { punishFirst: 'g7c3', punishSan: 'Bxc3', fenAfterBad: c.fen() });
+  assert.doesNotMatch(said, /now safe/);
+  const rooks = 'r5k1/8/8/8/8/8/6PP/R5K1 b - - 0 1', end = (from, to) => endgameWhy(rooks, rooks, [from + to], [], 'w', true).join(' ');
+  assert.doesNotMatch(end('a8', 'b8'), /becomes active/);
+  assert.match(end('a8', 'a2'), /becomes active/);
 });
