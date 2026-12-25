@@ -61,7 +61,7 @@ line; Or's positions have 3 lines, his 1):
     every search, to depth 4. In the app it is an engine of its own (`engine.quickMove`: a small worker made when needed and ended when
     idle), so the main engine's queue and hash are never touched; in the tools the same build runs in node (`tools/quicklib.mjs`), so a
     seed's move is the app's. Its move is stored on the position as `ev[i].q`, and the stored one wins: native Stockfish or another
-    build may choose differently at depth 4 (native Stockfish 19 plays c3 where the lite build plays 9.f4 in 187409677638). A move that
+    build may choose differently at depth 4 (native Stockfish 19 plays c3 where the lite build plays 9.f4 in one test game). A move that
     needs it and has none is Best until it comes (`labelMove` returns `quick`). Only Brilliant uses it. It runs after a game's analysis, when a review opens (the
     screen is drawn again in place, and only when a label changed), in a background job for stored games (`quickKick`: `g.qp` marks a
     game still waiting; a failed position is skipped and tried at the next start; each game is saved with its counts as it gets a
@@ -92,10 +92,10 @@ line; Or's positions have 3 lines, his 1):
   better than the second, Book and Forced left out; found = the engine's move or a loss under 2) and a "?" that opens one line on what
   both measure (English and Hebrew).
 - **Kept after an objective test (2026-12-18, `tools/acc_eval.mjs`, 737 of our games, 468 with chess.com's numbers, held out 70/30 by
-  game).** Tests: (1) the side with the higher accuracy won (decided on the board), (2) the game 189939130130 (Or Black, lost: Black at
+  game).** Tests: (1) the side with the higher accuracy won (decided on the board), (2) one test game (Black lost: Black at
   most about 80, White high), (3) the spread of one player's own accuracy against the gap between winners and losers, (4) the mean
   difference from chess.com (reported only). A logistic curve fitted to our games (k 0.0031: +5 is 82%, not 86%) was better on 1 and 3
-  but left Black at 90.5 on the deep search of 189939130130 (Lichess: 90.0); leaving out Book, Forced, recaptures and decided moves
+  but left Black at 90.5 on the deep search of that game (Lichess: 90.0); leaving out Book, Forced, recaptures and decided moves
   brought him to 86.8 but was worse on 1 and 3; a harsher move curve reached 80.4 only by putting every number 19 points under
   chess.com's. None beat Lichess on 1 and 2 without losing on 3, so the formula stays. The deep search finds three real mistakes of his
   in that game (7...Nf6, 15...Ne5, 16...Rad8) and the engine's own moves after them: the material he lost later was their consequence.
