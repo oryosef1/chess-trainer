@@ -30,6 +30,7 @@ const LIST = './shell.json'; // what the release holds: { v, files: { <SHELL ent
 const LENIENT = /^(localhost|127\.0\.0\.1)$/.test(location.hostname); // work in a branch: the list is stamped only at release, so it is not asked for here
 const STAGE = 'stage-' + V; // where an install gathers its files (not named ct-v*: nothing but this worker reads or deletes it)
 const PINS = 'pins-ct'; // which open page still runs which older version
+const HASHES = './__list'; // kept in a version's cache: that release's shell.json, so a file the cache has lost can be checked and put back
 // limits, ms: STALL = no byte for this long, TOTAL = the whole answer
 const PAGE_STALL = 20000, PAGE_TOTAL = 120000; // a page's own request
 const FILE_STALL = 30000, FILE_TOTAL = 280000; // one file of an install
@@ -109,9 +110,40 @@ async function install() {
   await Promise.all(Array.from({ length: 6 }, async () => { while (queue.length && !failed) await next(queue.shift()); }));
   if (failed) throw failed;
   const c = await caches.open(V);
-  try { for (const u of all) { const got = await stage.match(u); if (got || !data.includes(u)) await c.put(u, got); } }
+  const kept = () => new Response(JSON.stringify(list));
+  if (list) await stage.put(HASHES, kept()); // (activate fills the cache from here if it was deleted while this version waited)
+  try { for (const u of all) { const got = await stage.match(u); if (got || !data.includes(u)) await c.put(u, got); } if (list) await c.put(HASHES, kept()); }
   catch (e) { if (!names.includes(V)) await caches.delete(V); throw e; }
 }
+
+// A version's cache can lose a file, or all of them (a full disk, a cleaner, an older page's repair). The browser installs the same worker only
+// once, so what is lost goes back here, and only what is byte for byte that release's: by the list its install kept; when that is gone too, by
+// the server's, while the server still has this version. (Else the file is used once, from the server, and the next release makes it whole.)
+let asking = null; // one question to the server, however many files wait for the answer
+async function listFor(name, c) {
+  const kept = await c.match(HASHES);
+  if (kept) return kept.json();
+  if (name !== V || LENIENT) return null;
+  return asking || (asking = releaseList().then(async j => { await c.put(HASHES, new Response(JSON.stringify(j))); return j; }).finally(() => { asking = null; }));
+}
+async function putBack(name, c, path, r) {
+  const list = await listFor(name, c);
+  const entry = list && Object.keys(list.files).find(u => new URL(u, location.href).pathname === path);
+  if (entry && await sha(r.clone()) === list.files[entry]) await c.put(entry, r);
+}
+// Once a first screen is up: every file this version should hold and does not is fetched, also one no page has asked for yet.
+let mending = null;
+const mend = () => mending || (mending = (async () => {
+  if (LENIENT) return;
+  const c = await caches.open(V), have = new Set((await c.keys()).map(r => r.url));
+  const lost = SHELL.filter(u => !have.has(new URL(u, location.href).href));
+  if (!lost.length) return;
+  if (!await listFor(V, c)) return; // (offline, or the server has moved on to the next version)
+  for (const u of lost) {
+    const r = await fetchWhole(new Request(u, { cache: 'no-cache' }), FILE_STALL, FILE_TOTAL);
+    if (r.ok) await putBack(V, c, new URL(u, location.href).pathname, r);
+  }
+})().finally(() => { mending = null; }));
 
 // Pins: the worker under a page changes only when that page asks for it, or when another tab asked. Such another tab goes on getting the files
 // of the version it started with, and that version's cache stays until no page uses it.
@@ -185,7 +217,7 @@ self.addEventListener('install', e => { e.waitUntil(install()); });
 self.addEventListener('activate', e => { e.waitUntil(activate()); });
 self.addEventListener('message', e => {
   if (e.data === 'ct-skip') self.skipWaiting();
-  if (e.data === 'ct-prune') { if (e.source) starting.delete(e.source.id); e.waitUntil(prune().catch(() => {})); }
+  if (e.data === 'ct-prune') { if (e.source) starting.delete(e.source.id); e.waitUntil(prune().then(mend).catch(() => {})); }
   if (e.data === 'ct-alone') e.waitUntil(alone(e));
 });
 
@@ -219,8 +251,15 @@ async function appFile(e) {
   if (hit && (nav || name !== V || inShell(p))) return hit;
   const code = nav || (/\.(js|html|css|json)$/.test(p) && !/\/data\//.test(p));
   const keep = !nav && !url.search && name === V && !inShell(p);
-  if (!code) return /\/data\/|\/lib\/|\.(png|svg|webp)$/.test(p) ? staleWhileRevalidate(req, c, keep) : fetch(req);
-  return fromNet(req, c, keep).catch(async err => { const k = await c.match(req, { ignoreSearch: true, ignoreVary: true }); if (k) return k; throw err; });
+  const answer = () => {
+    if (!code) return /\/data\/|\/lib\/|\.(png|svg|webp)$/.test(p) ? staleWhileRevalidate(req, c, keep) : fetch(req);
+    return fromNet(req, c, keep).catch(async err => { const k = await c.match(req, { ignoreSearch: true, ignoreVary: true }); if (k) return k; throw err; });
+  };
+  // a file of the version that its cache should hold and does not (a query on a file is a question to the server, not a lost file)
+  if (hit || (url.search && !nav) || (name === V && !inShell(p))) return answer();
+  const r = await answer();
+  if (r.ok) { const back = putBack(name, c, p, r.clone()).catch(() => {}); if (e.waitUntil) e.waitUntil(back); }
+  return r;
 }
 
 // The Firebase SDK: cache-first into SDK, whole and under a limit. Only a whole ok answer that is not a page is stored.

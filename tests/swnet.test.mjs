@@ -57,13 +57,14 @@ function site(v, files, over = {}, data = []) {
     const u = req.url, odd = over.answer?.(u, o?.signal);
     if (odd) return odd;
     if (u === abs('./shell.json')) return new Response(JSON.stringify(over.list ?? list));
-    return new Response(body([...files, ...data].find(f => abs(f) === u) ?? u));
+    return new Response(body([...files, ...data].find(f => abs(f) === bare(u)) ?? u)); // (a static host: a query is no other file)
   };
   return { fetch, asked, body };
 }
 const V = /const V = '([^']+)'/.exec(src)[1], N = +/(\d+)$/.exec(V)[1], OLD = `ct-v${N - 1}`;
 const SHELL = [...src.match(/const SHELL = \[(.*?)\];/s)[1].matchAll(/'(\.\/[^']*)'/g)].map(m => m[1]);
 const offline = () => { throw new Error('offline'); };
+const HELD = SHELL.length + 1; // a version's cache: its files, and the release's list beside them
 
 test('a file of the version is served from it, and the network is not asked', async () => {
   const s = store({ [V]: ['js/app.js', './'] });
@@ -124,7 +125,8 @@ test('at run time only files outside SHELL are kept: the version\'s own files ar
 test('install: every file asked of the server and checked against the list; it does not take over by itself', async () => {
   const s = store(), net = site(V, SHELL), w = worker(s.caches, net.fetch);
   await w.run('install');
-  assert.equal(s.all.get(V).size, SHELL.length);
+  assert.equal(s.all.get(V).size, HELD);
+  assert.equal(JSON.parse(await s.textOf(V, './__list')).v, V);
   assert.equal(await s.textOf(V, './js/app.js'), net.body('./js/app.js'));
   assert.ok(ofSite(net.asked).length > SHELL.length && ofSite(net.asked).every(r => r.cache === 'no-cache'));
   assert.deepEqual([...s.all.get('firebase-ct').keys()].sort(), SDK_FILES);
@@ -164,7 +166,7 @@ test('a failed install keeps what it got, and neither that nor an older cache\'s
   assert.ok(got > 0);
   down = false; net.asked.length = 0;
   await worker(s.caches, net.fetch).run('install');
-  assert.equal(s.all.get(V).size, SHELL.length);
+  assert.equal(s.all.get(V).size, HELD);
   assert.equal(net.asked.length, SHELL.length - got + 1); // (the list, and what was missing: the SDK is already there)
 
   const next = `ct-v${N + 1}`, net2 = site(next, SHELL, { body: u => (abs(u) === one ? 'changed' : null) });
@@ -221,7 +223,7 @@ test('activate puts back what a page of the older version deleted while this one
   await w.run('install');
   s.all.delete(V); // (the released "Try again" deletes every ct-v cache)
   await w.run('activate');
-  assert.equal(s.all.get(V).size, SHELL.length);
+  assert.equal(s.all.get(V).size, HELD);
   assert.equal(s.all.has('stage-' + V), false);
 });
 
@@ -291,7 +293,83 @@ test("an update brings the older version's data files along as the release has t
   assert.equal(await s.textOf(V, 'data/gone-wrong.json'), undefined);
   await w.run('activate');
   assert.equal(await s.textOf(V, 'data/gone-wrong.json'), undefined, 'and activate does not fill it from what was left over');
-  assert.equal(s.all.get(V).size, SHELL.length + 2);
+  assert.equal(s.all.get(V).size, HELD + 2);
+});
+
+const later = () => new Promise(r => setTimeout(r, 30));
+async function installed(over = {}) {
+  const s = store(), down = { now: false, over: {} };
+  const net = site(V, SHELL, { answer: u => (down.now ? Promise.reject(new Error('offline')) : down.over[u]?.()), ...over });
+  const w = worker(s.caches, net.fetch);
+  await w.run('install');
+  return { s, net, w, down };
+}
+const lose = (s, name, f) => assert.ok(s.all.get(name).delete(abs(f)), f);
+
+test('a file the version has lost goes back when it is asked for, and only the release\'s own', async () => {
+  const { s, net, w, down } = await installed();
+  for (const [f, how] of [['./js/core.js', {}], ['./index.html', { mode: 'navigate' }], ['./css/base.css', {}]]) {
+    lose(s, V, f);
+    const got = await w.get(f === './index.html' ? './index.html?dev' : f, how);
+    assert.equal(await got.text(), net.body(f));
+    await later();
+    assert.equal(await s.textOf(V, f), net.body(f), f);
+    down.now = true;
+    assert.equal(await (await w.get(f, how)).text(), net.body(f), 'and is there with no network');
+    down.now = false;
+  }
+  // the server has moved on: the page gets its answer as before, and it is not kept as this version's file
+  lose(s, V, './js/core.js');
+  down.over[abs('./js/core.js')] = () => new Response('the next release');
+  assert.equal(await (await w.get('./js/core.js')).text(), 'the next release');
+  await later();
+  assert.equal(await s.textOf(V, './js/core.js'), undefined);
+  down.over[abs('./js/core.js')] = () => new Response('no', { status: 503 });
+  assert.equal((await w.get('./js/core.js')).status, 503);
+  await later();
+  assert.equal(await s.textOf(V, './js/core.js'), undefined);
+});
+
+test('a question to the server about a file (?latest) is not a lost file', async () => {
+  const { s, net, w } = await installed();
+  net.asked.length = 0;
+  await w.get('./js/version.js?latest'); await later();
+  assert.equal(net.asked.length, 1);
+  assert.equal(s.all.get(V).size, HELD);
+});
+
+test('once a first screen is up, what the cache lost is fetched, asked for or not', async () => {
+  const { s, net, w, down } = await installed();
+  const lost = ['./js/core.js', './game.html', './css/base.css'];
+  for (const f of lost) lose(s, V, f);
+  net.asked.length = 0;
+  await w.run('message', { data: 'ct-prune' });
+  for (const f of lost) assert.equal(await s.textOf(V, f), net.body(f), f);
+  assert.equal(net.asked.length, lost.length, 'only what was lost, by the list the install kept');
+  net.asked.length = 0;
+  await w.run('message', { data: 'ct-prune' });
+  assert.equal(net.asked.length, 0);
+  lose(s, V, './js/core.js'); down.now = true;
+  await w.run('message', { data: 'ct-prune' }); // (offline: nothing, and no error)
+  assert.equal(await s.textOf(V, './js/core.js'), undefined);
+});
+
+test('the whole cache of the version gone: rebuilt while the server still has this version, not from the next one', async () => {
+  const { s, net, down } = await installed();
+  s.all.delete(V);
+  await worker(s.caches, net.fetch).run('message', { data: 'ct-prune' }); // (a worker the browser started again: nothing in memory)
+  assert.equal(s.all.get(V).size, HELD);
+  assert.equal(await s.textOf(V, './js/app.js'), net.body('./js/app.js'));
+
+  s.all.delete(V);
+  down.over[abs('./shell.json')] = () => new Response(JSON.stringify({ v: `ct-v${N + 1}`, files: {} }));
+  net.asked.length = 0;
+  const w = worker(s.caches, net.fetch);
+  await w.run('message', { data: 'ct-prune' });
+  assert.equal(net.asked.length, 1, 'only the list is asked: nothing is downloaded to be thrown away');
+  assert.equal((await w.get('./js/app.js')).status, 200);
+  await later();
+  assert.equal(s.all.get(V).size, 0);
 });
 
 test('a waiting version is let in only while no other page is still loading', async () => {

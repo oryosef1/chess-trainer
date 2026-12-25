@@ -420,6 +420,10 @@ The rule: an installed app starts from one complete saved version, never from a 
 
 - **The page and code** (every `SHELL` file and every navigation) come from the cache of the worker's version, `ct-vN`, at once. A file the
   cache does not hold comes from the network, the whole body under a limit (20 s without a byte, 120 s in all).
+- **A damaged cache heals.** The install keeps the release's list in the version's cache (`./__list`). A `SHELL` file the cache has lost is put
+  back when it is asked for, and once a first screen is up everything else that is missing is fetched (the whole cache too): only what is byte
+  for byte that release's. With the list gone as well, the server's is taken while the server still has this version. Else the page gets the
+  server's file once, unkept, and the next release makes the cache whole.
 - **An install is all or nothing.** Every `SHELL` file must arrive whole (30 s without a byte, 280 s in all) and be byte for byte what
   `shell.json` lists (GitHub Pages can serve a new `sw.js` beside old files for a while after a push). The three Firebase SDK files must be in
   `firebase-ct`, fetched if they are not. Else the install fails: the old worker and its cache stay, and the browser tries again later. Files
@@ -467,13 +471,17 @@ a read 3 s at most (the unsent changes stay in it, and a later start merges them
 **Release**, in this order:
 
 1. Bump `V` in `sw.js` and `js/version.js` (every release: an installed app takes new files only with a new `V`).
-2. `node tools/stamp.mjs` writes `shell.json` (the hash of every `SHELL` and data file); `node tools/stamp.mjs --check` fails when it is stale.
-   Commit it with the release. Any later change to a listed file needs a new stamp.
-3. Push, then `node tools/live.mjs [backup.json]`. A list that does not match the published files makes every install fail: installed apps
-   stay on the old version until a release with a right list.
+2. `node tools/stamp.mjs` writes `shell.json` (the hash of every `SHELL` and data file). Commit it with the release. Any later change to a
+   listed file needs a new stamp.
+3. `node tools/stamp.mjs --check`, the last thing before the push. It reads the commit (`HEAD`), not the files on disk, and fails when
+   `origin/main` is missing, `V` is not newer than its `V`, `sw.js` and `js/version.js` differ, `shell.json` is not what the commit's files are,
+   or anything is uncommitted.
+4. Push, then `node tools/live.mjs [backup.json]` from the same checkout: it fails until the site serves that `V`, and when a file is not what
+   `shell.json` lists. A list that does not match the published files makes every install fail: installed apps stay on the old version until a
+   release with a right list.
 
 `shell.json` is written only at release, so branches do not conflict on it; on localhost the worker does not ask for it (and carries no data
-files over).
+files over, and heals nothing).
 
 ## Performance
 
