@@ -105,7 +105,8 @@ card on Today (the username form, a backup file) until the first run is built. A
 file that knows Or's and Bini's names (`migrate`); `tests/deor.test.mjs` fails when another file in `js/` names them. `?dev` opens as Or (the
 backups' player), `?dev&fresh` as a stranger, `?dev&loadfail` as a start whose saved data did not load (`CT_E2E=stranger,deor npm run e2e`).
 
-After a release: `node tools/live.mjs [backup.json]` plays the published files as a new visitor and as a returning player.
+A release has its own steps (below, "The service worker"); after it, `node tools/live.mjs [backup.json]` checks the published files against
+`shell.json` and plays them as a new visitor and as a returning player.
 
 ## Move cards
 
@@ -209,7 +210,7 @@ in the background (cache `tools/.ends-cache/`):
     ~/chess-trainer-tools/.venv/bin/python tools/check_line_ends.py --shard 0/4    # ... to 3/4 (resumable); --status shows what is left; --all adds the trees that are off
     ~/chess-trainer-tools/.venv/bin/python tools/check_line_ends.py --report lineends.md --strict   # exit 1 while a line end still needs moves or a sentence
 
-Hebrew for a tree lives in `js/i18n-he-<tree>.js`, wired in `js/i18n-he.js`. New files also go in the `SHELL` list of `sw.js` (and bump `V`).
+Hebrew for a tree lives in `js/i18n-he-<tree>.js`, wired in `js/i18n-he.js`. New files also go in the `SHELL` list of `sw.js` (every release bumps `V` and is stamped: "The service worker" below).
 The Hebrew words are one list, `docs/he-glossary.md` (its banned words are code in `tests/he-glossary.mjs`, tested by `tests/he-glossary.test.mjs`). `js/i18n.js` isolates every move left-to-right (`isolateMoves`, with its `?` and `!`), keeps player names untouched (`nm()` in app.js: `<bdi data-notr>`) and makes the queen's predicate feminine (`queenFix`). A Hebrew string for an English singular that exists only for 1 ("⟦0⟧ new move") has no number: "מסע חדש אחד". `e2e/he.mjs` reads the phone screens in Hebrew with his backup (`CT_HE_DUMP=<file>` writes every line for reading); every other e2e file's Hebrew sessions are watched too (`HE_WATCH`, printed by run.mjs).
 
 ## The day plan
@@ -412,6 +413,63 @@ be played to its end with the cached moves alone, the Philidor hint holds when f
 
 
 
+## The service worker (sw.js): one complete version
+
+The rule: an installed app starts from one complete saved version, never from a mix of old and new files, and never from the network.
+(`tests/swnet.test.mjs`, `tests/stamp.test.mjs`, `e2e/boot72.mjs`.)
+
+- **The page and code** (every `SHELL` file and every navigation) come from the cache of the worker's version, `ct-vN`, at once. A file the
+  cache does not hold comes from the network, the whole body under a limit (20 s without a byte, 120 s in all).
+- **An install is all or nothing.** Every `SHELL` file must arrive whole (30 s without a byte, 280 s in all) and be byte for byte what
+  `shell.json` lists (GitHub Pages can serve a new `sw.js` beside old files for a while after a push). The three Firebase SDK files must be in
+  `firebase-ct`, fetched if they are not. Else the install fails: the old worker and its cache stay, and the browser tries again later. Files
+  gather in `stage-ct-vN` first, so the next try downloads only what is missing.
+- **The worker under a running page does not change by itself.** A new one waits. It takes over when a page that is just starting asks
+  (`index.html`, before `js/app.js` is loaded; it then loads again once, waits 3 s at most, never twice in 20 s), or at a page change from one
+  tab's first page to another when no exercise, game, review or analysis board is open (`js/app.js`, after the journal is on the device). No
+  popup, no banner. The app asks for a newer version when it comes back to the front, at most every 30 minutes.
+- **Two tabs.** When one tab lets the new worker take over, the other goes on getting the files of the version it started with (`pins-ct`; that
+  version's cache and its SDK stay as long as a page is on it) and reloads at its own next change between two tab pages. No file changes under
+  a running page, and nothing reloads in the middle of an exercise.
+- **Data files and images outside `SHELL`** are served from the cache and refreshed behind. The data files the older version had saved come
+  along at an install, each as the new release has it (by its hash in `shell.json`: the kept copy when it matches, else downloaded, 90 s at
+  most), so an offline start right after an update has them. One that does not arrive does not fail the update: the page fetches it again when
+  idle.
+
+| State | What a page gets | Changing version | Offline |
+|---|---|---|---|
+| No worker (first visit, a reload past it, a browser without one) | the server's files (the browser may keep one for 10 minutes). The worker is registered after the first screen | a reload reads the server | does not open. A stylesheet or script that never answers: after 8 s a card with a button, in his language |
+| Old released worker (ct-v69/70: network first, takes over at once) | the server's files, its own cache when the server has not answered in 2.5 s | the new worker installs beside it and waits; the next start (the new `index.html`, or all tabs closed) takes it over | its old cache |
+| New worker active | page and code from `ct-vN`; data outside `SHELL` cached, refreshed behind | a release arrives only as a new worker | the whole start, from the cache |
+| Installing | the active version, unchanged | not yet | as active; with no active worker, as no worker |
+| Waiting | the active version, unchanged | at the next start, or the next change between two tab pages | the same; a waiting version can take over offline (it is complete) |
+| Failed install | the active version, unchanged | the browser tries again at its next check | as active; with no active worker, as no worker |
+| Two tabs, one moved on | each tab its own version | the older tab reloads at its next change between two tab pages | each from its own cache |
+
+**Offline after the first visit** (`js/warm.js`; `tests/warm.test.mjs`, `e2e/leftovers.mjs`): once the worker controls the page and it is
+idle, the page fetches what the core pages need and the install does not hold (the set on screen, the pictures, the sounds, the puzzles and
+lesson data, the small engine, the profile's shipped games), one file at a time and only what no cache holds: about 10 MB on disk, about 5 MB
+compressed, none with the data saver on. Not fetched ahead: the other sets, the fonts, the explorer's shards, the Human opponent's nets, the
+full engine. Kept across versions: the Firebase SDK (`firebase-ct`), fonts, sounds, nets, set art, explorer shards, the small engine.
+
+**When the start cannot go on.** The sign-in code from Google is missing and does not come (a first visit behind a block or a dead link):
+after 8 s a card says so, with "Try again". The page's code does not start for another reason: "Try again" (`__fixCode`) deletes the saved
+copy only when the server answers with a whole `js/version.js`, Google's code is there, and no newer version is installing or waiting (that one
+takes over instead). Offline it only reloads. A broken release is cured by the next one: the browser checks `sw.js` itself, even when the page
+never starts. A Hebrew dictionary that is slow to come holds the first screen until 3 s after the page began, and the device's database holds
+a read 3 s at most (the unsent changes stay in it, and a later start merges them).
+
+**Release**, in this order:
+
+1. Bump `V` in `sw.js` and `js/version.js` (every release: an installed app takes new files only with a new `V`).
+2. `node tools/stamp.mjs` writes `shell.json` (the hash of every `SHELL` and data file); `node tools/stamp.mjs --check` fails when it is stale.
+   Commit it with the release. Any later change to a listed file needs a new stamp.
+3. Push, then `node tools/live.mjs [backup.json]`. A list that does not match the published files makes every install fail: installed apps
+   stay on the old version until a release with a right list.
+
+`shell.json` is written only at release, so branches do not conflict on it; on localhost the worker does not ask for it (and carries no data
+files over).
+
 ## Performance
 
 How fast the app loads and runs with Or's save, as one command (`tools/perf.mjs`; the report of 2026-12-18 and what was changed: `docs/notes/2026-12-18-perf.md`):
@@ -441,11 +499,10 @@ guarded by `tests/perf.test.mjs` ("lib/chess.js patch: verbose moves, move() and
 his games' positions and the memo caches are kept across starts in IndexedDB (`js/dcache.js`, keyed by the text of the code that makes them,
 `CODE`: a change there starts it empty, a release that changes none of it keeps it), and while the first start waits on the network the trees are walked and the seed's moments worked out
 (`bootWarm`). A memoised function gets an `id` (kept by dcache) only when its module, and all it imports that the function calls, are in `CODE`
-(tests/dcache.test.mjs fails otherwise). A page may run a mix of releases for a while (the browser keeps a file 10 minutes; an older
-release's worker answers a slow network from its older cache), and what it saved would outlast the next release, so it saves only when
-loaded 15 minutes after the device first ran its V and not served by another release's worker (the install asks the server for every
-file). The kept data is taken and saved only while `js/version.js` V reads as the running V (before the first save the network's copy
-too), and never from a newer V;
+(tests/dcache.test.mjs fails otherwise). A page with no worker reads the server, where a file may be 10
+minutes old beside a newer one, and what such a page saved would outlast the next release, so it saves only when loaded 15 minutes after the
+device first ran its V, and not while the worker keeps an older version's cache or a newer one waits. The kept data is taken and saved only
+while `js/version.js` V reads as the running V (before the first save the server's copy too), and never from a newer V;
 a release bumps it with `sw.js` V (the test checks they agree). The engine (`js/engine.js`): the full engine
 on computers and on phones with 6 GB or more, lite on smaller phones (or as chosen in Settings > Engine and credits); the full engine's build is decided once per
 device (`engineFullBuild`: threaded where the page is isolated) and never downloaded twice; the first visit (no service worker, so no
@@ -453,15 +510,6 @@ isolation) runs lite until the full one is cached. Nothing downloads at startup:
 first screen up and the page idle); on a returning computer whose full engine is not cached yet it may download it then, unless the
 connection is cellular or saving data, while a phone's background analysis waits for the first screen that needs the engine (the analysis
 board, a review, a game). `tools/engine_quality.mjs` measures the two builds at the app's budgets (docs/notes/2026-12-18-perf.md).
-
-Offline after the first visit (`js/warm.js`; tests/warm.test.mjs, e2e/leftovers.mjs): once the service worker controls the page and it is idle,
-the page fetches what the core pages need and the install does not precache (the set on screen, the pictures, the sounds, the puzzles and lesson
-data, the small engine, the sign-in modules, the profile's shipped games), one file at a time and only what no cache holds: about 10 MB on disk, about 5 MB compressed, none
-with the data saver on. Not fetched ahead: the other sets, the fonts, the explorer's shards, the Human opponent's nets, the full engine.
-
-Across a release the worker drops the old version's cache (page, code, data) and keeps what never changes under its address: the Firebase SDK
-(`firebase-ct`; an older SDK's files go when a newer one's arrive), the fonts, sounds, nets, set art, explorer shards and the small engine.
-The data files are not carried over: an old copy served to newer code could be in an older form.
 
 ## A bad mobile link (start from this device's copy)
 
