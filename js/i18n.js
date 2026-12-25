@@ -140,6 +140,19 @@ export const oneName = s => `\u2066${bare(s)}\u2069`;
 // lays the whole line out from the left. A right-to-left mark in front settles it (Chrome skips isolates and needs nothing).
 export const rtlStart = v => /^\s*\u2066/.test(v) && /[\u05d0-\u05ea]/.test(v) ? '\u200f' + v : v;
 export const isolateSigns = v => v.replace(/(^|[^\w\u2066])([+−]\d+(?:[.,:]\d+)*%?)/g, '$1\u2066$2\u2069');
+// A line that glues fixed sentences to computed ones ("<why> One more try.") is read in runs of sentences, the longest run that has a key first
+// ("Ne5? He answers ..." is one key); null unless every run has its Hebrew
+function bySentence(s, of) {
+  const parts = s.split(/(?<=[.!?])\s+/), out = [];
+  const one = p => { if (!latin(p)) return p; if (DICT[p]) return DICT[p]; const { t, keep } = mask(p), h = of(t) || (/[A-Za-z]{2}/.test(t) ? null : t); return h == null ? null : unmaskHe(h, keep); };
+  for (let i = 0, j; i < parts.length; i = j) {
+    let h = null;
+    for (j = parts.length; j > i; j--) if ((h = one(parts.slice(i, j).join(' '))) != null) break;
+    if (h == null) return null;
+    out.push(h);
+  }
+  return parts.length > 1 ? out.join(' ') : null;
+}
 function apply(node) {
   const raw = orig.get(node) ?? node.nodeValue; const s = raw.trim();
   if (!s) return;
@@ -159,6 +172,8 @@ function apply(node) {
   // a sentence that follows a bold name: ". You don't save a piece." or ": Take space in the centre."
   const lead = t.match(/^([:.,;·]\s+)(\S[\s\S]*)$/), pre2 = lead && (HE[lead[2]] || cache[lead[2]]);
   if (pre2) { setv(node, raw.replace(s, lead[1] + unmask(pre2, keep))); return; }
+  const glued = bySentence(s, k => HE[k] || cache[k]);
+  if (glued) { setv(node, raw.replace(s, glued)); return; }
   if (!sample) return;
   if (!queue.has(t)) queue.set(t, []);
   queue.get(t).push({ node, raw, s, keep });
@@ -193,8 +208,16 @@ function walk(root) {
   const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
   for (const n of nodes) apply(n);
 }
-// does this English text have a static Hebrew form? (the word list, or the sentence with its moves, numbers, names and dates masked)
-export const hasHebrew = str => { const s = str.trim(); if (!s || !latin(s)) return true; if (DICT[s]) return true; const { t } = mask(s); if (!/[A-Za-z]{2}/.test(t)) return true; if (HE[t]) return true; const lead = t.match(/^[:.,;·]\s+(\S[\s\S]*)$/); return !!(lead && HE[lead[1]]); };
+// does this English text have a static Hebrew form? (the word list, the sentence with its moves, numbers, names and dates masked, or a glued line
+// sentence by sentence)
+export const hasHebrew = str => { const s = str.trim(); if (!s || !latin(s) || DICT[s]) return true; const { t } = mask(s); if (!/[A-Za-z]{2}/.test(t) || HE[t]) return true; const lead = t.match(/^[:.,;·]\s+(\S[\s\S]*)$/); return !!(lead && HE[lead[1]]) || bySentence(s, k => HE[k]) != null; };
+// that Hebrew, from the static dictionary alone; the line as it is when it has none
+export function heLine(str) {
+  const s = str.trim(); if (!latin(s) || !hasHebrew(s)) return str; if (DICT[s]) return DICT[s];
+  const { t, keep } = mask(s); if (HE[t] || !/[A-Za-z]{2}/.test(t)) return unmaskHe(HE[t] || t, keep);
+  const lead = t.match(/^([:.,;·]\s+)(\S[\s\S]*)$/); if (lead && HE[lead[2]]) return lead[1] + unmaskHe(HE[lead[2]], keep);
+  return bySentence(s, k => HE[k]);
+}
 // hours as Hebrew says them: שעה, שעה וחצי, שעתיים, שעתיים וחצי, 3 שעות (the plural helper for the Today hours: never "2 שעות" or "1 שעות")
 export const heHours = h => h === 0.5 ? 'חצי שעה' : h === 1 ? 'שעה' : h === 1.5 ? 'שעה וחצי' : h === 2 ? 'שעתיים' : h === 2.5 ? 'שעתיים וחצי' : `${h} שעות`;
 // the names of the looks and board sets, in Hebrew (they are proper names, so the dictionary does not touch them)

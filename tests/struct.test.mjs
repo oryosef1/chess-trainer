@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import * as ST from '../js/struct.js';
-import { PER, allSamples } from '../js/structtext.js';
+import { PER, T, allSamples } from '../js/structtext.js';
 import { mergeMeta, mergeItem } from '../js/merge.js';
 import { nextStep } from '../js/srs.js';
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
@@ -334,4 +334,36 @@ test('a day counts for the date it was started on, and leaves the next date its 
   ST.finishDay(meta, 2, '2026-12-24');
   ST.finishDay(meta, 1, '2026-12-23');
   assert.equal(ST.lastDate(meta), '2026-12-24');
+});
+
+/* ---- what a play-out says ---- */
+test('an outpost knight that can be taken: the piece that can take it is named', () => {
+  // cheapest first: the pawn before the knight
+  assert.deepEqual(ST.takerOf('6k1/3n1ppp/5p2/4N3/8/8/5PPP/6K1 w - - 0 1', 'e5', 'w'), { type: 'p', square: 'f6', legal: true });
+  assert.deepEqual(ST.takerOf('6k1/3n1ppp/8/4N3/8/8/5PPP/6K1 w - - 0 1', 'e5', 'w'), { type: 'n', square: 'd7', legal: true });
+  // the d7 knight is pinned to its king: it only looks at the square
+  assert.deepEqual(ST.takerOf('3k4/3n1ppp/8/4N3/8/8/5PPP/3R2K1 w - - 0 1', 'e5', 'w'), { type: 'n', square: 'd7', legal: false });
+  assert.equal(ST.takerOf('3r2k1/5ppp/8/4N3/8/8/5PPP/6K1 w - - 0 1', 'e5', 'w'), null, 'a rook does not count');
+  assert.equal(ST.takerOf('6k1/3n1ppp/8/8/8/5N2/5PPP/6K1 w - - 0 1', 'e5', 'w'), null, 'no knight of his there');
+  assert.equal(T.onSquare('e5', 'knight', 'd7'), 'On e5, but his knight on d7 can take it.');
+});
+
+test('out of time in a better position: said as not reached and better, not as failure', () => {
+  assert.equal(ST.lostKey('slow', 86), 'slowWinning'); assert.equal(ST.lostKey('slow', 65), 'slowBetter');
+  assert.equal(ST.lostKey('slow', 52), 'slow'); assert.equal(ST.lostKey('worse', 20), 'worse');
+  assert.match(T.goalLost.slowWinning, /winning/); assert.match(T.goalLost.slowBetter, /better/);
+});
+
+test('every goal says its whole rule', () => {
+  for (const [id, D] of Object.entries(DATA)) for (const day of ['day5', 'day6']) {
+    const { goal, goalText } = D[day], at = `${id} ${day}: ${goalText}`;
+    if (goal.type === 'outpost') { assert.match(goalText, new RegExp(`on ${goal.square} where no black knight, bishop or pawn can take it`), at); assert.match(goalText, /two more moves without ending up worse/, at); }
+    if (goal.type === 'break') { assert.match(goalText, new RegExp(goal.to), at); assert.match(goalText, /Two moves later you must not be worse\.$/, at); }
+    if (goal.type === 'blockade') { assert.match(goalText, /two more moves without ending up worse/, at); assert.match(goalText, /if you are clearly better two moves later/, at); }
+  }
+});
+
+// Stockfish, depth 22: at the start of these days the goal's own move loses more than half a pawn at once (tools/check_struct.py checks the same)
+test('a goal that must be prepared says so', () => {
+  for (const [id, day] of [['sicilian', 'day5'], ['sicilian', 'day6'], ['iqp', 'day5'], ['caro', 'day6'], ['chain', 'day5']]) assert.match(DATA[id][day].goalText, /^Get ready first/, `${id} ${day}`);
 });

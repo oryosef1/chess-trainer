@@ -1769,7 +1769,7 @@
   "me": "w",
   "text": "Start the minority attack. Get your pieces and pawns ready, then push the b-pawn to b5.",
   "src": "From a real game: Martirosyan against Rodshtein, 2023.",
-  "goalText": "Play b5 and do not end up worse.",
+  "goalText": "Get ready first, then play b5. Two moves later you must not be worse.",
   "goal": {
    "type": "break",
    "from": "b2",
@@ -1810,7 +1810,7 @@
   "me": "b",
   "text": "Strike on the queen side. Push your b-pawn and then your a-pawn, and break with c5.",
   "src": "From a real game: Meshkovs against Santos Latasa, 2024.",
-  "goalText": "Play c5 and do not end up worse.",
+  "goalText": "Play c5. Two moves later you must not be worse.",
   "goal": {
    "type": "break",
    "from": "c6",

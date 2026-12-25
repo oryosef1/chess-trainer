@@ -1816,7 +1816,7 @@
   "me": "w",
   "text": "Black's queen on b6 is looking at b2. Deal with that first, then push f5 against e6.",
   "src": "From a real game: Perunovic against Krstulovic, 2023.",
-  "goalText": "Play f5 and do not end up worse.",
+  "goalText": "Get ready first, then play f5. Two moves later you must not be worse.",
   "goal": {
    "type": "break",
    "from": "f4",
@@ -1859,7 +1859,7 @@
   "me": "b",
   "text": "Your knight is already on f5. Finish your development and castle, then attack e5 with f6.",
   "src": "From a real game: Sadhwani against Theodorou, 2023.",
-  "goalText": "Play f6 and do not end up worse.",
+  "goalText": "Play f6. Two moves later you must not be worse.",
   "goal": {
    "type": "break",
    "from": "f7",

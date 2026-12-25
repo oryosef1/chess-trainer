@@ -124,6 +124,19 @@ export function outpost(chess, square, color) {
   const p = chess.get(square), his = color === 'w' ? 'b' : 'w';
   return !!p && p.type === 'n' && p.color === color && !chess.attackers(square, his).some(sq => ['n', 'b', 'p'].includes(chess.get(sq).type));
 }
+// The enemy knight, bishop or pawn (the cheapest) that keeps his knight on `square` from counting for an outpost goal, so the screen can
+// name it; null: none, or no knight of his there. legal: it can capture at once (a pinned one only looks at the square).
+export function takerOf(fen, square, color) {
+  const chess = new Chess(fen), p = chess.get(square), his = color === 'w' ? 'b' : 'w';
+  if (!p || p.type !== 'n' || p.color !== color) return null;
+  const f = fen.split(' '); f[1] = his; f[3] = '-';
+  let takes = [];
+  try { takes = new Chess(f.join(' ')).moves({ verbose: true }).filter(m => m.to === square).map(m => m.from); } catch (e) { /* he is in check: nothing of the other side can be listed */ }
+  const all = chess.attackers(square, his).map(sq => ({ type: chess.get(sq).type, square: sq, legal: takes.includes(sq) })).filter(x => ['p', 'n', 'b'].includes(x.type));
+  return all.sort((a, b) => b.legal - a.legal || WORTH[a.type] - WORTH[b.type])[0] || null;
+}
+// which sentence ends a missed goal: out of time in a clearly better position is not the same news as out of time (win: his chances)
+export const lostKey = (why, win) => (why !== 'slow' || win < 60 ? why : win >= 80 ? 'slowWinning' : 'slowBetter');
 // a piece of `color` (not a pawn, not the king) on `square`, with the enemy pawn still on `pawn`
 export function blocks(chess, goal, color) {
   const p = chess.get(goal.square), q = chess.get(goal.pawn);

@@ -133,7 +133,13 @@ export const T = {
   nextGame: 'Next game',
   finishDay: 'Finish the day',
   goalPrefix: 'Goal:',
-  goalLost: { worse: 'Your position got clearly worse. Undo, or restart and try the plan again.', slow: 'The goal did not happen in time. Restart and try a faster way.' },
+  goalLost: { worse: 'Your position got clearly worse. Undo, or restart and try the plan again.', slow: 'The goal did not happen in time. Restart and try a faster way.',
+    slowBetter: 'You did not reach the goal in time. Your position is still better.', slowWinning: 'You did not reach the goal in time. Your position is still winning.' },
+  // under the goal while his knight stands on the goal square and does not count yet (takerOf, js/struct.js)
+  onSquare: (square, piece, at) => `On ${square}, but his ${piece} on ${at} can take it.`,
+  onSquarePinned: (square, piece, at) => `On ${square}, but his ${piece} on ${at} attacks it.`,
+  // after a miss: the day counts and he goes on
+  moveOn: 'Move on',
   goalDraw: 'The game ended in a draw before you reached the goal.',
   playAs: 'You play White.',
   playAsB: 'You play Black.',
@@ -154,6 +160,6 @@ export const allSamples = () => {
   const out = [];
   const walk = x => { if (typeof x === 'string') out.push(x); else if (Array.isArray(x)) x.forEach(walk); else if (x && typeof x === 'object') Object.values(x).forEach(walk); };
   walk(T); walk(PER);
-  out.push(T.movesLimit(25));
+  out.push(T.movesLimit(25), T.onSquare('e5', 'knight', 'd7'), T.onSquarePinned('e5', 'bishop', 'd7'), T.onSquare('d5', 'pawn', 'e6'));
   return out;
 };

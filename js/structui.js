@@ -2,6 +2,7 @@
 // (day 1, the plan questions of day 4, the check), the master games' guess screen (days 2 and 3) and Play it out (days 5 and 6). The pure
 // part is js/struct.js, the words js/structtext.js and data/struct-sicilian.json. app.js gives what it needs (makeStructUI(env)).
 import * as ST from './struct.js';
+import { Chess } from '../lib/chess.js';
 import { T, PER } from './structtext.js';
 import { contentId } from './resume.js';
 import { listHtml, rowHtml, PAGE } from './gamesui.js';
@@ -129,6 +130,8 @@ export function makeStructUI(env) {
         return { label: T.finishDay, go: () => result(day, `${sum.found} of ${sum.asked} solved`, P().take) };
       },
     });
+    // whose moves he guesses, said once above the question (days 2 and 3 are played from either side)
+    view.querySelector('#prompt').insertAdjacentHTML('beforebegin', `<p class="note" id="stside">${esc(sideText(m.winner))}</p>`);
   }
 
   /* ---------- day 4: his own positions: the plan in words, then the move ---------- */
@@ -166,27 +169,50 @@ export function makeStructUI(env) {
 
   /* ---------- days 5 and 6: play it out, with one goal ---------- */
   function play(D, day) {
-    const x = D['day' + day], mem = { done: false };
+    const x = D['day' + day], mem = { done: false, missed: false };
     const flow = 'play:' + location.hash, cid = contentId([x.fen]), at = env.at.load(flow, cid);   // his moves, for a reload
     const mark = () => { if (mem.done) return; mem.done = true; env.at.clear(flow); finished(day); };
     const to = back();
+    // an outpost goal: while his knight stands on the square and can be taken it does not count, and the screen says by what
+    const live = moves => {
+      const line = view.querySelector('#stlive');
+      if (!line) return;
+      const c = new Chess(x.fen);
+      for (const u of moves) c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' });
+      const t = ST.takerOf(c.fen(), x.goal.square, x.me);
+      line.hidden = !t;
+      line.textContent = t ? (t.legal ? T.onSquare : T.onSquarePinned)(x.goal.square, { p: 'pawn', n: 'knight', b: 'bishop' }[t.type], t.square) : '';
+    };
+    // only a reached goal marks the day by itself. After a miss: Undo is the one main button, and "Move on" (quiet) marks the day as done
+    const buttons = won => {
+      const exit = view.querySelector('#exit'), undo = view.querySelector('#undo');
+      if (exit) { exit.textContent = won ? 'Done' : T.moveOn; exit.classList.toggle('alt', !won); }
+      if (undo && !won) undo.classList.remove('alt');
+    };
     env.playScreen({
       title: title(day), bar: bar(day), sub: sideText(x.me), close: 'structure', fen: x.fen, me: x.me,
       note: [x.text, x.src], goalText: x.goalText,
       goal: {
         type: 'judge', hint: x.goalText, drawText: T.goalDraw,
-        judge: at => {
-          const r = ST.judgeGoal(x.goal, x.me, at);
-          return r ? { won: r.won, text: r.won ? P().goalWon[r.why] : T.goalLost[r.why] } : null;
+        judge: a => {
+          const r = ST.judgeGoal(x.goal, x.me, a);
+          return r ? { won: r.won, text: r.won ? P().goalWon[r.why] : T.goalLost[ST.lostKey(r.why, a.win)] } : null;
         },
-        onEnd: () => { mark(); const h = view.querySelector('#help'); if (h) h.innerHTML = `<p>${esc(P().take)}</p>`; },
+        onEnd: won => {
+          if (won) { mem.missed = false; mark(); const h = view.querySelector('#help'); if (h) h.innerHTML = `<p>${esc(P().take)}</p>`; } else mem.missed = !mem.done;
+          if (won || mem.missed) buttons(won);
+        },
       },
-      saved: at ? at.moves : [], onMoves: moves => { if (!mem.done) env.at.save(flow, cid, moves.length, { moves }); },
-      onExit: () => (mem.done && env.fromPlan() ? env.nextInPlan() : go(to)),
+      saved: at ? at.moves : [], onMoves: moves => { if (x.goal.type === 'outpost') live(moves); if (!mem.done) env.at.save(flow, cid, moves.length, { moves }); },
+      onExit: () => { if (mem.missed) mark(); return mem.done && env.fromPlan() ? env.nextInPlan() : go(to); },
     });
     // the move limit, next to the goal: without it "did not happen in time" is a surprise
     const line = view.querySelector('.panel p b');
-    if (line) line.parentNode.insertAdjacentHTML('beforeend', ` <span>${esc(T.movesLimit(x.goal.max || 25))}</span>`);
+    if (line) {
+      line.parentNode.insertAdjacentHTML('beforeend', ` <span>${esc(T.movesLimit(x.goal.max || 25))}</span>`);
+      line.parentNode.insertAdjacentHTML('afterend', '<p class="msg warn" id="stlive" hidden></p>');
+    }
+    if (x.goal.type === 'outpost') live(at ? at.moves : []);
     dev(c => { c.structPlay = { day, fen: x.fen, goal: x.goal }; });
   }
 

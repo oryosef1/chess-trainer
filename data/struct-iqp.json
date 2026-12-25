@@ -1748,7 +1748,7 @@
   "me": "w",
   "text": "Your pawn on d4 is isolated and nothing blocks it yet. Bring your pieces to good squares, the rooks to the middle, then push d5.",
   "src": "From a real game: Yoo against Narayanan, 2025.",
-  "goalText": "Push the pawn to d5 and do not end up worse.",
+  "goalText": "Get ready first, then push the pawn to d5. Two moves later you must not be worse.",
   "goal": {
    "type": "break",
    "from": "d4",
@@ -1800,7 +1800,7 @@
   "me": "b",
   "text": "White's d4 pawn is isolated. Your knight and bishop both reach d5, the square in front of it. Get a piece there and keep it there.",
   "src": "From a real game: Avila Pavas against Smirin, 2023.",
-  "goalText": "Keep a piece on d5, in front of the d4 pawn. Winning the pawn also counts.",
+  "goalText": "Put a knight or a bishop on d5, in front of the d4 pawn, and keep it there for two more moves without ending up worse. Winning the pawn also counts, if you are clearly better two moves later.",
   "goal": {
    "type": "blockade",
    "square": "d5",

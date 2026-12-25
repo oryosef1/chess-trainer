@@ -1899,7 +1899,7 @@
   "me": "w",
   "text": "Black's light bishop is already out on g6. Get a knight to e5 and keep it there, with your other pieces behind it.",
   "src": "From a real game: Sychev against Bernadskiy, 2025.",
-  "goalText": "Put a knight on e5 and keep it there.",
+  "goalText": "Put a knight on e5 where no black knight, bishop or pawn can take it, and keep it there for two more moves without ending up worse.",
   "goal": {
    "type": "outpost",
    "square": "e5",
@@ -1948,7 +1948,7 @@
   "me": "b",
   "text": "You want to play c5 and hit d4. Do not rush it: while your king is in the middle, White answers c5 with d5.",
   "src": "From a real game: Mazur against Cernousek, 2023.",
-  "goalText": "Play c5 and do not end up worse.",
+  "goalText": "Get ready first, then play c5. Two moves later you must not be worse.",
   "goal": {
    "type": "break",
    "from": "c6",

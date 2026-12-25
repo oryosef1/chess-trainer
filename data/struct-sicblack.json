@@ -1774,7 +1774,7 @@
   "me": "b",
   "text": "A White knight stands on d5. Push it away with your e-pawn, then get your d-pawn to d5.",
   "src": "From a real game: Diaz Perez against Zeng, 2024.",
-  "goalText": "Play d5 and do not end up worse.",
+  "goalText": "Get ready first, then play d5. Two moves later you must not be worse.",
   "goal": {
    "type": "break",
    "from": "d6",
@@ -1819,7 +1819,7 @@
   "me": "b",
   "text": "Castle first. Then push your b-pawn to b4 and chase the c3 knight.",
   "src": "From a real game: Movahed against Narayanan, 2024.",
-  "goalText": "Play b4 and do not end up worse.",
+  "goalText": "Play b4. Two moves later you must not be worse.",
   "goal": {
    "type": "break",
    "from": "b5",
