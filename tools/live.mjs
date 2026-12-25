@@ -1,10 +1,12 @@
-// The check after a release: the published site's own files, played as a returning player.
+// The check after a release: the published site's own files, played as a returning player. Run it from the checkout that was pushed: the site
+// must serve that checkout's V (not deployed yet, or the push did not happen: it fails).
 //   node tools/live.mjs [backup.json]          (CT_LIVE=<address>: another copy of the site than the published one)
 // 0. The site serves one whole version: every SHELL file of its sw.js, and every data file, is byte for byte what its shell.json lists (an install takes nothing else,
 // so a release that was not stamped, tools/stamp.mjs, never reaches an installed app: this is where it shows). 1. A fresh visitor on the real address reaches the sign-in screen. 2. The same files through a small local proxy: the page is then on
 // localhost, so ?dev (memory mode, no sign-in, nothing saved) works, with the backup loaded. Every main page must open with no error.
 import http from 'node:http';
 import https from 'node:https';
+import { readFileSync } from 'node:fs';
 import { launch, openApp, loadBackup, errors } from '../e2e/helpers.mjs';
 import { readWorker, sha, wrong } from './stamp.mjs';
 
@@ -18,6 +20,11 @@ const get = async f => {
   if (!r.ok) throw new Error(`${f} ${r.status}`);
   return Buffer.from(await r.arrayBuffer());
 };
+const mine = readWorker(readFileSync(new URL('../sw.js', import.meta.url), 'utf8')).v;
+try {
+  const served = readWorker(String(await get('sw.js'))).v;
+  if (served !== mine) { check(`the site serves ${mine}, the version this check was started from`, false, `it serves ${served}: not deployed yet (try again in a few minutes), not pushed, or this checkout is another release`); console.log('1 FAILED'); process.exit(1); }
+} catch (e) { check('the site has sw.js', false, e.message); console.log('1 FAILED'); process.exit(1); }
 try {
   const { v, shell } = readWorker(String(await get('sw.js'))), listed = JSON.parse(await get('shell.json'));
   const files = {}, data = {}, todo = [...shell.map(e => [e, files]), ...Object.keys(listed.data || {}).map(e => [e, data])];
