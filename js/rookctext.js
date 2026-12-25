@@ -70,6 +70,7 @@ export const T = {
   cardWin: 'You are winning. Keep the win.',
   cardDraw: 'This is a draw. Hold it.',
   cardWrong: 'Look at both kings, the rook and the pawn again.',
+  cardWinGone: san => `After ${san} it is no longer a win.`,
   cardLost: (san, pawns) => `You played ${san}: ${pawns} pawns worse.`,
   cardLostBig: san => `You played ${san} and missed a forced win.`,
   cardAnswer: san => `The move was ${san}.`,
@@ -87,7 +88,7 @@ export const T = {
 export const SAMPLES = {
   done: [[0, 10], [1, 10], [10, 10]], demoN: [[1, 2], [2, 3]], positions: [[1], [3], [5]], play: [[1], [4]], holdCount: [[1, 12], [12, 12], [1, 15]], taskHoldW: [[12], [15]], taskHoldB: [[12], [15]],
   slowWin: [[40]], hisReply: [['Rb4'], ['Kc7'], ['a8=Q']], heldMoves: [[12], [15]], bestWas: [['Rb4'], ['Rf1+']], result: [[0, 4], [3, 4], [5, 5]],
-  cardLost: [['Rb4', '2.3']], cardLostBig: [['Rb4']], cardAnswer: [['Rb4']], skillRow: [[0, 10], [3, 10]], skillSolved: [[1], [4]],
+  cardWinGone: [['Rb4']], cardLost: [['Rb4', '2.3']], cardLostBig: [['Rb4']], cardAnswer: [['Rb4']], skillRow: [[0, 10], [3, 10]], skillSolved: [[1], [4]],
 };
 export const allTexts = () => {
   const out = [];

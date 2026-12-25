@@ -247,6 +247,7 @@ export const HE_ROOKC = {
   "Each card says if you are winning or holding a draw. Find the move that keeps it.": "כל כרטיס אומר אם אתה מנצח או מחזיק תיקו. תמצא את המסע ששומר על זה.",
   "⟦0⟧ hits his ⟦1⟧ ⟦2⟧: if it takes on ⟦3⟧, your ⟦4⟧ takes his ⟦5⟧.": "⟦0⟧ תוקף את ה⟦2⟧ שלו ב־⟦1⟧: אם הוא לוקח ב־⟦3⟧, ה⟦4⟧ שלך לוקח את ה⟦5⟧ שלו.",
   "Your ⟦0⟧ goes after ⟦1⟧, his only ⟦2⟧, and he cannot keep it.": "ה⟦0⟧ שלך הולך על ⟦1⟧, ה⟦2⟧ היחיד שלו, והוא לא יוכל להחזיק בו.",
+  "After ⟦0⟧ it is no longer a win.": "אחרי ⟦0⟧ זה כבר לא ניצחון.",
   "He takes your ⟦0⟧ ⟦1⟧, and then ⟦2⟧ goes after his ⟦3⟧ ⟦4⟧. Only that ⟦5⟧ move still wins.": "הוא לוקח את ה⟦1⟧ שלך ב־⟦0⟧, ואז ⟦2⟧ תוקף את ה⟦4⟧ שלו ב־⟦3⟧. רק מסע ה⟦5⟧ הזה עדיין מנצח.",
   "Your ⟦0⟧ takes one of his two passed pawns, and one alone will not beat you.": "ה⟦0⟧ שלך לוקח את אחד משני הרגלים החופשיים שלו, ואחד לבדו לא ינצח אותך.",
   "Take with the ⟦0⟧: your ⟦1⟧ can then walk to ⟦2⟧ and ⟦3⟧ and help your ⟦4⟧ ⟦5⟧.": "תיקח עם ה⟦0⟧: אחר כך ה⟦1⟧ שלך יוכל ללכת ל־⟦2⟧ ול־⟦3⟧ ולעזור ל⟦5⟧ שלך ב־⟦4⟧.",

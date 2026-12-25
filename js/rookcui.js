@@ -319,7 +319,9 @@ export function makeRookCUI(env) {
       bsSet(view, 'wrong', { say: T.cardWrong, why: '', small: '', act: btns(['showme', 'Show me', 'alt'], ['retry', esc(T.retry)]) });
       on('#showme', () => show(best)); on('#retry', () => { board.lastMove(null); ask(); state('play'); });
       busy = false; board.enable(C.me);
-      reason(t => { if ($('#retry')) $('#say').textContent = t; });
+      // a won tablebase card: every move off its list gives the win away, which says more than "clearly weaker"
+      const gave = C.src === 'tb' && winning ? T.cardWinGone(env.uciToSan(C.fen, uci)) : '';
+      reason(t => { if ($('#retry')) $('#say').textContent = gave && /clearly weaker/.test(t) ? gave : t; });
     };
     ask(); menu();
     await board.set(C.fen, false); if (gone()) return; board.enable(C.me); document.body.dataset.poReady = '1'; state('play');
