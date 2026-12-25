@@ -266,6 +266,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (url.origin === location.origin && url.searchParams.has('ct-net')) return; // (index.html asks whether the server really answers)
   if (url.origin === location.origin) {
     const own = req.mode === 'navigate' ? /[?&](signin|noiso)\b/.test(url.search) : null;
     const p = url.pathname;
