@@ -1,26 +1,42 @@
 // The check after a release: the published site's own files, played as a returning player.
-//   node tools/live.mjs [backup.json]
-// 1. A fresh visitor on the real address reaches the sign-in screen. 2. The same files through a small local proxy: the page is then on
+//   node tools/live.mjs [backup.json]          (CT_LIVE=<address>: another copy of the site than the published one)
+// 0. The site serves one whole version: every SHELL file of its sw.js is byte for byte what its shell.json lists (an install takes nothing else,
+// so a release that was not stamped, tools/stamp.mjs, never reaches an installed app: this is where it shows). 1. A fresh visitor on the real address reaches the sign-in screen. 2. The same files through a small local proxy: the page is then on
 // localhost, so ?dev (memory mode, no sign-in, nothing saved) works, with the backup loaded. Every main page must open with no error.
 import http from 'node:http';
 import https from 'node:https';
 import { launch, openApp, loadBackup, errors } from '../e2e/helpers.mjs';
+import { readWorker, sha, wrong } from './stamp.mjs';
 
-const HOST = 'oryosef1.github.io', PATH = '/chess-trainer', backup = process.argv[2];
+const SITE = new URL((process.env.CT_LIVE || 'https://oryosef1.github.io/chess-trainer').replace(/\/*$/, '/')), PATH = SITE.pathname.replace(/\/$/, '');
+const backup = process.argv[2], web = SITE.protocol === 'https:' ? https : http;
 let bad = 0;
 const check = (what, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? '  ' + detail : ''}`); if (!ok) bad++; };
 
-{ const { page, close } = await launch({ phone: true, baseURL: `https://${HOST}${PATH}` });
+const get = async f => {
+  const r = await fetch(new URL(f, SITE), { cache: 'no-store', headers: { 'user-agent': 'curl/8' }, signal: AbortSignal.timeout(60000) });
+  if (!r.ok) throw new Error(`${f} ${r.status}`);
+  return Buffer.from(await r.arrayBuffer());
+};
+try {
+  const { v, shell } = readWorker(String(await get('sw.js'))), listed = JSON.parse(await get('shell.json'));
+  const files = {}, todo = [...shell];
+  await Promise.all(Array.from({ length: 8 }, async () => { for (let e; (e = todo.shift()) !== undefined;) files[e] = sha(await get(e)); }));
+  const problems = wrong(listed, { v, files });
+  check(`the site serves ${v} as its shell.json lists it (${shell.length} files)`, !problems.length, problems.slice(0, 5).join(' | '));
+} catch (e) { check('the site has sw.js, shell.json and every SHELL file', false, e.message); }
+
+{ const { page, close } = await launch({ phone: true, baseURL: SITE.href.replace(/\/$/, '') });
   const errs = errors(page), t = Date.now();
-  await page.goto(`https://${HOST}${PATH}/`);
+  await page.goto(SITE.href);
   const ok = await page.waitForFunction(() => /Sign in with Google/.test(document.body.innerText), null, { timeout: 40000 }).then(() => true, () => false);
   check('a fresh visitor reaches the sign-in screen', ok && !errs.list.length, `${Date.now() - t} ms ${errs.list.slice(0, 2).join(' | ')}`);
   await close(); }
 
-const agent = new https.Agent({ keepAlive: true, maxSockets: 12 });
+const agent = new web.Agent({ keepAlive: true, maxSockets: 12 });
 const proxy = http.createServer((q, r) => {
   if (!q.url.startsWith(PATH + '/')) { r.writeHead(404); r.end(); return; }
-  https.get({ host: HOST, path: q.url, agent, headers: { 'user-agent': 'curl/8' } }, x => { const h = { ...x.headers }; delete h['strict-transport-security']; r.writeHead(x.statusCode, h); x.pipe(r); })
+  web.get({ host: SITE.hostname, port: SITE.port || undefined, path: q.url, agent, headers: { 'user-agent': 'curl/8' } }, x => { const h = { ...x.headers }; delete h['strict-transport-security']; r.writeHead(x.statusCode, h); x.pipe(r); })
     .on('error', e => { r.writeHead(502); r.end(String(e)); });
 });
 await new Promise(done => proxy.listen(0, done));
