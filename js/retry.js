@@ -116,8 +116,8 @@ export async function gradeMove({ fen, uci, me, lines = [], end = null, search, 
 }
 
 // A move about to be called right although it is not the best and loses nearly as much as the rule allows is looked at once more, deeper:
-// the first search (depth 16) is too generous there. Measured 2026-12-26 on 80 accepted answers that were not the best: 34 lose more than
-// CONFIRM_LOSS by a second engine, and the deeper pair takes back about one in three of those, for 3 to 6 s of waiting. The rule is the same
+// the first search (depth 16) can be too generous there (measured 2026-12-26, README "A narrow yes": the deeper pair took back 5 of the 11
+// it was asked about; 3 to 6 s of waiting). The rule is the same
 // one with the deeper values; a deeper search that fails, is late or stays shallow changes nothing.
 export const CONFIRM_LOSS = 6, CONFIRM = { depth: 22, floor: 18, movetime: 6000, spare: 4000 };
 export const doubtful = (r, { uci, lines = [] }) => !!r && r.tried != null && r.best != null && r.best - r.tried > CONFIRM_LOSS
