@@ -364,6 +364,60 @@ export const WPIECES = [
   "group": "The start, and the Max Lange (3...Nf6)"
  },
  {
+  "id": "w-ml-qh5-be7",
+  "name": "Anderssen Attack: 8...Qh5 9.Nxe4 Be6 10.Bg5 Be7",
+  "requires": [
+   "w-ml-qh5"
+  ],
+  "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O Nxe4 Re1 d5 Bxd5 Qxd5 Nc3 Qh5 Nxe4 Be6 Bg5 Be7 Bxe7 Kxe7 Ng3 Qc5 b4 Qxb4 Nf5+ Kf8 Rb1 Qc4 N5xd4",
+  "from": 19,
+  "why": {
+   "Bxe7": "Trade on e7. If Black takes back with the knight, 12.Nxd4 wins the d4 pawn with a clear edge.",
+   "Ng3": "Attack the queen. The knight also aims at f5.",
+   "b4": "Offer a pawn to pull the queen off the fifth rank, so it cannot answer Nf5+ with ...Qxf5.",
+   "Nf5+": "Check. Your rook pins the bishop on e6, so nothing can take the knight.",
+   "Rb1": "The rook takes the open b-file and hits the queen.",
+   "N5xd4": "Take the d4 pawn. Your knights stand in the centre."
+  },
+  "quiz": {
+   "before": "Bxe7",
+   "q": "Black offers a trade with ...Be7. What is best?",
+   "mark": [
+    "e7",
+    "h5"
+   ],
+   "options": [
+    {
+     "san": "Bxe7",
+     "t": "Bxe7, trading bishops",
+     "why": "Right. Black's king has to come to the middle, or his knight takes and you win the d4 pawn (engine: White about +0.8)."
+    },
+    {
+     "san": "Ng3",
+     "t": "Ng3, hitting the queen",
+     "why": "...Qg6 and after the trades on e7 your edge is almost gone (engine: about equal)."
+    },
+    {
+     "san": "Nxd4",
+     "t": "Nxd4, taking the pawn",
+     "why": "...Qxd1 trades queens, and your attack is over (engine: about equal)."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "You are a pawn down, but your pieces are much more active and Black's king on f8 can no longer castle (engine: White about +0.7). Look for Nxe6+ to break up his pawns.",
+   "q": "Why is White better a pawn down?",
+   "options": [
+    "Black's king cannot castle and your pieces are active",
+    "Black's queen is trapped",
+    "Black has no rooks"
+   ],
+   "answer": 0
+  },
+  "group": "The start, and the Max Lange (3...Nf6)"
+ },
+ {
   "id": "w-ml-qd8",
   "name": "Anderssen Attack: 8...Qd8 9.Rxe4+",
   "requires": [
@@ -750,6 +804,112 @@ export const WPIECES = [
     "His king has already moved",
     "Your rook attacks f8",
     "His rook has moved"
+   ],
+   "answer": 0
+  },
+  "group": "The start, and the Max Lange (3...Nf6)"
+ },
+ {
+  "id": "w-ml-ng4-oo",
+  "name": "Max Lange: 6...Ng4 7.Bf4 O-O 8.h3",
+  "requires": [
+   "w-ml-ng4"
+  ],
+  "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O Bc5 e5 Ng4 Bf4 O-O h3 Nh6 Bxh6 gxh6 c3 dxc3 Nxc3 d6 Ne4",
+  "from": 13,
+  "why": {
+   "h3": "Ask the g4 knight at once. If it takes on e5 instead of going back, Black loses a knight for a pawn.",
+   "Bxh6": "Take the knight. The g-pawn takes back, and the pawns in front of Black's king are broken.",
+   "c3": "Challenge the d4 pawn. After ...dxc3 Nxc3 your last knight is out.",
+   "Nxc3": "Take back with the knight. Both knights and your bishop are now active.",
+   "Ne4": "Bring the knight to the centre: it hits the c5 bishop."
+  },
+  "quiz": {
+   "before": "h3",
+   "q": "Black castled, and his knight on g4 hits e5. What is best?",
+   "mark": [
+    "g4",
+    "e5"
+   ],
+   "options": [
+    {
+     "san": "h3",
+     "t": "h3, attacking the knight",
+     "why": "Right. The knight has to choose, and if it goes back to h6 your bishop takes it (engine: White about +0.6)."
+    },
+    {
+     "san": "c3",
+     "t": "c3, attacking d4",
+     "why": "...d6 hits e5 and the centre opens for Black. Your edge is gone (engine: about equal)."
+    },
+    {
+     "san": "Re1",
+     "t": "Re1, guarding e5",
+     "why": "...d5 hits your bishop and Black takes over the centre (engine: Black about +0.8)."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "You are a pawn down, but the pawns in front of Black's king are broken and your pieces are active (engine: White about +0.5). If ...Bf5, take the bishop on c5 and play Qb3, hitting b7.",
+   "q": "What did you get for the pawn?",
+   "options": [
+    "Black's king lost its pawn cover and your pieces are active",
+    "Black's king is stuck in the centre",
+    "Black's queen is trapped"
+   ],
+   "answer": 0
+  },
+  "group": "The start, and the Max Lange (3...Nf6)"
+ },
+ {
+  "id": "w-ml-ng4-be7",
+  "name": "Max Lange: 6...Ng4 7.Bf4 d6 8.exd6 Bxd6 9.Re1+ Be7",
+  "requires": [
+   "w-ml-ng4"
+  ],
+  "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O Bc5 e5 Ng4 Bf4 d6 exd6 Bxd6 Re1+ Be7 h3 Nf6 Bb5 O-O Bxc6 bxc6 Nxd4 Qd7 Nc3",
+  "from": 17,
+  "why": {
+   "h3": "Ask the knight at once. Taking on f2 would cost Black a knight for a pawn.",
+   "Bb5": "Pin the c6 knight, which guards d4.",
+   "Bxc6": "Take the knight that guards d4. Black gets doubled c-pawns.",
+   "Nxd4": "Win the pawn back. The knight also hits the c6 pawn.",
+   "Nc3": "Develop the last knight. Black's queenside pawns are weak."
+  },
+  "quiz": {
+   "before": "Bxc6",
+   "q": "Black castled. How do you win the d4 pawn back?",
+   "mark": [
+    "c6",
+    "d4"
+   ],
+   "options": [
+    {
+     "san": "Bxc6",
+     "t": "Bxc6, taking the defender",
+     "why": "Right. Black takes back, and Nxd4 wins the pawn back (engine: White about +0.7)."
+    },
+    {
+     "san": "c3",
+     "t": "c3, attacking d4",
+     "why": "...Bd6 offers a trade of bishops and your edge is gone (engine: about equal)."
+    },
+    {
+     "san": "Bg5",
+     "t": "Bg5, hitting the f6 knight",
+     "why": "...h6 Bh4 Bd7 and Black is fine (engine: about equal)."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Material is level, and Black's pawns on a7, c7 and c6 are weak. Aim your pieces at them (engine: White about +0.7).",
+   "q": "Which pawns are weak?",
+   "options": [
+    "Black's a- and c-pawns",
+    "Black's kingside pawns",
+    "Your b- and c-pawns"
    ],
    "answer": 0
   },
@@ -4603,6 +4763,59 @@ export const WPIECES = [
   "group": "The start, and the Max Lange (3...Nf6)"
  },
  {
+  "id": "w-tk-d6-nxd4",
+  "name": "Two Knights: 5...d6 6.Nxd4 Nxd4",
+  "requires": [
+   "w-tk-d6"
+  ],
+  "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O d6 Nxd4 Nxd4 Qxd4 Be7 Nc3 O-O Bf4 a6 a4 Be6 Rad1",
+  "from": 11,
+  "why": {
+   "Qxd4": "Take back with the queen. You get your piece back, and the queen stands well in the centre.",
+   "Nc3": "Develop and guard e4.",
+   "Bf4": "Develop: the bishop and the queen both look at d6.",
+   "a4": "Stop ...b5, which would hit your bishop.",
+   "Rad1": "Put a rook behind your queen, against the d6 pawn."
+  },
+  "quiz": {
+   "before": "Qxd4",
+   "q": "Black traded knights on d4. Bxf7+ looks tempting here. What is best?",
+   "mark": [
+    "d4",
+    "f7"
+   ],
+   "options": [
+    {
+     "san": "Qxd4",
+     "t": "Qxd4, taking back",
+     "why": "Right. You have your piece back, and your queen is strong in the centre."
+    },
+    {
+     "san": "Bxf7+",
+     "t": "Bxf7+, a check first",
+     "why": "...Kxf7 Qxd4 and you have a pawn for a bishop: Black is winning."
+    },
+    {
+     "san": "Be3",
+     "t": "Be3, hitting the knight",
+     "why": "...Nc6 and you are a knight down: Black is winning."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "You have more space and the d6 pawn to aim at (engine: White about +0.4). Next, bring your other rook to e1.",
+   "q": "What do you aim at?",
+   "options": [
+    "The d6 pawn",
+    "The a8 rook",
+    "The h7 pawn"
+   ],
+   "answer": 0
+  },
+  "group": "The start, and the Max Lange (3...Nf6)"
+ },
+ {
   "id": "w-tk-4d6-nxd4",
   "name": "Two Knights: 4...d6 5.O-O exd4 6.Nxd4: 8...Nxd4",
   "requires": [
@@ -6927,4 +7140,4 @@ export const WPIECES = [
  }
 ];
 // learning order: the Max Lange first, then the French and Sicilian
-export const WORDER = ["w-trunk","w-hung","w-tk-d4","w-tk-d6","w-tk-nxe4-d5","w-tk-nxe4-d6","w-ml-nxe4","w-ml-qg6","w-ml-qa5","w-ml-qa5-be7","w-ml-qc4","w-ml-qd7","w-ml5-fxg7","w-ml5-be7","w-ml5-be7-bg4","w-ml5-f6","w-ml5-f6-kg6","w-ml5-qd5","w-ml5-ne7","w-ml-ng4","w-ml-ng4-nf6","w-ml-ne4","w-ml-ng8","w-ml-be7","w-ml-be7-oo","w-ml-d5","w-ml-be7-nxe4","w-ml-be7-c5","w-ml-be7-b6","w-ml-d5-be6","w-ml-be7-c6","w-bc5-ml","w-fr-adv","w-fr-cxd4","w-fr-nh6","w-fr-nf3bd7","w-al-d5","w-al-d5-qd6","w-ml-qh5","w-ml-qd8","w-bc5-bxd4","w-bc5-bxd4-h6","w-fr-c4","w-fr-c4-ne7","w-fr-bd7","w-fr-bd7-nc4","w-fr-c5","w-al-nf6","w-al-nf6-nc3","w-al-nf6-e6","w-al-nf6-bg4","w-al-nc6","w-al-nc6-qa5","w-al-d6","w-al-d6-nb8","w-al-d6-ne7","w-al-e6","w-al-g6","w-al-g6-f6","w-al-nc6-g6","w-al-nc6-g6-bg7","w-al-g6-bg7","w-al-g6-bg7-e6","w-al-g6-d5"];
+export const WORDER = ["w-trunk","w-hung","w-tk-d4","w-tk-d6","w-tk-d6-nxd4","w-tk-nxe4-d5","w-tk-nxe4-d6","w-ml-nxe4","w-ml-qg6","w-ml-qa5","w-ml-qa5-be7","w-ml-qc4","w-ml-qd7","w-ml5-fxg7","w-ml5-be7","w-ml5-be7-bg4","w-ml5-f6","w-ml5-f6-kg6","w-ml5-qd5","w-ml5-ne7","w-ml-ng4","w-ml-ng4-oo","w-ml-ng4-be7","w-ml-ng4-nf6","w-ml-ne4","w-ml-ng8","w-ml-be7","w-ml-be7-oo","w-ml-d5","w-ml-be7-nxe4","w-ml-be7-c5","w-ml-be7-b6","w-ml-d5-be6","w-ml-be7-c6","w-bc5-ml","w-fr-adv","w-fr-cxd4","w-fr-nh6","w-fr-nf3bd7","w-al-d5","w-al-d5-qd6","w-ml-qh5","w-ml-qh5-be7","w-ml-qd8","w-bc5-bxd4","w-bc5-bxd4-h6","w-fr-c4","w-fr-c4-ne7","w-fr-bd7","w-fr-bd7-nc4","w-fr-c5","w-al-nf6","w-al-nf6-nc3","w-al-nf6-e6","w-al-nf6-bg4","w-al-nc6","w-al-nc6-qa5","w-al-d6","w-al-d6-nb8","w-al-d6-ne7","w-al-e6","w-al-g6","w-al-g6-f6","w-al-nc6-g6","w-al-nc6-g6-bg7","w-al-g6-bg7","w-al-g6-bg7-e6","w-al-g6-d5"];
