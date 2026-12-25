@@ -356,12 +356,17 @@ setTimeout(stuckCard, 8000);
   var go = function () { location.reload(); };
   var leave = function (before) { reloading = true; Promise.resolve(before && before()).then(go, go); };
   var once = function () { try { if (Date.now() - sessionStorage.getItem('ctSwap') < 20000) return false; sessionStorage.setItem('ctSwap', Date.now()); return true; } catch (e) { return false; } };
-  // sw.js says whether any other page is still loading; no answer in time counts as one that is
+  // sw.js says whether any other page is still loading; no answer in time counts as one that is. A released worker (to ct-v71) cannot be
+  // asked and leaves no pins-ct: under one, the newer worker is let in as before (those took over at once).
   var alone = function (yes, no) {
     var over = false, done = function (ok) { if (over) return; over = true; clearTimeout(t); if (ok) yes(); else no(); };
-    var t = setTimeout(done, 1500, false), ch = new MessageChannel();
-    ch.port1.onmessage = function (e) { done(e.data === true); };
-    sw.controller.postMessage('ct-alone', [ch.port2]);
+    var t = setTimeout(done, 1500, false);
+    caches.has('pins-ct').then(function (asks) {
+      if (!asks) return done(true);
+      var ch = new MessageChannel();
+      ch.port1.onmessage = function (e) { done(e.data === true); };
+      sw.controller.postMessage('ct-alone', [ch.port2]);
+    }).catch(function () { done(false); });
   };
   var swap = function (w, before, late) {
     var over = false, t = setTimeout(function () { over = true; late(); }, 3000);
@@ -397,8 +402,10 @@ setTimeout(stuckCard, 8000);
     asked = Date.now(); reg.update().catch(function () {});
   });
   // The worker (offline, and the cross-origin isolation the engine's threads need) is registered once the first screen is up (the app's ct-ready
-  // event) and the page is idle, so its install never competes with the first load for the network; 20 s after load at the latest.
-  var done = false, register = function () { if (done) return; done = true; sw.register('sw.js').then(function (r) { reg = r; }).catch(function () {}); };
+  // event) and the page is idle, so its install never competes with the first load for the network; 20 s after load at the latest. Then it is
+  // asked for a newer version: registering the same file again does not look for one, and the browser's own look on opening a page can wait until
+  // that page is closed.
+  var done = false, register = function () { if (done) return; done = true; sw.register('sw.js').then(function (r) { reg = r; asked = Date.now(); return r.update(); }).catch(function () {}); };
   // (the first screen is up: the worker may drop what only the pages before this one used)
   addEventListener('ct-ready', function () { if (sw.controller) sw.controller.postMessage('ct-prune'); });
   addEventListener('ct-ready', function () { setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(register, { timeout: 5000 }); else register(); }, 3000); });

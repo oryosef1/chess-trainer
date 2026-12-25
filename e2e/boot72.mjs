@@ -1,9 +1,9 @@
 // The app always starts from one complete saved version (sw.js, index.html, tools/stamp.mjs). Its own server can stall, half-send, refuse,
 // answer with a portal page, drop every request and swap releases; a release is the repo's files under another V, with its own shell.json and a
-// mark in js/app.js and css/base.css, so a mix of two releases is seen. The released worker it replaces comes from git (36bc01d, ct-v69).
+// mark in js/app.js and css/base.css, so a mix of two releases is seen. The released workers it replaces come from git (RELEASED below).
 // The worker runs with the strict check (no localhost leniency) and shorter time limits. Google's two hosts are stand-ins of this test's own, and
 // no other host answers. The app runs on the real load path (signed in, Firestore faked: e2e/fakefb.mjs).
-//   CT_E2E=boot72 node e2e/run.mjs        CT_ONLY=first,faults,fix,tabs,apply,broken,sdk,data,step narrows it
+//   CT_E2E=boot72 node e2e/run.mjs        CT_ONLY=first,faults,fix,tabs,together,mend,apply,broken,sdk,data,step narrows it
 import http from 'node:http';
 import https from 'node:https';
 import { readFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
@@ -17,7 +17,8 @@ import { shot } from './helpers.mjs';
 import { readWorker, fileOf, sha, text } from '../tools/stamp.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const OLD = '36bc01d'; // the released worker before this one: network first, skipWaiting at once
+// the released workers before this one (network first, skipWaiting at once), each with the commit it was released from
+const RELEASED = [['ct-v70', 'fb833ae'], ['ct-v71', '0674816']];
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.wasm': 'application/wasm', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json', '.wav': 'audio/wav' };
 const PORTAL = '<!doctype html><title>Wi-Fi</title><h1>Please sign in to use this network</h1>';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -363,6 +364,53 @@ export async function boot72() {
     check(await until(async () => !(await workers(a)).caches.includes('ct-v72'), 10000), 'two tabs: then the older cache goes', await workers(a));
   });
 
+  // ---------- two tabs reload at once (a computer restoring them) while a newer version waits ----------
+  await part('together', async ({ installed }) => {
+    // what of the app's own did not come through a worker: asked of the server under a running page
+    const straight = p => p.evaluate(() => performance.getEntriesByType('resource').filter(e => e.name.startsWith(location.origin) && !e.workerStart && !/ct-net|\/sw\.js/.test(e.name)).map(e => e.name.slice(location.origin.length)).slice(0, 5));
+    const bad = [];
+    let last;
+    for (let i = 0; i < 8; i++) { // (a fresh install each time: a version that got in is not waiting any more)
+      const { st, ctx, page: a } = await installed(v72);
+      const b = await openPage(ctx, st, db);
+      st.rel = v73;
+      if (await update(a) !== 'installed') bad.push({ try: i, no: 'waiting version' });
+      const first = a.reload({ waitUntil: 'commit' });
+      await sleep(60 + 10 * (i % 5));
+      await Promise.all([first, b.reload({ waitUntil: 'commit' })]);
+      for (const [name, p] of [['a', a], ['b', b]]) {
+        const s = await drawn(p), net = s ? await straight(p) : [];
+        if (!s || s.rel !== s.css || net.length) bad.push({ try: i, tab: name, rel: s && s.rel, css: s && s.css, net });
+      }
+      last = [a, b];
+      if (bad.length) break;
+    }
+    check(!bad.length, 'together: in 8 tries each tab drew one version, all of it through a worker', bad.slice(0, 3));
+    for (const p of last) await freeSwap(p);
+    for (const p of last) {
+      await go(p, 'today'); await go(p, 'openings');
+      check(await until(async () => on(await state(p), 'ct-v73'), 20000), 'together: and the new version gets in at a later tab change', await state(p));
+    }
+  });
+
+  // ---------- a version's cache that lost files ----------
+  await part('mend', async ({ installed }) => {
+    const { st, page } = await installed(v72);
+    const lost = ['js/app.js', 'css/base.css', 'game.html'];
+    const held = () => page.evaluate(async fs => { const c = await caches.open('ct-v72'); return Promise.all(fs.map(async f => !!await c.match(f))); }, lost);
+    const whole = () => page.evaluate(async es => { const c = await caches.open('ct-v72'); return (await Promise.all(es.map(e => c.match(e)))).filter(r => !r).length; }, v72.shell());
+    await page.evaluate(async fs => { const c = await caches.open('ct-v72'); for (const f of fs) await c.delete(f); }, lost);
+    await page.reload();
+    check(on(await drawn(page), 'ct-v72'), 'mend: with files gone from the cache, a start with a network draws', await state(page));
+    check(await until(async () => (await held()).every(Boolean), 20000), 'mend: and they are back, also the one no page asked for', await held());
+    await page.evaluate(() => caches.delete('ct-v72'));
+    await page.reload(); await drawn(page);
+    check(await until(async () => await whole() === 0, 30000), 'mend: the whole cache gone: every file of the version is back after one start', { missing: await whole() });
+    st.down = true;
+    await page.reload();
+    check(on(await drawn(page), 'ct-v72'), 'mend: and the next start is there with no server', await state(page));
+  });
+
   // ---------- a broken release is cured by the next one ----------
   await part('broken', async ({ installed }) => {
     for (const [what, patch] of [
@@ -467,9 +515,11 @@ export async function boot72() {
 
   // ---------- from the released worker (network first, skipWaiting) to this one ----------
   await part('step', async ({ kit }) => {
-    const v69 = release('ct-v69', { ref: OLD });
+    for (const [was, commit] of RELEASED) await from(kit, was, release(was, { ref: commit }));
+  });
+  async function from(kit, was, released) {
     const old = async () => {
-      const k = await kit(v69);
+      const k = await kit(released);
       k.page = await openPage(k.ctx, k.st, db);
       await install(k.page);
       await k.page.reload(); await drawn(k.page);
@@ -486,18 +536,18 @@ export async function boot72() {
       st.rel = v72; st.fault = fault;
       let p = await openPage(ctx, st, db, { ms: 90000 });
       let s = p.first || await state(p);
-      check(p.first && await documents(p) <= 2, `69 to new, closed, ${link}: the first open starts (${s.rel}, ${p.ms} ms, ${await documents(p)} loads)`, s);
-      check(s.rel === s.css, `69 to new, closed, ${link}: code and styles are of one version`, s);
+      check(p.first && await documents(p) <= 2, `${was} to new, closed, ${link}: the first open starts (${s.rel}, ${p.ms} ms, ${await documents(p)} loads)`, s);
+      check(s.rel === s.css, `${was} to new, closed, ${link}: code and styles are of one version`, s);
       st.fault = null; // (the slow link was for the start; over one connection pool the old page's own requests would hold the install for minutes)
-      check(await settled(p), `69 to new, closed, ${link}: the new version installs`, await workers(p));
+      check(await settled(p), `${was} to new, closed, ${link}: the new version installs`, await workers(p));
       await p.close();
       p = await openPage(ctx, st, db);
-      check(on(p.first, 'ct-v72') && await documents(p) <= 2, `69 to new, closed, ${link}: the next open runs the new version (${await documents(p)} loads)`, p.first || await state(p));
-      check(await until(async () => !(await workers(p)).caches.includes('ct-v69'), 10000), `69 to new, closed, ${link}: the old cache is gone`, await workers(p));
+      check(on(p.first, 'ct-v72') && await documents(p) <= 2, `${was} to new, closed, ${link}: the next open runs the new version (${await documents(p)} loads)`, p.first || await state(p));
+      check(await until(async () => !(await workers(p)).caches.includes(was), 10000), `${was} to new, closed, ${link}: the old cache is gone`, await workers(p));
       await ctx.close();
     }
     for (const [tabs, link, fault] of [[1, 'fast', null], [1, 'slow', slowly], [2, 'fast', null], [2, 'slow', slowly]]) {
-      const name = `69 to new, ${tabs} tab${tabs > 1 ? 's' : ''} open, ${link}`;
+      const name = `${was} to new, ${tabs} tab${tabs > 1 ? 's' : ''} open, ${link}`;
       const { st, ctx, page: a } = await old();
       const b = tabs > 1 ? await openPage(ctx, st, db) : null;
       st.rel = v72; st.fault = fault;
@@ -522,13 +572,13 @@ export async function boot72() {
         await go(b, 'openings');
         await sleep(1000);
         const after = await state(b);
-        check(before.rel === 'ct-v69' && after.rel === 'ct-v69' && after.drawn && !b.errors.length, `${name}: the other tab goes on working, not reloaded`, { before: before.rel, got, after, errors: b.errors });
+        check(before.rel === was && after.rel === was && after.drawn && !b.errors.length, `${name}: the other tab goes on working, not reloaded`, { before: before.rel, got, after, errors: b.errors });
         await b.reload(); s = await drawn(b);
         check(on(s, 'ct-v72'), `${name}: and its next load is the new one`, s || await state(b));
       }
       await ctx.close();
     }
-  });
+  }
 
   await br.close(); await db.close(); g.close();
   console.log(failures.length ? `\nboot72: ${failures.length} FAILED\n  ${failures.join('\n  ')}` : '\nboot72: all passed');
