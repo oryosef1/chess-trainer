@@ -9707,7 +9707,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
     const o = document.createElement('div'); o.className = 'aopts'; o.id = 'aopts'; o.innerHTML = optHtml(); root.prepend(o); o.querySelector('#aoptx').focus();
     o.onclick = e => {
       if (e.target.closest('#aoptx') || e.target.dataset.x) return closeOpts();
-      if (e.target.closest('#anew')) { closeOpts(); reset(ANA_START, orient); return; } // (the board is kept when he leaves: this starts over, also from inside a variation, where a phone's bar has no Set up position)
+      if (e.target.closest('#anew')) { closeOpts(); reset(ANA_START, orient); return; } // (the board is kept when he leaves: this starts over)
       if (e.target.closest('#ashare')) { closeOpts(); shareNow(); return; } // (Share is here, not in the top bar: a phone's bar has no room for it beside Flip and the options)
       if (e.target.closest('#ahide')) { // one tap: the engine and everything that comes from it off for thinking alone (or all back on)
         const hide = engOn(); for (const k of ['anaEngine', 'anaArrow', 'anaEval', 'anaLines']) PREF[k] = !hide;

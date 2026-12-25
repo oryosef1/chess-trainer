@@ -846,7 +846,7 @@ html.rtl .exp .expbar{direction:ltr}
 #aact #aback{flex:1 1 auto}
 #aact #aflip{flex:0 0 auto;padding-inline:10px}            /* Flip takes what it needs */
 #aact #apos{flex:1 1 auto;min-width:min-content;padding-inline:4px}   /* "Set up position" goes onto two lines where the bar is narrow, never cut */
-@media (max-width:759px){#aact.invar #aflip,#aact.invar #apos{display:none}}
+@media (max-width:759px){#aact.invar #aflip{display:none}#aact.invar #apos{flex:0 1 auto;min-width:min-content;max-width:8em;line-height:1.2}#aact.invar #apos::before{display:none}}
 @media (min-width:760px) and (max-width:1599px){#aact.invar > :is(#aflip,#apos)::before{display:none}} /* five buttons in one column's width: no icons */
 /* ---- the analysis board's options: a sheet over the page (a card at the bottom on a phone, centred on a computer) ---- */
 .aopts{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center}
