@@ -54,3 +54,12 @@ test('full: when the search again fails, the first answer stays (flagged) and is
   const r = await engine.search(fen, { nodes: 1000, full: true });
   assert.deepEqual(r.l, [{ t: 'c', v: 50, pv: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5', 'a7a6', 'b5a4', 'g8f6'], dp: 12, bnd: 'upper' }]);
 });
+
+test('promote: a queued background search goes to the screen queue and is kept when the screen changes', async () => {
+  const fen = after(START, 'c2c4', 'e7e5');
+  engine.hold();   // (background searches wait)
+  const p = engine.search(fen, { nodes: 1000, bg: true, owner: 'ahead' });
+  engine.promote('ahead'); engine.cancelAll();
+  const r = await p; engine.release();
+  assert.equal(r.b, 'e2e4');
+});

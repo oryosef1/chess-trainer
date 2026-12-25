@@ -78,7 +78,6 @@ export const HE_CARDS = {
   'you played ⟦0⟧ here, in ⟦1⟧ games.': 'שיחקת ⟦0⟧ כאן, ב־⟦1⟧ משחקים.',
   '⟦0⟧ dropped your chances from ⟦1⟧ to ⟦2⟧.': '⟦0⟧ הוריד את הסיכויים שלך מ־⟦1⟧ ל־⟦2⟧.',
   'His best answer: ⟦0⟧.': 'התשובה הטובה ביותר שלו: ⟦0⟧.',
-  '⟦0⟧ is not your line here. Your line is ⟦1⟧:': '⟦0⟧ הוא לא הווריאנט שלך כאן. הווריאנט שלך הוא ⟦1⟧:',
   '⟦0⟧ is not your line here. Your line is ⟦1⟧.': '⟦0⟧ הוא לא הווריאנט שלך כאן. הווריאנט שלך הוא ⟦1⟧.',
   '⟦0⟧ is your move in': '⟦0⟧ הוא המסע שלך בווריאנט',
   'Here': 'כאן',

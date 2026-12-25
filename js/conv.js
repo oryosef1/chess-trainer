@@ -188,6 +188,13 @@ export function recordOk(it, rec, { legalN = null, mineWin = null } = {}) {
   if (legalN != null && acc.length * 2 > legalN) return { ok: false, why: 'half' };
   return { ok: true };
 }
+// the position that takes the place of one that cannot be used. lists: thunks of candidates, the best kind first; the first one that is ready
+// (its record is at hand) wins, else, when a live check is still possible (`live`), the first candidate of all
+export function pickSpare(lists, ready, live = true) {
+  let first = null;
+  for (const list of lists) { const L = list(), it = L.find(ready); if (it) return it; first ||= L[0] || null; }
+  return live ? first : null;
+}
 export const legalCount = fen => { try { return new Chess(fen).moves().length; } catch (e) { return 0; } };
 
 /* ---------- what to say about an item (facts only; the sentences are in js/convtext.js) ---------- */

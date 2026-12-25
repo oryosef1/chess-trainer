@@ -93,6 +93,9 @@ page card, the key-moments conversion line, a threat hint, play-out replays.
     move's cost ("Your Bg4: your chances fall from 92% to 25%") from `lines` or the stored lines; the best line on the board with
     `boardDemo` (up to 6 plies). On a tempting control: the capture's cost and why the piece is defended. A wrong item is
     asked again at the end of the session as an ordinary item, counted once for the rating (as `bcRun`'s `repeated`).
+  - *Shown.* A position is shown only when its engine record is ready: made while the screen loads or while he solves the one
+    before, with a time limit of 6 s. One that cannot be used is replaced before it is seen, so the count stays; only when nothing
+    can take its place is it left out (`punSettle`, `punSpare`).
   - *Rating.* `S.meta.convDrill.pun = { rating, games, right }` from 1400, `drillRate`; difficulty `1900 - 8 * min(swing, 60)` for
     punish (+100 if the best move is quiet), 1500 for a control.
   - *Existing `pos` items.* `positionCandidates` (app.js:388) no longer adds an event in the punish pool; existing `p-` items keep

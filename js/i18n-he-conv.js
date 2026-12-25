@@ -9,7 +9,7 @@ export const HE_CONV = {
   'Punish his mistake: ⟦0⟧ due': 'להעניש את הטעות שלו: ⟦0⟧ לחזרה',
   'He just played ⟦0⟧. Is there a punishment? Find it, or tap Nothing to punish.': 'הוא בדיוק שיחק ⟦0⟧. יש עונש? תמצא אותו, או תלחץ על אין מה להעניש.',
   'Nothing to punish': 'אין מה להעניש',
-  'The engine is looking at this position.': 'המנוע בודק את העמדה הזאת.',
+  'The engine is getting the position ready.': 'המנוע מכין את העמדה.',
   '⟦0⟧ punishes it.': '⟦0⟧ מעניש אותו.',
   '⟦0⟧ punishes it too.': 'גם ⟦0⟧ מעניש אותו.',
   "The engine's first choice was ⟦0⟧.": 'הבחירה הראשונה של המנוע הייתה ⟦0⟧.',
