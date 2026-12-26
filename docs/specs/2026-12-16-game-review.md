@@ -131,6 +131,10 @@ is why one source matters.)
   and after. (2026-12-17) His 3 biggest drops first, then the rest in move order (`keyOrder`). A Miss in a game already lost is left
   out, with a note counting them: his chances under the lost band (`LOST_W` = 30%) before his move or before the slip he missed
   (`lostMiss`). It is left out of what "reviewed" needs too (`mistakePlies`).
+- **Where the review takes him by itself** (Retry a mistake, Next mistake, Next key moment, Fix my mistakes, what "reviewed" waits
+  for): only his Mistakes, Misses and Blunders, and not one made when the game was already lost before the move (under
+  `STOP_LOST_W` = 20%; `stopsAt`, `stopPlies`). An Inaccuracy or a lost-position mistake keeps its label and its row
+  and can be opened by hand, its Retry button included. (The questions of the start page are stricter: none from under `LOST_W`.)
 - Kept from today: the "you left your line" box (`caroMatch`) and, after a loss, "Replay the turning point".
 - Buttons: **Start review** (move 1), **Your mistakes** (first key moment), **Play on**, **Analyze here**.
 - (2026-12-17) A lost game: the primary button is **Fix my mistakes (n)** (n = the moments the drill asks, 1 or 2; Start review is the grey one). (2026-12-25) Once a finished key review has asked all of those positions, the two swap: Start review is primary and the drill is the grey one.
@@ -156,7 +160,7 @@ is why one source matters.)
   - Best, Excellent, Good: "Best was {best}" only when different; Great and Brilliant: one fixed sentence each.
 - **Show line**: the stored best line (`pv`, up to 8 plies) through `boardDemo`; ←/→ and swipe step it; the badge hides; "Back to the
   game" restores.
-- **Retry** (the owner's Inaccuracy, Mistake, Miss, Blunder): the position before; he moves; right when the move is a stored line within 5 of
+- **Retry** (on the owner's Inaccuracy, Mistake, Miss, Blunder by a tap; which of them the review goes to by itself: R1 above): the position before; he moves; right when the move is a stored line within 5 of
   the best (the same rule as `vFix`), else a live check with `budget('recheck')`, MultiPV 3; wrong shows "Not this one" with Try again /
   Show me; nothing graded. (Since replaced: README, "The review's Retry"; a searched grade there allows 2 more than the rule.)
 - Move list with label icons, tap to jump; ←/→, Home/End; **swipe left/right on the board only while board input is off** (not in

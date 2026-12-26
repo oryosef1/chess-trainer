@@ -3,7 +3,7 @@ import { Board, restyleBoards, setsReady, setList, flipHook, inlinePieces, piece
 import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
-import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies, s2Of, QUICK_DEPTH, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, fixMoments, lostMiss, mistakePlies } from './review.js';
+import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies, s2Of, QUICK_DEPTH, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, stopsAt, stopPlies, fixMoments, lostMiss, mistakePlies } from './review.js';
 import { monthUrls, olderUrls, splitPgn, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, EVERY as SYNC_EVERY, RETRY_AT, RECENT_GAME, BACK as SYNC_BACK, SITE_NAME, checkedText, failInfo, failText, relabelInChunks, splitSaved, playable, exportable, seedQueued, queuedOwn, savePendingGame, deepAuto, newestFirst, etaMs, etaText, giveName } from './sync.js';
 import { lookUp, nameAll, ownName, asStored } from './oppnames.js';
 import * as LI from './sites.js'; // games from Lichess (docs/specs/2026-12-19-new-users.md D2)
@@ -57,7 +57,7 @@ import * as HU from './human.js'; // the "Human" opponent: Maia-1 picks the move
 import { T as SPT } from './spartext.js';
 const HUT = { loading: 'Loading the human opponent…', failed: "Couldn't load the human opponent: playing the 1500 engine for now", after: 'After the book he plays:', club: 'Like your opponents', human: 'Like a human' };
 import { installKeys, mainButtons } from './keys.js';
-import { gradeMove, confirmRight, closer, repairs, retryPlies, nextPly, nearestPly, sameMove, TOL, MARGIN, notBestSay } from './retry.js';
+import { gradeMove, confirmRight, closer, repairs, nextPly, nearestPly, sameMove, TOL, MARGIN, notBestSay } from './retry.js';
 import * as RVL from './rvlines.js';
 import { openSetup } from './setupview.js';
 import { seedVars, badMove } from './setup.js';
@@ -2508,7 +2508,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const cr = caroMatch(g);
     const op = cr ? `<div class="helpbox ${cr.who === 'me' ? 'warn' : ''}"><p><b><span>${esc(cr.T.name)}</span>: <span>${esc(cr.who === 'end' ? cr.P.name : (cr.P.group || cr.P.name).replace('The start, and the', 'the'))}</span></b></p><p>${cr.who === 'end' ? (cr.short ? 'The game ended while you were still inside your line.' : 'You followed your line to its end.') : cr.who === 'me' ? `You left your line here: ${esc(plyLabel(cr.L, cr.played))} (your line: ${esc(plyLabel(cr.L, cr.book))}).${pieceItem(cr.P) ? " That move is back in your reviews today." : ''}` : `He left your line with ${esc(plyLabel(cr.L, cr.played))}: a move your tree doesn't cover yet.`}</p><p><a href="#${cr.T.line}-${cr.P.id}">Open the line</a></p></div>` : '';
     const turn = c.score < 1 && ev.length ? ev.slice().sort((a, b) => b.drop - a.drop)[0] : null;
-    const first = km.find(e => OWN_BAD.includes(e.label)) || km[0];
+    const first = km.find(stopsAt) || km[0];
     const cell = (l, side) => { const n = side === 'me' ? ct[l] : ct.opp[l]; return l === 'great' && side === 'opp' ? '<span class="zero">–</span>' : n ? `<button type="button" class="cnt" data-lb="${l}" data-side="${side}">${n}</button>` : '<span class="zero">0</span>'; };
     // the accuracies are one small line: you, then him (their ratings stand over the table of both players, in its fold)
     const accOf = (x, p, key) => `<span class="rvap"><span class="rvpn">${p.you || !p.name ? `<span>${esc(RT.you)}</span>` : tm(p.name)}</span> <b data-count="${key}">${accN(x)}</b></span>`;
@@ -2703,10 +2703,10 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const cb = mv.querySelector('.cur');
     if (cb) mv.scrollTo({ left: cb.offsetLeft - mv.clientWidth / 2 + cb.offsetWidth / 2, top: cb.offsetTop - mv.clientHeight / 2 + cb.offsetHeight / 2, behavior: 'smooth' }); else mv.scrollTo({ left: 0, top: 0 });
   }
-  const keyPlies = () => filt ? filt.plies : keyMoments(g, LB).map(e => e.ply);
+  const keyPlies = () => filt ? filt.plies : keyMoments(g, LB).filter(e => !OWN_BAD.includes(e.label) || stopsAt(e)).map(e => e.ply);
   // the next key moment after this move; past the last one, the first of his mistakes not seen yet (a review started in the middle, from
   // the key moments list, can always be finished with Next: the Today plan's rated games wait for it, docs/specs/2026-12-19-today-plan.md)
-  const nextKey = () => { const k = keyPlies().find(p => p + 1 > cur); if (k != null) return k; const seen = new Set(rev.seen || []); return track && !rev.done ? mistakePlies(g, LB).find(p => !seen.has(p) && p + 1 !== cur) : undefined; };
+  const nextKey = () => { const k = keyPlies().find(p => p + 1 > cur); if (k != null) return k; const seen = new Set(rev.seen || []); return track && !rev.done ? stopPlies(g, LB).find(p => !seen.has(p) && p + 1 !== cur) : undefined; };
   // One main button and at most one quiet one (docs/specs/2026-12-22-ui-plan.md); what the bar does not hold is a row of the top bar's menu.
   // Retry and Show line are the same buttons in either place: the quiet one stands in the bar, the other in the menu
   const barRow = (b, inBar) => {
@@ -2732,7 +2732,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const stuck = fx && !!retry.had && !tried && s !== 'over'; // after a "Closer" try in Fix my mistakes, Skip gives way to "Show me": no leaving without the move
     $('#rv-skip').hidden = !fx || tried || s === 'over' || stuck;
     const fn = $('#rv-fnext'); fn.hidden = !tried; fn.textContent = fix && fix.k + 1 < fix.list.length ? RT.nextMistake : RT.fixLast;
-    const here = !!(L && L.color === me && RV_RETRY.includes(L.label)), canRetry = normal && (here || retryPlies(LB, me).length > 0); // never a dead button
+    const here = !!(L && L.color === me && RV_RETRY.includes(L.label)), canRetry = normal && (here || stopPlies(g, LB).length > 0); // never a dead button
     const canLine = normal && cur > 0 && !!(g.ev[cur - 1] && g.ev[cur - 1].l.length);
     const quiet = canRetry && here ? 'rv-retry' : canLine ? 'rv-line' : canRetry ? 'rv-retry' : null;
     const rb = $('#rv-retry'), lb = $('#rv-line');
@@ -2740,7 +2740,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     lb.hidden = !canLine;
     barRow(rb, rb.hidden || quiet === 'rv-retry'); barRow(lb, lb.hidden || quiet === 'rv-line');
     $('#rv-lback').hidden = !off;
-    const plain = !!retry && !fx, done = s === 'right' || s === 'shown', after = plain && done && nextPly(retryPlies(LB, me), retry.p) != null;
+    const plain = !!retry && !fx, done = s === 'right' || s === 'shown', after = plain && done && nextPly(stopPlies(g, LB), retry.p) != null;
     stateBtn('rv-again', s === 'wrong' && !fx || s === 'unknown', 'Try again', retryAgain, { main: true });
     stateBtn('rv-showme', (plain && (s === 'wrong' || s === 'ask' && !!retry.closer)) || stuck, 'Show me', stuck ? fixGiveUp : retryShowMe);
     stateBtn('rv-rnext', after, RT.nextMistake, nextRetry, { main: true, key: !!(window.matchMedia && matchMedia('(pointer: fine)').matches) });
@@ -2816,7 +2816,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     menuAdd(view, [['rv-sum', esc(RT.backSummary)], ['playhere', 'Play on'], ['analyze', 'Analyze here']]);
     const at0 = fix ? fix.list[fix.k] : cur; // Fix my mistakes opens on the position before his move
     board = new Board($('#b'), { fen: fens[at0], orientation: me, onMove: uci => (retry ? retryMove(uci) : lineMove(uci)) });
-    if (window.__ct) window.__ct.review = { g, fens, me, LB, labels: () => LB, lateDeep: () => lateDeep, cur: () => cur, retry: () => retry, plies: () => retryPlies(LB, me), rv }; // dev only: for the e2e
+    if (window.__ct) window.__ct.review = { g, fens, me, LB, labels: () => LB, lateDeep: () => lateDeep, cur: () => cur, retry: () => retry, plies: () => stopPlies(g, LB), rv }; // dev only: for the e2e
     const bd = $('#b'), layer = document.createElement('div'); layer.className = 'rvlayer'; bd.appendChild(layer);
     // the board redraws its squares a moment after a resize (cm-chessboard defers it with setTimeout): the labels follow after it, not before
     rvRO = new ResizeObserver(() => setTimeout(paintLayer, 0)); rvRO.observe(bd); ONFLIP.add(paintLayer);
@@ -2995,7 +2995,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   function retryHere() {
     const L = cur > 0 ? LB[cur - 1] : null;
     if (L && L.color === me && RV_RETRY.includes(L.label)) return startRetry();
-    const p = nearestPly(retryPlies(LB, me), cur); if (p == null) return;
+    const p = nearestPly(stopPlies(g, LB), cur); if (p == null) return;
     showPos(p + 1).then(() => { if (cur === p + 1) startRetry(); });
   }
   function startRetry() {
@@ -3020,7 +3020,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     document.addEventListener('keydown', RETRY_KEY); LEAVERS.add(() => { document.removeEventListener('keydown', RETRY_KEY); RETRY_KEY = null; });
   }
   function nextRetry() {
-    const n = nextPly(retryPlies(LB, me), retry ? retry.p : cur - 1); if (n == null) return;
+    const n = nextPly(stopPlies(g, LB), retry ? retry.p : cur - 1); if (n == null) return;
     showPos(n + 1).then(() => { if (cur === n + 1) startRetry(); });
   }
   // Try again (after a wrong try, or a check the engine could not make): the position again, his to move
