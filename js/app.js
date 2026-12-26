@@ -4884,6 +4884,7 @@ function vGambitStart(T) {
   const again = !!(S.meta.gambits || {})[T.key], kept = again ? rememberedIn([T]) : null;
   view.innerHTML = gambitStartHtml({ key: T.key, title: T.name, backLabel: trNow('Openings'), line: T.sub, about: GAMBIT_TEXT[T.key].about, lines: T.P.length,
     kept: kept && kept.n + kept.more ? rememberText(kept.n, kept.total, kept.more) : '', main: again ? 'Start it again' : 'Start learning it' });
+  mastersRow(T, [T], true);
   view.querySelector('.t2back').onclick = () => (S.navDepth > 0 ? history.back() : go('openings'));
   $('#gstart').onclick = () => { switchGambit(T.key, true); vTree(T); };
 }
@@ -4923,6 +4924,7 @@ function vTree(T, { show = '' } = {}) {
   view.innerHTML = openingHtml({ key: T.key, title: T.name, backLabel: trNow('Back'), done: kept.n, prove: kept.more, total: kept.total, due: dueN, pend: resetNotice(trees) + (pendInline ? pendHtml : ''), chapters, main, quiet, reason,
     more: `${pendInline ? '' : pendHtml}${facts}${parked}${resetRow(trees)}${trees.map(treeReport).join('')}${T.gambit ? gambitAwayHtml(GAMBIT_TEXT[T.key].about) : ''}`, moreOpen: opOpen().has(`${T.key}:more`) });
   keepOpen(T.key);
+  mastersRow(T, trees, 2 + chapters.length + (main ? 1 : 0) + (quiet ? 1 : 0) + (pendN && pendInline ? 1 : 0) + 1 <= 12);
   // the chapter the address names, when it is far down the page (chapters above it left open): in view, after route()'s scroll to the top
   if (show) requestAnimationFrame(() => { const d = view.querySelector(`details[data-ch="${show}"]`); if (d && d.getBoundingClientRect().top > window.innerHeight / 2) d.scrollIntoView({ block: 'start' }); });
   view.querySelector('.t2back').onclick = () => (S.navDepth > 0 ? history.back() : go('openings'));
@@ -4939,6 +4941,20 @@ function vTree(T, { show = '' } = {}) {
     const P = pieceById(a.dataset.p);
     if (pieceItem(P)) go(treeOf(P).line + '-' + P.id); else startLearn(P);
   };
+}
+
+// The master games of the openings on this page (data/models.json: a game's kind names its tree), one quiet row: the next unplayed one.
+// On a page that already has its 12 actions (`room` false) the row is the first thing under More.
+async function mastersRow(T, trees, room) {
+  const box = $('#opmasters'), all = await loadModels(); if (!box.isConnected) return;
+  // (the games his side won first: the Najdorf game Black won is on White's page too, to see what Black wants)
+  const of = all.flatMap((m, i) => { const t = trees.find(x => x.key === (MODEL_KINDS[m.kind] || {}).tree); return t && SP.reachesTree(t, m.san) ? [{ i, lost: m.winner !== t.side }] : []; })
+    .sort((a, b) => a.lost - b.lost).map(x => x.i);
+  if (!of.length) return;
+  const s = SW.mastersState(of, S.meta.models);
+  box.innerHTML = GU.listHtml([GU.rowHtml({ href: `#model-${s.open}-op-${T.key}`, attrs: 'data-masters', title: 'Master games in this opening', sub: `${s.played} of ${s.total} played` })]);
+  if (!room) $('#opmore .opmorebody').prepend(box);
+  box.hidden = false;
 }
 
 // ---- where your real games leave a tree ----
@@ -6624,6 +6640,13 @@ const MODEL_KINDS = {
   'chain-black': { name: 'Attacking the pawn chain (as Black)', idea: 'Against White\'s d4-e5 chain, strike at the base: ...c5, then ...Nc6, ...Qb6 and ...Nf5 or ...Ne7-f5 on d4. Later ...f6 hits the head. This is your Caro-Kann and French structure.' },
   'chain-white': { name: 'The pawn chain (as White)', idea: 'With the chain on d4 and e5, White has space on the kingside. Keep d4 safe, then attack with f4-f5 or pieces against Black\'s king.' },
   oppcastle: { name: 'Opposite-side castling', idea: 'Kings on opposite sides: a race. Throw your pawns at his king to open files, and bring rooks and queen to them. Speed matters more than a pawn.' },
+  // games of an opening he learns: `tree` is the opening page that offers them (mastersRow)
+  caro: { name: 'Caro-Kann', tree: 'caro', idea: 'Black brings the light-squared bishop out and hits White\'s centre with ...c5.' },
+  dragon: { name: 'Sicilian Dragon', tree: 'dragon', idea: 'Black puts the dark-squared bishop on g7, on the long diagonal. Then Black plays on the queenside or strikes at White\'s centre.' },
+  najdorf: { name: 'Najdorf, as Black', tree: 'najdorf', idea: 'Black plays ...a6 first, so White\'s knights and light bishop cannot easily use b5. Then Black gains space and attacks on the queenside.' },
+  'open-sicilian': { name: 'Open Sicilian, as White', tree: 'najdorf', idea: 'White trades the d-pawn for the c-pawn and gets a knight to d4. Develop fast, then use the d-file, the d5 square or an attack on the king.' },
+  italian: { name: 'Quiet Italian', tree: 'white', idea: 'White builds slowly with c3 and d3, takes the b1 knight to the kingside, and only then opens the centre or attacks.' },
+  evans: { name: 'Evans Gambit', tree: 'evans', idea: 'White gives the b4 pawn to build the centre with c3 and d4 fast, and attacks while Black is behind in development.' },
 };
 // Master games, a row of the Structures page (#structure, js/structui.js): the next one, then all of them by pawn structure
 async function vModels() {
@@ -6638,22 +6661,25 @@ async function vModels() {
   const m = all[next];
   underLearn({ page: 'mastergames', title: 'Master games', backLabel: trNow('Back'),
     main: m ? { label: 'Play the next master game', why: vs(m) } : null,
-    body: `<p class="note">Each game shows one structure. Play through it and guess the winner's move at the key moments.</p><p class="note">${Object.keys(done).length} of ${all.length} played</p>${folds}` });
+    body: `<p class="note">Each game shows one structure or one opening. Play through it and guess the winner's move at the key moments.</p><p class="note">${Object.keys(done).length} of ${all.length} played</p>${folds}` });
   wireBackTo('structure');
   wireMain(m && (() => go('model-' + next)));
 }
-// `from`: opened from the structure of the week ('week', or a structure's id): leaving and finishing go back there
-async function vModel(idx, from) {
+// `from`: opened from the structure of the week ('week', or a structure's id), or from an opening's page ('op' and its tree):
+// leaving and finishing go back there
+async function vModel(idx, from, tree) {
   const all = await loadModels(); const m = all[+idx]; if (!m) return go('models');
-  if (location.hash !== '#model-' + idx + (from ? '-' + from : '')) return;
-  const back = !from ? 'models' : from === 'week' ? 'structure' : 'structure-' + from;
+  if (location.hash !== '#model-' + [idx, from, tree].filter(x => x != null).join('-')) return;
+  const op = from === 'op' && TREES[tree];
+  const back = op ? op.route : !from ? 'models' : from === 'week' ? 'structure' : 'structure-' + from;
   const flow = 'model:' + idx, cid = contentId(m.san);
+  const credit = m.event ? `<p class="note" id="credit"><bdi data-notr>${esc(m.event)}, ${esc(m.year)}</bdi>${m.url ? ` · <a href="${esc(m.url)}" target="_blank" rel="noopener">Source</a>` : ''}</p>` : '';
   modelScreen(m, MODEL_KINDS[m.kind], {
-    close: back, kept: AT.load(flow, cid), onState: state => AT.save(flow, cid, state.k, state),
+    close: back, credit, kept: AT.load(flow, cid), onState: state => AT.save(flow, cid, state.k, state),
     onFinish: found => {
       AT.clear(flow);
       S.meta.models = { ...(S.meta.models || {}), [idx]: Math.max(found, (S.meta.models || {})[idx] || 0) }; saveMeta();
-      return { label: from ? SWT.back : 'All master games', go: () => go(back) };
+      return { label: op ? 'Back to the opening' : from ? SWT.back : 'All master games', go: () => (op && S.navDepth > 0 ? history.back() : op ? swapTo('#' + back) : go(back)) };
     },
   });
 }
@@ -6661,7 +6687,7 @@ async function vModel(idx, from) {
 // first question, one at the end), K = { name, idea } (the plan in words);
 // onFinish(found, asked) -> { label, go } : the button at the end (called once). onState(state) as the screen changes, until the end; kept: that state
 // after a reload (the move on the board, what was asked and found, the question being answered)
-function modelScreen(m, K, { close, onFinish, extra = '', bar = `${m.w} vs ${m.b}`, sub = K.name, kept = null, onState = null }) {
+function modelScreen(m, K, { close, onFinish, extra = '', credit = '', bar = `${m.w} vs ${m.b}`, sub = K.name, kept = null, onState = null }) {
   const sid = SID;
   const fens = [new Chess().fen()], ucis = [];
   { const c = new Chess(); for (const s of m.san) { const mv = c.move(s); ucis.push(mv.lan); fens.push(c.fen()); } }
@@ -6675,8 +6701,8 @@ function modelScreen(m, K, { close, onFinish, extra = '', bar = `${m.w} vs ${m.b
   view.innerHTML = `${topbar(bar, { sub, close })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel">${m.intro ? `<p class="note" id="intro">${esc(m.intro)}</p>` : ''}<p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="why" class="explain"></div>
-    <p class="linemoves" id="lm" style="max-height:72px;overflow:auto"></p>
-    <details class="tgroup"><summary><b>The plan in this structure</b></summary><p class="note">${esc(K.idea)}</p>${extra}</details></section>
+    <p class="linemoves" id="lm" style="max-height:3.8em;overflow:auto"></p>
+    <details class="tgroup"><summary><b>${K.tree ? 'The plan in this opening' : 'The plan in this structure'}</b></summary><p class="note">${esc(K.idea)}</p>${extra}</details></section>
     <div class="actions"><button type="button" class="alt" id="back">◀</button><button type="button" class="alt" id="fwd">▶</button><button type="button" id="nextq">Next question</button></div>`;
   board = new Board($('#b'), { fen: fens[0], orientation: m.winner, onMove: uci => guess(uci) });
   const label = n => `${n % 2 === 0 ? (n / 2 + 1) + '.' : ''}${m.san[n]}`;
@@ -6697,7 +6723,7 @@ function modelScreen(m, K, { close, onFinish, extra = '', bar = `${m.w} vs ${m.b
   };
   const ask = (again = false) => {
     asking = qs.get(k); if (!again) { tries = 0; asked++; answered.add(k); }
-    $('#msg').className = 'msg'; $('#msg').textContent = 'Find the move. Think about the plan of this structure.';
+    $('#msg').className = 'msg'; $('#msg').textContent = K.tree ? 'Find the move. Think about the plan of this opening.' : 'Find the move. Think about the plan of this structure.';
     $('#why').innerHTML = ''; paint(); board.enable(m.winner);
   };
   const reveal = (ok, why = '') => {
@@ -6731,7 +6757,7 @@ function modelScreen(m, K, { close, onFinish, extra = '', bar = `${m.w} vs ${m.b
   const finish = () => {
     after = after || onFinish(found, asked);
     $('#msg').className = 'msg ok'; $('#msg').textContent = `Game over (${m.result}). You found ${found} of ${asked} key moves.`;
-    $('#why').innerHTML = `<div class="helpbox"><p><b>The plan to remember</b></p><p>${esc(m.outro || K.idea)}</p></div>`;
+    $('#why').innerHTML = `<div class="helpbox"><p><b>The plan to remember</b></p><p>${esc(m.outro || K.idea)}</p></div>${credit}`;
     $('#nextq').textContent = after.label; $('#nextq').onclick = after.go;
   };
   $('#back').onclick = () => { if (asking || k === 0) return; show(k - 1); };

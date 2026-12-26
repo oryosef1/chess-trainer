@@ -241,6 +241,12 @@ export function treeIndex(T) {
   }
   return (T.idx = idx);
 }
+// Does a game follow one of the tree's lines for six moves or more? Any position from the sixth move on counts, so another move order
+// does too (which master games an opening's page offers, js/app.js mastersRow).
+export function reachesTree(T, san, min = 11) {
+  const idx = treeIndex(T), c = new Chess();
+  return san.slice(0, 24).some((m, i) => { c.move(m); return i + 1 >= min && idx.has(posKey(c)); });
+}
 // A game's moves walked through a tree (the walk caroMatch did): -> { P, L: plies in book, who: 'me' | 'him' | 'end', book, played, short }, or null.
 // fens: the game's positions from the start position when they are known (core.js fensOf): then its moves are not played again.
 export function bookWalk(T, san, fens = null) {

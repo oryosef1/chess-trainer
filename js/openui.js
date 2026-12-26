@@ -47,7 +47,7 @@ const rowsHtml = (rows, gambits) => { const at = rows.findIndex(r => r.key === '
 // o: { key, title, backLabel, line (its first moves), about: [sentences], lines (how many), kept (the sentence about his saved progress, or ''), main }
 export const gambitStartHtml = o => `<div class="t2 op" data-page="gambit" data-open="${o.key}"><div class="t2head">${backButton(o.backLabel)}<h1>${esc(o.title)}</h1></div>
   <div class="t2one"><p class="opline">${esc(o.line)}</p>${o.about.map(t => `<p class="opabout">${esc(t)}</p>`).join('')}
-  <p class="opline">${spans([o.lines === 1 ? '1 short line' : `${o.lines} short lines`, o.kept])}</p>
+  <p class="opline">${spans([o.lines === 1 ? '1 short line' : `${o.lines} short lines`, o.kept])}</p><div id="opmasters" hidden></div>
   ${act({ id: 'gstart', label: o.main }, '')}</div></div>`;
 // (in an opening's More) putting a gambit away
 export const gambitAwayHtml = about => `<section id="gambitaway">${about.map(t => `<p class="note">${esc(t)}</p>`).join('')}<div class="list"><button type="button" class="item" id="gaway"><span class="optext"><b>Put it away</b><small>It leaves your plan. Your progress is kept.</small></span></button></div></section>`;
@@ -74,7 +74,7 @@ const chapterHtml = c => `<details class="tgroup" data-ch="${c.id}"${c.open ? ' 
 export function openingHtml(o) {
   return `<div class="t2 op" data-page="opening" data-open="${o.key}"><div class="t2head">${backButton(o.backLabel)}<h1>${esc(o.title)}</h1></div>
     <div class="t2one"><p class="opline">${spans([o.due ? toReview(o.due) : '', rememberText(o.done, o.total, o.prove)])}</p>${o.pend || ''}
-    <div id="opchapters">${o.chapters.map(chapterHtml).join('')}</div>
+    <div id="opchapters">${o.chapters.map(chapterHtml).join('')}</div><div id="opmasters" hidden></div>
     ${moreHtml(o.more, { open: o.moreOpen })}
     ${act(o.main, o.reason, o.quiet)}</div></div>`;
 }

@@ -303,9 +303,9 @@ export async function struct({ url, browser }) {
         check(h.id === 'iqp' && h.next === 1 && await page.evaluate(() => !!document.querySelector('#go')), tag('the next day it can start'));
         check(await page.evaluate(() => document.querySelectorAll('#view a.item[data-day]').length) === 7, tag('seven days are listed'));
         await look('home', 'home');
-        // its master games: one row, opening one that returns here (the finished Sicilian week has none, so nothing is suggested)
+        // its master games: one row, opening one that returns here. The Sicilian week finished before has one too: a second, quiet row
         let mg = await masters();
-        check(/^#model-\d+-week$/.test(mg.row || '') && !mg.main && !mg.early, tag('a row for the master games of the current structure: ' + JSON.stringify(mg)));
+        check(/^#model-\d+-week$/.test(mg.row || '') && !mg.main && /^#model-\d+-week$/.test(mg.early || '') && mg.early !== mg.row, tag('a row for the master games of the current structure: ' + JSON.stringify(mg)));
         await page.click('#view a[data-masters]'); await page.waitForTimeout(1500);
         check(await page.evaluate(() => !!document.querySelector('#nextq')), tag('the master game opens'));
         await page.click('.topbar .x'); await page.waitForTimeout(900);
@@ -320,7 +320,7 @@ export async function struct({ url, browser }) {
         check(await page.evaluate(() => document.querySelectorAll('#view a[data-struct]').length) === 2, tag('the two finished ones are listed'));
         // the finished week has a master game not played yet: the page's main button while the next structure waits
         mg = await masters();
-        check(!!mg.main && !mg.early && !mg.row, tag('the finished week suggests its master game: ' + JSON.stringify(mg)));
+        check(!!mg.main && !mg.early && /^#model-\d+-week$/.test(mg.row || ''), tag('the finished week suggests its master game, above the current one\'s row: ' + JSON.stringify(mg)));
         const suggested = mg.main;   // (how many games a structure has is the data's business: nothing here counts on it)
         await look('master game suggested', 'master-wait');
         await page.click('#gomaster'); await page.waitForTimeout(1500);

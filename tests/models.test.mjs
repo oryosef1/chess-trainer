@@ -5,6 +5,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { falseFacts, holds, positions, wordFaults } from '../tools/modelfacts.mjs';
+import { createHash } from 'node:crypto';
+import { reachesTree } from '../js/spar.js';
+import { PIECES } from '../js/caro.js';
+import { DRPIECES, BINI_DRPIECES } from '../js/dragon.js';
+import { NPIECES } from '../js/najdorf.js';
+import { WPIECES } from '../js/white.js';
+import { EPIECES } from '../js/evans.js';
 
 const games = JSON.parse(fs.readFileSync(new URL('../data/models.json', import.meta.url), 'utf8'));
 const squares = s => String(s).match(/(?<![a-z])[a-h][1-8](?![0-9])/g) || [];
@@ -22,6 +29,14 @@ test('master games: the fact checker says no to what is not on the board', () =>
 
 test('master games: every fact behind every note is true', () => {
   assert.deepEqual(games.flatMap(falseFacts), []);
+});
+
+test('master games: a piece a sentence puts on a square has to stand there, not only the square be right', () => {
+  const g = { w: 'a', b: 'b', winner: 'w', san: ['e4', 'e5', 'Nf3'], intro: 'White wants the d5 pawn.', outro: 'The e4 pawn stayed.',
+    moments: [{ ply: 2, uci: 'g1f3', san: 'Nf3', note: 'Nf3 protects the d5 pawn and hits the e5 pawn.', facts: [] }] };
+  const out = wordFaults(g).join('\n');
+  assert.match(out, /d5 pawn/);
+  assert.doesNotMatch(out, /e5 pawn|e4 pawn/);
 });
 
 test('master games: each moment plays the game move and has a short note with facts', () => {
@@ -55,4 +70,33 @@ test('master games: no note gives away a later question, or names an aim, pin or
     { ply: 2, uci: 'g1f3', san: 'Nf3', note: 'Nf3 aims at the king. Next comes Bc4.', facts: [] }, { ply: 4, uci: 'f1c4', san: 'Bc4', note: 'Bc4 pins a pawn.', facts: [] }] };
   const out = wordFaults(g).join('\n');
   for (const want of [/names Bc4, asked later/, /aims at the king, no fact/, /says it pins, no fact/]) assert.match(out, want);
+});
+
+test('master games: every game is legal from the start position, and records where its moves came from when it is an opening\'s game', () => {
+  for (const g of games) {
+    const c = new Chess();
+    for (const s of g.san) assert.equal(c.move(s).san, s, `${g.w}-${g.b}: ${s}`);
+    if (LINES[g.kind]) assert.match(g.url || '', /^https:\/\//, `${g.w}-${g.b}: no source`);
+    if (LINES[g.kind]) assert.match(g.year, /^\d{4}$/, `${g.w}-${g.b}: no year`); // (the word "null" was on the page)
+  }
+});
+
+// the lines of the opening each of these kinds of game belongs to (MODEL_KINDS' `tree`, js/app.js)
+const LINES = { caro: [PIECES], dragon: [DRPIECES, BINI_DRPIECES], najdorf: [NPIECES], 'open-sicilian': [NPIECES], italian: [WPIECES], evans: [EPIECES] };
+
+test('master games: an opening\'s game follows one of the app\'s lines for six moves or more', () => {
+  for (const g of games) for (const P of LINES[g.kind] || []) assert.ok(reachesTree({ P }, g.san, 12), `${g.w}-${g.b}`);
+  assert.deepEqual(Object.keys(LINES).filter(k => !games.some(g => g.kind === k)), []);
+  assert.ok(!reachesTree({ P: PIECES }, ['d4', 'd5', 'c4', 'e6', 'Nc3', 'Nf6', 'Bg5', 'Be7', 'e3', 'O-O', 'Nf3', 'h6'], 12));
+});
+
+// progress is kept by a game's place in the list (S.meta.models): games are only ever added after these
+test('master games: the first twelve keep their places, moves and questions', () => {
+  const first = games.slice(0, 12).map(g => [g.kind, g.w, g.b, g.san.join(' '), g.moments.map(m => m.ply)]);
+  assert.equal(createHash('sha256').update(JSON.stringify(first)).digest('hex'), 'bcb53b0e3a822a65bcb42fcfe2faad5ff9f6ebd78ed2d709fad712370006a82c');
+});
+
+// the end screen shows where a game was played, with a link where the moves were read at a public address
+test('master games: every game says its event and year', () => {
+  for (const g of games) { assert.ok(g.event, `${g.w}-${g.b}: no event`); assert.match(g.year, /^\d{4}$/, `${g.w}-${g.b}: year`); if (g.url) assert.match(g.url, /^https:\/\/[^ ]+$/, `${g.w}-${g.b}`); }
 });
