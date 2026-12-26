@@ -117,9 +117,10 @@ export async function dayflow({ url, browser }) {
       const start = await where(page);
       if (!check(await lesson(page), 'the lesson ends with Next in plan')) return;
       const seen = [start.own];
-      // the opening lines follow, one after another, until the plan's next item is the game
+      // the opening lines follow, one after another, until the plan's next item is the game. How many depends on which lines are due that
+      // day (the step ends by its answers, its minutes, or when nothing is left; eight short lines were seen), so only a wide limit is set
       let at = start, n = 0;
-      while (at.hash !== '#dayplay' && n < 6) {
+      while (at.hash !== '#dayplay' && n < 16) {
         n++; await page.click('#plannext'); await sleep(page, 2500);
         at = await where(page);
         check(at.hash !== '#lesson-histhreats', `Next in plan ${n}: not the finished lesson again ${JSON.stringify(at)}`);
@@ -129,7 +130,7 @@ export async function dayflow({ url, browser }) {
         seen.push(at.own);
         if (!check(await line(page), `item ${n}: the line ends with Next in plan ${JSON.stringify(await where(page))}`)) return;
       }
-      check(n >= 3 && at.hash === '#dayplay', `two lines after the lesson, then the game (${n} times Next in plan) ${JSON.stringify(at)}`);
+      check(n >= 3 && at.hash === '#dayplay', `at least two lines after the lesson, then the game (${n} times Next in plan) ${JSON.stringify(at)}`);
       await page.goBack(); await sleep(page, 1500);
       const back = await where(page);
       check(back.today && !back.session && back.hash === '#today', `Back from a plan session goes to Today ${JSON.stringify(back)}`);
