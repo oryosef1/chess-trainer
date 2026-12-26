@@ -1884,7 +1884,8 @@ function barPaint() {
 // where a weekly weak spot belongs: [block, kind of work, items per unit of its target]
 const MUST_AT = { miscount: ['calc', 'swap', 1], punish: ['games', 'pun', 1], missed: ['games', 'position', 1], hung: ['games', 'position', 1], ignored: ['calc', 'thr', 1], tactic: ['tactics', 'puzzle', 1], endgame: ['endgames', 'endgame', 1], slip: ['games', 'position', 3], fast: ['calc', 'calc', 1], clock: ['tactics', 'puzzle', 3], op: ['openings', 'card', 8], opspar: ['openings', 'spar', 3] };
 // Calculation drill A ("bc"): its due items are counted here, in the Calculation block (cheap: no position is rebuilt; a puzzle item counts by its id)
-const bcDueCount = () => dueItems('bc').filter(d => bcActive(d) && (isPzBc(d) || S.byId[d.gameId])).length;
+const bcOpens = d => { if (isPzBc(d)) return true; const g = S.byId[d.gameId]; return !!(g && S.cls[g.id] && itemAt(g, S.cls[g.id].events, d.ply)); }; // (a record whose position the drill no longer offers is kept, and not counted)
+const bcDueCount = () => dueItems('bc').filter(d => bcActive(d) && bcOpens(d)).length;
 // one new drill A session a day (10 items: half safe ones from his games, half unsafe ones, mostly from Lichess puzzles, which never run out)
 function bcNewCount() {
   if (!S.games.length || daily().bcNew) return 0;
@@ -8360,7 +8361,7 @@ async function vBcDrill(mode) {
   if (mode === 'new') { daily().bcNew = true; saveMeta(); }
   const cap = planTake(mode === 'new' ? 'bcnew' : 'bc'), n = cap ? cap.n : 10;
   if (!await drillSeed()) return;
-  const at = drillKept(it => isPzBc(it) || !!S.byId[it.gameId]);
+  const at = drillKept(bcOpens);
   const due = !at && mode === 'due' ? bcDue().slice(0, n) : [], list = at ? [] : due.length ? due : bcPick(n, mode === 'new', { puzzles: true });
   if (!at && !list.length) {
     return emptyScreen(T.drillA, 'tr-calc', S.games.length ? T.noneLeft : T.needGames, S.games.length ? T.drillA : T.nothingYet);
