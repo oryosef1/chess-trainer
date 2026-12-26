@@ -144,6 +144,12 @@ page card, the key-moments conversion line, a threat hint, play-out replays.
     on a pass only, today it counts every attempt); failing calls `onHold(false)`. `onEnd` fires only for the optional second
     stage ("Keep playing to finish it": the existing +6-or-mate rule, cap 40 moves, with the same floor), +20 XP.
   - Opponent strength: his setting (`level()`, app.js:1047, default 1800), not `strength: 'full'`.
+  - **Which positions (2026-12-26, replaces "+3.0 to +5.5").** The goal says "hold", so the start must be a position that is
+    already won and has more than one good move: `holdStart(g)` (`js/conv.js`) is his first move where his win chance is 75 to 90%,
+    the second stored line still keeps 65% or more, and he stood at 75% or more on his move before and after that move (so it does
+    not start right after the opponent's mistake with nothing cashed in). Then as before: only games with a later slip (under +1.0)
+    or without a win. A game without such a move is not offered. The id is `c-<game>-<startPly>`, so a record in
+    `S.meta.converted` made at another start is kept and not read for the new one; counts shown are of the listed positions.
   - Where: `convertPlay` and `vConvert` (page and tile text "Hold the won position"; hero text rewritten) and the rook endings:
     `vRookEnd` maps `goal: 'convert'` to `hold` **in code** (`data/rookend.json` unchanged); its texts "Reach +6 or mate. Below
     60% the win is gone." and "Win the rook ending" change ("Keep the win for 10 moves"). **The boss keeps its +6-or-mate goal**

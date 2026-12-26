@@ -102,7 +102,7 @@ import { T } from './bctext.js';
 import { swapOf } from './see.js';
 import { swapId, staticId, gameItem, staticItem, itemAt as swapItemAt, swapChips, swapRating, swapCandidates, pickItems, playoutNew, playoutMoves, playoutPlay, playoutStop, playoutRight, needsTakeKeep, takeKeepAnswer, swapFacts } from './swap.js';
 import { T as ST, swapSteps, swapExplain } from './swaptext.js';
-import { servedByDrill, punShown, looseSaysAll, punNewLeft, idPly, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, isPzGame, pzPid, pzItemId, pzItem, pzGame, pzRec, pzChoose, legalCount, convNumbers, convRating, pickConv, pickSpare, looseFree, looseOf, holdFloor, holdStep, HOLD_MOVES, capturesOfMoved, holdTB, holdFloorAfter, rookNext } from './conv.js';
+import { servedByDrill, punShown, looseSaysAll, punNewLeft, idPly, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, isPzGame, pzPid, pzItemId, pzItem, pzGame, pzRec, pzChoose, legalCount, convNumbers, convRating, pickConv, pickSpare, looseFree, looseOf, holdFloor, holdStep, holdStart, HOLD_MOVES, capturesOfMoved, holdTB, holdFloorAfter, rookNext } from './conv.js';
 import { T as CT } from './convtext.js';
 import { judgeWin, mayWin, realPunish, provenWin, proofSays, creditFor, CLEAR_WIN } from './punwin.js';
 import { convLessonSteps } from './convlesson.js';
@@ -3855,7 +3855,7 @@ function trainGroups() {
   const v = topVillain(), dueZ = dueItems('puz').length;
   const dueP = dueItems('pos').length + (hasPositionCandidate() ? Math.max(0, 5 - dl.newPos) : 0);
   const rq = refuteQueue(10).length, rDue = dueItems('ref').length;
-  const conv = convertCandidates().length, boss = todaysBoss();
+  const convList = convertCandidates(), conv = convList.length, convWon = convList.filter(x => (S.meta.converted || []).includes(x.id)).length, boss = todaysBoss(); // (won: of the positions listed now; old records stay)
   const rushBest = S.meta.rush ? Math.max(S.meta.rush.r3 || 0, S.meta.rush.r5 || 0, S.meta.rush.surv || 0) : 0;
   return [
     { k: 'tactics', name: 'Tactics', icon: 'target', status: `Puzzle rating ${P.rating}`, rows: [
@@ -3888,7 +3888,7 @@ function trainGroups() {
       S.games.length && { href: '#deck', icon: 'repeat', t: 'Missed positions', sub: 'Find the better move', right: dueP ? `${dueP} due` : '' },
       rq && { href: '#refute', icon: 'reply', t: 'Find his reply', sub: 'Your blunders, from his side', right: rDue ? `${rDue} due` : '' },
       S.games.length && { href: '#pundrill', icon: 'target', t: CT.drillD, sub: CT.drillDsub, right: punDueCount() ? `${punDueCount()} due` : `${punState().rating}` },
-      conv && { href: '#convert', icon: 'crown', t: CT.holdTile, sub: CT.convertSub, right: `${(S.meta.converted || []).length}/${conv}` },
+      conv && { href: '#convert', icon: 'crown', t: CT.holdTile, sub: CT.convertSub, right: `${convWon}/${conv}` },
       boss && { href: '#boss', icon: 'fire', t: 'Boss of the day', sub: `vs ${oppName(boss.g.opp)}`, right: dl.bossDone ? 'Done' : '' },
       S.games.length && { href: '#warmup', icon: 'sun', t: 'Warm-up', sub: 'Before a rated game · 3 min' },
       !S.games.length && { href: '#import', icon: 'history', t: 'Import your games', sub: noOnline() ? 'Only if you play online' : 'Everything here starts from them' },
@@ -6115,10 +6115,8 @@ function convertCandidates() {
   const out = [];
   for (const g of S.games) {
     const c = S.cls[g.id]; if (!c || !g.ev || !g.ev.length) continue;
-    const mine = g.color === 'w' ? 0 : 1;
     const cpAt = i => { const l = g.ev[i] && g.ev[i].l && g.ev[i].l[0]; if (!l) return null; const v = l.t === 'm' ? (l.v > 0 ? 9999 : -9999) : l.v; return g.color === 'w' ? v : -v; };
-    let start = null;
-    for (let i = mine; i < g.san.length; i += 2) { const v = cpAt(i); if (v == null) continue; if (v >= 300 && v <= 550) { start = i; break; } if (v > 550) break; }
+    const start = holdStart(g); // (js/conv.js: already won, and more than one move keeps it)
     if (start == null) continue;
     let low = false; for (let i = start; i < g.san.length; i++) { const v = cpAt(i); if (v != null && v < 100) { low = true; break; } }
     if (c.score === 1 && !low) continue;
