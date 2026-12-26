@@ -381,7 +381,8 @@ export async function leadin({ url, browser }) {
           const m0 = await line();
           // a move as good as the line's: said so, asked again, no slip
           await judge(p, 0);
-          await playSan(p, wrongSan(await fen(), m0.moves[m0.k])); await sleep(900);
+          const alsoSan = wrongSan(await fen(), m0.moves[m0.k]);
+          await playSan(p, alsoSan); await sleep(900);
           const also = await line();
           check(where, 'an as good move from memory is no slip: "Also good", the same move asked, unnamed', also.k === m0.k && also.on && also.errors === 0 && /Also good|גם זה מסע טוב/.test(also.msg) && !also.msg.includes(m0.moves[m0.k]) && !(await p.$('.ar-good')), JSON.stringify(also));
           await shot(p, `leadin-also-${where}`);
@@ -389,7 +390,8 @@ export async function leadin({ url, browser }) {
           // one slip, then leave in the middle of the run
           await playOn(L => L && L.on && L.k >= m0.newFirst);
           const s0 = await line(), slipPly = s0.k;
-          await playSan(p, wrongSan(await fen(), s0.moves[slipPly])); await sleep(900);
+          // (another move than the one called good above: a move once called good stays good for the visit, js/openfair.js)
+          await playSan(p, new Chess(await fen()).moves().find(m => m !== s0.moves[slipPly] && m !== alsoSan && !/[+#]/.test(m) && !/^O/.test(m))); await sleep(900);
           check(where, 'a worse move from memory is a slip as before', (await line()).errors === 1 && /Not this|לא זה/.test((await line()).msg), JSON.stringify(await line()));
           await playOn((L, at) => at.length >= 1);
           const s1 = await settled(); await open(); const s2 = await line();
