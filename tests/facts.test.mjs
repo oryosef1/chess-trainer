@@ -14,6 +14,7 @@ const { tradeOf, wonWords, endWords, isEven, ORDER } = await import('../js/trade
 const { mask } = await import('../js/i18n.js');
 const { HE } = await import('../js/i18n-he.js');
 const { HE_FACTS } = await import('../js/i18n-he-facts.js');
+const { winsSurely, moveLook, moveList } = await import('../js/facts.js');
 
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const seed = read('../data/games-seed.json');
@@ -363,4 +364,34 @@ test('tellsWhy: a line that only names a move, or a general rule, is not a reaso
   for (const s of ['His best answer is h6.', 'The problem only shows a few moves later: Qe2+ Be6 b4 Qc6 b5.', 'Then f6.', 'You play a6.',
     'His king walks towards the centre. In an endgame an active king is worth a lot.']) assert.equal(tellsWhy(s), false, s);
   for (const s of ['He answers Qd4, attacking your queen on f6.', 'He answers Bxe6, taking your bishop on e6.', 'You were winning. After g3 you are about equal.']) assert.equal(tellsWhy(s), true, s);
+});
+
+// winsSurely's own legality test (no history, no hash) against the published move counts of the standard positions: castling, en passant,
+// promotions and pins are all in them. A check it reports is a check on the board.
+test('winsSurely: its moves are chess.js\'s legal moves, and its checks are checks', () => {
+  const nodes = (c, depth) => {
+    let n = 0;
+    for (const m of moveList(c)) {
+      const l = moveLook(c, m, true);
+      if (!l) continue;
+      if (depth === 1) { n++; c._makeMove(m); assert.equal(l === 2, c.isCheck(), c.fen()); c._undoMove(); continue; }
+      c._makeMove(m); n += nodes(c, depth - 1); c._undoMove();
+    }
+    return n;
+  };
+  for (const [fen, depth, want] of [
+    ['r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1', 3, 97862],
+    ['8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1', 4, 43238],
+    ['r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1', 3, 9467],
+    ['rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8', 3, 62379],
+  ]) assert.equal(nodes(new Chess(fen), depth), want, fen);
+});
+
+// The work of one call is bounded, captures played out included. A board full of pieces, whose proof would take more: "not sure". The same
+// answer every time (positions are counted, not milliseconds), and the next call starts afresh.
+test('winsSurely: a proof bigger than the work allowed is "not sure"', () => {
+  const big = () => winsSurely('1n1n4/4R3/1BR5/1k2nRB1/1B2rb2/3Rb3/3Q1q2/5QnK w - - 0 1', 'd3d5', 12);
+  assert.equal(big(), false);
+  assert.equal(big(), false);
+  assert.equal(winsSurely('4k3/8/8/3r4/8/8/8/3QK3 w - - 0 1', 'd1d5', 5), true);
 });

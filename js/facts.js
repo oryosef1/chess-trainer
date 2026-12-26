@@ -189,15 +189,38 @@ export function punFacts(fen, uci) {
 
 /* ---- a trap: one piece of his is lost whatever he does, proved by playing every answer out ---- */
 // (chess.js's internal move list and make / undo: moves({ verbose }) writes SAN and two FENs for every move, far too slow for a search)
-const legal = c => c._moves({ legal: true });
+// What the move does, asked on the board alone (no history, no hash; chess.js's own legality test keeps both and was most of a search's time):
+// 0 not legal, 1 legal, 2 legal and check (looked for only with `checks`). The board is left as it was.
+function look(c, m, checks) {
+  const b = c._board, us = m.color, them = us === 'w' ? 'b' : 'w', king = m.piece === 'k' ? m.to : c._kings[us], mover = b[m.from], took = b[m.to];
+  const ep = m.piece === 'p' && m.captured && !took ? (m.from & 0xf0) | (m.to & 7) : -1, passed = ep < 0 ? null : b[ep];
+  const side = m.piece === 'k' ? m.to - m.from : 0, rook = side === 2 ? m.to + 1 : side === -2 ? m.to - 2 : -1, hop = (m.from + m.to) >> 1;
+  b[m.from] = undefined; b[m.to] = m.promotion ? { type: m.promotion, color: us } : mover;
+  if (ep >= 0) b[ep] = undefined;
+  if (rook >= 0) { b[hop] = b[rook]; b[rook] = undefined; }
+  let out = king >= 0 && c._attacked(them, king) ? 0 : 1;
+  if (out && checks && c._kings[them] >= 0 && c._attacked(us, c._kings[them])) out = 2;
+  if (rook >= 0) { b[rook] = b[hop]; b[hop] = undefined; }
+  if (ep >= 0) b[ep] = passed;
+  b[m.from] = mover; b[m.to] = took;
+  return out;
+}
+// The work of one winsSurely call, in positions whose moves are generated (each is a bounded amount of work): the only count that bounds its
+// time, the captures played out included. Spent: every search stops and the answer is "not sure". (Infinity: no call of it is running.)
+const WORK = 20000;
+let work = Infinity;
+const pseudo = c => (work--, c._moves({ legal: false }));
+export { look as moveLook, pseudo as moveList }; // (for tests/facts.test.mjs: they must agree with chess.js's own legality and check)
+const legal = c => pseudo(c).filter(m => look(c, m));
+const anyLegal = c => pseudo(c).some(m => look(c, m));
 const make = (c, m) => c._makeMove(m), undo = c => c._undoMove();
 const WORTH = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 const swing = m => (m.captured ? WORTH[m.captured] : 0) + (m.promotion ? WORTH[m.promotion] - 1 : 0);
 // what the side to move can still win by captures and queenings (it may stop at any time)
 function quiesce(c, alpha, beta, depth = 0) {
   if (alpha < 0) alpha = 0;
-  if (alpha >= beta || depth >= 8) return alpha;
-  const caps = legal(c).filter(m => m.captured || m.promotion).sort((a, b) => swing(b) - swing(a) || WORTH[a.piece] - WORTH[b.piece]);
+  if (alpha >= beta || depth >= 8 || work < 0) return alpha; // (out of work: the value is wrong and the answer is thrown away)
+  const caps = pseudo(c).filter(m => (m.captured || m.promotion) && look(c, m)).sort((a, b) => swing(b) - swing(a) || WORTH[a.piece] - WORTH[b.piece]);
   for (const m of caps) {
     make(c, m); const v = swing(m) - quiesce(c, swing(m) - beta, swing(m) - alpha, depth + 1); undo(c);
     if (v > alpha) alpha = v;
@@ -205,13 +228,13 @@ function quiesce(c, alpha, beta, depth = 0) {
   }
   return alpha;
 }
-const mated = c => c.isCheck() && !legal(c).length;
-const mateInOne = c => legal(c).some(m => { make(c, m); const x = mated(c); undo(c); return x; });
+const mated = c => c.isCheck() && !anyLegal(c);
+const mateInOne = c => pseudo(c).some(m => { if (look(c, m, true) !== 2) return false; make(c, m); const x = !anyLegal(c); undo(c); return x; });
 // the most the side to move wins by taking on `at` first (-99: it cannot); a capture that lets him mate at once counts for nothing
 function takes(c, at, need) {
   let best = -99;
-  for (const m of legal(c)) {
-    if (m.to !== at || !m.captured) continue;
+  for (const m of pseudo(c)) {
+    if (m.to !== at || !m.captured || !look(c, m)) continue;
     make(c, m); let v = swing(m) - quiesce(c, -99, 99); if (v >= need && mateInOne(c)) v = -99; undo(c);
     if (v > best) best = v;
     if (best >= need) break;
@@ -229,7 +252,9 @@ export function winsSurely(fen, uci, need, line = null, depth = line ? 2 : 1, no
   const c = new Chess(fen), first = legal(c).find(m => ALG(m.from) + ALG(m.to) === uci.slice(0, 4) && (!m.promotion || m.promotion === (uci[4] || 'q')));
   if (!first) return false;
   make(c, first);
-  return holds(c, need - swing(first), depth, { left: nodes, his: new Set((line || []).filter((u, i) => i && i % 2 === 0).slice(0, 3).map(u => u.slice(0, 4))) });
+  const budget = { left: nodes, his: new Set((line || []).filter((u, i) => i && i % 2 === 0).slice(0, 3).map(u => u.slice(0, 4))) };
+  work = WORK;
+  try { return holds(c, need - swing(first), depth, budget) && work >= 0; } finally { work = Infinity; }
 }
 // my turn: is he still `need` up whatever I play?
 function holds(c, need, depth, budget) {
@@ -237,7 +262,7 @@ function holds(c, need, depth, budget) {
   if (!moves.length) return c.isCheck();
   moves.sort((a, b) => swing(b) - swing(a));
   for (const m of moves) {
-    if (--budget.left < 0) return false;
+    if (--budget.left < 0 || work < 0) return false;
     make(c, m); const ok = gets(c, need + swing(m), depth, budget); undo(c);
     if (!ok) return false;
   }
@@ -245,12 +270,12 @@ function holds(c, need, depth, budget) {
 }
 // he may take `spare` back and the win stands. Can he take more by checking first, before he takes back?
 function between(c, spare, budget) {
-  for (const q of legal(c)) {
-    if (swing(q)) continue; // (captures and queenings are quiesce's own)
+  for (const q of pseudo(c)) {
+    if (swing(q) || look(c, q, true) !== 2) continue; // (captures and queenings are quiesce's own)
     make(c, q);
-    let works = c.isCheck();
-    if (works) for (const e of legal(c).sort((a, b) => swing(b) - swing(a))) {
-      if (--budget.left < 0) break; // (not seen to the end: it works, so nothing is claimed)
+    let works = true;
+    for (const e of legal(c).sort((a, b) => swing(b) - swing(a))) {
+      if (--budget.left < 0 || work < 0) break; // (not seen to the end: it works, so nothing is claimed)
       make(c, e); const mine = swing(e) - quiesce(c, swing(e) + spare, swing(e) + spare + 1); undo(c);
       if (mine >= -spare) { works = false; break; }
     }
@@ -267,18 +292,19 @@ function gets(c, need, depth, budget) {
   if (paid && !moves.length) return true;
   for (const m of moves) {
     if (!check && !paid && !swing(m)) break;
-    if (paid && --budget.left < 0) return false;
-    make(c, m);
+    if ((paid && --budget.left < 0) || work < 0) return false;
     // (a check that takes nothing keeps nothing: it only puts his threat off past what is looked at here)
-    let ok = !(paid && !swing(m) && c.isCheck());
-    if (ok) { const spare = swing(m) - need; ok = swing(m) - quiesce(c, spare, 99) >= need && !mateInOne(c) && !between(c, spare, budget); }
+    if (paid && !swing(m) && look(c, m, true) === 2) continue;
+    make(c, m);
+    const spare = swing(m) - need, ok = swing(m) - quiesce(c, spare, 99) >= need && !mateInOne(c) && !between(c, spare, budget);
     undo(c);
     if (ok) return true;
   }
   if (!depth) return false;
   for (const m of moves) {
-    if (--budget.left < 0) return false;
-    make(c, m); const ok = (check || c.isCheck() || budget.his.has(ALG(m.from) + ALG(m.to))) && holds(c, need - swing(m), depth - 1, budget); undo(c);
+    if (--budget.left < 0 || work < 0) return false;
+    if (!check && !budget.his.has(ALG(m.from) + ALG(m.to)) && look(c, m, true) !== 2) continue;
+    make(c, m); const ok = holds(c, need - swing(m), depth - 1, budget); undo(c);
     if (ok) return true;
   }
   return false;
