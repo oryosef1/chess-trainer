@@ -56,7 +56,7 @@ import * as HU from './human.js'; // the "Human" opponent: Maia-1 picks the move
 import { T as SPT } from './spartext.js';
 const HUT = { loading: 'Loading the human opponent…', failed: "Couldn't load the human opponent: playing the 1500 engine for now", after: 'After the book he plays:', club: 'Like your opponents', human: 'Like a human' };
 import { installKeys, mainButtons } from './keys.js';
-import { gradeMove, confirmRight, closer, repairs, retryPlies, nextPly, nearestPly, sameMove, TOL, MARGIN } from './retry.js';
+import { gradeMove, confirmRight, closer, repairs, retryPlies, nextPly, nearestPly, sameMove, TOL, MARGIN, notBestSay } from './retry.js';
 import * as RVL from './rvlines.js';
 import { openSetup } from './setupview.js';
 import { seedVars, badMove } from './setup.js';
@@ -7909,7 +7909,7 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext, task = '', auto =
     if (w1 >= 40) {
       // not a bad move, just not the strongest: no explanation, so the puzzle isn't spoiled
       await restore();
-      return miss(w0 - w1 >= 15 ? `${san} is not bad, but there is something much stronger.` : `${san} is not bad, but there is a stronger move.`);
+      return miss(notBestSay(san, w0, w1));
     }
     // a bad move: one reason, without giving away the solution
     const pv = (line && line.pv) || [];

@@ -35,6 +35,12 @@ export function closer({ right, tried }, { uci, played, me, lines = [], next = n
 export const REPAIR_LOSS = 10, REPAIR_SHARE = 0.7;
 export const WON_AT = 70, LOST_AT = 30; // a result by win %: won (2), drawn (1), lost (0)
 export const resultOf = w => (w >= WON_AT ? 2 : w <= LOST_AT ? 0 : 1);
+// What a puzzle says to a move that is not bad by itself (`tried`, its win %, 40 or more) and not the solution's (`best`). A move that
+// gives a won game away is told so; neither sentence names the solution.
+export function notBestSay(san, best, tried) {
+  if (best >= 75 && tried < 60) return `With ${san} the win is gone: after it the game is about level.`;
+  return best - tried >= 15 ? `${san} is not bad, but there is something much stronger.` : `${san} is not bad, but there is a stronger move.`;
+}
 // the game move's value: the higher of its stored line's and the best line's after it (next); null when neither is stored
 function hadOf({ played, me, lines = [], next = null }) {
   const had = [lines.find(l => l && l.pv && sameMove(l.pv[0], played)), next].filter(Boolean);
