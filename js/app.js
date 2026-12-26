@@ -103,7 +103,7 @@ import { swapId, staticId, gameItem, staticItem, itemAt as swapItemAt, swapChips
 import { T as ST, swapSteps, swapExplain } from './swaptext.js';
 import { servedByDrill, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, legalCount, convNumbers, convRating, pickConv, pickSpare, looseFree, looseOf, holdFloor, holdStep, HOLD_MOVES, capturesOfMoved, holdTB, holdFloorAfter, rookNext } from './conv.js';
 import { T as CT } from './convtext.js';
-import { judgeWin, mayWin, rightFact, creditFor, CLEAR_WIN } from './punwin.js';
+import { judgeWin, mayWin, rightFact, howSay, creditFor, CLEAR_WIN } from './punwin.js';
 import { convLessonSteps } from './convlesson.js';
 import { threatStands, punSay, extendLine } from './facts.js';
 import { moveWords, threatWords } from './anacoach.js';
@@ -9452,7 +9452,7 @@ function punAsk(it, g, rec, { header, replay, onGraded, onNext }) {
       const fact = ok ? rightFact(CT, fen, uci, { pv: isBest ? long : J && J.pv, credit: creditFor(g, it.ply), loose: lo, looseSay: lo ? (looseFree(lo) ? CT.looseFree : CT.looseHalf)(lo.piece, lo.square, lo.san, lo.net) : '' }) : null;
       const weaker = ok && !!J && J.gap > 5;
       const again = !ok && sameMove(uci, it.mine);   // the move he played in the game: say so, it may look good
-      msg = again ? CT.fromGame(mv, bestSan) : !ok ? W.lead : weaker ? CT.stronger(bestSan) : fact || (isBest ? CT.rightPunish(mv) : CT.rightOther(mv)); // after a miss: the most concrete line (what he left loose, what the move does, else the move)
+      msg = again ? CT.fromGame(mv, bestSan) : !ok ? W.lead : weaker ? CT.stronger(bestSan) : fact || howSay(fen, uci, W, isBest) || (isBest ? CT.rightPunish(mv) : CT.rightOther(mv)); // after a miss: the most concrete line (what he left loose, what the move does, else the move)
       if (weaker && fact) rows.push(fact); else if (ok && !isBest && !weaker) rows.push(CT.bestWas(bestSan));
       if (again && W.lead !== msg && !W.rows.includes(W.lead)) rows.push(W.lead);
       rows.push(...W.rows.filter((r, k) => r !== msg && (k > 0 || !ok || weaker))); demo = { start: fen, moves: W.pv }; // ("The punishment: X." once, after a miss)

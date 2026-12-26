@@ -376,5 +376,6 @@ export function punSay(T, fen, it, pv, lo) {
   else if (!fact && !W.gain && !W.mated && !(P && P.queening)) rows.push(T.isQuiet());
   if (fact) rows.push(fact);
   if (!it.loose && (W.words || W.mated)) { const line = pvToSan(fen, W.pv, W.pv.length).join(' '); rows.push(W.mated ? T.endsMate(line) : T.lineWins(line, W.words)); }
-  return { rows, lead: it.loose ? lo : fact || answer, pv: W.pv, san, gain: W.gain, told: !!fact };
+  const how = !it.loose && (W.words || W.mated) ? rows[rows.length - 1] : ''; // the line and what it ends in: how the move punishes
+  return { rows, lead: it.loose ? lo : fact || answer, pv: W.pv, san, gain: W.gain, told: !!fact, how };
 }
