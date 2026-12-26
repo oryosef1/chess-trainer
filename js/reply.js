@@ -10,7 +10,7 @@ import { passFen } from './see.js';
 import { amountWords } from './trade.js';
 import { temptingReply } from './bc.js';
 
-export const RC_V = 1;
+export const RC_V = 2;                // the rules of an item: the pool size kept in the profile is counted again when they change
 export const RC_DROP = 150;           // centipawns: 1.5 pawns
 export const RC_COST = 12;            // and 12 points of winning chance: 1.5 pawns while a queen up is no blunder
 export const RC_SAFE_WIN = 40;        // Safe or not? offers its safe move only from a position that is not already bad for him
@@ -42,7 +42,7 @@ export function rcItem(g, ply, e = null) {
   const drop = cpFor(before, me) - cpFor(after, me);
   if (!(drop >= RC_DROP)) return null;
   const wb = winFor(before, me), wa = winFor(after, me);
-  if (wb < 20 || wa > 90 || wb - wa < RC_COST) return null; // already lost, still winning, or it cost him little
+  if (wb <= 25 || wa >= 60 || wb - wa < RC_COST) return null; // lost already, still clearly better after it, or it cost him little
   const played = g.uci[ply]; if (sameMove(before.pv[0], played)) return null;
   const reply = after.pv[0]; if (!legal(fens[ply + 1], reply)) return null;
   const label = replyKind(fens[ply + 1], after.pv); if (!label) return null;

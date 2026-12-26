@@ -45,7 +45,8 @@ cards have merged. Reviewed against the code; the review's points are folded in 
   prompt stays.
 - **Transfer**: the game review adds, for each blunder that drill A would accept, "The blunder check finds
   it: his <label> X." The warm-up shows 3 `bc` items instead of its 3 blunder positions when 10 or more `bc`
-  items exist; otherwise it stays as today. The 4-rule checklist text stays.
+  items exist; otherwise it stays as today. The 4-rule checklist text stays. Its blunder positions are one a game first, and only where there was still
+  a game: a winning chance over 25% before the move and under 75% after it (`warmList` in `js/truth.js`).
 
 ## Acceptance tests
 

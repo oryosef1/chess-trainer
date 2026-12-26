@@ -100,7 +100,10 @@ threats, 87 other events, 103 good moves.
 
 **"Find his reply" leaves the daily plan** (as the learning review recommends): the `reply` row goes from the Games block; once
 (`S.meta.refMig`), each `ref` deck item moves to the owner of its moment by rules 2 to 5 above (a `pun-`, `thr-`, `bc-` or `p-` item with the same
-step, due, reps and lapses; a moment with no owner is dropped). The Train row stays as free practice: it writes no deck item.
+step, due, reps and lapses; a moment with no owner is dropped). The Train row stays, outside the daily plan. It offers only positions where there was still a game (over 25% before the move, under
+75% after it, `stillAGame` in `js/truth.js`) and remembers each answer in a deck record of its own, kind `fhr` (`fhr-<gameId>-<ply>`), graded, stored and synced like
+the records of Check his reply; not kind `ref` and not an `r-` id, so it does not give the moment to this drill in `ownerOf`. The line (`replyLine`): the missed
+ones that are back (the next day), then new ones, then right ones, the longest ago first; one answered today is not asked again that day. A position is never retired.
 The owner has 12 `ref` items today.
 
 ## Drill T, "His threats"

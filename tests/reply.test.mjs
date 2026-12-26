@@ -99,6 +99,11 @@ test('not a blunder: still winning after it, or it cost little', () => {
   assert.equal(R.rcItem(fx({ 6: [1100, ['f1c4', 'f8c5']], 7: [700, ['c6e5', 'f1c4', 'e5c4']] }), 6), null, 'still winning');
   assert.equal(R.rcItem(fx({ 6: [-200, ['f1c4', 'f8c5']], 7: [-360, ['c6e5', 'f1c4', 'e5c4']] }), 6), null, 'about 11 points');
 });
+test('only a position where the move really hurt: he was not lost before it (over 25%) and is not still clearly better after it (under 60%)', () => {
+  const at = (before, after) => R.rcItem(fx({ 6: [before, ['f1c4', 'f8c5']], 7: [after, ['c6e5', 'f1c4', 'e5c4']] }), 6);
+  assert.ok(at(-280, -700), 'about 26% before'); assert.equal(at(-320, -900), null, 'about 23% before');
+  assert.ok(at(600, 80), 'about 57% after'); assert.equal(at(600, 150), null, 'about 63% after');
+});
 test('the safe move is offered only from a position that is not bad for him, and the candidate is a coin', () => {
   const g = fx({ 6: [-250, ['f1c4', 'f8c5']], 7: [-900, ['c6e5', 'f1c4', 'e5c4']] }), it = R.rcItem(g, 6);
   assert.ok(it); assert.equal(R.safeAlt(g, it), null);

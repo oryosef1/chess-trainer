@@ -17,7 +17,7 @@ import { drawHeld } from './kpk.js';
 import { checkNext, sureMoments } from './keyrev.js';
 import { keyReview } from './keyrevui.js'; // the game review's start, key moments and end (js/keyrevui.js)
 import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, onMore, oneLine, words, puzzleWhy, barGuard, hintNext } from './bscreen.js';
-import { dropLine, dangerOf, refuteOk, quizPly, otherLineWith, otherOpening, askMarks } from './truth.js';
+import { dropLine, dangerOf, refuteOk, stillAGame, warmList, replyLine, gameMoveFine, surpriseFine, quizPly, otherLineWith, otherOpening, askMarks } from './truth.js';
 import { ANAV, repairGame } from './pv.js';
 import { narrate, explain, explainBetter, lessBest, whyNotText, evalWords, moveWhy, wrongWhy } from './explain.js';
 import { PIECES } from './caro.js';
@@ -3855,7 +3855,7 @@ function trainGroups() {
   const dl = daily(), P = puzState(), C = S.meta.calc, bcDueN = bcDueCount();
   const v = topVillain(), dueZ = dueItems('puz').length;
   const dueP = dueItems('pos').length + (hasPositionCandidate() ? Math.max(0, 5 - dl.newPos) : 0);
-  const rq = refuteQueue(10).length, rDue = dueItems('ref').length;
+  const rl = refuteLine(), rq = rl.list.length, rDue = rl.due;
   const convList = convertCandidates(), conv = convList.length, convWon = convList.filter(x => (S.meta.converted || []).includes(x.id)).length, boss = todaysBoss(); // (won: of the positions listed now; old records stay)
   const rushBest = S.meta.rush ? Math.max(S.meta.rush.r3 || 0, S.meta.rush.r5 || 0, S.meta.rush.surv || 0) : 0;
   return [
@@ -6002,19 +6002,19 @@ function refuteCandidates() {
   for (const g of S.games) {
     const c = S.cls[g.id]; if (!c || !g.ev || !g.ev.length) continue;
     for (const e of c.events) {
-      if (!refuteOk(e)) continue;
+      if (!refuteOk(e) || !stillAGame(e)) continue;
       const a = g.ev[e.ply + 1]; if (!a || !a.l || !a.l.length || !a.b) continue;
-      out.push({ id: `r-${g.id}-${e.ply}`, g, e });
+      out.push({ id: `fhr-${g.id}-${e.ply}`, g, e });
     }
   }
   return out;
 }
-function refuteQueue(n = 10) {
-  const all = refuteCandidates(), byId = new Map(all.map(x => [x.id, x]));
-  const due = dueItems('ref').map(it => byId.get(it.id)).filter(Boolean);
-  const fresh = all.filter(x => !S.deck[x.id]);
-  return [...due, ...fresh].slice(0, n);
-}
+// What he did with one (S.deck, kind 'fhr': graded and synced like Check his reply's records); a `ref` record of the same moment, from before
+// His threats, counts as that record. Not kind `ref` or an `r-` id: those give the moment to this drill (js/threat.js ownerOf) and are moved away.
+const refuteRec = c => S.deck[c.id] || S.deck[`r-${c.g.id}-${c.e.ply}`];
+// The order of them, and how many missed ones are back: js/truth.js replyLine
+const refuteLine = () => replyLine(refuteCandidates(), refuteRec, localDate(), localDate);
+const refuteQueue = (n = 10) => refuteLine().list.slice(0, n);
 function vRefute() {
   const list = refuteQueue(10);
   if (!list.length) { resultScreen('Find his reply', 'train', 'Nothing to do', '<p>No blunders from your games are waiting. Import more games, or come back when reviews are due.</p>', '<button type="button" id="hub">Back</button>'); $('#hub').onclick = () => go('train'); return; }
@@ -6027,7 +6027,7 @@ function refuteSession(list, i, right) {
     const left = refuteQueue(10).length;
     resultScreen('Find his reply', back, `${right} of ${list.length} found`,
       `<p>${right === list.length ? 'You saw every punishment.' : 'The ones you missed come back tomorrow.'} In your games, ask the same question before every move: <b>what are his checks, captures and threats after my move?</b></p>`,
-      `<button type="button" class="alt" id="hub">Done</button>${left ? '<button type="button" id="again">10 more</button>' : ''}`);
+      `<button type="button" class="alt" id="hub">Done</button>${left ? `<button type="button" id="again">${left} more</button>` : ''}`);
     $('#hub').onclick = () => go(back); if ($('#again')) $('#again').onclick = () => vRefute();
     return;
   }
@@ -6062,10 +6062,11 @@ function refuteSession(list, i, right) {
     if (finished) return; finished = true;
     done = true; board.disable(); board.clearMarks();
     ok = ok && !hints;
+    const rec = refuteRec(list[i]) || { id, kind: 'fhr', gameId: g.id, ply: e.ply, due: localDate(), step: -1, reps: 0, lapses: 0 };
+    S.deck[rec.id] = rec; grade(rec, ok); // at once: leaving while the engine still thinks keeps the answer
     let res = await best; if (sid !== SID) return;
     if (!res || !res.l || !res.l.length) res = stored;
     const line = res.l[0], pv = line.pv.slice(0, 5);
-    void id; // free practice since His threats (docs/specs/2026-12-18-his-threats.md): no deck item, its moments belong to the other drills
     daily().ref = (daily().ref || 0) + 1; saveMeta();
     if (ok) { right++; sfx.good(); addXP(6, 'found his reply'); } else sfx.bad();
     const bestSan = uciToSan(fen, line.pv[0]), mine = ex => `In the game you needed ${ex.bestSan}, not ${e.san}.`;
@@ -6234,14 +6235,8 @@ function surpriseScan() {
     const id = 'sur-' + strHash(posKey(c));
     if (S.deck[id]) continue;
     // only where the move he played there was clearly worse than the best (or the game ended): from the stored analysis of this game
-    if (g.san[r.L + 1]) {
-      const b = g.ev && g.ev[r.L + 1], a = g.ev && g.ev[r.L + 2];
-      const hasA = a && a.l && a.l.length; // no analysis after his move: the game ended there, so the item is made
-      if (hasA) {
-        if (!b || !b.l || !b.l.length) continue; // no analysis to judge it by
-        if (winFor(b.l[0], g.color) - winFor(a.l[0], g.color) <= SUR_MARGIN) continue;
-      }
-    }
+    const after = g.ev && g.ev[r.L + 2]; // no analysis after his move: the game ended there, so the item is made
+    if (g.san[r.L + 1] && after && after.l && after.l.length && gameMoveFine(g, r.L + 1, SUR_MARGIN) !== false) continue;
     const item = { id, kind: 'sur', fen: c.fen(), his: plyLabel(r.L, r.played), book: r.book.split(' or ').map(m => plyLabel(r.L, m)).join(' or '), tree: treeKey(r.T), gameId: g.id, opp: ownName(g), lastUci: g.uci[r.L], mine: g.san[r.L + 1] || null, due: localDate(), step: -1, reps: 0, lapses: 0 };
     S.deck[id] = item; store.put('deck', id, item).catch(() => {}); added++;
   }
@@ -6249,7 +6244,13 @@ function surpriseScan() {
 }
 const surScanOnce = () => { if (!S.surScanned) { S.surScanned = true; surpriseScan(); } };
 const surOn = x => !prepHides(x) && !(TREES[x.tree] && TREES[x.tree].off);   // a surprise of a tree that is switched off, or of a prep put away, is not asked or counted
-const surDue = () => { surScanOnce(); return dueItems('sur').filter(surOn); };
+// Items already in the deck pass the same test as a new one: where the stored analysis of that game says his move was fine, there is nothing to
+// learn, so it is put away unasked (surRetire keeps the record) and is never due or counted. No game, move or analysis: left as it is.
+// Safe to run again at any time, also on what another device sent.
+function surSweep() {
+  for (const x of Object.values(S.deck)) if (x.kind === 'sur' && !x.retired && surpriseFine(x, S.byId[x.gameId], SUR_MARGIN)) surRetire(x);
+}
+const surDue = () => { surScanOnce(); surSweep(); return dueItems('sur').filter(surOn); };
 async function surBest(item, { bg = false } = {}) {
   if (item.best && item.best.length) return item.best;
   if (bg) await engine.startBackground();
@@ -6264,8 +6265,8 @@ function vSurprise() {
   setTab('train'); /* its own page: no extra history entry */
   const run = S.surRun; S.surRun = null; // back from "Your game": the same session goes on, with the same count
   if (run) { run.list.from = run.i; paceStart('card', run.list.length - run.i); return surStep(run.list, run.i, run.right); }
-  const all = Object.values(S.deck).filter(x => x.kind === 'sur' && !x.retired && surOn(x));
   const cap = planTake('sur'), list = surDue().slice(0, cap ? cap.n : 10);
+  const all = Object.values(S.deck).filter(x => x.kind === 'sur' && !x.retired && surOn(x)); // (after surDue: it puts the fine ones away)
   if (!list.length) {
     return emptyScreen('Opening surprises', 'openings', all.length ? `You know the answers to all ${all.length}. They come back on a schedule.` : 'When an opponent plays a move your lines don\'t cover, it shows up here after you import the game: you learn the best answer once, and it comes back until you know it.', all.length ? 'Nothing due right now' : 'No surprises yet');
   }
@@ -6460,19 +6461,16 @@ function surStep(list, i, right, after = null) {
 const standWord = w => w >= 75 ? 'winning' : w >= 63 ? 'clearly better' : w >= 54.6 ? 'a bit better' : w > 45.4 ? 'about equal' : w > 37 ? 'a bit worse' : w > 25 ? 'clearly worse' : 'losing';
 
 /* ---- warm-up before a rated game: three of your own recent mistakes, then your checklist ---- */
+// The warm-up's positions: from the latest games (js/truth.js warmList)
+const warmPositions = () => warmList(S.games.slice(0, 40), g => S.cls[g.id].events, new Set(S.meta.wuSeen || []));
 function vWarmup() {
   setTab('today'); /* its own page */
-  const seen = new Set(S.meta.wuSeen || []), out = [];
-  for (const g of S.games.slice(0, 40)) for (const e of S.cls[g.id].events) {
-    if (e.sev !== 'blunder' || e.kind === 'deep' || !e.visible) continue;
-    const key = `${g.id}-${e.ply}`; if (!seen.has(key)) out.push({ g, e, key });
-  }
   // with 10 or more blunder-check items in the deck, the warm-up asks 3 of those (due ones first) instead of 3 blunder positions
   if (Object.values(S.deck).filter(x => x.kind === 'bc' && bcActive(x)).length >= 10) {
     const items = bcPick(3);
     if (items.length) return bcRun({ list: items, title: 'Warm-up', close: 'today', onFinish: (right, n) => warmupChecklist(right, n) });
   }
-  const list = out.slice(0, 3);
+  const list = warmPositions().slice(0, 3);
   if (!list.length) return warmupChecklist(0, 0);
   warmStep(list, 0, 0);
 }

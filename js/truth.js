@@ -1,6 +1,6 @@
 // What the app says about a position must be true on the board (fixes T2-T4, G5, G6 of the 2026-12-17 bug hunt). Pure: chess.js and core.js only.
 import { Chess } from '../lib/chess.js';
-import { PIECE_NAME, captureNet, pvLoss, winFor, VAL } from './core.js';
+import { PIECE_NAME, captureNet, pvLoss, winFor, VAL, fensOf } from './core.js';
 import { walkPiece, posKey } from './cards.js';
 
 // How a win chance (0..100) is worded.
@@ -49,6 +49,54 @@ export function winningWords(fen, uci) {
 // "Find his reply" asks for his best answer to my blunder, and its box explains his reply. A missed win is explained from the position before my move
 // (what I should have played), so those events are not for this drill (D3).
 export const refuteOk = e => e.sev === 'blunder' && !!e.visible && e.kind !== 'missed';
+
+// "Find his reply" and the warm-up ask only where there was still a game: he was not lost already before the move (win chance over 25%), and
+// not still winning after it (under 75%).
+export const stillAGame = e => e.wb > 25 && e.wa < 75;
+
+// The warm-up's positions: visible blunders of these games not asked yet (`seen`: 'gameId-ply'), where there was still a game; one a game first.
+export function warmList(games, eventsOf, seen = new Set()) {
+  const had = new Set(), first = [], rest = [];
+  for (const g of games) for (const e of eventsOf(g)) {
+    if (e.sev !== 'blunder' || e.kind === 'deep' || !e.visible || !stillAGame(e)) continue;
+    const key = `${g.id}-${e.ply}`; if (seen.has(key)) continue;
+    (had.has(g.id) ? rest : first).push({ g, e, key }); had.add(g.id);
+  }
+  return [...first, ...rest];
+}
+
+// "Find his reply": the line of positions. The missed ones that are back, then the new ones, then the right ones (the longest ago first); one
+// answered today is not in it. recordOf(c) -> its deck record or undefined; dayOf(ms) -> the day of an answer, like `today`.
+// -> { list, due: how many of them are missed ones that are back }
+export function replyLine(cands, recordOf, today, dayOf) {
+  const missed = [], fresh = [], right = [];
+  for (const c of cands) {
+    const r = recordOf(c);
+    if (!r) fresh.push(c);
+    else if (r.last && dayOf(r.last) === today) continue;
+    else if (r.step >= 0) right.push([r.last || 0, c]);
+    else if (r.due <= today) missed.push([r.due, c]);
+  }
+  missed.sort((a, b) => a[0].localeCompare(b[0])); right.sort((a, b) => a[0] - b[0]);
+  return { list: [...missed.map(x => x[1]), ...fresh, ...right.map(x => x[1])], due: missed.length };
+}
+
+// Was the move played at `ply` of game `g` as good as any (within `margin` win-chance points of the best), by the game's stored analysis?
+// null: there is no analysis to judge it by (none before it, or none after it: the game ended there).
+export function gameMoveFine(g, ply, margin) {
+  const b = g.ev && g.ev[ply], a = g.ev && g.ev[ply + 1];
+  if (!b || !b.l || !b.l.length || !a || !a.l || !a.l.length) return null;
+  return winFor(b.l[0], g.color) - winFor(a.l[0], g.color) <= margin;
+}
+
+// An opening surprise already in the deck: is its game's analysis clear that the move he played there (item.mine, in the position item.fen) was
+// fine? Then there is nothing to learn. false also when it cannot be told: no game, no move (a prep's item), no analysis.
+export function surpriseFine(item, g, margin) {
+  if (!g || !item.mine || item.fen.split(' ')[1] !== g.color) return false;
+  const pos = f => f.split(' ').slice(0, 3).join(' '), want = pos(item.fen);
+  const ply = fensOf(g).findIndex((f, i) => g.san[i] === item.mine && pos(f) === want);
+  return ply >= 0 && gameMoveFine(g, ply, margin) === true;
+}
 
 // Where the quiz of a line is asked: before the first of MY moves (the side's parity) from the first new move on (`from`: the line's own, not the
 // teaching start of a locked line) that is the answer, and where every option is a legal move (each tried on its own board). (OP-2)

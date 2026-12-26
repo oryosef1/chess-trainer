@@ -14,10 +14,11 @@ motifs, the day's queue), `js/replyui.js` (the screens), `js/replytext.js` (the 
 
 ## The item (`rcItem`)
 
-His move at ply >= 6 (no book moves) where the stored lines say: the evaluation fell by at least 150 centipawns for him (a mate counts) and 12 points of winning chance, he was not already lost (win
-chance under 20%) or winning either way, his move was not the engine's, and the opponent's best reply (the first move of the stored line after his move) is forcing:
-a **check**, a **capture**, or a **threat** (a quiet reply whose follow-up in the line, after his answer, is a capture or a check). The pool of his 219 seed games is
-315 items in 159 games (167 captures, 50 checks, 98 threats). New items skip moments already in a deck of drill A, His threats, Punish his mistake or Missed positions.
+His move at ply >= 6 (no book moves) where the stored lines say: the evaluation fell by at least 150 centipawns for him (a mate counts) and 12 points of winning chance, the move really hurt (before it his
+winning chance was over 25%, after it under 60%: a game already lost, or still clearly better after the move, teaches nothing), his move was not the engine's, and the opponent's best reply (the first move of the stored line after his move) is forcing:
+a **check**, a **capture**, or a **threat** (a quiet reply whose follow-up in the line, after his answer, is a capture or a check). New items skip moments already in a deck of drill A, His threats, Punish his mistake or Missed positions.
+The record of a position the rule no longer offers stays in the deck and is not counted (not as done, not as due). `RC_V` is bumped when the rule changes,
+so the pool size kept in the profile is counted again.
 
 ## The questions
 

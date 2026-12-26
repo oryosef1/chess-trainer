@@ -30,7 +30,7 @@ export function makeReplyUI(env) {
   const pool = () => S.games.flatMap(itemsOf).sort((a, b) => b.cost - a.cost || (a.id < b.id ? -1 : 1));
   // the size of the pool is kept in the profile (S.meta.rcPoolN): Today asks it at once; a background pass of a few games per slice brings it up to date
   let warming = false;
-  const key = () => `${S.games.length}:${S.games[0] ? S.games[0].id : ''}:${S.games.reduce((a, g) => a + (g.ev ? g.ev.length : 0), 0)}:${S.thrVer || 0}`;
+  const key = () => `${R.RC_V}:${S.games.length}:${S.games[0] ? S.games[0].id : ''}:${S.games.reduce((a, g) => a + (g.ev ? g.ev.length : 0), 0)}:${S.thrVer || 0}`;
   function warm(after) {
     if (warming || S.meta.rcPoolKey === key() || !S.games.length) return; warming = true;
     const games = [...S.games], k = key(); let i = 0, n = 0;
@@ -44,18 +44,21 @@ export function makeReplyUI(env) {
   const poolN = () => (Number.isFinite(S.meta.rcPoolN) ? S.meta.rcPoolN : 0);
   const taken = x => !!S.deck[x.id];
   const otherDeck = x => !!(S.deck[bcId(x.gameId, x.ply)] || S.deck[`p-${x.gameId}-${x.ply}`] || env.deckHas(`pun-${x.gameId}-${x.ply}`) || S.deck[`thr-${x.gameId}-${x.ply}`]);
-  const dueCount = () => env.dueItems('rc').filter(d => S.byId[d.gameId]).length;
-  const newLeft = () => (S.games.length ? Math.max(0, poolN() - Object.values(S.deck).filter(x => x.kind === 'rc').length) : 0);
+  // a record whose position is no longer offered (the rules changed, or a deeper analysis) is kept, and counted nowhere
+  const offered = d => { const g = S.byId[d.gameId]; return g && S.cls[g.id] ? R.rcItemAt(g, d.ply, evsOf(g)) : null; };
+  const records = () => Object.values(S.deck).filter(x => x.kind === 'rc' && offered(x)).length;
+  const dueCount = () => due().length;
+  const newLeft = () => (S.games.length ? Math.max(0, poolN() - records()) : 0);
   const day = () => R.rcQueue({ due: dueCount(), poolNew: newLeft(), doneToday: env.daily().rc || 0 });
   function due() {
     const out = [];
-    for (const d of env.dueItems('rc')) { const g = S.byId[d.gameId]; if (!g || !S.cls[g.id]) continue; const it = R.rcItemAt(g, d.ply, evsOf(g)); if (it) out.push(it); }
+    for (const d of env.dueItems('rc')) { const it = offered(d); if (it) out.push(it); }
     return out;
   }
   // (fewer than asked: the pool is dry, so the kept size is put right and Today stops offering new ones)
   const pickNew = (n, skip = new Set()) => {
     const out = R.rcPickNew(pool().filter(x => !taken(x) && !otherDeck(x)), n, skip);
-    if (out.length < n) { const real = Object.values(S.deck).filter(x => x.kind === 'rc').length + out.length; if (S.meta.rcPoolN !== real) { S.meta.rcPoolN = real; env.saveMeta(); } }
+    if (out.length < n) { const real = records() + out.length; if (S.meta.rcPoolN !== real) { S.meta.rcPoolN = real; env.saveMeta(); } }
     return out;
   };
 
