@@ -63,7 +63,7 @@ async function prepare(page) {
     await ct.ensureConvOk(); const P = ct.convPoolNow(), out = { ids: {} };
     const take = (name, it) => { if (it) { window.__e2e = window.__e2e || {}; window.__e2e[name] = it; out.ids[name] = it.id; } };
     const pun = P.punish.filter(x => ct.convRecSync(x));
-    take('loose', pun.find(x => x.loose && x.loose.net >= 3)); take('plain1', pun.find(x => !x.loose)); take('punA', pun.filter(x => !x.loose)[1] || pun[2]);
+    take('loose', pun.find(x => x.loose)); take('plain1', pun.find(x => !x.loose)); take('punA', pun.filter(x => !x.loose)[1] || pun[2]);
     take('punB', pun.filter(x => !x.loose)[2] || pun[3]); take('punC', pun.filter(x => !x.loose)[3] || pun[4]);
     for (const kind of ['t', 'p']) for (const c of P.byTempt[kind]) { const it = C.controlItem(c.g, c.ply); if (it && !!it.tempt === (kind === 't')) { take(kind === 't' ? 'tempt' : 'plainC', it); break; } }
     out.counts = { punish: P.punish.length, t: P.byTempt.t.length, p: P.byTempt.p.length, open: P.open.length };
@@ -238,7 +238,7 @@ export async function conv({ url, browser }) {
       /* drill D */
       const P = await prepare(page);
       row.pool = JSON.stringify(P.counts);
-      check(P.counts.punish >= 60 && P.counts.t >= 30 && P.counts.p >= 30, tag('the pool: ' + JSON.stringify(P.counts)));
+      check(P.counts.punish >= 15 && P.counts.t >= 30 && P.counts.p >= 30, tag('the pool: ' + JSON.stringify(P.counts)));
       const ids = P.ids; check(ids.loose && ids.plain1 && ids.punA && ids.tempt && ids.plainC, tag('the test items exist: ' + JSON.stringify(ids)));
       // right: the best move
       await runList(page, ['punA']);
@@ -248,17 +248,16 @@ export async function conv({ url, browser }) {
       const recA = await recOf(page, 'punA');
       await playUci(page, recA.lines[0].uci);
       check(await answered(page), tag('a right punishment is answered'));
-      // a right answer is told what the move does on the board (js/punwin.js); the short sentence only when nothing can be shown
+      // a right answer is told what the move wins on the board (js/punwin.js proofSays)
       { const t = await text(page), msg = (await page.textContent('#msg')).replace(/\s+/g, ' ').trim(), fact = await page.evaluate(async () => {
-          const P = await import('/js/punwin.js'), { T } = await import('/js/convtext.js'), ct = window.__ct, it = window.__e2e.punA, l = ct.convRecSync(it).lines[0];
-          const g = ct.S.games.find(x => x.id === it.gameId);
-          const F = await import('/js/facts.js');
-          return P.rightFact(T, window.__tbFen, l.uci, { pv: l.pv, credit: P.creditFor(g, it.ply) }) || P.howSay(window.__tbFen, l.uci, F.punSay(T, window.__tbFen, it, l.pv, null), true) || null;
+          const P = await import('/js/punwin.js'), C = await import('/js/conv.js'), { T } = await import('/js/convtext.js'), ct = window.__ct, it = window.__e2e.punA;
+          const g = ct.S.games.find(x => x.id === it.gameId), proof = C.punShown(g, it.ply, ct.convRecSync(it));
+          return proof ? P.proofSays(T, window.__tbFen, proof, P.creditFor(g, it.ply)).right : null;
         }, await page.evaluate(async () => { const { fensOf } = await import('/js/core.js'), it = window.__e2e.punA; window.__tbFen = fensOf(window.__ct.S.games.find(x => x.id === it.gameId))[it.ply]; }));
-        if (full) check(/Right/.test(msg) && (fact ? t.includes(fact) && !/punishes it/.test(t) : /punishes it/.test(t)) && !/comes back/.test(t), tag(`right: ${t.slice(0, 200).replace(/\n/g, ' ')} (provable: ${fact})`)); }
+        if (full) check(/Right/.test(msg) && !!fact && t.includes(fact) && !/punishes it|comes back/.test(t), tag(`right: ${t.slice(0, 200).replace(/\n/g, ' ')} (proof: ${fact})`)); }
       await he('drill D right'); await scroll('drill D right');
       await page.click('#nx'); await sleep(900);
-      // wrong, with a loose piece: the answer, the loose sentence, the cost, the line on the board; then it comes back
+      // wrong, on a piece he left loose: the answer with what it wins, the cost, the line on the board; then it comes back
       await runList(page, ['loose']);
       await asked(page);
       const rating0 = await page.evaluate(() => window.__ct.punState().rating);
@@ -266,8 +265,7 @@ export async function conv({ url, browser }) {
       check(await answered(page), tag('a wrong move is answered')); await sleep(800); await showMe(page);
       { const t = await text(page);
         if (full) {
-          check(/Not this/.test(t) && /The punishment: /.test(t), tag('wrong: the answer is shown: ' + t.slice(0, 200).replace(/\n/g, ' ')));
-          check(/His last move (left the .* on [a-h][1-8] loose: |lets you win material on [a-h][1-8]: )/.test(t), tag('wrong: the loose sentence'));
+          check(/Not this/.test(t) && /The punishment: \S+\. It (wins|is|forces) |His last move left the .* on [a-h][1-8] loose: /.test(t), tag('wrong: the answer and what it wins: ' + t.slice(0, 200).replace(/\n/g, ' ')));
           check(/In the game you played .*: your chances fell from \d+% to \d+%/.test(t), tag('wrong: the cost of his move'));
           check(/comes back at the end/.test(t), tag('wrong: says it comes back'));
         }
@@ -285,7 +283,7 @@ export async function conv({ url, browser }) {
           return { r: D.rating, games: D.games, exp15: drillRate(D.rating, D.games, convRating(it), false, 1.5), exp1: drillRate(D.rating, D.games, convRating(it), false, 1) }; });
         await runList(page, ['punB']); await asked(page); await page.click('#nothing'); await answered(page); await showMe(page);
         const t = await text(page), r2 = await page.evaluate(() => window.__ct.punState().rating);
-        if (full) check(/Not this/.test(t) && /The punishment: /.test(t), tag('Nothing on a punishment: ' + t.slice(0, 120).replace(/\n/g, ' ')));
+        if (full) check(/Not this/.test(t) && /The punishment: \S+\. It (wins|is|forces) /.test(t), tag('Nothing on a punishment: ' + t.slice(0, 120).replace(/\n/g, ' ')));
         check(r2 === ex.exp15 && ex.exp15 < ex.exp1, tag(`Nothing on a punishment costs K x 1.5: ${ex.r} to ${r2}, expected ${ex.exp15} (plain wrong ${ex.exp1})`));
         await he('drill D nothing'); await scroll('drill D nothing'); }
       // controls: a tempting one right by the button, wrong by the capture; a plain one right by the button and by a move

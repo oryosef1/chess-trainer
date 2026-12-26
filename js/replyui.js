@@ -43,7 +43,7 @@ export function makeReplyUI(env) {
   }
   const poolN = () => (Number.isFinite(S.meta.rcPoolN) ? S.meta.rcPoolN : 0);
   const taken = x => !!S.deck[x.id];
-  const otherDeck = x => !!(S.deck[bcId(x.gameId, x.ply)] || S.deck[`p-${x.gameId}-${x.ply}`] || S.deck[`pun-${x.gameId}-${x.ply}`] || S.deck[`thr-${x.gameId}-${x.ply}`]);
+  const otherDeck = x => !!(S.deck[bcId(x.gameId, x.ply)] || S.deck[`p-${x.gameId}-${x.ply}`] || env.deckHas(`pun-${x.gameId}-${x.ply}`) || S.deck[`thr-${x.gameId}-${x.ply}`]);
   const dueCount = () => env.dueItems('rc').filter(d => S.byId[d.gameId]).length;
   const newLeft = () => (S.games.length ? Math.max(0, poolN() - Object.values(S.deck).filter(x => x.kind === 'rc').length) : 0);
   const day = () => R.rcQueue({ due: dueCount(), poolNew: newLeft(), doneToday: env.daily().rc || 0 });

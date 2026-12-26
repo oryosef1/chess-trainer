@@ -13,8 +13,8 @@ export function* poolSteps(games, eventsOf, { covered = () => false, each = null
     const g = games[i];
     if (g.ev && g.ev.length && g.uci) { fensOf(g); yield; }
     if (each) { each(g, i); yield; }
-    for (const x of punishPool([g], eventsOf)) punish.push(x);
-    yield;
+    // a moment at a time: whether a punishment wins something real is played out on the board (js/punwin.js realPunish), some tens of ms each
+    for (const e of eventsOf(g) || []) { for (const x of punishPool([g], () => [e])) punish.push(x); yield; }
     if (!covered(g)) for (const x of controlCandidates([g], eventsOf)) open.push(x);
     const c = swapCandidates([g], eventsOf);
     for (const x of c.trouble) trouble.push(x);

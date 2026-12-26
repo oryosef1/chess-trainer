@@ -23,7 +23,7 @@ export function convLessonSteps(data, { simplifyHint = T.simplifyAsk } = {}) {
       const lo = e.idea === 1 && e.prevUci ? looseOf(e.fen, e.prevUci, uciOf(e.fen, best.san)) : null;
       const note = lo ? (looseFree(lo) ? T.looseLine : T.looseLineHalf)(lo.piece, lo.square, lo.san, lo.net) : T.exNote[e.key];
       const why = [T.exBest(best.san, Math.round(best.win)), T.exPlayed(e.played, Math.round(e.playedWin)), ...(e.refute && e.refute.length ? [T.exRefute(e.played, e.refute.join(' '))] : []), ...(e.many ? [T.exMany(e.many)] : []), ...(note ? [note] : [])];
-      steps.push({ t: 'find', fen: e.fen, me: e.me, title, text: [T.exFrom(e.moveNo, e.me)], ask: e.idea === 1 ? T.exFindPunish(e.prev) : T.exFind,
+      steps.push({ t: 'find', fen: e.fen, me: e.me, title, text: [T.exFrom(e.moveNo, e.me)], ask: lo ? T.exFindPunish(e.prev) : T.exFind, // (a "punishment" is a real win: a recapture is only the best move)
         accept: e.accept.map(a => a.san), why: note ? [note] : [T.exBest(best.san, Math.round(best.win))], hint: T.exHint, hintSq: [] });
       steps.push({ t: 'show', fen: e.fen, me: e.me, title: T.exAfter, text: why, moves: e.line });
     });

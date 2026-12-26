@@ -54,7 +54,8 @@ page card, the key-moments conversion line, a threat hint, play-out replays.
     `{ piece, square, uci }` or null.
   - `punishItem(g, e)`: event with `oppJustBlundered`, `e.ply > 0`, legal stored best: `{ id: 'pun-<gameId>-<ply>', kind: 'punish',
     gameId, ply, answer, opp, oppSan, swing, label (check, capture, quiet via `replyLabel`), loose }`. `swing` = his win chance at
-    `ply` minus before the opponent's move. `missed` events **without** `oppJustBlundered` are not in the pool.
+    `ply` minus before the opponent's move. `missed` events **without** `oppJustBlundered` are not in the pool. Null also when
+    the answer wins nothing real (see "A punishment wins something real" below).
   - `controlItem(g, ply)`: his move at `ply >= 11`, not an event, `|wb - win before the opponent's move| < 5`, `15 <= wb <= 92`, his
     move lost under 5 points, three stored lines. Two kinds, **half each in the pool and in a session**: *tempting* (a legal capture
     of the moved piece exists, is not the stored best, and `swapOf(...).net <= 0` and is not null) and *plain* (no such capture:
@@ -86,6 +87,7 @@ page card, the key-moments conversion line, a threat hint, play-out replays.
   opponent's last move as an arrow (warning colour): "He just played Nd4. Is there a punishment? Find it, or tap Nothing to
   punish." Mix **2 punish : 1 control** (a session of 6: 4 and 2, the 2 controls one tempting and one plain); fewer than 20
   punish or 10 controls: what exists, no padding.
+  (2026-12-26: at most one control for every two punishments, rounded up, so the session shrinks with the pool.)
   - *Right.* Punish item: an accepted move. Control: the "Nothing to punish" button, or an accepted move that is not the tempting
     capture. "Nothing to punish" on a punish item costs K x 1.5 (as "safe" on a blunder in drill A).
   - *Wrong shows.* The answer and one sentence from a fixed set: loose ("His last move left the knight on d4 loose: Bxd4 wins
@@ -174,6 +176,31 @@ page card, the key-moments conversion line, a threat hint, play-out replays.
   `vBcDrill`, sharing `bcRun`'s shape through a `convRun`, its own `punAsk`; `bcAsk` is hard-wired to drill A); `pruneDeck`
   (app.js:270) adds `pun`; rebuilds skip games that have vanished; `TAB` and the routes list gain `pundrill`; the Training hub
   gets one row with the rating; `window.__ct` gets `convPoolNow`, `convPick`, `fixedReply` (a seeded reply for the e2e).
+
+## A punishment wins something real (2026-12-26)
+
+The first rule asked only that the evaluation jumped, so many questions had nothing to show on the board. Now:
+
+- **The rule is one function**, `realPunish` (`js/punwin.js`, memo kept across starts). The answer mates, or the line is the
+  engine's forced mate of at most 3 moves, or it wins 2 points of material or more, net (the exchange or more): counted by
+  `realGain` (within his third move and still there at the end of the line) or proved by `winsSurely` against every answer, a
+  piece he took the move before credited. A single pawn is not a punishment. The material has to be on the board within 7
+  plies of the shown line and not be given back. Controls are unchanged.
+- **The record's line too.** The screen shows the record's best move and line (verified or live), so `punShown` asks the same
+  of it; `servedByDrill` refuses an item whose record wins nothing real.
+- **A dropped position** leaves the drill, also when it has a card: not due, not counted, not in a session (`deckHas`,
+  `punOpen`). The card stays in the deck (no migration). It becomes an ordinary missed position (`punServes`), under the same
+  caps as before (5 new missed positions a day; His threats 10 a day, 4 new): the daily load is the same, the queue longer.
+- **The sentence says what is won** (`proofSays`): "Qc2 wins the bishop on c6.", "Rxe5 wins a bishop for a pawn.", "The
+  punishment: axb5. It wins two pawns.", or the mate. A piece he takes back is never called won for nothing. "His last move
+  left the knight loose" is used only when that capture is all the proof wins (`looseSaysAll`). The line under Show me ends
+  where the gain is settled.
+- **Few left:** `punNewLeft` offers only punishments without a card (and one control); with none due or new the drill's page
+  says "No punishment is due or new. New ones come from your next games." and Today has no row.
+- **Size** (a set of 234 games): 21 punish items in the pool, 89 before. Every one was read on the board.
+
+The counts required in the Pieces and Acceptance tests sections ("punish 70 or more") are counts of the verification file;
+the test counts the items this rule drops among them.
 
 ## Transfer: the game review
 
