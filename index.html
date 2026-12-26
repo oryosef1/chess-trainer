@@ -323,7 +323,7 @@ function stuckCard() {
         'אם שום דבר לא משתנה תוך דקה, תלחץ על "נסה שוב". אם זה נשאר תקוע: תסגור את Chrome לגמרי (הגדרות הטלפון, אפליקציות, Chrome, עצירה מאולצת) ותפתח את האפליקציה מחדש. אם גם זה לא עוזר, תשלח ל-Claude צילום מסך של זה.') + '</p>'
       + '<button type="button" onclick="window.__fixCode()">' + again + '</button>';
   } else {
-    card.innerHTML = '<p><b>' + say('Still loading: the network is slow.', 'עדיין בטעינה: הרשת איטית.') + '</b></p><p class="soft">' + say('Waiting at: ', 'מחכה ל: ') + '<bdi data-notr>' + esc(window.__boot || 'start') + (st ? ' (' + esc(st) + ')' : '') + '</bdi></p>' + err
+    card.innerHTML = '<p><b>' + say('Still loading.', 'עדיין בטעינה.') + '</b></p><p class="soft">' + say('Waiting at: ', 'מחכה ל: ') + '<bdi data-notr>' + esc(window.__boot || 'start') + (st ? ' (' + esc(st) + ')' : '') + '</bdi></p>' + err
       + '<p>' + say('It keeps going by itself. Your progress is safe. If you have used the app on this phone before, you can open it with what this phone has saved; it syncs when the network is back.',
         'זה ממשיך לבד. ההתקדמות שלך שמורה. אם כבר השתמשת באפליקציה בטלפון הזה, אפשר לפתוח אותה עם מה ששמור בו, והיא תסתנכרן כשהרשת תחזור.') + '</p>'
       + '<button type="button" id="openoffline">' + say('Open offline', 'פתח בלי רשת') + '</button> <button type="button" class="alt" onclick="location.reload()">' + again + '</button>';
