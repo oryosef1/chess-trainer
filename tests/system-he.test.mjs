@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
 globalThis.document = { documentElement: { classList: { toggle() {} } }, addEventListener() {} };
-const { hasHebrew, mask, unmaskHe } = await import('../js/i18n.js');
+const { hasHebrew, heLine, mask, unmaskHe } = await import('../js/i18n.js');
 const { HE } = await import('../js/i18n-he.js');
 // the screens' words: app.js, and the set-up screen (its title lives there)
 const app = ['app', 'setupview'].map(f => readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8')).join('\n');
@@ -59,4 +59,14 @@ test('the empty pages, the drills and play the coach have Hebrew', () => {
 test('the trade drill says each sentence on its own, so each has Hebrew', () => {
   for (const s of ['After the trade you are a pawn up.', 'After the trade you are 2 pawns down.', 'After the trade the pawns are equal.', 'With the pieces gone nothing can stop your extra pawn.',
     'Your king or your passed pawn decides the race.', 'The pawn ending is lost for you.', 'The pawn ending is only a draw, even a pawn up.', 'The line: Rxd4 cxd4 Kf3.', 'Line: Rxd4 cxd4 Kf3.']) assert.ok(hasHebrew(s), 'no Hebrew: ' + s);
+});
+
+// index.html says the loading screen in Hebrew before any code is in: its words are the dictionary's, and they are the words on that screen
+test('the loading screen of index.html has the dictionary\'s Hebrew', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const words = [.../var he = \{(.*)\};/.exec(html)[1].matchAll(/'([^']+)': '([^']+)'/g)];
+  const screen = /<nav class="tabs"[\s\S]*?<\/main>/.exec(html)[0];
+  const shown = [...screen.matchAll(/(?:<\/svg>|<h1>|id="bootnote"[^>]*>)([^<]+)</g)].map(m => m[1]);
+  assert.deepEqual(words.map(w => w[1]).sort(), [...new Set(shown)].sort(), 'every word on the screen, and no other');
+  for (const [, en, he] of words) assert.equal(heLine(en), he, en);
 });

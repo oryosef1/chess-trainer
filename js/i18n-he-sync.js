@@ -109,6 +109,8 @@ Object.assign(HE_SYNC, {
 Object.assign(HE_SYNC, {
   'Opening offline…': 'פותח במצב לא מקוון…',
   'Loading your games…': 'טוען את המשחקים שלך…',
+  'Loading your training…': 'טוען את האימון שלך…',
+  'Loading': 'טוען',
   'Chess trainer': 'מאמן שחמט',
   'Sign in with Google. Your progress is saved to your account, on your phone and your computer.': 'תתחבר עם Google. ההתקדמות שלך נשמרת בחשבון שלך, בטלפון ובמחשב.',
   'Sign-in did not work. Try again.': 'ההתחברות לא הצליחה. תנסה שוב.',
