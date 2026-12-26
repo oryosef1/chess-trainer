@@ -46,3 +46,10 @@ checked in the primary licence text of its source repository, and a line here an
 - Licence: **CC BY-SA 4.0** (<https://creativecommons.org/licenses/by-sa/4.0/>), as the site states for the broadcast exports. Each data file keeps each game's players, event and a link to it.
 - Where it is used: days 2, 3, 5, 6 and 7 of `#structure` (`js/structui.js`), one position on day 1 of the isolated pawn, six on day 1 of the Caro-Kann pawns, three on day 1 of the pawn chain, days 1 and 4 of the Dragon and Najdorf pawns, and days 1 and 4 of the Carlsbad pawns. The plan sentences on those positions are our own; anyone who reuses a file must keep the credit and the same licence.
 - Credit in the app: the Structure of the week page and each master game.
+
+## The annotated master games (`data/models.json`)
+
+- The games added for the openings (from the thirteenth on) each keep their event and a `url` to the source of the moves.
+- All but one are from the Lichess broadcast database, <https://database.lichess.org/#broadcasts>, **CC BY-SA 4.0** (<https://creativecommons.org/licenses/by-sa/4.0/>); anyone who reuses them must keep the credit and the same licence. Their move lists were checked against a second copy (the Lichess masters database, or The Week in Chess).
+- One game (Montreal 1998) is from the Lichess masters database (<https://lichess.org/api#tag/Opening-Explorer>); only its moves, players and event are used, and no second copy was found.
+- The notes and questions are our own.

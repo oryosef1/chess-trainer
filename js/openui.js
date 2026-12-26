@@ -74,7 +74,7 @@ const chapterHtml = c => `<details class="tgroup" data-ch="${c.id}"${c.open ? ' 
 export function openingHtml(o) {
   return `<div class="t2 op" data-page="opening" data-open="${o.key}"><div class="t2head">${backButton(o.backLabel)}<h1>${esc(o.title)}</h1></div>
     <div class="t2one"><p class="opline">${spans([o.due ? toReview(o.due) : '', rememberText(o.done, o.total, o.prove)])}</p>${o.pend || ''}
-    <div id="opchapters">${o.chapters.map(chapterHtml).join('')}</div>
+    <div id="opchapters">${o.chapters.map(chapterHtml).join('')}</div><div id="opmasters" hidden></div>
     ${moreHtml(o.more, { open: o.moreOpen })}
     ${act(o.main, o.reason, o.quiet)}</div></div>`;
 }

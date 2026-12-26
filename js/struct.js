@@ -33,6 +33,8 @@ export const finishedIds = (meta, ids = ALL) => ids.filter(id => !nextDay(meta, 
 export const MODEL_STRUCTS = {
   'iqp-with': ['iqp'], 'iqp-against': ['iqp'], centre: [], carlsbad: ['carlsbad'],
   'chain-black': ['chain'], 'chain-white': ['chain'], oppcastle: ['sicilian', 'sicblack'],
+  // the openings' games: a structure's page picks one up only where its pawns truly stood (mastersOf)
+  caro: ['caro', 'chain'], dragon: ['sicblack'], najdorf: ['sicblack'], 'open-sicilian': ['sicilian'], italian: [], evans: [],
 };
 // The indices of the master games of one structure. The kind alone is not enough: the structure has to stand on that game's board, by the
 // same definition and for the same stretch as in his own games (js/gamestruct.js). The moves guessed are the winner's.

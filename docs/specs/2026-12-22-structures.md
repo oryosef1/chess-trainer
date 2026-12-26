@@ -71,6 +71,11 @@ The annotated master games (`data/models.json`, `#models`) come up with their st
   day is done: on the day of finishing it is the page's one main button, after that a quiet row above the days.
   The finished structure's own page has it as its main button, and with every structure finished `#structure` does.
   It is never a condition for anything. Today does not have it: it would make the plan longer.
+- **On an opening's page** (`#caro`, `#dragon`, `#najdorf`, `#white`, `#evans`) a kind with a `tree` (`MODEL_KINDS`,
+  `js/app.js`) is offered in one quiet row, "Master games in this opening, N of M played" (`mastersRow`): the next one not
+  played, and it closes back to that page. Games the page's side won come first. On a page that already has its 12 actions, the row is the first thing under More. Only a game that follows one of the page's lines for six moves or more is
+  offered (`reachesTree`, `js/spar.js`); `tests/models.test.mjs` holds every such game to it. Progress is kept by the
+  game's place in `data/models.json`, so games are only ever added at the end.
 - A game opened from a structure's page (`#model-<i>-week`, `#model-<i>-<id>`) closes and ends back on that page.
 
 ## His games
