@@ -359,7 +359,7 @@ E2E (`e2e/threats.mjs`, the private backup):
 
 ## Changes after the review
 
-1. Load: `thr` and `thrnew` after `bcnew`; at most 10 a day, new only in the room left (at most 4); seen and no-threat items retire
+1. Load: `thr` and `thrnew` after `bcnew`; at most 10 a day (6 of them when the daily plan starts the drill, `THR_PLAN`), new only in the room left (at most 4); seen and no-threat items retire
    at step 3; `START_PACE.thr` 70; the simulated load at days 30, 60, 90 at 85% and 70% is in the spec.
 2. Seeds: `g.thr` embedded in both seed files by `tools/reclassify_seeds.mjs --thr`; `data/threats.json` and `mergeThreats` dropped;
    `thrCatchUp` over the last 40 stored games; `loadSeed` copies `thr`; no write drops it (tests 2 and 8).

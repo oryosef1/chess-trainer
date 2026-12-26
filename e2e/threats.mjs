@@ -1,6 +1,6 @@
 // His threats (docs/specs/2026-12-18-his-threats.md, e2e tests 8 to 11), on the private backup (CT_BACKUP): thr survives the stored game and the catch-up pass
 // fills a backup game (engine stubbed), the lesson end to end, the drill (step 1 right, wrong, half right, No threat right and wrong; step 2 graded on
-// the deep lines; a wrong item comes back), the day (10 a day, no "Find his reply"), the weak spot, the roast's fix, the game review line;
+// the deep lines; a wrong item comes back), the day (6 a day in the plan, 10 by himself, no "Find his reply"), the weak spot, the roast's fix, the game review line;
 // phone 390 px and computer, English and Hebrew. Shots in e2e/shots/: threats-step1-<dev>, threats-step2-<dev>, threats-right-<dev>, threats-none-<dev>,
 // threats-lesson-<dev> (dev = phone, computer, phone-he, computer-he) and threats-today-phone.
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/run.mjs   with CT_E2E=threats   (CT_ONLY=phone-en,computer-he picks variants)
@@ -178,13 +178,18 @@ export async function threats({ url, browser }) {
       const prompt = () => page.evaluate(() => document.querySelector('#prompt')?.textContent || '');
       let firstAsk = true, shotRight = false, shotNone = false, a2 = 0, c2 = 0, cnt = '';
       for (let q = 0; q < 12; q++) {
-        // the next question (the counter moved on) or the end screen
-        if (!await waitFor(page, c => !!document.querySelector('#again') || (!!document.body.dataset.thr && !!document.querySelector('#nothr') && (document.querySelector('.topbar .cnt')?.textContent || '') !== c), 30000, cnt)) { failures.push(tag('the drill: no question and no end screen')); break; }
+        // the next question (the counter moved on) or the end screen; a repeat of a missed step 2 opens on step 2 itself (thr2)
+        if (!await waitFor(page, c => !!document.querySelector('#again') || (((!!document.body.dataset.thr && !!document.querySelector('#nothr')) || !!document.body.dataset.thr2) && (document.querySelector('.topbar .cnt')?.textContent || '') !== c), 30000, cnt)) { failures.push(tag('the drill: no question and no end screen')); break; }
         if (await page.$('#again')) break;
         cnt = await page.evaluate(() => document.querySelector('.topbar .cnt')?.textContent || '');
-        const id = await step1Of(); asked.push(id); const n = asked.filter(x => x === id).length;
+        const onStep2 = !await step1Of(), id = onStep2 ? await page.evaluate(() => document.body.dataset.thr2 || '') : await step1Of(); asked.push(id); const n = asked.filter(x => x === id).length;
         if (firstAsk) { firstAsk = false; await look('step 1', `threats-step1-${sfx}`); if (full) check(/His last move: .*If he could move again, what would he play\?/.test(await prompt()), tag('the step 1 prompt')); }
-        if (id === plan.A) {
+        if (id === plan.A && n === 2) { // only step 2 was missed: only step 2 comes back
+          check(onStep2 && !(await page.$('#nothr')), tag('A: the repeat asks the missed step 2 alone'));
+          await play(page, plan.Y); check(await settled(), tag('A: the repeat of step 2 is answered'));
+          check(!!(await page.$('#msg.ok')), tag(`A: the deep best is right: ${await msg()}`));
+          a2++;
+        } else if (id === plan.A) {
           await play(page, (await page.evaluate(() => window.__thrPlan.A.move)));
           if (a2 === 0) { // the XP toast stands under the top bar: never on the screen's title
             await waitFor(page, () => !!document.querySelector('.xptoast'), 5000);
@@ -199,20 +204,20 @@ export async function threats({ url, browser }) {
           check(await waitFor(page, () => !!document.body.dataset.thr2, 10000), tag('A: step 2 opens'));
           const p2 = await prompt(); check(!/stop/i.test(p2), tag('the step 2 prompt never says "stop": ' + p2)); if (full) check(/Your move: deal with the threat\./.test(p2), tag('the step 2 prompt'));
           if (a2 === 0) await look('step 2', `threats-step2-${sfx}`);
-          await play(page, a2 === 0 ? plan.X : plan.Y); check(await settled(), tag('A: step 2 answer'));
-          const m2 = await msg(), ok2 = await page.$('#msg.ok');
-          if (a2 === 0) check(!ok2, tag(`A: a move only the quick first pass accepts is wrong: ${m2}`)); else check(!!ok2, tag(`A: the deep best is right: ${m2}`));
-          if (a2 === 0 && full) check(/comes back at the end/.test(await text(page)), tag('a wrong item says it comes back'));
+          await play(page, plan.X); check(await settled(), tag('A: step 2 answer'));
+          check(!(await page.$('#msg.ok')), tag(`A: a move only the quick first pass accepts is wrong: ${await msg()}`));
+          if (full) check(/comes back at the end/.test(await text(page)), tag('a wrong item says it comes back'));
           a2++;
-          await page.evaluate(() => { document.body.dataset.thr2 = ''; delete document.body.dataset.thr2; });
         } else if (id === plan.C) {
           await play(page, c2 === 0 ? plan.H : plan.W); check(await settled(), tag('C: step 1 answer'));
           const m1 = await msg();
           if (full) check(c2 === 0 ? /^That is a threat too, but a smaller one\./.test(m1) : /^He threatens /.test(m1), tag(`C: step 1 ${c2 === 0 ? 'half right' : 'wrong'}: ${m1}`));
           check(!!(await page.$('#why > .lead')), tag('C: a miss says what his threat does, without "Show me"'));
-          await page.click('#nx2'); await sleep(900); await waitFor(page, () => !!document.body.dataset.thr2, 10000);
-          await play(page, plan.Z); check(await settled(), tag('C: step 2 answer'));
-          if (c2 === 0) check(!!(await page.$('#msg.ok')), tag(`C: an unlisted good move is right after its search: ${await msg()}`));
+          if (c2 === 0) {
+            await page.click('#nx2'); await sleep(900); await waitFor(page, () => !!document.body.dataset.thr2, 10000);
+            await play(page, plan.Z); check(await settled(), tag('C: step 2 answer'));
+            check(!!(await page.$('#msg.ok')), tag(`C: an unlisted good move is right after its search: ${await msg()}`));
+          } else check(!(await page.$('#nx2')), tag('C: only step 1 was missed, so only step 1 comes back'));
           c2++;
         } else if (id === plan.B || id === plan.D) {
           const wrong = id === plan.D && n === 1;
@@ -224,10 +229,11 @@ export async function threats({ url, browser }) {
           if (wrong) check(!!(await page.$('#why > .lead')), tag('a wrong move on a no-threat item says why at once'));
           if (!shotNone) { shotNone = true; await look('no threat', `threats-none-${sfx}`); }
         } else { await page.click('#nothr'); await settled(); failures.push(tag('an item outside the chosen list: ' + id)); if (await page.$('#nx2')) break; }
+        await page.evaluate(() => { delete document.body.dataset.thr; delete document.body.dataset.thr2; });
         await page.click('#nx'); await sleep(500);
       }
       check(asked.length === 7 && asked.slice(4).sort().join() === [plan.A, plan.C, plan.D].sort().join(), tag(`the wrong items came back at the end: ${asked.length} asked (${asked.slice(4).join(', ')})`));
-      check(a2 === 2 && c2 === 2, tag(`step 2 asked on A twice and C twice (${a2}, ${c2})`));
+      check(a2 === 2 && c2 === 2, tag(`A and C each came back once (${a2}, ${c2})`));
       await look('drill end');
       if (full) check(/of 4 right/.test(await text(page)) && /Before every move: what does his last move want\?/.test(await text(page)), tag('the end screen'));
       // "No threat" on a threat item is wrong: the second-chance check, on its own
@@ -265,7 +271,7 @@ export async function threats({ url, browser }) {
       check(st.games >= 4 && st.log && st.log.items >= 4, tag('the drill rating and the habit log moved: ' + JSON.stringify(st)));
       row.rating = st.rating;
 
-      /* 10. the day: 12 due gives 10 and no new row; no "Find his reply"; the weak spot opens fz with missed items first; the roast's fix; the game review */
+      /* 10. the day: 12 due gives 6 in the plan (10 started by himself) and no new row; no "Find his reply"; the weak spot opens fz with missed items first; the roast's fix; the game review */
       const due = await page.evaluate(() => {
         const { S } = __ct, P = __ct.thrPoolNow(), today = __ct.localDate(); let n = 0;
         for (const d of Object.values(S.deck)) if (d.kind === 'thr') d.due = __ct.addDays(today, 5);
@@ -276,13 +282,13 @@ export async function threats({ url, browser }) {
       check(due.n === 12 && due.day.due === 10 && due.day.new === 0, tag('12 due: the day holds 10 and no new item: ' + JSON.stringify(due)));
       await go(page, 'train', 500); await go(page, 'today', 2000);
       const td = await text(page), calcE = await page.evaluate(() => (__ct.lastPlan.blocks.find(b => b.id === 'calc') || { entries: [] }).entries.map(e => `${e.id}:${e.n}`).join(','));
-      check(/,thr:10,thrnew:0,/.test(calcE), tag(`the Calculation block queues 10 due and no new item (${calcE})`));
+      check(/,thr:6,thrnew:0,/.test(calcE), tag(`the plan queues 6 of the due items and no new one (${calcE})`));
       check(!/Find his reply|מצא את התשובה שלו/.test(td), tag('Today no longer shows "Find his reply"'));
       check(/bcnew:\d+,thrlesson:\d+,thr:\d+,thrnew:\d+,rc:\d+,rcnew:\d+,bforce:\d+,calc:\d+,swaplesson/.test(calcE), tag('His threats rows come after drill A\'s new row, before drill B: ' + calcE));
       if (phone && lang === 'en') await shot(page, 'threats-today-phone');
       await look('today');
       await go(page, 'thrdrill-due', 1500);
-      check(await waitFor(page, () => !!document.body.dataset.thr, 20000) && /^1 \/ 10$/.test(await page.evaluate(() => document.querySelector('.topbar .cnt')?.textContent || '')), tag('the due session holds 10'));
+      check(await waitFor(page, () => !!document.body.dataset.thr, 20000) && /^1 \/ 10$/.test(await page.evaluate(() => document.querySelector('.topbar .cnt')?.textContent || '')), tag('the due session he opens himself holds 10'));
       // the weak spot (its task is the roast's fix button too): fz, missed items first
       const ws = await page.evaluate(() => { delete document.body.dataset.thr; __ct.asking = null; const s = __ct.weakSpots().find(x => x.key === 'ignored'); if (s) s.task.start(); else location.hash = 'thrdrill-fz'; return s ? { label: s.task.label, title: s.title, why: s.why } : null; });
       // Changed 2026-12-19 (docs/specs/2026-12-19-one-truth.md D3): the weak spot is named by the glossary, and its task (Today's Must chip) is that name and its target

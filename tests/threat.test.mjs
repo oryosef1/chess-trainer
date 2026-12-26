@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { classifyGame, CLSV, threatOf, quietOf, spotKey, winFor, fensOf, captureNet, nullMoveFen } from '../js/core.js';
 import { blunderItem } from '../js/bc.js';
-import { threatPlies, ownerOf, thrItem, thrItemAt, thrPool, thrPick, thrId, parryKind, lastMoveRole, thrQueue, refMoves, tierOf, threatAt, step2Of, temptOf, thrSearchGame, threatCarried, smallerThreat, thrFacts } from '../js/threat.js';
+import { threatPlies, ownerOf, thrItem, thrItemAt, thrPool, thrPick, thrId, parryKind, lastMoveRole, thrQueue, refMoves, tierOf, threatAt, step2Of, temptOf, thrSearchGame, threatCarried, smallerThreat, thrFacts, THR_DAY, THR_PLAN } from '../js/threat.js';
 import { FIX_KEY } from '../js/roast.js';
 import { kindCounts } from '../js/stats.js';
 import { plan } from '../js/plan.js';
@@ -218,6 +218,12 @@ test('6. at most 10 a day: 30 due gives 10 and no new item; 4 due gives 4 due an
   const c1 = P1.blocks.find(b => b.id === 'calc').entries; assert.equal(c1.find(e => e.id === 'thr').planned, 10); assert.equal(c1.find(e => e.id === 'thrnew').planned, 0);
   const q4 = thrQueue({ due: 4, poolNew: 300 }), P2 = plan({ hours: 5, queues: { calc: [{ id: 'thr', kind: 'thr', n: q4.due }, { id: 'thrnew', kind: 'thr', n: q4.new }] } });
   const c2 = P2.blocks.find(b => b.id === 'calc').entries; assert.equal(c2.find(e => e.id === 'thr').planned, 4); assert.equal(c2.find(e => e.id === 'thrnew').planned, 4);
+});
+test("6. Today's plan asks 6 a day, a session he starts himself stays 10", () => {
+  assert.deepEqual(thrQueue({ due: 30, poolNew: 300, day: THR_PLAN }), { due: 6, new: 0 });
+  assert.deepEqual(thrQueue({ due: 2, poolNew: 300, day: THR_PLAN }), { due: 2, new: 4 });
+  assert.deepEqual(thrQueue({ due: 30, poolNew: 300, doneToday: 6, day: THR_PLAN }), { due: 0, new: 0 });
+  assert.equal(THR_PLAN, 6); assert.equal(THR_DAY, 10);
 });
 test('6. refMig moves a ref item to its owner with its step and due', () => {
   const bl = SEED.flatMap(x => x.cls.events.map(e => ({ g: x, e }))).find(({ e }) => e.sev === 'blunder' && e.kind === 'hung' && e.visible && e.thr !== 'missed' && !e.oppJustBlundered);

@@ -3,11 +3,24 @@
 //           the history does not grow, and the browser's Back goes to Today
 //   first   "Learn first" holds: Next in plan opens the next learning item, also after a reload, until he takes the main button
 //   count   the drills that ask a missed one again: "1 / 10" to "10 / 10", then "Again: 1 of 4"
-//   CT_E2E=dayflow node e2e/run.mjs   (CT_ONLY=phone-en,computer-en,phone-he picks variants; CT_FLOW=next,first,count picks parts)
+//   reload  a reload in the middle of a plan step: the same question, and its end still says "Next in plan"; a rook ending keeps its moves;
+//           inside the plan His threats asks 6, started by himself 10
+//   ends    (Hebrew) the end screen of an endgame lesson has no English left
+//   hold    "Holding the draw", played with drawing moves only: it ends once the draw is shown, before the twelfth move
+//   CT_E2E=dayflow node e2e/run.mjs   (CT_ONLY=phone-en,computer-en,phone-he picks variants; CT_FLOW=next,first,count,reload,ends,hold picks parts)
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot } from './helpers.mjs';
+import { Chess } from '../lib/chess.js';
+import { kpk } from '../js/kpk.js';
+
+// the defender's first move that keeps the draw (from the exact table, js/kpk.js)
+const drawing = fen => {
+  const c = new Chess(fen);
+  const m = c.moves({ verbose: true }).find(m => { c.move(m); const r = kpk(c.fen()); c.undo(); return r !== 'win'; });
+  return m && m.from + m.to;
+};
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
 const where = page => page.evaluate(() => ({ hash: location.hash, len: history.length, own: history.state?.s || null, session: !!document.querySelector('#view .topbar'), today: !!document.querySelector('#view .t2[data-page=today]'), cnt: document.querySelector('.topbar .cnt')?.textContent || '' }));
@@ -70,7 +83,7 @@ const answer = page => page.evaluate(() => {
 export async function dayflow({ url, browser }) {
   const failures = [];
   const dir = mkdtempSync(join(tmpdir(), 'ct-dayflow-'));
-  const parts = process.env.CT_FLOW ? process.env.CT_FLOW.split(',') : ['next', 'first', 'count'];
+  const parts = process.env.CT_FLOW ? process.env.CT_FLOW.split(',') : ['next', 'first', 'count', 'reload', 'ends', 'hold'];
   for (const [phone, lang] of [[true, 'en'], [false, 'en'], [true, 'he']]) {
     const name = `${phone ? 'phone' : 'computer'}-${lang}`;
     if (process.env.CT_ONLY && !process.env.CT_ONLY.split(',').includes(name)) continue;
@@ -160,6 +173,82 @@ export async function dayflow({ url, browser }) {
       check((await where(page)).hash === '#dayplay', 'the main button opens the game');
       await nextInPlan();
       check((await where(page)).hash === '#dayplay', `after the main button, Next in plan goes to the game ${JSON.stringify(await where(page))}`);
+    });
+
+    if (lang === 'he') await part('ends', async () => {
+      // an endgame lesson, every position left without a try: the end screen's count and its button to the next lesson
+      await page.evaluate(() => { location.hash = 'eg-opposition'; }); await sleep(page, 1200);
+      await page.click('#view #start'); await sleep(page, 1200);
+      for (let k = 0; k < 8 && !(await page.$('#view #back')); k++) { await page.click('#view #exit'); await sleep(page, 1200); }
+      await page.waitForSelector('#view #nxl', { timeout: 20000 }); await sleep(page, 600);
+      const text = await page.evaluate(() => document.querySelector('#view').innerText);
+      check(!/[A-Za-z]{3}/.test(text), `no English on the end of an endgame lesson: ${text.replace(/\n+/g, ' | ')}`);
+      await shot(page, `dayflow-egend-${name}`);
+    });
+
+    if (lang === 'en') await part('reload', async () => {
+      const counter = async () => (await where(page)).cnt;
+      const goTo = async (h, fromPlan) => { await page.evaluate(([h, p]) => { location.hash = 'train'; setTimeout(() => { window.__ct.S.fromPlan = p; location.hash = h; }, 100); }, [h, fromPlan]); await sleep(page, 1500); };
+      const reload = async () => {
+        await page.reload(); await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 }); await sleep(page, 2500);
+      };
+      const toEnd = async () => { for (let k = 0; k < 250 && !(await page.$('#view #again')); k++) { const s = await answer(page); await sleep(page, s.did ? 450 : 900); } return !!(await page.$('#view #again')); };
+
+      // a drill of the plan: two answered, a reload, the third question is still the third, and the end goes on with the plan
+      for (const route of ['thrdrill-fz', 'bcdrill-new', 'swapdrill-new']) {
+        await goTo(route, true);
+        await page.waitForSelector('.topbar .cnt', { timeout: 30000 }); await sleep(page, 800);
+        const first = await counter();
+        if (route === 'thrdrill-fz') check(first === '1 / 6', `inside the plan His threats asks 6 positions (${first})`);
+        for (let k = 0; k < 60 && !/^3 /.test(await counter()); k++) { const s = await answer(page); await sleep(page, s.did ? 450 : 900); }
+        const before = await counter(); await sleep(page, 800);
+        const fen = await page.evaluate(() => window.__tb.fen());
+        await reload();
+        await page.waitForSelector('.topbar .cnt', { timeout: 30000 }); await sleep(page, 800);
+        check(/^3 /.test(before) && await counter() === before && await page.evaluate(() => window.__tb.fen()) === fen, `${route}: a reload comes back to the same question (${before} then ${await counter()})`);
+        if (!check(await toEnd(), `${route}: the session ends`)) continue;
+        check(!!(await page.$('#view #plannext')), `${route}: after a reload its end still says Next in plan`);
+      }
+      await goTo('thrdrill-fz', false);
+      await page.waitForSelector('.topbar .cnt', { timeout: 30000 }); await sleep(page, 800);
+      check(await counter() === '1 / 10', `started by himself His threats asks 10 (${await counter()})`);
+
+      // a lesson: no place of its own to keep the plan's mark, so the mark itself is what a reload has to keep
+      await goTo('lesson-histhreats', true); await reload();
+      check(await page.evaluate(() => window.__ct.S.fromPlan === true), 'a lesson of the plan is still inside the plan after a reload');
+      // what he opens himself is not the plan's, before and after a reload
+      await goTo('lesson-bcheck', false); await reload();
+      check(await page.evaluate(() => !window.__ct.S.fromPlan), 'a lesson he opened himself is not in the plan after a reload');
+
+      // a rook ending: his moves and the answers to them stay
+      await goTo('rookend', false); await page.click('#view #go');
+      const on = () => page.waitForFunction(() => window.__tb && window.__tb.inputOn, null, { timeout: 120000 });
+      await on(); await sleep(page, 800);
+      const f0 = await page.evaluate(() => window.__tb.fen());
+      const best = await page.evaluate(async f => { const E = await import('/js/engine.js'); const r = await E.search(f, { nodes: 150000, multipv: 1 }); return r.l[0].pv[0]; }, f0);
+      await move(page, best);
+      await page.waitForFunction(f => window.__tb.inputOn && window.__tb.fen().split(' ')[1] === f.split(' ')[1] && window.__tb.fen() !== f, f0, { timeout: 120000 }); await sleep(page, 800);
+      const f2 = await page.evaluate(() => window.__tb.fen());
+      await reload();
+      check(await page.evaluate(() => window.__tb.fen()) === f2, `a reload keeps the rook ending where it was (${f2} then ${await page.evaluate(() => window.__tb.fen())}, start ${f0})`);
+    });
+
+    await part('hold', async () => {
+      await page.evaluate(() => { location.hash = 'eg-hold'; }); await sleep(page, 1200);
+      await page.click('#view #start');
+      const over = /^(Held\.|Draw!|You held|This is now lost|He checkmated|החזקת|תיקו!|עכשיו)/;
+      let mine = 0, said = '';
+      for (; mine < 14; mine++) {
+        await page.waitForFunction(re => document.body.dataset.poReady === '1' || new RegExp(re).test(document.querySelector('#msg')?.textContent || ''), over.source, { timeout: 150000 });
+        said = await page.evaluate(() => document.querySelector('#msg')?.textContent || '');
+        if (over.test(said)) break;
+        const u = drawing(await page.evaluate(() => window.__tb.fen()));
+        if (!u) break;
+        await move(page, u); await sleep(page, 500);
+      }
+      const want = lang === 'he' ? /^(החזקת מעמד\. \D*4|תיקו! אותה עמדה)/ : /^(Held\. 4 times|Draw! The same position)/;
+      check(mine < 12 && want.test(said), `Holding the draw ends once the draw is shown (${mine} moves): ${said}`);
+      await shot(page, `dayflow-hold-${name}`);
     });
 
     await part('count', async () => {

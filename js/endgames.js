@@ -70,9 +70,9 @@ export const ENDGAMES = [
     marks: ["e6", "e7", "e8"],
     demo: { fen: '4k3/8/8/8/4P3/4K3/8/8 b - - 0 1', moves: 'e8e7 e3f4 e7e6 e4e5 e6e7 f4f5 e7f7 e5e6 f7e7 f5e5' , notes: ["Ke7: your king stays in front of the pawn.", "White's king comes forward.", "Ke6: you stand right in front of the pawn again.", "e5: White pushes, and your king has to move.", "Ke7: straight back, still in front of the pawn.", "White's king comes again.", "Kf7: face to face with his king again.", "e6+: White pushes, with check.", "Ke7: back in front of the pawn.", "Ke5. Now go straight back to e8. When his king comes to d6 or f6, stand face to face with it. It is a draw."] },
     positions: [
-      { fen: '4k3/8/6K1/4P3/8/8/8/8 b - - 0 1', color: 'b', task: 'You are Black. Get in front of the pawn, then hold the draw for 12 moves.', goal: { type: 'draw', max: 12 } },
-      { fen: '8/8/4k3/8/3KP3/8/8/8 b - - 0 1', color: 'b', task: 'You are Black. His king has come forward: stand face to face with it, then hold the draw for 12 moves.', goal: { type: 'draw', max: 12 } },
-      { fen: '8/4k3/4P3/3K4/8/8/8/8 b - - 0 1', color: 'b', task: 'You are Black. The pawn has pushed you back: go straight back, then hold the draw for 12 moves.', goal: { type: 'draw', max: 12 } },
+      { fen: '4k3/8/6K1/4P3/8/8/8/8 b - - 0 1', color: 'b', task: 'You are Black. Get in front of the pawn, then hold the draw.', goal: { type: 'draw', max: 12, tests: 4 } },
+      { fen: '8/8/4k3/8/3KP3/8/8/8 b - - 0 1', color: 'b', task: 'You are Black. His king has come forward: stand face to face with it, then hold the draw.', goal: { type: 'draw', max: 12, tests: 4 } },
+      { fen: '8/4k3/4P3/3K4/8/8/8/8 b - - 0 1', color: 'b', task: 'You are Black. The pawn has pushed you back: go straight back, then hold the draw.', goal: { type: 'draw', max: 12, tests: 4 } },
     ],
   },
   {
@@ -200,3 +200,8 @@ export const ENDGAMES = [
     ],
   },
 ];
+
+// Within one day the plan never gives a third lesson of one kind (`track`) in a row: the next of that kind comes another day. run: today's last
+// kind and how many of it in a row ({ t, n }), none before the day's first lesson.
+export const egRunAfter = (run, L) => ({ t: L.track, n: run && run.t === L.track ? run.n + 1 : 1 });
+export const egAllowed = (L, run) => !(run && run.t === L.track && run.n >= 2);

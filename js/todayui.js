@@ -94,7 +94,7 @@ export function todayHtml(D, o) {
 
 /* ---------- the game's page: play, wait, then review ---------- */
 // o: { n, total, state: 'ready'|'waiting'|'checking'|'review', tc, auto (the games arrive by themselves), site ('Chess.com'|'Lichess'), url, msg, backLabel,
-//      pill (the analysis progress, shown while the game is checked) }
+//      pill (the analysis progress, shown while the game is checked), why (the review's reason, from the day: js/day.js) }
 export function playHtml(o) {
   const title = o.n && o.total ? `Game ${o.n} of ${o.total}` : 'Your game';
   const head = { ready: 'Play your game', waiting: 'Waiting for your game', checking: 'Checking your game', review: 'Your game is in' }[o.state];
@@ -113,7 +113,7 @@ export function playHtml(o) {
   return `<div class="t2" data-page="dayplay"><div class="t2head">${backButton(o.backLabel, true)}<h1>${esc(title)}</h1></div>
     <div class="t2one">${card}${how}${msg}
     ${o.state === 'waiting' ? quietBtn('Not playing now', 'dpstop') : ''}
-    ${act(main, why(o.state === 'review' ? 'review it, then play on.' : o.state === 'checking' ? 'the review opens when the check ends.' : 'one game, then its review.'))}</div></div>`;
+    ${act(main, why(o.state === 'review' ? o.why || 'do it while you remember it.' : o.state === 'checking' ? 'when the check ends, tap to review it.' : 'one game, then its review.'))}</div></div>`;
 }
 
 /* ---------- Day done ---------- */
