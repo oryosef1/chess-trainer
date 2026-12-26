@@ -257,7 +257,8 @@ export async function loadAll(onMeta, onProgress, trees = () => []) {
     const own = m => usable && !!known && !m.own && equalDoc(m.meta || {}, known);
     let a = await readMeta(), equal = own(a), local = await soon;
     // a slow copy: waited for, then the settings are asked for again (one document), since another device may have saved while it was being read
-    if (equal && !local && (local = await copy)) { a = { ...await readMeta(), was: a.was }; equal = own(a); }
+    // (also when the copy turns out to be none: the read that follows goes by these. A mark another tab set meanwhile stays: only our own is passed over)
+    if (equal && !local) { local = await copy; const b = await readMeta(); a = { ...b, was: b.was === a.mark ? a.was : b.was }; equal = own(a); }
     // (what the app has meanwhile changed in these cards is later still, and held until this is known)
     if (local && equal && await holdsCards(everyTree(trees(), copyCards(local)))) { unmark(a); return null; }
     return fromServer(once, onProgress, a);

@@ -125,6 +125,23 @@ test('another device saves while the slow copy is read: the settings are asked f
   assert.equal(w.record().part, undefined);
 });
 
+test('a mark another tab set while the slow copy was read stays: the next start reads everything', async () => {
+  const w = await returning({ copyMs: 20000 }), got = start(await w.page());
+  await w.time.run(5000);
+  w.put({ ...w.record(), part: 'tab2' });
+  await w.time.run(30000);
+  assert.equal(got.done, true); assert.deepEqual(w.reads, []);
+  assert.equal(w.record().part, 'tab2');
+});
+
+test('the slow copy turns out to be none and another device saved meanwhile: the settings read are the later ones', async () => {
+  const w = await returning({ copyMs: Infinity }), s = await w.page(), got = start(s);
+  await w.time.run(30000);
+  w.server.set(APP, { v: 1, xp: { total: 9 } });
+  await w.time.run(s.COPY_MAX_MS);
+  assert.equal(got.done, true); assert.equal(got.value.meta.xp.total, 9); assert.deepEqual(w.reads, FULL);
+});
+
 test('the same with the cards answered late: refresh gives null, and the held writes go out as they are', async () => {
   const w = await returning({ copyMs: 20000 }), s = await w.page(), got = start(s);
   w.cardsMs = 2000;

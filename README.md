@@ -565,7 +565,9 @@ and the card maps, one document per opening, hold nothing later (`holdsCards`), 
 Every settings save changes them and a deck or review write stamps them after itself; the maps are looked at too because two devices can write the settings over each
 other's stamp and a map is written whole. A game stored without a settings save elsewhere is seen at the next full read. Asking for the settings puts the new ones in the copy beside older
 cards, so the record (`ctFull`) is marked `part` first and cleared by a full read or when nothing was new (each read has its own mark, two tabs share one copy): an app closed half way reads everything next time.
-A slow copy is not given up: after 8 s the server is read too and the first of the two is used (e2e `slownet`, `SLOWNET_ONLY=reads`).
+A slow copy is not given up. When the settings are the copy's own and the last full read is recent it is waited for (up to 60 s a collection) and the settings
+are then asked for once more, since another device may have saved meanwhile; otherwise the server is read too after 8 s and the first of the two is used
+(`tests/slowcopy.test.mjs`; e2e `slownet`, `SLOWNET_ONLY=reads`).
 
 **A stale start never overwrites the other device.** Until the server's copy is merged in, the settings and every deck document (review items and the
 move-card maps) are held, not written (`store.holdWrites`), never released by a timer; each such write is also kept on the device from the moment it is
