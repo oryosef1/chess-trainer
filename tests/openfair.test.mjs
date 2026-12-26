@@ -54,6 +54,15 @@ test('the engine: a move as good as the line\'s is not a miss, a worse one is (M
   assert.equal(await ask(ba5, 12, 'Bd5'), false, '7.Bd5 in the 5...Ba5 line');
 });
 
+test('learning and review call a move good by the app\'s one rule (5 points), and a good verdict is not taken back', async () => {
+  // the line's move at +0.40; his at 0.00 is under 4 points of winning chance below it, at -0.50 over 8
+  const q = { lines: [], side: 'w', moves: ['e4', 'e5', 'Nf3'], ply: 2 };
+  const search = his => async (fen, o) => ({ l: o.only.map((u, i) => ({ pv: [u], t: 'c', v: i ? his : 40, dp: 16 })) });
+  assert.equal(await alsoGood({ ...q, san: 'Nc3', search: search(0) }), true);
+  assert.equal(await alsoGood({ ...q, san: 'Nc3', search: search(-50) }), true, 'the same move, looked at again on a noisier search');
+  assert.equal(await alsoGood({ ...q, san: 'd4', search: search(-50) }), false, 'a worse move stays a miss');
+});
+
 test('after a run from memory: what was missed comes again until it is right once without help; a clean run ends the lesson', () => {
   assert.deepEqual(nextRun({}), { do: 'plan' }, 'one clean run');
   assert.deepEqual(nextRun({ errors: 1, missed: [8] }), { do: 'redo', plies: [8] });

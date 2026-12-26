@@ -56,7 +56,7 @@ import * as HU from './human.js'; // the "Human" opponent: Maia-1 picks the move
 import { T as SPT } from './spartext.js';
 const HUT = { loading: 'Loading the human opponent…', failed: "Couldn't load the human opponent: playing the 1500 engine for now", after: 'After the book he plays:', club: 'Like your opponents', human: 'Like a human' };
 import { installKeys, mainButtons } from './keys.js';
-import { gradeMove, confirmRight, closer, repairs, retryPlies, nextPly, nearestPly, sameMove, TOL, MARGIN } from './retry.js';
+import { gradeMove, confirmRight, closer, repairs, retryPlies, nextPly, nearestPly, sameMove, TOL, MARGIN, notBestSay } from './retry.js';
 import * as RVL from './rvlines.js';
 import { openSetup } from './setupview.js';
 import { seedVars, badMove } from './setup.js';
@@ -95,7 +95,7 @@ import { CUES, SOUND_CHOICES, packFor, cueFile } from './sounds.js';
 const applyDir = () => { document.documentElement.dir = getLang() === 'he' ? 'rtl' : 'ltr'; };
 import { nextStep, fixStep, rightToday } from './srs.js';
 import { forcingMoves, forcingPairs } from './forcing.js';
-import { bcActive, bcToRetire, bcId, blunderItem, blunderPool, safeCandidates, safeItem, itemAt, bcFacts, itemRating, drillRate, bcConsequence, amountWords, temptStored, puzzleItem, pzAccepts, pzFacts, pzPick, unsafeSplit, pzRetires, isPzBc, replyRate, bcRows, bcUnder, bcShownLine } from './bc.js';
+import { bcActive, bcToRetire, bcId, blunderItem, blunderPool, safeCandidates, safeItem, itemAt, bcFacts, itemRating, drillRate, bcConsequence, amountWords, temptStored, puzzleItem, pzAccepts, pzFacts, pzPick, unsafeSplit, pzRetires, isPzBc, replyRate, bcRows, bcUnder, bcShownLine, goodSans, safeWrongText } from './bc.js';
 import { lineFen, canPick, tapMove, peekDelta, PEEK_MS } from './calcline.js';
 import { T } from './bctext.js';
 import { swapOf } from './see.js';
@@ -103,9 +103,9 @@ import { swapId, staticId, gameItem, staticItem, itemAt as swapItemAt, swapChips
 import { T as ST, swapSteps, swapExplain } from './swaptext.js';
 import { servedByDrill, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, legalCount, convNumbers, convRating, pickConv, pickSpare, looseFree, looseOf, holdFloor, holdStep, HOLD_MOVES, capturesOfMoved, holdTB, holdFloorAfter, rookNext } from './conv.js';
 import { T as CT } from './convtext.js';
-import { judgeWin, mayWin, rightFact, creditFor, CLEAR_WIN } from './punwin.js';
+import { judgeWin, mayWin, rightFact, howSay, creditFor, CLEAR_WIN } from './punwin.js';
 import { convLessonSteps } from './convlesson.js';
-import { threatStands, punSay, extendLine } from './facts.js';
+import { threatStands, punSay, extendLine, betterWas } from './facts.js';
 import { moveWords, threatWords } from './anacoach.js';
 import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, threatCarried, smallerThreat, ownerOf, thrQueue, refMoves, thrSearchGame, THR_V } from './threat.js';
 import { T as TT } from './thrtext.js';
@@ -2583,7 +2583,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const L = LB[p], san = g.san[p], mine = L.color === me, label = L.label, d = { head: san, lines: [], more: [], warn: false, swap: false, pun: false, bc: '' };
     if (!label) return d;
     d.head = RT.head(label, san);
-    const b4 = g.ev[p] && g.ev[p].l[0] ? g.ev[p].l[0].pv[0] : null, bestSan = b4 ? uciToSan(fens[p], b4) : null, differs = b4 && b4.slice(0, 4) !== g.uci[p].slice(0, 4);
+    const b4 = g.ev[p] && g.ev[p].l[0] ? g.ev[p].l[0].pv[0] : null, bestSan = b4 ? uciToSan(fens[p], b4) : null, differs = b4 && !sameMove(b4, g.uci[p]);
     d.bw = bestSan ? RT.bestWas(bestSan) : '';
     if (label === 'brilliant') d.lines = [RT.brilliantLine];
     else if (label === 'great') d.lines = [RT.greatLine];
@@ -2624,7 +2624,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
         else if (ans) d.lines.push(RT.yourBest(uciToSan(fens[p + 1], ans)));
       } else if (bestSan && differs) d.lines.push(RT.bestWas(bestSan));
       if (L.wb != null && L.wa != null) d.lines.push(RT.hisFall(Math.round(L.wb), Math.round(L.wa)));
-      if (label !== 'inaccuracy' && nx && nx.label && ans) d.lines.push(g.uci[p + 1].slice(0, 4) === ans.slice(0, 4) || ['best', 'brilliant', 'great', 'excellent'].includes(nx.label) ? RT.found : RT.instead(g.san[p + 1]));
+      if (label !== 'inaccuracy' && nx && nx.label && ans) d.lines.push(sameMove(g.uci[p + 1], ans) || ['best', 'brilliant', 'great', 'excellent'].includes(nx.label) ? RT.found : RT.instead(g.san[p + 1]));
       d.lines = d.lines.slice(0, 3);
     }
     return d;
@@ -2742,7 +2742,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     else if (board && cur > 0 && !lineOn && !retry) {
       const L = LB[cur - 1], p = cur - 1;
       if (!L || !L.label) board.lastMove(g.uci[p]);
-      else if (RV_ARROW.includes(L.label) && g.ev[p] && g.ev[p].l.length && g.ev[p].l[0].pv[0].slice(0, 4) !== g.uci[p].slice(0, 4)) {
+      else if (RV_ARROW.includes(L.label) && g.ev[p] && g.ev[p].l.length && !sameMove(g.ev[p].l[0].pv[0], g.uci[p])) {
         const asked = L.color === me && RV_RETRY.includes(L.label) && !revealed.has(p); // a retry moment: the answer stays hidden
         if (!asked) board.arrow(g.ev[p].l[0].pv[0], 'good'); else board.lastMove(g.uci[p]);
       }
@@ -2896,7 +2896,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   function vArrow() {
     const m = rv.move(); if (!m || !board) return;
     board.clearArrows(); board.lastMove(m.lab ? null : m.uci);
-    if (m.lab && RV_ARROW.includes(m.lab.label) && m.lab.best.slice(0, 4) !== m.uci.slice(0, 4)) board.arrow(m.lab.best, 'good');
+    if (m.lab && RV_ARROW.includes(m.lab.label) && !sameMove(m.lab.best, m.uci)) board.arrow(m.lab.best, 'good');
   }
   function renderLineCoach(el) {
     const d = rv.coach(); if (!d) return;
@@ -3321,7 +3321,7 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
       board.disable(); board.clearArrows(); board.clearMarks();
       const why = whyBad ? await whyBad : said; // (no wait otherwise: the first try's "Show me" taps this screen's own button at once)
       if (sid !== SID) return;
-      bsSet(view, solved ? 'right' : 'wrong', { msg: solved ? 'Right' : uci ? 'Not this' : 'Answer', say: why || say, why: '', small: `In the game: ${esc(e.san)}`, act: btns(['show', 'Show me', 'alt'], ['cont', 'Next']) });
+      bsSet(view, solved ? 'right' : 'wrong', { msg: solved ? 'Right' : uci ? 'Not this' : 'Answer', say: why || (solved ? say : betterWas(uciToSan(before, shown), say)), why: '', small: `In the game: ${esc(e.san)}`, act: btns(['show', 'Show me', 'alt'], ['cont', 'Next']) });
       $('#cont').onclick = onDone;
       $('#show').onclick = () => showMe('better');
       menuAdd(view, [['whatline', `What happened after ${e.san}`], ['play', `Play on from ${uciToSan(before, shown)}`], x.swap && ['swapprac', ST.practise], x.punD && ['punprac', CT.practise]]);
@@ -5186,6 +5186,7 @@ const warmFair = () => { if (fairWarm || engine.crashed() || (window.__ct && win
 const fairMove = (T, P, ply, san) => { const pieces = [P, ...allTrees().filter(U => U.side === T.side).flatMap(U => U.P)]; return alsoGood({ lines: pieces.map(x => x.moves), pieces, side: T.side, moves: P.moves.split(' '), ply, san,
   search: engine.crashed() ? null : (window.__ct && window.__ct.retrySearch) || ((f, o) => engine.search(f, o)) }); };
 const ALSO_SAY = 'Also good. Your line plays another move here.';
+const ALSO_SAY_SHOWN = 'Also good. Now play the move of your line.'; // (when that move is on the screen already)
 // the move strip in move pairs: the pairs are nothing on a phone's one row, and what wraps on a computer (css/bscreen.css)
 const inPairs = cells => cells.map((c, n) => (n % 2 ? '' : `<span class="pr">${cells.slice(n, n + 2).join(' ')}</span>`)).filter(Boolean).join(' ');
 // Learning a new piece (a queue of pieces): guided with reasons and the question, then from memory until clean, then the plan.
@@ -5550,7 +5551,7 @@ function pieceRun(run, sess, done) {
   }
   // the move and its reason: one sentence here, the rest (your game's note, the other reason) under "Show me"
   function answerShown(word, why, bad, note = '', slipped2 = '') {
-    const one = oneLine(trNow(bad ? bad.why : why || '')); // translated whole, then cut: the dictionary has no half entries
+    const src = bad ? bad.why : why || '', one = oneLine(trNow(src), 17, src); // translated whole, then cut: the dictionary has no half entries
     const box = (text, label, cls = '') => (text ? `<div class="helpbox${cls}"><p><b>${label}</b></p><p>${esc(text)}</p></div>` : '');
     const cost = bad ? '' : slipped2; // what his second wrong move costs is then the one sentence; the right move's reason waits under "Show me"
     const rest = note + (why && (cost || trNow(why) !== one) ? box(why, `${esc(heLabel(k))} (your move)`) : '') + (bad ? box(bad.why, `${esc(wrong[wrong.length - 1])}?`, ' warn') : '');
@@ -5592,12 +5593,16 @@ function pieceRun(run, sess, done) {
     const other = (reg.byPos.get(CD.posKey(fenAt(k))) || []).find(x => x !== id && reg.cards.get(x).san === san);
     // the move of my other opening from here (a gambit beside my White lines): not a miss, and the move asked for stays unsaid
     const U = otherOpening(activeTrees(), T, fenAt(k), san);
-    if (!other && !U && !shownNow && !wrong.includes(san)) { // as good as the line's move: not a miss either (the same move again is not looked at twice)
+    if (!other && !U && !wrong.includes(san)) { // as good as the line's move: not a miss either (the same move again is not looked at twice)
       const at = k;
-      bsSet(view, 'checking', { msg: 'Checking…', say: '', why: '', small: '', act: '' });
+      if (shownNow) { $('#msg').className = 'msg'; $('#msg').textContent = 'Checking…'; } else bsSet(view, 'checking', { msg: 'Checking…', say: '', why: '', small: '', act: '' }); // (a shown reason stays up)
       const ok = await fairMove(T, P, at, san);
       if (sidP !== SID || k !== at) return; await br.idle(); if (sidP !== SID) return;
-      if (ok) { await board.set(fenAt(k), false); if (sidP !== SID) return; if (k > 0) board.lastMove(ucis[k - 1]); return askAgain(); }
+      if (ok) {
+        await board.set(fenAt(k), false); if (sidP !== SID) return; if (k > 0) board.lastMove(ucis[k - 1]);
+        if (!shownNow) return askAgain();
+        board.arrow(ucis[k], 'good'); say(ALSO_SAY_SHOWN, 'ok'); board.enable(T.side); return;
+      }
     }
     if (other) {
       // his move in another line: good, not a slip. From memory the move asked for here is not named (the hint, a miss, is there for it)
@@ -5786,16 +5791,20 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
       // the move of my other opening from here (a gambit beside my White lines): not a miss, and the move asked for stays unsaid
       const U = san && otherOpening(activeTrees(), T, fenAt(k), san);
       if (U && san !== moves[k]) { await board.set(fenAt(k), false); if (sidP !== SID) return; $('#msg').className = 'msg warn'; $('#msg').innerHTML = otherOpeningHtml(U, T); board.enable(T.side); if (NAVP) NAVP(); return; }
-      // as good as the line's move: not a miss either (in the guided step also after the move was shown: the arrow shows it all along)
-      if (san && san !== moves[k] && (round === 'guided' || !shownNow)) {
-        const at = k; board.disable(); if (NAVP) NAVP();
-        bsSet(view, 'checking', { msg: 'Checking…', say: '', why: '', act: '' });
+      // as good as the line's move: not a miss either, also after the line's move was shown
+      if (san && san !== moves[k]) {
+        const at = k, told = round !== 'guided' && shownNow; board.disable(); if (NAVP) NAVP();
+        if (told) { $('#msg').className = 'msg'; $('#msg').textContent = 'Checking…'; } else bsSet(view, 'checking', { msg: 'Checking…', say: '', why: '', act: '' }); // (a shown reason stays up)
         const ok = await fairMove(T, P, at, san);
         if (sidP !== SID || k !== at) return; await br.idle(); if (sidP !== SID) return;
-        if (ok) return askAgain();
+        if (ok && !told) return askAgain();
+        if (ok) {
+          await board.set(fenAt(k), false); if (sidP !== SID) return; if (k > 0) board.lastMove(ucis[k - 1]);
+          board.arrow(ucis[k], 'good'); say(ALSO_SAY_SHOWN, 'ok'); board.enable(T.side); if (NAVP) NAVP(); return;
+        }
       }
       sfx.bad(); miss(); shownNow = true;
-      const why = P.why[moves[k]], one = oneLine(trNow(why || '')), rest = why && trNow(why) !== one ? `<div class="helpbox"><p>${esc(why)}</p></div>` : '';
+      const why = P.why[moves[k]], one = oneLine(trNow(why || ''), 17, why || ''), rest = why && trNow(why) !== one ? `<div class="helpbox"><p>${esc(why)}</p></div>` : '';
       bsSet(view, 'wrong', { say: one || `The move is ${moves[k]}. Play it.`, why: moreBox(rest), act: btns(rest && ['more', 'Show me', 'alt']) });
       if (one) $('#phase').textContent = `Play ${moves[k]}.`; // the small line names the move when the sentence does not
       wireMore(view);
@@ -6332,7 +6341,7 @@ function surStep(list, i, right, after = null) {
     const b0 = best[0], bestSan = uciToSan(item.fen, b0.uci), yours = ok ? uciToSan(item.fen, uci) : null, g = S.byId[item.gameId];
     const why = moveSay(item.fen, ok ? uci : b0.uci, true, ok ? null : uci);
     // bad: what is wrong with the move that used his last try; the best answer then goes on the small line
-    const say = bad || (good ? `But ${bestSan} is stronger.` : ok && yours !== bestSan ? `${yours} is good too; the engine's first choice is ${bestSan}.` : (words(why) <= 16 && why) || `The best answer is ${bestSan}.`);
+    const say = bad || (good ? `But ${bestSan} is stronger.` : ok && yours !== bestSan ? `${yours} is good too; the engine's first choice is ${bestSan}.` : (words(why) <= 16 && why && (ok ? why : betterWas(bestSan, why))) || `The best answer is ${bestSan}.`);
     const about = () => {
       const others = best.slice(1).filter(x => x.w >= b0.w - 3).map(x => uciToSan(item.fen, x.uci));
       const m = item.mine && best.find(x => uciToSan(item.fen, x.uci) === item.mine);
@@ -7900,7 +7909,7 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext, task = '', auto =
     if (w1 >= 40) {
       // not a bad move, just not the strongest: no explanation, so the puzzle isn't spoiled
       await restore();
-      return miss(w0 - w1 >= 15 ? `${san} is not bad, but there is something much stronger.` : `${san} is not bad, but there is a stronger move.`);
+      return miss(notBestSay(san, w0, w1));
     }
     // a bad move: one reason, without giving away the solution
     const pv = (line && line.pv) || [];
@@ -8345,8 +8354,8 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
   puzzleLayout(header);
   document.body.dataset.bc = it.id;
   const pz = isPzBc(it), fens = pz ? null : fensOf(g), me = pz ? it.color : g.color, him = me === 'w' ? 'b' : 'w', fenAfter = pz ? it.fenAfter : fens[it.ply + 1];
-  const pv = pz ? it.line : g.ev[it.ply + 1].l[0].pv, accepted = pz ? null : goodMoves(g.ev[it.ply + 1], him).map(u => u.slice(0, 4));
-  const right = uci => (pz ? pzAccepts(it, uci) : accepted.includes(uci.slice(0, 4)));
+  const pv = pz ? it.line : g.ev[it.ply + 1].l[0].pv, accepted = pz ? null : goodMoves(g.ev[it.ply + 1], him);
+  const right = uci => (pz ? pzAccepts(it, uci) : accepted.some(a => sameMove(a, uci)));
   if (window.__ct) window.__ct.bcAsking = { ...it, accepted: pz ? [it.answer] : accepted };   // dev only: the e2e reads the item it is asked
   const F = pz ? pzFacts(it) : bcFacts(g, it), sid = SID;
   board = new Board($('#b'), { fen: fenAfter, orientation: me, onMove: uci => answer(uci) });
@@ -8378,13 +8387,13 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
     let tv = null;
     if (it.kind === 'safe') { $('#msg').className = 'msg'; $('#msg').textContent = T.checking; }
     if (it.kind === 'blunder') {
-      $('#msg').textContent = ok ? (uci && uci.slice(0, 4) !== it.answer.slice(0, 4) ? PLAYED_TEXT.also(uciToSan(fenAfter, uci), best) : T.rightBlunder(best)) : (saidSafe ? T.wrongSafe(best) : T.wrongTap(best));
+      $('#msg').textContent = ok ? (uci && !sameMove(uci, it.answer) ? PLAYED_TEXT.also(uciToSan(fenAfter, uci), best) : T.rightBlunder(best)) : (saidSafe ? T.wrongSafe(best) : T.wrongTap(best));
       rows.push(...bcUnder(R.rows, best, it.label)); // what his reply is, the story of the refutation, what it wins and the line (js/bc.js)
       const ev0 = !pz && g ? ((S.cls[g.id] || {}).events || []).find(x => x.ply === it.ply) : null;
       if (ev0 && ev0.prep && ev0.thr !== 'missed' && it.ply > 0) rows.push(TT.revPrep(g.san[it.ply - 1], best)); // his last move set it up (His threats)
     } else {
       tv = await bcTemptVerdict(g, it, fenAfter, me, sid); if (sid !== SID) return;
-      $('#msg').textContent = ok ? T.safeRight : T.safeWrong;
+      $('#msg').textContent = ok ? T.safeRight : safeWrongText(g, it);
       if (tv) rows.push(T.verdict(Math.round(winFor(g.ev[it.ply].l[0], me)), Math.round(winFor(g.ev[it.ply + 1].l[0], me))), T.temptStory(F.temptSan, F.temptLabel, uciToSan(tv.fenT, tv.answer), Math.round(tv.winAfter)));
       else rows.push(T.bestOnly(best), T.hisLine);
     }
@@ -8454,7 +8463,7 @@ function bForceStep1(run) {
   document.body.dataset.puzzle = p.id;
   const setup = p.moves[0], c0 = new Chess(p.fen); c0.move({ from: setup.slice(0, 2), to: setup.slice(2, 4), promotion: setup[4] || 'q' });
   const me = c0.turn(), fen = c0.fen(), all = forcingMoves(fen), pairs = forcingPairs(fen), found = new Set();
-  const sanOf = pair => all.find(m => m.from + m.to === pair);
+  const sanOf = pair => all.find(m => sameMove(m.uci, pair)) || all.find(m => m.from + m.to === pair);
   board = new Board($('#b'), { fen, orientation: me, onMove: uci => tapped(uci) });
   board.lastMove(setup);
   let finished = false, hint = null; // hint: the pair whose piece was marked (it counts as a miss)
@@ -8530,11 +8539,11 @@ function bcCourse(L) {
   const steps = [{ t: 'show', title: T.ideaTitle, text: [T.idea1, T.idea2, T.idea3, ...(ex.length ? [T.idea4] : [])] }];
   ex.forEach((it, k) => {
     const g = S.byId[it.gameId], fens = fensOf(g), fenAfter = fens[it.ply + 1], me = g.color, him = me === 'w' ? 'b' : 'w', ev1 = g.ev[it.ply + 1];
-    const good4 = goodMoves(ev1, him).map(u => u.slice(0, 4)), legal = new Chess(fenAfter).moves({ verbose: true }), accept = good4.map(u => legal.find(m => m.from + m.to === u)?.san).filter(Boolean), R = bcRows(g, it);
+    const accept = goodSans(fenAfter, ev1, him), R = bcRows(g, it);
     // the answer names what was taken, the trade and how the line ends, with the line as moves (decided 2026-12-17); the next step plays it
     steps.push({ t: 'find', fen: fenAfter, me: him, flip: true, last: it.mine, arrows: [[it.mine, 'warning']], title: T.exTitle(k + 1, ex.length), text: [T.exText(Math.floor(it.ply / 2) + 1, it.san)],
       ask: T.exAsk, accept, any: true, why: R.rows, hint: T.exHint, hintSq: [it.answer.slice(0, 2)] });
-    steps.push({ t: 'show', fen: fenAfter, me, title: T.exAfter, text: [T.hisLine], moves: R.moves, last: it.mine });
+    steps.push({ t: 'show', fen: fenAfter, me, title: T.exAfter, text: [T.hisLine, ...(g.san[it.ply + 1] ? [T.gameReply(g.san[it.ply + 1])] : [])], moves: R.moves, last: it.mine });
   });
   const q = (q, a, b, c, aw, bw, cw) => ({ t: 'pick', q, options: [{ t: a, ok: true, why: aw }, { t: b, ok: false, why: bw }, { t: c, ok: false, why: cw }] });
   steps.push(q(T.q1, T.q1a, T.q1b, T.q1c, T.q1a_why, T.q1b_why, T.q1c_why));
@@ -8694,7 +8703,7 @@ function thrAsk(it, g, { header, replay, onGraded, onNext }) {
   async function answer(uci) {
     if (done) return; board.disable();
     if (it.kind === 'none') return finish('wrong', uci, 1);
-    if (T0.accepted.includes(uci.slice(0, 4))) return finish('right', uci, 1);
+    if (T0.accepted.some(a => sameMove(a, uci))) return finish('right', uci, 1);
     done = true; $('#msg').className = 'msg'; $('#msg').textContent = TT.checking; // another move: searched against his strongest (js/played.js)
     const j = await judgeNow(T0.nm, uci, [T0.move], { search: thrEngine }); if (sid !== SID) return;
     done = false;
@@ -8709,7 +8718,7 @@ function thrAsk(it, g, { header, replay, onGraded, onNext }) {
     const ok1 = res === 'right', secs = (Date.now() - t0) / 1000, ts = F.threatSan;
     ok1 ? sfx.good() : sfx.bad();
     if (ok1 && !replay) addXP(6, TT.xp);
-    const msg = it.kind === 'none' ? (ok1 ? TT.noneRight : TT.noneWrong) : uci == null ? TT.noneOnThreat(ts) : res === 'right' ? (uci.slice(0, 4) === T0.move.slice(0, 4) ? TT.right(ts) : TT.rightAlt(ts)) : res === 'half' ? TT.half(ts) : TT.wrong(ts);
+    const msg = it.kind === 'none' ? (ok1 ? TT.noneRight : TT.noneWrong) : uci == null ? TT.noneOnThreat(ts) : res === 'right' ? (sameMove(uci, T0.move) ? TT.right(ts) : TT.rightAlt(ts)) : res === 'half' ? TT.half(ts) : TT.wrong(ts);
     bsSet(view, ok1 ? 'right' : 'wrong', { say: msg });
     const rows = it.kind === 'none' ? [(F.net < 0 ? TT.temptLoses : TT.temptEven)(F.temptSan)] : [...thrTypeRows(F), ...narrate(T0.nm, T0.pv, me).lines];
     const two = it.kind === 'threat' && it.step2;
@@ -8739,10 +8748,10 @@ function thrStop(it, g, { T0, F, deep, ok1, mult, secs, replay, onGraded, onNext
     const r1 = deep ? await deep : null; if (sid !== SID) return;
     const R = (g.thr.p[it.ply] || {}).r, sets = [r1 && r1.l && r1.l.length ? r1.l : null, Array.isArray(R) && R.length ? R : null].filter(Boolean);
     let best = null, bestUci = null, top = null; for (const ls of sets) { const w = winFor(ls[0], me); if (best == null || w > best) { best = w; bestUci = ls[0].pv[0]; top = ls; } }
-    const u4 = uci.slice(0, 4), c = new Chess(fen); let m = null; try { m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { m = null; }
+    const c = new Chess(fen); let m = null; try { m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { m = null; }
     if (!m) { done = false; board.enable(me); return; }
     let w = null, line = null, reply = null; // reply: his best answer to the move, as a line of the position after it
-    for (const ls of sets) { const hit = ls.find(l => l.pv[0].slice(0, 4) === u4); if (hit && (w == null || winFor(hit, me) > w)) { w = winFor(hit, me); line = hit.pv; reply = { ...hit, pv: hit.pv.slice(1) }; } }
+    for (const ls of sets) { const hit = ls.find(l => sameMove(l.pv[0], uci)); if (hit && (w == null || winFor(hit, me) > w)) { w = winFor(hit, me); line = hit.pv; reply = { ...hit, pv: hit.pv.slice(1) }; } }
     let ok2 = w != null && w >= best - TOL - MARGIN;
     if (!ok2) { // not clearly good in the stored lines: searched against the best one before anything is said (js/played.js)
       const j = await judgeNow(fen, uci, bestUci ? [bestUci] : [], { played: g.uci[it.ply], search: thrEngine }); if (sid !== SID) return; // (the game's own move: no margin)
@@ -8805,10 +8814,10 @@ function thrCourse(L) {
   const steps = [{ t: 'show', title: TT.ideaTitle, text: [TT.idea1, TT.idea2, TT.idea3, TT.idea4, ...(ex.length ? [TT.idea5] : [])] }];
   ex.forEach((it, k) => {
     const g = S.byId[it.gameId], T0 = threatAt(g, it.ply), F = thrFacts(g, it), me = g.color, him = me === 'w' ? 'b' : 'w', last = g.uci[it.ply - 1];
-    const best = m => (m.from + m.to === T0.move.slice(0, 4) ? 0 : 1), accept = new Chess(T0.nm).moves({ verbose: true }).filter(m => T0.accepted.includes(m.from + m.to)).sort((a, b) => best(a) - best(b)).map(m => m.san);
+    const uciM = m => m.from + m.to + (m.promotion || ''), best = m => (sameMove(uciM(m), T0.move) ? 0 : 1), accept = new Chess(T0.nm).moves({ verbose: true }).filter(m => T0.accepted.some(a => sameMove(a, uciM(m)))).sort((a, b) => best(a) - best(b)).map(m => m.san);
     steps.push({ t: 'find', fen: T0.nm, me: him, flip: true, last, title: TT.exTitle(k + 1, ex.length), text: [TT.exText(Math.floor((it.ply - 1) / 2) + 1, F.lastSan)],
       ask: TT.exAsk, accept, any: true, why: [TT.right(F.threatSan), ...thrTypeRows(F)], hint: TT.exHint, hintSq: [T0.move.slice(0, 2)] });
-    steps.push({ t: 'show', fen: T0.nm, me, title: TT.exAfter, text: [TT.gameMissed(F.mineSan, F.replySan || F.threatSan), ...narrate(T0.nm, T0.pv, me).lines], moves: pvToSan(T0.nm, T0.pv, 6), last });
+    steps.push({ t: 'show', fen: T0.nm, me, title: TT.exAfter, text: [...narrate(T0.nm, T0.pv, me).lines, F.replySan ? TT.gameMissed(F.mineSan, F.replySan) : TT.gamePlayed(F.mineSan)], moves: pvToSan(T0.nm, T0.pv, 6), last });
   });
   const q = (q, a, b, c, aw, bw, cw) => ({ t: 'pick', q, options: [{ t: a, ok: true, why: aw }, { t: b, ok: false, why: bw }, { t: c, ok: false, why: cw }] });
   steps.push(q(TT.q1, TT.q1a, TT.q1b, TT.q1c, TT.q1a_why, TT.q1b_why, TT.q1c_why));
@@ -9416,7 +9425,7 @@ function punAsk(it, g, rec, { header, replay, onGraded, onNext }) {
   let judging = false;
   const answer = async uci => {
     if (done || judging) return;
-    if (it.kind !== 'punish') return finish(!(it.tempt && uci.slice(0, 4) === it.tempt.slice(0, 4)) && judgeMove(lines, uci), false, uci);
+    if (it.kind !== 'punish') return finish(!sameMove(uci, it.tempt) && judgeMove(lines, uci), false, uci);
     if (judgeMove(lines, uci)) return finish(true, false, uci);
     if (!mayWin(rec, fen, uci, it.mine)) return finish(false, false, uci);
     // not one of the accepted moves, but it may win as well, and a winning move is not refused (js/punwin.js): a quick look
@@ -9438,17 +9447,17 @@ function punAsk(it, g, rec, { header, replay, onGraded, onNext }) {
     const W = punWhy(it, g, rec, long), bestUci = lines[0].uci, bestSan = W.san, rows = [];
     let msg, demo = null;
     if (it.kind === 'punish') {
-      const same4 = uci && uci.slice(0, 4) === bestUci.slice(0, 4), lo = it.loose;
+      const isBest = sameMove(uci, bestUci), lo = it.loose;
       // a right answer says what it wins, as a miss does; one that passed because it wins (js/punwin.js) and is clearly weaker names the stronger move
-      const fact = ok ? rightFact(CT, fen, uci, { pv: same4 ? long : J && J.pv, credit: creditFor(g, it.ply), loose: lo, looseSay: lo ? (looseFree(lo) ? CT.looseFree : CT.looseHalf)(lo.piece, lo.square, lo.san, lo.net) : '' }) : null;
+      const fact = ok ? rightFact(CT, fen, uci, { pv: isBest ? long : J && J.pv, credit: creditFor(g, it.ply), loose: lo, looseSay: lo ? (looseFree(lo) ? CT.looseFree : CT.looseHalf)(lo.piece, lo.square, lo.san, lo.net) : '' }) : null;
       const weaker = ok && !!J && J.gap > 5;
-      const again = !ok && uci && !!it.mine && uci.slice(0, 4) === it.mine.slice(0, 4);   // the move he played in the game: say so, it may look good
-      msg = again ? CT.fromGame(mv, bestSan) : !ok ? W.lead : weaker ? CT.stronger(bestSan) : fact || (same4 ? CT.rightPunish(mv) : CT.rightOther(mv)); // after a miss: the most concrete line (what he left loose, what the move does, else the move)
-      if (weaker && fact) rows.push(fact); else if (ok && !same4 && !weaker) rows.push(CT.bestWas(bestSan));
+      const again = !ok && sameMove(uci, it.mine);   // the move he played in the game: say so, it may look good
+      msg = again ? CT.fromGame(mv, bestSan) : !ok ? W.lead : weaker ? CT.stronger(bestSan) : fact || howSay(fen, uci, W, isBest) || (isBest ? CT.rightPunish(mv) : CT.rightOther(mv)); // after a miss: the most concrete line (what he left loose, what the move does, else the move)
+      if (weaker && fact) rows.push(fact); else if (ok && !isBest && !weaker) rows.push(CT.bestWas(bestSan));
       if (again && W.lead !== msg && !W.rows.includes(W.lead)) rows.push(W.lead);
       rows.push(...W.rows.filter((r, k) => r !== msg && (k > 0 || !ok || weaker))); demo = { start: fen, moves: W.pv }; // ("The punishment: X." once, after a miss)
     } else {
-      const N = convNumbers(g, it, rec), tempting = !!it.tempt, tSan = tempting ? uciToSan(fen, it.tempt) : null, tookTempt = tempting && uci && uci.slice(0, 4) === it.tempt.slice(0, 4);
+      const N = convNumbers(g, it, rec), tempting = !!it.tempt, tSan = tempting ? uciToSan(fen, it.tempt) : null, tookTempt = tempting && sameMove(uci, it.tempt);
       msg = ok ? (saidNothing ? CT.rightNothing : CT.rightSound(mv)) : (tookTempt ? CT.wrongTempt(mv) : CT.wrongWeak(mv));
       const pw = g.ev[it.ply - 1] && g.ev[it.ply - 1].l.length ? Math.round(winFor(g.ev[it.ply - 1].l[0], me)) : null;
       if (ok && saidNothing && pw != null) rows.push(CT.notMistake(pw, Math.round(rec.top)));
@@ -9457,7 +9466,7 @@ function punAsk(it, g, rec, { header, replay, onGraded, onNext }) {
         rows.push(CT.temptHead(tSan));
         if (S1) { const st = swapSteps(S1, me); rows.push(...st.map(s => s.text)); demo = { start: fen, moves: st.map(s => s.uci), notes: st.map(s => s.text) }; }
         if (N.tempt) rows.push((N.tempt.exact ? CT.temptCost : CT.temptCostLow)(tSan, Math.round(N.top), N.tempt.win));
-      } else if (!ok) { const m = lines.find(l => l.uci.slice(0, 4) === (uci || '').slice(0, 4)); if (m) rows.push(CT.yourMoveNow(mv, Math.round(N.top), Math.round(m.win))); }
+      } else if (!ok) { const m = lines.find(l => sameMove(l.uci, uci)); if (m) rows.push(CT.yourMoveNow(mv, Math.round(N.top), Math.round(m.win))); }
       if (!ok) rows.push(CT.bestHere(bestSan));
       if (!demo && !ok) demo = { start: fen, moves: W.pv };
     }
@@ -9475,7 +9484,7 @@ function punAsk(it, g, rec, { header, replay, onGraded, onNext }) {
     const nx = $('#nx'), say = t => { if (t && sid === SID && nx.isConnected) $('#why').insertAdjacentHTML('afterbegin', `<p class="lead">${esc(t)}</p>`); };
     if (it.kind !== 'punish') { if (uci) whyWrong(fen, uci, me).then(say); return; }
     const does = it.loose || W.told ? '' : moveSay(fen, bestUci, true);
-    if (uci) whyNotMove(fen, uci, me).catch(() => '').then(t => say(t || does)); else say(does);
+    if (uci) whyNotMove(fen, uci, me).catch(() => '').then(t => say(t || betterWas(uciToSan(fen, bestUci), does))); else say(does);
   }
 }
 // the lesson "Finishing a won game": the steps come from data/conv-lesson.json (tools/make_conv_lesson.py)
@@ -9720,7 +9729,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
       bd.lastMove(null);
     }
     bd.clearArrows();
-    if (arOn() && RV_ARROW.includes(L.label) && L.best.slice(0, 4) !== u.slice(0, 4)) bd.arrow(L.best, 'good');
+    if (arOn() && RV_ARROW.includes(L.label) && !sameMove(L.best, u)) bd.arrow(L.best, 'good');
     if (fbOn()) motion.badge(layer.querySelector('.rvbadge'), L.label, `an:${h.fen}:${L.label}`);
   }
   // the coach box of position h, with the coach's face (thinking while its move is labelled)
@@ -9743,7 +9752,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
     const L = await labelAt(h);
     if (!alive()) return;
     if (!L) { delete h.coach; if (line[cur] === h) putCoach(h); return; } // (no label will come: no "…" that waits for ever)
-    const { before, after, label } = L, differs = L.best.slice(0, 4) !== h.uci.slice(0, 4), mine = !side || mover === side; // (side: his colour in the position or game handed over; a free board is all his)
+    const { before, after, label } = L, differs = !sameMove(L.best, h.uci), mine = !side || mover === side; // (side: his colour in the position or game handed over; a free board is all his)
     const rvl = l => Array.isArray(l) ? `<p>${l.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : `<p>${esc(l)}</p>`;
     const { lines, warn } = moveWords({ fenBefore: prev.fen, fenAfter: h.fen, uci: h.uci, san: h.san, before, after, label, loss: L.loss, wb: L.wb, wa: L.wa, best: L.best, mine });
     const btn = differs && ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(label), over = new Chess(h.fen).isGameOver();

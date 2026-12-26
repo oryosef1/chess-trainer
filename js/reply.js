@@ -5,7 +5,7 @@
 // Not "Find his reply" (the position after his move, no ghost, no ladder), not "Is it safe?" (it picks from classified blunders and asks a single
 // question), and not "His threats" (js/threat.js: the position after HIS move, a threat that was already on the board; those moments are left to it).
 import { Chess } from '../lib/chess.js';
-import { fensOf, cpFor, winFor, uciToSan, pvLoss, VAL, tacticOf, captureNet } from './core.js';
+import { fensOf, cpFor, winFor, uciToSan, pvLoss, VAL, tacticOf, captureNet, sameMove } from './core.js';
 import { passFen } from './see.js';
 import { amountWords } from './trade.js';
 import { temptingReply } from './bc.js';
@@ -43,7 +43,7 @@ export function rcItem(g, ply, e = null) {
   if (!(drop >= RC_DROP)) return null;
   const wb = winFor(before, me), wa = winFor(after, me);
   if (wb < 20 || wa > 90 || wb - wa < RC_COST) return null; // already lost, still winning, or it cost him little
-  const played = g.uci[ply]; if (before.pv[0].slice(0, 4) === played.slice(0, 4)) return null;
+  const played = g.uci[ply]; if (sameMove(before.pv[0], played)) return null;
   const reply = after.pv[0]; if (!legal(fens[ply + 1], reply)) return null;
   const label = replyKind(fens[ply + 1], after.pv); if (!label) return null;
   const best = before.pv[0]; if (!legal(fens[ply], best)) return null;
@@ -93,12 +93,12 @@ export function sessionModes(items, repsOf = () => 0, safeOf = () => true) {
 // Is the answer he gave a right one? uci: his reply (from-to-promotion). The engine's reply, any other line the game kept within 5 points for the
 // opponent, or a move that mates. -> true | false | null (not decided: the caller may ask the engine)
 export function rcAccepts(g, it, uci) {
-  const fens = fensOf(g), fen = fens[it.ply + 1], him = other(g.color), u4 = uci.slice(0, 4);
-  if (it.reply.slice(0, 4) === u4) return true;
+  const fens = fensOf(g), fen = fens[it.ply + 1], him = other(g.color);
+  if (sameMove(it.reply, uci)) return true;
   const c = new Chess(fen), m = mv(c, uci); if (!m) return false;
   if (c.isCheckmate()) return true;
   const lines = (g.ev[it.ply + 1] && g.ev[it.ply + 1].l) || [], top = lines[0] ? winFor(lines[0], him) : null;
-  const hit = lines.find(l => l.pv && l.pv[0] && l.pv[0].slice(0, 4) === u4);
+  const hit = lines.find(l => l.pv && sameMove(l.pv[0], uci));
   if (hit && top != null && winFor(hit, him) >= top - 5) return true;
   // the stored lines settle it only when they already reach below 5 points: a move under the last of them is worse still
   return lines.length > 1 && winFor(lines[lines.length - 1], him) < top - 5 ? false : null;

@@ -4,11 +4,11 @@
 // 4. How a surprise's answer is called (surVerdict). 5. The trees one Openings row counts (rowTrees).
 // 6. What he already knows of a line he is learning (knownMoves, knownStart, newPlies).
 import { Chess } from '../lib/chess.js';
-import { gradeMove } from './retry.js';
+import { gradeMove, TOL } from './retry.js';
 import { posKey, walkPiece } from './cards.js';
 import { isOld } from './openreset.js';
 
-export const ALSO_TOL = 3;    // at most this much win chance below the line's move
+export const ALSO_TOL = TOL;  // at most this much win chance below the line's move: the app's one "Also good" rule
 export const TRANS_TOL = 7;   // his move order swap (the same position two moves later): anything that is not a mistake (the app's rule)
 export const ALSO_MS = 1500;  // never wait longer than this for the engine
 
@@ -54,6 +54,8 @@ export function namedFine(pieces, fen, san) {
 // The one rule for a move that is not the line's (the guided round, from memory, reviews, sparring and the questions all ask here):
 // -> true only when `san` is fine: a line's question says so (namedFine), or it is known to be as good as the line's move moves[ply];
 // false for a worse move, and whenever it cannot be told in time (engine off, not loaded, too slow), so it is then a miss as before
+// Once a move was called good here it stays good for the visit: a second, noisier look never takes it back.
+const saidGood = new Set();
 export async function alsoGood({ lines, side, moves, ply, san, pieces = [], search = null, ms = ALSO_MS }) {
   const c = new Chess();
   let fen, his, theirs, mate;
@@ -67,10 +69,13 @@ export async function alsoGood({ lines, side, moves, ply, san, pieces = [], sear
   if (namedFine(pieces, fen, his.san)) return true;
   const t = transposes({ lines, moves, ply, san: his.san });
   if (t === 'now') return true;
+  const seen = `${fen} ${his.lan} ${theirs.lan}`;
+  if (saidGood.has(seen)) return true;
   if (!search) return false;
   try {
     const g = await gradeMove({ fen, uci: his.lan, me: side, lines: [{ pv: [theirs.lan] }], end: mate ? 'mate' : null, search,
       depth: 16, floor: 14, movetime: Math.max(200, ms - 400), total: ms, tol: t ? TRANS_TOL : ALSO_TOL });
+    if (g.right === true) saidGood.add(seen);
     return g.right === true;
   } catch (e) { return false; }
 }

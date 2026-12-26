@@ -2,7 +2,7 @@
 // threatens, what the move gave up, what the better move does, whether an earlier threat still works, and what a punishment saves, attacks and
 // wins by the end of its line. Pure (no DOM); no sentence here rests on an evaluation. Hebrew: js/i18n-he-explain.js; tests/reasons.test.mjs; tools/check_reasons.mjs checks every one on real positions.
 import { Chess } from '../lib/chess.js';
-import { PIECE_NAME, attacksFrom, seeGain, nullMoveFen, captureNet, pvToSan } from './core.js';
+import { PIECE_NAME, attacksFrom, seeGain, nullMoveFen, captureNet, pvToSan, sameMove } from './core.js';
 import { settledTrade, tradeOf, wonWords } from './trade.js';
 
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
@@ -62,6 +62,10 @@ export function shapeLine(fenAfter, uci, me) {
   }
   return '';
 }
+
+// A sentence about what a move does is said of the move on the board. Said of the move that was NOT played, it has to say so first,
+// else "d6 attacks his knight" is read with the pawn still on d5. Same words as js/keyrev.js betterSay (translated in js/i18n.js).
+export const betterWas = (san, say) => (say.startsWith(san + ' ') ? `Better was ${san}: it${say.slice(san.length)}` : say);
 
 // What the better move `best` does that can be seen on the board (beyond what it takes, checks, hits and pins: explainBetter says those).
 // `played`: the move made instead (uci, or null): a fact it shares is not why the other one is better. -> one sentence that names `best`, or ''.
@@ -154,7 +158,7 @@ export function missedFact(fen, played, best, san) {
 // is his best answer, when it now mates, or when it is a capture that still wins material. `reply`: the line searched after my move (uci).
 // `mate`: the threat was a mate in one, and only a mate is that threat still.
 export function threatStands(fenAfter, reply, move, mate = false) {
-  if (!mate && reply && reply[0] && reply[0].slice(0, 4) === move.slice(0, 4)) return true;
+  if (!mate && reply && reply[0] && sameMove(reply[0], move)) return true;
   const c = new Chess(fenAfter), m = play(c, move);
   if (!m) return false;
   return c.isCheckmate() || (!!m.captured && captureNet(fenAfter, move) >= 1);
@@ -376,5 +380,6 @@ export function punSay(T, fen, it, pv, lo) {
   else if (!fact && !W.gain && !W.mated && !(P && P.queening)) rows.push(T.isQuiet());
   if (fact) rows.push(fact);
   if (!it.loose && (W.words || W.mated)) { const line = pvToSan(fen, W.pv, W.pv.length).join(' '); rows.push(W.mated ? T.endsMate(line) : T.lineWins(line, W.words)); }
-  return { rows, lead: it.loose ? lo : fact || answer, pv: W.pv, san, gain: W.gain, told: !!fact };
+  const how = !it.loose && (W.words || W.mated) ? rows[rows.length - 1] : ''; // the line and what it ends in: how the move punishes
+  return { rows, lead: it.loose ? lo : fact || answer, pv: W.pv, san, gain: W.gain, told: !!fact, how };
 }

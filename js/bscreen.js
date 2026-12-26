@@ -226,8 +226,13 @@ export function solveSay(fen, line) {
 export const words = s => String(s).split(/\s+/).filter(w => /[A-Za-z֐-׿]/.test(w)).length;
 // the first of the candidate sentences (most concrete first) that is short enough to stand alone
 export const oneSentence = (list, max = 18) => list.find(s => s && words(s) <= max && !/[.!?] +[A-Z]/.test(s)) || '';
-// the first sentence of a reason, when it is short enough to be the one sentence of an answer (in Hebrew the stop may sit inside a move's isolate)
-export const oneLine = (text, max = 17) => { const s = String(text || '').split(/(?<=[.!?]\u2069?)\s+(?=[A-Z֐-׿\u2066])/)[0]; return s && words(s) <= max ? s : ''; };
+// The one sentence of a reason, when it is short enough to be the one sentence of an answer: the first, unless that is a bare word of up
+// to four words that points at nothing ("Step back now.") and the one after it says why. (In Hebrew the stop may sit inside a move's isolate.)
+const sentences = t => String(t || '').split(/(?<=[.!?]⁩?)\s+(?=[A-Z֐-׿⁦])/);
+const points = s => /\b(pawn|knight|bishop|rook|queen|king|piece|mate|check|fork|pin|centre|file|diagonal)|(?<![A-Za-z])[a-h][1-8](?![0-9])/i.test(s);
+const reasonAt = ([a, b], max) => (b && words(a) <= 4 && !points(a) && points(b) && words(b) <= max && !/^(Next|If|Do not)\b/.test(b) ? 1 : 0); // (those three go on with a plan, they are not the why)
+// `en`: the English of a translated `text`; the choice is made on it, and the same sentence is taken from the translation
+export const oneLine = (text, max = 17, en = text) => { const all = sentences(text), src = sentences(en), s = all[src.length === all.length ? reasonAt(src, max) : 0]; return s && words(s) <= max ? s : ''; };
 // what does not fit in one sentence, kept until "Show me" (#more) is tapped
 export const moreBox = html => (html ? `<div class="bmore" hidden>${html}</div>` : '');
 // keep: the sentence stays (a drill whose rows say more, not the same again)

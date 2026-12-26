@@ -11,7 +11,8 @@ export const T = {
   rightBlunder: san => `His best reply is ${san}.`,
   wrongTap: san => `Not his best reply. His best reply is ${san}.`,
   wrongSafe: san => `It was not safe. His best reply is ${san}.`,
-  safeRight: 'It is safe.', safeWrong: 'It was safe: no reply of his hurts you.',
+  safeRight: 'It is safe.', safeWrong: 'It was safe: your move did not make your position worse.',
+  safeWorse: 'It was safe: you were already worse, and your move did not change that.',
   replyIs: (san, label) => pick(label, { check: `His reply ${san} is a check.`, capture: `His reply ${san} is a capture.`, quiet: `His reply ${san} is not a check or a capture.` }),
   itIs: label => pick(label, { check: 'It is a check.', capture: 'It is a capture.', quiet: 'It is not a check or a capture.' }), // under a sentence that names the move
   finds: (san, label) => pick(label, { check: `The blunder check finds it: his reply ${san} is a check.`, capture: `The blunder check finds it: his reply ${san} is a capture.`, quiet: `The blunder check finds it: his reply ${san} is not a check or a capture.` }),
@@ -65,7 +66,8 @@ export const T = {
   exText: (no, san) => `On move ${no} you played ${san}. Now you are him. Find his best reply.`,
   exAsk: 'Look at his checks and captures first. Find his best reply.',
   exHint: 'Look at his checks and captures. One of them hurts.',
-  exAfter: 'What happened in the game',
+  exAfter: 'His best line', // the engine's line: never titled as what happened
+  gameReply: san => `In the game he answered ${san}.`,
   q1: 'You found a strong move in a long line. What now?', q1a: 'Check his replies to it', q1b: 'Play it before I start to doubt', q1c: 'Look deeper into my own line',
   q1a_why: 'Yes. Your line can be right and still lose to one reply you did not look at.', q1b_why: 'A strong move still needs a look at his replies. That takes a few seconds.', q1c_why: 'More of your own moves do not help if you skip his reply at the end.',
   q2: 'Which moves do you list first?', q2a: 'My checks and captures', q2b: 'Only the quiet moves', q2c: 'The ones that look natural',
@@ -80,7 +82,7 @@ export function allSamples() {
   const out = [];
   for (const [k, v] of Object.entries(T)) {
     if (typeof v === 'string') { out.push(v); continue; }
-    const args = { rightBlunder: ['Qxd5'], newRow: [10], bestOnly: ['Qxd5'], wins: ['a pawn'], want: ['Qxd5'], wrongTap: ['Qxd5'], wrongSafe: ['Qxd5'], drillRating: [1400], verdict: [60, 58], rightOf: [3, 10], another: [10], bFound: [2], bNot: ['Qxd5'], bAlready: ['Qxd5'], bResult: [2, 3], bSummary: [2, 3], exTitle: [1, 3], exText: [14, 'Nxg5'], askPz: ['Qxd5'], lineIs: ['Qxc5 Bxc5 Rxe4 f3 Re2 Bf8'], replyRate: ['0.55', 20], replyRate2: ['0.55', 20, '0.90', 20], bRow: [5], bPuzzles: [3, 5], peekRight: [6] }[k];
+    const args = { rightBlunder: ['Qxd5'], newRow: [10], bestOnly: ['Qxd5'], wins: ['a pawn'], want: ['Qxd5'], wrongTap: ['Qxd5'], wrongSafe: ['Qxd5'], gameReply: ['Qxd5'], drillRating: [1400], verdict: [60, 58], rightOf: [3, 10], another: [10], bFound: [2], bNot: ['Qxd5'], bAlready: ['Qxd5'], bResult: [2, 3], bSummary: [2, 3], exTitle: [1, 3], exText: [14, 'Nxg5'], askPz: ['Qxd5'], lineIs: ['Qxc5 Bxc5 Rxe4 f3 Re2 Bf8'], replyRate: ['0.55', 20], replyRate2: ['0.55', 20, '0.90', 20], bRow: [5], bPuzzles: [3, 5], peekRight: [6] }[k];
     if (k === 'ratingMove') { out.push(v(1412, 12), v(1388, -12)); continue; }
     if (k === 'bPrompt') { out.push(v('w'), v('b')); continue; }
     if (k === 'bMissed') { out.push(v('Qxd5', true, false), v('Qxd5', false, true), v('Qxd5', true, true)); continue; }

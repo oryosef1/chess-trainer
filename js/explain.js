@@ -1,8 +1,8 @@
 // Turns checked facts into short sentences. Every sentence states a computed fact.
 import { Chess } from '../lib/chess.js';
-import { PIECE_NAME, takenOf, nullMoveFen, goodMoves, fensOf, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain, winFor, visibleLoss, captureNet, cpDropOf, cpFor, classifyGame } from './core.js';
+import { PIECE_NAME, takenOf, nullMoveFen, goodMoves, fensOf, sameMove, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain, winFor, visibleLoss, captureNet, cpDropOf, cpFor, classifyGame } from './core.js';
 import { tradeOf, heldTrade, settledTrade, surer, lower, wonWords, endWords, isEven, amountWords, worthWords } from './trade.js';
-import { threatLine, betterFact, missedFact, winsSurely, shapeLine, trapsMine, pinnedAlready } from './facts.js';
+import { threatLine, betterFact, betterWas, missedFact, winsSurely, shapeLine, trapsMine, pinnedAlready } from './facts.js';
 import { shownLater, costLine, bestWins } from './reason.js';
 import { swapOf } from './see.js';
 import { verify } from './swap.js';
@@ -284,8 +284,8 @@ export function explain(g, e) {
   if (e.oppJustBlundered && e.ply > 0 && g.uci[e.ply - 1]) {
     const lo = looseOf(fenBefore, g.uci[e.ply - 1], e.best);
     // only when the capture is the best move or an accepted one: else the line would point away from the answer
-    const acc = new Set([e.best, ...goodMoves(before, me)].filter(Boolean).map(u => u.slice(0, 4)));
-    if (lo && acc.has(lo.uci.slice(0, 4))) { out.lines.push((looseFree(lo) ? CT.looseLine : CT.looseLineHalf)(lo.piece, lo.square, lo.san, lo.net)); out.punD = true; looseLine = true; }
+    const acc = [e.best, ...goodMoves(before, me)].filter(Boolean);
+    if (lo && acc.some(a => sameMove(a, lo.uci))) { out.lines.push((looseFree(lo) ? CT.looseLine : CT.looseLineHalf)(lo.piece, lo.square, lo.san, lo.net)); out.punD = true; looseLine = true; }
   }
   // Count the swap (docs/specs/2026-12-16-safe-captures.md): his own capture and the retake. A miscount or an even trade says the swap, never "hung a piece".
   let kind = e.kind, swapS = null;
@@ -348,7 +348,7 @@ export function explain(g, e) {
     const what = e.oppJustBlundered && e.ply > 0 ? 'answer' : 'move';
     const limits = !gainWords && isDown(kept) ? (kept === lost ? `${bestSan} was the best ${what}, but you stay ${kept}.` : `${bestSan} was the best ${what}: it leaves you ${kept} instead of ${lost}.`) : '';
     if (e.oppJustBlundered && e.ply > 0) { if (!looseLine) out.lines.push(limits ? `His last move, ${g.san[e.ply - 1]}, was a mistake.` : `His last move, ${g.san[e.ply - 1]}, was a mistake, and ${bestSan} punishes it.`); if (limits && !looseLine) out.lines.push(limits); }
-    else out.lines.push(limits || betterFact(fenBefore, e.best, e.uci || g.uci[e.ply]) || `${bestSan} was there for you.`);
+    else out.lines.push(limits || betterWas(bestSan, betterFact(fenBefore, e.best, e.uci || g.uci[e.ply])) || `${bestSan} was there for you.`);
     out.lines.push(gainWords ? `The line ${pvToSan(fenBefore, before.l[0].pv, 8).join(' ')} wins ${gainWords}.` : `After the line ${out.better.slice(0, 4).join(' ')} you are ${stands(before.l[0], me, fenBefore)}.`);
   } else if (e.kind === 'slip' || e.kind === 'endgame') {
     const w0 = stands(before.l[0], me, fenBefore), w1 = stands(after && after.l[0], me, fenAfter);
@@ -357,7 +357,7 @@ export function explain(g, e) {
     const N = tellLoss(fenAfter, reply, me, credit, cpDrop); // (the line below already says where the move leaves him: only what he gives back)
     // something the board shows goes first: what his answer does, else what the better move does
     let shown = '';
-    if (N.loss < 1) { const a = answerLine(fenAfter, reply[0], me, reply, credit); shown = (tellsWhy(a) && a) || betterFact(fenBefore, e.best, e.uci || g.uci[e.ply]); if (shown) out.lines.push(shown); }
+    if (N.loss < 1) { const a = answerLine(fenAfter, reply[0], me, reply, credit); shown = (tellsWhy(a) && a) || betterWas(bestSan, betterFact(fenBefore, e.best, e.uci || g.uci[e.ply])); if (shown) out.lines.push(shown); }
     out.lines.push(where);
     if (N.loss >= 1) { pushStory(out, N); if (N.vis) { gbDone = true; out.lines.push(...giveBackLines(N.vis)); } }
     else {
@@ -373,7 +373,7 @@ export function explain(g, e) {
     // (a story whose first loss he sees at once, confirmed by the evaluation, is not "beyond" either, even when the line wins more later)
     if (N.loss >= 1) { pushStory(out, N); if (N.vis) out.lines.push(...laterLine(N.vis)); else if (N.at > 2 && !visibleLoss(fenAfter, reply, me, credit, cpDrop, 0, { more: true, floor: 1 })) out.lines.push(BEYOND); return finishOut(); }
     const ans = answerLine(fenAfter, reply[0], me, reply, credit), mine = e.uci || g.uci[e.ply], fact = tellsWhy(ans) ? '' : betterFact(fenBefore, e.best, mine);
-    if (fact) out.lines.push(fact);
+    if (fact) out.lines.push(betterWas(bestSan, fact));
     if (tellsWhy(ans)) out.lines.push(ans); // (a bare "His best answer is X." says nothing)
     const pl = loss < 1 ? { loss: 0, at: -1 } : vis ? { loss: vis.loss, at: 0 } : reply.length ? pvLoss(fenAfter, reply, me, 6, VAL[credit] || 0) : { loss: 0, at: -1 };
     const atOnce = pl.loss >= 1 && pl.at >= 0 && pl.at <= 2;
@@ -581,10 +581,12 @@ export function whyNotText({ fen, uci, me, line, bestW = null, best = null, forc
   if (c.isGameOver() || !line || !line.pv || !line.pv.length) return '';
   const after = c.fen(), w = winFor(line, me), rs = uciToSan(after, line.pv[0]), taken = m.captured || '';
   const own = replyCost(after, line, me, taken, bestW), { vis, plain6, held, t } = own;
-  // (a search that short often sees a win that is not there: said only when he wins it whatever I answer)
-  const loss = own.loss >= 1 && (!quick || winsSurely(after, line.pv[0], own.loss + (VAL[taken] || 0), line.pv)) ? own.loss : 0;
+  // (a search that short often sees a win that is not there: said only when he wins it whatever I answer. When not all of it is sure,
+  // the largest part of it that is: a cost that is certain is not left unsaid)
+  let loss = own.loss;
+  while (quick && loss >= 1 && !winsSurely(after, line.pv[0], loss + (VAL[taken] || 0), line.pv)) loss--;
   // "a rook for a knight" names what goes each way, and the proof only holds the count: named only when it is his capture for mine
-  let words = wonWords(t) || amountWords(loss);
+  let words = (loss === own.loss && wonWords(t)) || (loss < own.loss && loss < 3 ? 'material' : amountWords(loss)); // (part of it, under a piece: no amount is named)
   if (quick && / for |^the exchange/.test(words)) {
     const his = PIECE_NAME[(c.get(line.pv[0].slice(2, 4)) || {}).type], mine = PIECE_NAME[taken];
     if (words !== `a ${his} for a ${mine}` && words !== `the exchange (a ${his} for a ${mine})`) words = worthWords(loss);

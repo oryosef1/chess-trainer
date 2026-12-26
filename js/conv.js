@@ -2,7 +2,7 @@
 // No DOM; chess.js, core.js, see.js and bc.js only. An item is one of his moves from a stored game (position and lines are re-read from the game).
 // Which answers count is decided by one rule over the six engine lines of the position before his move (data/conv-ok.json, or one live search).
 import { Chess } from '../lib/chess.js';
-import { fensOf, winFor, cpOf } from './core.js';
+import { fensOf, winFor, cpOf, sameMove } from './core.js';
 import { swapOf, capturesOn } from './see.js';
 import { replyLabel } from './bc.js';
 import { memo } from './memo.js';
@@ -152,7 +152,7 @@ export function acceptedOf(lines, x = X) {
   const top = lines[0].win;
   return lines.filter(l => l.win >= top - x - 1e-9 && (top < MIN_WIN || l.win >= MIN_WIN)).map(l => l.uci);
 }
-const same = (a, b) => a.slice(0, 4) === b.slice(0, 4);
+const same = sameMove;
 // Is `uci` an accepted answer? Judged against the same cached lines, never against a different search: a listed move within X + 2 of the top;
 // a move that is not listed is worse than the last line, and an item whose last line is still within X of the top is never written, so it is wrong.
 export function judgeMove(lines, uci) {

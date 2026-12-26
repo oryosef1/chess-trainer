@@ -3,7 +3,7 @@
 // with both values from one search:
 // the stored lines when they hold his move, else one search of his move and the best one together to the same depth (js/engine.js
 // retryDepth()). A move that mates is right; a stalemate counts as a draw (50 %). A failed search is "couldn't check", never wrong.
-import { winFor } from './core.js';
+import { winFor, sameMove } from './core.js';
 
 export const TOL = 5;
 // A grade from a search here gets 2 more (stored lines, searched far deeper, do not): a wrong "Not this" on a good move is worse than letting a
@@ -15,8 +15,7 @@ export const TOL = 5;
 //   small d16     17 / 0    3 / 4    2 / 9   0 / 21   0 / 38   0 / 88
 // So 2, and the small engine searches to 16 (js/engine.js retryDepth). A second, deeper look at the border cases only did worse (3-4 / 6).
 export const MARGIN = 2;
-// the same move: from and to squares, and the promotion piece (a queen when none is named)
-export const sameMove = (a, b) => !!a && !!b && a.slice(0, 4) === b.slice(0, 4) && (a[4] || 'q') === (b[4] || 'q');
+export { sameMove };
 
 // A move not good enough that is still clearly better than the one he played in the game is not called wrong and costs no try ("Better than e5, but
 // there is a stronger move.": the full review's Retry and the key moments, one rule). Clearly: by more than TOL + MARGIN win %, what a search can
@@ -36,6 +35,12 @@ export function closer({ right, tried }, { uci, played, me, lines = [], next = n
 export const REPAIR_LOSS = 10, REPAIR_SHARE = 0.7;
 export const WON_AT = 70, LOST_AT = 30; // a result by win %: won (2), drawn (1), lost (0)
 export const resultOf = w => (w >= WON_AT ? 2 : w <= LOST_AT ? 0 : 1);
+// What a puzzle says to a move that is not bad by itself (`tried`, its win %, 40 or more) and not the solution's (`best`). A move that
+// gives a won game away is told so; neither sentence names the solution.
+export function notBestSay(san, best, tried) {
+  if (best >= 75 && tried < 60) return `With ${san} the win is gone: after it the game is about level.`;
+  return best - tried >= 15 ? `${san} is not bad, but there is something much stronger.` : `${san} is not bad, but there is a stronger move.`;
+}
 // the game move's value: the higher of its stored line's and the best line's after it (next); null when neither is stored
 function hadOf({ played, me, lines = [], next = null }) {
   const had = [lines.find(l => l && l.pv && sameMove(l.pv[0], played)), next].filter(Boolean);

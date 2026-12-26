@@ -5,7 +5,7 @@
 import { Chess } from '../lib/chess.js';
 import { fensOf, winFor, takenOf } from './core.js';
 import { settledTrade, settle, wonWords } from './trade.js';
-import { winsSurely, punSay } from './facts.js';
+import { winsSurely, punSay, betterFact } from './facts.js';
 import { gradeMove, sameMove } from './retry.js';
 import { memo } from './memo.js';
 
@@ -112,3 +112,7 @@ export function rightFact(T, fen, uci, { pv = null, credit = '', loose = null, l
   const P = punSay(T, fen, { loose: null }, line, null);
   return P.told ? P.lead : null;
 }
+
+// A right punishment with nothing for rightFact to say still says how: `W` (punSay of the stored best line, when `uci` is that move) ends
+// in a line that wins or mates, else what the move does on the board. '' when neither can be shown: then only "X punishes it."
+export const howSay = (fen, uci, W, isBest) => (isBest && W.how) || betterFact(fen, uci);

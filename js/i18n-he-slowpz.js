@@ -25,4 +25,5 @@ export const HE_SLOWPZ = {
   'Play the move on the arrow.': 'תשחק את המסע שעל החץ.',
   [`${ph(0)} is not bad, but there is something much stronger.`]: `${ph(0)} לא רע, אבל יש משהו חזק בהרבה.`,
   [`${ph(0)} is not bad, but there is a stronger move.`]: `${ph(0)} לא רע, אבל יש מסע חזק יותר.`,
+  [`With ${ph(0)} the win is gone: after it the game is about level.`]: `עם ${ph(0)} הניצחון נעלם: אחריו העמדה שקולה בערך.`,
 };

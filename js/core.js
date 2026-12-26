@@ -48,6 +48,9 @@ export function evalText(line, color) {
 /* ---------- positions ---------- */
 // A position's identity for repetition: the board, side to move, castling and en passant (not the move counters).
 const fenKey = fen => String(fen).split(' ').slice(0, 4).join(' ');
+// The same move: its squares, and its promotion (a queen when none is named). A move is never compared by its squares alone:
+// c1=N is not c1=Q.
+export const sameMove = (a, b) => !!a && !!b && a.slice(0, 4) === b.slice(0, 4) && (a[4] || 'q') === (b[4] || 'q');
 // True when the last of `fens` (a game's positions, in order) has now occurred three times. The coach game keeps its own list: the board's
 // chess.js forgets its history every time the board is set (Take it back, Continue, Keep my move).
 export const threefold = fens => { const k = fenKey(fens[fens.length - 1]); return fens.filter(f => fenKey(f) === k).length >= 3; };
@@ -348,7 +351,7 @@ function threatRules(nm, line, me, wb) {
   return { ...out, real: true, why: null };
 }
 // threatOf(fen, lines, me, wb): `fen` has the player (`me`) to move, `lines` the stored search of nullMoveFen(fen) (MultiPV 3, white POV), `wb` his win chance in `fen`.
-// -> null (he is in check, or no lines) | { nm, real, why, move, pv, loss, at, mate, cost, type, accepted }. `accepted`: the from-to of every answer that names
+// -> null (he is in check, or no lines) | { nm, real, why, move, pv, loss, at, mate, cost, type, accepted }. `accepted`: the uci of every answer that names
 // the threat (the lines within 5 points of the top for the opponent that are real threats themselves, and his captures in nm of the same piece on the
 // same square with captureNet >= 2).
 function threatOf0(fen, lines, me, wb) {
@@ -358,16 +361,16 @@ function threatOf0(fen, lines, me, wb) {
   const R = threatRules(nm, top, me, wb);
   const accepted = [];
   if (R.real) {
-    accepted.push(move.slice(0, 4));
+    accepted.push(move);
     const topW = winFor(top, opp);
     for (const l of lines.slice(1)) {
       if (!l.pv || !l.pv.length || topW - winFor(l, opp) > 5) continue;
-      if (threatRules(nm, l, me, wb).real && !accepted.includes(l.pv[0].slice(0, 4))) accepted.push(l.pv[0].slice(0, 4));
+      if (threatRules(nm, l, me, wb).real && !accepted.some(a => sameMove(a, l.pv[0]))) accepted.push(l.pv[0]);
     }
     const t = firstTaken(nm, top.pv, me);
     if (t) {
       let ms = []; try { ms = new Chess(nm).moves({ verbose: true }); } catch (e) { ms = []; }
-      for (const m of ms) if (m.to === t.sq && m.captured === t.piece && !accepted.includes(m.from + m.to) && captureNet(nm, m.from + m.to + (m.promotion || '')) >= 2) accepted.push(m.from + m.to);
+      for (const m of ms) { const u = m.from + m.to + (m.promotion || ''); if (m.to === t.sq && m.captured === t.piece && !accepted.some(a => sameMove(a, u)) && captureNet(nm, u) >= 2) accepted.push(u); }
     }
   }
   return { nm, real: R.real, why: R.why, move, pv: top.pv, loss: R.loss, at: R.at, mate: R.mate, cost: R.cost, type: R.type, accepted };
@@ -521,7 +524,7 @@ function* classifySteps(g) {
       if (T.real && matEv && refPv.length) {
         const r0 = refPv[0], tgt = r0.slice(2, 4) === T.move.slice(2, 4) && (() => { const p = new Chess(T.nm).get(T.move.slice(2, 4)); return !!p && p.color === me; })();
         const rb = replayLine(T.nm, refPv, me);
-        missed = r0.slice(0, 4) === T.move.slice(0, 4) || tgt || (rb.n >= 1 && (rb.loss >= 2 || rb.mate)) || (T.mate && !!mateAgainst);
+        missed = sameMove(r0, T.move) || tgt || (rb.n >= 1 && (rb.loss >= 2 || rb.mate)) || (T.mate && !!mateAgainst);
       }
       if (missed) ev.thr = 'missed';
       else if (!T.real) ev.thr = 'none';

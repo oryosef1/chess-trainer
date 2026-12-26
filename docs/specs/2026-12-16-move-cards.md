@@ -122,11 +122,12 @@ Changed:
   first move which lines it teaches, and the shorter lines' own question and plan are under "Show me" at its end.
 - **A good move is not a miss** (2026-12-24, learning and spaced review alike, `js/openfair.js`): a legal move from
   memory that is not the line's, and is not already "your move in another line or opening", is looked at before it
-  counts. The position right after it is in one of your lines for that side, or the engine gives it at most 3 points
-  of winning chance less than the line's move (7 when it leads into one of your lines a move later): no miss, the board
+  counts. The position right after it is in one of your lines for that side, or the engine gives it at most 5 points
+  of winning chance less than the line's move (the app's one "Also good" rule, the same as a drill's) (7 when it leads into one of your lines a move later): no miss, the board
   goes back, "Also good. Your line plays another move here." and the same question again, the line's move unsaid. The
   engine is loaded when a move is first asked from memory and waited for about 1.5 s at most; off, not loaded or too
-  slow: a miss, as before. A move already shown is not asked about, and a wrong move played again is looked at once.
+  slow: a miss, as before. A move once called good stays good for the visit. A good move after the line's move was shown is
+  "Also good" too ("Now play the move of your line"), never "Not this". A wrong move played again is looked at once.
   The guided step asks the same (2026-12-25): there the line's move and arrow stay up and only the word changes.
 - **Leaving a line keeps your place** (2026-12-24): the same line opened again the same day goes on at the same step
   and move (learning, from memory, the missed ones, the plan). Kept per line on this device (`js/resume.js`), dropped
