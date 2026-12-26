@@ -2,9 +2,9 @@
 // one short task and the bottom bar; after the answer one word, one sentence, Next. Here: the top bar's "..." menu, the title that
 // is never cut, the screen's markup and states, "Show me" on the same board, and the sentences the board proves.
 import { Chess } from '../lib/chess.js';
-import { PIECE_NAME, attacksFrom, seeGain, pvGain, pvToSan, classifyGame } from './core.js';
-import { tradeOf, wonWords, heldTrade } from './trade.js';
-import { missedFact } from './facts.js';
+import { PIECE_NAME, attacksFrom, seeGain, pvGain, pvToSan, classifyGame, VAL } from './core.js';
+import { tradeOf, wonWords, heldTrade, settledTrade } from './trade.js';
+import { missedFact, winsSurely } from './facts.js';
 import { explain, explainBetter, lessBest, laterSteps } from './explain.js';
 import { trNow } from './i18n.js';
 
@@ -210,8 +210,9 @@ export function moveSay(fen, uci, mine, played = null) { // played: the move mad
   if (hits.length) did.push(`attacks your ${hits.join(' and ')}`);
   return did.length ? `${mv.san} ${did.join(' and ')}.` : '';
 }
-// the one sentence of a solved (or shown) line: a mate, else what it wins by its end, else what the first move does
-export function solveSay(fen, line) {
+// the one sentence of a solved (or shown) line: a mate, else what it wins by its end, else what the first move does.
+// credit: the piece the move before this position took ('' none): winning no more than that back is no win
+export function solveSay(fen, line, credit = '') {
   const me = fen.split(' ')[1], first = line.length ? moveSay(fen, line[0], true) : '';
   if (/is checkmate\.$/.test(first)) return first;
   const c = new Chess(fen); let n = 0;
@@ -221,6 +222,9 @@ export function solveSay(fen, line) {
   const loose = c.board().flat().some(p => p && p.color === me && p.type !== 'k' && c.turn() !== me && seeGain(c.fen(), p.square) >= 2);
   const gain = pvGain(fen, line, me, n).gain, words = gain >= 1 && !loose ? wonWords(tradeOf(fen, line, me === 'w' ? 'b' : 'w', n)) : '';
   if (gain >= 2 && words) return `In the end you have won ${words}.`;
+  // a bare check hides the gain: say there is one when the line ends ahead with its captures played out and the check wins it against
+  // every answer; name it when the line got there
+  if (gain >= 1 && settledTrade(fen, line, me === 'w' ? 'b' : 'w', n).net >= 1 && /^\S+ gives check\.$/.test(first) && winsSurely(fen, line[0], 1 + (VAL[credit] || 0), line)) return words && !credit ? `In the end you have won ${words}.` : first.replace(/\.$/, ' and wins material.');
   return first || (words ? `In the end you have won ${words}.` : 'That was the best move.');
 }
 export const words = s => String(s).split(/\s+/).filter(w => /[A-Za-z֐-׿]/.test(w)).length;

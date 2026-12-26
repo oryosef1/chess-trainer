@@ -27,3 +27,16 @@ test('the board screen: the question (#prompt) stands above the instruction (#ms
   const h = bsHtml('');
   assert.ok(h.indexOf('id="prompt"') > 0 && h.indexOf('id="prompt"') < h.indexOf('id="msg"'), h);
 });
+
+test('a solved line that wins material does not stop at "gives check"', () => {
+  const after = (fen, u) => { const c = new Chess(fen); c.move({ from: u.slice(0, 2), to: u.slice(2, 4) }); return c.fen(); };
+  // 1.dxe5 Bb4+ 2.c3 Qxb2: the line stops with the rook still to be dealt with, so the win is said without a name
+  const fen = after('r1b2qk1/pp1n1ppp/2p2n2/3pp3/3P4/4PQ2/PPP2PPP/R3KBNR w KQ - 0 13', 'd4e5');
+  const s = solveSay(fen, ['f8b4', 'c2c3', 'b4b2'], 'p');
+  assert.equal(s, 'Qb4+ gives check and wins material.');
+  assert.ok(hasHebrew(s));
+  // a check that wins nothing stays a check, and so does one that only takes back what the move before took
+  assert.equal(solveSay('6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', ['d1d8']), 'Rd8# is checkmate.');
+  assert.equal(solveSay('6k1/8/8/8/8/8/8/3R2K1 w - - 0 1', ['d1d8']), 'Rd8+ gives check.');
+  assert.doesNotMatch(solveSay(fen, ['f8b4', 'c2c3', 'b4b2'], 'q'), /wins|won/);
+});

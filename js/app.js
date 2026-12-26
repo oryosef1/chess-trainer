@@ -7865,7 +7865,7 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext, task = '', auto =
     let gone = false; const nx = () => { if (gone) return; gone = true; onNext(); };
     const verdict = () => {
       showing = false;
-      bsSet(view, 'right', { say: say || (rightSay ? rightSay() : solveSay(startFen, sol)), small, act: btns(['show', 'Show me', 'alt'], ['nx', 'Next']) });
+      bsSet(view, 'right', { say: say || (rightSay ? rightSay() : solveSay(startFen, sol, takenOf(p.fen, setup))), small, act: btns(['show', 'Show me', 'alt'], ['nx', 'Next']) });
       $('#nx').onclick = nx;
       $('#show').onclick = () => show(startFen, sol, '', verdict);
     };
@@ -8429,10 +8429,16 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
     if (only) rows.splice(rows.indexOf(lead), 1); // and the sentence above it goes when they are opened (.lead.once)
     bsSet(view, ok ? 'right' : 'wrong', { say: $('#msg').textContent, why: `${lead ? `<p class="lead${only ? '' : ' once'}">${esc(lead)}</p>` : ''}${moreBox(`<div class="helpbox ${ok ? '' : 'warn'}"><div id="sd"></div>${rows.map(t => `<p>${esc(t)}</p>`).join('')}</div>`)}` });
     await board.set(fenAfter, false); if (sid !== SID) return; board.lastMove(it.mine);
-    boardDemo($('#sd'), { start: fenAfter, moves: bcShownLine(it, tv, pv, R), me, firstLast: it.mine, named: true })(0); // the moves the words tell
+    const demo = boardDemo($('#sd'), { start: fenAfter, moves: bcShownLine(it, tv, pv, R), me, firstLast: it.mine, named: true }), drawn = demo(0); // the moves the words tell
     void delta;
     $('#act').innerHTML = btns(['more', 'Show me', 'alt'], ['nx', esc(T.next)]); $('#nx').onclick = onNext; wireMore(view, true);
     showBelowBoard($('#msg'));
+    // a right "safe": one word, one sentence. His tempting move gets its arrow with the story that explains it, not before
+    if (it.kind === 'safe' && ok) {
+      const m = $('#more'), open = m.onclick; let asked = false;
+      m.onclick = () => { asked = true; open(); demo(0); };
+      await drawn; if (sid === SID && !asked) board.clearArrows();
+    }
   }
 }
 

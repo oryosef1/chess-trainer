@@ -1,7 +1,7 @@
 // Slow puzzles, the screens (docs/specs/2026-12-22-slow-puzzles.md): #slow. Each position is the board screen's puzzle (solvePuzzle in
 // app.js); the choosing and the day's state are js/slowpz.js. No clock, no streak, nothing moves on by itself.
 import { Chess } from '../lib/chess.js';
-import { fensOf, goodMoves } from './core.js';
+import { fensOf, goodMoves, takenOf } from './core.js';
 import * as PZ from './puzzles.js';
 import { explainBetter } from './explain.js';
 import { moveSay, solveSay, oneSentence, concrete } from './bscreen.js';
@@ -102,7 +102,7 @@ export function makeSlowUI(d) {
       also = goodMoves(m.g.ev[e.ply], m.g.color).filter(u => u !== best);
       say = () => {
         const fen = fens[e.ply];
-        if (line.length > 1) return solveSay(fen, line);
+        if (line.length > 1) return solveSay(fen, line, takenOf(fens[e.ply - 1], m.g.uci[e.ply - 1]));
         const top = m.g.ev[e.ply].l[0];
         const why = explainBetter({ fenBefore: fen, best, betterLine: top.pv && top.pv[0] === best ? top.pv : [best], betterEval: top, me: m.g.color, afterBadLine: null, punishFirst: null, punishSan: null });
         return moveSay(fen, best, true, m.g.uci[e.ply]) || oneSentence(why.filter(concrete), 14) || 'That was the best move.';
