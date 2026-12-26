@@ -343,9 +343,9 @@ export function thrFacts(g, it) {
 /* ---------- the day ---------- */
 // At most 10 items a day: the due ones first, then new ones only in the room left, at most 4.
 // due: items due now; poolNew: new items that exist; doneToday: items answered today; newToday: new items answered today. -> { due, new }
-export const THR_DAY = 10, THR_NEW = 4;
-export function thrQueue({ due = 0, poolNew = 0, doneToday = 0, newToday = 0 }) {
-  const room = Math.max(0, THR_DAY - doneToday), d = Math.min(due, room);
+export const THR_DAY = 10, THR_NEW = 4, THR_PLAN = 6;   // THR_PLAN: how many Today's plan asks in a day (a session he starts himself: THR_DAY)
+export function thrQueue({ due = 0, poolNew = 0, doneToday = 0, newToday = 0, day = THR_DAY }) {
+  const room = Math.max(0, day - doneToday), d = Math.min(due, room);
   return { due: d, new: Math.max(0, Math.min(THR_NEW - newToday, room - d, poolNew)) };
 }
 // "Find his reply" leaves the plan (S.meta.refMig): each `ref` item moves to the owner of its moment by rules 2 to 5 of ownerOf, with its step, due,

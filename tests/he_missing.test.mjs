@@ -33,3 +33,8 @@ test('every puzzle theme has Hebrew, alone and in the question above the board; 
   for (const t of Object.values(THEME_NAMES)) for (const s of [t, `Pattern: ${t}`, `White to move: ${t}. Find the best move.`, `Black to move: ${t}. Find the best move.`]) assert.ok(hasHebrew(s), s);
   for (const e of ENDGAMES) assert.ok(hasHebrew(e.hint), e.hint);
 });
+test('the end of an endgame lesson and of the other counted ends has no English inside the Hebrew', () => {
+  // the next lesson's button is two pieces: the word, and the lesson's name (each a text node of its own, js/i18n.js)
+  for (const s of ['Review:', 'Next:', ...ENDGAMES.flatMap(e => [e.name, e.name.split(':')[0]])]) assert.ok(hasHebrew(s), s);
+  for (const s of ['1 of 2 done on the first try', '0 of 3 done on the first try', '1 of 2 found', '1 of 2 lines right']) assert.ok(hasHebrew(s), s);
+});

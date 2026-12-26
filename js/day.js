@@ -133,14 +133,15 @@ const gameStepOf = (i, shape) => (i < shape.games1 || !shape.games2 ? 'games1' :
 function nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiveDone, gate, total, checking }) {
   if (unrev.length) {
     const pick = reviewPick(unrev, o), g = pick.game, i = games.findIndex(x => x.id === g.id);
+    const left = games.length < total;   // a game of the day is still to be played: only then "then play on"
     // card: the review is a row of a games step (a game of today that fits the day's steps); else it is on no card
     const more = { game: g, card: i >= 0 && i < shape.games1 + shape.games2, step: i >= 0 ? gameStepOf(i, shape) : learn1Done && shape.games1 ? 'games1' : 'learn1' }; // (an earlier day's game is not one of today's)
     // chosen for the week's structure: its own line says so, in place of the why
     if (pick.week) return step('review', g === unrev[unrev.length - 1] ? 'Review last game' : i < 0 ? 'Review that game' : `Review game ${i + 1}`, '', { ...more, week: pick.week });
     if (unrev.length > 1) return step('review', 'Review last game', 'you remember it best.', more);
-    if (i < 0) return step('review', 'Review last game', 'review it, then play on.', more);
+    if (i < 0) return step('review', 'Review last game', left ? 'review it, then play on.' : 'review it before your next game.', more);
     if (!learn1Done) return step('review', 'Review that game', 'do it while you remember it.', more);
-    return step('review', `Review game ${i + 1}`, 'review it, then play on.', more);
+    return step('review', `Review game ${i + 1}`, left ? 'review it, then play on.' : 'do it while you remember it.', more);
   }
   if (five.on) return fiveDone ? step('full', 'Start the full day', 'only if you have time now.') : step('five', 'Start 5 minutes', 'a short day keeps the habit.');
   if (checking) return step('waiting', 'Checking your game', 'the review comes next.', { step: gameStepOf(games.length - 1, shape) });

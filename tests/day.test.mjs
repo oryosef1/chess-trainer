@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SHAPE, ENOUGH, shapeOf, day, followOn, learnedFirst, gameStart, wantsReview } from '../js/day.js';
-import { todayHtml } from '../js/todayui.js';
+import { todayHtml, playHtml } from '../js/todayui.js';
 import * as PL from '../js/plan.js';
 
 const queues = () => ({
@@ -295,4 +295,24 @@ test('"Learn first" holds for "Next in plan" until the learning is done or he ta
   assert.equal(followOn(D.next, { first, games: [game('g', 8)] }), D.next.later, 'one from before the tap does not count');
   const done = run({ done: full2 });
   assert.equal(followOn(done.next, { first }), done.next, 'the learning done: play comes');
+});
+
+test('a review says what comes next truly: "play on" only while a game of the day is left', () => {
+  const three = [game('a', 10, true), game('b', 11, true), game('c', 14)];
+  let d = run({ done: full2, games: three });   // the day's last game
+  assert.deepEqual([d.next.kind, d.next.label, d.next.why], ['review', 'Review game 3', 'do it while you remember it.']);
+  d = run({ done: full2, games: [game('a', 10, true), game('b', 11)] });   // one more game to come
+  assert.equal(d.next.why, 'review it, then play on.');
+  d = run({ hours: 0.5, done: full, last: game('old', 1) });   // a day with no game in it
+  assert.equal(d.next.why, 'review it before your next game.');
+});
+
+test('the game page: the check ends with a button to tap, and its review says the day\'s own reason', () => {
+  const page = o => playHtml({ n: 3, total: 3, tc: '15+10', auto: true, site: 'Chess.com', url: '', backLabel: 'Back', ...o }).replace(/<[^>]+>/g, ' ');
+  assert.doesNotMatch(page({ state: 'checking' }), /the review opens when the check ends/);
+  assert.match(page({ state: 'checking' }), /when the check ends, tap to review it\./);
+  assert.match(page({ state: 'review', why: 'do it while you remember it.' }), /do it while you remember it\./);
+  assert.doesNotMatch(page({ state: 'review', why: 'do it while you remember it.' }), /play on/);
+  assert.match(page({ n: 1, state: 'review', why: 'review it, then play on.' }), /review it, then play on\./);
+  assert.doesNotMatch(page({ state: 'review' }), /play on/);   // no reason given (a structure's week): nothing is promised
 });
