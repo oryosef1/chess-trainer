@@ -12,7 +12,7 @@ import { tone as VT, opener as VO, signoff as VS, VOICES, NAME as VNAME, BLURB a
 import { hasClocks, clockAt, spentAt, timeStats, clockText, spentText, spentTone, TROUBLE } from './rvtime.js'; // the review's clocks (js/rvtime.js)
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, labelsOfAsync, labelsReady, compactLabels, primeLabels, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
-import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey } from './core.js';
+import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, askedAt } from './core.js';
 import { checkNext, sureMoments } from './keyrev.js';
 import { keyReview } from './keyrevui.js'; // the game review's start, key moments and end (js/keyrevui.js)
 import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, onMore, oneLine, words, puzzleWhy, barGuard, hintNext } from './bscreen.js';
@@ -76,7 +76,7 @@ window.__appStarted = true;
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'histhreats', track: TT.lessonTrack, name: TT.lesson, kind: 'course', idea: [TT.lessonIdea], steps: [], practice: 'thrdrill', build: true, calc: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
 import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, resolveSet, classicBoard, LOOK_SET, skinOf, skinFontHref, skinBg } from './looks.js';
 import { initI18n, setLang, getLang, setNames, trNow, heHours, setName, oppName } from './i18n.js';
-import { day as planDay, shapeOf, weekFocus, learnedFirst, gameStart, wantsReview, FIVE_ITEMS } from './day.js';
+import { day as planDay, followOn, shapeOf, weekFocus, learnedFirst, gameStart, wantsReview, FIVE_ITEMS } from './day.js';
 import { todayHtml, todayWaitHtml, playHtml, doneHtml, profileButton, backButton } from './todayui.js';
 import { poolSteps } from './todaywork.js';
 import * as GU from './gamesui.js';
@@ -1689,12 +1689,31 @@ function deskRefreshList() {
 }
 // the window crosses 1600 px (or the height 760): a list page draws again in its own layout
 if (DESKQ.addEventListener) DESKQ.addEventListener('change', () => { if (routed && !inSession && !ANA && DK.splitOf(curHash()) && !view.querySelector(':scope > .boardwrap')) route(); });
-let skipPop = false;
+// history.back() and history.go() land later. What comes after them waits for that: a page drawn at once can start the next session, and the
+// Back still on its way then takes the new session's entry (the one after it opened an older page). landing: that wait is on, no second move
+let skipPop = false, landing = null;
+function backThen(n, then) {
+  const from = location.hash, land = () => { landing = null; if (location.hash === from) then(); }; // (another address: its hashchange draws it)
+  skipPop = true; landing = land;
+  setTimeout(() => { if (landing === land) { skipPop = false; land(); } }, 1500); // (a browser that did not move at all)
+  try { history.go(n); } catch (e) { skipPop = false; land(); }
+}
+// "Next in plan": back to the Today the plan started from, however many pages deep, so no finished page is left behind the next one and the
+// history does not grow with each session. S.todayAt: how deep that Today is (vToday). Not known (a reload): the finished page is replaced
+function planNext() {
+  if (landing) return;
+  S.autoNext = true;
+  const n = S.todayAt >= 0 ? S.todayAt - (S.navDepth || 0) : 0;
+  if (n < 0) { inSession = null; backThen(n, () => route(-1)); }
+  else if (curHash() === 'today' || inSession === location.hash) go('today');
+  else swapTo('#today');
+}
 // drills that own their address (no session entry of their own): leaving one by a button replaces it, so Back never lands in it again (D1)
 const OWNED = ['bcdrill', 'thrdrill', 'rcdrill', 'bforce', 'swapdrill', 'pundrill', 'calc'];
 const go = h => {
+  if (landing) return;
   const sess = inSession && inSession === location.hash, owned = OWNED.includes(location.hash.slice(1).split('-')[0]);
-  if (location.hash === '#' + h) { if (sess) { inSession = null; skipPop = true; try { history.back(); } catch (e) { skipPop = false; } } route(sess ? -1 : undefined); }
+  if (location.hash === '#' + h) { if (sess) { inSession = null; backThen(-1, () => route(-1)); } else route(); }
   else if (sess || owned) { inSession = null; swapTo('#' + h); }
   else location.hash = h;
 };
@@ -1751,7 +1770,7 @@ const resultScreen = (title, close, headline, body, actions, o = {}) => {
   paceStop();
   const sc = PICS.scoreOf(headline), face = o.face || PICS.endFace(sc, headline);
   view.innerHTML = `${topbar(title, { close })}<section class="hero" style="margin-top:12px">${PICS.img('mascot', face, { size: 84, lang: getLang(), cls: 'coachfig endfig' })}<h2>${headline}</h2>${body}</section><div class="actions">${actions}${S.fromPlan ? '<button type="button" id="plannext">Next in plan</button>' : ''}</div>`;
-  if ($('#plannext')) { for (const b of view.querySelectorAll('.actions button:not(#plannext)')) b.classList.add('alt'); $('#plannext').onclick = () => { S.autoNext = true; go('today'); }; }
+  if ($('#plannext')) { for (const b of view.querySelectorAll('.actions button:not(#plannext)')) b.classList.add('alt'); $('#plannext').onclick = () => planNext(); }
   if (o.cheer ?? PICS.cheers(sc)) motion.confetti();
 };
 // an empty state's coach (a hero with nothing to do yet)
@@ -2108,6 +2127,7 @@ function vToday() {
   if (needsPicker(PREF)) showLookPicker(); else rankCheck();
   skillWeekCheck();
   const run = ++todayRun;
+  if (curHash() === 'today') S.todayAt = S.navDepth || 0; // where "Next in plan" comes back to (planNext)
   if (!todayReady() && !todayStep(performance.now() + todayBudget)) {
     if (!view.querySelector('.t2[data-page=today]:not([data-pending])')) { // (a Today already there stays until the new one is ready)
       const wk = weekNow();
@@ -2124,13 +2144,14 @@ function vToday() {
   const wk = weekNow();
   view.innerHTML = todayHtml(D, { notices, alone: noOnline(), learned: learnedDays(), week: wk, focus: wk ? wk.title : X.must[0] ? X.must[0].title : '', stopped: X.gate.why === 'stop', until: X.gate.why === 'break' ? new Date(X.breakUntil).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }) : '', tc: fmtTc(myTc()), profileLabel: trNow('Profile') });
   wireNotices();
-  $('#daygo').onclick = () => dayAct(D.next, X);
+  // "Learn first" is kept for the day, across a reload (two stamps: daily counters merge by max); the main button, the game, ends it
+  $('#daygo').onclick = () => { if (D.next.later && daily().learnFirst) { daily().playFirst = Date.now(); saveMeta(); } dayAct(D.next, X); };
   if ($('#dayfive')) $('#dayfive').onclick = () => { const dl = daily(); dl.five = Date.now(); dl.fiveFrom = itemsToday(dl); saveMeta(); vToday(); };
-  if ($('#daylater')) $('#daylater').onclick = () => dayAct(D.next.later, X);
+  if ($('#daylater')) $('#daylater').onclick = () => { daily().learnFirst = Date.now(); saveMeta(); dayAct(D.next.later, X); };
   if ($('#dayfull')) $('#dayfull').onclick = () => { daily().full = Date.now(); saveMeta(); vToday(); };
   if ($('#daysee')) $('#daysee').onclick = () => go('daydone');
   // a session started from here ended on "Next in plan": the next thing starts
-  if (S.autoNext) { S.autoNext = false; if (['learn', 'review', 'play', 'break', 'done', 'five'].includes(D.next.kind)) dayAct(D.next, X); }
+  if (S.autoNext) { S.autoNext = false; const n = followOn(D.next, { first: daily().learnFirst, play: daily().playFirst, games: X.games }); if (['learn', 'review', 'play', 'break', 'done', 'five'].includes(n.kind)) dayAct(n, X); }
 }
 // all his games of the main time controls, the shipped ones too (ratedGames is only the imported ones: enough for today, not for past weeks)
 function weekPool() {
@@ -6811,7 +6832,7 @@ function startsStruct(a, b) {
 const structUI = () => STRUCT_UI || (STRUCT_UI = makeStructUI({
   S, view, $, esc, topbar, go, resultScreen, addXP, saveMeta, localDate, grade, modelScreen, at: AT, course: vCourse, playScreen: structPlay, srcLine: srcLine2, ready: seedOppReady, paceStart, paceCount, masters: loadModels, vs: vsHtml, sicilian: hasSicilian, games: () => S.games, gameList: (games, shown) => gameList(games, shown),
   page: (o, home) => { view.innerHTML = LU.subHtml(o); wireBackTo(home); }, backLabel: () => trNow('Back to Learn'), backToWeek: () => trNow('Back'),
-  fromPlan: () => S.fromPlan, nextInPlan: () => { S.autoNext = true; go('today'); },
+  fromPlan: () => S.fromPlan, nextInPlan: () => planNext(),
 }));
 
 /* ---- practical rook endings from real games: win them or hold them ---- */
@@ -6840,7 +6861,7 @@ function rookPlay(all, i) {
   board = new Board($('#b'), { fen: x.fen, orientation: x.me });
   playOut({ startFen: x.fen, color: x.me, title: x.goal === 'convert' ? '' : 'Your move: hold it', strength: x.goal === 'convert' ? null : 'full', exitLabel: fromPlan ? 'Next in plan' : 'Next', skipLabel: 'Skip',
     // Skip (no result yet) counts nothing; inside the plan the step is dropped for today, or "next" would open the same position again
-    onExit: judged => { if (fromPlan) { if (!judged) { daily().rookSkip = 1; saveMeta(); } S.autoNext = true; return go('today'); } const nx = rookNext(all, new Set(S.meta.rookDone || []), i); go(nx >= 0 ? 'rookend-' + nx : 'rookend'); },
+    onExit: judged => { if (fromPlan) { if (!judged) { daily().rookSkip = 1; saveMeta(); } return planNext(); } const nx = rookNext(all, new Set(S.meta.rookDone || []), i); go(nx >= 0 ? 'rookend-' + nx : 'rookend'); },
     // a convert position is played as the hold goal (data/rookend.json is unchanged): the position counts once he has kept the win for 10 moves
     goal: { type: x.goal === 'convert' ? 'hold' : x.goal, max: x.goal === 'draw' ? 30 : 40,
       onHold: pass => { played(); if (pass) { S.meta.rookDone = [...new Set([...(S.meta.rookDone || []), i])]; addXP(20, 'rook ending'); saveMeta(); } },
@@ -7965,7 +7986,7 @@ window.addEventListener('popstate', () => {
   if (ANA && !(history.state && history.state.ana === ANA.id)) return anaClose();
   // Forward into an analysis board already closed: nothing happens (back to the entry he was on, silently)
   if (!ANA && history.state && history.state.ana) { skipPop = true; try { history.back(); } catch (e) { skipPop = false; } return; }
-  if (skipPop) { skipPop = false; return; }
+  if (skipPop) { skipPop = false; if (landing) landing(); return; }
   if (leftEntry) { leftEntry = false; if (!inSession && location.hash === '#' + HERE) return history.back(); }
   // Forward into a session's entry after he left it: the session is gone and the address is the screen he is on, so the entry cannot be shown
   // (it showed the page under it, with the session's history on top, and Back then landed on the wrong page): back to the entry he was on
@@ -8314,6 +8335,8 @@ function replyRateLine() {
   if (!r || r.n < 5) return '';
   return r.prev == null ? T.replyRate(r.rate.toFixed(2), r.n) : T.replyRate2(r.rate.toFixed(2), r.n, r.prev.toFixed(2), r.prevN);
 }
+// the counter and the bar of the drills that ask a missed one once more: "3 / 10", then "Again: 1 of 4" (js/core.js askedAt)
+function drillCount(q, i) { const a = askedAt(q, i); return { cnt: a.again ? `Again: ${a.at} of ${a.of}` : `${a.at} / ${a.of}`, pct: (a.at - 1) / a.of * 100 }; }
 // one session of drill A: o.list of items; o.onFinish(right, n) replaces the end screen (the warm-up uses it)
 function bcRun(o) {
   const D = drillState(), q = o.list.map(it => ({ it, replay: false })), start = D.rating, repeated = new Set(); let i = 0, right = 0, firsts = 0;
@@ -8331,7 +8354,7 @@ function bcRun(o) {
     }
     const { it, replay } = q[i], g = isPzBc(it) ? null : S.byId[it.gameId];
     bcAsk(it, g, {
-      header: topbar(o.title, { sub: T.drillRating(D.rating), cnt: `${i + 1} / ${q.length}`, pct: i / q.length * 100, close: o.close }),
+      header: topbar(o.title, { sub: T.drillRating(D.rating), ...drillCount(q, i), close: o.close }),
       replay,
       onGraded: (ok, saidSafe) => { if (replay) return 0; firsts++; if (ok) right++; if (o.focusKey) fzAdd(o.focusKey); const d = bcGrade(it, ok, saidSafe && it.kind === 'blunder'); if (!ok && !repeated.has(it.id)) { repeated.add(it.id); q.push({ it, replay: true }); } return d; },
       onNext: () => { i++; next(); },
@@ -8636,7 +8659,7 @@ function thrRun(o) {
     }
     const { it, replay } = q[i], g = S.byId[it.gameId];
     thrAsk(it, g, {
-      header: topbar(o.title, { sub: TT.drillRating(D.rating), cnt: `${i + 1} / ${q.length}`, pct: i / q.length * 100, close: o.close }),
+      header: topbar(o.title, { sub: TT.drillRating(D.rating), ...drillCount(q, i), close: o.close }),
       replay,
       onGraded: (ok, mult, log) => { if (replay) return; firsts++; if (ok) right++; thrGrade(it, ok, mult, log); if (o.fz) fzAdd('ignored'); if (!ok && !repeated.has(it.id)) { repeated.add(it.id); q.push({ it, replay: true }); } },
       onNext: () => { i++; next(); },
@@ -8971,7 +8994,7 @@ function swapRun(o) {
     }
     const { it, replay } = q[i];
     swapAsk(it, {
-      header: topbar(o.title, { sub: ST.rating(D.rating), cnt: `${i + 1} / ${q.length}`, pct: i / q.length * 100, close: o.close }), replay,
+      header: topbar(o.title, { sub: ST.rating(D.rating), ...drillCount(q, i), close: o.close }), replay,
       onGraded: (ok, said) => { if (replay) return 0; firsts++; if (ok) right++; if (o.fz) fzAdd('miscount'); const d = swapGrade(it, ok, said); if (!ok && !repeated.has(it.id)) { repeated.add(it.id); q.push({ it, replay: true }); } return d; },
       onNext: () => { i++; next(); },
     });
@@ -9369,7 +9392,7 @@ function punRun(o) {
     }
     const sid1 = SID;
     keep(i);
-    const header = topbar(o.title, { sub: CT.rating(D.rating), cnt: `${i + 1} / ${q.length}`, pct: i / q.length * 100, close: o.close });
+    const header = topbar(o.title, { sub: CT.rating(D.rating), ...drillCount(q, i), close: o.close });
     let rec = convRecSync(q[i].it);
     if (!rec) { // not in the file: checked before any of it is shown, with a time limit
       view.innerHTML = `${header}<section class="hero" style="margin-top:12px"><p class="msg" id="msg" role="status">${esc(CT.checking)}</p><p id="prompt">${esc(CT.checkingSub)}</p></section>`;

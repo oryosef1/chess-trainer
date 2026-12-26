@@ -1,7 +1,7 @@
 // js/day.js: the day in four steps (docs/specs/2026-12-22-ui-plan.md)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SHAPE, ENOUGH, shapeOf, day, learnedFirst, gameStart, wantsReview } from '../js/day.js';
+import { SHAPE, ENOUGH, shapeOf, day, followOn, learnedFirst, gameStart, wantsReview } from '../js/day.js';
 import { todayHtml } from '../js/todayui.js';
 import * as PL from '../js/plan.js';
 
@@ -281,4 +281,18 @@ test('a game he cannot play now: Learn 2 is one quiet tap away, and the game ste
   assert.equal(run({ done: full, waitFrom: at(10) }).next.later?.step, 'learn2');
   assert.ok(!run({ done: full2 }).next.later, 'Learn 2 done: nothing to go to');
   assert.ok(!run().next.later, 'still learning: the main button already leads there');
+});
+
+test('"Learn first" holds for "Next in plan" until the learning is done or he takes the game', () => {
+  const D = run({ done: full });
+  assert.equal(D.next.kind, 'play'); assert.equal(D.next.later.kind, 'learn');
+  assert.equal(followOn(D.next), D.next, 'he did not tap it: the game is next');
+  const first = at(10);
+  assert.equal(followOn(D.next, { first }), D.next.later);
+  assert.equal(followOn(D.next, { first, play: at(11) }), D.next, 'the main button again: the game');
+  assert.equal(followOn(D.next, { first: at(12), play: at(11) }), D.next.later, '"Learn first" again after it');
+  assert.equal(followOn(D.next, { first, games: [game('g', 11)] }), D.next, 'a game that ended since: he has played');
+  assert.equal(followOn(D.next, { first, games: [game('g', 8)] }), D.next.later, 'one from before the tap does not count');
+  const done = run({ done: full2 });
+  assert.equal(followOn(done.next, { first }), done.next, 'the learning done: play comes');
 });
