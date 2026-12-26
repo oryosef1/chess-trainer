@@ -247,6 +247,8 @@ export const startLang = (stored, hadData, navLang) => stored ? (stored === 'he'
 export function initI18n() {
   // (window.__hadData: index.html notes it before any module has saved anything; unknown counts as used before)
   try { const nav = (navigator.languages && navigator.languages[0]) || navigator.language; lang = startLang(localStorage.getItem('lang'), window.__hadData !== false, nav); } catch (e) { lang = 'en'; }
+  // the loading screen's words index.html already put in Hebrew: keep their English, so English can come back
+  for (const [n, en] of window.__bootWords || []) { orig.set(n, en); touched.add(n); }
   setLang(lang);
   new MutationObserver(ms => { if (lang !== 'he' || !heReady) return; for (const m of ms) { if (m.type === 'characterData') { const n = m.target; if (!hebrew(n.nodeValue)) { orig.delete(n); apply(n); } } else for (const n of m.addedNodes) walk(n); } })
     .observe(document.body, { childList: true, subtree: true, characterData: true });

@@ -53,3 +53,10 @@ checked in the primary licence text of its source repository, and a line here an
 - All but one are from the Lichess broadcast database, <https://database.lichess.org/#broadcasts>, **CC BY-SA 4.0** (<https://creativecommons.org/licenses/by-sa/4.0/>); anyone who reuses them must keep the credit and the same licence. Their move lists were checked against a second copy (the Lichess masters database, or The Week in Chess).
 - One game (Montreal 1998) is from the Lichess masters database (<https://lichess.org/api#tag/Opening-Explorer>); only its moves, players and event are used, and no second copy was found.
 - The notes and questions are our own.
+- Credit in the app: the end screen of each game. A broadcast game (a `lichess.org/broadcast/` link) shows what CC BY-SA 4.0 section 3(a) asks for, as far as
+  Lichess supplies it: the source, a link to the game, the licence with its link, and what we changed ("notes and questions added"); the players, event and
+  year stand with it (`broadcastCredit` in `js/app.js`).
+- The first twelve games link either a player page on <https://www.pgnmentor.com/> (ten games) or the Lichess masters database (two). We found no licence
+  stated for either, so the app names none; only the moves, players and event are used.
+- Links, checked 2026-12-26 with scripted requests: the pgnmentor and masters links answered. lichess.org refused the request (403, a browser check), so the
+  broadcast links have not been opened by us since; open one by hand before relying on them.
