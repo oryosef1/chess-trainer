@@ -63,6 +63,27 @@ test('pool: blunders and safes never overlap, ids are bc-<game>-<ply>, itemAt re
   assert.equal(itemAt(g, events, 14).kind, 'blunder'); assert.equal(itemAt(g, events, 8).kind, 'safe'); assert.equal(itemAt(g, events, 12), null);
   assert.ok(itemRating(P.blunders[0]) > 1000);
 });
+// A game from a FEN (White to move, his side): `moves` are played from it, and the position after his last move but one reply is judged 0.00
+// with the given stored reply.
+const fromFen = (startFen, moves, reply) => {
+  const c = new Chess(startFen), uci = [], san = [];
+  for (const s of moves) { const m = c.move(s); san.push(m.san); uci.push(m.from + m.to); }
+  const ev = [...san, null].map(() => ({ l: [{ t: 'c', v: 0, pv: [] }] }));
+  ev[san.length] = { l: [{ t: 'c', v: 0, pv: [reply] }] };
+  return { id: 'fen', startFen, color: 'w', san, uci, ev, clk: [], tc: '600', result: 'loss' };
+};
+const SHUFFLE = ['Kf1', 'Kh8', 'Ke1', 'Kg8', 'Kf1', 'Kh8', 'Ke1', 'Kg8']; // eight plies: a safe item is never one of the first eight
+test('safe item: a check that only gives a piece away tempts nobody; a capture does', () => {
+  const nothing = fromFen('1r4k1/5ppp/8/8/8/3B4/4PPPP/4K3 w - - 0 30', [...SHUFFLE, 'h3'], 'g8f8'); // Rb1+ just gives the rook to the bishop
+  assert.equal(safeItem(nothing, 8), null);
+  const knight = fromFen('1r4k1/5ppp/8/8/8/3B4/4PPPP/1N2K3 w - - 0 30', [...SHUFFLE, 'h3'], 'g8f8'); // Rxb1+ takes a knight
+  assert.equal(bcFacts(knight, safeItem(knight, 8)).temptSan, 'Rxb1+');
+});
+test('unsafe item: not offered where he already stood under 30% before the move', () => {
+  const g = fromFen('1r4k1/5ppp/8/8/8/8/4PPPP/1N2K3 w - - 0 30', ['h3'], 'b8b1'), e = wb => [{ ply: 0, sev: 'blunder', kind: 'hung', drop: 20, wb, uci: 'h2h3', san: 'h3' }];
+  assert.deepEqual(blunderPool([g], () => e(29)), []); assert.equal(itemAt(g, e(29), 0), null);
+  assert.equal(blunderPool([g], () => e(30)).length, 1); assert.equal(itemAt(g, e(30), 0).answer, 'b8b1');
+});
 test('labels: check, capture, quiet', () => {
   const f = fensOf({ san: SAN });
   assert.equal(replyLabel(f[15], 'h6g5'), 'capture'); assert.equal(replyLabel(f[9], 'c5f2'), 'check'); assert.equal(replyLabel(f[9], 'd7d6'), 'quiet'); assert.equal(replyLabel(f[9], 'a1a8'), null);
@@ -88,12 +109,12 @@ test('safe items: the tempting reply is never the engine\'s top reply nor a reca
   const { safeCandidates } = await import('../js/bc.js');
   const games = seedGames(), c = safeCandidates(games, g => g.cls.events);
   let n = 0;
-  for (const { g, ply } of c.slice(0, 600)) {
+  for (const { g, ply } of c) { // (every candidate: since 2026-12-26 only a capture tempts, so fewer of them make an item)
     const it = safeItem(g, ply); if (!it) continue; n++;
     const pv0 = g.ev[ply + 1].l[0].pv[0].slice(0, 4), fenAfter = fensOf(g)[ply + 1];
     assert.notEqual(it.tempt.slice(0, 4), pv0, it.id);
     const m = new Chess(fenAfter).moves({ verbose: true }).find(x => x.from + x.to === it.tempt.slice(0, 4));
-    assert.ok(m, it.id); assert.ok(!(m.captured && m.to === g.uci[ply].slice(2, 4)), 'recapture ' + it.id);
+    assert.ok(m, it.id); assert.ok(!(m.captured && m.to === g.uci[ply].slice(2, 4)), 'recapture ' + it.id); assert.ok(m.captured, 'the temptation takes something: ' + it.id);
   }
   assert.ok(n > 100, 'enough safe items tested: ' + n);
 });

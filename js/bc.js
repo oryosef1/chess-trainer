@@ -31,6 +31,11 @@ function storedReply(g, fens, ply) {
   return { uci: u, pv, line: after.l[0] };
 }
 
+// An unsafe item is a question only where he still had something to lose: under UNSAFE_FROM before his move the drill does not offer it
+// (blunderItem itself still builds it: who owns the moment, and what the review says of it, do not change).
+export const UNSAFE_FROM = 30;
+const offered = e => !(e.wb < UNSAFE_FROM);
+
 // A blunder item for event `e` of game `g`, or null. The answer is the first move of the stored line after his move.
 export function blunderItem(g, e) {
   if (!e || e.sev !== 'blunder' || !BC_KINDS.includes(e.kind) || !g.ev) return null;
@@ -55,8 +60,8 @@ export function temptingReply(fenAfter, { skip = null, toSq = null } = {}) {
   return chk ? { ...chk, gain: 0 } : null;
 }
 
-// A safe item for his move at `ply`: its win chance stayed within 5 points (as goodMoves judges) and the opponent had a check or a
-// capture with seeGain 2 or more. Not in the first 8 plies (book moves), not in a decided game. null otherwise.
+// A safe item for his move at `ply`: its win chance stayed within 5 points (as goodMoves judges) and the opponent had a capture that
+// looks tempting (seeGain 2 or more, or a capture that checks; a check that takes nothing is no temptation). Not in the first 8 plies (book moves), not in a decided game. null otherwise.
 export function safeItem(g, ply) {
   if (!g.ev || ply < 8 || ply >= g.san.length || !g.ev[ply] || !g.ev[ply].l.length || !g.ev[ply + 1] || !g.ev[ply + 1].l.length) return null;
   const fens = fensOf(g), me = g.color;
@@ -64,7 +69,7 @@ export function safeItem(g, ply) {
   const wb = winFor(g.ev[ply].l[0], me), wa = winFor(g.ev[ply + 1].l[0], me);
   if (wb - wa > 5 || wb > 97 || wa < 20) return null;
   const r = storedReply(g, fens, ply); if (!r) return null;
-  const t = temptingReply(fens[ply + 1], { skip: r.uci.slice(0, 4), toSq: g.uci[ply].slice(2, 4) }); if (!t) return null;
+  const t = temptingReply(fens[ply + 1], { skip: r.uci.slice(0, 4), toSq: g.uci[ply].slice(2, 4) }); if (!t || !t.capture) return null;
   return { id: bcId(g.id, ply), kind: 'safe', gameId: g.id, ply, answer: null, label: replyLabel(fens[ply + 1], r.uci), tempt: t.uci, swing: 8, mine: g.uci[ply], san: g.san[ply] };
 }
 
@@ -78,13 +83,13 @@ export function safeWrongText(g, it) {
 // Rebuild the item for a stored id (gameId + ply) from the game and its events. null if it no longer qualifies.
 export function itemAt(g, events, ply) {
   const e = (events || []).find(x => x.ply === ply && x.sev === 'blunder');
-  return e ? blunderItem(g, e) : safeItem(g, ply);
+  return e ? (offered(e) ? blunderItem(g, e) : null) : safeItem(g, ply);
 }
 
 // The blunder items of these games (fast). `eventsOf(g)` -> the classified events of g.
 export function blunderPool(games, eventsOf) {
   const out = [];
-  for (const g of games) { if (!g.ev || !g.ev.length) continue; for (const e of eventsOf(g) || []) { const it = blunderItem(g, e); if (it) out.push(it); } }
+  for (const g of games) { if (!g.ev || !g.ev.length) continue; for (const e of eventsOf(g) || []) { const it = offered(e) && blunderItem(g, e); if (it) out.push(it); } }
   return out;
 }
 // His moves that may make a safe item (cheap test: the win chance stayed, and a stored line exists). Whether he had a real temptation

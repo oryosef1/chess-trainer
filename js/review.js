@@ -286,11 +286,18 @@ export function lostMiss(e, labels) {
   const prev = labels[e.ply - 1], pre = prev && prev.wb != null ? 100 - prev.wb : 100;
   return alreadyLost(Math.min(e.wb, pre));
 }
+// Where the review stops him by itself (Next mistake, Next key moment, "Retry a mistake", Fix my mistakes, what "reviewed" waits for): his
+// Mistakes, Misses and Blunders, never an inaccuracy, and not where the game was already lost before his move (under STOP_LOST_W). The rest
+// keeps its label and can be opened by hand.
+export const STOP_LOST_W = 20;
+export const stopsAt = e => !!e && OWN_BAD.includes(e.label) && !(e.wb < STOP_LOST_W);
 const ownBad = (g, labels, e) => !!e.label && e.color === g.color && OWN_BAD.includes(e.label) && !lostMiss(e, labels);
 // His key moments: his own Mistakes, Misses and Blunders (less the Misses of a lost game) plus his Great and Brilliant moves, in move order.
 export const keyMoments = (g, labels) => labels.filter(e => e.label && e.color === g.color && (ownBad(g, labels, e) || e.label === 'great' || e.label === 'brilliant'));
 // The plies of his own Mistakes, Misses and Blunders that matter (the Misses of a lost game left out).
 export const mistakePlies = (g, labels) => labels.filter(e => ownBad(g, labels, e)).map(e => e.ply);
+// Those of them the review takes him to by itself (his retry moments too: a Retry of an inaccuracy, or in a lost position, is his own tap).
+export const stopPlies = (g, labels) => labels.filter(e => ownBad(g, labels, e) && stopsAt(e)).map(e => e.ply);
 // The summary's order of the key moments: his `n` biggest drops first (the largest first), then the rest in move order. -> { top, rest }
 export function keyOrder(g, labels, n = 3) {
   const km = keyMoments(g, labels), top = km.filter(e => OWN_BAD.includes(e.label)).sort((a, b) => b.loss - a.loss || a.ply - b.ply).slice(0, n);
@@ -298,11 +305,11 @@ export function keyOrder(g, labels, n = 3) {
 }
 // "Fix my mistakes" in a lost game: his 1 or 2 biggest drops, the largest first, retried before the step-through.
 // Only a position with the engine's line counts (the arrow after his try needs it).
-export const fixMoments = (g, labels, n = 2) => keyOrder(g, labels, Infinity).top.filter(e => g.ev && g.ev[e.ply] && g.ev[e.ply].l && g.ev[e.ply].l.length).slice(0, n);
-// Reviewed (R3): every one of his own Mistake, Miss and Blunder plies shown (rev.seen), or, for a game with none, the summary opened (rev.sum).
+export const fixMoments = (g, labels, n = 2) => keyOrder(g, labels, Infinity).top.filter(e => stopsAt(e) && g.ev && g.ev[e.ply] && g.ev[e.ply].l && g.ev[e.ply].l.length).slice(0, n);
+// Reviewed (R3): every one of the plies the review stops at (stopPlies) shown (rev.seen), or, for a game with none, the summary opened (rev.sum).
 // -> { need: plies, seen: how many of them, done }. Checked again after a re-label, with the new labels.
 export function reviewState(g, labels, rev) {
-  const need = mistakePlies(g, labels), seen = new Set((rev && rev.seen) || []);
+  const need = stopPlies(g, labels), seen = new Set((rev && rev.seen) || []);
   const k = need.filter(p => seen.has(p)).length;
   // km: the key moments were answered (js/keyrev.js); the earlier rule (every mistake seen, or the summary of a game with none) still counts
   return { need, seen: k, done: !!(rev && rev.km) || (need.length ? k === need.length : !!(rev && rev.sum)) };

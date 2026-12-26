@@ -127,7 +127,10 @@ export async function retry({ url, browser }) {
       await tap(page, '#rv-retry', phone); await waitFor(page, () => window.__tb.inputOn, 6000);
       // 3. a move outside the engine's top 3 but within 5 % is right: found with the app's engine (5 lines), then tried
       let cand = null;
-      for (const p of plies.slice(0, 6)) {
+      // (looked for among all the moves his Retry button grades: his inaccuracies too, which are opened by hand only)
+      const byHand = await page.evaluate(() => { const R = window.__ct.review, L = R.labels(); return L.map((x, p) => (x && x.color === R.me && ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(x.label) ? p : -1)).filter(p => p >= 0); });
+      check(dev, 'the review takes him to no inaccuracy and to nothing made from under 20%', await page.evaluate(() => { const R = window.__ct.review, L = R.labels(); return R.plies().every(p => ['mistake', 'miss', 'blunder'].includes(L[p].label) && !(L[p].wb < 20)); }), JSON.stringify(plies));
+      for (const p of byHand.slice(0, 6)) {
         cand = await page.evaluate(async ([fen, p]) => {
           const E = await import('./js/engine.js'), { winFor } = await import('./js/core.js'), R = window.__ct.review, me = R.me;
           const r = await E.search(fen, { nodes: 600000, multipv: 5 }); if (r.l.length < 5) return null;

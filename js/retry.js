@@ -143,10 +143,7 @@ export async function confirmRight(r, { fen, search, end = null, ...judged }) {
   return { ...r, right: false, better: false, tried: deeper.tried, best: deeper.best, after: deeper.after, from: 'search', confirmed: true };
 }
 
-// his retry moments: the plies where he played an inaccuracy or worse (the review's labels, one per ply)
-export const RETRY_LABELS = ['inaccuracy', 'mistake', 'miss', 'blunder'];
-export const retryPlies = (labels, me) => labels.map((L, p) => (L && L.color === me && RETRY_LABELS.includes(L.label) ? p : -1)).filter(p => p >= 0);
-// the next one after ply p (null at the end)
+// his retry moments (js/review.js stopPlies): the next one after ply p (null at the end)
 export const nextPly = (plies, p) => { const n = plies.find(x => x > p); return n == null ? null : n; };
 // the one to go to from the move shown (cur moves played): the first at or after it, else the last before it
 export const nearestPly = (plies, cur) => { const at = plies.find(x => x >= cur - 1); return at != null ? at : plies.length ? plies[plies.length - 1] : null; };

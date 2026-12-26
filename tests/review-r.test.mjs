@@ -135,3 +135,15 @@ test('real data: the price line equals an independent recount', { skip: !BACKUP 
   const pts = xs => Math.round(100 * xs.map(sc).reduce((a, b) => a + b, 0) / xs.length);
   assert.deepEqual(r, { n: d5.length, p: pts(d5), n2: rest.length, p2: pts(rest) });
 });
+
+// (the rule changed: the retry moments were his inaccuracies and worse, whatever the position)
+test('the review takes him to his mistakes, misses and blunders, not to an inaccuracy or one from a lost position, and does not wait for those', () => {
+  const L = [lab(0, 'mistake', 45, 30), lab(1, 'mistake', 70, 55), lab(2, 'blunder', 19, 2), lab(3, 'best', 98, 98), lab(4, 'inaccuracy', 60, 52),
+    lab(5, 'best', 48, 48), lab(6, 'blunder', 20, 1)];
+  const g = lined(L);
+  assert.deepEqual(R.stopPlies(g, L), [0, 6], 'his own only; 20% is not yet lost, 19% is; no inaccuracy');
+  assert.deepEqual(R.fixMoments(g, L).map(e => e.ply), [6, 0]);
+  assert.deepEqual(keyMoments(g, L).map(e => e.ply), [0, 2, 6], 'the lost blunder stays in the list, to open by hand');
+  assert.equal(reviewState(g, L, { seen: [0, 6] }).done, true);
+  assert.equal(reviewState(g, L, { seen: [0] }).done, false);
+});

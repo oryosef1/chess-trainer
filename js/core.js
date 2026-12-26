@@ -418,6 +418,26 @@ export const KINDS = {
   deep: 'Deep or positional',
 };
 
+// "You missed a win here" is said only when the best move really stood to win (its win chance MISSED_WIN or more): a classified
+// 'missed' event under that is told as a plain mistake, and is no position of the "missed wins" drill.
+export const MISSED_WIN = 65;
+export const missedWin = e => !!e && e.kind === 'missed' && e.wb >= MISSED_WIN;
+
+// The positions of one game that "Replay your own endgames" offers: his counted endgame mistakes where he still stood between EG_FROM
+// ("about equal, hold the draw") and EG_TO, one of those that lie within EG_APART plies (the first, or one already done: the same
+// ending a few moves on is no new exercise). events: in ply order.
+export const EG_FROM = 45, EG_TO = 88, EG_APART = 6;
+export function endgameEvents(events, isDone = () => false) {
+  const out = [];
+  for (const e of events) {
+    if (!e.endgame || e.kind === 'deep' || e.wb < EG_FROM || e.wb > EG_TO) continue;
+    const near = out[out.length - 1];
+    if (!near || e.ply - near.first > EG_APART) out.push({ first: e.ply, e });
+    else if (isDone(e) && !isDone(near.e)) near.e = e;
+  }
+  return out.map(x => x.e);
+}
+
 export function resultScore(r) {
   if (r === 'win') return 1;
   if (['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient'].includes(r)) return 0.5;

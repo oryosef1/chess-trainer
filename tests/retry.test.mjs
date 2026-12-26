@@ -3,7 +3,7 @@
 // two moves of his own the engine must reject; the retry moments and Next mistake. (The deep check going on through a Retry: resumesearch.test.mjs.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gradeTry, gradeMove, closer, repairs, sameMove, retryPlies, nextPly, nearestPly, TOL, MARGIN, CONFIRM } from '../js/retry.js';
+import { gradeTry, gradeMove, closer, repairs, sameMove, nextPly, nearestPly, TOL, MARGIN, CONFIRM } from '../js/retry.js';
 import { gradeKey } from '../js/keyrev.js';
 import { LiteWorker, haveLite } from '../tools/sfnode.mjs';
 import { readFileSync } from 'node:fs';
@@ -139,10 +139,9 @@ test('deeper(): of two runs of one search, the one whose exact first line went d
   assert.equal(deeper(a, b), b, '13 exact beats 12 exact (a bound line and a second line do not count)');
   assert.equal(deeper(b, a.slice(0, 1)), b); assert.equal(deeper(null, a), a); assert.equal(deeper(a, []), a);
 });
-test('the retry moments: his inaccuracies and worse; the next one; the nearest from the move shown', () => {
-  const LB = [{ color: 'w', label: 'best' }, { color: 'b', label: 'blunder' }, { color: 'w', label: 'mistake' }, null, { color: 'w', label: 'inaccuracy' }, { color: 'w', label: 'good' }, { color: 'w', label: 'miss' }];
-  const ps = retryPlies(LB, 'w');
-  assert.deepEqual(ps, [2, 4, 6], 'his own only, inaccuracy or worse');
+// (which plies are retry moments: js/review.js stopPlies, tests/review-r.test.mjs)
+test('the next retry moment; the nearest from the move shown', () => {
+  const ps = [2, 4, 6];
   assert.equal(nextPly(ps, 2), 4); assert.equal(nextPly(ps, 6), null);
   assert.equal(nearestPly(ps, 1), 2, 'from move 1: the first one ahead'); assert.equal(nearestPly(ps, 5), 4, 'the move shown is ply 4: that one');
   assert.equal(nearestPly(ps, 7), 6); assert.equal(nearestPly(ps, 20), 6, 'past the last: the last'); assert.equal(nearestPly([], 3), null);

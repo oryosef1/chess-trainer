@@ -19,6 +19,22 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 /* ---------- the hold goal (pure) ---------- */
 // The floor of the hold goal: 8 points below where he started, but never under 52 nor over 75, and never above the start itself.
 export const holdFloor = w => Math.min(w, clamp(w - 8, 52, 75));
+// Where the hold drill starts in a stored game (his ply, or null). "Hold" asks for a position that is already won and not handed over by the
+// opponent's last move: the first of his moves where his chances are HOLD_FROM to HOLD_TO, the second stored line still keeps HOLD_SECOND
+// (more than one good move: under it the question would be "find the only move"), and he stood at HOLD_FROM or more on his move before and
+// after that move. Stored lines only; cheap.
+export const HOLD_FROM = 75, HOLD_TO = 90, HOLD_SECOND = 65;
+export function holdStart(g) {
+  if (!g.ev) return null;
+  const win = i => { const l = g.ev[i] && g.ev[i].l && g.ev[i].l[0]; return l ? winFor(l, g.color) : null; };
+  const whiteFirst = !g.startFen || g.startFen.split(' ')[1] !== 'b', mine = (g.color === 'w') === whiteFirst ? 0 : 1;
+  for (let i = mine + 2; i < g.san.length; i += 2) {
+    const w = win(i); if (w == null || w < HOLD_FROM || w > HOLD_TO) continue;
+    const second = g.ev[i].l[1]; if (!second || winFor(second, g.color) < HOLD_SECOND) continue;
+    if (win(i - 1) >= HOLD_FROM && win(i - 2) >= HOLD_FROM) return i;
+  }
+  return null;
+}
 // The tablebase on one move of a won position (categories from the side to move: his before the move, the opponent's after it):
 // true the win is kept, false it is gone, null nothing to say (no answer, or not a tablebase win to begin with). It outranks the engine.
 export const holdTB = (before, after) => (before !== 'win' || !after ? null : after === 'loss');

@@ -3,7 +3,7 @@ import { Board, restyleBoards, setsReady, setList, flipHook, inlinePieces, piece
 import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
-import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies, s2Of, QUICK_DEPTH, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, fixMoments, lostMiss, mistakePlies } from './review.js';
+import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies, s2Of, QUICK_DEPTH, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, stopsAt, stopPlies, fixMoments, lostMiss, mistakePlies } from './review.js';
 import { monthUrls, olderUrls, splitPgn, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, EVERY as SYNC_EVERY, RETRY_AT, RECENT_GAME, BACK as SYNC_BACK, SITE_NAME, checkedText, failInfo, failText, relabelInChunks, splitSaved, playable, exportable, seedQueued, queuedOwn, savePendingGame, deepAuto, newestFirst, etaMs, etaText, giveName } from './sync.js';
 import { lookUp, nameAll, ownName, asStored } from './oppnames.js';
 import * as LI from './sites.js'; // games from Lichess (docs/specs/2026-12-19-new-users.md D2)
@@ -12,7 +12,7 @@ import { tone as VT, opener as VO, signoff as VS, VOICES, NAME as VNAME, BLURB a
 import { hasClocks, clockAt, spentAt, timeStats, clockText, spentText, spentTone, TROUBLE } from './rvtime.js'; // the review's clocks (js/rvtime.js)
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, labelsOfAsync, labelsReady, compactLabels, primeLabels, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
-import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, askedAt } from './core.js';
+import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, askedAt, missedWin, endgameEvents } from './core.js';
 import { drawHeld } from './kpk.js';
 import { checkNext, sureMoments } from './keyrev.js';
 import { keyReview } from './keyrevui.js'; // the game review's start, key moments and end (js/keyrevui.js)
@@ -57,7 +57,7 @@ import * as HU from './human.js'; // the "Human" opponent: Maia-1 picks the move
 import { T as SPT } from './spartext.js';
 const HUT = { loading: 'Loading the human opponent…', failed: "Couldn't load the human opponent: playing the 1500 engine for now", after: 'After the book he plays:', club: 'Like your opponents', human: 'Like a human' };
 import { installKeys, mainButtons } from './keys.js';
-import { gradeMove, confirmRight, closer, repairs, retryPlies, nextPly, nearestPly, sameMove, TOL, MARGIN, notBestSay } from './retry.js';
+import { gradeMove, confirmRight, closer, repairs, nextPly, nearestPly, sameMove, TOL, MARGIN, notBestSay } from './retry.js';
 import * as RVL from './rvlines.js';
 import { openSetup } from './setupview.js';
 import { seedVars, badMove } from './setup.js';
@@ -102,7 +102,7 @@ import { T } from './bctext.js';
 import { swapOf } from './see.js';
 import { swapId, staticId, gameItem, staticItem, itemAt as swapItemAt, swapChips, swapRating, swapCandidates, pickItems, playoutNew, playoutMoves, playoutPlay, playoutStop, playoutRight, needsTakeKeep, takeKeepAnswer, swapFacts } from './swap.js';
 import { T as ST, swapSteps, swapExplain } from './swaptext.js';
-import { servedByDrill, punShown, looseSaysAll, punNewLeft, idPly, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, isPzGame, pzPid, pzItemId, pzItem, pzGame, pzRec, pzChoose, legalCount, convNumbers, convRating, pickConv, pickSpare, looseFree, looseOf, holdFloor, holdStep, HOLD_MOVES, capturesOfMoved, holdTB, holdFloorAfter, rookNext } from './conv.js';
+import { servedByDrill, punShown, looseSaysAll, punNewLeft, idPly, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, isPzGame, pzPid, pzItemId, pzItem, pzGame, pzRec, pzChoose, legalCount, convNumbers, convRating, pickConv, pickSpare, looseFree, looseOf, holdFloor, holdStep, holdStart, HOLD_MOVES, capturesOfMoved, holdTB, holdFloorAfter, rookNext } from './conv.js';
 import { T as CT } from './convtext.js';
 import { judgeWin, mayWin, realPunish, provenWin, proofSays, creditFor, CLEAR_WIN } from './punwin.js';
 import { convLessonSteps } from './convlesson.js';
@@ -1884,7 +1884,8 @@ function barPaint() {
 // where a weekly weak spot belongs: [block, kind of work, items per unit of its target]
 const MUST_AT = { miscount: ['calc', 'swap', 1], punish: ['games', 'pun', 1], missed: ['games', 'position', 1], hung: ['games', 'position', 1], ignored: ['calc', 'thr', 1], tactic: ['tactics', 'puzzle', 1], endgame: ['endgames', 'endgame', 1], slip: ['games', 'position', 3], fast: ['calc', 'calc', 1], clock: ['tactics', 'puzzle', 3], op: ['openings', 'card', 8], opspar: ['openings', 'spar', 3] };
 // Calculation drill A ("bc"): its due items are counted here, in the Calculation block (cheap: no position is rebuilt; a puzzle item counts by its id)
-const bcDueCount = () => dueItems('bc').filter(d => bcActive(d) && (isPzBc(d) || S.byId[d.gameId])).length;
+const bcOpens = d => { if (isPzBc(d)) return true; const g = S.byId[d.gameId]; return !!(g && S.cls[g.id] && itemAt(g, S.cls[g.id].events, d.ply)); }; // (a record whose position the drill no longer offers is kept, and not counted)
+const bcDueCount = () => dueItems('bc').filter(d => bcActive(d) && bcOpens(d)).length;
 // one new drill A session a day (10 items: half safe ones from his games, half unsafe ones, mostly from Lichess puzzles, which never run out)
 function bcNewCount() {
   if (!S.games.length || daily().bcNew) return 0;
@@ -2174,7 +2175,7 @@ function clockChoices(chosen) {
 // Your week (js/weekly.js decides, js/weeklyui.js shows): its button opens the drill of the week's mistake, when it has something to practise
 function weekDrill(kind) {
   const has = (list, run) => (list.length ? run : null);
-  if (kind === 'hung' || kind === 'missed') return has(focusList(kind), () => focusMoments(kind));
+  if (kind === 'hung' || (kind === 'missed' && missedDrill())) return has(focusList(kind), () => focusMoments(kind));
   if (kind === 'ignored') return has(thrMissedOpen(), () => go('thrdrill-fz'));
   if (kind === 'miscount') return has(swapPoolNow().trouble, () => go('swapdrill-fz'));
   if (kind === 'punish') return has(punOpen(), () => go('pundrill-fz'));
@@ -2507,7 +2508,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const cr = caroMatch(g);
     const op = cr ? `<div class="helpbox ${cr.who === 'me' ? 'warn' : ''}"><p><b><span>${esc(cr.T.name)}</span>: <span>${esc(cr.who === 'end' ? cr.P.name : (cr.P.group || cr.P.name).replace('The start, and the', 'the'))}</span></b></p><p>${cr.who === 'end' ? (cr.short ? 'The game ended while you were still inside your line.' : 'You followed your line to its end.') : cr.who === 'me' ? `You left your line here: ${esc(plyLabel(cr.L, cr.played))} (your line: ${esc(plyLabel(cr.L, cr.book))}).${pieceItem(cr.P) ? " That move is back in your reviews today." : ''}` : `He left your line with ${esc(plyLabel(cr.L, cr.played))}: a move your tree doesn't cover yet.`}</p><p><a href="#${cr.T.line}-${cr.P.id}">Open the line</a></p></div>` : '';
     const turn = c.score < 1 && ev.length ? ev.slice().sort((a, b) => b.drop - a.drop)[0] : null;
-    const first = km.find(e => OWN_BAD.includes(e.label)) || km[0];
+    const first = km.find(stopsAt) || km[0];
     const cell = (l, side) => { const n = side === 'me' ? ct[l] : ct.opp[l]; return l === 'great' && side === 'opp' ? '<span class="zero">–</span>' : n ? `<button type="button" class="cnt" data-lb="${l}" data-side="${side}">${n}</button>` : '<span class="zero">0</span>'; };
     // the accuracies are one small line: you, then him (their ratings stand over the table of both players, in its fold)
     const accOf = (x, p, key) => `<span class="rvap"><span class="rvpn">${p.you || !p.name ? `<span>${esc(RT.you)}</span>` : tm(p.name)}</span> <b data-count="${key}">${accN(x)}</b></span>`;
@@ -2702,10 +2703,10 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const cb = mv.querySelector('.cur');
     if (cb) mv.scrollTo({ left: cb.offsetLeft - mv.clientWidth / 2 + cb.offsetWidth / 2, top: cb.offsetTop - mv.clientHeight / 2 + cb.offsetHeight / 2, behavior: 'smooth' }); else mv.scrollTo({ left: 0, top: 0 });
   }
-  const keyPlies = () => filt ? filt.plies : keyMoments(g, LB).map(e => e.ply);
+  const keyPlies = () => filt ? filt.plies : keyMoments(g, LB).filter(e => !OWN_BAD.includes(e.label) || stopsAt(e)).map(e => e.ply);
   // the next key moment after this move; past the last one, the first of his mistakes not seen yet (a review started in the middle, from
   // the key moments list, can always be finished with Next: the Today plan's rated games wait for it, docs/specs/2026-12-19-today-plan.md)
-  const nextKey = () => { const k = keyPlies().find(p => p + 1 > cur); if (k != null) return k; const seen = new Set(rev.seen || []); return track && !rev.done ? mistakePlies(g, LB).find(p => !seen.has(p) && p + 1 !== cur) : undefined; };
+  const nextKey = () => { const k = keyPlies().find(p => p + 1 > cur); if (k != null) return k; const seen = new Set(rev.seen || []); return track && !rev.done ? stopPlies(g, LB).find(p => !seen.has(p) && p + 1 !== cur) : undefined; };
   // One main button and at most one quiet one (docs/specs/2026-12-22-ui-plan.md); what the bar does not hold is a row of the top bar's menu.
   // Retry and Show line are the same buttons in either place: the quiet one stands in the bar, the other in the menu
   const barRow = (b, inBar) => {
@@ -2731,7 +2732,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const stuck = fx && !!retry.had && !tried && s !== 'over'; // after a "Closer" try in Fix my mistakes, Skip gives way to "Show me": no leaving without the move
     $('#rv-skip').hidden = !fx || tried || s === 'over' || stuck;
     const fn = $('#rv-fnext'); fn.hidden = !tried; fn.textContent = fix && fix.k + 1 < fix.list.length ? RT.nextMistake : RT.fixLast;
-    const here = !!(L && L.color === me && RV_RETRY.includes(L.label)), canRetry = normal && (here || retryPlies(LB, me).length > 0); // never a dead button
+    const here = !!(L && L.color === me && RV_RETRY.includes(L.label)), canRetry = normal && (here || stopPlies(g, LB).length > 0); // never a dead button
     const canLine = normal && cur > 0 && !!(g.ev[cur - 1] && g.ev[cur - 1].l.length);
     const quiet = canRetry && here ? 'rv-retry' : canLine ? 'rv-line' : canRetry ? 'rv-retry' : null;
     const rb = $('#rv-retry'), lb = $('#rv-line');
@@ -2739,7 +2740,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     lb.hidden = !canLine;
     barRow(rb, rb.hidden || quiet === 'rv-retry'); barRow(lb, lb.hidden || quiet === 'rv-line');
     $('#rv-lback').hidden = !off;
-    const plain = !!retry && !fx, done = s === 'right' || s === 'shown', after = plain && done && nextPly(retryPlies(LB, me), retry.p) != null;
+    const plain = !!retry && !fx, done = s === 'right' || s === 'shown', after = plain && done && nextPly(stopPlies(g, LB), retry.p) != null;
     stateBtn('rv-again', s === 'wrong' && !fx || s === 'unknown', 'Try again', retryAgain, { main: true });
     stateBtn('rv-showme', (plain && (s === 'wrong' || s === 'ask' && !!retry.closer)) || stuck, 'Show me', stuck ? fixGiveUp : retryShowMe);
     stateBtn('rv-rnext', after, RT.nextMistake, nextRetry, { main: true, key: !!(window.matchMedia && matchMedia('(pointer: fine)').matches) });
@@ -2815,7 +2816,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     menuAdd(view, [['rv-sum', esc(RT.backSummary)], ['playhere', 'Play on'], ['analyze', 'Analyze here']]);
     const at0 = fix ? fix.list[fix.k] : cur; // Fix my mistakes opens on the position before his move
     board = new Board($('#b'), { fen: fens[at0], orientation: me, onMove: uci => (retry ? retryMove(uci) : lineMove(uci)) });
-    if (window.__ct) window.__ct.review = { g, fens, me, LB, labels: () => LB, lateDeep: () => lateDeep, cur: () => cur, retry: () => retry, plies: () => retryPlies(LB, me), rv }; // dev only: for the e2e
+    if (window.__ct) window.__ct.review = { g, fens, me, LB, labels: () => LB, lateDeep: () => lateDeep, cur: () => cur, retry: () => retry, plies: () => stopPlies(g, LB), rv }; // dev only: for the e2e
     const bd = $('#b'), layer = document.createElement('div'); layer.className = 'rvlayer'; bd.appendChild(layer);
     // the board redraws its squares a moment after a resize (cm-chessboard defers it with setTimeout): the labels follow after it, not before
     rvRO = new ResizeObserver(() => setTimeout(paintLayer, 0)); rvRO.observe(bd); ONFLIP.add(paintLayer);
@@ -2994,7 +2995,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   function retryHere() {
     const L = cur > 0 ? LB[cur - 1] : null;
     if (L && L.color === me && RV_RETRY.includes(L.label)) return startRetry();
-    const p = nearestPly(retryPlies(LB, me), cur); if (p == null) return;
+    const p = nearestPly(stopPlies(g, LB), cur); if (p == null) return;
     showPos(p + 1).then(() => { if (cur === p + 1) startRetry(); });
   }
   function startRetry() {
@@ -3019,7 +3020,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     document.addEventListener('keydown', RETRY_KEY); LEAVERS.add(() => { document.removeEventListener('keydown', RETRY_KEY); RETRY_KEY = null; });
   }
   function nextRetry() {
-    const n = nextPly(retryPlies(LB, me), retry ? retry.p : cur - 1); if (n == null) return;
+    const n = nextPly(stopPlies(g, LB), retry ? retry.p : cur - 1); if (n == null) return;
     showPos(n + 1).then(() => { if (cur === n + 1) startRetry(); });
   }
   // Try again (after a wrong try, or a check the engine could not make): the position again, his to move
@@ -3246,7 +3247,7 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
   const accepted = goodMoves(g.ev[e.ply], g.color), before = fens[e.ply];
   if (window.__ct) window.__ct.fixNow = { accepted, best: e.best }; // (for the e2e: the moves this screen accepts)
   let tries = 0, finished = false, hinted = false, stronger = false; // stronger: his move was accepted because it repairs the mistake
-  const thing = e.kind === 'missed' ? 'missed a win' : e.kind === 'slip' ? 'let a win slip' : e.sev === 'blunder' ? 'blundered' : 'made a mistake';
+  const thing = missedWin(e) ? 'missed a win' : e.kind === 'slip' ? 'let a win slip' : e.sev === 'blunder' ? 'blundered' : 'made a mistake';
   const side = g.color === 'w' ? 'White' : 'Black';
   const task = mode === 'deck' ? `As ${side} you ${thing} here: find the best move.` : `As ${side} you played ${moveLabel(e.ply, e.san)}: find something better.`;
   const small = `Move ${e.moveNo}`;
@@ -3855,7 +3856,7 @@ function trainGroups() {
   const v = topVillain(), dueZ = dueItems('puz').length;
   const dueP = dueItems('pos').length + (hasPositionCandidate() ? Math.max(0, 5 - dl.newPos) : 0);
   const rq = refuteQueue(10).length, rDue = dueItems('ref').length;
-  const conv = convertCandidates().length, boss = todaysBoss();
+  const convList = convertCandidates(), conv = convList.length, convWon = convList.filter(x => (S.meta.converted || []).includes(x.id)).length, boss = todaysBoss(); // (won: of the positions listed now; old records stay)
   const rushBest = S.meta.rush ? Math.max(S.meta.rush.r3 || 0, S.meta.rush.r5 || 0, S.meta.rush.surv || 0) : 0;
   return [
     { k: 'tactics', name: 'Tactics', icon: 'target', status: `Puzzle rating ${P.rating}`, rows: [
@@ -3888,7 +3889,7 @@ function trainGroups() {
       S.games.length && { href: '#deck', icon: 'repeat', t: 'Missed positions', sub: 'Find the better move', right: dueP ? `${dueP} due` : '' },
       rq && { href: '#refute', icon: 'reply', t: 'Find his reply', sub: 'Your blunders, from his side', right: rDue ? `${rDue} due` : '' },
       S.games.length && { href: '#pundrill', icon: 'target', t: CT.drillD, sub: CT.drillDsub, right: punDueCount() ? `${punDueCount()} due` : `${punState().rating}` },
-      conv && { href: '#convert', icon: 'crown', t: CT.holdTile, sub: CT.convertSub, right: `${(S.meta.converted || []).length}/${conv}` },
+      conv && { href: '#convert', icon: 'crown', t: CT.holdTile, sub: CT.convertSub, right: `${convWon}/${conv}` },
       boss && { href: '#boss', icon: 'fire', t: 'Boss of the day', sub: `vs ${oppName(boss.g.opp)}`, right: dl.bossDone ? 'Done' : '' },
       S.games.length && { href: '#warmup', icon: 'sun', t: 'Warm-up', sub: 'Before a rated game · 3 min' },
       !S.games.length && { href: '#import', icon: 'history', t: 'Import your games', sub: noOnline() ? 'Only if you play online' : 'Everything here starts from them' },
@@ -4553,7 +4554,7 @@ async function vDeck() {
     const item = queue[i], g = S.byId[item.gameId];
     const e = g && S.cls[g.id].events.find(x => x.ply === item.ply);
     if (!e) { item.due = addDays(localDate(), 3650); store.put('deck', item.id, item).catch(() => {}); i++; return next(); }
-    kinds[e.kind] = (kinds[e.kind] || 0) + 1;
+    if (e.kind !== 'missed' || missedWin(e)) kinds[e.kind] = (kinds[e.kind] || 0) + 1; // (the closing line names no missed win under the bar)
     fixScreen(g, e, fensOf(g), {
       mode: 'deck', head: topbar('Missed positions', { sub: `From your game against ${oppName(g.opp)}`, cnt: `${i + 1} / ${queue.length}`, pct: i / queue.length * 100, close: S.lastPage || 'today' }),
       onGraded: ok => { if (ok) { right++; addXP(10); } grade(item, ok); },
@@ -6115,10 +6116,8 @@ function convertCandidates() {
   const out = [];
   for (const g of S.games) {
     const c = S.cls[g.id]; if (!c || !g.ev || !g.ev.length) continue;
-    const mine = g.color === 'w' ? 0 : 1;
     const cpAt = i => { const l = g.ev[i] && g.ev[i].l && g.ev[i].l[0]; if (!l) return null; const v = l.t === 'm' ? (l.v > 0 ? 9999 : -9999) : l.v; return g.color === 'w' ? v : -v; };
-    let start = null;
-    for (let i = mine; i < g.san.length; i += 2) { const v = cpAt(i); if (v == null) continue; if (v >= 300 && v <= 550) { start = i; break; } if (v > 550) break; }
+    const start = holdStart(g); // (js/conv.js: already won, and more than one move keeps it)
     if (start == null) continue;
     let low = false; for (let i = start; i < g.san.length; i++) { const v = cpAt(i); if (v != null && v < 100) { low = true; break; } }
     if (c.score === 1 && !low) continue;
@@ -6534,7 +6533,7 @@ function weakSpots() {
   const n = gs.length, K = SX.kindCounts(gs, S.cls), cnt = k => K[k] || 0, name = SX.nameOf;
   const out = [];
   // a must-do needs material to train on: positions not fixed yet, endgames not won yet, won positions not converted yet
-  const avail = { punish: punOpen().length, miscount: Math.max(0, swapPoolNow().trouble.length - (fz().miscount || 0)), missed: focusList('missed').length, hung: focusList('hung').length, ignored: thrMissedOpen().length,
+  const avail = { punish: punOpen().length, miscount: Math.max(0, swapPoolNow().trouble.length - (fz().miscount || 0)), missed: missedDrill() ? focusList('missed').length : 0, hung: focusList('hung').length, ignored: thrMissedOpen().length,
     endgame: egMoments().filter(x => !x.done).length, slip: convertCandidates().filter(x => !(S.meta.converted || []).includes(x.id)).length };
   // positions answered right today wait for another day (two-day rule): the spot stays while any is unfixed, today's target counts the rest
   const today = { missed: focusList('missed', { today: true }).length, hung: focusList('hung', { today: true }).length, ignored: focusList('ignored', { today: true }).length };
@@ -6602,14 +6601,18 @@ function focusDone(x) {
 // positions from your own games with one kind of mistake: find the move you should have played.
 // A position is fixed (S.meta.fzFixed) after right answers on two different days (S.meta.fzRight, fixStep in js/srs.js); `today`: leave
 // out the ones answered right today (they wait for another day). The weak spot counts them all, so it stays while they wait.
-function focusList(kind, { today = false } = {}) {
+function focusList(kind, { today = false, all = false } = {}) { // (`all`: the fixed ones too)
   const fixed = new Set(S.meta.fzFixed || []), R = S.meta.fzRight || {}, d = localDate(), out = [];
   for (const g of S.games.slice(0, 120)) for (const e of S.cls[g.id].events) {
-    if (e.sev !== 'blunder' || spotKey(e) !== kind || !e.visible || (kind === 'missed' && e.oppJustBlundered)) continue;
-    const key = `${g.id}-${e.ply}`; if (!fixed.has(key) && !(today && rightToday(R[key], d))) out.push({ g, e, key });
+    if (e.sev !== 'blunder' || spotKey(e) !== kind || !e.visible || (kind === 'missed' && (e.oppJustBlundered || !missedWin(e)))) continue;
+    const key = `${g.id}-${e.ply}`; if (all || (!fixed.has(key) && !(today && rightToday(R[key], d)))) out.push({ g, e, key });
   }
   return out;
 }
+// The missed wins are a drill only with MISSED_DRILL positions or more (the fixed ones counted, so a drill under way stays); under that
+// it is not offered, and those positions still come in Missed positions.
+const MISSED_DRILL = 3;
+const missedDrill = () => focusList('missed', { all: true }).length >= MISSED_DRILL;
 // one answer to a must-do position: the two-day rule, and the review ladder (a miss goes on the Missed positions ladder, so it comes back
 // on schedule even after the weak spot leaves the week; a position another drill already holds stays with that drill)
 function focusGraded(g, e, key, ok) {
@@ -8358,7 +8361,7 @@ async function vBcDrill(mode) {
   if (mode === 'new') { daily().bcNew = true; saveMeta(); }
   const cap = planTake(mode === 'new' ? 'bcnew' : 'bc'), n = cap ? cap.n : 10;
   if (!await drillSeed()) return;
-  const at = drillKept(it => isPzBc(it) || !!S.byId[it.gameId]);
+  const at = drillKept(bcOpens);
   const due = !at && mode === 'due' ? bcDue().slice(0, n) : [], list = at ? [] : due.length ? due : bcPick(n, mode === 'new', { puzzles: true });
   if (!at && !list.length) {
     return emptyScreen(T.drillA, 'tr-calc', S.games.length ? T.noneLeft : T.needGames, S.games.length ? T.drillA : T.nothingYet);
@@ -11006,10 +11009,8 @@ const EG_PUZ = [['pawnEndgame', 'Pawn endgames'], ['rookEndgame', 'Rook endgames
 // endgame moments from your games where you went wrong: newest first, ones you've already won again last
 function egMoments() {
   const done = new Set(S.meta.egGames || []), out = [];
-  for (const g of S.games) for (const e of S.cls[g.id].events) {
-    if (!e.endgame || e.kind === 'deep' || e.wb < 40 || e.wb > 88) continue;
+  for (const g of S.games) for (const e of endgameEvents(S.cls[g.id].events, x => done.has(`${g.id}-${x.ply}`)))
     out.push({ g, e, key: `${g.id}-${e.ply}`, done: done.has(`${g.id}-${e.ply}`) });
-  }
   return out.filter(x => !x.done).concat(out.filter(x => x.done));
 }
 function egMine(list, i, wins) {

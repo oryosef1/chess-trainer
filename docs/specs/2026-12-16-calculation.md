@@ -22,10 +22,14 @@ cards have merged. Reviewed against the code; the review's points are folded in 
   - *Blunder items*: events with `sev === 'blunder'` and `kind` in {hung, ignored, tactic} (not missed, slip,
     endgame, deep), in games that have `g.ev`. The answer is `g.ev[e.ply + 1].l[0].pv[0]`, used only if it is a
     legal move for the opponent in the position after his move. The label comes from that move itself:
-    "a check" (+), "a capture" (x), otherwise "a quiet move with a threat".
+    "a check" (+), "a capture" (x), otherwise "a quiet move with a threat". **Offered only where he had 30% or more
+    before the move** (2026-12-26, `UNSAFE_FROM`): from a lost position the question teaches nothing.
   - *Safe items*: his moves whose win chance after the move stayed within 5 points of `wb` (as `goodMoves`
     judges), where after his move the opponent had at least one check or a capture with `seeGain >= 2`
-    (js/explain.js): a real temptation that still does not work, so "safe" is a real decision.
+    (js/explain.js): a real temptation that still does not work, so "safe" is a real decision. **The tempting reply must
+    be a capture** (2026-12-26): the best-paying capture, or else the first check only when that check takes something.
+    A check that just gives a piece away tempts nobody.
+  - A stored `bc` record whose position is no longer offered is kept; it is not asked and not counted as due.
   - Ids `bc-<gameId>-<ply>`; the item stores gameId and ply, the position and lines are re-read from the game.
   - Mix about half and half; if fewer than 20 of either kind exist, use what exists (no padding).
   - Right: what he had to see (or why it is safe: his tempting reply and why it fails, from the stored line).

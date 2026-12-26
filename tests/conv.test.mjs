@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { fensOf, classifyGame, winFor, cpOf } from '../js/core.js';
-import { servedByDrill, punProof, punNewLeft, looseSaysAll, looseOf, controlKind, punishItem, controlItem, controlCandidates, punishPool, convItemAt, acceptedOf, judgeMove, recordOk, holdFloor, holdStep, holdTB, holdFloorAfter, HOLD_MOVES, convStats, pickConv, convRating, legalCount, rookNext, X, pickSpare, pzRead, pzItem, pzGame, pzRec, pzChoose, pzItemId, isPzGame, pzPid, idGame, idPly, punShown, PZ_KINDS } from '../js/conv.js';
+import { servedByDrill, punProof, punNewLeft, looseSaysAll, looseOf, controlKind, punishItem, controlItem, controlCandidates, punishPool, convItemAt, acceptedOf, judgeMove, recordOk, holdStart, holdFloor, holdStep, holdTB, holdFloorAfter, HOLD_MOVES, convStats, pickConv, convRating, legalCount, rookNext, X, pickSpare, pzRead, pzItem, pzGame, pzRec, pzChoose, pzItemId, isPzGame, pzPid, idGame, idPly, punShown, PZ_KINDS } from '../js/conv.js';
 import { cheap, RATINGS } from '../tools/make_punpz.mjs';
 import { mineWinsToo, realPunish } from '../js/punwin.js';
 import { ownerOf } from '../js/threat.js';
@@ -403,4 +403,23 @@ test('session filling: his own punishments first, puzzles only for the rest, con
   assert.deepEqual(count(6, 9), [4, 0, 2], 'enough of his own: no puzzle');
   assert.deepEqual(count(4, 2), [2, 1, 1]);
   assert.deepEqual(count(5, 0), [0, 3, 2]);
+});
+
+/* ---- where the hold drill starts (spec "Which positions"): a won position with more than one good move ---- */
+// Black to move in both; only the stored lines differ. In the first only Bxg2 wins, so it is no "hold" position.
+const HOLD_ONLY = 'r4rk1/p5pp/2B3q1/2Q1p3/2P2p2/3P3b/P4PPP/1R3RK1 b - - 0 24';
+const HOLD_MANY = '6k1/5ppp/8/8/8/8/r4PPP/6K1 b - - 0 40';
+// his move, the reply, then the position asked about; the stored values are White's view (he is Black, so negative is good for him)
+const holdGame = (fen, at, { before = [-500, -500], color = 'b' } = {}) => ({ color, startFen: fen, san: ['a', 'b', 'c'],
+  ev: [{ l: [L(before[0], [])] }, { l: [L(before[1], [])] }, { l: at.map(v => L(v, [])) }, { l: [L(0, [])] }] });
+test('the hold drill starts only where a second move keeps the win', () => {
+  assert.equal(holdStart(holdGame(HOLD_ONLY, [-450, 120])), null, 'only one move wins');
+  assert.equal(holdStart(holdGame(HOLD_MANY, [-450, -380])), 2);
+  assert.equal(holdStart(holdGame(HOLD_MANY, [-450])), null, 'one stored line proves no second move');
+});
+test('the hold drill does not start on a win just handed over, or one outside 75 to 90%', () => {
+  assert.equal(holdStart(holdGame(HOLD_MANY, [-450, -380], { before: [-500, -100] })), null, 'his opponent has just blundered');
+  assert.equal(holdStart(holdGame(HOLD_MANY, [-450, -380], { before: [-100, -500] })), null, 'he was not yet winning on his last move');
+  assert.equal(holdStart(holdGame(HOLD_MANY, [-800, -700])), null, 'over 90%');
+  assert.equal(holdStart(holdGame(HOLD_MANY, [-200, -190])), null, 'under 75%');
 });

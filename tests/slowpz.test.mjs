@@ -194,3 +194,13 @@ test('a position of his own game is asked only while the best move leaves someth
   assert.equal(SL.playable(g('w', -3, 'm'), 1), false, 'getting mated');
   assert.equal(SL.playable(g('w', 0), 2), false, 'no stored line');
 });
+
+test('a position of his own game is asked only with one clear best move in the stored lines', () => {
+  const fen = '6k1/5ppp/8/8/8/8/r4PPP/1R4K1 w - - 0 40'; // White to move
+  const g = (...v) => ({ color: 'w', startFen: fen, ev: [null, { l: v.map((x, i) => ({ t: 'c', v: x, pv: [['b1b8', 'b1c1', 'h2h3'][i]] })) }] });
+  assert.equal(SL.oneBest(g(200, 0), 1), true, 'the second move is far behind');
+  assert.equal(SL.oneBest(g(200, 180), 1), false, 'two moves do as well');
+  assert.equal(SL.oneBest(g(200, 0, -10), 1), true);
+  assert.equal(SL.oneBest(g(200), 1), false, 'one stored line proves nothing about the others');
+  assert.equal(SL.oneBest(g(200, 0), 2), false, 'no stored line');
+});
