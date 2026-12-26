@@ -8,7 +8,7 @@ Progress is saved per Google account in Firebase. Sign-in is limited to approved
 
 Five trees (and the starter repertoire, below), each a list of pieces (`id, name, requires, moves, from, why, quiz, plan`, optional `group` and `trap`; the header of `js/caro.js` explains the shape):
 White with 1.e4 (`js/white.js`), the Caro-Kann (`js/caro.js`) and the Accelerated Dragon (`js/dragon.js`) against 1.e4,
-the Slav tree (`js/dtree.js`) and the Grünfeld (`js/grunfeld.js`, built from Bini's tree in `js/rep_bini.js`) against 1.d4 and the rest.
+the Slav tree (`js/dtree.js`) and the Grünfeld (`js/grunfeld.js`, built from the second profile's tree in `js/rep_bini.js`) against 1.d4 and the rest.
 `TREES` in `js/app.js` lists them; a game goes to the tree of its first moves (Black's reply decides between two trees for the same move).
 Progress is kept per piece id, so a changed line gets a new id.
 
@@ -28,12 +28,12 @@ The Open Sicilian is checked like the other trees, and the result kept for the u
 
     ~/chess-trainer-tools/.venv/bin/python tools/check.py js/najdorf.js NPIECES w --sf --depth 22 --ends --json tests/fixtures/najdorf-check.json [--cache FILE]
     ~/chess-trainer-tools/.venv/bin/python tools/check_open_sicilian.py
-Bini's Dragon is Or's through his own move order (`binisDragon` in `js/dragon.js`, his `dragon-b` in `js/repcat.js`): 1.e4 c5 2.Nf3 g6 3.d4 cxd4 4.Nxd4 Bg7 5.X Nc6
-is Or's 4...g6 5.X Bg7 (5.Nc3, 5.c4, 5.Be2), so every piece from there is shared (same id and cards; `BINI_FIFTH` gives his 5...Nc6 its reason and quiz);
+The second profile's Dragon is the owner's through another move order (`binisDragon` in `js/dragon.js`, his `dragon-b` in `js/repcat.js`): 1.e4 c5 2.Nf3 g6 3.d4 cxd4 4.Nxd4 Bg7 5.X Nc6
+is the owner's 4...g6 5.X Bg7 (5.Nc3, 5.c4, 5.Be2), so every piece from there is shared (same id and cards; `BINI_FIFTH` gives his 5...Nc6 its reason and quiz);
 his own pieces (`BINI_DR`, ids `adg-*`) add 4.Qxd4, 3.c3 d5, 3.Nc3, 3.Bc4, 3.c4, 5.Be3 and 5.Nb3, and the 2...Nc6-only lines are left out.
 Check them with `tools/check.py js/dragon.js BINI_DRPIECES b --sf --only <ids>`.
-The Smith-Morra Gambit (1.e4 c5 2.d4 cxd4 3.c3) is one group of seven pieces, `ad-morra*`: Or accepts with 3...dxc3 (Stockfish: -0.2 for White, against +0.1 for 3...e5 and +0.1 for 3...Nf6), and the pieces cover 4.Nxc3 Nc6 5.Nf3 d6 with 6.Bc4, 6.Bf4, 6.Bg5 and 6.Bb5, and 4.Bc4. The game note from his rapid game of 20 December 2026 (3...e5, 7...h6? instead of 7...dxc3) is the `trap` of `ad-morra`; it reads the same for Bini, who shares the pieces.
-`ad-6nxc6-bg5` (6.Nxc6 bxc6 7.Be3 Nf6 8.Bc4 e6 9.Bg5 h6) teaches "Bg5 pins Nf6, so check e4-e5 before ...d5": Stockfish d18 has 9...d5? at +4.3 for White (10.e5!) and 9...h6 at +0.5 for Black; the game note on it is a real game, where White missed 10.e5 with 10.exd5. Bini reaches it through 5.Nc3 Nc6.
+The Smith-Morra Gambit (1.e4 c5 2.d4 cxd4 3.c3) is one group of seven pieces, `ad-morra*`: the owner accepts with 3...dxc3 (Stockfish: -0.2 for White, against +0.1 for 3...e5 and +0.1 for 3...Nf6), and the pieces cover 4.Nxc3 Nc6 5.Nf3 d6 with 6.Bc4, 6.Bf4, 6.Bg5 and 6.Bb5, and 4.Bc4. The game note from a real rapid game (3...e5, 7...h6? instead of 7...dxc3) is the `trap` of `ad-morra`; it reads the same for the second profile, who shares the pieces.
+`ad-6nxc6-bg5` (6.Nxc6 bxc6 7.Be3 Nf6 8.Bc4 e6 9.Bg5 h6) teaches "Bg5 pins Nf6, so check e4-e5 before ...d5": Stockfish d18 has 9...d5? at +4.3 for White (10.e5!) and 9...h6 at +0.5 for Black; the game note on it is a real game, where White missed 10.e5 with 10.exd5. The second profile reaches it through 5.Nc3 Nc6.
 The Anti-Sicilians (second moves other than 2.Nf3 and 2.d4) are four groups of their own plus the three rare ones (`ad-2bc4`, `ad-2b3`, `ad-2b4`, "Other second moves"): Grand Prix 2.f4 (`ad-f4*`, five pieces), Alapin 2.c3 (`ad-alapin*`, five), Closed Sicilian 2.Nc3 (`ad-closed*`, `ad-gp`, four) and the King's Indian Attack 2.d3 (`ad-d3*`, two). One set-up against all of them: ...Nc6, ...g6, ...Bg7, then ...e6/...Nge7 or ...d6/...Nf6, short castling and a central ...d5 (or ...Rb8 and ...b5 against the Closed Sicilian). Against 2.f4 he plays 2...Nc6 3.Nf3 g6 (Stockfish d20: 2...Nc6 +0.09 for White, 2...d5 -0.08, 2...g6 +0.05, so equal; 2...Nc6 keeps the Dragon set-up and transposes into the 2.Nc3 f4 piece, and one move per position rules out 2...d5 beside it, so the old `ad-2f4` is gone). The root piece of each group carries the group's plan in `plan.text`. Two game notes: `ad-f4-h4` (5.h4 d6? instead of 5...d5!, and 14...O-O-O?? instead of 14...Na5!), `ad-alapin` (2.c3 g6 3.d4 c4? 4.Bxc4; the 8...Nxd4? trap moved to `ad-alapin-2`). `tests/antisic.test.mjs`; check with `tools/check.py js/dragon.js DRPIECES b --sf --depth 18 --ends --only <ids>`.
 
 ## The Openings pages
@@ -66,7 +66,7 @@ them. A record made before this rule has no list and took them; Undo and Bring b
 
 ## The starter repertoire
 
-What a profile with no trees of its own gets, and what a friend at about 1000 starts with (spec: `docs/specs/2026-12-22-starter-repertoire.md`).
+What a profile with no trees of its own gets, and what a new player at about 1000 starts with (spec: `docs/specs/2026-12-22-starter-repertoire.md`).
 Three trees, 38 lines (`js/starter-white.js`: 21 for White with 1.e4; `js/starter-black.js`: 11 against 1.e4 and 6 against 1.d4; the shape of a piece is
 `js/starter-make.js`, the same as `PIECES` in `js/caro.js`, ids `sw-*`, `sb-*`, `sbd-*`): the Italian (c3 and d4, or the calm d3) with Legal's mate and the
 Blackburne Shilling, the Petrov and the Philidor, the Alapin against the Sicilian, the Advance against the French and the Caro-Kann, the Scandinavian;
@@ -79,11 +79,11 @@ card. Names: "Starter repertoire — White", "— Black vs 1.e4", "— Black vs 
 
 (0 errors; every line ends at −0.3 or better for its side at depth 18). The trees fill the keys of other trees by the catalogue (`js/repcat.js`:
 `starter-w` is the `white` tree, `starter-e4` the `caro` tree, `starter-d` the `d` tree; `starter: true` keeps the other trees' crests off them), so their move
-cards are `c-<key>-<hash>` of the position and the move, like Bini's. `js/starter.js` (pure) decides which trees a profile has: `S.meta.repMode` is
-`'starter'`, `'own'` or unset; unset follows the profile (its own picks when it has any, Or's and Bini's, else the starter trees). `effRep` is the rep
+cards are `c-<key>-<hash>` of the position and the move, like the second profile's. `js/starter.js` (pure) decides which trees a profile has: `S.meta.repMode` is
+`'starter'`, `'own'` or unset; unset follows the profile (its own picks when it has any, the owner's and the second profile's, else the starter trees). `effRep` is the rep
 `js/app.js` builds its trees from (`hasRep`, `applyRep`, `metaEarly`); the profile's own picks (`S.meta.rep`) are never changed by the switch and are kept,
 switched off, with their progress. The switch is "Your repertoire" under "More" at the bottom of Openings (Starter | My own; My own is off for a profile with
-none). Hebrew: `js/i18n-he-starter.js`. Tests: `tests/starter.test.mjs`, `e2e/starter.mjs` (`CT_E2E=starter`, with `CT_BACKUP` for Or's profile).
+none). Hebrew: `js/i18n-he-starter.js`. Tests: `tests/starter.test.mjs`, `e2e/starter.mjs` (`CT_E2E=starter`, with `CT_BACKUP` for the owner profile).
 
 ## The seed games name no opponent
 
@@ -102,7 +102,7 @@ claude.ai version's texts) and `cfg` (the config's version). `js/profile.js` `co
 profile's own, else the defaults (no trees of its own, no seed, rapid, no rules) once the profile has a username or progress; a profile with no trees of its own has the starter repertoire (below); a fresh profile sees a welcome
 card on Today (the username form, a backup file) until the first run is built. A save without a username takes the one its games name
 (`inferUser`). The device keeps a copy of the config (`ctCfg:<profile>`) for a start whose saved data does not load. `js/legacy.js` is the one
-file that knows Or's and Bini's names (`migrate`); `tests/deor.test.mjs` fails when another file in `js/` names them. `?dev` opens as Or (the
+file that knows the owner's and the second profile's names (`migrate`); `tests/deor.test.mjs` fails when another file in `js/` names them. `?dev` opens as the owner (the
 backups' player), `?dev&fresh` as a stranger, `?dev&loadfail` as a start whose saved data did not load (`CT_E2E=stranger,deor npm run e2e`).
 
 A release has its own steps (below, "The service worker"); after it, `node tools/live.mjs [backup.json]` checks the published files against
@@ -166,7 +166,7 @@ Retry (and "Fix my mistakes", which reuses it) grades the move he tries against 
 
 A narrow yes is looked at once more (`js/retry.js` `confirmRight`, Retry and the key moments): a move that is not the best, about to be called right although it loses more than 5 win % (`TOL`; it was 6 when measured) (the margin or the repair rule), gets one more search of the two moves to depth 22, at most 6 s, and the same rule on those values. A deeper search that fails, is late or stops below depth 18 changes nothing. Measured 2026-12-26 in the app's engine on the 34 of 178 accepted answers that a second engine put above 6: the first search itself puts 11 of the 25 it accepts above 6, and the deeper pair takes back 5 of those 11 (wait: median about 3 s, at most 6 s, on a loaded computer). Some stay right that the other engine refuses.
 
-The depth (`engine.retryDepth()`): depth 16, floor 14, on both engines (lite was 14 / 12 until 2026-12-24); at most 1.5 s. Measured by `tools/retry_depth.mjs` (24 positions of his own mistakes from his backup, a two-move search, one thread, fresh hash, in Chromium, 2026-12-18), median / 90th percentile ms to finish a depth:
+The depth (`engine.retryDepth()`): depth 16, floor 14, on both engines (lite was 14 / 12 until 2026-12-24); at most 1.5 s. Measured by `tools/retry_depth.mjs` (24 positions of real mistakes from the private backup, a two-move search, one thread, fresh hash, in Chromium, 2026-12-18), median / 90th percentile ms to finish a depth:
 
 | depth | full (1 thread) | lite (1 thread) |
 |---|---|---|
@@ -185,7 +185,7 @@ The margin and the lite depth were chosen on every legal move of 47 review momen
 | lite, depth 14 | 17 / 3 | 4 / 16 | 3 / 19 | 3 / 30 | 1 / 49 | 0 / 94 |
 | lite, depth 16 | 17 / 0 | 3 / 4 | 2 / 9 | 0 / 21 | 0 / 38 | 0 / 88 |
 
-His phone (full, 6 threads, 1.1 M nodes/s) is faster than these single threads. `tests/fixtures/retry-reject.json`: two moves of his the lite engine must grade wrong at its depth, one that hangs a piece (game phr8le7, a4?) and one that loses the exchange only at the 6th ply (game p19bv8s0, ...Nf6?).
+A phone (full, 6 threads, 1.1 M nodes/s) is faster than these single threads. `tests/fixtures/retry-reject.json`: two real moves the lite engine must grade wrong at its depth, one that hangs a piece (game phr8le7, a4?) and one that loses the exchange only at the 6th ply (game p19bv8s0, ...Nf6?).
 
 ## Coach voices
 
@@ -213,7 +213,7 @@ in the background (cache `tools/.ends-cache/`):
     ~/chess-trainer-tools/.venv/bin/python tools/check_line_ends.py --report lineends.md --strict   # exit 1 while a line end still needs moves or a sentence
 
 Hebrew for a tree lives in `js/i18n-he-<tree>.js`, wired in `js/i18n-he.js`. New files also go in the `SHELL` list of `sw.js` (every release bumps `V` and is stamped: "The service worker" below).
-The Hebrew words are one list, `docs/he-glossary.md` (its banned words are code in `tests/he-glossary.mjs`, tested by `tests/he-glossary.test.mjs`). `js/i18n.js` isolates every move left-to-right (`isolateMoves`, with its `?` and `!`), keeps player names untouched (`nm()` in app.js: `<bdi data-notr>`) and makes the queen's predicate feminine (`queenFix`). A Hebrew string for an English singular that exists only for 1 ("⟦0⟧ new move") has no number: "מסע חדש אחד". `e2e/he.mjs` reads the phone screens in Hebrew with his backup (`CT_HE_DUMP=<file>` writes every line for reading); every other e2e file's Hebrew sessions are watched too (`HE_WATCH`, printed by run.mjs).
+The Hebrew words are one list, `docs/he-glossary.md` (its banned words are code in `tests/he-glossary.mjs`, tested by `tests/he-glossary.test.mjs`). `js/i18n.js` isolates every move left-to-right (`isolateMoves`, with its `?` and `!`), keeps player names untouched (`nm()` in app.js: `<bdi data-notr>`) and makes the queen's predicate feminine (`queenFix`). A Hebrew string for an English singular that exists only for 1 ("⟦0⟧ new move") has no number: "מסע חדש אחד". `e2e/he.mjs` reads the phone screens in Hebrew with the private backup (`CT_HE_DUMP=<file>` writes every line for reading); every other e2e file's Hebrew sessions are watched too (`HE_WATCH`, printed by run.mjs).
 
 ## The day plan
 
@@ -240,7 +240,7 @@ Tests: `tests/pages.test.mjs`, `e2e/pages5.mjs`.
 
 ## One truth about him
 
-Every number the screens show about the player, and the one name of each weak spot, come from `js/stats.js` (spec: `docs/specs/2026-12-19-one-truth.md`). It is pure: `snapshot(save)` gives This week (today and the 6 days before, its dates shown) and Last week, the rating line of the last 40 games (`ratingRecent`), the villains (each weak-spot kind this week against usually) and Past weeks (calendar weeks, `calWeeks`, which the roast's cover and trend read too). The rating of a window is A → B: after the last game before it, then after its last game (`ratingSpan`; `myElo` is the rating after the game). "blunders a game" is `blundersOf` (labelCounts); a weak spot's "times" are costly moves by `FIX_KEY` (`kindOf`, `kindCounts`). `NAMES` is the glossary (one name per idea, Hebrew in `js/i18n-he-stats.js`), `mustLabel` Today's Must chip, `lvText`, `LV_NOTE` and `MUST_NOTE` the level and Must wording. `app.js` builds the save (`saveOf()`) and formats; it counts nothing itself (`tests/stats.test.mjs` guards that). Profile (`#me`) is the rating and level, This week, Your focus (`focusSpots()`, one tap to each drill), the skills card and rows (`#me-spots`, `#me-weeks`, `#me-ratings`, `#me-level`, `#me-lines`, `#me-data`, `#extras`, `#settings`). Tests: `tests/stats.test.mjs` (Or's numbers with `CT_BACKUP`), `e2e/truth.mjs` part 2.
+Every number the screens show about the player, and the one name of each weak spot, come from `js/stats.js` (spec: `docs/specs/2026-12-19-one-truth.md`). It is pure: `snapshot(save)` gives This week (today and the 6 days before, its dates shown) and Last week, the rating line of the last 40 games (`ratingRecent`), the villains (each weak-spot kind this week against usually) and Past weeks (calendar weeks, `calWeeks`, which the roast's cover and trend read too). The rating of a window is A → B: after the last game before it, then after its last game (`ratingSpan`; `myElo` is the rating after the game). "blunders a game" is `blundersOf` (labelCounts); a weak spot's "times" are costly moves by `FIX_KEY` (`kindOf`, `kindCounts`). `NAMES` is the glossary (one name per idea, Hebrew in `js/i18n-he-stats.js`), `mustLabel` Today's Must chip, `lvText`, `LV_NOTE` and `MUST_NOTE` the level and Must wording. `app.js` builds the save (`saveOf()`) and formats; it counts nothing itself (`tests/stats.test.mjs` guards that). Profile (`#me`) is the rating and level, This week, Your focus (`focusSpots()`, one tap to each drill), the skills card and rows (`#me-spots`, `#me-weeks`, `#me-ratings`, `#me-level`, `#me-lines`, `#me-data`, `#extras`, `#settings`). Tests: `tests/stats.test.mjs` (the owner's numbers with `CT_BACKUP`), `e2e/truth.mjs` part 2.
 
 Skill ratings and insights (spec: `docs/specs/2026-12-18-skills.md`). Each game's facts (both sides' loss in each lens, the duel inputs) are made by
 `js/skills.js` `factsOfGame` in a module worker (`js/skillwork.js`; idle slices where workers fail), kept on the game document as `skf` with `skfv`
@@ -272,7 +272,7 @@ font; `tests/skins.test.mjs` checks every skin against the looks' contrast rules
 
 Our own pictures (drawn in `art/`, exported by `art/export_app.py`): the weekly roast's stickers `img/stickers/<card id>.webp` (256 px), the opening crests
 `img/crests/<id>.webp` and the coach, a knight with a teal scarf, `img/mascot/<face>.webp` (192 px). `js/pics.js` is pure: which picture goes where (`crestOf`
-a tree: Or's caro, d, dragon, gr, white, Bini's Scandinavian and Grünfeld, the Open Sicilian reuses e4; `faceOf` a move label, read from his side on the review;
+a tree: the owner's caro, d, dragon, gr, white, the second profile's Scandinavian and Grünfeld, the Open Sicilian reuses e4; `faceOf` a move label, read from his side on the review;
 `scoreOf`/`endFace`/`cheers` an end screen's headline), the alt text in English and Hebrew and the `<img>` (lazy, its width and height, `data-pic`); styles
 `css/pics.css` (frames and borders in tokens; the pictures keep their colours). Each roast card has its sticker; the tree cards, the opening panel (beside the
 tree's name) and the prep page's part titles their crests; the coach sits in the coach box of the review and the analysis board (one `<img>` per box, its
@@ -326,7 +326,7 @@ On `?dev` the "Bring over your progress" card (Today) and the backup input (Sett
 Games that arrive by themselves (`js/sync.js`, `fetchNew`/`pumpQueue` in `js/app.js`): in memory mode (`?dev`) the fetch only runs with `?dev&sync` and after a backup is loaded; chess.com is mocked in the browser tests by request interception (`e2e/sync.mjs`). `engine.search(fen, { bg: true })` is a background search: screens are served first, `engine.hold()`/`release()` keep background work out while a coach game or a timed drill is open.
 
 Fair play (`js/fairplay.js`, pure; wired by `fpKick`/`fpNotice` in `js/app.js`): after the sync, his opponents' Chess.com profiles (`/pub/player/<name>`) are asked in the background,
-one request every few seconds (`GAP_MS`), each answer cached in `S.meta.fp` (`name -> { s: status, t }`, per profile, so Bini's opponents are his own). Never-asked accounts go
+one request every few seconds (`GAP_MS`), each answer cached in `S.meta.fp` (`name -> { s: status, t }`, per profile, so the second profile's opponents are his own). Never-asked accounts go
 first, newest game first, at most 200 a day (`FIRST_CAP`); an account that was `basic` or `premium` in a game of the last 30 days is asked again at most once a day; a closed one
 never again; offline stops the pass quietly; a 429 or a server error backs off (1, 2, 4, 8, then 10 minutes) and goes on in the same session. Only games with a Chess.com marker
 (Link, ECOUrl, or a Chess.com Site: `onChessCom`, `pgnOnChessCom`) are asked about or left out. In a browser no header is set (the browser's own User-Agent); node tools send `chess-trainer/1.0 (personal study app)`. A game against an account closed for
@@ -336,14 +336,14 @@ out (`resGames`, `FP.tally`): win/draw/loss counts, points, rating and score tre
 (`S.meta.fpSeen`) and a line on Today for 7 days; Settings > Your chess accounts: "Count games against closed cheaters" (`S.meta.fpCount`, off). Memory mode only with `?dev&fp` (`&fpgap=ms`, `&fpbackoff=ms`).
 Tests: `tests/fairplay.test.mjs` (mocked fetch), `e2e/fairplay.mjs` (Chess.com mocked by request interception; shots `fairplay-list-*`, `fairplay-review-*`, `fairplay-toast-*`, `fairplay-today-*`).
 
-Engine lines (`js/pv.js`): a node-limited search often stops on a bound info line (`lowerbound`/`upperbound`) whose PV is 1-2 plies; `pickLines` keeps the last exact line of the same move and multipv instead when it is at most 2 plies shallower, else the bound line stays, flagged `bnd: 'lower'|'upper'` (White's point of view). `engine.search(fen, { full: true })` (the stored analysis: `analyseQuick`, `deepCheck`) searches a bound first line again (`exactFirst`) and extends any line still under 6 plies from where it ends (`lineOk`: 6+ plies, a tablebase line, or it ends the game); a failing extra search leaves the search's own answer. The quick pass gives his and his opponent's positions the same budget (`first`: 0.35 s a position, at most 500,000 nodes, `FIRST_CAP`; the other short looks use `quick`, without that cap; `tests/budget.test.mjs`), and the deep re-check also takes his moves by the rule for Or's (`recheckPlies` rule 3, at most 4 extra positions a game). Stored games analysed before carry no `anav`: `repairKick` in `js/app.js` extends their short first lines in the background (`repairGame`; stamped when none is left, else tried again at up to 2 later starts, `anavTry`; memory mode only with `?dev&repair`, `e2e/pvfix.mjs`). The seed files are repaired offline with native Stockfish:
+Engine lines (`js/pv.js`): a node-limited search often stops on a bound info line (`lowerbound`/`upperbound`) whose PV is 1-2 plies; `pickLines` keeps the last exact line of the same move and multipv instead when it is at most 2 plies shallower, else the bound line stays, flagged `bnd: 'lower'|'upper'` (White's point of view). `engine.search(fen, { full: true })` (the stored analysis: `analyseQuick`, `deepCheck`) searches a bound first line again (`exactFirst`) and extends any line still under 6 plies from where it ends (`lineOk`: 6+ plies, a tablebase line, or it ends the game); a failing extra search leaves the search's own answer. The quick pass gives his and his opponent's positions the same budget (`first`: 0.35 s a position, at most 500,000 nodes, `FIRST_CAP`; the other short looks use `quick`, without that cap; `tests/budget.test.mjs`), and the deep re-check also takes his moves by the rule for the owner's (`recheckPlies` rule 3, at most 4 extra positions a game). Stored games analysed before carry no `anav`: `repairKick` in `js/app.js` extends their short first lines in the background (`repairGame`; stamped when none is left, else tried again at up to 2 later starts, `anavTry`; memory mode only with `?dev&repair`, `e2e/pvfix.mjs`). The seed files are repaired offline with native Stockfish:
 
     node tools/repair_pv.mjs --shard 0/6   # ... to 5/6, in the background; resumable (tools/.pv-cache/)
     node tools/repair_pv.mjs --status      # short lines left without a cached search
     node tools/repair_pv.mjs --apply       # extends the seeds' lines, stamps anav, classifies again (cls, lab, labm); --cache DIR reuses another checkout's searches
     node tools/make_pv_fixture.mjs         # rebuilds tests/fixtures/pv-bound.json (the app's lite engine in node, tools/sfnode.mjs)
 
-Analysis of many games (a new profile's import, or Bini's 300): the profiles with a seed (`SEEDS` in `js/app.js`) never analyse the games the seed has. A game a device queued before the seed had it (saved pending) leaves the queue when the seed loads, analysed (`loadSeed`, `seedQueued`; its pending copy is deleted, or kept as a finished game when it had a field of his own); nothing is fetched or analysed while the seed loads (`seedHold`), and `enqueue` never queues a seed game (`e2e/seed.mjs` queueCase). Bini's seed holds every game his Import pulls (rapid and blitz of this month, `tools/seedgen.mjs`: `fetch` the month files as the import reads them, `quick` and `deep` in shards with the app's own steps (lite 100000 nodes, then native 2M nodes at the key moments, rule 3), `merge`; then `node tools/seeds_all.mjs --thr <cache>` and the threat searches as above). Make it again before a release when his month has moved on: `node tools/seedgen.mjs fetch --user bi-p --mode blitz`, ..., `node --test tests/seed-bini.test.mjs`, `CT_E2E=seed npm run e2e`. A phone's cost per game (the app's own loop, a phone stand-in): `node tools/phone_cost.mjs`. The import queue goes newest first (`newestFirst`), only the newest 30 games get the deep check by themselves (`deepAuto`; an older game is deep-checked when it is opened), and the pill and the Import screen show a time left from the games timed on the device (`etaMs`, `etaText`, kept in `anaMs1`).
+Analysis of many games (a new profile's import, or the second profile's 300): the profiles with a seed (`SEEDS` in `js/app.js`) never analyse the games the seed has. A game a device queued before the seed had it (saved pending) leaves the queue when the seed loads, analysed (`loadSeed`, `seedQueued`; its pending copy is deleted, or kept as a finished game when it had a field of his own); nothing is fetched or analysed while the seed loads (`seedHold`), and `enqueue` never queues a seed game (`e2e/seed.mjs` queueCase). The second seed holds every game his Import pulls (rapid and blitz of this month, `tools/seedgen.mjs`: `fetch` the month files as the import reads them, `quick` and `deep` in shards with the app's own steps (lite 100000 nodes, then native 2M nodes at the key moments, rule 3), `merge`; then `node tools/seeds_all.mjs --thr <cache>` and the threat searches as above). Make it again before a release when his month has moved on: `node tools/seedgen.mjs fetch --user bi-p --mode blitz`, ..., `node --test tests/seed-bini.test.mjs`, `CT_E2E=seed npm run e2e`. A phone's cost per game (the app's own loop, a phone stand-in): `node tools/phone_cost.mjs`. The import queue goes newest first (`newestFirst`), only the newest 30 games get the deep check by themselves (`deepAuto`; an older game is deep-checked when it is opened), and the pill and the Import screen show a time left from the games timed on the device (`etaMs`, `etaText`, kept in `anaMs1`).
 
 Calculation and blunder checks (Part 3, module 1, `docs/specs/2026-12-16-calculation.md`):
 
@@ -356,7 +356,7 @@ Since the learning review (2026-12-17): drill A's unsafe items also come from Li
 
 His threats (Part 3, module 4, `docs/specs/2026-12-18-his-threats.md`): "what does his last move want?", put as a move.
 
-    node --test tests/threat.test.mjs tests/thr-he.test.mjs                  # threatOf on hand-checked positions, CLSV 5 (thr, prep), spotKey, ownerOf, the items, Or's seed counts, the day cap, Hebrew
+    node --test tests/threat.test.mjs tests/thr-he.test.mjs                  # threatOf on hand-checked positions, CLSV 5 (thr, prep), spotKey, ownerOf, the items, the first seed counts, the day cap, Hebrew
     ~/chess-trainer-tools/.venv/bin/python tools/make_threat_fixture.py       # rebuilds tests/fixtures/threats.json (Stockfish 19, depth 20; names of positions search only those)
     node tools/threat_plies.mjs nm > nm.json                                   # the seeds' moments to search (threatPlies); then the shards, the merge, the real positions:
     ~/chess-trainer-tools/.venv/bin/python tools/threat_verify.py nm.json --shard 0 --of 4   # 1M nodes, MultiPV 3, resumable; --merge folds the shards into ~/chess-trainer-tools/thr-cache.json
@@ -384,7 +384,7 @@ Lessons and Hebrew (fixes lane B):
     node --test tests/facts.test.mjs                                        # the coach and the lessons tell material and pieces as the board has them (content review 2026-12-17)
     node tools/make_facts_fixture.mjs ~/Downloads/chess-trainer-backup-2026-12-15.json   # rebuilds tests/fixtures/facts.json (the review's examples from the backup)
     node tools/explain_diff.mjs --a-code <ref> --a-seeds <ref> [--bc] [--all]  # what the coach (and with --bc drill A and its lesson) says before and after a change, on every seed event: texts that turn into "beyond what you can see", change a material claim or use the amount words
-    node tools/acc_calibrate.mjs --fetch --cache DIR      # chess.com's accuracies for Or's and Bini's games (cached; plain User-Agent, one request at a time)
+    node tools/acc_calibrate.mjs --fetch --cache DIR      # chess.com's accuracies for the owner's and the second profile's games (cached; plain User-Agent, one request at a time)
     node tools/acc_calibrate.mjs --shard 0/4 --cache DIR  # ... to 3/4, niced in the background: Stockfish for the games not in the backup or the seeds
     node tools/acc_eval.mjs --cache DIR [--fixture 15]    # accuracy formulas x objective tests (who won, a reference game, one player's spread, chess.com); rebuilds tests/fixtures/acc-games.json
     node tools/quick_labels.mjs [--redo] [--apply]        # strict Brilliant and Great: the quick search for the seeds (tools/quicklib.mjs, cached), counts, every Brilliant
@@ -490,7 +490,7 @@ files over, and heals nothing).
 
 ## Performance
 
-How fast the app loads and runs with Or's save, as one command (`tools/perf.mjs`; the report of 2026-12-18 and what was changed: `docs/notes/2026-12-18-perf.md`):
+How fast the app loads and runs with the owner's save, as one command (`tools/perf.mjs`; the report of 2026-12-18 and what was changed: `docs/notes/2026-12-18-perf.md`):
 
     CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node tools/perf.mjs                  # this checkout: phone, 1440 and 3440 wide, 3 runs, medians
     node tools/perf.mjs --root /path/to/other --label v42 --root . --label now --runs 3              # several checkouts, run back to back (same load)
@@ -541,7 +541,7 @@ says so. Silence is judged by the engine's output, never by how long a search ta
 
 ## A bad mobile link (start from this device's copy)
 
-Or's phone stuck on "Loading your training" on 4G (2026-12-21): the start waited for the network at every step (Firebase's sign-in check, the
+A phone stuck on "Loading your training" on 4G (2026-12-21): the start waited for the network at every step (Firebase's sign-in check, the
 saved settings with `getDocFromServer`, a page of up to 1000 games, the 3.6 MB seed, the list of profiles, drill D's file), each with a timeout
 of 15 to 30 s or none, and refused the SDK's own local copy (`fromCache` was an error). Now (`js/store.js` `loadAll`, `bootUser`; `js/app.js`
 `loadSaved`, `startRefresh`, `mergeServer`; `js/merge.js`; e2e `e2e/slownet.mjs`): a device that read its whole profile once (`ctFull:<uid>:<profile>`

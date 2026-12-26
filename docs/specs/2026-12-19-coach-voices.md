@@ -1,6 +1,6 @@
 # Coach voices
 
-Or's pick (2026-12-19): "pick your coach: savage roaster, calm GM, Israeli-slang friend (in Hebrew)". He is 18, plays about 1500, uses the app in English and Hebrew; his brother Bini uses it in Hebrew.
+Decided 2026-12-19: a choice of coach (savage roaster, calm GM, and in Hebrew an Israeli-slang friend). The app is used in English and Hebrew.
 
 ## The rule
 

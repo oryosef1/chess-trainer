@@ -1,10 +1,10 @@
 // Fair play (js/fairplay.js): his opponents' Chess.com statuses, asked in the background. Chess.com is mocked by request interception (never the
-// real network): Or's seed games (no backup needed), the opponent of his third newest game closed for fair-play violations, the second newest
+// real network): the owner's seed games (no backup needed), the opponent of his third newest game closed for fair-play violations, the second newest
 // closed for abuse, the rest open. Before the closure is answered the game counts; once it is, the Games list shows the badge and leaves the
 // result out of the day's points and the last 7 days, Games has its row, the toast comes once (no sound), the review still opens with the badge,
 // the abuse closure only gets a neutral note, the Settings switch counts the game again; requests come one at a time with the gap and no
 // User-Agent of the app's own. Then (computer, English) offline fails silently and resumes, a 429 or server error backs off and goes on by
-// itself, and Bini's profile asks his own opponents.
+// itself, and the second profile asks its own opponents.
 // Games: one compact row (details on a tap, x dismisses it, back for a new closure, gone after two days), in the first screen at 412x915.
 // Shots: fairplay-list-phone[-he], fairplay-review-phone[-he], fairplay-toast-*, fp-today-* (phone-en, phone-he, computer ...).
 //   node e2e/fairplay.mjs      (CT_ONLY=phone-en,computer-he picks variants; CT_E2E=fairplay for npm run e2e)
@@ -259,7 +259,7 @@ export async function fairplay({ url, browser }) {
     await close();
   }
 
-  /* Bini's profile: his own opponents, his own cache (computer, English) */
+  /* The second profile: its own opponents, its own cache (computer, English) */
   if (!process.env.CT_ONLY || process.env.CT_ONLY.split(',').includes('bini')) {
     const orOpp = new Set(SEED.map(g => low(g.opp))), mine = BINI.filter(g => !orOpp.has(low(g.opp))).slice(0, 3);
     const now = Math.round(Date.now() / 1000), games = mine.map((g, i) => ({ ...g, end: now - 3600 * (i + 1) })); // his newest games, ahead of every seed game

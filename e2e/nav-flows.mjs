@@ -111,7 +111,7 @@ export async function flows(c) {
       }
     }
 
-    // one b: the restored verdict (after Analyse and Back) is left by the header arrow, to the picker, not to itself (Or, 2026-12-18: "got stuck here")
+    // one b: the restored verdict (after Analyse and Back) is left by the header arrow, to the picker, not to itself (2026-12-18: one could get stuck here)
     await start();
     if (await toPlayOut('spar1b: line')) {
       await playOut(2);

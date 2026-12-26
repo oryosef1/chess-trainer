@@ -23,7 +23,7 @@ test('Anti-Sicilians: five groups with the lines that belong to them, all in the
   assert.deepEqual([...DRORDER].sort(), DRPIECES.map(P => P.id).sort());
   assert.equal(DRPIECES.length, 65);
   for (const g of Object.keys(GROUPS)) assert.ok(DRPIECES.findIndex(P => P.group === g) >= 0);
-  for (const [g, ids] of Object.entries(GROUPS)) for (const id of ids) assert.ok(BINI_DRPIECES.some(P => P.id === id), `Bini shares ${id} (${g})`);
+  for (const [g, ids] of Object.entries(GROUPS)) for (const id of ids) assert.ok(BINI_DRPIECES.some(P => P.id === id), `the second profile shares ${id} (${g})`);
 });
 test('each second move has its own setup: ...Nc6 against 2.f4, ...d5 against 2.c3, ...Nc6 against 2.Nc3 and 2.d3', () => {
   const at = (id) => byId.get(id).moves.split(' ');

@@ -1,4 +1,4 @@
-// Builds tests/fixtures/facts.json: the content review's real examples (2026-12-17) that live only in Or's backup, cut down to the two
+// Builds tests/fixtures/facts.json: the content review's real examples (2026-12-17) that live only in the private backup, cut down to the two
 // or three plies each test needs (a mini game from the move before, with its stored engine lines), so tests/facts.test.mjs runs without the backup.
 //   node tools/make_facts_fixture.mjs ~/Downloads/chess-trainer-backup-2026-12-15.json
 import { readFileSync, writeFileSync } from 'node:fs';

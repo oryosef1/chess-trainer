@@ -1,5 +1,5 @@
 // The new game review (js/keyrev.js): which moments are picked, what counts as answered, and that every sentence is true on its board and has
-// Hebrew. The sentences run over the analysed seed games, plus Or's backup with CT_BACKUP (read only, nothing of it is printed on success).
+// Hebrew. The sentences run over the analysed seed games, plus the private backup with CT_BACKUP (read only, nothing of it is printed on success).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';

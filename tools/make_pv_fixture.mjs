@@ -1,5 +1,5 @@
 // Records tests/fixtures/pv-bound.json: real searches by the app's own lite engine (WASM, in node) with the options of the quick pass,
-// on positions of Or's seed games whose stored first line is 2 plies. Each kept search ends with a bound info line (lowerbound or
+// on positions of the owner's seed games whose stored first line is 2 plies. Each kept search ends with a bound info line (lowerbound or
 // upperbound) whose PV is cut to 1-2 plies: the cause of the short lines (js/pv.js). Deterministic: one thread, node-limited, a new game each time.
 //   node tools/make_pv_fixture.mjs            (about a minute)
 import { readFileSync, writeFileSync } from 'node:fs';

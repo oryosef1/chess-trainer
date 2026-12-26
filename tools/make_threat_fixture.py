@@ -1,6 +1,6 @@
 """His threats (docs/specs/2026-12-18-his-threats.md): the engine lines of the hand-checked positions of tests/threat.test.mjs.
 Only engine lines are stored here; the expected answers are typed by hand in the test.
-For each position (side to move = Or): the null move made by python-chess (None when Or is in check), Stockfish 19 depth 20 on it (MultiPV 3),
+For each position (side to move = the player): the null move made by python-chess (None when the player is in check), Stockfish 19 depth 20 on it (MultiPV 3),
 and depth 20 on the real position (MultiPV 1, for his win chance). Lines in the app's shape: { t: 'c'|'m', v: white POV, pv: [uci, ... 8] }.
 
   ~/chess-trainer-tools/.venv/bin/python tools/make_threat_fixture.py            (writes tests/fixtures/threats.json)
@@ -9,7 +9,7 @@ and depth 20 on the real position (MultiPV 1, for his win chance). Lines in the 
 import json, os, sys, chess, chess.engine
 
 CASES = {
-    # three positions of Or's games (fensOf of the game at that ply), and one of his backup games
+    # three positions of the owner's games (fensOf of the game at that ply), and one of his backup games
     'sample': '1rr5/Rp1nkpp1/3qb3/1Q4Np/N3P3/3P3P/5PP1/2R3K1 w - - 4 27',            # 79fd2d56 ply 52: ...Rxc1# is threatened
     'sampler': 'rnbqkb1r/ppp1pppp/8/8/2B5/2P5/PPP2PPP/R1BQK1NR b KQkq - 0 5',        # c1727cba ply 9: Bxf7+ is threatened
     'castle': '1rbqk2r/p2n1ppp/2B5/2b1N3/4P3/2P5/P4PPP/R1BQK2R b KQk - 0 13',        # 1bd14e60 ply 25: the top move is O-O

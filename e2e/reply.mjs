@@ -1,4 +1,4 @@
-// Check his reply (docs/specs/2026-12-21-check-his-reply.md), on Or's backup (CT_BACKUP): the pool is not empty, a right answer scores, a wrong one shows the arrow and the
+// Check his reply (docs/specs/2026-12-21-check-his-reply.md), on the private backup (CT_BACKUP): the pool is not empty, a right answer scores, a wrong one shows the arrow and the
 // explanation, Safe or not? works both ways (his blunder and the safe move), a miss comes back tomorrow, Today and Train list it, the strip of three questions is above the board;
 // phone 390 px and the 3440 px monitor, English and Hebrew. Shots in e2e/shots/: reply-name-<dev>, reply-wrong-<dev>, reply-safe-<dev>, reply-end-<dev> (dev = phone, wide, phone-he, wide-he).
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json CT_E2E=reply node e2e/run.mjs   (CT_ONLY=phone-en,wide-he picks variants)

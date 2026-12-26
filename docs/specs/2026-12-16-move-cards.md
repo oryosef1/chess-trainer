@@ -1,8 +1,8 @@
 # Move cards: remember opening moves, not whole lines
 
-Approved by Or on 2026-12-16 (plan page "Chess Trainer Learning Redesign", Part 1; defaults: move cards,
-about 25 new moves a day). Evidence: his backup (32 lines learned in 4 days, most never passed a review),
-his rapid games (31% with the Caro-Kann, every loss left a "learned" line), the code map, a UX walk-through,
+Approved 2026-12-16 (plan page "Chess Trainer Learning Redesign", Part 1; defaults: move cards,
+about 25 new moves a day). Evidence: the saved progress (lines learned fast, most never passing a review),
+games lost after leaving a "learned" line, the code map, a UX walk-through,
 and a spec review against the code (folded in below).
 
 ## Problem
@@ -35,8 +35,8 @@ across the five trees) line reviews cannot scale.
 - **Registry** (derived, built lazily per tree on first use, in the same single walk as `treeIndex`):
   card id → `{ pos, san, fenBefore, pieces: [{ P, ply }] }`, plus `byPos: posKey → [cardIds]`.
   Cards in the deck that are not in the registry (removed pieces; trees that are off for this profile,
-  e.g. the Dragon and Grünfeld for Bini) are **orphans**: kept, never counted, never asked.
-- Each profile has its own docs, so Or's and Bini's cards never meet.
+  e.g. the Dragon and Grünfeld for the second profile) are **orphans**: kept, never counted, never asked.
+- Each profile has its own docs, so the owner's and the second profile's cards never meet.
 - A piece counts as **learned** when its `k-<id>` item exists. That item is now only a marker (its
   `due/step` are no longer used for scheduling). Since 2026-12-24 (`2026-12-24-remembering-openings.md`) that
   is what unlocks, is due and is sparred; the counts he is shown are the lines he **remembers** (every own
@@ -72,8 +72,8 @@ Weights w0..w16 = 0.4872, 1.4003, 3.7145, 13.8206, 5.1618, 1.2298, 0.8975, 0.031
 - **Runs**: greedy cover over due cards that are in the registry. Take the learned piece containing the
   most remaining due cards (tie: the shorter line); a run of that line starts at the position two of your
   moves before its first due card (the earlier moves already in the move strip), plays his moves and
-  your not-due moves for you at 250 ms each, and stops at each due card to ask. **Lead-in setting (2026-12-21, Or: "it's faster but much less
-  memorising")**: `PREF.leadin`, `'me'` (default, "I play them") or `'auto'` ("Played for me"). With `'me'` a run starts at move 1: he plays
+  your not-due moves for you at 250 ms each, and stops at each due card to ask. **Lead-in setting (2026-12-21: a faster run memorises much
+  less)**: `PREF.leadin`, `'me'` (default, "I play them") or `'auto'` ("Played for me"). With `'me'` a run starts at move 1: he plays
   every one of his own moves before the cards, his replies play themselves in 250 ms at most, and a wrong lead-in move shows the right one.
   In a review (and the prep drill) that wrong move, if it has a card, is a slip of the card: due tomorrow, once a day per move (not when its
   `last` is today), and it joins the session's slips, so it is asked again at the end and is in "back tomorrow"
@@ -160,7 +160,7 @@ for each learned piece (`k-` item whose piece is in an active tree), each card o
   default for cards never missed), `due = item.due`, `reps`, `lapses`, `learnedAt` from the item; a card in
   several pieces takes the weakest (lowest S, earliest due);
 - missing afterwards (a learned piece whose line grew) → learning state, due tomorrow (no `at`).
-Then `S.meta.cardsV = 1`. Expected for Or's backup: 28 live learned pieces → about 105 cards, about 100 due
+Then `S.meta.cardsV = 1`. Expected for the private backup: 28 live learned pieces → about 105 cards, about 100 due
 on day 1 (the budget is halved that day by design).
 
 ## Practice that counts
@@ -199,7 +199,7 @@ Unit (`npm test`):
    the five trees; orphans are excluded.
 2. FSRS worked values above; intervals grow on Good; Again → 1 day; S and D stay in range; fuzz is
    deterministic.
-3. "Ensure cards" on Or's backup (path in env `CT_BACKUP`, skipped if absent): about 105 cards, none for
+3. "Ensure cards" on the private backup (path in env `CT_BACKUP`, skipped if absent): about 105 cards, none for
    the 4 removed pieces, never overwrites an existing card, idempotent on a second run.
 4. The run builder covers every due registry card exactly once; runs start two own moves before the first
    due card.

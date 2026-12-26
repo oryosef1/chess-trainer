@@ -1,5 +1,5 @@
-// Lead-in moves (Or, 2026-12-21: "when I learn an opening, the first moves until the line I'm in now are played automatically. It's faster but much less memorising").
-// The setting PREF.leadin: "I play them" (default) or "Played for me". Needs CT_BACKUP (Or's backup); a Caro-Kann card at move 7 is made due on its own.
+// Lead-in moves (2026-12-21: playing the known first moves automatically up to the line being learned is faster, but memorises much less).
+// The setting PREF.leadin: "I play them" (default) or "Played for me". Needs CT_BACKUP (the private backup); a Caro-Kann card at move 7 is made due on its own.
 //   1. default, review: a card at move 7 asks his moves 1-6 first, his replies play themselves quickly; a wrong lead-in move shows the right one and does not fail the card;
 //      the second look at a missed move plays the lead-in itself but for his one move before it
 //   2. "Played for me": the lead-in plays itself (the first ask is the card); the setting persists (reload); the toggle on the line screen and in the run flips it

@@ -1,6 +1,6 @@
 # His threats (Part 3, module 4)
 
-Approved by Or on 2026-12-17 ("Amazing so lets do that"), from the roadmap line "His threats, quiet and in-between moves".
+Approved 2026-12-17, from the roadmap line "His threats, quiet and in-between moves".
 Revised the same day after the review (`his-threats-review.md`, "build after these fixes"): the ten changes are listed at the end.
 One builder lane. It reuses drill A's pool and session shape (`js/bc.js`, `bcPoolNow`, `bcRun`, `bcAsk`), `js/srs.js`,
 `js/plan.js`, `drillRate`, `narrate` (js/explain.js), `boardDemo`, `puzzleLayout`, the lesson `build` pattern (`bcCourse`) and the
@@ -15,8 +15,8 @@ which asks "find the best move" and never asks him to name the threat; drill B l
 definition", docs/specs/2026-12-16-calculation.md). This module gives a threat a checked definition and trains the question
 before his move.
 
-**Evidence** (his 234 rapid games, Nov 17 to Dec 15: the 219 seed games plus the 15 backup-only games; 7,341 of his moves; 838
-mistakes and blunders from the current `classifyGame`, 407 of them blunders). A *threat* is what the opponent would play if Or
+**Evidence** (234 rapid games: the 219 seed games plus 15 backup-only games; 7,341 of the player's moves; 838
+mistakes and blunders from the current `classifyGame`, 407 of them blunders). A *threat* is what the opponent would play if the owner
 passed: Stockfish 19 (native, 200k nodes, median depth 17) on the null-move position (`nullMoveFen`), with the rules of the next
 section. Scripts: `scratchpad/threats/` (`stage1.mjs`, `sf.py`, `count.mjs`, `pool.mjs`, `parry.mjs`, `ctl.mjs`, and for this
 revision `v2.mjs`, `v2b.mjs`, `chk.mjs`, `sim.mjs`). The review reproduced the counts and found the same threat at 3M nodes in 5
@@ -28,8 +28,8 @@ of 6 positions.
   had no threat before his move (his move took the guard away). They are listed in the tests.
 - **(b) He lost to a threat that was already on the board: 36 events (28 blunders), 1,061 win-chance points**, 29.5 each against
   19.5 for an average mistake. Kinds: 19 `ignored`, 16 `tactic`, 1 `hung`. His last move before it was quiet in 26 and a capture in
-  10. He spent a median of 22 s; 11 of 35 under 10 s. Example: Nov 29 against The-Sample, 26...Rhc8 (a quiet rook move) threatened
-  ...Rxc1 mate; 27.Rxb7 after 6 seconds. Dec 3 against sampler0905, 5.dxc3 threatened Bxf7+ and Qxd8; 5...c5 after 1 second.
+  10. He spent a median of 22 s; 11 of 35 under 10 s. Example: 26...Rhc8 (a quiet rook move) threatened
+  ...Rxc1 mate; 27.Rxb7 after 6 seconds. In another game 5.dxc3 threatened Bxf7+ and Qxd8; 5...c5 after 1 second.
   (The quality rules removed 8 of the first count's 44: material lost only 5 plies later, through a pin, or a threat that starts
   with castling.)
 - **He met the threat the wrong way: 110 more events (64 blunders, 2,372 points).** The threat was there, his move stopped it (its
@@ -60,16 +60,16 @@ in-between threat, and the lesson `inbetween` and the `intermezzo` puzzles stay 
 
 In `js/core.js` (it needs only core helpers, and `classifyGame` uses it):
 
-- `threatOf(fen, lines, me, wb)`: `fen` is the position with Or to move, `lines` the stored search of `nullMoveFen(fen)` (MultiPV
+- `threatOf(fen, lines, me, wb)`: `fen` is the position with the owner to move, `lines` the stored search of `nullMoveFen(fen)` (MultiPV
   3, white POV like `ev`), `wb` his win chance in `fen`. Null when `nullMoveFen` is null (he is in check) or `lines` is empty; else
   `{ nm, real, why, move, pv, loss, at, mate, cost, type, accepted }` with `loss, at` from `pvLoss(nm, top.pv, me, 6)`, `mate` = the
   top line mates him, `cost = wb - winFor(top, me)`, `type = tacticOf(nm, move, me).type`. **`real`** when all of these hold
   (`why` names the first that fails):
-  1. it mates, or it wins 2 points or more, and passing costs Or 10 points or more (`none`);
+  1. it mates, or it wins 2 points or more, and passing costs the owner 10 points or more (`none`);
   2. the move is not castling (`castle`);
   3. without mate, the material falls by his second move: `at <= 3` (`late`; it removes the O-O pin-in-5 case, game `1bd14e60`
      ply 25);
-  4. a quiet threat (`type === 'quiet'`, no mate) attacks the piece it wins: the first piece of Or's taken in the line stands on a
+  4. a quiet threat (`type === 'quiet'`, no mate) attacks the piece it wins: the first piece of the owner's taken in the line stands on a
      square the moved piece attacks after the move (`quiet-far`).
   Measured on 1,087 searched positions that failed: none 1,033, late 44, quiet-far 9, castle 1.
   `accepted`: the first moves of the lines within 5 win-chance points (for him) of the top that are real threats themselves, plus
@@ -101,20 +101,20 @@ threats, 87 other events, 103 good moves.
 **"Find his reply" leaves the daily plan** (as the learning review recommends): the `reply` row goes from the Games block; once
 (`S.meta.refMig`), each `ref` deck item moves to the owner of its moment by rules 2 to 5 above (a `pun-`, `thr-`, `bc-` or `p-` item with the same
 step, due, reps and lapses; a moment with no owner is dropped). The Train row stays as free practice: it writes no deck item.
-Or has 12 `ref` items today.
+The owner has 12 `ref` items today.
 
 ## Drill T, "His threats"
 
 Deck kind `thr`, ids `thr-<gameId>-<ply>`; the item stores gameId and ply, and the position and lines are re-read from the game.
 Routes `thrdrill` (due, then new), `thrdrill-new`, `thrdrill-due`, `thrdrill-fz` (his missed threats first).
 
-- **Step 1, "What does he want?"** The position after the opponent's move, from Or's side, his last move highlighted; the board holds
-  `nm` (the same pieces, his turn) so Or moves the opponent's pieces (`board.enable(him)`). Prompt: "His last move: {san}. If he
+- **Step 1, "What does he want?"** The position after the opponent's move, from the owner's side, his last move highlighted; the board holds
+  `nm` (the same pieces, his turn) so the owner moves the opponent's pieces (`board.enable(him)`). Prompt: "His last move: {san}. If he
   could move again, what would he play? Play it for him, or tap No threat."
-  - Right: the from-to is in `accepted`. A move outside it gets one live search after it (`budget('deep')`): right when Or's win
-    chance there is within 5 of the top threat's. A smaller real threat (it costs Or 10 or more, but more than 5 less than the top)
+  - Right: the from-to is in `accepted`. A move outside it gets one live search after it (`budget('deep')`): right when the owner's win
+    chance there is within 5 of the top threat's. A smaller real threat (it costs the owner 10 or more, but more than 5 less than the top)
     gets the half-right sentence: the item counts as wrong for the ladder, the rating moves with `mult` 0.5. It must really threaten
-    something (`smallerThreat`: against Or's best answer it mates, or wins material within its first two moves); the win chance alone
+    something (`smallerThreat`: against the owner's best answer it mates, or wins material within its first two moves); the win chance alone
     is no proof, since with a free move almost any quiet move gains 10 points.
   - A no-threat item: right is **No threat**; a played move is wrong and the answer shows why the temptation is no threat.
   - "No threat" on a threat item costs K x 1.5 (as "safe on a blunder" in drill A).
@@ -129,7 +129,7 @@ Routes `thrdrill` (due, then new), `thrdrill-new`, `thrdrill-due`, `thrdrill-fz`
     more than 5 worse is wrong, with the half-right sentence.
   - Whether a move **deals with** the threat (`threatCarried`) is read off the position after the move and the line that starts with
     it, never off the old threat line replayed: the threat move still mates or wins 2 or more by exchange (after what the move took and
-    what Or can take elsewhere in return), or his best reply mates, or it wins the threatened piece. An even trade is not a loss.
+    what the owner can take elsewhere in return), or his best reply mates, or it wins the threatened piece. An even trade is not a loss.
 - **The item is right** only when step 1 and step 2 (if any) are right first time. Wrong: it comes back at the end of the session as
   a replay (no rating, no XP) and tomorrow (ladder step -1).
 - **Retiring.** An item from a good move of his ("seen": he dealt with the threat in the game) and a no-threat item retire when they
@@ -138,15 +138,15 @@ Routes `thrdrill` (due, then new), `thrdrill-new`, `thrdrill-due`, `thrdrill-fz`
   attack, check that wins material, or a threat that was there before his last move (1,450). Tier 3: his last move was quiet and
   made the threat, or a mate threat (1,650). Minus 3 per point of `cost` over 20 (capped at 60). No-threat items 1,450. Drill rating
   `S.meta.thrDrill` `{ rating: 1200, games, right }`, `drillRate` from js/bc.js, moved only on the first sight of an item. New items
-  are picked within 200 of it; when fewer than the session needs are there, the nearest items by rating fill it (his puzzle rating
-  is 1919 and Bini plays about 2231, above the top tier).
+  are picked within 200 of it; when fewer than the session needs are there, the nearest items by rating fill it (a strong solver's
+  rating is above the top tier).
 - **Session:** up to 10 items, due first (see the day), the new ones 7 threats to 3 no-threat (what exists, no padding). In `fz` mode
   his missed items first.
 - **XP:** +6 for step 1 right, +4 for step 2 right (`addXP(n, 'his threat')`); replays give none.
 
 ## Where the items come from
 
-1. **His games** (both profiles: Bini gets his own). A threat item is a moment of his, ply 8 or later (as drill A's safe items), not
+1. **His games** (both profiles: the second profile gets his own). A threat item is a moment of his, ply 8 or later (as drill A's safe items), not
    in check, `wb` 10 to 95, with a real threat, that His threats owns. **Dropped:** a moment where the opponent's last move was a
    capture on a square and the best move (deep line) takes back on that square: the answer is only the recapture (21 of 295 threat
    positions). A no-threat item is a good move of his with no threat and a temptation: a legal capture of the opponent in
@@ -158,7 +158,7 @@ Routes `thrdrill` (due, then new), `thrdrill-new`, `thrdrill-due`, `thrdrill-fz`
    candidates); chosen by a hash of `gameId:ply`. For each searched moment with a real threat and step 2, the real position is
    searched too (`r`). Expected: about 2 threat items and 1.2 no-threat items a game.
 3. **The search, two ways:**
-   - **Seed games** (Or 219, Bini 237): `tools/threat_verify.py` (venv `~/chess-trainer-tools/.venv`, Stockfish 19 native, MultiPV 3,
+   - **Seed games** (the owner 219, the second profile 237): `tools/threat_verify.py` (venv `~/chess-trainer-tools/.venv`, Stockfish 19 native, MultiPV 3,
      **1M nodes**, Threads 1, sharded, resumable) searches the moments from `tools/threat_plies.mjs` into a cache outside the repo
      (`~/chess-trainer-tools/thr-cache.json`); `tools/reclassify_seeds.mjs --thr <cache>` writes **`g.thr` into
      `data/games-seed.json` and `data/games-seed-bi-p.json`** (about 0.45 MB each, the review measured) and reclassifies them
@@ -166,7 +166,7 @@ Routes `thrdrill` (due, then new), `thrdrill-new`, `thrdrill-due`, `thrdrill-fz`
    - **Other games:** `g.thr = { v: 1, p: { [ply]: { nm: lines, r: lines } } }` is filled by the app's background searches
      (`engine.search(..., { multipv: 3, bg: true })`; `budget('recheck')` for `nm`, `budget('deep')` for `r`): for a new game right
      after `deepCheck`, and by an **idle catch-up pass** (`thrCatchUp`, in idle slices after the first screen, like `relabelLater`)
-     over the last 40 stored games that lack any of their `threatPlies` (his 15 backup-only games and Bini's never run `deepCheck`
+     over the last 40 stored games that lack any of their `threatPlies` (his 15 backup-only games and the second profile's never run `deepCheck`
      again). After a game's searches it is classified again and stored.
    - **`thr` is never dropped.** It depends only on the positions. `loadSeed` copies the seed's `thr` into a stored copy that lacks
      it (as it does `ev` and `deep`), then reclassifies and stores; every write goes through `gameDoc(g)`, which spreads the game;
@@ -308,7 +308,7 @@ Unit (`npm test`). Expected values are written by hand in the tests, never compu
    to `bc-` with its step and due.
 7. `tests/thr-he.test.mjs`: every sentence of `allSamples()` (each amount) has Hebrew through `mask()`; "מאיים ב־" in the threat
    sentences; `sw.js` SHELL covers the new imports.
-E2E (`e2e/threats.mjs`, Or's backup):
+E2E (`e2e/threats.mjs`, the private backup):
 8. Open a seed game (deepCheck runs and stores it), reload: the game still has `thr` and its events their `thr` fields; a backup
    game without `thr` gets it from the catch-up pass (engine stubbed with fixture lines).
 9. The lesson end to end. The drill: step 1 right, wrong, half right (a smaller threat), No threat right and wrong; step 2 graded on

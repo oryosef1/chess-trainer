@@ -2,7 +2,7 @@
 // tree cards, the opening panel and the prep page, the coach in the coach boxes (review and analysis board), on end screens and empty states,
 // the "Show the coach" switch, and the effects (sparkles on a Brilliant, a crack on a Blunder, confetti, the flame of a finished day, the sticker's
 // slap): they fire under ?motion and never without it or under reduced motion; no task of theirs goes over 50 ms; no layout shift when the images
-// arrive. Phone 390x844 and computer 1280x900, English and Hebrew, Or's backup (env CT_BACKUP; without it only the parts that need no games run).
+// arrive. Phone 390x844 and computer 1280x900, English and Hebrew, the private backup (env CT_BACKUP; without it only the parts that need no games run).
 // Shots: artwire-roast-phone, artwire-openings-phone, artwire-coach-blunder-phone[-he], artwire-confetti-phone.
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json CT_E2E=artwire npm run e2e      (CT_ONLY=phone-en,computer-he picks variants)
 import { existsSync } from 'node:fs';

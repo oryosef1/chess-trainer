@@ -1,5 +1,5 @@
 // Finishing a won game, Step A (docs/specs/2026-12-16-converting.md): the pure builders of drill D, the accepted rule, the hold goal, the data files.
-// Real data runs only with CT_BACKUP (Or's backup file).
+// Real data runs only with CT_BACKUP (the private backup file).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';

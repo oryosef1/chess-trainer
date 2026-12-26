@@ -169,7 +169,7 @@ export const HE_FXHE = {
   'Move ⟦0⟧: you had ⟦1⟧ here. Win it: reach +⟦2⟧ or mate.': 'מסע ⟦0⟧: היה לך ⟦1⟧ כאן. תנצח את זה: תגיע ל־+⟦2⟧ או למט.',
   'In the game you played ⟦0⟧ here (⟦1⟧ → ⟦2⟧).': 'במשחק שיחקת ⟦0⟧ כאן (\u2066⟦1⟧ → ⟦2⟧\u2069).',
   'Checking your move…': 'בודק את המסע שלך…',
-  // ---- Bini's opening names ----
+  // ---- the second profile's opening names ----
   'Italian, ⟦0⟧ Sicilian, Classical Caro': 'איטלקית, ⟦0⟧ סיציליאנית, קארו קלאסי',
   'Italian, ⟦0⟧ Sicilian, Classical Caro · you play White': 'איטלקית, ⟦0⟧ סיציליאנית, קארו קלאסי · אתה משחק לבן',
   'Grunfeld and the rest': 'גרינפלד והשאר',

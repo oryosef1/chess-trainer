@@ -1,6 +1,6 @@
 // How deep the review's Retry can grade in about 1.5 s: the time each depth takes for a search of two moves (his tried move and the best
-// one: multipv 2, searchmoves) on the positions of his own mistakes in Or's backup, with the app's own engines in Chromium (the full engine,
-// one thread, as on his computer; the lite one, one thread, the slowest case). Fresh hash per position (ucinewgame), the app's hash sizes.
+// one: multipv 2, searchmoves) on the positions of the player's own mistakes in the private backup, with the app's own engines in Chromium (the full engine,
+// one thread, as on a computer; the lite one, one thread, the slowest case). Fresh hash per position (ucinewgame), the app's hash sizes.
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node tools/retry_depth.mjs [N positions, default 24]
 // Prints, per engine and depth, the median and 90th percentile milliseconds to finish that depth. The numbers chosen from it are in
 // js/engine.js retryDepth() and the README ("The review's Retry").

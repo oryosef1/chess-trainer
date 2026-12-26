@@ -1,5 +1,5 @@
-// The Share sheet (Or, 2026-12-21: "We need export PGN and share"): a small in-app sheet, never a browser dialog, over the game review, the analysis board and
-// the Games list. First the link that opens the game on a board for whoever gets it (js/gamelink.js; Or, 2026-12-23), then, under "PGN": Copy PGN, Share (the phone's own share sheet, only where the browser has one), Download .pgn, Open in Lichess analysis (a link he taps),
+// The Share sheet (decided 2026-12-21): a small in-app sheet, never a browser dialog, over the game review, the analysis board and
+// the Games list. First the link that opens the game on a board for whoever gets it (js/gamelink.js; 2026-12-23), then, under "PGN": Copy PGN, Share (the phone's own share sheet, only where the browser has one), Download .pgn, Open in Lichess analysis (a link he taps),
 // Copy FEN, and two remembered options: the side lines as variations, the labels and evaluations as NAGs and comments. The text itself is js/pgn.js's.
 import { T } from './pgntext.js';
 
@@ -25,7 +25,7 @@ export function download(text, file) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
 }
 // the share data: the PGN as text only. Not a .pgn file: Chrome's canShare says yes to one and share() then refuses it (NotAllowedError), so nothing was
-// shared at all (Or, 2026-12-23). Whoever wants the file has Download .pgn.
+// shared at all (decided 2026-12-23). Whoever wants the file has Download .pgn.
 export const shareData = (text, file) => ({ title: file.replace(/\.pgn$/, ''), text });
 
 // the link: a chat shows the names and then the link

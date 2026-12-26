@@ -1,6 +1,6 @@
 # Structure of the week
 
-He asked to understand positional chess and pawn structures. One structure is taught over seven short days
+The goal: understand positional chess and pawn structures. One structure is taught over seven short days
 (about 25 minutes each). There are six, taught in this order:
 
 1. **The Open Sicilian** (`sicilian`): White has a pawn on e4 and no d-pawn, Black has no c-pawn and a pawn

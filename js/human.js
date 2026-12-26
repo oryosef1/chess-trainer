@@ -10,7 +10,7 @@ import * as M from './maia.js';
 export const HUMAN_LEVELS = M.LEVELS;
 export const HUMAN_CHIPS = [1100, 1300, 1500, 1700, 1900];
 // Sampling temperature of a game's replies: 1 is the human distribution as Maia learned it (best at predicting a move), but it plays every blunder players make and is
-// weaker than his chess.com 1400-1700 opponents; 0.5 keeps what a human plays most and drops the long tail (docs/specs/2026-12-19-human-bot.md section 4).
+// weaker than the human opponents met at the same rating; 0.5 keeps what a human plays most and drops the long tail (docs/specs/2026-12-19-human-bot.md section 4).
 export const HUMAN_T = 0.5;
 export const MAX_NETS = 2;
 export const humanKey = l => 'h' + M.nearestLevel(l);

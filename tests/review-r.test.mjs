@@ -15,7 +15,7 @@ function mk({ san, wps, color = 'w' }) {
   const ev = wps.map((w, i) => w === null ? null : { b: 'a1a1', l: [{ t: 'c', v: cp(w), pv: ['a1a1'] }] }); // the engine's move is never the played one: only a loss under 1 counts as best
   return { id: 'x', color, san, uci, clk: [], tc: '600', result: 'loss', ev };
 }
-// 1.e4 e5 2.Qh5 Nc6 3.Bc4 Nf6 4.Qxf7#: white's win% 50, 50, 50, 50, 50, 50 then the mate; black (Or) blunders with 3...Nf6 (50 -> 100 for white)
+// 1.e4 e5 2.Qh5 Nc6 3.Bc4 Nf6 4.Qxf7#: white's win% 50, 50, 50, 50, 50, 50 then the mate; black (the player) blunders with 3...Nf6 (50 -> 100 for white)
 const G = (color = 'b') => mk({ san: ['e4', 'e5', 'Qh5', 'Nc6', 'Bc4', 'Nf6', 'Qxf7#'], wps: [50, 50, 50, 50, 50, 50, 99.9, null], color });
 
 test('key moments and mistake plies are his own, in move order', () => {

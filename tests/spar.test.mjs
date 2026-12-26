@@ -50,7 +50,7 @@ test('1. scopes: the tree screen\'s groups, the start scope and the line scope',
   assert.deepEqual([...st.pieceIds].sort(), [...sic.pieceIds].sort(), 'the lines after 1.e4 c5 are the Sicilian group');
   assert.equal(st.id, sic.id, 'the same lines give the group\'s own scope id');
   const bs = groupScopes(BWHITE).find(s => s.name === 'Against the Sicilian (2.Nf3)');
-  assert.ok(bs, "Bini's White has its own Sicilian group"); assert.equal(bs.pieceIds.length, 14);
+  assert.ok(bs, "the second profile's White has its own Sicilian group"); assert.equal(bs.pieceIds.length, 14);
   const ls = SP.lineScope(WHITE, byId(WHITE, 'w-fr-adv'));
   assert.ok(ls.pieceIds.includes('w-fr-adv') && ls.pieceIds.includes('w-al-e6'), 'w-al-e6 reaches the French Advance end by the Alapin move order');
   assert.equal(ls.id, 'white-p-w-fr-adv');
@@ -273,7 +273,7 @@ test('9. bookWalk: how far his real games stay in book', () => {
   const seed = read('../data/games-seed.json');
   assert.deepEqual(run({ ...WHITE }, seed), { n: 110, median: 4, me: 88 });
   if (BACKUP) { const ids = new Set(seed.map(g => g.id)); const r = run({ ...WHITE }, [...seed, ...BACKUP.games.filter(g => !ids.has(g.id))]); assert.equal(r.n, 119); assert.equal(r.me, 95); }
-  assert.equal(run({ ...BWHITE }, read('../data/games-seed-bi-p.json').filter(g => parseInt(g.tc, 10) >= 600 && g.end <= 1797170984)).median, 7, "Bini's White on his seed as of Dec 13 (his rapid games; the seed has since taken in his blitz)");
+  assert.equal(run({ ...BWHITE }, read('../data/games-seed-bi-p.json').filter(g => parseInt(g.tc, 10) >= 600 && g.end <= 1797170984)).median, 7, "the second profile's White on its seed as of Dec 13 (rapid games; the seed has since taken in blitz)");
   // the walk itself: a game that leaves at his own 2.Nf3 (the tree plays 2.c3)
   const r = SP.bookWalk({ ...WHITE }, ['e4', 'c5', 'Nf3', 'd6']);
   assert.equal(r.L, 2); assert.equal(r.who, 'me'); assert.equal(r.played, 'Nf3'); assert.equal(r.book, 'c3');

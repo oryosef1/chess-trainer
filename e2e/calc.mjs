@@ -1,6 +1,6 @@
 // Calculation and blunder checks (docs/specs/2026-12-16-calculation.md, e2e tests 4-6): the lesson, drill A (right, wrong, "safe" on a blunder),
 // drill B (one missed capture shown), the checklist, the warm-up and the review line; phone and computer, English and Hebrew.
-// Needs CT_BACKUP (Or's backup). Shots: calc-lesson, drill-a-ask, drill-a-wrong, drill-b-missed (suffixed -phone / -computer) in e2e/shots/.
+// Needs CT_BACKUP (the private backup). Shots: calc-lesson, drill-a-ask, drill-a-wrong, drill-b-missed (suffixed -phone / -computer) in e2e/shots/.
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/calc.mjs      (CT_ONLY=phone-en,computer-he picks variants)
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
@@ -109,12 +109,12 @@ export async function calc({ url, browser }) {
       const calcTxt = await text(page);
       if (full) for (const t of ['The blunder check', 'Is it safe?', 'Forcing moves first']) check(calcTxt.includes(t), tag(`the Calculation screen shows "${t}"`));
       const counts = await page.evaluate(() => ({ ...__ct.bcCounts(), drill: __ct.drillState(), solvedOk: Number.isFinite(__ct.S.meta.calc.solved || 0) }));
-      check(counts.blunders >= 20, tag(`drill A has at least 20 blunder items in Or's games, got ${counts.blunders}`));
+      check(counts.blunders >= 20, tag(`drill A has at least 20 blunder items in the backup's games, got ${counts.blunders}`));
       check(counts.pool === counts.blunders + counts.safeCandidates && counts.due >= 0, tag('bcCounts has due and pool'));
       check(counts.drill.rating >= 700, tag('the drill rating has a default'));
       row.blunders = counts.blunders; row.safeCand = counts.safeCandidates;
 
-      // (His threats moved Or's old "Find his reply" items to their owners, some of them into drill A's deck and due: they wait, so the practice session after the lesson is the new mix)
+      // (His threats moved the backup's old "Find his reply" items to their owners, some of them into drill A's deck and due: they wait, so the practice session after the lesson is the new mix)
       await page.evaluate(() => { const t = __ct.addDays(__ct.localDate(), 5); for (const d of Object.values(__ct.S.deck)) if (d.kind === 'bc') d.due = t; });
       /* the lesson */
       const L = await lesson(page, { shots: full ? sfx : '', onStep: async k => { await he(`lesson step ${k}`); await scroll(`lesson step ${k}`); } });

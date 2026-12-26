@@ -1,6 +1,6 @@
 // The one-time repair of short engine lines (js/pv.js, ANAV 1) in the browser, on the app's own engine: stored games whose first lines
 // were cut short (a search that stopped on a bound line) get those lines extended in the background, keep their evaluations, are saved
-// with anav, and screens stay served meanwhile. Two stored games made from the seed with 5 short lines each; with CT_BACKUP, also Or's
+// with anav, and screens stay served meanwhile. Two stored games made from the seed with 5 short lines each; with CT_BACKUP, also the backup's
 // stored games of that backup (every short line repaired). Phone, English. CT_E2E=pvfix.
 import { launch, openApp, loadBackup, errors } from './helpers.mjs';
 import { readFileSync, writeFileSync, existsSync, mkdtempSync } from 'node:fs';
@@ -76,7 +76,7 @@ export async function pvfix({ url, browser }) {
     } catch (e) { check(dev, 'ran', false, e.message); }
     finally { await close(); }
   }
-  // 2. Or's stored games
+  // 2. the backup's stored games
   if (backup) {
     const dev = 'phone-backup';
     const { page, close } = await launch({ phone: true, lang: 'en', baseURL: url, browser });

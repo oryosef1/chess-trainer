@@ -71,7 +71,7 @@ export async function thrSearchGame(g, events, search, { pause = null } = {}) {
 }
 
 /* ---------- the threat of a moment ---------- */
-// The win chance of his own (Or's) side before his move at `ply`, from the stored quick line.
+// The win chance of the player's own side before his move at `ply`, from the stored quick line.
 const wbAt = (g, ply) => (g.ev && g.ev[ply] && g.ev[ply].l && g.ev[ply].l.length ? winFor(g.ev[ply].l[0], g.color) : null);
 // The threat at `ply` (threatOf on the stored null-move lines) or null.
 export function threatAt(g, ply) {
@@ -193,7 +193,7 @@ export function thrPick(pool, rating, n, rnd = Math.random) {
 }
 
 /* ---------- the coach's facts ---------- */
-// Which way his move deals with the threat (fen: the real position, Or to move; T: threatOf; uci: his move; line: the engine line that starts with it,
+// Which way his move deals with the threat (fen: the real position, the player to move; T: threatOf; uci: his move; line: the engine line that starts with it,
 // when known). -> 'take' (it lands on the threat's from-square) | 'move' (the target moves away) | 'hit' (a check, or its own line wins 2 or more)
 // | 'guard' (the target gains a defender) | 'block' (it lands between the threat piece and where it goes) | 'stop'
 export function parryKind(fen, T, uci, line = null) {
@@ -261,7 +261,7 @@ export function between(a, b) {
   while (f !== fb || r !== rb) { out.push(String.fromCharCode(f) + r); f += df; r += dr; }
   return out;
 }
-// the target of a threat: the first piece of Or's taken along its line ({ sq, piece }), else (a mate threat) his king
+// the target of a threat: the first piece of the player's taken along its line ({ sq, piece }), else (a mate threat) his king
 export function targetOf(T, me) {
   let c; try { c = new Chess(T.nm); } catch (e) { return null; }
   for (let k = 0; k < Math.min(6, T.pv.length); k++) { const m = mv(c, T.pv[k]); if (!m) break; if (k % 2 === 0 && m.captured) return { sq: m.to, piece: m.captured }; }

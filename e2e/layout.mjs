@@ -1,6 +1,6 @@
 // Hebrew, right-to-left and layout checks (bug hunt layout.md L1-L14, today T8/T13, games G14, learn L8):
 // the wide-screen action bar, the selected move's contrast, bidi reading order of counts and dates, row alignment, mirrored cues, tap targets, board size on a huge screen.
-// Most checks need Or's backup (CT_BACKUP) for real games; the pure-CSS ones run without it.
+// Most checks need the private backup (CT_BACKUP) for real games; the pure-CSS ones run without it.
 import { openApp, loadBackup, errors, visibleEnglish, opponentNames, hebrewSweep, seedLook } from './helpers.mjs';
 import { existsSync } from 'node:fs';
 

@@ -1,4 +1,4 @@
-// Hebrew for Bini's own White lines (js/rep_bini.js: the reasons, questions, answers and plans of the lines he plays; hunt OP-7).
+// Hebrew for the second profile's own White lines (js/rep_bini.js: the reasons, questions, answers and plans of its lines; hunt OP-7).
 // Keys are the English with moves, numbers and piece names as ⟦n⟧, as js/i18n.js looks them up.
 export const HE_BINI = {
   "...⟦0⟧: the ⟦1⟧ ⟦2⟧ protects the ⟦3⟧ ⟦4⟧, your ⟦5⟧ is still attacked, and Black is clearly better (engine: Black about +⟦6⟧).": "...⟦0⟧: ⟦2⟧ ⟦1⟧ מגן על ה⟦4⟧ ב־⟦3⟧, ה⟦5⟧ שלך עדיין מותקף, ולשחור יתרון ברור (המנוע: לשחור בערך +⟦6⟧).",

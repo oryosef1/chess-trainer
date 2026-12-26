@@ -17,7 +17,7 @@ export const fontHref = id => (LOOKS[id] || LOOKS.club).fonts;
 export const bootBg = (id, mode) => (LOOKS[id] || LOOKS.club).bg[mode === 'dark' ? 'dark' : 'light'];
 
 // set: the board and piece set ('look' = the look's own, 'classic' = the old pieces on PREF.board, or an id of img/sets/sets.json)
-// shape: the piece shapes, 'classic' (the diagram pieces, every set painted on them) or 'studio' (the set's own turned pieces); a save with none, Or's included, gets 'classic'
+// shape: the piece shapes, 'classic' (the diagram pieces, every set painted on them) or 'studio' (the set's own turned pieces); a save with none, older ones included, gets 'classic'
 // voice: the coach's tone (js/voice.js): classic (today's, no tone layer), savage, gm, friend
 // setSkin: "Match the app to the set" (Settings, under Board and pieces): one of the 20 extra sets also colours the whole app (SKINS below)
 export const SHAPES = ['classic', 'studio'];
@@ -40,7 +40,7 @@ export function migratePrefs(saved) {
   if (!['auto', 'light', 'dark'].includes(p.mode)) p.mode = 'auto';
   if (!['look', 'green', 'brown', 'blue', 'grey'].includes(p.board)) p.board = 'look';
   if (!isVoice(p.voice)) p.voice = DEFAULT_VOICE; // the coach's voice (js/voice.js): a save without one, or with an id that does not exist, gets Classic
-  if (!LEADIN.includes(p.leadin)) p.leadin = PREF_DEF.leadin; // a save from before the setting, or with anything else, gets 'I play them' (Or, 2026-12-21)
+  if (!LEADIN.includes(p.leadin)) p.leadin = PREF_DEF.leadin; // a save from before the setting, or with anything else, gets 'I play them' (decided 2026-12-21)
   p.lookAsked = !!p.lookAsked; p.setSkin = p.setSkin !== false;
   // Once (modeMig): the mode was the set's own while its skin was on, and Settings hid and ignored the stored mode then. So a profile that has a skin on takes that skin's old
   // mode, whatever mode it stored (Light chosen once, Neon picked later: the screen has been dark Neon ever since), so its screen does not flip now that the mode decides for every skin.

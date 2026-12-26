@@ -1,4 +1,4 @@
-// Structure of the week (docs/specs/2026-12-22-structures.md) on Or's backup (CT_BACKUP): all seven days of the first structure in order and the
+// Structure of the week (docs/specs/2026-12-22-structures.md) on the private backup (CT_BACKUP): all seven days of the first structure in order and the
 // review of the check's misses, then the move to the second one and its seven days (not on desk-he). The later ones are played in full
 // once (phone-he); the other variants look at their screens by their own addresses. Phone 390 px and a 1280 px screen, English and
 // Hebrew. Shots in e2e/shots/: struct-<screen>-<dev>, struct-iqp-<screen>-<dev>, struct-<id>-<screen>-<dev> for the later

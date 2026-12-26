@@ -1,5 +1,5 @@
 // Prep for an opponent (docs/specs/2026-12-18-prep.md): the weighted walk, gaps, readiness, sampling, his style from his openings, the
-// expectimax choosing a prep tree, his habit in Or's own games, where he goes wrong, the round's end, the opening search, and the Hebrew.
+// expectimax choosing a prep tree, his habit in the player's own games, where he goes wrong, the round's end, the opening search, and the Hebrew.
 // No network: tests/fixtures/prep-games.json holds 20 synthetic games of his as Black against 1.e4 c5 2.c3 (and 3 as White).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -215,8 +215,8 @@ test('prepLimit: 8 of his moves after the game leaves the prep\'s lines (after t
   assert.equal(PR.prepLimit([{ san: sp('e4 c5 c3 d6') }], sp('e4'), 'b'), 2 + 8);
 });
 
-/* ---------- his habit: Or's own games ---------- */
-test('habit: his tree plays 2.c3, his games 2.Nf3 (27 of 33): the warning, his answer to 2.Nf3 and Or\'s score after it', () => {
+/* ---------- his habit: the player's own games ---------- */
+test('habit: his tree plays 2.c3, his games 2.Nf3 (27 of 33): the warning, his answer to 2.Nf3 and the player\'s score after it', () => {
   const ol = najdorf(), his = PR.linesBook(ol, 'b');
   const r = PR.predict({ trees: [WHITE], side: 'w', book: his, style: PR.styleOf(ol, 'b'), minN: 1, gapN: 1, games: false });
   const mine = [

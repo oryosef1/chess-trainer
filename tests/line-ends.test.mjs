@@ -28,9 +28,9 @@ export const EXTENDED = [
   { trees: ['gr', 'bini-d'], id: 'd-gr-ex-13bg5', old: 'd4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Nf3 c5 Rb1 O-O Be2 cxd4 cxd4 Qa5+ Bd2 Qxa2 O-O Bg4 Bg5 h6 Be3 Nc6 d5 Ne5 Rxb7 a5',
     shows: 'Rxe7 a4' },
 ];
-// Or's Grünfeld is Bini's d tree under ids with a 'g' in front (js/grunfeld.js)
+// The owner's Grünfeld is the second profile's d tree under ids with a 'g' in front (js/grunfeld.js)
 const idIn = (tree, id) => (tree === 'gr' ? 'g' + id : id);
-// Bini's Dragon reaches Or's lines through his own move order (2...g6 3.d4 cxd4 4.Nxd4 Bg7 5.Nc3 Nc6): the same position, other moves
+// The 2...g6 Dragon reaches the owner's lines through its own move order (2...g6 3.d4 cxd4 4.Nxd4 Bg7 5.Nc3 Nc6): the same position, other moves
 const viaBini = (tree, moves) => (tree === 'bini-dragon' ? moves.replace('e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7', 'e4 c5 Nf3 g6 d4 cxd4 Nxd4 Bg7 Nc3 Nc6') : moves);
 const NOW = new Date(2026, 11, 18, 12, 0, 0).getTime(), TODAY = CD.localDate(NOW);
 

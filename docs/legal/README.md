@@ -7,11 +7,11 @@ Files: `terms.md` (Terms of Use), `privacy.md` (Privacy Policy). Both are writte
 trains chess players. They describe how the app works **today** (Firebase Google sign-in, Firestore, GitHub Pages) and mark what changes
 at launch in `[brackets]`.
 
-## Placeholders Or must supply
+## Placeholders the owner must supply
 
 | Placeholder | What it is |
 |---|---|
-| `[LEGAL NAME]` | Or's full legal name (or the registered business name, once he is an osek patur / osek murshe) |
+| `[LEGAL NAME]` | the owner's full legal name (or the registered business name) |
 | `[CONTACT EMAIL]` | one address for privacy requests, support and legal notices |
 | `[APP NAME]` | the app's public name (not chosen yet) |
 | `[DOMAIN]` | the app's web address (today: the GitHub Pages link) |

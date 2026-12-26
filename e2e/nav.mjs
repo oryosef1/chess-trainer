@@ -1,5 +1,5 @@
 // The navigation crawler. It walks the app the way a player does (taps, the header arrow, the bottom nav, the browser's Back and Forward)
-// and checks, on phone (Pixel size) and a 3440x1440 desktop in English and on phone in Hebrew, with Or's backup loaded:
+// and checks, on phone (Pixel size) and a 3440x1440 desktop in English and on phone in Hebrew, with the private backup loaded:
 //   (a) every screen has a visible way out (the header arrow or the nav) and taking it lands on a screen that is not the same one and not blank
 //   (b) the browser's Back returns to the screen before, and Forward returns to this one; never a blank view, never a stale address
 //   (c) every visible enabled button does something within 3 s (the address changes, the view changes, a dialog opens)

@@ -10,7 +10,7 @@ export const MAX_PLY = 30;    // the walk's depth (plies)
 export const MIN_P = 0.02;    // a branch below this probability is not walked
 export const GAP_MIN = 0.05;  // a gap: a move he plays in 5% or more of the games at a tree position
 export const PAST = 8;        // Spar: his moves after the game leaves the prep's lines; Where he goes wrong: plies past a line's end
-export const HABIT_MIN = 5;   // Or's own games at a position before his habit there counts
+export const HABIT_MIN = 5;   // the player's own games at a position before his habit there counts
 export const MAX_LINES = 6;
 export const OTHER = 0.5;     // with no data of his at a tree position: the weight left for moves outside the tree
 const SLOW = new Set(['rapid', 'classical', 'daily', 'correspondence']);
@@ -19,7 +19,7 @@ const get = (b, k) => (!b ? null : b instanceof Map ? b.get(k) : b[k]);
 const after = (c, san) => { const d = new Chess(c.fen()); d.move(san); return d; };
 
 /* ---------- his games ---------- */
-// his games with that colour (his colour); only the slow ones (rapid, classical, daily: as Or's games and club games are) when there are
+// his games with that colour (his colour); only the slow ones (rapid, classical, daily: as the player's games and club games are) when there are
 // `min` or more, else all. -> { games, slow, all }
 export function pickGames(games, color, min = MIN_SPEED) {
   const mine = games.filter(g => g.color === color && g.san && g.san.length >= 2);
@@ -27,7 +27,7 @@ export function pickGames(games, color, min = MIN_SPEED) {
   return slow.length >= min ? { games: slow, slow: true, all: mine.length } : { games: mine, slow: false, all: mine.length };
 }
 // Every position these games reached in their first `plies` plies: Map(pos -> { n (games), pts (the games' owner's points), moves: { san: { n, pts } } }).
-// For his games the moves at his turn are his; for Or's own games (habit) they are Or's.
+// For his games the moves at his turn are his; for the player's own games (habit) they are the player's.
 export function hisBook(games, plies = 24) {
   const book = new Map();
   for (const g of games) {
@@ -81,12 +81,12 @@ export function styleFromGames(games, color, moves = 12) {
 }
 
 /* ---------- the trees, merged ---------- */
-// Or's moves at a position of the merged index that a prediction walks: a gambit's move (`extra`) only where nothing else of his answers
+// The player's moves at a position of the merged index that a prediction walks: a gambit's move (`extra`) only where nothing else of his answers
 export function ownMoves(e) {
   const all = [...e.mine], main = all.filter(([, ts]) => ts.some(t => !t.extra));
   return main.length ? main : all;
 }
-// -> Map(pos -> { mine: Map(san -> [{ key, prep }]), his: [san] }): Or's moves (with the trees that play them) and the replies the trees
+// -> Map(pos -> { mine: Map(san -> [{ key, prep }]), his: [san] }): the player's moves (with the trees that play them) and the replies the trees
 // expect (in tree order), over every tree of that colour
 export function unionIndex(trees) {
   const idx = new Map();
@@ -125,18 +125,18 @@ export function replyWeights({ replies = [], at = null, style = null, minN = MIN
 }
 
 /* ---------- the predicted lines ---------- */
-// trees: every active tree of Or's colour (side). book: his games' book (hisBook) or his openings' (linesBook); style: Map or null.
-// At his turn the replies are weighted (replyWeights); at Or's turn the walk plays the move whose book lasts longest against him (expected
+// trees: every active tree of the player's colour (side). book: his games' book (hisBook) or his openings' (linesBook); style: Map or null.
+// At his turn the replies are weighted (replyWeights); at the player's turn the walk plays the move whose book lasts longest against him (expected
 // plies in book), within half a ply a prep tree first, then tree order; a prep tree's move also when its book lasts half as long as the best.
 // -> { lines: [{ san, p, end, trees, prepKeys, prep (a move only a prep tree plays), reach }], gaps: [{ pos, fen, path, san, share, n, pts, p, replies }], visited: [pos], depth,
-//      choices: [{ path, pick, opts: [{ san, v, prep }] }] (Or's choices on the walk, with each move's plies in book) }
+//      choices: [{ path, pick, opts: [{ san, v, prep }] }] (the player's choices on the walk, with each move's plies in book) }
 //    reach (games: true): { n, pts } of his games at the line's end, and last: { ply, n, pts }, the deepest position of it his games reached
 export function predict({ trees, side, book = null, style = null, minN = MIN_N, gapN = 2, blend = 0, maxPly = MAX_PLY, minP = MIN_P, gapMin = GAP_MIN, maxLines = MAX_LINES, games = true }) {
   const idx = unionIndex(trees), memo = new Map(), visited = new Set(), onPath = new Set();
-  // E values Or's choices with a share left for moves outside the tree where he has no data (a guess never promises he stays in book); the
+  // E values the player's choices with a share left for moves outside the tree where he has no data (a guess never promises he stays in book); the
   // lines' probabilities share the tree's replies by his style there (they say which of the tree's lines he goes into)
   const weights = (k, e, other = 0) => { visited.add(k); return replyWeights({ replies: e ? e.his : [], at: get(book, k), style, minN, blend, other }); };
-  // E: the plies a game from here stays in book (his weights at his turn, Or's best move at his), to maxPly. The memo is by position and ply,
+  // E: the plies a game from here stays in book (his weights at his turn, the player's best move at the player's), to maxPly. The memo is by position and ply,
   // so a transposition reached late (near maxPly) never caps the same position reached early; a position already on the path (a repetition)
   // ends the book there, and a value that met one is not kept.
   let cuts = 0;
@@ -153,7 +153,7 @@ export function predict({ trees, side, book = null, style = null, minN = MIN_N, 
     if (cuts === c0) memo.set(mk, v);
     return v;
   };
-  // Or's move: the one whose book lasts longest; within half a ply a prep tree's first. A prep tree is built for this kind of opponent, so its
+  // The player's move: the one whose book lasts longest; within half a ply a prep tree's first. A prep tree is built for this kind of opponent, so its
   // move is also played when the book after it lasts at least half as long as the best one's, but never for nothing: his own data (his
   // games, his openings' lines) must reach the position after it, and his replies must keep some of it in book. Without his data there, the
   // prep tree's move is valued by the style weights like any other and gets no preference.
@@ -213,7 +213,7 @@ export function reachOf(book, san) {
 }
 
 /* ---------- readiness: the cards on a line ---------- */
-// Or's moves on a line, each with the cards of every tree that has it: [{ ply, san, pos, fen, cards: [{ key, id }] }]. regs: { [treeKey]: registry }
+// The player's moves on a line, each with the cards of every tree that has it: [{ ply, san, pos, fen, cards: [{ key, id }] }]. regs: { [treeKey]: registry }
 export function lineCards(regs, san, side) {
   const c = new Chess(), out = [];
   for (let i = 0; i < san.length; i++) {
@@ -265,8 +265,8 @@ export function drillCards(moves, cards) {
   return out;
 }
 
-/* ---------- his habit: Or's own games ---------- */
-// The first position on the prep's lines (Or's turn, most likely line first) where Or's own games (that colour: [{ san, score }]) play another
+/* ---------- his habit: the player's own games ---------- */
+// The first position on the prep's lines (the player's turn, most likely line first) where the player's own games (that colour: [{ san, score }]) play another
 // move than the prep's in more than half of `min` or more games. his: his book (games or lines), for what he answers that move with.
 // -> { ply, path, prep, usual, n, total, reply: { san, share } | null, score: { n, pts } | null } or null
 export function habit({ games, lines, side, his = null, min = HABIT_MIN }) {
@@ -317,7 +317,7 @@ export function wrongCands({ games, lines, side, past = PAST, plies = 24, min = 
   }
   return [...agg.values()].filter(x => x.n >= min).sort((a, b) => (b.n - b.pts) - (a.n - a.pts) || b.ply - a.ply || b.n - a.n);
 }
-// evals: Map(key -> { loss (his win% given away), bestSan (Or's best answer after his move) }). A move counts when it loses lossMin or more,
+// evals: Map(key -> { loss (his win% given away), bestSan (the player's best answer after his move) }). A move counts when it loses lossMin or more,
 // or he scored scoreMax or less with it in nMin or more games. Worst first: games x (loss / 10 + 2 x (0.5 - score)). -> up to max
 export function wrongRank(cands, evals, { max = 5, lossMin = 8, scoreMax = 0.4, nMin = 3 } = {}) {
   const bad = x => x.n * (Math.max(0, x.ev.loss) / 10 + 2 * Math.max(0, 0.5 - x.pts / x.n));
@@ -336,7 +336,7 @@ export function sampleMove(ws, rng = Math.random) {
 }
 // a fixed-seed rng (mulberry32), for the tests and the e2e
 export function rngOf(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-// The round's end, as a count of Or's moves: `past` of his moves after the game leaves the prep's lines (while it is on a line: after that
+// The round's end, as a count of the player's moves: `past` of his moves after the game leaves the prep's lines (while it is on a line: after that
 // line's end, the longest such line). played: the SAN from move 1.
 export function prepLimit(lines, played, side, past = PAST) {
   let x = 0;

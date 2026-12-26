@@ -1,5 +1,5 @@
 // His threats (docs/specs/2026-12-18-his-threats.md): the positions tools/threat_verify.py searches for the seed games (and, with CT_BACKUP,
-// the backup-only games of Or's backup), as a JSON list [{ key, fen }] on stdout.
+// the backup-only games of the private backup), as a JSON list [{ key, fen }] on stdout.
 //   node tools/threat_plies.mjs nm > nm.json                 the null-move position of every moment threatPlies lists   (key gameId:ply:n)
 //   node tools/threat_plies.mjs r <thr-cache.json> > r.json  the real position of every moment whose searched threat is real and may get
 //                                                            step 2 (best line keeps the material, wb 25 or more, not missed/oppJustBlundered)  (key gameId:ply:r)

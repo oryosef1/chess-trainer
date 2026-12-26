@@ -1,8 +1,8 @@
-// De-Or (docs/specs/2026-12-19-new-users.md section 0): the app no longer decides anything by Or's or Bini's Chess.com names. Each profile
+// De-personalisation (docs/specs/2026-12-19-new-users.md section 0): the app no longer decides anything by a legacy profile's Chess.com name. Each profile
 // has its own config in its saved data, js/legacy.js writes theirs once, and js/repcat.js turns a profile's picks into trees.
 // 1 the guard: no file in js/ but js/legacy.js names them or their seed files; 2 the migration gives each of them the config that keeps
 // their app as it was, keeps their own later choices and never touches a stranger; 3 their picks give the same trees, lines and on/off as
-// before; 4 the lessons' own-game positions ship without opponents' names, and every one is a game of Or's seed (his texts still name them).
+// before; 4 the lessons' own-game positions ship without opponents' names, and every one is a game of the owner's seed (the profile's texts still name them).
 // 5 js/profile.js: a stranger's config once he has a name or progress, the device's copy for a start that does not load, the username of a
 // save from before usernames. The stranger's walk through every screen is e2e/stranger.mjs; training without saving and an old backup are
 // e2e/deor.mjs.
@@ -32,7 +32,7 @@ test('1 guard: oryosef2030, bi-p and their seed files are named only in js/legac
   assert.match(read('js/legacy.js'), /oryosef2030/); // (the guard looks for the right spelling)
 });
 
-test('2 Or\'s profile: his trees, the Najdorf prep, the game rules, his seed, his own positions and the old texts', () => {
+test('2 the owner\'s profile: his trees, the Najdorf prep, the game rules, his seed, his own positions and the old texts', () => {
   const m = { ccUser: 'oryosef2030', xp: { total: 5 } };
   assert.equal(LEG.migrate(m, m.ccUser), true);
   assert.deepEqual(m.rep, { w: 'white', e4: 'dragon', d: 'gr', prep: ['najdorf'], kept: ['caro', 'd'] });
@@ -46,7 +46,7 @@ test('2 Or\'s profile: his trees, the Najdorf prep, the game rules, his seed, hi
   assert.equal(m2.rules, false); assert.equal(m2.games, 'blitz'); assert.equal(m2.cfg, LEG.CFG_V);
 });
 
-test('2 Bini\'s profile: his own trees, blitz, his seed, no game rules, not the owner of the lessons\' positions', () => {
+test('2 the second profile: its own trees, blitz, his seed, no game rules, not the owner of the lessons\' positions', () => {
   const m = { ccUser: 'bi-p' };
   assert.equal(LEG.migrate(m, 'bi-p'), true);
   assert.deepEqual(m.rep, { w: 'white-b', e4: 'dragon-b', d: 'd-b', kept: ['scand'] });
@@ -73,7 +73,7 @@ test('3 the picks give the trees each of them had: which are on, which are kept 
   const on = r => Object.entries(r).filter(([, v]) => v.on).map(([k]) => k).sort(), off = r => Object.entries(r).filter(([, v]) => !v.on).map(([k]) => k).sort();
   const or = { w: 'white', e4: 'dragon', d: 'gr', prep: ['najdorf'], kept: ['caro', 'd'] }, R = repTrees(or);
   assert.deepEqual(on(R), ['dragon', 'gr', 'najdorf', 'white']); assert.deepEqual(off(R), ['caro', 'd']);
-  for (const v of Object.values(R)) assert.equal(v.lines, null, 'Or\'s trees keep their own lines');
+  for (const v of Object.values(R)) assert.equal(v.lines, null, 'the owner\'s trees keep their own lines');
   assert.ok(hasRep(or));
   const bini = { w: 'white-b', e4: 'dragon-b', d: 'd-b', kept: ['scand'] }, B = repTrees(bini), ref = binifyRep({ WPIECES, WORDER });
   assert.deepEqual(on(B), ['d', 'dragon', 'white']); assert.deepEqual(off(B), ['caro'], 'his Scandinavian, off; the Grünfeld and the prep are not his');
@@ -86,7 +86,7 @@ test('3 the picks give the trees each of them had: which are on, which are kept 
   for (const [id, c] of Object.entries(REPCAT)) assert.ok(['w', 'e4', 'd', 'prep'].includes(c.slot), id);
 });
 
-test('4 the lessons\' positions from Or\'s games ship without opponents\' names; each is one of his seed games', () => {
+test('4 the lessons\' positions from the owner\'s games ship without opponents\' names; each is one of his seed games', () => {
   const seed = JSON.parse(read('data/games-seed.json')), bini = JSON.parse(read('data/games-seed-bi-p.json'));
   const names = [...new Set([...seed, ...bini].map(g => g.opp).filter(n => n && n.length >= 4))];
   const ends = new Set(seed.map(g => g.end));
@@ -98,7 +98,7 @@ test('4 the lessons\' positions from Or\'s games ship without opponents\' names;
     for (const x of walk(JSON.parse(text), [])) {
       if (x.src === 'master') { assert.ok(x.title, `${f}: a master game keeps its title`); continue; }
       const end = x.end || (x.game && x.game.end);
-      assert.ok(ends.has(end), `${f}: ${x.fen}: its game (end ${end}) is in Or's seed, so his screens name the opponent`);
+      assert.ok(ends.has(end), `${f}: ${x.fen}: its game (end ${end}) is in the owner's seed, so the owner's screens name the opponent`);
       own++;
     }
   }
@@ -133,7 +133,7 @@ test('5 the device keeps a copy of the config and username; a start whose saved 
 });
 
 test('5 a save without a username: its games name him (the winner Chess.com names in nearly all his wins)', () => {
-  // Or's backup (CT_BACKUP, when given): its 15 games name him
+  // The private backup (CT_BACKUP, when given): its 15 games name him
   if (process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP)) assert.equal(PF.inferUser(JSON.parse(readFileSync(process.env.CT_BACKUP, 'utf8')).games), 'oryosef2030');
   assert.equal(PF.inferUser(JSON.parse(read('data/games-seed-bi-p.json'))), 'bi-p');
   assert.equal(PF.inferUser(JSON.parse(read('data/games-seed.json'))), 'oryosef2030');

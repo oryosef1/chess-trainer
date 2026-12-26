@@ -3,9 +3,9 @@
 //   w, e4, d  one id per slot, or none: White, Black against 1.e4, Black against 1.d4 and the rest
 //   prep      trees for one game against one opponent, next to the repertoire (the Openings page shows them under Prep)
 //   kept      earlier picks, switched off: their progress (markers, move cards, notes) is kept, so picking one again restores it
-// An entry's `with` names a second tree that comes and goes with it (Or's White: his 1.e4 tree and the Open Sicilian).
+// An entry's `with` names a second tree that comes and goes with it (the owner's White: its 1.e4 tree and the Open Sicilian).
 // Each entry fills one of the app's trees (TREES in js/app.js, whose key also keys its move cards). An entry with `lines` puts its own
-// lines into that tree: Bini's versions live under the keys of Or's trees, where his move cards are.
+// lines into that tree: the second profile's versions live under the keys of the owner's trees, where its move cards are.
 import { WPIECES, WORDER } from './white.js';
 import { BINI_DRPIECES, BINI_DRORDER } from './dragon.js';
 import { binifyRep } from './rep_bini.js';
@@ -17,17 +17,17 @@ let BINI = null;
 const bini = () => (BINI ||= binifyRep({ WPIECES, WORDER }));
 export const REPCAT = {
   white: { slot: 'w', tree: 'white', with: 'najdorf' }, // 1.e4: Max Lange, Advance (the Alapin: parked, js/app.js applyRep)
-  'white-b': { slot: 'w', tree: 'white', lines: () => bini().white }, // 1.e4: 2.Nf3 Sicilian, Italian, Classical Caro (Bini's)
+  'white-b': { slot: 'w', tree: 'white', lines: () => bini().white }, // 1.e4: 2.Nf3 Sicilian, Italian, Classical Caro (the second profile's)
   dragon: { slot: 'e4', tree: 'dragon' }, // the Accelerated Dragon
-  'dragon-b': { slot: 'e4', tree: 'dragon', lines: () => ({ P: BINI_DRPIECES, order: BINI_DRORDER }) }, // the Dragon by 2...g6 (Bini's)
+  'dragon-b': { slot: 'e4', tree: 'dragon', lines: () => ({ P: BINI_DRPIECES, order: BINI_DRORDER }) }, // the Dragon by 2...g6 (the second profile's)
   caro: { slot: 'e4', tree: 'caro' }, // the Caro-Kann
-  scand: { slot: 'e4', tree: 'caro', lines: () => bini().caro }, // the Scandinavian with 2...Nf6 (Bini's)
+  scand: { slot: 'e4', tree: 'caro', lines: () => bini().caro }, // the Scandinavian with 2...Nf6 (the second profile's)
   gr: { slot: 'd', tree: 'gr' }, // the Grünfeld
   d: { slot: 'd', tree: 'd' }, // the Slav and the rest
-  'd-b': { slot: 'd', tree: 'd', lines: () => bini().d }, // the Grünfeld and the rest (Bini's own copy)
+  'd-b': { slot: 'd', tree: 'd', lines: () => bini().d }, // the Grünfeld and the rest (the second profile's own copy)
   najdorf: { slot: 'w', tree: 'najdorf' }, // the Open Sicilian: it began as a prep against one Najdorf player (2026-12-18), hence the name
   // The starter repertoire (js/starter.js, docs/specs/2026-12-22-starter-repertoire.md): what a profile without trees of its own has. Its lines sit under
-  // the keys of other trees, as Bini's do (`starter` marks them: no crest of the other tree, no personal copy of its texts).
+  // the keys of other trees, as the second profile's do (`starter` marks them: no crest of the other tree, no personal copy of its texts).
   'starter-w': { slot: 'w', tree: 'white', lines: () => ({ P: SW_PIECES, order: SW_ORDER, name: 'Starter repertoire — White', sub: 'Italian, Petrov, Alapin, Advance', starter: true }) },
   'starter-e4': { slot: 'e4', tree: 'caro', lines: () => ({ P: SB_E4PIECES, order: SB_E4ORDER, name: 'Starter repertoire — Black vs 1.e4', sub: 'Two Knights, Berlin, Scotch', starter: true }) },
   'starter-d': { slot: 'd', tree: 'd', lines: () => ({ P: SB_DPIECES, order: SB_DORDER, name: 'Starter repertoire — Black vs 1.d4', sub: 'Queen\'s Gambit Declined, London-proof', starter: true }) },

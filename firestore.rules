@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // Chess trainer security rules, kept in the repo (they used to live only in the Firebase console).
-// NOT deployed from here: Or (or the session that publishes) copies them to the console / runs
+// NOT deployed from here: The owner (or the session that publishes) copies them to the console / runs
 // `firebase deploy --only firestore:rules` by hand. Tests: `npm run test:rules` (Firestore emulator, needs Java).
 //
 // MODE 1: CURRENT (invite-only). Reproduces the live console rules exactly:

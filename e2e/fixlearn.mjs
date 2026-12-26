@@ -1,5 +1,5 @@
 // Fixes lane "learn": the learning screens and the openings flow (bug hunt L1-L7, L10, L11, OP-1, OP-5, OP-8, OP-9, D2, D8, D9).
-// Needs CT_BACKUP (Or's backup).   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/fixlearn.mjs
+// Needs CT_BACKUP (the private backup).   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/fixlearn.mjs
 import { chromium } from 'playwright';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -146,7 +146,7 @@ export async function fixlearn({ url, browser }) {
     check(said.length >= 8 && does.length >= said.length / 2, 'a missed threat says what it does: ' + JSON.stringify(said));
   });
 
-  /* ---------- positional lessons (L7) and Bini (L5) ---------- */
+  /* ---------- positional lessons (L7) and the second profile (L5) ---------- */
   await session({}, async page => {
     await go(page, 'lesson-openfiles', 2200);
     const exFen = await page.evaluate(() => window.__tb.fen());
@@ -168,10 +168,10 @@ export async function fixlearn({ url, browser }) {
     check(!fens.some(f => posOnly(f) === posOnly(exFen)), 'L7: the intro example is not one of the graded questions');
   });
   await session({ phone: true }, async page => {
-    check(await page.evaluate(() => window.__ct.S.meta.ccUser) === 'bi-p', 'L5: this is Bini\'s profile');
+    check(await page.evaluate(() => window.__ct.S.meta.ccUser) === 'bi-p', 'L5: this is the second profile');
     await go(page, 'lesson-openfiles', 2200);
     let t = await text(page);
-    check(!/your game against|your own games/i.test(t), 'L5: the intro does not call Or\'s games his: ' + t.replace(/\n+/g, ' | ').slice(0, 160));
+    check(!/your game against|your own games/i.test(t), 'L5: the intro does not call the owner\'s games his: ' + t.replace(/\n+/g, ' | ').slice(0, 160));
     await page.click('#start'); await sleep(900);
     t = await text(page);
     check(!/Your game against|your own games/i.test(t), 'L5: a question does not either: ' + t.replace(/\n+/g, ' | ').slice(0, 160));

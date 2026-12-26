@@ -1,4 +1,4 @@
-// Bini's seed (data/games-seed-bi-p.json): the app loads it for 'bi-p' only (js/app.js SEEDS, loadSeed), and every game the Chess.com import
+// The second profile's seed (data/games-seed-bi-p.json): the app loads it for 'bi-p' only (js/app.js SEEDS, loadSeed), and every game the Chess.com import
 // would pull for him is in it, analysed, so the phone never analyses them. Takeover = the import finds each game already in the list (by its
 // Chess.com id, or by opponent and moves), so nothing is queued and no engine runs. The same through the app itself: e2e/seed.mjs.
 import { test } from 'node:test';

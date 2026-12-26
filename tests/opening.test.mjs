@@ -39,7 +39,7 @@ test('nameOf: with the book not loaded yet, no name (never null)', () => {
   for (const m of [[], SHOT]) assert.deepEqual(nameOf(m, null), { name: '', eco: '', ply: -1, bookPly: -1 });
 });
 
-test('repAt: Or\'s Dragon at several depths, with the move and the replies', () => {
+test('repAt: the owner\'s Dragon at several depths, with the move and the replies', () => {
   const a = repAt(OR, split('e4'), undefined, 'b');
   assert.equal(a.tree.key, 'dragon'); assert.equal(a.mine, true); assert.equal(a.ourMove, 'c5');
   assert.equal(repAt(OR, split('e4'), undefined, 'w').tree.key, 'white');
@@ -53,11 +53,11 @@ test('repAt: Or\'s Dragon at several depths, with the move and the replies', () 
   assert.equal(repAt(OR, split('a3 a6')), null);
 });
 
-test('repAt: Bini sees his own tree where he has one', () => {
+test('repAt: the second profile sees its own tree where it has one', () => {
   const o = repAt(OR, split('d4 Nf6 c4 g6')), b = repAt(BINI, split('d4 Nf6 c4 g6'));
   assert.equal(o.tree.key, 'gr'); assert.equal(b.tree.key, 'd'); assert.notEqual(o.tree.name, b.tree.name);
   assert.equal(repAt(BINI, SHOT).tree.key, 'dragon');
-  // his own order 2...g6 4...Bg7 5...Nc6; the screenshot position (Or's order) is the same position, so it is his book too
+  // his own order 2...g6 4...Bg7 5...Nc6; the screenshot position (the owner's order) is the same position, so it is his book too
   assert.equal(repAt(BINI, split('e4 c5 Nf3'), undefined, 'b').ourMove, 'g6'); assert.equal(repAt(OR, split('e4 c5 Nf3'), undefined, 'b').ourMove, 'Nc6');
   assert.equal(repAt(BINI, split('e4 c5 Nf3 g6 d4 cxd4 Nxd4'), undefined, 'b').ourMove, 'Bg7');
   assert.equal(repAt(BINI, split('e4 c5 Nf3 g6 d4 cxd4 Nxd4 Bg7 Nc3'), undefined, 'b').ourMove, 'Nc6');

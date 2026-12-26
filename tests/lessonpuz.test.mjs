@@ -1,5 +1,5 @@
-// Tactics lessons pick their puzzles around his puzzle rating (js/puzzles.js, learning review 2026-12-17: they were about 1520-1750
-// against his 1919): from 100 under it to 150 over it, easy to hard.
+// Tactics lessons pick their puzzles around the solver's puzzle rating (js/puzzles.js, learning review 2026-12-17: they were far below the
+// solver's rating): from 100 under it to 150 over it, easy to hard.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -15,7 +15,7 @@ test('the targets run from 100 under his puzzle rating to 150 over it', () => {
   assert.ok(t.every((x, i) => i === 0 || x > t[i - 1]), 'easy to hard');
   assert.equal(lessonTargets(700, 8)[0], 900, 'never under 900');
 });
-test('Or at 1919: a forks lesson gets 8 puzzles inside 1819-2069, easy to hard, none seen before', () => {
+test('a forks lesson gets 8 puzzles inside the window, easy to hard, none seen before', () => {
   const pool = theme('fork'), seen = new Set(pool.filter(p => p.rating > 1900 && p.rating < 1950).slice(0, 20).map(p => p.id));
   const got = pickLesson(pool, 1919, 8, seen, () => 0.5);
   console.log(`# forks lesson at 1919: ${got.map(p => p.rating).join(', ')}`);
@@ -25,7 +25,7 @@ test('Or at 1919: a forks lesson gets 8 puzzles inside 1819-2069, easy to hard, 
   assert.ok(got.every(p => !seen.has(p.id) && !p.themes.includes('veryLong')));
   assert.equal(new Set(got.map(p => p.id)).size, 8);
 });
-test('every tactics lesson theme finds its 8 puzzles near 1919', async () => {
+test('every tactics lesson theme finds its 8 puzzles near the solver\'s rating', async () => {
   const { LESSONS } = await import('../js/lessons.js');
   for (const L of LESSONS.filter(x => x.theme)) {
     const got = pickLesson(theme(L.theme), 1919, 8, new Set(), () => 0.5);

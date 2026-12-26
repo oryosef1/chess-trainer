@@ -1,4 +1,4 @@
-// Lane A (practice queues): A1-A9 against Or's real backup (env CT_BACKUP). Phone and computer; shots go to e2e/shots/.
+// Lane A (practice queues): A1-A9 against the real private backup (env CT_BACKUP). Phone and computer; shots go to e2e/shots/.
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
 import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, planBlock, barClick } from './helpers.mjs';

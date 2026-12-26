@@ -1,4 +1,4 @@
-// The clocks of a game, for the review (Or 2026-12-18: "make times and stuff look better"): pure helpers, no DOM.
+// The clocks of a game, for the review (2026-12-18: make the times easier to read): pure helpers, no DOM.
 // g.clk[i] is the mover's clock after ply i (seconds, tenths); g.tc is "600+5" (seconds + increment per move) or "1/86400" (daily: no clock shown).
 export const baseOf = tc => { const b = +String(tc ?? '').split('+')[0]; return Number.isFinite(b) && b > 0 ? b : null; };
 export const incOf = tc => { const i = +(String(tc ?? '').split('+')[1] || 0); return Number.isFinite(i) && i > 0 ? i : 0; };

@@ -1,4 +1,4 @@
-// The Hebrew pass (lane hebrew): every screen Bini uses, on the phone, in Hebrew, with Or's backup loaded.
+// The Hebrew pass (lane hebrew): every screen a Hebrew reader uses, on the phone, in Hebrew, with the private backup loaded.
 // Each screen is read as text (CT_HE_DUMP=<file> writes every distinct visible line for a human to read) and checked for the faults that came back before:
 // English left over, a move or a number that is not left-to-right isolated inside Hebrew text, the banned chess words (docs/he-glossary.md), a count with a wrong plural.
 // Needs CT_BACKUP (the review screens come from his games).
@@ -28,7 +28,7 @@ export async function he({ url, browser }) {
   const { by, eng, bares, bad, fmt } = col;
   const click = async (sel, wait = 700) => { const el = await page.$(sel); if (!el) return false; await el.click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(wait); return true; };
 
-  // names stay exactly as written (Or, 2026-12-18): every opponent in Games and in the review header, even a name that is also a word of the app ("Hint", "Light")
+  // names stay exactly as written (decided 2026-12-18): every opponent in Games and in the review header, even a name that is also a word of the app ("Hint", "Light")
   {
     const names = await page.evaluate(() => [...new Set(window.__ct.S.games.map(g => g.opp))]);
     const orig = await page.evaluate(() => window.__ct.S.games.map(g => [g.id, g.opp]));
@@ -56,7 +56,7 @@ export async function he({ url, browser }) {
     void names;
   }
 
-  // the main screens (the ones with a name are the pictures Bini sees most)
+  // the main screens (the ones with a name are the pictures seen most)
   const SHOTS = { today: 'today', dayplay: 'dayplay', daydone: 'daydone', extras: 'extras', puzzles: 'puzzles', train: 'train', games: 'games', me: 'me', settings: 'settings', lessons: 'lessons', openings: 'openings', endgames: 'endgames', roast: 'roast', analysis: 'analysis', 'me-spots': 'skills', spar: 'spar', dragon: 'opening-tree', import: 'import' };
   const routes = 'today,dayplay,daydone,extras,puzzles,train,openings,games,me,settings,settings-training,settings-board,settings-look,settings-sound,settings-games,settings-language,settings-data,settings-engine,dragon,white,dtree,grtree,najdorf,spar,scout,surprise,lessons,endgames,tactics,rush,vision,blind,models,trades,rookend,refute,convert,deck,play,analysis,week,roast,trophies,villains,me-spots,me-weeks,me-ratings,me-level,me-lines,me-data,import,boss,patterns,tr-mine,tr-calc,tr-openings,tr-endgames,tr-tactics,tr-play'.split(',');
   for (const r of routes) {

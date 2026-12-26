@@ -1,5 +1,5 @@
 // The starter repertoire (docs/specs/2026-12-22-starter-repertoire.md): its three trees are well-formed and legal, every English string has Hebrew
-// that keeps its spelling around moves, squares and pieces; a profile without trees of its own gets them, Or's and Bini's keep theirs, and the
+// that keeps its spelling around moves, squares and pieces; a profile without trees of its own gets them, the two legacy profiles keep theirs, and the
 // switch (S.meta.repMode) changes the trees without touching the profile's own picks. The engine check of the lines is
 // tools/check.py js/starter-white.js SW_PIECES w --sf --depth 18 --ends (and SB_E4PIECES / SB_DPIECES with b).
 import { test } from 'node:test';
@@ -96,7 +96,7 @@ test('the trees\' names, subs and the Openings switch have Hebrew', () => {
     'Your own trees. Switch to the starter repertoire any time: your progress stays.']) { const { t } = mask(s); assert.ok(HE[t], `no Hebrew for ${t}`); }
 });
 
-test('a profile without trees of its own has the starter ones; Or and Bini keep theirs', () => {
+test('a profile without trees of its own has the starter ones; the legacy profiles keep theirs', () => {
   assert.equal(ST.hasOwn({}), false);
   assert.equal(ST.useStarter({}), true, 'a fresh profile');
   assert.equal(ST.useStarter({ rep: {} }), true, 'a stranger with the defaults');

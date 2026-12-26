@@ -5,7 +5,7 @@ import { migrate, CFG_V } from './legacy.js';
 // the fields that make the config, and the username they belong to
 export const CFG_FIELDS = ['cfg', 'rep', 'repMode', 'games', 'rules', 'seed', 'owner', 'legacy', 'source', 'liUser', 'mainSite', 'madeAt', 'noSite', 'gambits']; // (source, liUser, mainSite: where his games come from, js/sites.js)
 
-// The config of a profile that has none yet. A legacy profile (Or's, Bini's) gets its own (js/legacy.js); any other profile that has a
+// The config of a profile that has none yet. A legacy profile gets its own (js/legacy.js); any other profile that has a
 // username or saved progress gets the defaults: no trees, rapid games, no game rules, no seed. A fresh profile (no username, nothing
 // saved) gets nothing: Today welcomes it first. Fields it already has are kept. -> true when the meta changed.
 export function configure(meta, user, { data = false, now = Date.now() } = {}) {

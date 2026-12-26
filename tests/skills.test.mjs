@@ -1,6 +1,6 @@
 // Skill ratings and insights (docs/specs/2026-12-18-skills.md), acceptance tests 1-8: js/skills.js (pure) and the windows of js/stats.js.
 // Always: hand-made fixtures, and both seeds (data/games-seed.json, data/games-seed-bi-p.json) with the facts tools/reclassify_seeds.mjs keeps on
-// them. With CT_BACKUP: Or's save (the seed and his backup, deduplicated as stats.test does) replayed day by day.
+// them. With CT_BACKUP: the private save (the seed and his backup, deduplicated as stats.test does) replayed day by day.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -17,7 +17,7 @@ import { V as VJS } from '../js/version.js'; // the one version (bumped at each 
 
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const OR = read('../data/games-seed.json'), BINI = read('../data/games-seed-bi-p.json');
-// the seed as the spec read it on Dec 13: his rapid games up to its newest (the seed has since taken in his blitz and the days after: tests/seed-bini.test.mjs)
+// the seed as the spec read it on Dec 13: the rapid games up to its newest (the seed has since taken in blitz games and the days after: tests/seed-bini.test.mjs)
 const BINI_D13 = BINI.filter(g => parseInt(g.tc, 10) >= 600 && g.end <= 1797170984);
 const BACKUP = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
 const DAY = 864e5, at = (m, d, h = 12) => new Date(2026, m, d, h).getTime();
@@ -96,7 +96,7 @@ test('2. both sides alike: on both seeds, the facts of the flipped game are the 
   assert.ok(n > 400, 'games ' + n);
 });
 test('2. both sides alike: a miss right after the other side\'s blunder (oppJustBlundered) is in no Tactics loss, his or, on the flipped game, the opponent\'s', () => {
-  // a seed game where his opponent missed a win right after Or's own blunder: the opponent's Tactics loss leaves that event out
+  // a seed game where his opponent missed a win right after the player's own blunder: the opponent's Tactics loss leaves that event out
   const r1 = x => Math.round(x * 10) / 10, tac = e => e.kind === 'tactic' || (e.kind === 'missed' && !e.oppJustBlundered);
   const g = OR.find(x => classifyGame({ ...x, color: other(x.color) }).events.some(e => e.kind === 'missed' && e.oppJustBlundered && e.drop >= 8));
   assert.ok(g, 'a game with such a miss');
@@ -204,7 +204,7 @@ const realSave = withBackup => {
   const skf = {}; for (const g of games) skf[g.id] = g.skf && SK.factsFresh(g.skf, g.skfv, g) ? g.skf : SK.factsOfGame(g);
   return { games: games.sort((a, b) => b.end - a.end), skf, voided: new Set() };
 };
-test('5. the weekly replay: Or\'s games day by day from Nov 17 to Dec 15, the pick and the insights change only on Sundays; no pick', { skip: !BACKUP && 'CT_BACKUP not set' }, () => {
+test('5. the weekly replay: the owner\'s games day by day from Nov 17 to Dec 15, the pick and the insights change only on Sundays; no pick', { skip: !BACKUP && 'CT_BACKUP not set' }, () => {
   const s = realSave(true); let saved = null, changes = 0;
   for (let t = new Date(2026, 10, 17, 21).getTime(); t <= new Date(2026, 11, 15, 21).getTime(); t += DAY) {
     const save = { ...s, games: s.games.filter(g => g.end * 1000 < t), now: t }, sw = SX.skillWeek(save, saved);
@@ -214,7 +214,7 @@ test('5. the weekly replay: Or\'s games day by day from Nov 17 to Dec 15, the pi
   assert.equal(changes, 5); // the first day, then Nov 22, Nov 29, Dec 6, Dec 13
   assert.deepEqual(saved.insights.map(x => x.key), ['thrown.tac']); assert.equal(saved.week, '2026-12-13');
 });
-test('5. Bini\'s seed: the pick changes at most once a week; Openings from Nov 29, Positional play by Dec 13', () => {
+test('5. the second seed: the pick changes at most once a week; Openings from Nov 29, Positional play by Dec 13', () => {
   const games = BINI_D13.slice().sort((a, b) => b.end - a.end), skf = Object.fromEntries(games.map(g => [g.id, g.skf]));
   let saved = null; const by = {};
   for (let t = new Date(2026, 10, 1, 21).getTime(); t <= new Date(2026, 11, 15, 21).getTime(); t += DAY) {
@@ -228,7 +228,7 @@ test('5. Bini\'s seed: the pick changes at most once a week; Openings from Nov 2
 });
 
 /* ---------- the numbers the spec quotes (updated where the data changed since) ---------- */
-test('the spec\'s numbers: Or (every row at his level, Time use lowest at -74 ±49) and Bini (All moves -100 ±38, Openings and Positional play below)', { skip: !BACKUP && 'CT_BACKUP not set' }, () => {
+test('the spec\'s numbers: owner (every row at his level, Time use lowest at -74 ±49) and second profile (All moves -100 ±38, Openings and Positional play below)', { skip: !BACKUP && 'CT_BACKUP not set' }, () => {
   const s = realSave(true), r = SX.skillsNow({ ...s, now: at(11, 15, 13) });
   for (const id of SK.TRACK) assert.equal(r.rows[id].word, 'level', id);
   const t = r.rows.time; assert.deepEqual([Math.round(t.D), Math.round(t.se), t.n], [-74, 49, 52]); // the spec: -74 ±49, 52 duels
@@ -238,7 +238,7 @@ test('the spec\'s numbers: Or (every row at his level, Time use lowest at -74 ±
   assert.equal(r.rating, 1710); assert.equal(Math.round(r.rating + t.D), 1636); // "plays like 1636"
   const all = r.rows.all; assert.ok(Math.abs(all.D + 11) <= 3 && Math.abs(all.se - 23) <= 1, `${all.D} ${all.se}`); // the spec: -11 ±23
 });
-test('the spec\'s numbers for Bini\'s seed (last 28 days)', () => {
+test('the spec\'s numbers for the second seed (last 28 days)', () => {
   const games = BINI_D13.slice().sort((a, b) => b.end - a.end), skf = Object.fromEntries(games.map(g => [g.id, g.skf]));
   const r = SX.skillsNow({ games, skf, voided: new Set(), now: games[0].end * 1000 + 1 }), R = id => [Math.round(r.rows[id].D), +r.rows[id].z.toFixed(1)];
   assert.deepEqual(R('all'), [-100, -2.6]); assert.deepEqual(R('openings'), [-149, -3.8]);

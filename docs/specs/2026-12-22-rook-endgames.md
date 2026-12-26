@@ -1,6 +1,6 @@
 # Rook endgames (Endgames > Rook endgames)
 
-A course of ten lessons for the rook endings that cost a 1700 rapid player the most points. It extends the Endgames page (it does not replace
+A course of ten lessons for the rook endings that cost a club player the most points. It extends the Endgames page (it does not replace
 `js/endgames.js`, whose older Lucena, Philidor and rook-behind lessons stay in their track).
 
 ## What a lesson has

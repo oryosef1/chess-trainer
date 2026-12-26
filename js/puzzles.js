@@ -115,7 +115,7 @@ export function rate(rating, games, puzzleRating, won) {
 }
 export const themeWords = p => p.themes.filter(t => THEME_NAMES[t] && !['long', 'veryLong'].includes(t)).map(t => THEME_NAMES[t]);
 
-// A theme lesson's puzzles (learning review 2026-12-17: they ran about 1520-1750 against his 1919): from 100 under his puzzle rating
+// A theme lesson's puzzles (learning review 2026-12-17: they ran far below the solver's rating): from 100 under his puzzle rating
 // to 150 over it, easy to hard. -> the n target ratings
 export const LESSON_WINDOW = [-100, 150];
 export function lessonTargets(rating, n = 8) {

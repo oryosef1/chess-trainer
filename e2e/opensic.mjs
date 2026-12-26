@@ -1,4 +1,4 @@
-// The Open Sicilian is his White against 1...c5 (js/najdorf.js, 2026-12-22), in place of the Alapin. On Or's profile (CT_BACKUP when it is there),
+// The Open Sicilian is his White against 1...c5 (js/najdorf.js, 2026-12-22), in place of the Alapin. On the owner's profile (CT_BACKUP when it is there),
 // phone and computer, English and Hebrew: the Openings page, the tree and line screens, learning the Accelerated Dragon line, its cards in the plan,
 // and the Alapin: nothing from it is due or new, its progress is kept, and the switch on its card puts it back.
 import { existsSync } from 'node:fs';

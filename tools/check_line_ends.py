@@ -1,6 +1,6 @@
 """Line ends: does a line stop right before the opponent's forcing reply?
 
-For every piece of every tree (Or's and Bini's, both colours) this looks at the line's END position with the opponent to move
+For every piece of every tree (both legacy profiles', both colours) this looks at the line's END position with the opponent to move
 (Stockfish, depth 22, MultiPV 2) and flags the piece when his best reply starts a forcing sequence the tree does not show:
   material  his best reply is a capture or a check, and by the first quiet point 4-6 plies on the material has changed by
             1 pawn or more, against the material at the end (when the line stops in the middle of a trade and he takes back on a
@@ -15,7 +15,7 @@ A reply that another piece of the same tree plays from that position is shown by
     ~/chess-trainer-tools/.venv/bin/python tools/check_line_ends.py --status          # ends still to search
     ~/chess-trainer-tools/.venv/bin/python tools/check_line_ends.py --report out.md   # every tree; searches what the cache lacks
     tools/check.py <file> <EXPORT> <side> --sf --ends                                  # the same check for one tree
-Trees: --trees dragon,white,gr,bini-dragon,bini-d,bini-white,najdorf (Or's and Bini's active trees, the default) and caro,slav,bini-scandi (off).
+Trees: --trees dragon,white,gr,bini-dragon,bini-d,bini-white,najdorf (both legacy profiles' active trees, the default) and caro,slav,bini-scandi (off).
 The cache is tools/.ends-cache/ (one file per shard, searches keyed by position, depth and MultiPV)."""
 import sys, os, json, glob, subprocess, argparse, hashlib, math, time
 import chess, chess.engine
@@ -28,16 +28,16 @@ SWING_MIN = 0.6       # pawns
 CLUB = {'multipv': 10, 'nodes': 120000, 'tau': 11, 'cap': 50}   # js/spar.js: MULTIPV, NODES, TAU, CAP
 
 TREES = {  # key: (label, side, js expression, active)
-    'dragon': ("Or's Accelerated Dragon", 'b', 'DRPIECES', True),
-    'white': ("Or's White (1.e4)", 'w', 'WPIECES', True),
-    'gr': ("Or's Grünfeld", 'b', 'GPIECES', True),
-    'bini-dragon': ("Bini's Dragon (2...g6)", 'b', 'BINI_DRPIECES', True),
-    'bini-d': ("Bini's Grünfeld and the rest", 'b', 'BINI_PIECES.D_PIECES', True),
-    'bini-white': ("Bini's White", 'w', 'binifyRep({ WPIECES, WORDER }).white.P', True),
-    'najdorf': ("Or's White against 1...c5: the Open Sicilian", 'w', 'NPIECES', True),
-    'caro': ("Or's Caro-Kann (off)", 'b', 'PIECES', False),
-    'slav': ("Or's Slav tree (off)", 'b', 'DPIECES', False),
-    'bini-scandi': ("Bini's Scandinavian (off)", 'b', 'BINI_PIECES.S_PIECES', False),
+    'dragon': ("Accelerated Dragon", 'b', 'DRPIECES', True),
+    'white': ("White (1.e4)", 'w', 'WPIECES', True),
+    'gr': ("Grünfeld", 'b', 'GPIECES', True),
+    'bini-dragon': ("Dragon (2...g6)", 'b', 'BINI_DRPIECES', True),
+    'bini-d': ("Grünfeld and the rest (second profile)", 'b', 'BINI_PIECES.D_PIECES', True),
+    'bini-white': ("White (second profile)", 'w', 'binifyRep({ WPIECES, WORDER }).white.P', True),
+    'najdorf': ("White against 1...c5: the Open Sicilian", 'w', 'NPIECES', True),
+    'caro': ("Caro-Kann (off)", 'b', 'PIECES', False),
+    'slav': ("Slav tree (off)", 'b', 'DPIECES', False),
+    'bini-scandi': ("Scandinavian (off)", 'b', 'BINI_PIECES.S_PIECES', False),
 }
 LOAD_JS = """
 import { pathToFileURL } from 'node:url'; import { resolve } from 'node:path';

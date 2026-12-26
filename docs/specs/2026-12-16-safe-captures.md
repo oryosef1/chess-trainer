@@ -1,13 +1,13 @@
 # Safe captures and counting trades (Part 3, module 2)
 
-Approved by Or on 2026-12-16 ("Go"). Starts after module 1 (docs/specs/2026-12-16-calculation.md) has merged: it reuses `js/srs.js`,
+Approved 2026-12-16. Starts after module 1 (docs/specs/2026-12-16-calculation.md) has merged: it reuses `js/srs.js`,
 `js/courses.js`, `js/plan.js` and the shape of the `bc` drill. Evidence: his 229 games lose 45.5 of 118 points to loose
 pieces and miscounted trades (92 blunders), 60 of them trades. The old lesson `safetake` teaches "more attackers
 usually works"; 56 of its 338 items (17%) show counts that contradict the verdict, e.g.
 `6k1/pp6/1b6/2B2rpp/3P4/2P5/PP3PPP/R5K1 b` ...Rxc5 shows "you attack 2, he defends 1": Rxc5 dxc5 Bxc5 is -1, while Bxc5
 dxc5 Rxc5 is +1 (to be confirmed by the fixture script). Its pool is 294 unsafe against 44 safe.
 Found in `classifyGame`: `pvLoss` starts from the position after his move, so his own capture plus the retake looks
-like a lost piece. On Or's seed plus backup (234 games) 66 events are `hung`; 27 remain after the fix below.
+like a lost piece. On the first seed plus backup (234 games) 66 events are `hung`; 27 remain after the fix below.
 
 ## What he learns, in order
 
@@ -47,13 +47,13 @@ like a lost piece. On Or's seed plus backup (234 games) 66 events are `hung`; 27
   8 or more, since every event is). `n >= 1` (he came out ahead): today's logic. Everything else is unchanged, so `hung`
   means a loose piece that is not his own capture. Measured by `tools/` script on the 234 games of seed plus backup: `sev`,
   `ply`, `drop` identical for every event; `hung` 66 to 27 (blunders 39 to 19), `miscount` 20 (16 blunders), `trade` 22
-  (7); Bini's seed (237 games): `hung` 67 to 24, `miscount` 19, `trade` 28. `counted` does not change (`deep` is untouched).
+  (7); the second seed (237 games): `hung` 67 to 24, `miscount` 19, `trade` 28. `counted` does not change (`deep` is untouched).
   **Seeds never re-classified**: `loadSeed` (app.js:158) calls `addGame(g, g.cls)` and both seed files carry the old `cls`
   with no `clsv`. So (a) `tools/reclassify_seeds.mjs` rewrites `data/games-seed.json` and `data/games-seed-bi-p.json`
   with the new `cls` and `clsv: 2`, and (b) `loadSeed` uses `addGame(g, g.clsv === CLSV ? g.cls : undefined)` so a stale
   seed heals itself. The first load after the bump re-classifies and rewrites every stored game once (app.js:256).
-- **Retiring drill A items.** `BC_KINDS` does not take the new kinds, so drill A's blunder pool shrinks (measured: Or 129
-  to 106, seed alone 125 to 103; Bini 121 to 94; `tests/bc.test.mjs` `>= 20` still holds). No progress is copied: once,
+- **Retiring drill A items.** `BC_KINDS` does not take the new kinds, so drill A's blunder pool shrinks (measured: the owner 129
+  to 106, seed alone 125 to 103; the second profile 121 to 94; `tests/bc.test.mjs` `>= 20` still holds). No progress is copied: once,
   `swapMig` marks each `bc` deck item whose event is now `miscount` or `trade` with `retired: true`, and `bcDueCount`,
   `bcNewCount` (it subtracts seen items), `bcDue` and the warm-up's count of 10 `bc` items skip retired ones. Swap items
   start fresh.
@@ -81,7 +81,7 @@ like a lost piece. On Or's seed plus backup (234 games) 66 events are `hung`; 27
   - *Pool, ids `swap-<gameId>-<ply>`.* **Trouble**: his `miscount` and `trade` events, plus `tactic` events that are
     captures with a swap of 3 or more captures. **Fine** (first source: his games): captures that kept his win chance
     within 5 points (`goodMoves` rule) on a square the opponent can retake, not in the first 8 plies. Mixed 1:1; fewer than
-    20 of one kind: what exists. Measured on Or (seed plus backup): 42 `miscount` and `trade` events, 22 `tactic` events that
+    20 of one kind: what exists. Measured on the owner (seed plus backup): 42 `miscount` and `trade` events, 22 `tactic` events that
     are captures (overlap not yet removed), 493 fine candidates of 1584 own captures. **Static fill**: `data/swaps.json` from
     `tools/make_swaps.py`: the old 338 items minus the 53 that start with a check, kept where SEE and Stockfish depth 20
     agree (count measured by the tool, bar 150), as a fallback for a pool under 20 and for the lesson. Items with one
@@ -113,7 +113,7 @@ like a lost piece. On Or's seed plus backup (234 games) 66 events are `hung`; 27
   after the lesson; daily flag `daily().swapNew`; pool size cached in `S.meta.swapPoolN`). Rows: "Lesson: Count the
   swap", "Count the swap: 6 due", "Count the swap: 6 new".
 - Cost, from pace (swap 60 s, bc 45 s) on the ladder 1, 3, 7, 14, 30, 60 days: reviews per day are 1.6 times the new items
-  while the pool lasts, so about 6 new + 9 due = 15 minutes a day at the peak (weeks 2 and 3, when Or's pool of about 80
+  while the pool lasts, so about 6 new + 9 due = 15 minutes a day at the peak (weeks 2 and 3, when the owner's pool of about 80
   items is introduced), 5 to 8 minutes after, under 3 by day 100. Drill A's 10 new a day is 7.5 minutes beside it, so the
   block asks for 25 to 30 minutes plus due `calc` puzzles; its cap is 60. At 5 hours the open `calcnew` queue (spare time)
   shrinks first; at 2 to 3 hours `plan()` funds blocks in order, so the late blocks (play, endgames, lesson) lose minutes
@@ -171,7 +171,7 @@ Unit (`npm test`):
    candidates after skips; `data/swaps.json` 150 or more items, every `uci` legal, `free` at most 25%; `tests/bc.test.mjs`
    `>= 20` blunder items holds.
 6. `tests/swap-he.test.mjs`: every sentence has Hebrew; `tests/explain-he.test.mjs` still green with the new kinds.
-E2E (`npm run e2e`, `e2e/swap.mjs`, Or's backup):
+E2E (`npm run e2e`, `e2e/swap.mjs`, the private backup):
 7. The lesson end to end. Drill C: right (count, then take or keep on a `trade` item); wrong (the swap steps through, the item
    returns in play-out mode; play-out right and wrong); a `pin` and an `xray` item show their sentence; a `retired` `bc` item
    does not appear in drill A.

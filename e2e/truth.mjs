@@ -1,6 +1,6 @@
 // What the app says is true on the board (2026-12-17 bug hunt "chess truth"): OP-2 the line page shows the position of the quiz, not another one.
 // No backup needed: a fresh profile has every line locked, which is exactly the case that went wrong.
-// Part 2, one truth about him (docs/specs/2026-12-19-one-truth.md), with Or's backup (CT_BACKUP), the clock at Tuesday 2026-12-15 22:00: Me, the weekly
+// Part 2, one truth about him (docs/specs/2026-12-19-one-truth.md), with the private backup (CT_BACKUP), the clock at Tuesday 2026-12-15 22:00: Me, the weekly
 // report, the roast, Past weeks and Today show the same numbers and focus names, on a phone and a computer, in English and Hebrew; Me is
 // 2 phone screens; no English in Hebrew. Shots: me-phone, me-phone-full, me-phone-he, me-computer (and -he). CT_ONLY=phone-en,computer-he picks variants.
 import { chromium } from 'playwright';
@@ -70,7 +70,7 @@ export async function oneTruth({ url, browser }) {
         return { n: sn.week.n, bpg: f(sn.week.perGame), prevBpg: f(sn.prev.perGame), pct: sn.week.pct, rating: sn.week.rating.from != null ? `${sn.week.rating.from}>${sn.week.rating.to}` : '',
           now: sn.recent.now, diff: sn.recent.diff, focus: __ct.focusSpots().map(x => x.key), focusEn: __ct.focusSpots().map(x => x.title), wk: { key: w.key, n: w.n, wins: w.wins, bpg: f(w.perGame), bpg1: (Math.round(w.perGame * 10) / 10).toFixed(1), rating: `${span.from} → ${span.to}` } };
       });
-      check(dev, 'the save is Or\'s: 35 games this week, 1.34 blunders a game, 1650 → 1710, rating 1710 (+95 in your last 40 games)', want.n === 35 && want.bpg === '1.34' && want.rating === '1650>1710' && want.now === 1710 && want.diff === 95, JSON.stringify(want));
+      check(dev, 'the save is the private backup\'s: 35 games this week, 1.34 blunders a game, 1650 → 1710, rating 1710 (+95 in your last 40 games)', want.n === 35 && want.bpg === '1.34' && want.rating === '1650>1710' && want.now === 1710 && want.diff === 95, JSON.stringify(want));
       check(dev, 'three focus spots', want.focus.length === 3, JSON.stringify(want.focus));
       // Me
       await go('me', 1800);

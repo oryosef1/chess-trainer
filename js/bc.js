@@ -147,7 +147,7 @@ export function bcStory(fenAfter, pv, me, credit = '', cpDrop = null) {
 }
 // What drill A and the lesson say once his best reply is known (a game item with its game `g`, or a puzzle item with g null): the kind of
 // reply, the story of the refutation (bcStory), what it wins when the story did not say it (the consequence), and the line as moves
-// (Or, 2026-12-17: "His reply Qxc5 is a capture. In the end he wins a rook's worth of material." was "tough to understand").
+// (2026-12-17: "His reply Qxc5 is a capture. In the end he wins a rook's worth of material." was hard to understand).
 // -> { rows, end, moves (the line's moves the board steps through) }
 export function bcRows(g, it) {
   const pz = !g, fens = pz ? null : fensOf(g), me = pz ? it.color : g.color, fenAfter = pz ? it.fenAfter : fens[it.ply + 1];
@@ -272,7 +272,7 @@ export const pzRetires = (it, ok) => isPzBc(it) && ok;
 
 /* ---- reply blunders: his blunders where his move allowed the opponent's winning reply (the leak drill A trains) ----
    classifyGame's kinds for "the reply after his move wins material or mates": hung, ignored, tactic, miscount, trade
-   (missed is his own missed win; slip, endgame and deep are not about the reply). In his 234 games: 153 of 290 counted blunders with CLSV 6
+   (missed is his own missed win; slip, endgame and deep are not about the reply). On the games measured: 153 of 290 counted blunders with CLSV 6
    (150 of 288 with CLSV 5, 129 of 278 before the engine lines were repaired to 6+ plies; 2026-12-17: tests/bc.test.mjs). */
 export const REPLY_KINDS = ['hung', 'ignored', 'tactic', 'miscount', 'trade'];
 export const replyBlunders = events => (events || []).filter(e => e.sev === 'blunder' && REPLY_KINDS.includes(e.kind)).length;

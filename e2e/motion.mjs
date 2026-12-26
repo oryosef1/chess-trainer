@@ -1,5 +1,5 @@
 // Motion (docs/specs/2026-12-17-looks.md, "Motion" and its e2e paragraph), opened with ?dev&motion (the animations run under webdriver only then).
-// Phone 390x844 and computer 1280x900, English and Hebrew, against Or's real backup (env CT_BACKUP). Checks: a navigation adds the enter animation, gone within
+// Phone 390x844 and computer 1280x900, English and Hebrew, against the real private backup (env CT_BACKUP). Checks: a navigation adds the enter animation, gone within
 // --dur-m + 100ms, and a click 50ms after the route lands works; Back slides the other way (mirrored in Hebrew); a routeIdle redraw does not animate; the roast
 // overlay does not move during its enter; a right answer adds one burst node gone after 600ms; a wrong one shakes the message, not the board; a label badge pops
 // once; a count-up's text holds the final value at once and its painted value reaches it within --dur-l + 100ms (and the i18n observer sees no write); under

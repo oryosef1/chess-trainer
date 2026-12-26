@@ -1,5 +1,5 @@
 // One truth about him (docs/specs/2026-12-19-one-truth.md): js/stats.js computes every label once, with one window each, and every screen reads it.
-// Always: small fixtures with exact numbers, and the seed games (data/games-seed.json). With CT_BACKUP: the fixture save Or's app makes from the seed and his
+// Always: small fixtures with exact numbers, and the seed games (data/games-seed.json). With CT_BACKUP: the fixture save the owner's app makes from the seed and his
 // backup (deduplicated as loadBackupMemory and loadSeed do), with the clock at 2026-12-15 22:00, and his real numbers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -161,8 +161,8 @@ test('app.js counts nothing itself: no window, rating series or per-game rate of
   assert.match(src, /const villainStats = \(\) => SX\.villains\(saveOf\(\)\)/); assert.match(src, /const nBl = g => SX\.blundersOf\(g, S\.labels\)/);
 });
 
-/* ---------- Or's backup: his real numbers ---------- */
-test('Or\'s save on Tuesday Dec 15, 22:00: This week, Last week, the rating, Past weeks and the roast agree', { skip: !BACKUP && 'CT_BACKUP not set' }, () => {
+/* ---------- the private backup: its real numbers ---------- */
+test('the private save on Tuesday Dec 15, 22:00: This week, Last week, the rating, Past weeks and the roast agree', { skip: !BACKUP && 'CT_BACKUP not set' }, () => {
   const s = realSave(true), sn = SX.snapshot(s);
   assert.equal(s.games.length, 228); // 219 seed games and 9 of the backup's 15 (6 are seed games under another id)
   // This week = Dec 9 to Dec 15 (it was the Sunday week on Me and the last 7 x 24 hours on the report)
@@ -174,7 +174,7 @@ test('Or\'s save on Tuesday Dec 15, 22:00: This week, Last week, the rating, Pas
   const [w13, w6] = sn.weeks;
   assert.deepEqual([w13.key, w13.n, w13.wins, SX.perGameText(w13.perGame)], ['2026-12-13', 16, 9, '0.81']);
   assert.deepEqual([w6.key, w6.n, w6.wins, SX.perGameText(w6.perGame)], ['2026-12-06', 74, 29, '1.28']);
-  // the roast of Dec 13 to Dec 19: its cover and trend are those rows; its rating runs from after Dec 12's last game (1662), was 1654 (the first game's)
+  // the roast of Dec 13 to Dec 19: its cover and trend are those rows; its rating runs from after Dec 12's last game, not from the first game of the week
   const R = roastWeek(s.games, s.cls, s.labels, { weekKey: '2026-12-13' }), c = R.cards[0], t = R.cards.find(x => x.id === 'trend');
   assert.deepEqual([c.nGames, c.wins, c.start, c.end], [16, 9, 1662, 1710]);
   assert.deepEqual([t.rows[1].now, t.rows[1].before], ['0.8', '1.3']);

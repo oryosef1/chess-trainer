@@ -1,7 +1,7 @@
-// The start on the real load path (db mode, the firebase modules and Firestore faked: e2e/fakefb.mjs), as Or's phone meets it: a device that has
+// The start on the real load path (db mode, the firebase modules and Firestore faked: e2e/fakefb.mjs), as a phone meets it: a device that has
 // opened his profile before keeps its config copy (ctUid, ctCfg), so the 3.6 MB seed file is requested at once, before the sign-in and before the
 // saved settings (v44 did; v45 waited for the settings, so the download began only when the games' own download did, on one slow link, and the
-// load went past the "stuck" screen on his phone, 2026-12-19). Checks: the seed request is made before the first read of the saved data, the load
+// load went past the "stuck" screen on a phone, 2026-12-19). Checks: the seed request is made before the first read of the saved data, the load
 // finishes (Today drawn, no stuck screen, the seed in) and the stuck screen would say where it waits (window.__stage). A v44 device (only
 // ccUser:<profile>, no ctCfg) takes the same path. A stranger's device requests no seed.
 //   node e2e/loadorder.mjs

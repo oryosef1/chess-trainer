@@ -86,7 +86,7 @@ test('the Hebrew follows the glossary (the banned words, masculine address) and 
     assert.ok(!/[A-Za-z]{2}/.test(t.replace(/\{m\}/g, '')), 'English in the Hebrew line: ' + t);
   }
   for (const v of V.VOICES) for (const t of [V.NAME[v].he, V.BLURB[v].he, V.PREVIEW[v].he]) for (const [re, why] of BANNED) assert.ok(!re.test(t), `${why}: ${t}`);
-  // the friend speaks like a teenager would (the examples Or gave), and the others do not
+  // the friend speaks like a teenager would (from the examples given), and the others do not
   const friend = V.SLOTS.flatMap(s => V.linesOf('friend', 'he', s)).join(' | ');
   for (const w of ['אחי', 'וואלה', 'סבבה', 'יאללה']) assert.ok(friend.includes(w), w);
   for (const v of ['savage', 'gm']) assert.ok(!/אחי|וואלה|יאללה/.test(V.SLOTS.flatMap(s => V.linesOf(v, 'he', s)).join(' ')), v);

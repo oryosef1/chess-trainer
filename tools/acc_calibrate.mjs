@@ -93,7 +93,7 @@ function cachedEvals(nodes = NODES) {
 }
 const fensOfGame = g => { const c = new Chess(g.startFen), f = [c.fen()]; for (const s of g.san) { c.move(s); f.push(c.fen()); } return f; };
 // Every game with its evaluations (ev[0..N], null where the game is over): stored first, else the shards' cache. -> { games, missing }
-// The games searched with Stockfish: every one of the first user's (Or's) and the sanity game, then a sample of --extra (default 250) of the
+// The games searched with Stockfish: every one of the first user's and the sanity game, then a sample of --extra (default 250) of the
 // others' rapid and blitz games, spread by a hash of the id (the seeds' games have stored evaluations and are all used).
 const EXTRA = +arg('--extra', 250);
 const hashOf = id => { let h = 2166136261; for (const ch of String(id)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h; };
@@ -138,7 +138,7 @@ async function shard(i, n) {
   console.log(`shard ${i}/${n} finished: ${made} searches in ${Math.round((Date.now() - t0) / 1000)} s`);
 }
 
-// the sanity game of 2026-12-18 (Or was Black; no chess.com number yet)
+// the sanity game of 2026-12-18 (the user had Black; no chess.com number yet)
 export const SANITY = { id: '189939130130', url: 'https://www.chess.com/game/189939130130', user: 'oryosef2030', white: '?', black: 'oryosef2030', wElo: 1700, bElo: 1700, tc: '600', tclass: 'rapid', result: '1-0', acc: { w: null, b: null },
   pgn: '1. e4 c5 2. Nf3 Nc6 3. Bb5 g6 4. Bxc6 dxc6 5. O-O Bg7 6. d3 e5 7. a3 Nf6 8. Nxe5 O-O 9. Re1 Re8 10. Nf3 Bg4 11. Nbd2 Qd6 12. h3 Bxf3 13. Nxf3 Nd7 14. Rb1 Qf6 15. Be3 Ne5 16. Bxc5 Rad8 17. Bxa7 Nxf3+ 18. Qxf3 Qg5 19. Be3 Qh4 20. Qg4 Qf6 21. Bg5 Qd6 22. Bxd8 Rxd8 23. c3 Be5 24. d4 Bg7 25. e5 Qd5 26. Rbd1 h5 27. Qe2 Re8 28. f4 f6 29. c4 Qe6 30. d5 cxd5 31. cxd5 Qb6+ 32. Kh1 fxe5 33. d6 exf4 34. Qxe8+ 1-0' };
 { const c = new Chess(); c.loadPgn(SANITY.pgn); const h = c.history({ verbose: true }); SANITY.san = h.map(x => x.san); SANITY.uci = h.map(x => x.lan); }

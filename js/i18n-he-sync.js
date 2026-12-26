@@ -54,7 +54,7 @@ export const HE_SYNC = {
   'Checking Lichess…': 'בודק ב־Lichess…',
   'That Lichess account is closed.': 'החשבון הזה ב־Lichess סגור.',
   'Saved. Your new games come in by themselves.': 'נשמר. המשחקים החדשים שלך יגיעו מעצמם.',
-  // the Games list row of a blitz game (Lichess's and Bini's): "White · Blitz 3+2 · ..." splits at the Blitz tag
+  // the Games list row of a blitz game (Lichess's and other blitz games): "White · Blitz 3+2 · ..." splits at the Blitz tag
   'White ·': 'לבן ·', 'Black ·': 'שחור ·',
   // what the app says about itself (js/app.js): the save note, the not-synced note, the error bar, the screen when saved progress did not
   // load, and the Import screen's report

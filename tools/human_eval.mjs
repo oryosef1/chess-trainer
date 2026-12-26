@@ -1,5 +1,5 @@
-// The human-bot measure (docs/specs/2026-12-19-human-bot.md): how often does each opponent model pick the move his real opponents (1400-1700)
-// picked, in his games? Needs tools/.human-cache/sf-*.json (tools/human_sf.mjs). CT_BACKUP=backup.json adds its games.
+// The human-bot measure (docs/specs/2026-12-19-human-bot.md): how often does each opponent model pick the move the real opponents
+// picked, in the stored games? Needs tools/.human-cache/sf-*.json (tools/human_sf.mjs). CT_BACKUP=backup.json adds its games.
 //   node tools/human_eval.mjs [--fit]   (--fit also fits the own move-choice model and scores it on held-out games)
 // "match" of a model that samples = the chance it picks the human move (mean over positions); "top-1" = how often its most likely move is his.
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -15,7 +15,7 @@ const ROOT = new URL('..', import.meta.url).pathname, DIR = ROOT + 'tools/.human
 const sf = {};
 for (const f of readdirSync(DIR).filter(f => /^sf-\d+\.json$/.test(f))) Object.assign(sf, JSON.parse(readFileSync(DIR + f, 'utf8')));
 const set = humanSet().filter(x => sf[x.key] && sf[x.key].length);
-console.log(`${set.length} opponent moves in ${new Set(set.map(x => x.id)).size} games (opponents rated 1400-1700)`);
+console.log(`${set.length} opponent moves in ${new Set(set.map(x => x.id)).size} games (real opponents)`);
 const nets = {}; const net = lvl => nets[lvl] || (nets[lvl] = M.parseNet(gunzipSync(readFileSync(ROOT + `models/maia1/maia-${lvl}.pb.gz`))));
 const legalOf = c => c.moves({ verbose: true }).map(m => m.from + m.to + (m.promotion || ''));
 

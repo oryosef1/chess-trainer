@@ -1,5 +1,5 @@
 // What changed hands along a line, named by piece (content review 2026-12-17, S1): "a bishop for a pawn", "the exchange (a rook for a knight)",
-// "an even trade". A net count alone hides the trade (a bishop for a pawn read "two pawns", Or's own weak spot), so every sentence that says
+// "an even trade". A net count alone hides the trade (a bishop for a pawn read "two pawns", a weak spot of the reader's), so every sentence that says
 // how much material a line wins goes through here: js/explain.js, js/convtext.js, js/bc.js and app.js (whyNotText).
 // Pure (no DOM). Hebrew for every phrase: js/i18n-he-facts.js; tests/facts.test.mjs.
 import { Chess } from '../lib/chess.js';
@@ -99,7 +99,7 @@ function listWords(s, your = false) {
 
 // What `me` loses along the line, for "he wins ___" or "the line wins him ___": a clean win names the pieces ("a rook", "a queen", "two pawns",
 // "a rook and a pawn"; a lone knight or bishop is "a piece"), and only pieces too mixed to name keep the value words ("a rook's worth of
-// material": Or, 2026-12-17, "tough to understand" when the rook his line won was told that way); a trade names both sides ("a bishop for a
+// material": 2026-12-17, a rook the line won, told that way, was hard to understand); a trade names both sides ("a bishop for a
 // pawn", "the exchange (a rook for a knight)"), or, when it is too mixed to say in a few words, says its value as a value ("material worth 2
 // pawns"): never the value words of a clean win. '' when the line wins nothing.
 export function wonWords(t) {

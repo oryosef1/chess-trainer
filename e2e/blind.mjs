@@ -1,4 +1,4 @@
-// See it blind (docs/specs/2026-12-19-visualise.md), with Or's backup (CT_BACKUP) in memory mode: a round of each drill and a short blind game on the
+// See it blind (docs/specs/2026-12-19-visualise.md), with the private backup (CT_BACKUP) in memory mode: a round of each drill and a short blind game on the
 // phone in English and Hebrew and on a 3440 screen, with right and wrong answers, an illegal try, a peek, the summary and Home.
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/blind.mjs      (CT_ONLY=phone-en,phone-he,wide-en picks devices)
 // Shots: blind-<squares|paths|follow|puzzles|lines|game|game-lastmove|game-ghost>-phone-{en,he}, blind-train-3440, blind-squares-3440.

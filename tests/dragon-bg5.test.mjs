@@ -10,7 +10,7 @@ test('the 9.Bg5 piece: in the learning order, right group, quiz answer ...h6, fr
   assert.ok(P.moves.startsWith('e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Nxc6 bxc6 Be3 Nf6 Bc4 e6 Bg5 h6 '));
   assert.equal(P.quiz.options[P.quiz.answer].san, 'h6');
   assert.ok(P.quiz.options.some(o => o.san === 'd5') && P.quiz.options.some(o => o.san === 'O-O'));
-  assert.ok(BINI_DRPIECES.some(x => x.id === P.id), 'Bini reaches it through 5.Nc3 Nc6 too');
+  assert.ok(BINI_DRPIECES.some(x => x.id === P.id), 'the 2...g6 order reaches it through 5.Nc3 Nc6 too');
 });
 test('the note: 9...d5? then 10.e5!, the pattern in words, all legal', () => {
   assert.equal(P.trap.start.split(' ').slice(-1)[0], 'Bg5');

@@ -1,11 +1,11 @@
 # The weekly roast
 
-Approved by Or on 2026-12-16 ("great"), revised after a review against the code and his real weeks (scratchpad `rr/`). One builder lane; builds after the game-review batch (lanes 0, R, S) has merged, because it reads the
+Approved 2026-12-16 ("great"), revised after a review against the code and real weeks of games (scratchpad `rr/`). One builder lane; builds after the game-review batch (lanes 0, R, S) has merged, because it reads the
 move labels (`js/review.js`). Find code by name, not line number.
 
 ## Why
 
-Or, 2026-12-16: "i want to make a recap on every week that show you the worst moves laugh at you etc". His picks: **savage**, as **story
+Decided 2026-12-16: a weekly recap that shows the worst moves and laughs at them: **savage**, as **story
 cards** (full-screen cards you tap through, like Spotify Wrapped), popping up once a week.
 
 Rules for every line it says:
@@ -25,7 +25,7 @@ Rules for every line it says:
 - **Me page**: a "Weekly roast" row opens the latest week; a list of the past 8 weeks opens any of them (computed from his games, nothing
   else stored).
 - Fewer than 3 games: no pop-up; the Me row shows "Only {n} games this week. The roast needs material."
-- Bini's profile gets his own roast from his games.
+- The second profile gets his own roast from his games.
 
 ## The cards (in this order; a card with no data is skipped)
 
@@ -54,7 +54,7 @@ claims. "Blunders" = `labelCounts(g).blunders` (as everywhere in the app). **A m
    increment × his moves − his last clock, from `g.tc` and `g.clk`); games without clocks are left out.
 7. **The opening that betrayed you**: games grouped by `openingName()` cut after its first Defense/Game/Opening/Attack/Gambit/System
    word (unnamed games skipped); the group with the lowest score over 3 or more games, shown when under 50%. The 1...d5 line ("It's not a
-   phase.") only when that group is 1...d5, under 50%, and the profile is Or's (for Bini the Scandinavian is his repertoire).
+   phase.") only when that group is 1...d5, under 50%, and the profile is the owner's (for the second profile the Scandinavian is his repertoire).
 8. **Fine, this one was good**: his best move of the week (a Brilliant, else a Great; skipped when neither), on a board. One kind line,
    still dry.
 9. **Against last week**: accuracy (lane 0, his side, average over games), blunders per game, Misses per game, each with an arrow up or
@@ -102,11 +102,11 @@ Unit (`npm test`):
    gives no roast.
 3. Real data, always on `data/games-seed.json` and `games-seed-bi-p.json` (plus `CT_BACKUP` when set): every week builds; every
    placeholder in every chosen template is filled; each chosen line's condition holds on its facts (no "threw it" for a won game, no
-   time claim under 1 s); a move appears on one card only; the fix button's weak spot has items; no 1...d5 card for Bini or at 50%+;
+   time claim under 1 s); a move appears on one card only; the fix button's weak spot has items; no 1...d5 card for the second profile or at 50%+;
    the same week gives the same text twice.
 4. Every template has Hebrew with matching placeholders, checked through `mask()` as `review-he.test` does (`tests/roast-he.test.mjs`);
    no template contains a word from a short banned list (insults, swearing); `sw.js` SHELL covers the new imports.
-E2E (`e2e/roast.mjs`, Or's backup, clock fixed to a Sunday):
+E2E (`e2e/roast.mjs`, the private backup, clock fixed to a Sunday):
 5. The roast pops up once on the first open of the week and not again in the same page (memory mode loses `S.meta` on reload; or seed
    `roastSeen` in the backup's meta), and not while a game of that week is queued; tapping and swiping go forward and back; × closes; the Me row
    reopens it and lists past weeks; the fix button opens its drill.

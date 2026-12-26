@@ -21,7 +21,7 @@ Until the secret exists the job runs, prints `FIREBASE_SA not set: skipping` and
 ## What it does, every 30 minutes
 
 - Lists the app's users and their profiles (`users/<uid>/data/app` and `p-<profile>`), reads each profile's Chess.com username
-  (`ccUser`), its "games to bring in" setting (rapid, or rapid and blitz) and, for Or's and Bini's profiles, their seed file.
+  (`ccUser`), its "games to bring in" setting (rapid, or rapid and blitz) and, for the owner's and the second profile's profiles, their seed file.
   A profile without a Chess.com name, or whose games come from Lichess only, is left alone (Lichess is not read by the job).
 - Fetches this month's games from `api.chess.com` (last month's too in a month's first 3 days) with the User-Agent
   `chess-trainer-cloud/1.0 (github.com/oryosef1/chess-trainer)`. A 429 or a server error is waited out and asked again: 4 tries in all (3 retries, after 5, 15 and 45 seconds unless Chess.com says
