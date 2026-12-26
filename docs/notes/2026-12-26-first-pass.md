@@ -87,3 +87,19 @@ Nothing on a device below 1.4 million nodes a second (0.35 s is under 500k nodes
 
 The wait for the first question is this pass plus the deep check of the first moment's positions (`budget('deep')`: 7 s a position on a
 computer, 4 s on a phone), which this change leaves alone.
+
+## In the browser
+
+A game pasted on the app's import page, before and after interleaved, 5 games of 53 to 71 positions, mean seconds from the paste. One
+10-core desktop that was busy with other work (1-minute load 7 to 117), so single times are rough. "Phone" is the phone layout and the lite
+engine on the same desktop, not a phone. Threaded runs had `crossOriginIsolated` true; one-thread runs had the service worker blocked.
+
+| | first pass before / after | first question before / after | whole analysis before / after |
+|---|---|---|---|
+| computer, full, 8 threads, 2.5-2.8M nodes a second | 24.5 / 10.9 | 48.3 / 28.6 | 157 / 135 |
+| phone, lite, 6 threads, 3.7-4.1M | 22.8 / 8.6 | 34.7 / 18.5 | 107 / 92 |
+| computer, full, 1 thread, 0.38M (below the cap: same budget) | 20.0 / 19.3 | 39.4 / 39.6 | 151 / 151 |
+
+The first question came sooner in all 10 threaded pairs (computer 7 to 41 s, phone 13 to 19 s). About 14 s of that is the first pass; the
+rest of the computer's mean difference is in the deep check, whose budget did not change, and is read as load. The threaded runs searched 1
+(computer) and 2 (phone) more positions a game deeply after the change, more than the offline measurement's 0.5 (5 games: not settled).
