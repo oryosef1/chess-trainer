@@ -112,7 +112,7 @@ test('due now and waiting cards', () => {
 const BACKUP = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
 const backupDeck = () => JSON.parse(readFileSync(BACKUP, 'utf8')).deck;
 
-test('ensure cards on Or\'s backup', { skip: !BACKUP && 'CT_BACKUP not set' }, () => {
+test('ensure cards on the private backup', { skip: !BACKUP && 'CT_BACKUP not set' }, () => {
   const deck = backupDeck(), live = new Set(TREES.flatMap(T => T.P.map(P => P.id)));
   const items = Object.values(deck).filter(x => x.kind === 'caro2'), liveItems = items.filter(x => live.has(x.piece));
   assert.equal(liveItems.length, 28);

@@ -1,6 +1,6 @@
 // Move cards (docs/specs/2026-12-16-move-cards.md, acceptance tests 7-10): the review asks the due moves, a slip costs one card,
 // learning stops at the daily budget, new moves come back after 30 minutes, and the new screens hold up on phone and computer in English and Hebrew.
-// Needs CT_BACKUP (Or's backup) for the review tests; skips them without it.
+// Needs CT_BACKUP (the private backup) for the review tests; skips them without it.
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
@@ -676,7 +676,7 @@ export async function cards({ url, browser }) {
       await close();
     }
   }
-  /* 11. Bini's profile: his trees are swapped in, the Dragon and the Grünfeld are off, and cards are made for his trees only */
+  /* 11. The second profile: its trees are swapped in, the Dragon and the Grünfeld are off, and cards are made for its trees only */
   if (backup && want(11)) {
     const { writeFileSync, readFileSync, mkdtempSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
     const dir = mkdtempSync(join(tmpdir(), 'ct-bini-')), file = join(dir, 'bini-backup.json');
@@ -686,38 +686,38 @@ export async function cards({ url, browser }) {
     try {
       await openApp(page, 'today'); await loadBackup(page, file);
       const info = await ct(page, () => ({ active: __ct.activeTrees().map(T => T.key), off: [__ct.TREES.dragon.off, __ct.TREES.gr.off], caroOff: __ct.TREES.caro.off, cardTrees: Object.keys(__ct.S.cards), bad: Object.entries(__ct.S.cards).flatMap(([k, m]) => Object.keys(m).filter(id => !__ct.regOf(__ct.TREES[k]).cards.has(id))).length, n: Object.values(__ct.S.cards).reduce((a, m) => a + Object.keys(m).length, 0) }));
-      check(JSON.stringify(info.active) === '["white","dragon","d"]' && info.off[1] && info.caroOff, "Bini's profile has three trees, the Dragon in place of his Scandinavian: " + JSON.stringify(info));
+      check(JSON.stringify(info.active) === '["white","dragon","d"]' && info.off[1] && info.caroOff, "the second profile has three trees, the Dragon in place of its Scandinavian: " + JSON.stringify(info));
       check(!info.cardTrees.includes('gr') && info.bad === 0, 'no cards for the trees that are off, none outside his registry: ' + JSON.stringify(info));
       for (const r of ['today', 'openings', 'white', 'dtree', 'dragon', 'spar', 'settings', 'settings-training', 'settings-board', 'settings-look', 'settings-sound', 'settings-games', 'settings-language', 'settings-data', 'settings-engine']) { await page.evaluate(h => { location.hash = h; }, r); await page.waitForTimeout(900); }
-      for (const r of ['caro', 'caroline-trunk', 'grtree']) { await page.evaluate(h => { location.hash = h; }, r); await page.waitForTimeout(900); check(await page.evaluate(() => location.hash) === '#openings', `#${r} goes to the Openings page for Bini`); }
-      const bt = await page.innerText('#view'); check(/Accelerated Dragon/.test(bt) && /Your answer to 1\.e4/.test(bt) && !/Scandinavian|Caro-Kann/.test(bt), "Bini's Openings page shows the Dragon and no Scandinavian tree: " + bt.slice(0, 200));
-      check(await page.evaluate(() => __ct.activeTrees().filter(T => T.slot === 'e4').every(T => !T.P.some(P => P.moves.startsWith('e4 d5')))), "no active Black tree of Bini's has 1.e4 d5, so the price line shows");
-      const sc = await noHorizontalScroll(page); check(sc.ok, 'no horizontal scroll for Bini');
-      check(errs.list.length === 0, "errors on Bini's profile: " + errs.list.join(' | '));
-      rows.push({ test: '11 Bini', cards: info.n });
+      for (const r of ['caro', 'caroline-trunk', 'grtree']) { await page.evaluate(h => { location.hash = h; }, r); await page.waitForTimeout(900); check(await page.evaluate(() => location.hash) === '#openings', `#${r} goes to the Openings page for the second profile`); }
+      const bt = await page.innerText('#view'); check(/Accelerated Dragon/.test(bt) && /Your answer to 1\.e4/.test(bt) && !/Scandinavian|Caro-Kann/.test(bt), "the second profile's Openings page shows the Dragon and no Scandinavian tree: " + bt.slice(0, 200));
+      check(await page.evaluate(() => __ct.activeTrees().filter(T => T.slot === 'e4').every(T => !T.P.some(P => P.moves.startsWith('e4 d5')))), "no active Black tree of the second profile has 1.e4 d5, so the price line shows");
+      const sc = await noHorizontalScroll(page); check(sc.ok, 'no horizontal scroll for the second profile');
+      check(errs.list.length === 0, "errors on the second profile: " + errs.list.join(' | '));
+      rows.push({ test: '11 second profile', cards: info.n });
     } catch (e) { failures.push('11: ' + e.message.split('\n')[0]); }
     await close();
   }
-  /* 14. Or's profile: the Accelerated Dragon is his answer to 1.e4 and the Caro-Kann is off (kept, not deleted); ?dev&caro brings it back */
+  /* 14. The owner profile: the Accelerated Dragon is its answer to 1.e4 and the Caro-Kann is off (kept, not deleted); ?dev&caro brings it back */
   if (backup && want(14)) {
     const { page, close } = await launch({ phone: true, baseURL: url, browser });
     const errs = errors(page);
     try {
       await openApp(page, 'today'); await loadBackup(page, backup);
       const info = await ct(page, () => ({ active: __ct.activeTrees().map(T => T.key), caroCards: Object.keys(__ct.S.cards.caro || {}).length, k: Object.keys(__ct.S.deck).filter(k => /^k-/.test(k)).length }));
-      check(JSON.stringify(info.active) === '["white","najdorf","dragon","gr"]', "Or's trees are White, the Open Sicilian, the Dragon and the Grünfeld: " + JSON.stringify(info));
+      check(JSON.stringify(info.active) === '["white","najdorf","dragon","gr"]', "the owner's trees are White, the Open Sicilian, the Dragon and the Grünfeld: " + JSON.stringify(info));
       check(info.k > 0, "his Caro progress (the k- markers) is kept: " + JSON.stringify(info));
       await page.evaluate(() => { location.hash = 'openings'; }); await page.waitForTimeout(900);
       const t = await page.innerText('#view');
       check(/Accelerated Dragon/.test(t) && /Your answer to 1\.e4/.test(t) && !/Caro-Kann/.test(t), 'the Openings page shows the Dragon as his answer to 1.e4 and no Caro-Kann: ' + t.slice(0, 200));
       for (const r of ['caro', 'caroline-trunk']) { await page.evaluate(h => { location.hash = h; }, r); await page.waitForTimeout(900); check(await page.evaluate(() => location.hash) === '#openings', `#${r} goes to the Openings page`); }
       check(errs.list.length === 0, 'errors on the Openings page: ' + errs.list.join(' | '));
-      rows.push({ test: '14 Or without the Caro', cards: info.caroCards });
+      rows.push({ test: '14 owner without the Caro', cards: info.caroCards });
     } catch (e) { failures.push('14: ' + e.message.split('\n')[0]); }
     await close();
   }
-  /* 15. Bini's Dragon (Or, 2026-12-18): his profile, from his own seed games, shows the Accelerated Dragon through his move order 2...g6 4...Bg7
-     (no backup needed: a backup with only his username loads data/games-seed-bi-p.json) */
+  /* 15. The 2...g6 Dragon (2026-12-18): the second profile, from its own seed games, shows the Accelerated Dragon through its move order 2...g6 4...Bg7
+     (no backup needed: a backup with only its username loads data/games-seed-bi-p.json) */
   if (want(15)) {
     const { writeFileSync, mkdtempSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
     const file = join(mkdtempSync(join(tmpdir(), 'ct-bini-g6-')), 'bini-only.json');
@@ -727,19 +727,19 @@ export async function cards({ url, browser }) {
       const errs = errors(page);
       try {
         await openApp(page, 'today'); await loadBackup(page, file);
-        // his own games: the app keeps the seed it loaded first (Or's, in dev memory mode), so his seed file is read here and matched against his tree
+        // its own games: the app keeps the seed it loaded first (the owner's, in dev memory mode), so its seed file is read here and matched against its tree
         const info = await ct(page, async () => {
-          const seed = (await (await fetch('data/games-seed-bi-p.json')).json()).filter(g => parseInt(g.tc, 10) >= 600 && g.end <= 1797170984); // his rapid games to Dec 13, the ones his tree was built from (his blitz since leaves the book sooner)
+          const seed = (await (await fetch('data/games-seed-bi-p.json')).json()).filter(g => parseInt(g.tc, 10) >= 600 && g.end <= 1797170984); // the rapid games to Dec 13, the ones the tree was built from (blitz games leave the book sooner)
           const T = __ct.TREES.dragon, mine = seed.filter(g => g.color === 'b' && g.san.slice(0, 4).join(' ') === 'e4 c5 Nf3 g6');
           return { user: __ct.S.meta.ccUser, seed: seed.length, start: T.P.slice(0, 3).map(P => P.moves), nc6: T.P.filter(P => P.moves.startsWith('e4 c5 Nf3 Nc6')).map(P => P.id),
             ids: T.P.map(P => P.id), order: T.order.slice(0, 4), next: (__ct.treeNext(T) || {}).id, games: mine.length, inBook: mine.map(g => (__ct.caroMatch(g) || { L: 0 }).L),
             bg7: mine.filter(g => g.san.slice(4, 8).join(' ') === 'd4 cxd4 Nxd4 Bg7').map(g => (__ct.caroMatch(g) || { L: 0 }).L) };
         });
-        check(info.user === 'bi-p' && info.seed > 100, `${lang}: Bini's profile with his seed games: ` + JSON.stringify({ user: info.user, seed: info.seed }));
+        check(info.user === 'bi-p' && info.seed > 100, `${lang}: the second profile with its seed games: ` + JSON.stringify({ user: info.user, seed: info.seed }));
         check(JSON.stringify(info.start) === JSON.stringify(['e4 c5', 'e4 c5 Nf3 g6', 'e4 c5 Nf3 g6 d4 cxd4 Nxd4 Bg7']) && !info.nc6.length, `${lang}: his Dragon starts 2...g6 3.d4 cxd4 4.Nxd4 Bg7 and has no 2...Nc6 line: ` + JSON.stringify(info.start) + ' ' + info.nc6.join());
         check(['adg-qxd4', 'adg-c4', 'adg-c3', 'adg-nc3', 'adg-bc4', 'adg-5be3', 'adg-5nb3', 'ad-nc3', 'ad-maroczy'].every(id => info.ids.includes(id)) && info.order.join() === 'ad-start,adg-nf3,adg-trunk,adg-qxd4', `${lang}: his tries and the shared lines are in his tree: ` + info.order.join());
         check(info.next === 'ad-start' || info.next === 'adg-nf3', `${lang}: the next line to learn is his start: ` + info.next);
-        // his own games with 2...g6 now stay in the book past move 3 (with Or's tree they left it at 2...g6), his 4...Bg7 games to move 7
+        // its own games with 2...g6 now stay in the book past move 3 (with the owner's tree they left it at 2...g6), its 4...Bg7 games to move 7
         check(info.games >= 6 && info.inBook.every(L => L >= 5) && info.bg7.length >= 3 && info.bg7.every(L => L >= 12), `${lang}: his 2...g6 games stay in his tree: ` + JSON.stringify(info.inBook) + ' 4...Bg7: ' + JSON.stringify(info.bg7));
         await page.evaluate(() => { location.hash = 'dragon'; }); await page.waitForTimeout(1200);
         await openChapters(page);
@@ -759,9 +759,9 @@ export async function cards({ url, browser }) {
           if (lang === 'he') { await page.waitForTimeout(500); const en = (await visibleEnglish(page)).filter(x => !/^[\w-]+$/.test(x)); check(!en.length, `he: English left on the ${id} line page: ${JSON.stringify(en.slice(0, 6))}`); }
           else if (id === 'adg-qxd4') await shot(page, 'bini-dragon-qxd4');
         }
-        const sc = await noHorizontalScroll(page); check(sc.ok, `${lang}: no horizontal scroll on Bini's Dragon`);
-        check(errs.list.length === 0, `${lang}: errors on Bini's Dragon: ` + errs.list.join(' | '));
-        rows.push({ test: '15 Bini 2...g6 ' + lang, cards: info.ids.length });
+        const sc = await noHorizontalScroll(page); check(sc.ok, `${lang}: no horizontal scroll on the 2...g6 Dragon`);
+        check(errs.list.length === 0, `${lang}: errors on the 2...g6 Dragon: ` + errs.list.join(' | '));
+        rows.push({ test: '15 2...g6 ' + lang, cards: info.ids.length });
       } catch (e) { failures.push(`15 ${lang}: ` + e.message.split('\n')[0]); }
       await close();
     }

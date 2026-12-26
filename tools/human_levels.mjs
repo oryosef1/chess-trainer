@@ -1,5 +1,5 @@
-// Which Maia rating (and temperature) plays like his 1400-1700 opponents? Every 2nd opponent move of the human set, Maia 1100..1900, temperature 1 / 0.7 / 0.5:
-// how well it predicts his move (top-1, -ln p) and what it gives away (win% lost a move, plies 17-40) next to what his opponents gave away. Needs the sf cache.
+// Which Maia rating (and temperature) plays like the human opponents of the measured games? Every 2nd opponent move of the human set, Maia 1100..1900, temperature 1 / 0.7 / 0.5:
+// how well it predicts his move (top-1, -ln p) and what it gives away (win% lost a move, plies 17-40) next to what those opponents gave away. Needs the sf cache.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { Chess } from '../lib/chess.js';

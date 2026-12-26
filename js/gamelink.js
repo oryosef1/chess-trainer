@@ -1,4 +1,4 @@
-// A shared game as a link (Or, 2026-12-23: "i want who i shared with to be able to see the game by clicking a link like in chess.com").
+// A shared game as a link (2026-12-23: whoever it is shared with sees the game by opening a link, as on chess.com).
 // The whole game is inside the link, after the #: no server keeps it, nobody signs in to open it, and the part after a # is not sent to any server.
 // js/pgnshare.js makes the link, game.html (js/gamepage.js) opens it. Pure: no DOM. A link is something anyone can write by hand, so read() trusts
 // nothing: every move must be legal, every length is checked, and anything wrong gives null.

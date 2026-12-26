@@ -2,7 +2,7 @@
 // 1 an even trade is never "he wins a piece" (whyNotText); 2 a trade is named, never told as its net count (js/trade.js); 3 "his idea" is never
 // his plain recapture; 4 "worse" and "better" are the absolute bands; 5 lesson facts match the board (every claim template of
 // data/positional.json and data/models.json, the space course, the Anderssen Attack names); 10 a defended queen is a trade, and the piece that
-// falls next is named. Real examples: the seed games, and tests/fixtures/facts.json (cut from Or's backup by tools/make_facts_fixture.mjs).
+// falls next is named. Real examples: the seed games, and tests/fixtures/facts.json (cut from the private backup by tools/make_facts_fixture.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -190,7 +190,7 @@ test('4: worseWords in every case', () => {
 test('10: e5eded9b 31.Qc5+ is a queen trade, and the rook on e4 is what falls', () => {
   const g = game('e5eded9b'), x = explain(g, ev(g, 60));
   assert.doesNotMatch(all(x), /queen on c5 can be taken/);
-  // a clean win names its pieces: "a rook", not "a rook's worth of material" (Or, 2026-12-17: "tough to understand")
+  // a clean win names its pieces: "a rook", not "a rook's worth of material" (decided 2026-12-17)
   assert.deepEqual(x.lines, ['After Qc5+, he can take your queen on c5, but you take back: Qxc5 Bxc5.', 'Then Rxe4 takes your rook on e4, and the line wins him a rook.']);
 });
 

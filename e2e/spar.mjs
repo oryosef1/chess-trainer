@@ -1,4 +1,4 @@
-// Opening sparring v2 (docs/specs/2026-12-18-sparring.md, acceptance tests 11-18 and 20), with Or's backup (CT_BACKUP) in memory mode.
+// Opening sparring v2 (docs/specs/2026-12-18-sparring.md, acceptance tests 11-18 and 20), with the private backup (CT_BACKUP) in memory mode.
 // phone-en runs every flow; computer and Hebrew run the screens (picker, a round, a slip, a play-out verdict, the summary) and the no-English sweep.
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/spar.mjs      (CT_ONLY=phone-en,phone-he picks devices)
 // Shots: e2e/shots/spar-picker-*, spar-group-*, spar-round-phone, spar-slip-phone, spar-playout-phone, spar-verdict-*, spar-summary-*.
@@ -325,12 +325,12 @@ export async function spar({ url, browser }) {
     check(dev, '16. the must-do is done: it is not planned again', !t2.some(e => e.must && e.planned > 0), JSON.stringify(t2));
   });
 
-  /* ---------- phone, English: Bini (18) ---------- */
+  /* ---------- phone, English: the second profile (18) ---------- */
   await session({ phone: true, lang: 'en', file: biniFile, part: 'bini' }, async (page, dev) => {
     await go(page, 'spar', 2000);
     const trees = await page.evaluate(() => [...document.querySelectorAll('details.sptree')].map(d => ({ t: d.dataset.t, name: d.querySelector('summary b').textContent, groups: [...d.querySelectorAll('details[data-g] > summary b')].map(b => b.textContent) })));
     const w = trees.find(x => x.t === 'white'), d = trees.find(x => x.t === 'd');
-    check(dev, "18. Bini's picker lists his trees and groups", trees.length === 3 && w && w.groups.includes('Against the Sicilian (2.Nf3)') && d && d.name === 'Grunfeld and the rest' && d.groups.length >= 5, JSON.stringify(trees.map(x => [x.t, x.name, x.groups.length])));
+    check(dev, "18. the second profile's picker lists its trees and groups", trees.length === 3 && w && w.groups.includes('Against the Sicilian (2.Nf3)') && d && d.name === 'Grunfeld and the rest' && d.groups.length >= 5, JSON.stringify(trees.map(x => [x.t, x.name, x.groups.length])));
     // learn two Grünfeld lines in memory, then a Recall session on his Grünfeld
     const got = await page.evaluate(() => { const c = window.__ct, T = c.TREES.d, P = T.P.find(p => p.requires.length === 1 && T.P.find(q => q.id === p.requires[0]).requires.length === 0); const chain = c.learnChain(T, P); for (const Q of chain) c.S.deck['k-' + Q.id] = { id: 'k-' + Q.id, kind: 'caro2', piece: Q.id, due: '2099-01-01', step: 0, reps: 1, lapses: 0, learnedAt: Date.now() - 864e5 }; c.ensureCards(); return chain.map(Q => Q.id); });
     await page.evaluate(() => { window.__ct.S.meta.spar = { last: { scope: 'd', fmt: 'recall' }, lines: {}, log: [] }; });

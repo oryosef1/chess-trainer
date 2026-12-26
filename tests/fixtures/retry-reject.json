@@ -1,5 +1,5 @@
 {
-  "source": "Or's games in chess-trainer-backup-2026-12-15.json, found by the stored refutation line (the material over its first plies)",
+  "source": "Games in the private backup, found by the stored refutation line (the material over its first plies)",
   "hang": { "game": "phr8le7", "ply": 42, "fen": "3r2k1/p1p3pp/8/5q2/3nN1p1/3N2B1/PPP2PP1/R2Q2K1 w - - 2 22", "me": "w", "uci": "a2a4", "best": "c2c3", "why": "a4 leaves the e4 knight to ...Qxe4: a piece down at once" },
   "tactic": { "game": "p19bv8s0", "ply": 39, "fen": "4rrk1/pp1n1qp1/4p2p/3p4/1b1P2N1/3Q1N1P/PP2RPP1/2R3K1 b - - 2 20", "me": "b", "uci": "d7f6", "best": "e8c8", "why": "...Nf6 loses the exchange only at the 6th ply: Ne5 Qh5 Ng6 Ne4 Nxf8 Rxf8" }
 }

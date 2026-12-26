@@ -1,11 +1,11 @@
 // Accuracy formulas scored by objective tests (2026-12-18), not by matching anyone. The games: our stored games (data/games-seed*.json and
-// CT_BACKUP, Or's and Bini's) and the chess.com games searched by tools/acc_calibrate.mjs (its --cache). Split 70/30 by game: the win% curve
+// CT_BACKUP, both legacy profiles') and the chess.com games searched by tools/acc_calibrate.mjs (its --cache). Split 70/30 by game: the win% curve
 // is fitted on the 70%, every test is measured on the 30% (and on all games for the formulas that fit nothing).
 //   node tools/acc_eval.mjs --cache DIR                     the curve fit, then the table: formula x tests 1-4
 //   node tools/acc_eval.mjs --cache DIR --fixture 15        also writes tests/fixtures/acc-games.json (held-out games with their evaluations)
 //   node tools/acc_eval.mjs --cache DIR --try '{"k":0.0031,"dead":10}'   one more formula (formula()'s parameters) in the table
 // Tests: 1 the side with the higher accuracy won (games decided on the board; a tie counts half), and the log-likelihood of the result
-// from the accuracy difference (a logistic fitted on the training games); 2 the game 189939130130 (Or Black, lost: Black at most
+// from the accuracy difference (a logistic fitted on the training games); 2 the game 189939130130 (the user Black, lost: Black at most
 // about 80, White high); 3 the spread (sd) of one player's own accuracy over his rapid games, and that sd over the gap between winners' and
 // losers' mean accuracy (lower is better); 4 the mean absolute difference from chess.com's number (reported only).
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -155,7 +155,7 @@ const F = [
 ];
 if (arg('--try')) F.push(['--try', JSON.parse(arg('--try'))]);
 const pct = x => (100 * x).toFixed(1) + '%', f1 = x => x == null ? '-' : x.toFixed(1), fx = x => x == null ? '-' : (x >= 0 ? '+' : '') + x.toFixed(1);
-const row = (name, r, rAll) => console.log(`${name.padEnd(40)} | ${pct(r.t1)} (${r.ndec}) all ${rAll ? pct(rAll.t1) : '-'} LL ${r.t1b.toFixed(3)} | ${r.san ? `W ${f1(r.san.w)} B ${f1(r.san.b)}` : '-'}${r.sanD ? ` (deep W ${f1(r.sanD.w)} B ${f1(r.sanD.b)})` : ''} | sd Or ${f1(r.sdOr)} Bini ${f1(r.sdBi)}, gap ${f1(r.gap)}, sd/gap ${r.ratio.toFixed(3)} | ${f1(r.mae)} (${fx(r.bias)}, ${r.ncc} games)`);
+const row = (name, r, rAll) => console.log(`${name.padEnd(40)} | ${pct(r.t1)} (${r.ndec}) all ${rAll ? pct(rAll.t1) : '-'} LL ${r.t1b.toFixed(3)} | ${r.san ? `W ${f1(r.san.w)} B ${f1(r.san.b)}` : '-'}${r.sanD ? ` (deep W ${f1(r.sanD.w)} B ${f1(r.sanD.b)})` : ''} | sd P1 ${f1(r.sdOr)} P2 ${f1(r.sdBi)}, gap ${f1(r.gap)}, sd/gap ${r.ratio.toFixed(3)} | ${f1(r.mae)} (${fx(r.bias)}, ${r.ncc} games)`);
 console.log(`\n${'formula'.padEnd(40)} | 1 higher accuracy won (held-out, n; all games); LL of the result | 2 sanity | 3 spread of one player | 4 MAE vs chess.com (bias)`);
 const out = {};
 for (const [name, P] of F) {

@@ -54,7 +54,7 @@ export const HE_SYNC = {
   'Checking Lichess…': 'בודק ב־Lichess…',
   'That Lichess account is closed.': 'החשבון הזה ב־Lichess סגור.',
   'Saved. Your new games come in by themselves.': 'נשמר. המשחקים החדשים שלך יגיעו מעצמם.',
-  // the Games list row of a blitz game (Lichess's and Bini's): "White · Blitz 3+2 · ..." splits at the Blitz tag
+  // the Games list row of a blitz game (Lichess's and other blitz games): "White · Blitz 3+2 · ..." splits at the Blitz tag
   'White ·': 'לבן ·', 'Black ·': 'שחור ·',
   // what the app says about itself (js/app.js): the save note, the not-synced note, the error bar, the screen when saved progress did not
   // load, and the Import screen's report
@@ -72,7 +72,6 @@ export const HE_SYNC = {
   'Train without saving': 'תתאמן בלי לשמור', 'Nothing you do now will be saved.': 'שום דבר שתעשה עכשיו לא יישמר.',
   'Reason:': 'הסיבה:', 'It failed again. Check your connection and try again in a moment.': 'זה נכשל שוב. תבדוק את החיבור ותנסה שוב בעוד רגע.',
   "This Google account can't use the app yet. Ask the person who invited you to add it, or sign in with another account.": 'חשבון Google הזה עוד לא יכול להשתמש באפליקציה. תבקש ממי שהזמין אותך להוסיף אותו, או תתחבר עם חשבון אחר.',
-  "This Google account can't use the app yet. Ask Or to add it, or sign in with another account.": 'חשבון Google הזה עוד לא יכול להשתמש באפליקציה. תבקש מאור להוסיף אותו, או תתחבר עם חשבון אחר.',
   '⟦0⟧ game added.': 'נוסף משחק אחד.', '⟦0⟧ games added.': 'נוספו ⟦0⟧ משחקים.',
   '⟦0⟧ of ⟦1⟧ without a clear blunder.': '⟦0⟧ מתוך ⟦1⟧ בלי טעות גסה ברורה.', 'Blunders to fix: ⟦0⟧.': 'טעויות גסות לתיקון: ⟦0⟧.',
   'The engine stopped.': 'המנוע נעצר.',

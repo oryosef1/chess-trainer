@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-// Or's profile as the v44 app left it: his saved settings (no config yet), and the stored copy of `n` of his analysed seed games
+// The owner's profile as the v44 app left it: his saved settings (no config yet), and the stored copy of `n` of his analysed seed games
 export function buildDb(n = 200) {
   const seed = JSON.parse(readFileSync(join(ROOT, 'data', 'games-seed.json'), 'utf8'));
   const games = {}; for (const g of seed.slice(0, n)) games[g.id] = { ...g, v: 1 };

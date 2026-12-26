@@ -7,7 +7,7 @@ import { classifyGame } from '../js/core.js';
 import { swapPool, swapCandidates, agreement } from '../js/swap.js';
 
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
-for (const [name, file] of [['Or (seed + backup)', '../data/games-seed.json'], ['Bini (seed)', '../data/games-seed-bi-p.json']]) {
+for (const [name, file] of [['owner (seed + backup)', '../data/games-seed.json'], ['second profile (seed)', '../data/games-seed-bi-p.json']]) {
   const games = read(file), bk = process.env.CT_BACKUP;
   if (bk && existsSync(bk) && file.includes('games-seed.json')) { const have = new Set(games.map(g => g.id)); games.push(...read(bk).games.filter(g => !have.has(g.id) && g.ev)); }
   const cls = new Map(games.map(g => [g.id, classifyGame(g)])), eventsOf = g => cls.get(g.id).events;

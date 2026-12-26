@@ -87,9 +87,9 @@ test('Forced: the only legal move', () => {
 
 test('Miss: only after the opponent lost 10 or more, and with a loss of 10 or more of your own', () => {
   const san = ['e4', 'e5'];
-  // white lost 12 (50 to 38), black (Or) then loses 17 (62 to 45): Miss
+  // white lost 12 (50 to 38), black (the player) then loses 17 (62 to 45): Miss
   const g = mk({ san, wps: [50, 38, 55], color: 'b', best: { 0: 'd2d4', 1: 'd7d5' } });
-  assert.deepEqual(label(g), ['mistake', 'miss']); // white's own 12 is a Mistake; Or's 17 is a Miss
+  assert.deepEqual(label(g), ['mistake', 'miss']); // white's own 12 is a Mistake; the player's 17 is a Miss
   // the opponent lost only 9: an ordinary Mistake
   const g2 = mk({ san, wps: [50, 41, 55], color: 'b', best: { 0: 'd2d4', 1: 'd7d5' } });
   assert.equal(label(g2)[1], 'mistake');
@@ -115,7 +115,7 @@ test('Miss is not for a move that throws the game away or drops material', () =>
   assert.equal(label(quiet)[1], 'miss'); // the same numbers, nothing dropped
 });
 
-test('Great: Or only, 2 lines with a gap of 20, the engine move, not a check, a winning capture or a recapture', () => {
+test('Great: the player\'s moves only, 2 lines with a gap of 20, the engine move, not a check, a winning capture or a recapture', () => {
   const g = (o = {}) => mk({ san: ['e4'], wps: [60, 60], second: { 0: 39.9 }, pv: { 1: ['e7e5', 'g1f3', 'b8c6'] }, ...o });
   assert.equal(label(g())[0], 'great');
   // the line after it is 1 ply: it could still be a Brilliant, so it stays Best and waits for a longer line
@@ -190,7 +190,7 @@ test('a mate is Best, and a game that ends otherwise counts as 50%', () => {
 });
 
 test('counts: every label, and the one blunder number', () => {
-  const g = mk({ san: ['e4', 'e5', 'Nf3', 'Nc6'], wps: [50, 50, 50, 25, 25], best: { 2: 'd2d4', 3: 'g8f6' } }); // white loses 25 on Nf3 (Or); black's Nc6 holds
+  const g = mk({ san: ['e4', 'e5', 'Nf3', 'Nc6'], wps: [50, 50, 50, 25, 25], best: { 2: 'd2d4', 3: 'g8f6' } }); // white loses 25 on Nf3 (the player); black's Nc6 holds
   const c = labelCounts(g);
   assert.equal(c.blunder, 1); assert.equal(c.blunders, 1); assert.equal(c.best, 1 + 0); // e4 is Best
   assert.equal(c.opp.best, 2);

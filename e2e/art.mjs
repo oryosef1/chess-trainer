@@ -159,7 +159,7 @@ export async function art({ url, browser, shape = 'studio' }) {
         }
         await page.evaluate(() => { for (const b of window.__artBoards) { b.destroy(); b.el.remove(); } delete window.__artBoards; });
 
-        // ---- the badges in the review (Or's backup) and the set shots
+        // ---- the badges in the review (the private backup) and the set shots
         if (backup) {
           await loadBackup(page, backup);
           const pk = await page.evaluate(async () => {

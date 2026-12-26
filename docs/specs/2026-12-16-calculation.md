@@ -1,10 +1,8 @@
 # Calculation and blunder checks (Part 3, module 1)
 
-Approved by Or on 2026-12-16 (first teaching module). The teaching audit: the key skill from 1700 to 2000,
+Approved 2026-12-16 (first teaching module). The teaching audit: a key skill at the next level,
 checking his replies before every move and calculating forcing lines, is not taught; the method is a help box
-in the calculation session and the pre-game checklist is ungraded text. His data: 209 blunders in his games
-(most after long thinks, per the Me page); this week's weak spots include "you walk into mating attacks" and
-"you miss wins". Starts after lane 0 (tests), fixes lane A (`js/srs.js` with the ladder, `calc` items) and move
+in the calculation session and the pre-game checklist is ungraded text. Starts after lane 0 (tests), fixes lane A (`js/srs.js` with the ladder, `calc` items) and move
 cards have merged. Reviewed against the code; the review's points are folded in below.
 
 ## What he learns
@@ -16,7 +14,7 @@ cards have merged. Reviewed against the code; the review's points are folded in 
 ## Pieces
 
 - **Lesson "The blunder check"** (course format of js/courses.js, keeping its show → find → pick → summary
-  steps): the idea in plain words; three worked examples from Or's own games (his move, the reply he missed, the
+  steps): the idea in plain words; three worked examples from the owner's own games (his move, the reply he missed, the
   check that finds it), picked from drill A's blunder items with the largest swings; then drill A practice.
 - **Drill A, "Is it safe?"** (deck kind `bc`, ladder from `js/srs.js`). A position from his games just before
   one of his moves; his move is shown as an arrow: "You want to play X. Check his replies first." He taps his
@@ -52,8 +50,8 @@ Unit (`npm test`):
    committed python-chess script (`tools/make_forcing_fixture.py`, venv `~/chess-trainer-tools/.venv`).
 2. The drill A builder on a small fixture game: blunder answers equal the stored PV's first move and are legal;
    safe items meet the safe rule; missed/slip/deep events are excluded.
-3. Real data (`CT_BACKUP` set, else skipped): drill A gives at least 20 blunder items from Or's games.
-E2E (`npm run e2e`, Or's backup):
+3. Real data (`CT_BACKUP` set, else skipped): drill A gives at least 20 blunder items from the owner's games.
+E2E (`npm run e2e`, the private backup):
 4. The lesson runs end to end; drill A right, wrong and "safe on a blunder" paths; drill B with one missed
    capture shown.
 5. Phone and computer, English and Hebrew (strings in `js/i18n-he-calc.js`): no console errors, no horizontal
@@ -62,8 +60,8 @@ E2E (`npm run e2e`, Or's backup):
 
 ## Changes after the learning review (2026-12-17)
 
-The review (`learning.md`): his biggest leak is not checking the reply (129 of his 278 counted blunders are hung, ignored, tactic,
-miscount or trade), drill A had about a hundred unsafe items, the calculation board moved the pieces for him, and drill B was never planned.
+The review (`learning.md`): a main leak is not checking the reply (hung, ignored, tactic, miscount and trade events), drill A had about a
+hundred unsafe items, the calculation board moved the pieces for him, and drill B was never planned.
 - **Drill A from puzzles.** A Lichess puzzle's `moves[0]` is a mistake its solver punishes with `moves[1]`: drill A asks "Is it safe to play
   {moves[0]}?" from that side, on the position after it (as for his own items), and `moves[1]` (or any mate in one) is the answer. Rated
   1300-2000, not veryLong, at least 3 legal moves; mates in one, answers to checks and recaptures stay. Ids `bc-pz-<puzzleId>`; the puzzle is

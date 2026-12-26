@@ -1,4 +1,4 @@
-// PGN export (Or, 2026-12-21: "We need export PGN and share"). Pure: no DOM, no store. One generator for the game review, the analysis board
+// PGN export and share (decided 2026-12-21). Pure: no DOM, no store. One generator for the game review, the analysis board
 // and the Games list: they hand over a move tree and get text that chess.js and Lichess read (headers, moves, clock and eval comments, labels as NAGs,
 // side lines as variations in brackets).
 //   moves: [{ san, label?, ev?: { t: 'c' | 'm', v }, clk?: seconds, vars?: [[move ...] ...] }]   (a move's `vars` are the lines that REPLACE it)

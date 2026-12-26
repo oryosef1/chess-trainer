@@ -314,7 +314,7 @@ export function pvToSan(fen, pv, n = 6) {
 }
 
 /* ---------- his threats (docs/specs/2026-12-18-his-threats.md) ---------- */
-// A threat is what the opponent would play if Or passed: the stored search of the null-move position.
+// A threat is what the opponent would play if the player passed: the stored search of the null-move position.
 const isMateFor = (line, side) => !!line && line.t === 'm' && line.v !== 0 && ((line.v > 0) === (side === 'w'));
 const CASTLES = new Set(['e1g1', 'e1c1', 'e8g8', 'e8c8']);
 // Play up to `n` moves of `line` from `fen` while they are legal. -> { n played, loss for `me` (pvLoss of the played part), mate: `me` is mated at the end }
@@ -340,14 +340,14 @@ function threatRules(nm, line, me, wb) {
   if (castle) return { ...out, why: 'castle' };
   if (!mate && L.at > 3) return { ...out, why: 'late' };
   if (type === 'quiet' && !mate) {
-    // a quiet threat attacks the piece it wins: the first piece of Or's taken in the line stands on a square the moved piece attacks after the move
+    // a quiet threat attacks the piece it wins: the first piece of the player's taken in the line stands on a square the moved piece attacks after the move
     const c = new Chess(nm); moveFromUci(c, move);
     const t = firstTaken(nm, pv, me);
     if (!t || !attacksFrom(c, move.slice(2, 4)).includes(t.sq)) return { ...out, why: 'quiet-far' };
   }
   return { ...out, real: true, why: null };
 }
-// threatOf(fen, lines, me, wb): `fen` has Or (`me`) to move, `lines` the stored search of nullMoveFen(fen) (MultiPV 3, white POV), `wb` his win chance in `fen`.
+// threatOf(fen, lines, me, wb): `fen` has the player (`me`) to move, `lines` the stored search of nullMoveFen(fen) (MultiPV 3, white POV), `wb` his win chance in `fen`.
 // -> null (he is in check, or no lines) | { nm, real, why, move, pv, loss, at, mate, cost, type, accepted }. `accepted`: the from-to of every answer that names
 // the threat (the lines within 5 points of the top for the opponent that are real threats themselves, and his captures in nm of the same piece on the
 // same square with captureNet >= 2).
@@ -413,7 +413,7 @@ export function resultScore(r) {
   return 0;
 }
 
-// Classify one analyzed game. Returns key moments for Or's moves, trophies and stats.
+// Classify one analyzed game. Returns key moments for the player's moves, trophies and stats.
 export function classifyGame(g) { const it = classifySteps(g); for (;;) { const r = it.next(); if (r.done) return r.value; } }
 // The same, a move at a time (the background jobs, docs/notes/2026-12-18-perf.md): pause() is awaited between moves (js/idle.js slicer: it gives
 // the page back once its slice of time is used), so a long game never holds the page. The same answer as classifyGame.
@@ -552,7 +552,7 @@ export function goodMoves(ev, color) {
 // evaluation never sits next to a deep one in a label). Rule 3 (g.deep.r 3, every game checked from now on): also his moves that the
 // rule for yours would take (6%+ lost for the side that moved, not decided for it), both ends, so both sides' key moments are judged from
 // the same deep search; at most RECHECK_EXTRA such positions per game (rounds included), the biggest drops first, a move only whole.
-// Measured on Or's last 40 games before the cap: 0-14 extra positions per game (mean 4.5); a phone's deep search is about 4 s.
+// Measured on 40 recent games before the cap: 0-14 extra positions per game (mean 4.5); a phone's deep search is about 4 s.
 export const RECHECK_RULE = 3, RECHECK_EXTRA = 4;
 export function recheckPlies(g) {
   const me = g.color, fens = fensOf(g), out = new Set(), extra = [];

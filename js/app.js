@@ -139,7 +139,7 @@ let USER = '';
 //   seed    games analysed offline that ship with the app (js/legacy.js seedUrl): none by default
 //   owner   the lessons' "mine" positions come from this profile's games (they ship without the opponents' names: his own games name them)
 //   legacy  the texts of the claude.ai version (bringing over its backup, "Send Claude a screenshot", a repertoire built in a chat)
-//   cfg     the config's version. Written once at a start (applyConfig, js/profile.js configure): Or's and Bini's profiles get theirs
+//   cfg     the config's version. Written once at a start (applyConfig, js/profile.js configure): the two legacy profiles get theirs
 //           (js/legacy.js), any other profile with a username or saved progress the defaults above. A fresh profile (no username, nothing
 //           saved) has none: Today welcomes it (vWelcome) until the first run is built. This device keeps a copy (keepCfg) for a start whose
 //           saved data does not load.
@@ -1708,7 +1708,7 @@ function topbar(title, { sub = '', subName = '', subHtml = '', cnt = '', pct = n
     <div class="tt"><b>${esc(title)}</b>${subHtml ? `<small>${subHtml}</small>` : sub ? `<small>${esc(sub)}${subName ? ` <span data-notr>${esc(subName)}</span>` : ''}</small>` : ''}${CAPNOTE ? `<small class="plancap">${esc(capNote(CAPNOTE))}</small>` : ''}</div>${cnt ? `<span class="cnt">${esc(cnt)}</span>` : ''}${menuHtml(`${homeBtn()}${flipBtn()}${anaBtn()}${share ? shareBtn() : ''}<button type="button" class="bsz"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg><em class="lbl">Board size</em><span></span></button>`)}
     ${pct != null ? `<div class="progress"><i style="width:${Math.round(pct)}%"></i></div>` : ''}</header>`;
 }
-// Share (PGN export, Or 2026-12-21): a share icon in the top bar of the game review and the analysis board, a ⋯ on each game of the Games list. They open the
+// Share (PGN export, 2026-12-21): a share icon in the top bar of the game review and the analysis board, a ⋯ on each game of the Games list. They open the
 // Share sheet (js/pgnshare.js) with the PGN of the game or board on screen (js/pgn.js). SHARE is the screen's way to build it, set while the screen is open.
 let SHARE = null;
 const shareLabel = () => (getLang() === 'he' ? 'שתף' : 'Share');
@@ -2800,7 +2800,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     $('#first').onclick = () => lineOn && lineDraw ? lineDraw(0) : rv.inLine() ? vGo(0) : showPos(0); $('#prev').onclick = () => lineOn && lineDraw ? lineDraw(lineDraw.at() - 1) : rv.inLine() ? vGo(rv.k() - 1) : showPos(cur - 1);
     $('#nextm').onclick = () => lineOn && lineDraw ? lineDraw(lineDraw.at() + 1) : rv.inLine() ? vGo(rv.k() + 1) : showPos(cur + 1); $('#last').onclick = () => lineOn && lineDraw ? lineDraw(lineDraw.n()) : rv.inLine() ? vGo(rv.v().moves.length) : showPos(N);
     // a tapped move keeps its place on the screen: the coach and the opening panel above the list change height with each move, so the
-    // page is scrolled by as much (Or 2026-12-18: the list jumped under his finger, up to 200 px)
+    // page is scrolled by as much (seen 2026-12-18: the list jumped under the finger, up to 200 px)
     $('#mv').onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.vx) return vDelete(+b.dataset.vx);
@@ -2960,7 +2960,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   }
 
   /* ----- retry: find a better move than the one you played ----- */
-  // (Or 2026-12-18, "Retry last move doesn't work well"): the button always does something; his tried move is graded by its own value
+  // (2026-12-18: retrying did not work well): the button always does something; his tried move is graded by its own value
   // (the stored lines, his game move's line, else one short search of that move alone), right within 5 % of the best (js/retry.js);
   // wrong: his move on the board, his opponent's best reply as an arrow and one sentence why; right: "Also good" and Next mistake.
   function retryHere() {
@@ -4170,7 +4170,7 @@ function prepMake({ mode, name, site = null, user = null, color, date = null, op
     const usedPrep = trees.find(T => T.slot === 'prep' && r.lines.some(L => L.prepKeys.includes(T.key)));
     const mine = S.games.filter(g => g.color === side && g.san && g.san.length).slice(0, 200).map(g => ({ san: g.san, score: S.cls[g.id] ? S.cls[g.id].score : 0 }));
     const habit = usedPrep ? null : PR.habit({ games: mine, lines: r.lines, side, his: book });
-    // his book at the positions the walk weighed (and his first answers to Or's habit), so Spar and the page work without his games
+    // his book at the positions the walk weighed (and his first answers to the player's habit), so Spar and the page work without his games
     const keep = {};
     const put = k => { const e = book.get(k); if (e && Object.keys(e.moves).length) keep[k] = { n: e.n, moves: Object.fromEntries(Object.entries(e.moves).map(([m, x]) => [m, x.n])) }; };
     for (const k of r.visited) put(k);
@@ -4332,7 +4332,7 @@ const prepEvPut = (k, x) => (evChain = evChain.then(async () => {
   const ks = Object.keys(m); for (const o of ks.slice(0, Math.max(0, ks.length - PREP_EV_MAX))) delete m[o];
   return store.cachePut(PREP_EV, m);
 }).catch(() => false));
-// his move san at fen: { loss (win% he gives away), bestUci, bestSan (Or's best answer) }, or null
+// his move san at fen: { loss (win% he gives away), bestUci, bestSan (the player's best answer) }, or null
 async function prepEval(fen, san) {
   const key = CD.posKey(fen) + ' ' + san, hit = ((await store.cacheGet(PREP_EV)) || {})[key]; if (hit) { prepEvPut(key, hit); return hit; }
   const c = new Chess(fen), his = c.turn(); try { c.move(san); } catch (e) { return null; }
@@ -4555,15 +4555,15 @@ function vBoss() {
 /* ---- opening trees: the Caro-Kann (Black) and 1.e4 (White) ---- */
 const TREES = {
   // Which trees are this profile's, and whose lines they hold, comes from its config (S.meta.rep, js/repcat.js; applyRep): every tree is off
-  // until then. A tree it kept but switched off (Or's Caro-Kann and Slav, Bini's Scandinavian) keeps its progress (k-* markers, its
+  // until then. A tree it kept but switched off (e.g. a Caro-Kann, a Slav, a Scandinavian) keeps its progress (k-* markers, its
   // move cards, game notes), so picking it again restores it.
   caro: { key: 'caro', name: 'Caro-Kann', sub: 'Your answer to 1.e4', P: PIECES, side: 'b', route: 'caro', line: 'caroline', you: 'Black', him: 'White', slot: 'e4', off: true },
   dragon: { key: 'dragon', name: 'Accelerated Dragon', sub: 'Your answer to 1.e4', P: DRPIECES, side: 'b', route: 'dragon', line: 'dragonline', you: 'Black', him: 'White', order: DRORDER, slot: 'e4', off: true },
   white: { key: 'white', name: 'White with 1.e4', sub: 'Max Lange, Alapin, Advance', P: WPIECES, side: 'w', route: 'white', line: 'whiteline', you: 'White', him: 'Black', order: WORDER, slot: 'w', off: true },
   d: { key: 'd', name: 'Black against 1.d4 and the rest', sub: 'Slav, London, 1.c4, 1.Nf3', P: DPIECES, side: 'b', route: 'dtree', line: 'dline', you: 'Black', him: 'White', order: DORDER, slot: 'd', off: true },
-  // an answer to 1.d4 and the rest: Bini's engine-checked Grünfeld tree (js/grunfeld.js)
+  // an answer to 1.d4 and the rest: the engine-checked Grünfeld tree (js/grunfeld.js)
   gr: { key: 'gr', name: 'Grünfeld', sub: 'Your answer to 1.d4, 1.c4 and 1.Nf3', P: GPIECES, side: 'b', route: 'grtree', line: 'grline', you: 'Black', him: 'White', order: GORDER, slot: 'd', off: true },
-  // Or's White against 1...c5 since 2026-12-22 (2.Nf3 and 3.d4, in place of the Alapin). The key, routes and piece ids are still `najdorf`/`nj-*`
+  // The owner's White against 1...c5 since 2026-12-22 (2.Nf3 and 3.d4, in place of the Alapin). The key, routes and piece ids are still `najdorf`/`nj-*`
   // from the one-game prep it started as (2026-12-18): a card's id holds the tree's key, so renaming any of them would lose his progress.
   najdorf: { key: 'najdorf', name: 'Open Sicilian', sub: 'Your answer to 1...c5', P: NPIECES, side: 'w', route: 'najdorf', line: 'najline', you: 'White', him: 'Black', order: NORDER, slot: 'w', off: true },
   // Gambits to try (js/repcat.js GAMBITS): off until he starts one. `skip`: the first plies, shared with White's own lines, are no cards here.
@@ -4615,8 +4615,8 @@ function slotBook(slot) {
   const k = ts.map(T => T.key).join('+');
   return (slotBooks[k] ||= { key: k, name: ts.map(T => T.name).join(' / '), P: ts.flatMap(T => T.P), side: ts[0].side, slot });
 }
-// The trees of this profile's config (S.meta.rep, js/repcat.js): each tree it picked is switched on with its lines (Bini's own lines in the
-// trees under Or's keys), a kept one stays off with its lines, and the rest are off with their own. Done again from the trees' first
+// The trees of this profile's config (S.meta.rep, js/repcat.js): each tree it picked is switched on with its lines (the second profile's own lines
+// go in the trees under the owner's keys), a kept one stays off with its lines, and the rest are off with their own. Done again from the trees' first
 // form each time (a backup of another profile loaded in ?dev), so nothing of the last profile stays.
 // (constants: a tree's registry and spar scopes are cached by its list of lines)
 const ALAPIN = WPIECES.filter(P => /^w-al-/.test(P.id)), NO_ALAPIN = WPIECES.filter(P => !ALAPIN.includes(P));
@@ -4632,7 +4632,7 @@ function applyRep() {
   }
   // a gambit is on when he started it and his White is a 1.e4 tree
   for (const k of RC.GAMBITS) TREES[k].off = TREES.white.off || !RC.gambitOn(S.meta.gambits, k);
-  // Or's Alapin (his own White lines only) left the daily plan when the Open Sicilian took its place (2026-12-22): its lines and progress
+  // The owner's Alapin (his own White lines only) left the daily plan when the Open Sicilian took its place (2026-12-22): its lines and progress
   // stay, and the switch on the Openings page (S.meta.alapinOn) puts them back
   const W = TREES.white;
   if (W.P === WPIECES) {
@@ -4660,7 +4660,7 @@ const knownOf = T => knownMoves([...new Set([T, ...activeTrees().filter(U => U.s
   { reg: regOf(U), cards: cardsOf(U), lines: treeLearned(U), learnedAt: P => pieceItem(P).learnedAt, resetAt: (resetOf(U) || {}).at ?? null })), T.side === 'w' ? 0 : 1);
 
 // ---- move cards (js/cards.js, docs/specs/2026-12-16-move-cards.md): one card per move of yours in a position ----
-const regCache = new WeakMap(); // by the tree's piece list, so Bini's swapped trees get their own registry
+const regCache = new WeakMap(); // by the tree's piece list, so swapped trees get their own registry
 const regOf = T => { let r = regCache.get(T.P); if (!r || r.key !== T.key) regCache.set(T.P, r = CD.buildRegistry(T)); return r; };
 const cardsOf = T => (S.cards[T.key] ||= {});
 const saveCards = T => { store.putCards(T.key, cardsOf(T)).catch(() => {}); };
@@ -5161,7 +5161,7 @@ function vCaroLine(...parts) {
   if (trap) {
     const st = sanLine(trap.start), tm = sanLine(trap.moves, new Chess(st.fen));
     boardDemo($('#trap'), { start: st.fen, moves: tm.u, me: T.side, firstLast: st.u[st.u.length - 1], from: { start: ANA_START, moves: st.u } });
-    // (◀ ▶ keep the page where it is: the board above is sticky, so it is in view; a jump to the top on each tap was Or's complaint, 2026-12-18)
+    // (◀ ▶ keep the page where it is: the board above is sticky, so it is in view; a jump to the top on each tap lost the reader's place, 2026-12-18)
   }
   wireLead();
   if ($('#rev')) $('#rev').onclick = () => (it ? reviewMoves({ only: new Set([P0.id]), nothing: 'Nothing from this line is due.' }) : startLearn(P0));
@@ -5307,7 +5307,7 @@ function noteBox(T, reg, id, n) {
 }
 // How long the board waits between moves it plays by itself (his moves, the replay): Fast 250 ms, Normal 700 ms, Slow 1200 ms. Set on the Me page.
 const moveWait = () => CD.speedMs(PREF.speed);
-// Lead-in moves (Or, 2026-12-21: "it's faster but much less memorising"): the moves before the part of a line being reviewed (a lesson
+// Lead-in moves (2026-12-21: playing them automatically is faster but memorises much less): the moves before the part of a line being reviewed (a lesson
 // plays them itself).
 // PREF.leadin 'me' (the default): he plays his own moves from move 1 and his replies play themselves, quickly; 'auto': the known start plays itself.
 const leadMe = () => PREF.leadin !== 'auto';
@@ -5319,7 +5319,7 @@ function wireLead(onChange = null) {
   const b = document.querySelector('[data-leadtog]'); if (!b) return;
   b.onclick = () => { setPref('leadin', PREF.leadin === 'auto' ? 'me' : 'auto'); b.querySelector('span').textContent = leadLabel(); if (onChange) onChange(); };
 }
-/* ---- ◀ ▶ under the board (Or 2026-12-18: "Learning an opening I need ◀ ▶ buttons"), as the review has them ---- */
+/* ---- ◀ ▶ under the board (2026-12-18: learning an opening needs ◀ ▶ buttons), as the review has them ---- */
 // navHtml(): the row, inside .boardwrap under the board. boardNav(api): api = { at() (the step shown while he browses back, null = the live
 // position), n() (the live step), go(p), live(), more() (▶ on the live position may show the next move: the learn step), show(),
 // noLive (a step-through with no live position: ▶| is its end), yieldToDemo (← → are a step-through's on screen when there is one) }.
@@ -6572,7 +6572,7 @@ function focusGraded(g, e, key, ok) {
   else if (!ok && !S.deck[bcId(g.id, e.ply)] && !punServes(g, e)) { const it = { id: pid, kind: 'pos', gameId: g.id, ply: e.ply, due: localDate(), step: -1, reps: 0, lapses: 0 }; S.deck[pid] = it; grade(it, false); }
   saveMeta();
 }
-// The tactic must-do (learning review 2026-12-17, finding 6: his problem is defence, he walks into the fork): drill A items with the motif
+// The tactic must-do (learning review 2026-12-17, finding 6: defence, walking into forks): drill A items with the motif
 // (2 unsafe ones from Lichess puzzles of its themes, 2 safe ones from his games), then 6 puzzles at his rating, 2 of the motif and 4 mixed,
 // shuffled, the theme hidden. Every answer counts toward the must-do (10 in all).
 async function tacticMust(motif) {
@@ -8265,8 +8265,8 @@ function bcCounts() {
   return { due, blunders: P.blunders.length, safeCandidates: P.cands.length, pool: P.blunders.length + P.cands.length };
 }
 // n items: the due ones first, then new ones, half safe (from his games) and half unsafe (what exists, no padding).
-// The unsafe half: at most 2 of his own blunders, the rest from Lichess puzzles (learning review 2026-12-17: his games gave about
-// a hundred unsafe items in all). `puzzles` false (the warm-up): his own positions only.
+// The unsafe half: at most 2 of his own blunders, the rest from Lichess puzzles (learning review 2026-12-17: one set of games gives only
+// about a hundred unsafe items in all). `puzzles` false (the warm-up): his own positions only.
 function bcPick(n, newOnly = false, { puzzles = false } = {}) {
   const P = bcPoolNow(), out = newOnly ? [] : bcDue({ own: !puzzles }).slice(0, n), taken = new Set(out.map(x => x.id)), need = n - out.length;
   if (need <= 0) return out;
@@ -8529,7 +8529,7 @@ function bcCourse(L) {
   ex.forEach((it, k) => {
     const g = S.byId[it.gameId], fens = fensOf(g), fenAfter = fens[it.ply + 1], me = g.color, him = me === 'w' ? 'b' : 'w', ev1 = g.ev[it.ply + 1];
     const good4 = goodMoves(ev1, him).map(u => u.slice(0, 4)), legal = new Chess(fenAfter).moves({ verbose: true }), accept = good4.map(u => legal.find(m => m.from + m.to === u)?.san).filter(Boolean), R = bcRows(g, it);
-    // the answer names what was taken, the trade and how the line ends, with the line as moves (Or, 2026-12-17); the next step plays it
+    // the answer names what was taken, the trade and how the line ends, with the line as moves (decided 2026-12-17); the next step plays it
     steps.push({ t: 'find', fen: fenAfter, me: him, flip: true, last: it.mine, arrows: [[it.mine, 'warning']], title: T.exTitle(k + 1, ex.length), text: [T.exText(Math.floor(it.ply / 2) + 1, it.san)],
       ask: T.exAsk, accept, any: true, why: R.rows, hint: T.exHint, hintSq: [it.answer.slice(0, 2)] });
     steps.push({ t: 'show', fen: fenAfter, me, title: T.exAfter, text: [T.hisLine], moves: R.moves, last: it.mine });
@@ -8672,7 +8672,7 @@ function thrTypeRows(F) {
   return out;
 }
 const thrGameRow = (it, F) => (it.kind === 'none' ? TT.gamePlayed(F.mineSan) : it.src === 'missed' && F.replySan ? TT.gameMissed(F.mineSan, F.replySan) : it.src === 'seen' && !F.stands ? TT.gameSeen(F.mineSan) : TT.gamePlayed(F.mineSan));
-// step 1: the position after his move with Or to move, held as the null-move position: Or plays the opponent's threat, or taps No threat
+// step 1: the position after his move with the player to move, held as the null-move position: the player plays the opponent's threat, or taps No threat
 function thrAsk(it, g, { header, replay, onGraded, onNext }) {
   puzzleLayout(header);
   document.body.dataset.thr = it.id; if (window.__ct) window.__ct.asking = it;
@@ -9554,7 +9554,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
     <div class="actions" id="aact"><button type="button" class="alt" id="aprev" aria-label="Back">◀</button><button type="button" class="alt" id="anext" aria-label="Forward">▶</button><button type="button" id="aback" data-key="enter" data-esc hidden>Back to the game</button><button type="button" class="alt" id="aflip">Flip</button><button type="button" class="alt" id="apos">Set up position</button></div>`;
   setBd(new Board($('#b'), { fen: saved ? line[cur].fen : start, orientation: orient, onMove: uci => moved(uci), noFlip: true }));
   keepTall($('#alower')); // (the opening panel with the explorer, under everything, only grows while this board is open)
-  // on a computer the ◀ ▶ Flip Position row sits right under the eval bar, above the boxes that change height with each move, so it never moves while he steps (Or, 2026-12-19)
+  // on a computer the ◀ ▶ Flip Position row sits right under the eval bar, above the boxes that change height with each move, so it never moves while he steps (decided 2026-12-19)
   if (DESKQ.matches) { const act = $('#aact'), ev = $('#evrow'); if (act && ev) { act.classList.add('anatop'); ev.after(act); } }
   const evSide = () => { const e = $('.evalbar'); if (e) e.classList.toggle('bdown', orient === 'b'); }; evSide(); // White's part on White's side of the board
   bd.enable(null);
@@ -10525,7 +10525,7 @@ function lessonSession(L, skipId) {
   drill({
     title: L.name, themes: [L.theme], showTheme: true,
     // eight puzzles from easy to hard, around your puzzle rating: from 100 under it to 150 over it (js/puzzles.js pickLesson;
-    // learning review 2026-12-17: they started 400 under it, so a 1919 solver got puzzles of about 1520-1750)
+    // learning review 2026-12-17: they started 400 under it, far too easy)
     preset: () => PZ.pickLesson(PZ.themeList(L.theme), P.rating, 8, new Set([...P.seen, skipId])),
     onFinish: (right, total, delta) => lessonFinish(L, right, total, `Puzzle rating ${delta >= 0 ? '+' : ''}${delta}.`),
   });
@@ -12621,7 +12621,7 @@ async function bootWarm(rep, url) {
 // If saved progress didn't load, nothing may be saved (it would overwrite the real progress).
 // Offer to try again; training without saving is allowed, with a reminder on screen.
 function loadFailedScreen() {
-  if (/permission/.test(String(S.loadError))) { signInScreen(legacyNow() ? "This Google account can't use the app yet. Ask Or to add it, or sign in with another account." : "This Google account can't use the app yet. Ask the person who invited you to add it, or sign in with another account."); store.signOut(); return Promise.resolve(false); }
+  if (/permission/.test(String(S.loadError))) { signInScreen("This Google account can't use the app yet. Ask the person who invited you to add it, or sign in with another account."); store.signOut(); return Promise.resolve(false); }
   return new Promise(resolve => {
     const draw = (msg, code) => {
       view.innerHTML = `<section class="hero" style="margin-top:24px"><h2>Your saved progress didn't load</h2>

@@ -110,7 +110,7 @@ test('2. the stored document of a game keeps thr (gameDoc spreads the game)', ()
   assert.deepEqual(doc.thr, g.thr);
 });
 test('2. prep: the event needs his last move', () => {
-  // somewhere in Or's games: prep events exist, all on material or mate events
+  // somewhere in the owner's games: prep events exist, all on material or mate events
   const ev = SEED.flatMap(g => g.cls.events);
   assert.ok(ev.filter(e => e.prep).length >= 20);
   for (const e of ev.filter(x => x.prep)) assert.ok(['hung', 'ignored', 'tactic', 'miscount', 'trade'].includes(e.kind), e.kind);
@@ -194,7 +194,7 @@ test('4. tiers, the sentence pickers', () => {
 });
 
 /* ---------- 5. real data ---------- */
-test('5. Or\'s seed games: missed threats 25 to 50, threat items 330 to 600, no-threat items 150 to 400, every answer legal', () => {
+test('5. the owner\'s seed games: missed threats 25 to 50, threat items 330 to 600, no-threat items 150 to 400, every answer legal', () => {
   const ev = SEED.flatMap(g => g.cls.events), missed = ev.filter(e => e.thr === 'missed').length;
   const P = thrPool(SEED, g => g.cls.events);
   console.log(`# missed ${missed}, threat items ${P.threats.length} (${P.threats.filter(x => x.step2).length} step 2), no-threat items ${P.nones.length}`);

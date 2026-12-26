@@ -1,5 +1,5 @@
 // Makes tests/fixtures/spar-opp.json: the calibration set for the "Like your opponents" sparring level (js/spar.js clubProbs).
-// 161 positions from Or's games (every 3rd seed game, the first 60, at plies 18, 26 and 34: the play-out zone), each with a
+// 161 positions from the owner's games (every 3rd seed game, the first 60, at plies 18, 26 and 34: the play-out zone), each with a
 // multipv-10 search at 120k nodes by native Stockfish, one thread, a fresh hash per position. Lines are stored as the app's
 // engine returns them: { t: 'c' | 'm', v (White's point of view), pv: [first move] }.
 // Run once: node tools/make_spar_opp.mjs [/path/to/stockfish]

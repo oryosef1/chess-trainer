@@ -1,5 +1,5 @@
 // Fixes lane B: course answers shuffled (B2), lesson headers (B3), the endgame positions (B1), Hebrew direction and the Hebrew sweep (B6).
-// Needs CT_BACKUP (Or's backup) for the Hebrew sweep of the review screens; the rest runs without it.
+// Needs CT_BACKUP (the private backup) for the Hebrew sweep of the review screens; the rest runs without it.
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/fixb.mjs
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';

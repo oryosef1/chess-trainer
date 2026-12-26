@@ -1,4 +1,4 @@
-// The start on a bad mobile link (Or's phone on 4G: stuck on "loading saved games", 2026-12-21). The real load path (db mode, the fake Firestore of
+// The start on a bad mobile link (a phone on a mobile link stuck on "loading saved games", 2026-12-21). The real load path (db mode, the fake Firestore of
 // e2e/fakefb.mjs with its local copy on: ?fscache=1), and the link made bad where the fake's traffic goes: its requests (the test's db server, the seed
 // and the other data files) go through ONE shared slow link (400 kbit/s, 400 ms round trip), a lossy one (150 kbit/s, 800 ms, every other request dropped)
 // or a stall (the requests hang). The app's own code is not slowed: a returning phone has it in its cache.

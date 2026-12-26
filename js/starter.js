@@ -1,7 +1,7 @@
 // The starter repertoire (docs/specs/2026-12-22-starter-repertoire.md): the trees a profile has when it has none of its own, and the switch
 // between them and its own. Pure: no DOM, no store. The lines are in js/starter-white.js and js/starter-black.js; js/repcat.js lists them
-// in the catalogue as 'starter-w', 'starter-e4' and 'starter-d' (each fills one of the app's trees, by key, as Bini's own lines do).
-// S.meta.repMode: 'starter' | 'own' | undefined. Undefined follows the profile: its own trees when it has any (Or's and Bini's profiles),
+// in the catalogue as 'starter-w', 'starter-e4' and 'starter-d' (each fills one of the app's trees, by key, as the second profile's own lines do).
+// S.meta.repMode: 'starter' | 'own' | undefined. Undefined follows the profile: its own trees when it has any (the two legacy profiles),
 // else the starter ones. The profile's own picks (S.meta.rep) are never changed by the switch, and their progress is kept.
 import { hasRep } from './repcat.js';
 

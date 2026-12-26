@@ -1,4 +1,4 @@
-// The Skills page (docs/specs/2026-12-18-skills.md "The Skills page"), on Or's backup (CT_BACKUP) with the clock at Tuesday Dec 15 2026 13:00:
+// The Skills page (docs/specs/2026-12-18-skills.md "The Skills page"), on the private backup (CT_BACKUP) with the clock at Tuesday Dec 15 2026 13:00:
 // each skill as a card: an estimated rating (his rating plus the gap, to 10) with its band, or "not enough games"; the trend and its sparkline; the
 // moments of his own games behind it; one action. Phone (390 px, the cards closed) and 3440x1440 (a grid, the cards open), English and Hebrew.
 //  1. 8 cards (not All moves), weakest first by their number; each a rating (Converting a rate) or "not enough games yet"; a trend on most

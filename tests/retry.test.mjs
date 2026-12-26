@@ -113,7 +113,7 @@ test('a grade from a search has a margin over the rule; the stored lines and the
   assert.equal((await ask({ search: first, lines: [] })).right, true);
 });
 
-// Two moves of Or's own (his backup) that must be graded wrong by the app's lite engine at its Retry depth (tests/fixtures/retry-reject.json)
+// Two moves of the player's own (the private backup) that must be graded wrong by the app's lite engine at its Retry depth (tests/fixtures/retry-reject.json)
 const RJ = JSON.parse(readFileSync(new URL('./fixtures/retry-reject.json', import.meta.url), 'utf8'));
 const store1 = new Map([['engineKind', 'lite']]);
 globalThis.localStorage = { getItem: k => store1.get(k) ?? null, setItem: (k, v) => store1.set(k, String(v)) };

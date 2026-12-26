@@ -37,7 +37,7 @@ export async function launch({ phone = false, lang = 'en', baseURL, browser, loo
 }
 
 // Open the app in dev (memory) mode at #hash and wait until the first screen has rendered.
-// caro: switch the Caro-Kann tree back on (it is off for Or and Bini), for the tests of its content (?dev&caro)
+// caro: switch the Caro-Kann tree back on (it is off in both legacy profiles), for the tests of its content (?dev&caro)
 // motion: the animations run under webdriver too (?dev&motion), for e2e/motion.mjs
 // repair: the one-time repair of short engine lines runs in memory mode too (?dev&repair), for e2e/pvfix.mjs
 export async function openApp(page, hash = 'today', { wait = 900, caro = false, motion = false, repair = false } = {}) {
@@ -62,7 +62,7 @@ export async function loadBackup(page, file) {
   return page.evaluate(() => window.__backupLoaded);
 }
 
-// Or's Alapin left the daily plan when the Open Sicilian took its place (2026-12-22): the suites that drill its lines switch it back on, on
+// The owner's Alapin left the daily plan when the Open Sicilian took its place (2026-12-22): the suites that drill its lines switch it back on, on
 // the Openings page, as he would (a profile with no Alapin of its own has no switch, and nothing happens)
 export async function alapinOn(page) {
   await page.evaluate(() => { location.hash = 'openings'; }); await page.waitForTimeout(700);

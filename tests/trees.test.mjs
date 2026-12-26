@@ -13,7 +13,7 @@ const { GPIECES } = await import('../js/grunfeld.js');
 const { NPIECES } = await import('../js/najdorf.js');
 
 const TREES = [
-  { name: 'caro', P: PIECES, side: 'b' }, { name: 'dragon', P: DRPIECES, side: 'b' }, { name: 'dragon (Bini, 2...g6)', P: BINI_DRPIECES, side: 'b' }, { name: 'dtree', P: DPIECES, side: 'b' },
+  { name: 'caro', P: PIECES, side: 'b' }, { name: 'dragon', P: DRPIECES, side: 'b' }, { name: 'dragon (second profile, 2...g6)', P: BINI_DRPIECES, side: 'b' }, { name: 'dtree', P: DPIECES, side: 'b' },
   { name: 'grunfeld', P: GPIECES, side: 'b' }, { name: 'white', P: WPIECES, side: 'w' }, { name: 'najdorf (open sicilian)', P: NPIECES, side: 'w' },
 ];
 

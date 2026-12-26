@@ -1,11 +1,11 @@
 # The opening explorer ("what people play here")
 
-Or, 2026-12-19: a lichess-style explorer. He is about 1500; the panel tells him what players of his level actually play from a position, and how those games went.
+Decided 2026-12-19: a lichess-style explorer. The panel tells the player what players of his level actually play from a position, and how those games went.
 Static files only (GitHub Pages, no server). Find code by name, not line number.
 
 ## Data
 
-- One month of the lichess.org open database (CC0): **December 2017**, standard rated games (no 2018-2019 month is under the 5 GB Or approved: the smallest, February 2018, is 5.28 GB; December 2017
+- One month of the lichess.org open database (CC0): **December 2017**, standard rated games (no 2018-2019 month is under the 5 GB limit: the smallest, February 2018, is 5.28 GB; December 2017
   is 4.95 GB and 16,232,215 games). File checked against the site's `sha256sums.txt`.
 - Kept: rated Blitz, Rapid, Classical; both players 1000-2300; a result; 4 plies or more; the first 24 plies. Counted per position (`posKey` of js/cards.js: placement, side to move,
   castling) and per move: white wins, draws, black wins, in three bands by the mean of the two ratings (1000-1400, 1400-1800, 1800-2300; "all" is their sum) and the mean rating of the move's games.

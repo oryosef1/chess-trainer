@@ -3,7 +3,7 @@
 // saveMeta), the scout's games (scoutGames), the coach's game (coachGame, which takes a `persona`) and the engine's answer for when Maia is down.
 // A game left unfinished is kept like any other place (env.at, js/resume.js: one key per player, a day): coachGame saves it through persona.keep and
 // forgets it through persona.forget. A reload or a closed tab during the game opens it again; otherwise his card offers Continue.
-//   #person                   the entry: Bini, Me, recent players, a field for a Chess.com username
+//   #person                   the entry: the second player, Me, recent players, a field for a Chess.com username
 //   #person-bini | -me | -cc-<username>   the player's card (built on first use, kept on this device): strength, style, book, then Play him
 //   #personrep-<same>         his repertoire: his main lines as each colour, with their share of his games and his score
 import { Chess } from '../lib/chess.js';

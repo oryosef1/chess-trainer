@@ -18,7 +18,7 @@ import { VPIECES } from '../js/vienna.js';
 import { binifyRep } from '../js/rep_bini.js';
 
 const bini = binifyRep({ WPIECES, WORDER });
-// (the Grünfeld tree of js/grunfeld.js is Bini's D tree under other ids, so it is not listed twice)
+// (the Grünfeld tree of js/grunfeld.js is the second profile's D tree under other ids, so it is not listed twice)
 export const TREES = [
   ['caro', 'b', PIECES], ['white', 'w', WPIECES], ['slav', 'b', DPIECES], ['dragon', 'b', DRPIECES], ['bini-dragon', 'b', BINI_DRPIECES],
   ['sicilian', 'w', NPIECES], ['starter-white', 'w', SW_PIECES], ['starter-e4', 'b', SB_E4PIECES], ['starter-d4', 'b', SB_DPIECES],

@@ -1,4 +1,4 @@
-# Navigation (Or, 2026-12-18: "we have a lot of navigation bugs", "a home button from everywhere")
+# Navigation (2026-12-18: fix the navigation bugs, a Home button from everywhere)
 
 Checked by `e2e/nav.mjs` (the crawler, run.mjs name `nav`) and `e2e/nav-flows.mjs` (hand-played flows, `nav-flows`).
 
@@ -6,7 +6,7 @@ Checked by `e2e/nav.mjs` (the crawler, run.mjs name `nav`) and `e2e/nav-flows.mj
   history entry (`enterSession`); leaving it pops it. A session asks nothing on Back or Home, except a coach game in which he has made a move.
 - **Back returns to the place he left** (2026-12-22): the scroll place is kept per history entry (`PLACE`, `placeEnter` in js/app.js; the browser's
   own restoring is off, it raced the app's jump to the top). A page opened by a tap, and a tab, start at the top. A background redraw keeps the place.
-- **No blink** (2026-12-22, Or: "navigating doesn't feel good"): a new page is there in full at the first frame, never faded in from nothing. A
+- **No blink** (2026-12-22: navigating did not feel good): a new page is there in full at the first frame, never faded in from nothing. A
   switch between the four tabs has no motion; going deeper or back slides 16px. Checked by `e2e/navfeel.mjs`.
 - **Home** (house, `topbar()` and the roast) goes to Today from every screen with a top bar. It leaves a session like Back does and cleans up
   (nothing in `inSession`, no guard, no analysis board, no engine search). **Back after Home lands on the session's base page** (the picker or hub

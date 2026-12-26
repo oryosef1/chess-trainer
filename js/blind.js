@@ -87,7 +87,7 @@ export function finishRound(meta, drill, { score = 0, right = 0, total = 0, stre
 /* ---------- the blind game ---------- */
 // the strengths the setup offers (the keys of LEVELS in js/app.js playOut)
 export const GAME_STRENGTHS = ['1500', '1800', '2100', 'club'];
-// the board view of the game (Or, 2026-12-19): none, the last piece moved on an empty board, or every piece faint; and how long the last piece stays: 3 s, 5 s, or until the next move
+// the board view of the game (decided 2026-12-19): none, the last piece moved on an empty board, or every piece faint; and how long the last piece stays: 3 s, 5 s, or until the next move
 export const GAME_VIEWS = ['hidden', 'last', 'ghost'], GAME_FADES = ['3', '5', 'next'];
 export const GHOST_OPACITY = 0.15;
 // the placement field of a board with one piece on it: the piece a move put on its new square (a promotion shows the new piece). `m` is a chess.js verbose move.

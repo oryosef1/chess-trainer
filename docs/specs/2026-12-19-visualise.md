@@ -1,6 +1,6 @@
 # See it blind: board visualisation without a board (2026-12-19)
 
-Or: "we need to add training for visualising the board without seeing it." One module, five drills and a blindfold game against the computer (added the same day), no board on screen
+Decided: training for visualising the board without seeing it. One module, five drills and a blindfold game against the computer (added the same day), no board on screen
 (except a 2 s peek, and the board when he gives up a line). Pure code in `js/blind.js` (generators, levels, scoring, the move
 picker's parser; tests in `tests/blind.test.mjs`), words in `js/blindtext.js` with Hebrew in `js/i18n-he-blind.js`, screens in
 `js/app.js` (`#see-<drill>`), styles in `css/blind.css`. The older Blindfold (`#blind`) and Board vision (`#vision`) drills stay as they are.
@@ -48,7 +48,7 @@ A round is the unit: a drill asks a fixed number of questions, then shows a summ
    once-a-day rule as sparring, `gradeCard`); a slip never grades a card (blind is harder than the cards' own test), and a
    card already graded today is left alone. Any move another learned line plays at that position is accepted.
 
-## The sixth mode: a blind game (Or, 2026-12-19)
+## The sixth mode: a blind game (2026-12-19)
 
 A whole game against the computer with the board hidden. It is a row of its own on the page (`#see-gm`), not one of the five drills: it
 has no level, its strength is his choice.
@@ -66,7 +66,7 @@ has no level, its strength is his choice.
   position, the whole game as text, the result, the score, the peeks and illegal tries. **Review the game** opens the analysis
   board with the game from its start (the normal game review is for imported games, so the analysis board is the simple, safe
   link); New game, Other drills.
-- **Board view** (Or, 2026-12-19: "see the board and only the opponent's / your last move"): a setup choice, saved in
+- **Board view** (2026-12-19: see the board with only the opponent's or your last move): a setup choice, saved in
   `S.meta.see.game.last.view` (+ `fade`). **Hidden** is the mode above. **Last move only**: an empty board (squares, coordinates), and after
   each move (his and the computer's reply) only the piece that just moved, on its new square, with the from-to highlight; the piece fades
   after 3 s or 5 s (`fade`) or stays until the next move (`next`; the highlight stays either way). **Ghost**: every piece, at 15% opacity

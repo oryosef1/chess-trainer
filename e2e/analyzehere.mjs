@@ -1,8 +1,8 @@
 // "Analyze from here" (README): the top bar's analysis button on the screens where he learns or practises moves, the analysis board at the
 // position as shown (moves from move 1, the screen's orientation, the opening named, the engine on), and Back to the same place: the same
 // move, the same slips, the board waiting for the same move, nothing graded. Tree line mid-round (piece), a card session (pieceRun), a sparring
-// round, a puzzle (no button while unanswered), the A key and Esc on a computer. Phone and computer, English and Hebrew. With Or's backup.
-// Steppers (phone, English): ◀ ▶ of a step-through keep the page where it is (Or 2026-12-18: "Each time I click next it scrolls up").
+// round, a puzzle (no button while unanswered), the A key and Esc on a computer. Phone and computer, English and Hebrew. With the private backup.
+// Steppers (phone, English): ◀ ▶ of a step-through keep the page where it is (2026-12-18: a tap on next must not scroll the page up).
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/run.mjs   (CT_E2E=analyzehere; CT_AH=line,cards,spar,puzzle,steppers; CT_ONLY=phone-en)
 // Shots: analyzehere-line-phone[-he], analyzehere-board-phone[-he], analyzehere-back-phone[-he], analyzehere-*-computer*.
 import { existsSync } from 'node:fs';
@@ -24,7 +24,7 @@ const playUci = (page, u) => page.evaluate(([f, t, pr]) => {
 const playSan = async (page, fen, san) => playUci(page, uciOf(new Chess(fen).move(san)));
 const tap = async (page, sel, phone) => { if (phone) await page.tap(sel); else await page.click(sel); };
 const HE = /[֐-׿]/;
-// The chip-tap flicker (Or 2026-12-18): what happens while he taps the played moves. watch() starts counting in the page: the board node,
+// The chip-tap flicker (seen 2026-12-18): what happens while he taps the played moves. watch() starts counting in the page: the board node,
 // new piece <use> elements drawn from the external sprite file (each one fetched the file again and drew nothing until it came: the
 // piece flicker: the sprites are inlined now, e2e/flicker.mjs), frames with a piece missing, layout shifts, the chips' row.
 // (ls: the layout shift score as CLS counts it, without the shifts right after a tap; lsAll: all of them; moved: how far the chips' row moved)
@@ -209,7 +209,7 @@ export async function analyzehere({ url, browser }) {
           check(dev, 'flip: a move by taps on the turned board is taken (the right square)', mv, JSON.stringify({ st, san: m.san, dbg })); }
       }
 
-      /* ---------- 1b. ◀ ▶ under the board on a tree line; no flicker (Or 2026-12-18) ---------- */
+      /* ---------- 1b. ◀ ▶ under the board on a tree line; no flicker (2026-12-18) ---------- */
       if (want('lineui')) {
         await page.evaluate(() => { const t = __ct.CD.addDays(__ct.nowCtx().today, 1); for (const T of __ct.activeTrees()) for (const c of Object.values(__ct.cardsOf(T))) { c.due = t; delete c.at; } __ct.daily().newMoves = 0; });
         const pk = await page.evaluate(() => { const learned = P => !!P && !!__ct.pieceItem(P); for (const T of __ct.activeTrees()) { const P = T.P.find(P => !learned(P) && P.requires.length && P.requires.every(r => learned(T.P.find(x => x.id === r))) && P.from >= 6 && P.moves.split(' ').length >= P.from + 4); if (P) return { tree: T.key, id: P.id, line: T.line, side: T.side, moves: P.moves.split(' ') }; } return null; });
@@ -467,7 +467,7 @@ export async function analyzehere({ url, browser }) {
     };
     try {
       await openApp(page, 'today'); await loadBackup(page, backup); errs.clear();
-      // the line page's trap (Or's screenshot: Yugoslav 8.Bc4 Qb6)
+      // the line page's trap (a screenshot: Yugoslav 8.Bc4 Qb6)
       const tp = await page.evaluate(() => { for (const T of __ct.activeTrees()) { const P = T.P.find(P => P.trap); if (P) return `${T.line}-${P.id}`; } return null; });
       if (tp) { await go(page, tp, 1500); await page.evaluate(() => { const d = document.querySelector('#lmore'); if (d) d.open = true; }); /* the trap sits behind "More" */ await sleep(page, 500); await stepper('the line page\'s trap', '#trap .demo', '#trap .demo .dn'); }
       else check(dev, 'stepper: a line with a trap', false, 'none found');

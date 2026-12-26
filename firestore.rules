@@ -1,10 +1,13 @@
 rules_version = '2';
 
 // Chess trainer security rules, kept in the repo (they used to live only in the Firebase console).
-// NOT deployed from here: Or (or the session that publishes) copies them to the console / runs
+// NOT deployed from here: The owner (or the session that publishes) copies them to the console / runs
 // `firebase deploy --only firestore:rules` by hand. Tests: `npm run test:rules` (Firestore emulator, needs Java).
 //
-// MODE 1: CURRENT (invite-only). Reproduces the live console rules exactly:
+// THE ADDRESSES BELOW ARE PLACEHOLDERS (this repo is public). Never deploy or paste MODE 1 as it is: it would lock everyone out.
+// The real list is only in the Firebase console; to add a person, add one line to the list there.
+//
+// MODE 1: CURRENT (invite-only). The live console rules, with placeholder addresses:
 //   only the approved Google accounts, with a verified email, can read and write users/{uid}/** and only their own uid.
 //
 // MODE 2: OPEN SIGN-UP (ready, off). See docs/specs/2026-12-19-new-users.md, D6. To switch: comment out the
@@ -18,10 +21,10 @@ service cloud.firestore {
       return request.auth != null
         && request.auth.token.email_verified == true
         && request.auth.token.email in [
-          'ory7724@gmail.com',
-          'ory7244@gmail.com',
-          'yuvalorperelman@gmail.com',
-          'binip7724@gmail.com'
+          'person1@example.com',
+          'person2@example.com',
+          'person3@example.com',
+          'person4@example.com'
         ];
     }
     match /users/{uid}/{document=**} {

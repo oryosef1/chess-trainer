@@ -1,4 +1,4 @@
-// His threats (docs/specs/2026-12-18-his-threats.md, e2e tests 8 to 11), on Or's backup (CT_BACKUP): thr survives the stored game and the catch-up pass
+// His threats (docs/specs/2026-12-18-his-threats.md, e2e tests 8 to 11), on the private backup (CT_BACKUP): thr survives the stored game and the catch-up pass
 // fills a backup game (engine stubbed), the lesson end to end, the drill (step 1 right, wrong, half right, No threat right and wrong; step 2 graded on
 // the deep lines; a wrong item comes back), the day (10 a day, no "Find his reply"), the weak spot, the roast's fix, the game review line;
 // phone 390 px and computer, English and Hebrew. Shots in e2e/shots/: threats-step1-<dev>, threats-step2-<dev>, threats-right-<dev>, threats-none-<dev>,

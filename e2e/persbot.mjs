@@ -1,7 +1,7 @@
 // Play a person (docs/specs/2026-12-21-play-a-person.md), Chess.com mocked by route interception with the fixture player of tests/fixtures/persbot-games.mjs
 // (40 games with known lines: as Black against 1.e4 he plays 1...c6 and the Caro-Kann main line 8 times in 12). Needs CT_BACKUP only for "Me".
 //   phone-en  the entry, a username built from the (mocked) Chess.com, 10 moves of a game (the first five from his book, the note when he leaves it, Maia after),
-//             the clock, the end of the game, his repertoire, the recent list, Bini from his seed file, and a bad username
+//             the clock, the end of the game, his repertoire, the recent list, the second player from the seed file, and a bad username
 //   phone-he  the same flow in Hebrew with no English left on the screens
 //   wide-en   3440x1440: the entry, the card, a game's first moves, the repertoire (no sideways scroll)
 //   phone-en-resume, phone-he-resume  a game comes back after a reload, is continued from his card, and is forgotten once resigned
@@ -77,7 +77,7 @@ export async function persbot({ url, browser }) {
     await tap(page, 'a[href="#person"]', phone); await sleep(page, 1000);
     check(dev, 'it opens #person', /^#person$/.test(await page.evaluate(() => location.hash)));
     const who = await page.evaluate(() => document.querySelector('#pbwho')?.textContent.replace(/\s+/g, ' ') || '');
-    check(dev, 'the list has Bini and Me', /Bini/.test(who) && (en ? /Me/.test(who) : /אני/.test(who)), who);
+    check(dev, 'the list has the second player and Me', /Bini/.test(who) && (en ? /Me/.test(who) : /אני/.test(who)), who);
     if (!en) await noEnglish(dev, 'the entry', page);
     await sideways(dev, 'the entry', page); await shot(page, `persbot-entry-${dev}`);
     // a bad name
@@ -162,24 +162,24 @@ export async function persbot({ url, browser }) {
     const n0 = hits.length; await go(page, 'person-cc-' + USER, 1500);
     check(dev, 'opening him again reads the kept profile (no new request)', hits.length === n0 && !!(await page.$('#pbplay')), `${hits.length - n0} new`);
     if (!full) return;
-    // ---- Bini, from his seed
+    // ---- the second player, from the seed
     await go(page, 'person-bini', 500);
-    check(dev, 'Bini is built from the seed file', await waitFor(page, () => !!document.querySelector('#pbplay'), 90000), '');
+    check(dev, 'the second player is built from the seed file', await waitFor(page, () => !!document.querySelector('#pbplay'), 90000), '');
     const bh = await page.evaluate(() => document.querySelector('.hero')?.textContent.replace(/\s+/g, ' ') || '');
     check(dev, 'it says built from 584 games, with a strength', (en ? /Built from 5[78]\d games/ : /נבנה מ.{0,4}5[78]\d משחקים/).test(bh) && /\d{4}/.test(bh), bh);
     const bp = await page.evaluate(async () => { const c = await window.__ct.store.cacheGet('persbot1'); const p = c.profiles.bini; return p ? { n: p.n, rating: p.rating, level: p.level, style: p.style, w: Object.keys(p.book.w).length, b: Object.keys(p.book.b).length } : null; });
     check(dev, 'his profile: a book as each colour, Maia at most 1900, analysed games give a blunder rate', !!bp && bp.n >= 570 && bp.n <= 584 && bp.w > 50 && bp.b > 50 && bp.level <= 1900 && typeof bp.style.blunder === 'number', JSON.stringify(bp).slice(0, 200));
-    if (!en) await noEnglish(dev, "Bini's card", page);
+    if (!en) await noEnglish(dev, "the second player's card", page);
     await pick(page, 'color', 'b', phone); await pick(page, 'mode', 'exam', phone);
     await tap(page, '#pbplay', phone);
-    check(dev, "as Black I wait for Bini's first move, from his book", await myTurn(page, 'b', 60000), '');
+    check(dev, "as Black I wait for the second player's first move, from his book", await myTurn(page, 'b', 60000), '');
     const first = (await sansOf(page))[0];
     const inBook = await page.evaluate(async f => { const PB = await import('./js/persbot.js'); const c = await window.__ct.store.cacheGet('persbot1'); return PB.bookMoves(c.profiles.bini, 'w', new window.__ct.CD.Chess().fen()).some(m => m.san === f); }, first).catch(() => null);
-    check(dev, "Bini's first move is one he plays (his book)", inBook === true || (inBook === null && /^(e4|d4|Nf3|c4|g3|b3)$/.test(first)), first);
+    check(dev, "the second player's first move is one he plays (his book)", inBook === true || (inBook === null && /^(e4|d4|Nf3|c4|g3|b3)$/.test(first)), first);
     await page.evaluate(() => document.querySelector('#resign')?.click()); await sleep(page, 200); await page.evaluate(() => document.querySelector('#resign')?.click()); await sleep(page, 800);
     await go(page, 'personrep-bini', 1500);
-    check(dev, "Bini's repertoire shows his lines from the seed", await waitFor(page, () => document.querySelectorAll('.pbrep[data-c="w"] .pbline').length >= 3 && document.querySelectorAll('.pbrep[data-c="b"] .pbline').length >= 3, 30000), '');
-    if (!en) await noEnglish(dev, "Bini's repertoire", page);
+    check(dev, "the second player's repertoire shows his lines from the seed", await waitFor(page, () => document.querySelectorAll('.pbrep[data-c="w"] .pbline').length >= 3 && document.querySelectorAll('.pbrep[data-c="b"] .pbline').length >= 3, 30000), '');
+    if (!en) await noEnglish(dev, "the second player's repertoire", page);
     // ---- Me (needs the backup)
     if (backup) {
       await go(page, 'person-me', 500);

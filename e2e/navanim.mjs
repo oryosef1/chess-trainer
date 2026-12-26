@@ -1,4 +1,4 @@
-// The ▶ step onto the LAST move animates like every other step (Or 2026-12-20: "the last move doesn't animate, the piece just appears").
+// The ▶ step onto the LAST move animates like every other step (2026-12-20: the last move did not animate, the piece just appeared).
 // The cause: ▶ onto the live position went through Board.unview(), which set the live position with animate=false. Here the board is sampled
 // every frame around a real tap: the pieces must pass through at least one position between "before" and "after", not jump.
 // Line learning (phone): play 4 moves, ◀ (a look back), ▶ back onto the live move. Review (phone): ▶ one step in the middle, ▶ onto the last

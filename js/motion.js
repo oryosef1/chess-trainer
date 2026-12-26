@@ -20,7 +20,7 @@ const rtl = () => typeof document !== 'undefined' && document.documentElement.di
 const FIXED = '.actions, #act, #actions, .roast, .sheet, .leavebar, [data-fixed]';
 let enterTimer = 0;
 // dir: 1 = deeper (from the inline end), -1 = shallower (from the inline start), 0 = another tab: no motion; mirrored under dir=rtl.
-// Never a fade from nothing: the page went blank for a frame and faded in on every tap, a blink (Or 2026-12-22, "navigating doesn't feel good").
+// Never a fade from nothing: the page went blank for a frame and faded in on every tap, a blink (seen 2026-12-22: navigating did not feel good).
 // The new page is there in full at the first frame; it only slides the last few pixels into place.
 export function enter(view, dir = 1) {
   if (!win() || !view || !on()) return;

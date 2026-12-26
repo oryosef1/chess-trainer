@@ -1,4 +1,4 @@
-// The review's report card, clocks and move heading (Or 2026-12-18, "make times and stuff look better and more comfortable"), against Or's real
+// The review's report card, clocks and move heading (2026-12-18: times and the rest easier to read and more comfortable), against the real private
 // backup (env CT_BACKUP): the summary (result, accuracy rings, label chips, graph, time), the step (two clock chips, the move chip, the eval pill,
 // the time pill), a blunder, a clock in time trouble, a mate eval, a game without clocks; phone and 3440x1440 in English, the phone in Hebrew; club and
 // arcade, light and dark. Shots: e2e/shots/rvpolish-{summary,step,blunder,clocks}-{phone,3440}[-arcade][-dark][-he].
@@ -32,7 +32,7 @@ const fontsOf = page => page.evaluate(() => {
   return [...out];
 });
 
-// The phone's review at a key moment (Or 2026-12-19: the free strip between the pinned board and the bar was 200 px, and Back to the summary / Play on /
+// The phone's review at a key moment (2026-12-19: the free strip between the pinned board and the bar was 200 px, and Back to the summary / Play on /
 // Analyze here sat under one or the other): on 412x915 and 390x844, English and Hebrew, with the clocks showing.
 //  - at scroll 0 the coach's heading and first two lines, and every button of the bar, are on screen and hit-testable (nothing covers them)
 //  - "⋯ More" opens a sheet above the bar with the three buttons, all hit-testable; a real tap on Analyze here opens the analysis

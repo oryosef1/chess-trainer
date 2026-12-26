@@ -1,4 +1,4 @@
-// Skill ratings and insights (docs/specs/2026-12-18-skills.md, e2e tests 9 to 13), on Or's backup (CT_BACKUP) with the clock at Tuesday Dec 15 2026
+// Skill ratings and insights (docs/specs/2026-12-18-skills.md, e2e tests 9 to 13), on the private backup (CT_BACKUP) with the clock at Tuesday Dec 15 2026
 // 13:00. The new Me (one truth) has no "Mistakes you repeat" or "Blunders a game, by week" cards any more (they moved to Details), so the skills card
 // goes on Me between Your focus and This week, compact, and every row lives on its Details page #me-skills:
 //  9. Me: the card in its place, its summary; #me-skills: 8 cards (e2e/skillsui.mjs has their numbers, moments and actions), one insight and
@@ -17,7 +17,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, SHOTS, startBlock } from './helpers.mjs';
 
-// Me's scroll height at 390 px on the integration branch before this lane (Or's backup, the clock at Dec 15 13:00): 1715 px in English, 1697 in Hebrew
+// Me's scroll height at 390 px on the integration branch before this lane (the private backup, the clock at Dec 15 13:00): 1715 px in English, 1697 in Hebrew
 export const ME_H_PHONE = { en: 1715, he: 1697 };
 const CARD_MAX = 130; // the compact card (its margin apart)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -66,7 +66,7 @@ export async function skills({ url, browser }) {
       const pg = await page.evaluate(() => ({ hash: location.hash, cards: [...document.querySelectorAll('#skills-all .skcard')].map(c => ({ id: c.dataset.sk, state: c.dataset.state, word: c.dataset.word, num: (c.querySelector('.sknum')?.innerText || '').replace(/\s+/g, ' ').trim(), href: c.querySelector('.skmore')?.getAttribute('href') })), ins: document.querySelectorAll('#skills-ins .skins').length, all: !!document.querySelector('#skills-ins details'), relate: document.querySelector('#skills-relate')?.innerText || '' }));
       check(dev, 'the Skills page: 8 cards (all but All moves), each with its full picture', pg.hash === '#me-skills' && pg.cards.length === 8 && pg.cards.every(c => /^#skill-/.test(c.href)) && !pg.cards.some(c => c.id === 'all'), JSON.stringify(pg.cards.map(c => c.id)));
       check(dev, 'the cards: a number or "not enough games"; Converting is a rate', pg.cards.every(c => c.state === 'few' || /\d/.test(c.num)) && /\d+%/.test(pg.cards.find(c => c.id === 'converting').num), JSON.stringify(pg.cards.map(c => c.num)));
-      if (en) check(dev, 'the numbers: every skill a rating with its band (Or\'s save), Converting "won 79 of 99"', pg.cards.filter(c => c.id !== 'converting').every(c => /≈ \d{4}/.test(c.num) && /±\d+/.test(c.num)) && /won 79 of 99/.test(pg.cards.find(c => c.id === 'converting').num), JSON.stringify(pg.cards.map(c => c.num)));
+      if (en) check(dev, 'the numbers: every skill a rating with its band (the private backup), Converting "won 79 of 99"', pg.cards.filter(c => c.id !== 'converting').every(c => /≈ \d{4}/.test(c.num) && /±\d+/.test(c.num)) && /won 79 of 99/.test(pg.cards.find(c => c.id === 'converting').num), JSON.stringify(pg.cards.map(c => c.num)));
       check(dev, 'one insight and the one sentence', pg.ins === 1 && pg.relate.length > 60, JSON.stringify([pg.ins, pg.relate]));
       await noScroll('the Skills page'); await english('the Skills page');
       if (phone) await page.screenshot({ path: join(SHOTS, `skills-page-${sfx}.png`), fullPage: true });

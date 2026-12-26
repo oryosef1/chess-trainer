@@ -1,4 +1,4 @@
-// Stockfish's multipv-10 view of every position where one of his opponents (1400-1700) moved, for tools/human_eval.mjs.
+// Stockfish's multipv-10 view of every position where an opponent in the stored games moved, for tools/human_eval.mjs.
 // node tools/human_sf.mjs --part i/n [--nodes 60000] [--stockfish path]   -> tools/.human-cache/sf-<i>.json (resumable)
 // CT_BACKUP=backup.json adds the backup's games to data/games-seed.json.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';

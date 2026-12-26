@@ -3,7 +3,7 @@
 //      (My own is off: he has none), each tree's page lists its lines under their groups, the whole thing has no sideways scroll and in Hebrew no English
 //   2. he learns the first line (guided, a quiz, from memory, the plan): the quiz is asked, the piece is learned, its move cards are made
 //   3. a line page with a trap card (Legal's mate): the trap is shown
-//   4. Or's profile (CT_BACKUP): his own trees are on Openings, no starter tree; the switch to Starter shows the starter trees and keeps his own picks and
+//   4. The owner's profile (CT_BACKUP): his own trees are on Openings, no starter tree; the switch to Starter shows the starter trees and keeps his own picks and
 //      progress; the switch back gives his trees again
 //   CT_E2E=starter npm run e2e      (shots: e2e/shots/starter-*.png)
 import { chromium } from 'playwright';
@@ -107,8 +107,8 @@ export async function starter({ url, browser }) {
       await close();
     }
 
-    /* 4 Or's profile */
-    if (!backup) { if (!wide && lang === 'en') console.log('starter: no CT_BACKUP, Or\'s profile is not checked'); continue; }
+    /* 4 the owner's profile */
+    if (!backup) { if (!wide && lang === 'en') console.log('starter: no CT_BACKUP, the owner\'s profile is not checked'); continue; }
     {
       const { page, close } = await launch({ phone: !wide, wide, lang, baseURL: url, browser, leadin: null });
       const errs = errors(page);
@@ -116,23 +116,23 @@ export async function starter({ url, browser }) {
         await openApp(page, 'today'); await loadBackup(page, backup);
         await go(page, 'openings', 1500);
         const before = await ct(page, () => ({ names: __ct.activeTrees().map(T => T.name), rep: JSON.stringify(__ct.S.meta.rep), cards: Object.fromEntries(Object.entries(__ct.S.cards).map(([k, v]) => [k, Object.keys(v).length]).filter(([, n]) => n)), deck: Object.keys(__ct.S.deck).length }));
-        check(where, 'Or: his own trees, no starter tree', before.names.length >= 3 && before.names.every(n => !/Starter/.test(n)) && /dragon/.test(before.rep), JSON.stringify(before.names));
+        check(where, 'owner: his own trees, no starter tree', before.names.length >= 3 && before.names.every(n => !/Starter/.test(n)) && /dragon/.test(before.rep), JSON.stringify(before.names));
         const sw0 = await ct(page, () => { const s = document.querySelector('#repmode [data-rm="starter"]'), o = document.querySelector('#repmode [data-rm="own"]'); return s && o ? { s: s.getAttribute('aria-pressed'), o: o.getAttribute('aria-pressed'), od: o.disabled } : null; });
-        check(where, 'Or: the switch is on My own', !!sw0 && sw0.o === 'true' && sw0.s === 'false' && !sw0.od, JSON.stringify(sw0));
-        await sweep(page, 'Or\'s Openings'); await shot(page, `starter-or-own-${where}`);
+        check(where, 'owner: the switch is on My own', !!sw0 && sw0.o === 'true' && sw0.s === 'false' && !sw0.od, JSON.stringify(sw0));
+        await sweep(page, 'the owner\'s Openings'); await shot(page, `starter-or-own-${where}`);
         await page.evaluate(() => document.querySelector('#repmode [data-rm="starter"]').click()); await page.waitForTimeout(900);
         const mid = await ct(page, () => ({ names: __ct.activeTrees().map(T => T.name), rep: JSON.stringify(__ct.S.meta.rep), mode: __ct.S.meta.repMode, najdorf: __ct.prepTrees().length }));
-        check(where, 'Or: Starter shows the three starter trees, and his own picks are unchanged', mid.names.length === 3 && mid.names.every(n => /^Starter repertoire/.test(n)) && mid.rep === before.rep && mid.mode === 'starter', JSON.stringify(mid));
-        check(where, 'Or: the Open Sicilian goes with his own White, so Starter has no prep', mid.najdorf === 0, String(mid.najdorf));
-        await sweep(page, 'Or on Starter'); await shot(page, `starter-or-starter-${where}`);
+        check(where, 'owner: Starter shows the three starter trees, and his own picks are unchanged', mid.names.length === 3 && mid.names.every(n => /^Starter repertoire/.test(n)) && mid.rep === before.rep && mid.mode === 'starter', JSON.stringify(mid));
+        check(where, 'owner: the Open Sicilian goes with his own White, so Starter has no prep', mid.najdorf === 0, String(mid.najdorf));
+        await sweep(page, 'owner on Starter'); await shot(page, `starter-or-starter-${where}`);
         await go(page, 'white', 900);
-        check(where, 'Or: the White tree page lists the starter lines', (await page.$$eval('a[data-p]', as => as.length)) === 21);
+        check(where, 'owner: the White tree page lists the starter lines', (await page.$$eval('a[data-p]', as => as.length)) === 21);
         await go(page, 'openings', 900);
         await page.evaluate(() => document.querySelector('#repmode [data-rm="own"]').click()); await page.waitForTimeout(900);
         const back = await ct(page, () => ({ names: __ct.activeTrees().map(T => T.name), cards: Object.fromEntries(Object.entries(__ct.S.cards).map(([k, v]) => [k, Object.keys(v).length]).filter(([, n]) => n)), deck: Object.keys(__ct.S.deck).length, mode: __ct.S.meta.repMode }));
-        check(where, 'Or: back on My own his trees are back, with his cards and progress as they were', JSON.stringify(back.names) === JSON.stringify(before.names) && back.mode === 'own' && JSON.stringify(back.cards) === JSON.stringify(before.cards) && back.deck === before.deck, JSON.stringify({ n: back.names, c: back.cards, b: before.cards }));
+        check(where, 'owner: back on My own his trees are back, with his cards and progress as they were', JSON.stringify(back.names) === JSON.stringify(before.names) && back.mode === 'own' && JSON.stringify(back.cards) === JSON.stringify(before.cards) && back.deck === before.deck, JSON.stringify({ n: back.names, c: back.cards, b: before.cards }));
         check(where, 'no page or console error', errs.list.length === 0, errs.list.join(' | '));
-      } catch (e) { check(where, 'Or\'s walk ran', false, e.message.split('\n')[0]); }
+      } catch (e) { check(where, 'the owner\'s walk ran', false, e.message.split('\n')[0]); }
       await close();
     }
   }

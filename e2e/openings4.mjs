@@ -1,4 +1,4 @@
-// The new Openings pages (docs/specs/2026-12-22-ui-plan.md, step 4) on Or's profile (CT_BACKUP, memory mode), his own repertoire and the
+// The new Openings pages (docs/specs/2026-12-22-ui-plan.md, step 4) on the owner's profile (CT_BACKUP, memory mode), his own repertoire and the
 // starter one, phone and the 3440 computer, English and Hebrew: the tab, one page per opening with the Open Sicilian as a chapter of White,
 // the line page, the one surprise that may follow a line (skipped, answered, 3 a day), play it out, every old address, Next opponent, and
 // the plan's rules on each page. Looking changes no card and no progress.

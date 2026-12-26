@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image
 
 TILE = 272                   # px of an exported tile (40 units: about the old 256 px piece over 38 units)
-KING_H = 0.90                # the king's ink height, a share of the square (Or: "the pieces look too small")
+KING_H = 0.90                # the king's ink height, a share of the square (smaller pieces looked too small)
 KING_W = (0.64, 0.68)        # the king's ink width (the coordinates are small, in the corners, under the pieces)
 PAWN_W = (0.50, 0.54)        # the pawn's ink width
 BASE_UP = 0.06               # the feet above the square's bottom edge

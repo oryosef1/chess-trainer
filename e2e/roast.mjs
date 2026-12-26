@@ -1,4 +1,4 @@
-// The weekly roast (docs/specs/2026-12-16-weekly-roast.md, acceptance tests 5 and 6) against Or's real backup (env CT_BACKUP), the clock fixed to a Sunday.
+// The weekly roast (docs/specs/2026-12-16-weekly-roast.md, acceptance tests 5 and 6) against the real private backup (env CT_BACKUP), the clock fixed to a Sunday.
 // It pops up once on the first open of the week and not again; not while a game of that week is queued; tap, swipe and keys go forward and back (mirrored in
 // Hebrew); the close button and the phone's Back leave it; the Me page reopens it and lists past weeks; the fix button opens its drill; no English in Hebrew;
 // no horizontal scroll; no console errors. Shots: roast-cover, roast-worst, roast-tilt, roast-fix (-phone, -computer; -he for Hebrew).

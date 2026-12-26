@@ -210,10 +210,10 @@ export function budget(job) {
   return clamp(nps * 0.3, 60000, 500000);
 }
 // The review's Retry: his move and the best one in one search (multipv 2, searchmoves), to this depth within movetime ms, and again to
-// `floor` if that came back shallower. Measured with tools/retry_depth.mjs on 24 positions of his own mistakes (Or's backup), one thread,
+// `floor` if that came back shallower. Measured with tools/retry_depth.mjs on 24 positions of the player's own mistakes (the private backup), one thread,
 // fresh hash, on a loaded Mac (2026-12-18): the full engine finishes depth 14 in 160 ms median / 584 ms p90, depth 16 in 515 / 1339 ms;
 // the lite engine depth 12 in 38 / 89 ms, depth 14 in 103 / 212 ms, depth 16 in 349 / 737 ms. So: full 16 (floor 14), lite 14 (floor 12),
-// within 1.5 s; his phone (full, 6 threads, 1.1M nodes/s) is faster than that one thread. Since 2026-12-24 lite searches to 16 too (floor 14):
+// within 1.5 s; a recent phone (full, several threads) is faster than that one thread. Since 2026-12-24 lite searches to 16 too (floor 14):
 // at 14 it took many good moves for wrong (the numbers: js/retry.js MARGIN). A slow phone that does not reach 16 in time is graded at 14+.
 // total: every search of one grading ends this long after his tap (3 s full, 4 s lite: a slow phone's lite engine); past it, "couldn't check".
 export const retryDepth = () => ({ depth: 16, floor: 14, movetime: 1500, total: kind() === 'full' ? 3000 : 4000 });

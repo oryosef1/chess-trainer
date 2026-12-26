@@ -1,4 +1,4 @@
-// The game review's Retry (Or 2026-12-18: "Retry last move doesn't work well"; js/retry.js, startRetry/retryMove in js/app.js).
+// The game review's Retry (2026-12-18: retrying the last move did not work well; js/retry.js, startRetry/retryMove in js/app.js).
 // The button is never dead (off his mistakes it is "Retry a mistake" and goes to the nearest one); his own mistake again: his move,
 // his opponent's best reply as an arrow, a sentence why, Try again (Enter) / Show me; a move outside the engine's top 3 but within 5 %
 // is right ("Yes, that works", "Also good"); Next mistake (N) goes to the next one; with Flip; Hebrew; the check under a 4x CPU throttle.
@@ -39,7 +39,7 @@ export async function retry({ url, browser }) {
     try {
       await openApp(page, 'today'); await loadBackup(page, backup); errs.clear();
       // 0. on his mistake (Retry offered) the best move is not drawn: the coach's hint keeps it back (UX review finding 7). A fixed moment of
-      // his whose coach gives the hint ("The better move was a ... move"): game 8492d411 (2026-12, his Qf3?? at ply 28, Or's backup)
+      // his whose coach gives the hint ("The better move was a ... move"): game 8492d411 (2026-12, Qf3?? at ply 28, the private backup)
       const HINT = { id: '8492d411-f86b-11f1-9f97-6cffbd01000f', ply: 28 };
       const hrid = await page.evaluate(id => (window.__ct.S.games.find(g => g.id === id) || {}).rid || null, HINT.id);
       if (!hrid) check(dev, 'the hint-form moment\'s game is in the backup', false, HINT.id);

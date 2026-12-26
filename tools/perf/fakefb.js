@@ -1,7 +1,7 @@
 // Perf harness only: tools/perf.mjs serves this file as /js/fb.js. The real Firebase SDK (a local copy under data/__perffb/, so the
 // harness's network profile covers it) is downloaded, parsed and started as js/fb.js does, but the signed-in user and the database are a
 // backup file as importBackup would have stored it, kept by the server with every write since (/__perf/db.json): the app runs in its
-// signed-in (db) mode with Or's save, so its background jobs (sync, repair, quick labels, threat searches) run as on his devices, and a second
+// signed-in (db) mode with the private save, so its background jobs (sync, repair, quick labels, threat searches) run as on a real device, and a second
 // load reads what the first one saved. Each read costs one request; each write is one POST.
 import { initializeApp } from '../data/__perffb/firebase-app.js';
 import { getAuth, onAuthStateChanged, getRedirectResult } from '../data/__perffb/firebase-auth.js';

@@ -14,7 +14,7 @@ let fs = null;
 // several windows (the installed app and a browser tab) can share the saved copy without locking each other out
 // experimentalAutoDetectLongPolling: some mobile carriers' proxies break or buffer Firestore's streaming channel (WebChannel); the client then waits
 // for the stream until its own timeouts and every read hangs. With it, a channel that does not open quickly is replaced by long polling (plain
-// requests), which carriers let through (Or's phone on 4G, 2026-12-21).
+// requests), which carriers let through (seen on a phone on a mobile link, 2026-12-21).
 const FSOPT = { experimentalAutoDetectLongPolling: true };
 // cacheSizeBytes -1 (CACHE_SIZE_UNLIMITED): the SDK's default 40 MB limit evicts old documents, and a start from this device's copy needs every
 // document it read (js/store.js fromDevice checks the counts). The cache holds only this account's own documents (his games with their analysis,

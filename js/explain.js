@@ -499,7 +499,7 @@ export function explainBetter({ fenBefore, best, betterLine, betterEval, me, aft
   const bad = afterBadLine ? stands(afterBadLine, me, fenAfterBest) : (fenAfterBad ? stands(null, me, fenAfterBad) : '');
   const word = t => t.split(' (')[0];
   let cmp = '';
-  // the same word both ways ("losing, instead of losing") said nothing (Or, 2026-12-16): give the size, in pawns
+  // the same word both ways ("losing, instead of losing") said nothing (decided 2026-12-16): give the size, in pawns
   const pawns = l => l && l.t !== 'm' ? Math.abs((me === 'w' ? l.v : -l.v) / 100) : null;
   const BANDS_UP = ['winning', 'clearly better', 'a bit better'], BANDS_DOWN = ['a bit worse', 'clearly worse', 'losing'];
   const pg = pawns(betterEval), pb = pawns(afterBadLine);

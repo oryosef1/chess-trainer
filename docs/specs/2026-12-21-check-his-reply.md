@@ -1,6 +1,6 @@
 # Check his reply
 
-Or's #1 flaw: he plays a move, then loses to a check, a capture or a fork he never looked at. The habit is three questions before every move:
+A common flaw: a player makes a move, then loses to a check, a capture or a fork he never looked at. The habit is three questions before every move:
 **my checks, my captures, HIS checks and captures after my move.** This drill trains the third from his own games. Code: `js/reply.js` (pure: items,
 motifs, the day's queue), `js/replyui.js` (the screens), `js/replytext.js` (the words), `js/i18n-he-reply.js`, `css/reply.css`. Tests: `tests/reply.test.mjs`,
 `tests/reply-he.test.mjs`, `e2e/reply.mjs`. Deck kind `rc`, ids `rc-<game>-<ply>`, pace kind `rc`, route `#rcdrill` (`-due`, `-new`).

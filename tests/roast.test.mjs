@@ -152,8 +152,8 @@ test('the past weeks list uses only the classification and the label counts', ()
 });
 
 /* ---------- 3. real data: both seeds, and the backup when given ---------- */
-const sources = [['Or seed', read('../data/games-seed.json'), true], ['Bini seed', read('../data/games-seed-bi-p.json'), false]];
-if (BACKUP) { const b = JSON.parse(readFileSync(BACKUP, 'utf8')); sources.push(['Or seed + backup', [...read('../data/games-seed.json'), ...b.games.filter(g => !g.pending)], true]); }
+const sources = [['owner seed', read('../data/games-seed.json'), true], ['second seed', read('../data/games-seed-bi-p.json'), false]];
+if (BACKUP) { const b = JSON.parse(readFileSync(BACKUP, 'utf8')); sources.push(['owner seed + backup', [...read('../data/games-seed.json'), ...b.games.filter(g => !g.pending)], true]); }
 
 function checkWeek(name, games, owner) {
   const by = new Map(); for (const g of games) by.set(g.id, g);

@@ -133,7 +133,7 @@ function real(fen, uci, lines, next, o = {}) { // lines: the engine's lines befo
   if (o.s2 !== null && lines[1]) ev.s2 = o.s2 || { b: lines[0].pv[0], t: { t: lines[0].t, v: lines[0].v }, l: lines[1] }; // (the deep search confirms the lines, unless o.s2 is null)
   return labelMove({ fen, fenAfter: after(fen, uci), uci, ev, evNext: { b: next.pv[0], l: [next] }, ply: 40, greatOK: true, prevCapTo: o.prevCapTo || null, prevFens: o.prevFens || [] });
 }
-// Game A (Bini's), 23.Qe5 Rh2+!!: a rook given with mate to follow; the king cannot take it (Kxh2 Qxe5+), Kg3 is the engine's reply. The second best, Qxe5, is 0.00.
+// Game A (from a seed), 23.Qe5 Rh2+!!: a rook given with mate to follow; the king cannot take it (Kxh2 Qxe5+), Kg3 is the engine's reply. The second best, Qxe5, is 0.00.
 const RH2 = '2k4r/ppp2p2/4pq1p/4Q3/7P/1NP2p1K/PP3Pr1/R3R3 b - - 3 23';
 const rh2 = o => real(RH2, 'g2h2', [mate(-6, ['g2h2', 'h3g3', 'h8g8', 'e5g5', 'h2g2', 'g3h3']), line(42, ['f6e5', 'e1e5', 'g2f2', 'e5e3']), line(214, ['f6d8', 'b3d4'])], mate(-5, ['h3g3', 'h8g8', 'e5g5', 'h2g2', 'g3h3']), o);
 test('Game A: Rh2+!! is Brilliant: the best line is mate, but without it he has 0.00 (a rook offered and declined is a sacrifice)', () => {

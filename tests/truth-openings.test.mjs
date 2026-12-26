@@ -9,7 +9,7 @@ const { WPIECES } = await import('../js/white.js');
 const { DPIECES } = await import('../js/dtree.js');
 const { DRPIECES, BINI_DRPIECES } = await import('../js/dragon.js');
 const { GPIECES } = await import('../js/grunfeld.js');
-const TREES = [{ name: 'caro', P: PIECES, side: 'b' }, { name: 'dragon', P: DRPIECES, side: 'b' }, { name: 'dragon (Bini, 2...g6)', P: BINI_DRPIECES, side: 'b' }, { name: 'dtree', P: DPIECES, side: 'b' }, { name: 'grunfeld', P: GPIECES, side: 'b' }, { name: 'white', P: WPIECES, side: 'w' }];
+const TREES = [{ name: 'caro', P: PIECES, side: 'b' }, { name: 'dragon', P: DRPIECES, side: 'b' }, { name: 'dragon (second profile, 2...g6)', P: BINI_DRPIECES, side: 'b' }, { name: 'dtree', P: DPIECES, side: 'b' }, { name: 'grunfeld', P: GPIECES, side: 'b' }, { name: 'white', P: WPIECES, side: 'w' }];
 
 test('OP-2: the quiz of every line is asked before my own answer, from the line\'s own first new move, with every option playable there', () => {
   let n = 0;
@@ -53,7 +53,7 @@ function conflicts(T) {
 }
 // Known and not decided yet (not in the OP-4 report: another line recommends another move in a transposition); the test stops new ones from coming in.
 const KNOWN = {
-  caro: 5, // the Caro-Kann tree is switched off for Or and Bini: c-main-nf3/m-nf3-e6, panov/panov-bb4, panov/panov-nc6, two-knights/tk-dxe4, exch-nf3/c-nf3-x
+  caro: 5, // the Caro-Kann tree is switched off in both legacy profiles: c-main-nf3/m-nf3-e6, panov/panov-bb4, panov/panov-nc6, two-knights/tk-dxe4, exch-nf3/c-nf3-x
   white: 3, // w-bc5-h6/w-bc5-d6-h6, w-tk-4d6/w-tk-d6, w-tk-4d6/w-hung
 };
 for (const T of TREES) test(`OP-4: ${T.name}: one move of mine per position`, () => assert.equal(conflicts(T).length, KNOWN[T.name] || 0, conflicts(T).join('\n')));

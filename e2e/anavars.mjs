@@ -213,7 +213,7 @@ export async function anavars({ url, browser }) {
         check(dev, 'a tap on the Engine: line opens the lines and the button offers one line', en ? label === 'Show one line' : /אחד|אחת/.test(label), label);
       }
       await loadBackup(page, backup); // (the reload above emptied the memory store)
-      // 9. the eval follows the position on the board (English; Or, 2026-12-20): stepping into a variation never leaves the branch point's number on the bar
+      // 9. the eval follows the position on the board (English; 2026-12-20): stepping into a variation never leaves the branch point's number on the bar
       if (en) {
         await go(page, 'game-' + rid + '-full', 2500); await page.click('#rv-start').catch(() => {}); await sleep(page, 1200); await openRvMore(page); // (on a phone the move list is under More)
         await clickMid(page, `#mv button[data-i="${P}"]`); await sleep(page, 700);

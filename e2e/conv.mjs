@@ -1,7 +1,7 @@
 // Finishing a won game, Step A (docs/specs/2026-12-16-converting.md, e2e tests 8-12): the lesson, drill D (punish right, wrong, "Nothing" on a real punishment,
 // a tempting and a plain control, a new-game item with "Checking...", the prefetch, a timeout), the hold goal (pass, fail with the floor and no Undo, a drop above the floor,
 // a rook ending, the boss), the loose-piece line of the game review, Today's rows and the weak spot; phone and computer, English and Hebrew.
-// Needs CT_BACKUP (Or's backup). Shots: conv-lesson, pun-ask, pun-wrong, pun-control, hold-play, hold-fail, conv-review, conv-today (suffixed -phone / -computer) in e2e/shots/.
+// Needs CT_BACKUP (the private backup). Shots: conv-lesson, pun-ask, pun-wrong, pun-control, hold-play, hold-fail, conv-review, conv-today (suffixed -phone / -computer) in e2e/shots/.
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/conv.mjs      (CT_ONLY=phone-en,computer-he picks variants)
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';

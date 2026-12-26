@@ -43,13 +43,13 @@ test('the sentences the hunters found in English have Hebrew', () => {
   ]) assert.ok(hasHebrew(s), mask(s).t);
 });
 
-// OP-7: Bini's own White lines (js/rep_bini.js) have Hebrew for every name, reason, question, answer and plan
+// OP-7: the second profile's own White lines (js/rep_bini.js) have Hebrew for every name, reason, question, answer and plan
 const { HE_BINI } = await import('../js/i18n-he-bini.js');
 const { HE } = await import('../js/i18n-he.js');
-test('Bini: every Hebrew string keeps the placeholders of its key', () => {
+test('second profile: every Hebrew string keeps the placeholders of its key', () => {
   for (const [k, v] of Object.entries(HE_BINI)) { assert.ok(keepsPlaceholders(k, v), k); assert.match(v, /[֐-׿]/, k); }
 });
-test("Bini's White tree is fully translated: names, reasons, quizzes, plans and the tree texts", async () => {
+test("the second profile's White tree is fully translated: names, reasons, quizzes, plans and the tree texts", async () => {
   const { WPIECES, WORDER } = await import('../js/white.js');
   const { binifyRep } = await import('../js/rep_bini.js');
   const R = binifyRep({ WPIECES, WORDER });

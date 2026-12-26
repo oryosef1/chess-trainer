@@ -1,6 +1,6 @@
 // Stand-alone: the shots of the UI polish pass (docs/specs/2026-12-20-polish.md): every main screen of the walk plus See it blind.
 //   CT_BACKUP=... node e2e/polishshots.mjs <phone|3440> <before|after> [en|he] [neon] [only-substring]
-// phone = 412x915 (Or's Android), 3440 = the monitor. A set (e.g. neon) is the piece set, and "Match the app to the set" colours the app with it.
+// phone = 412x915 (an Android phone), 3440 = an ultrawide screen. A set (e.g. neon) is the piece set, and "Match the app to the set" colours the app with it.
 // Files: e2e/shots/polish-<screen>-<before|after>-<phone|3440>[-he][-<set>].png
 import { chromium } from 'playwright';
 import { serve } from './serve.mjs';

@@ -1,4 +1,4 @@
-// No flicker on moves (Or, 2026-12-18: "each time I play a move the pieces flicker"). Every piece is a <use> into its set's sprite,
+// No flicker on moves (seen 2026-12-18: the pieces flickered on every move played). Every piece is a <use> into its set's sprite,
 // inlined once per set (js/board.js ensureSprite), never an external file: on the analysis board, 4 moves are played while every
 // animation frame is sampled; no frame may show a drawn piece with an empty box, and no sprite file is requested after the first.
 // The marks too (their sprites inlined once per file, ids "#ct-x-<file>-<slice>"): a piece tapped shows its move dots, 4 moves are played by

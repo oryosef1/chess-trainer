@@ -1,4 +1,4 @@
-// The game review (docs/specs/2026-12-16-game-review.md, lane R; tests 7, 8 and 11) against Or's real backup (env CT_BACKUP).
+// The game review (docs/specs/2026-12-16-game-review.md, lane R; tests 7, 8 and 11) against the real private backup (env CT_BACKUP).
 // A lost game: the summary (the numbers folded into one line, graph, key moments with the biggest drops first and no Miss of a lost game),
 // Fix my mistakes (the biggest moments as a retry first: one try or Skip, the engine's arrow only after the try, then its end: "Done" and back to the summary),
 // the step-through (badge, arrow, coach, show line, retry, keys, swipe, graph tap), reviewed + XP once, the price of 1...d5, the header's date in Hebrew.

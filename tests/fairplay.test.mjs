@@ -1,6 +1,6 @@
 // Fair play (js/fairplay.js): the Chess.com status of his opponents, with a mocked fetch. The closure kinds; the results left out on a small
 // fixture (a win against a cheater not counted, a loss not counted either) and in the roast's results lines; the cache and recheck rules;
-// offline; Bini's profile; Hebrew for every sentence; the service worker's shell.
+// offline; the second profile; Hebrew for every sentence; the service worker's shell.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -219,8 +219,8 @@ test('the Today row: shown until dismissed or seen on two days; a new closure br
   function list2(r) { return FP.rowList([g1, g2], cache, {}, r, 'd1', opts); }
 });
 
-/* ---------- Bini's profile ---------- */
-test("Bini's profile: his own opponents are asked (his seed's), by the same rules", () => {
+/* ---------- the second profile ---------- */
+test("the second profile: its own opponents are asked (its seed's), by the same rules", () => {
   // the seed files name no opponent: nothing to ask about until a name is there
   const files = ['../data/games-seed-bi-p.json', '../data/games-seed.json'].map(read);
   for (const f of files) assert.deepEqual(FP.toCheck(f, {}, NOW), []);

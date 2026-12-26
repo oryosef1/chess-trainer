@@ -1,4 +1,4 @@
-// Navigation feel (Or 2026-12-22: "navigating doesn't feel good").
+// Navigation feel (2026-12-22: navigating did not feel good).
 // 1. No blink: a tap on a tab, into a page or Back never shows the page empty or see-through (it faded in from nothing on every tap).
 // 2. Back returns to the place he left in a list (the browser's own restoring raced the app's jump to the top), by the browser's Back and by
 //    the header's arrow; Forward too; a page opened by a tap starts at its top; a tab starts at its top.

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// How fast the app loads and runs with Or's save, as one repeatable command (README "Performance"; a report it made: docs/notes/2026-12-18-perf.md).
+// How fast the app loads and runs with the private save, as one repeatable command (README "Performance"; a report it made: docs/notes/2026-12-18-perf.md).
 //
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node tools/perf.mjs                 # this checkout: phone, 1440 and 3440, 3 runs
 //   node tools/perf.mjs --root /path/to/v42 --label v42 --root . --label branch --runs 3           # several checkouts, run back to back
@@ -329,14 +329,14 @@ async function runOnce({ root, label, server, devName, runNo }) {
     // ---- warm ----
     if (PARTS.has('warm') || PARTS.has('nav') || PARTS.has('mem') || PARTS.has('fx')) {
       // a later day: the service worker installed and the engine downloaded (the network is let go meanwhile, so the 100 MB full engine of a
-      // phone that has 6 GB or more is in its cache as on his phone), then the app opened again in a new tab
+      // phone that has 6 GB or more is in its cache as on a real phone), then the app opened again in a new tab
       server.setNet(null);
       await Promise.race([page.evaluate(() => navigator.serviceWorker && navigator.serviceWorker.ready).catch(() => null), sleep(60000)]);
       for (let i = 0; i < 240; i++) { const busy = server.log.some(e => !e.tEnd && !e.aborted), last = server.log.reduce((m, e) => Math.max(m, e.tEnd || e.t0), 0); if ((!busy && server.now() - last > 3000) || i === 239) break; await sleep(1000); }
       R.swControlled = await page.evaluate(() => !!(navigator.serviceWorker && navigator.serviceWorker.controller));
       await page.close();
       // the first load is not cross-origin isolated (no service worker yet), so its engine is the one-thread build; a later start (isolated)
-      // uses the threaded one, another download: one start with the network let go fetches it (and keeps what a start keeps), as on his phone
+      // uses the threaded one, another download: one start with the network let go fetches it (and keeps what a start keeps), as on a real phone
       ({ page, cdp, errs } = await newPage(ctx, { ...dev, cpu: 1 }));
       await page.goto(origin + '/#today', { waitUntil: 'commit', timeout: 120000 }); await waitUsable(page).catch(() => null);
       await Promise.race([page.evaluate(async () => { const e = await import('/js/engine.js'); await e.start(); }).catch(() => null), sleep(180000)]);

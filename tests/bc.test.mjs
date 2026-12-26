@@ -69,7 +69,7 @@ test('labels: check, capture, quiet', () => {
 });
 
 const BACKUP = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
-test('real data: at least 20 blunder items from Or\'s games', { skip: !BACKUP && 'CT_BACKUP not set' }, () => {
+test('real data: at least 20 blunder items from the backup\'s games', { skip: !BACKUP && 'CT_BACKUP not set' }, () => {
   const seed = JSON.parse(readFileSync(new URL('../data/games-seed.json', import.meta.url), 'utf8'));
   const bk = JSON.parse(readFileSync(BACKUP, 'utf8')).games, have = new Set(seed.map(g => g.id));
   const games = [...seed, ...bk.filter(g => !have.has(g.id))];
@@ -222,7 +222,7 @@ test('real data: reply blunders are about half of the counted blunders in his ga
   const bx = seed.find(x => x.id.startsWith('4204c2d6')), b12 = classifyGame(bx).events.find(x => x.ply === 12);
   assert.equal(b12.kind, 'miscount', '7.Bxf7+ gives a bishop for a pawn at once: counted (CLSV 6), not "deep"');
 });
-test('the lesson and drill A name what his reply takes, the trade and how the line ends (e5eded9b 31.Qc5+; Or, 2026-12-17)', async () => {
+test('the lesson and drill A name what his reply takes, the trade and how the line ends (e5eded9b 31.Qc5+; 2026-12-17)', async () => {
   const { bcRows } = pzMod, { mask } = await import('../js/i18n.js'), { HE } = await import('../js/i18n-he.js');
   const g = seedGames().find(x => x.id.startsWith('e5eded9b')), e = classifyGame(g).events.find(x => x.ply === 60);
   assert.equal(g.san[60], 'Qc5+'); // move 31

@@ -6,12 +6,12 @@
 // - the keys: Enter, H, Esc, F, ← →, and the review's line mode (the main ▶ steps the line, Enter and Esc go back to the game)
 // - Hebrew at 3440: the sidebar, Today's columns and the list on the right, the board still on the left
 // - a 1280 screen keeps its layout (no list beside a detail)
-// The game screens need CT_BACKUP (Or's backup); the route sweep runs without it. Shots: e2e/shots/desktop-<screen>-3440[-he].
+// The game screens need CT_BACKUP (the private backup); the route sweep runs without it. Shots: e2e/shots/desktop-<screen>-3440[-he].
 import { openApp, loadBackup, errors, noHorizontalScroll, shot, seedLook, ROUTES, alapinOn, barClick } from './helpers.mjs';
 import { existsSync } from 'node:fs';
 import { walk } from './deskwalk.mjs';
 
-// the six tab pages: at 3440 each uses at least 70% of the viewport's width (Or 2026-12-21)
+// the six tab pages: at 3440 each uses at least 70% of the viewport's width (decided 2026-12-21)
 const TABS = ['today', 'train', 'openings', 'games', 'me', 'settings'];
 const sleep = (page, ms) => page.waitForTimeout(ms);
 const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
@@ -59,7 +59,7 @@ const look = page => page.evaluate(async () => {
   window.scrollTo(0, 0); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   const B = board ? box(board) : null, W = bw ? box(bw) : null;
   const panel = bw ? [...root.children].filter(e => e !== bw && !e.matches('.topbar') && vis(e)).map(box) : [];
-  // layout faults (Or 2026-12-20, "a lot of issues in big screen"): the header spans board and panel, the actions sit under their content, the graphs draw
+  // layout faults (reported 2026-12-20: many faults on a big screen): the header spans board and panel, the actions sit under their content, the graphs draw
   const bar = root.querySelector(':scope > .topbar'), act = [...root.children].find(e => e.matches('#act, #actions, .actions') && vis(e));
   const pn = bw ? [...root.children].filter(e => e !== bw && !e.matches('.topbar') && vis(e)) : [];
   const px = pn.length ? Math.max(...pn.map(e => box(e).r)) : 0, pl = pn.length ? Math.min(...pn.map(e => box(e).x)) : 0;
@@ -71,7 +71,7 @@ const look = page => page.evaluate(async () => {
   const graphs = [...root.querySelectorAll('.rvgraph')].filter(g => g.getClientRects().length && !g.hidden).map(g => { const l = g.querySelector('.gline'); return { h: Math.round(g.getBoundingClientRect().height), line: !!l && getComputedStyle(l).display !== 'none' && (l.getAttribute('points') || '').split(' ').length >= 2 && parseFloat(getComputedStyle(l).strokeWidth) >= 2 }; });
   const panelW = bw ? Math.round(px - pl) : null;
   const rb = document.querySelector('.roast .rboard'), roastBoard = rb ? { w: Math.round(rb.getBoundingClientRect().width), scroll: document.querySelector('.roast').scrollHeight > innerHeight + 2 } : null;
-  // (Or 2026-12-21, big-screen round 2) the panel beside the board: the empty height above and below its content block (text, lines, buttons, action bar)
+  // (2026-12-21, big-screen round 2) the panel beside the board: the empty height above and below its content block (text, lines, buttons, action bar)
   const void_ = B && pn.length ? { above: Math.round(Math.min(...pn.map(e => box(e).y)) - B.y), below: Math.round(B.b - Math.max(...pn.map(e => box(e).b))) } : null;
   // the header's title sits right beside the back arrow (English and Hebrew alike): the gap between the arrow's box and the title's box
   const xb = bar && bar.querySelector('.x'), tt = bar && bar.querySelector('.tt'); // (Home is in the "..." menu, or at the far end of the bar)

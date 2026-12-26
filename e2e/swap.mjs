@@ -1,6 +1,6 @@
 // Count the swap (docs/specs/2026-12-16-safe-captures.md, e2e tests 7-10): the lesson, drill C (right, wrong with the step-through and the play-out,
 // the pin and x-ray sentences, take or keep), the game review, Today's rows, the weak spot, retired bc items; phone and computer, English and Hebrew.
-// Needs CT_BACKUP (Or's backup). Shots: swap-lesson, swap-ask, swap-wrong, swap-playout, swap-review, swap-today (suffixed -phone / -computer) in e2e/shots/.
+// Needs CT_BACKUP (the private backup). Shots: swap-lesson, swap-ask, swap-wrong, swap-playout, swap-review, swap-today (suffixed -phone / -computer) in e2e/shots/.
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/swap.mjs      (CT_ONLY=phone-en,computer-he picks variants)
 import { chromium } from 'playwright';
 import { existsSync, readFileSync } from 'node:fs';

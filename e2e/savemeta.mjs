@@ -1,5 +1,5 @@
 // The settings (S.meta) reach the server when they hold a list inside a list (S.meta.convOk, an engine check of "Punish his mistake"): Firestore refuses
-// such a document, and refused the packed one too (`id: undefined`), so nothing in the settings was saved on Or's phone (2026-12-23). Two cases on the real
+// such a document, and refused the packed one too (`id: undefined`), so nothing in the settings was saved on an affected phone (2026-12-23). Two cases on the real
 // load path with the fake Firestore, which refuses what the real one refuses: a save now, and a device whose settings were refused by the old code
 // (its journal holds them): the new code sends them at the next start, and what another device saved meanwhile stays.
 //   CT_E2E=savemeta npm run e2e
@@ -35,7 +35,7 @@ export async function savemeta({ url, browser }) {
       await page.goto('about:blank'); await page.goto(go, { waitUntil: 'commit' }); await ready(page); await page.waitForTimeout(2500);
       const again = open1(db.data.meta); check(JSON.stringify(again.convOk) === JSON.stringify(REC) && (again.xp || {}).total === (before.xp || {}).total, `${name}: a restart reads it back and keeps it`);
     } else {
-      check(!!err && err[1] === 'invalid-argument' && !before.convOk, `${name}: the old code is refused, as on Or's phone (${JSON.stringify(err)})`);
+      check(!!err && err[1] === 'invalid-argument' && !before.convOk, `${name}: the old code is refused, as on the affected phone (${JSON.stringify(err)})`);
       const xp0 = (before.xp || {}).total || 0;
       db.data.meta = { ...open1(db.data.meta), otherDevice: 'kept' }; // (another device saved meanwhile)
       await ctx.unroute('**/js/store.js', patch); await page.goto('about:blank'); await page.goto(go, { waitUntil: 'commit' }); await ready(page);

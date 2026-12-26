@@ -1,7 +1,7 @@
 // His threats, the Measure (docs/specs/2026-12-18-his-threats.md): missed threats and blunders his own move created, as shares of his counted
 // blunders, by week, from the same code the app runs (classifyGame with g.thr). Run at weeks 4 and 8 after the merge.
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-<date>.json node tools/threat_measure.mjs [--from 2026-12-12] [--merge 2026-12-18] [--cache ~/chess-trainer-tools/thr-cache.json]
-// Games: Or's seed games and the backup's (his rapid games only). A backup game without g.thr takes its searches from --cache when given
+// Games: the owner's seed games and the backup's (rapid games only). A backup game without g.thr takes its searches from --cache when given
 // (tools/threat_verify.py keys gameId:ply:n / :r); a game with no search of a moment counts that moment as not missed.
 import { readFileSync } from 'node:fs';
 import { classifyGame, wantGame } from '../js/core.js';

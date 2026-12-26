@@ -3,7 +3,7 @@
 //   no Enter while the board waits for his move. On Today, a puzzle, Drill A and the game review.
 // - Learn (the tab, #train): one row per thing (no Quick start copies; the lesson and the drill of "Count the swap" have different names)
 // - the break line on Today in Hebrew under all four looks; the not-signed-in toast leaves after a few seconds (phone)
-// Needs CT_BACKUP (Or's backup). Shots go to e2e/shots/.
+// Needs CT_BACKUP (the private backup). Shots go to e2e/shots/.
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
 import { launch, openApp, loadBackup, errors, shot, visibleEnglish, opponentNames } from './helpers.mjs';

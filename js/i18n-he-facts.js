@@ -125,7 +125,7 @@ for (const [en, n] of Object.entries(MOVES)) {
 add('This moment is being double-checked with a deeper search. Its explanation comes when that is done.', 'הרגע הזה נבדק שוב בחיפוש עמוק יותר. ההסבר שלו יגיע כשהבדיקה תסתיים.');
 add('Double-checking this moment with a deeper search…', 'בודק את הרגע הזה שוב בחיפוש עמוק יותר…');
 
-// ---- corrected lesson texts: the rook on the 7th (data/positional.json), the space course (js/courses.js), the Anderssen Attack (js/white.js), Bini
+// ---- corrected lesson texts: the rook on the 7th (data/positional.json), the space course (js/courses.js), the Anderssen Attack (js/white.js), the second profile
 Object.assign(E, {
   '⟦0⟧ puts the ⟦1⟧ on the ⟦2⟧th rank with check. When his ⟦3⟧ moves, the ⟦4⟧ guards your ⟦5⟧ ⟦6⟧ from the side, one step from queening.':
     '⟦0⟧ מציב את ה⟦1⟧ בשורה ה־⟦2⟧ עם שח. כשה⟦3⟧ שלו זז, ה⟦4⟧ שומר מהצד על ה⟦6⟧ שלך ב־⟦5⟧, צעד אחד מהכתרה.',

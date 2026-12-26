@@ -1,4 +1,4 @@
-// One truth about him (docs/specs/2026-12-19-one-truth.md): every number the screens show about Or, each label with one window and one
+// One truth about him (docs/specs/2026-12-19-one-truth.md): every number the screens show about the player, each label with one window and one
 // definition, and the one name of each weak spot. Pure: no DOM, no store. The screens format what snapshot() returns and count nothing themselves.
 // save = { games (newest first or any order), cls (id -> classifyGame), labels (id -> labelCounts), voided (Set of ids whose result is left out,
 // js/fairplay.js), reviews (id -> { done }), imported (Set of ids), now (ms) }.

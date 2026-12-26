@@ -57,7 +57,7 @@ test('sev, ply and drop of every event of the seed games are what they were', ()
   }
   assert.ok(n > 1000, 'events compared: ' + n);
 });
-test('the kind counts on Or\'s games: hung 30 or fewer, miscount 15 or more, trade 15 or more', () => {
+test('the kind counts on the owner\'s games: hung 30 or fewer, miscount 15 or more, trade 15 or more', () => {
   const seed = read('../data/games-seed.json'), games = [...seed];
   if (BACKUP) { const have = new Set(seed.map(g => g.id)); games.push(...read(BACKUP).games.filter(g => !have.has(g.id) && g.ev)); }
   const count = {}; for (const g of games) for (const e of classifyGame(g).events) count[e.kind] = (count[e.kind] || 0) + 1;

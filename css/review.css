@@ -1,5 +1,5 @@
-/* The game review: the clock chips, the move heading, the eval pill, the summary and its folds (Or 2026-12-18, "make times
-   and stuff look better and more comfortable"; the layout: docs/specs/2026-12-22-ui-plan.md, step 3). Colours, fonts and shapes are the look's tokens only; no monospace anywhere in the review
+/* The game review: the clock chips, the move heading, the eval pill, the summary and its folds (2026-12-18: times and the rest easier
+   to read and more comfortable; the layout: docs/specs/2026-12-22-ui-plan.md, step 3). Colours, fonts and shapes are the look's tokens only; no monospace anywhere in the review
    (Study's mono is turned back to its body font here). Loads after base.css and the looks: #view in a selector wins over their rules. */
 html[data-look=study] #view :is(.rvsum,.rvwrap,#rv-panel,.moves){--f-num:var(--f-body);--f-move:var(--f-body)}
 #view :is(.rvsum,.rvwrap,#rv-panel){font-variant-numeric:lining-nums tabular-nums}

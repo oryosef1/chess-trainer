@@ -52,7 +52,7 @@ export const T = {
   kmRest: 'The rest, in move order',
   // Retry (the review): the button off his mistakes, the answer, the check
   retryAny: 'Retry a mistake', alsoGood: san => `Also good: ${san}.`, checkingMove: 'Checking your move…', retryUnknown: "Couldn't check that move. Try again.",
-  // the report card (Or 2026-12-18): the headings of the summary's cards, the time numbers and the tips of the clocks
+  // the report card (2026-12-18): the headings of the summary's cards, the time numbers and the tips of the clocks
   yourMovesH: 'Your moves', noLabels: 'No labelled moves.', bothSides: 'Both players', winChances: 'Winning chances',
   timeH: 'Time', avgMove: 'Average per move', longest: 'Longest think', leftEnd: 'Time left at the end',
   tipLeft: 'Time left', tipSpent: 'Time spent on this move', tipLong: 'A long think', tipTrouble: 'Made with under a minute left',

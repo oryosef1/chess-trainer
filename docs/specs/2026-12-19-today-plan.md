@@ -39,8 +39,8 @@ from puzzles first in Calculation, the still board in calculation, the two-day m
     Both limits are about the plan only: learning by hand is never held back.
   - Block max 45 → 30. New: at 2 h or more a day the block always gets up to 10 minutes. It is funded after the must-dos and the
     last-game review, so due cards still get time now that the block is near the end.
-  - **Switching cost**: each tree's card on Openings says "Started Dec 16 · 42 of 349 moves known · about 31 days left at 10 a day".
-    Trees that are off stay off the page (Or's Caro-Kann and Slav: their progress is kept).
+  - **Switching cost**: each tree's card on Openings says "Started {date} · {k} of {n} moves known · about {d} days left at 10 a day".
+    Trees that are off stay off the page (the owner's Caro-Kann and Slav: their progress is kept).
 - **(6) The tactic must-do** (10 items): first 4 drill A items (2 unsafe ones from Lichess puzzles with the motif's themes, 2 safe
   ones from his games), then 6 puzzles at his rating (2 of the motif, 4 mixed, shuffled). The theme is hidden; each item counts.
 - **(8) Lessons:**

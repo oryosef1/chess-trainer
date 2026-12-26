@@ -269,7 +269,7 @@ export async function rvlines({ url, browser }) {
       s = await st(page);
       check(dev, 'Next key moment still goes to a key moment (and out of a line)', nk && s.cur > 0 && !s.line, JSON.stringify({ nk, cur: s.cur }));
 
-      // 7. (Or's phone, 2026-12-20) inside a line the move header is the LINE's move, never the game's: its san and number, a label or "…", the eval pill of the line
+      // 7. (seen on a phone, 2026-12-20) inside a line the move header is the LINE's move, never the game's: its san and number, a label or "…", the eval pill of the line
       // position, no clock; no Retry / Saving / "N of N" widget; Back to the game puts the game's move back. Real taps, on 412x915 on a phone.
       if (phone) { await page.setViewportSize({ width: 412, height: 915 }); await sleep(page, 400); }
       await clickMid(page, `#mv button[data-i="${p + 1}"]`); await sleep(page, 1200); await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 500);

@@ -1,4 +1,4 @@
-// Bini's Scandinavian tree (js/rep_bini.js S_PIECES): structure, legality, and that old Nb6-line progress is harmless.
+// The second profile's Scandinavian tree (js/rep_bini.js S_PIECES): structure, legality, and that old Nb6-line progress is harmless.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from '../lib/chess.js';

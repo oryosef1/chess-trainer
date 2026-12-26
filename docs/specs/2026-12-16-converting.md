@@ -1,6 +1,6 @@
 # Converting a winning position (Part 3, module 3), Step A
 
-Approved by Or on 2026-12-16 ("go"), revised after review. **Builds after module 2 has merged** (docs/specs/2026-12-16-safe-captures.md;
+Approved 2026-12-16 ("go"), revised after review. **Builds after module 2 has merged** (docs/specs/2026-12-16-safe-captures.md;
 its branch `~/ct-wt/swap` has `js/see.js` and the new `classifyGame` but has not wired app.js yet, so names marked "module 2" below
 are read from that spec and must be re-read from main at build time). It reuses `js/srs.js`, `js/courses.js`, `js/plan.js`,
 `drillRate` and the pool and session shape of drill A (`js/bc.js`, `bcPoolNow`, `bcRun`). It changes **no classification**:
@@ -11,13 +11,13 @@ pool membership uses `wb`, `drop`, `oppJustBlundered`, `sev`, `ply` and `kind ==
 goal for `convert` and the rook endings. Step B (later, see the end): drill E "Keep the win". Cut: the Trade-or-keep rebalance, a Me
 page card, the key-moments conversion line, a threat hint, play-out replays.
 
-## Evidence (his 229 games with a chess.com link, 17 Nov to 15 Dec, run on the app's own `classifyGame`)
+## Evidence (a set of 229 stored games, run on the app's own `classifyGame`)
 
 - **Offered wins.** His opponents blundered 383 times (`oppBlunders`); he missed the punishment 99 times (26%). 126 events are
   `missed` (78 blunders, 27.2 points). 112 events of any kind have `oppJustBlundered` (missed 91, hung 12, tactic 7, ignored 2).
   The stored best move in those 112: quiet 62, capture 25, check 16, capture of the piece the opponent had just moved 9. So
   55% of the punishments are quiet (a threat, a trade first, a pin): "take the loose piece" is the smaller half.
-- **Conversion collapses.** +3 or better on two of his moves in 107 games, 85 won (79%), 17 lost, 5 drawn (19.5 points). His moves at
+- **Conversion collapses.** Games that reach +3 or better on two moves in a row are not all won. His moves at
   75% or better (about +3) that dropped 8 points or more, not counting the 112: **110** events in 66 games. The engine's best
   move was quiet in 73 (66%) and a piece trade in only 7; after his move the opponent had a capture or check in 57 (52%).
 - **The stored lines are too thin to grade with.** His-move positions store 3 lines, the opponent's 1. The accepted set
@@ -71,7 +71,7 @@ page card, the key-moments conversion line, a threat hint, play-out replays.
      whose own move is within 8 of the best; controls whose tempting capture is within 5 of the best or whose accepted set is
      over half the legal moves; any item whose 6th line is still within X of the top (too many accepted moves to list: not a
      question). Measured at 0.35 s: punish 79 of 112. Required in the file: punish 70 or more, controls 150 or more (re-measure).
-  2. **Games not in the seed (new imports, and Bini's profile, which has `data/games-seed-bi-p.json` but no conv file):** the first
+  2. **Games not in the seed (new imports, and the second profile, which has `data/games-seed-bi-p.json` but no conv file):** the first
      time an item is due or new, one live `engine.search(fen, { nodes: engine.budget('deep'), multipv: 6 })` of the pre-move
      position, the same drop rules, stored as `S.meta.convOk[id]` (cap 400) so it runs once per item. The next item's search is
      **prefetched while the previous item's explanation is on screen**. Phone budget: `budget('deep')` is 4 s of search at the
@@ -217,7 +217,7 @@ Unit (`npm test`):
    every kept `simplify` item an equal-value trade; `tests/courses.test.mjs` green.
 7. `tests/conv-he.test.mjs` (every sentence has Hebrew), `explain-he`, `calc-he` green; `tests/plan.test.mjs` with the new kinds
    and the `unrevGames = 6` case.
-E2E (`npm run e2e`, `e2e/conv.mjs`, Or's backup):
+E2E (`npm run e2e`, `e2e/conv.mjs`, the private backup):
 8. The lesson end to end; drill D: punish right, wrong, "Nothing to punish" on a punish item, a tempting control right by the
    button and wrong by the capture, a plain control; a new-game item shows "Checking...", the next item is prefetched, a timeout
    drops the item.

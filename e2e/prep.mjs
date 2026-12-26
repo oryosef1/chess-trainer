@@ -1,4 +1,4 @@
-// Prep for an opponent (docs/specs/2026-12-18-prep.md), with Or's backup (CT_BACKUP) in memory mode. Chess.com and Lichess are mocked by
+// Prep for an opponent (docs/specs/2026-12-18-prep.md), with the private backup (CT_BACKUP) in memory mode. Chess.com and Lichess are mocked by
 // route interception with the fixture user of tests/fixtures/prep-games.json (20 games of his as Black against 1.e4 c5 2.c3, 3 as White).
 // phone-en runs every flow; phone-he the screens and the no-English checks; computer-en the Lichess path, the lines and Today.
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/run.mjs   with CT_E2E=prep   (CT_ONLY=phone-en picks devices)

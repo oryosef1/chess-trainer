@@ -1,5 +1,5 @@
 // Navigation, daily flow and sessions (hunt fixes T1-T12, D1, D6, D7, G12, G13): Back never restarts or closes a drill, a background
-// analysis never wipes a drill, and so on. Phone, English, Or's backup (CT_BACKUP) for the parts that need games.
+// analysis never wipes a drill, and so on. Phone, English, the private backup (CT_BACKUP) for the parts that need games.
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json CT_E2E=flow npm run e2e
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';

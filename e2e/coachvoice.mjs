@@ -22,7 +22,7 @@ const plain = s => String(s || '').replace(/[⁦⁩]/g, '').replace(/^\u200f/, '
 const HE = /[֐-׿]/;
 // the lines a voice can say in a slot, filled with the move and label shown
 const cands = (voice, lang, slot, san, label) => V.linesOf(voice, lang, slot).map(t => plain(V.fill(t, san, label, lang)));
-// his blunder from Or's backup (game 8492d411, his Qf3?? at ply 28: the retry e2e's moment)
+// a blunder from the private backup (game 8492d411, Qf3?? at ply 28: the retry e2e's moment)
 const MOMENT = { id: '8492d411-f86b-11f1-9f97-6cffbd01000f', ply: 28 };
 
 export async function coachvoice({ url, browser }) {

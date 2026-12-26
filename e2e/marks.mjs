@@ -179,7 +179,7 @@ export async function marks({ url, browser }) {
     await close();
   }
 
-  // ---- Or 2026-12-18 ("the arrows overlap the pieces, they should be transparent, all the signals on the board"): every overlay is see-through
+  // ---- 2026-12-18 (arrows must not hide the pieces, and the same for every signal on the board): every overlay is see-through
   //  - computed opacity of every arrow kind (and the right-click ones) <= 0.75 in all 23 sets and the look's own, grid board
   //  - square highlights (last move, selection, hint, zone, check, right-click circles) are drawn below the pieces' layer, or at alpha <= 0.6
   //  - dots and rings are translucent (<= 0.8) and the piece under a long arrow stays visible (pixels of the rook with and without the arrow)

@@ -107,7 +107,7 @@ try {
 // The pieces' sprites, inlined into the page once per set, every id prefixed with the set ("ct-neon-wk"), so a piece is <use href="#ct-neon-wk">
 // (and the marks' sprites, once per file, with markPrefix).
 // As an external file (assetsCache off) every new piece element re-resolved the file and its embedded images, and the pieces flickered on each
-// move (Or, 2026-12-18). Prefixed ids let two sets live on one page. -> the prefix for `file` ("pieces/neon.svg" -> "ct-neon-").
+// move (decided 2026-12-18). Prefixed ids let two sets live on one page. -> the prefix for `file` ("pieces/neon.svg" -> "ct-neon-").
 const INLINED = new Map();
 export const spritePrefix = file => 'ct-' + file.replace(/^.*\//, '').replace(/\.svg$/, '').replace(/[^a-z0-9-]/gi, '') + '-';
 function ensureSprite(file, prefix = spritePrefix(file)) {
@@ -233,7 +233,7 @@ export class Board {
     await this.cb.setPosition(fen, animate);
   }
   get viewing() { return !!this.snap; }
-  // animate: the live position glides back in like any step (▶ onto the last move used to just appear: Or 2026-12-20)
+  // animate: the live position glides back in like any step (▶ onto the last move used to just appear: fixed 2026-12-20)
   async unview(animate = true) {
     const sn = this.snap; if (!sn) return;
     this.snap = null;

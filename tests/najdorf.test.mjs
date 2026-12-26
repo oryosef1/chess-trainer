@@ -86,7 +86,7 @@ test('najdorf: every name, why, quiz and plan has Hebrew, with its moves kept an
     assert.doesNotMatch(v, /⟧[א-ת]/, `a Hebrew ending on a placeholder: ${v}`);
     assert.doesNotMatch(v, /מהלך/, `"move" is מסע: ${v}`);
   }
-  // the words Or asked for: castling long, line, move
+  // the words asked for: castling long, line, move
   const all = Object.values(HE_NAJDORF).join(' ');
   for (const w of ['הצרחה ארוכה', 'וריאנט', 'מסע']) assert.ok(all.includes(w), `the Hebrew uses ${w}`);
   // spelling around moves and pieces, as the trees test checks it

@@ -1,4 +1,4 @@
-// Bini's seed takes over (data/games-seed-bi-p.json, js/app.js loadSeed): his profile loads the seed, Chess.com is mocked by request interception
+// The second profile's seed takes over (data/games-seed-bi-p.json, js/app.js loadSeed): its profile loads the seed, Chess.com is mocked by request interception
 // with five of his real recent games (tests/fixtures/bini-dec-games.pgn, as Chess.com sends them), and the app's own import finds every one of them
 // already analysed: nothing is queued and no engine worker is ever made. A game that is not in the seed (the control) is queued and does start the
 // engine. Then through the Import screen, in English and Hebrew: "All 5 games are already in your games."
@@ -95,16 +95,16 @@ export async function seed({ url, browser }) {
     await page.addInitScript(() => { window.__workers = []; const W = window.Worker; window.Worker = function (u, o) { window.__workers.push(String(u)); return new W(u, o); }; window.Worker.prototype = W.prototype; });
     await page.route('https://api.chess.com/**', r => { asked++; r.fulfill({ status: 200, contentType: 'application/x-chess-pgn', headers: { 'access-control-allow-origin': '*' }, body: month }); });
     try {
-      await page.goto(`${url}/?dev#today`); // (no ?sync: the app opens with Or's seed in this memory mode, and a month of his games would be new to it. A real start loads his seed first, then asks Chess.com)
+      await page.goto(`${url}/?dev#today`); // (no ?sync: the app opens with the owner's seed in this memory mode, and a month of the second player's games would be new to it. A real start loads its own seed first, then asks Chess.com)
       await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 });
       await sleep(600); await loadBackup(page, file);
-      // (in dev memory mode the app opens with Or's seed: his own seed takes its place, as a first start of his profile does)
+      // (in dev memory mode the app opens with the owner's seed: the profile's own seed takes its place, as a first start of that profile does)
       const info = await page.evaluate(async () => {
         const S = __ct.S; S.games = []; S.byId = {}; S.byRid = {}; S.cls = {}; S.labels = {}; S.labm = {}; S.skf = {}; S.imported = new Set(); S.queue = []; S.seedCount = 0;
         await __ct.loadSeed(); window.__workers.length = 0;
         return { user: S.meta.ccUser, n: S.games.length, seed: S.seedCount, newest: Math.max(...S.games.map(g => g.end)) };
       });
-      check(info.user === 'bi-p' && info.n >= 580 && info.n === info.seed, tag("Bini's profile has his seed: " + JSON.stringify(info)));
+      check(info.user === 'bi-p' && info.n >= 580 && info.n === info.seed, tag("the second profile has its seed: " + JSON.stringify(info)));
       check(info.newest >= Date.parse('2026-12-18T12:00:00Z') / 1000, tag('the seed reaches the 18th'));
       // 1. the background sync asks for the month: all five games are in the list already, nothing is queued
       const n1 = await page.evaluate(() => __ct.fetchNew({ force: true }));

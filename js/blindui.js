@@ -352,7 +352,7 @@ export function makeSeeUI(env) {
       await new Promise(res => { const t = setTimeout(res, 8000); $('#rdy').onclick = () => { clearTimeout(t); res(); }; }); if (!alive(sid)) return;
     }
     const strengthWord = strength === 'club' ? T.club : strength;
-    // the board view (Or, 2026-12-19): 'last' = an empty board with the piece that just moved (it goes after `fade` s or at the next move), 'ghost' = every piece at 15%
+    // the board view (decided 2026-12-19): 'last' = an empty board with the piece that just moved (it goes after `fade` s or at the next move), 'ghost' = every piece at 15%
     const boardOn = bview === 'last' || bview === 'ghost';
     let gb = null, fadeT = 0, lastM = null;
     const paintBoard = () => {

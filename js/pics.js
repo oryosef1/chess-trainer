@@ -46,7 +46,7 @@ export function endFace(sc, headline = '') {
 }
 
 /* ---- the crest of an opening tree ---- */
-// TREES in js/app.js: the key, and the name for the trees a profile swaps (Bini's caro tree is his Scandinavian, his d tree his Grünfeld).
+// TREES in js/app.js: the key, and the name for the trees a profile swaps (a profile's caro tree may be a Scandinavian, its d tree a Grünfeld).
 // A prep tree uses the crest of the repertoire tree it sits beside (the Najdorf prep is White's 1.e4).
 export function crestOf(T) {
   if (!T) return null;

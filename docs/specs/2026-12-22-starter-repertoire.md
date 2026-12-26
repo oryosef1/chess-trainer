@@ -1,7 +1,7 @@
 # The starter repertoire (2026-12-22)
 
-For a new user at about 1000 (Or's friend, and later anyone who buys the app): an opening repertoire that is simple, principled, low in theory and easy to
-play at 800 to 1400, checked move by move with Stockfish. Or's own trees (`js/white.js`, `js/dragon.js` and the others) and Bini's stay as they are.
+For a new user at about 1000 (and later anyone who buys the app): an opening repertoire that is simple, principled, low in theory and easy to
+play at 800 to 1400, checked move by move with Stockfish. The owner's own trees (`js/white.js`, `js/dragon.js` and the others) and the second profile's stay as they are.
 
 ## What it is
 
@@ -25,19 +25,19 @@ first move is worth about 0.3, and the lines were chosen where Black is nearest 
 
 ## How a profile gets it
 
-`S.meta.repMode` is `'starter'`, `'own'` or unset (`js/starter.js`). Unset follows the profile: a profile with picks of its own (Or's and Bini's `S.meta.rep`)
+`S.meta.repMode` is `'starter'`, `'own'` or unset (`js/starter.js`). Unset follows the profile: a profile with picks of its own (the owner's and the second profile's `S.meta.rep`)
 has its own; a profile without (a fresh one, a stranger with a username, a friend who has not picked) has the starter trees. A switch at the top of Openings,
 "Your repertoire: Starter | My own", changes it at once (`applyRep` again; the cards and progress of the other trees are kept; the profile's own picks and its
-prep trees are never changed). "My own" is off for a profile with no trees of its own. Or's and Bini's profiles stay on their own. The device copy of
+prep trees are never changed). "My own" is off for a profile with no trees of its own. The owner's and the second profile's profiles stay on their own. The device copy of
 the config (`ctCfg`) carries `repMode` (`CFG_FIELDS`). The trees fill the keys `white`, `caro` and `d` through the catalogue (`REPCAT`: `starter-w`, `starter-e4`,
-`starter-d`), the way Bini's trees do, so everything that works on a tree (learning, move cards, sparring, scouting, the opening panel, the daily plan) works on them with
-no new code. Their move cards are keyed by position and move, so a move Or's tree and the starter tree share is one card.
+`starter-d`), the way the second profile's trees do, so everything that works on a tree (learning, move cards, sparring, scouting, the opening panel, the daily plan) works on them with
+no new code. Their move cards are keyed by position and move, so a move the owner's tree and the starter tree share is one card.
 
 ## Checks
 
 `tools/check.py` (depth 18, `--ends`): 0 errors, a few warnings (one line ends before a reply it names; one move 0.87 worse than the best, and still +1.2). `tests/starter.test.mjs`:
 structure, legality, Hebrew coverage and spelling, the default and the switch. `e2e/starter.mjs`: a fresh profile sees the three trees, learns a line and gets a quiz;
-Or's profile still shows his own, the switch to Starter and back keeps his picks and progress; English and Hebrew, phone and 3440 px.
+the owner profile still shows his own, the switch to Starter and back keeps his picks and progress; English and Hebrew, phone and 3440 px.
 
 ## Not done
 

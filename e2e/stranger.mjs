@@ -3,8 +3,8 @@
 // On a phone and a computer, in English and Hebrew: Today is the welcome card with the username form and the backup file (the first run is
 // not built yet); a bad name is refused in his language; a good one is kept, the profile gets its config with the defaults (no trees of
 // his own, no seed, rapid, no game rules) and Today is his plan; every route opens with no page or console error and no sideways scroll on
-// the phone (on the phone also before the name is given); no screen shows the claude.ai version's texts; and the app never asks for Or's
-// or Bini's seed files (data/games-seed*.json). Outside the app the network is mocked: Chess.com knows the made-up player and has no games
+// the phone (on the phone also before the name is given); no screen shows the claude.ai version's texts; and the app never asks for either legacy profile's
+// seed files (data/games-seed*.json). Outside the app the network is mocked: Chess.com knows the made-up player and has no games
 // for him, Lichess answers nothing.
 //   CT_E2E=stranger npm run e2e      (shots: e2e/shots/stranger-welcome-*.png, stranger-today-*.png)
 import { chromium } from 'playwright';
@@ -67,7 +67,7 @@ export async function stranger({ url, browser }) {
       const t = await st();
       check(`${tag}: Today is still his plan after every route`, !t.welcome && t.plan, JSON.stringify(t));
       check(`${tag}: no request for a seed file`, seeds.length === 0, seeds.join(' '));
-      check(`${tag}: nothing asked Chess.com for Or's or Bini's games`, !api.some(u => /oryosef2030|bi-p/.test(u)), api.join(' '));
+      check(`${tag}: nothing asked Chess.com for a legacy profile's games`, !api.some(u => /oryosef2030|bi-p/.test(u)), api.join(' '));
     } catch (e) { check(`${tag}: the walk ran`, false, e.message.split('\n')[0]); }
     await close();
   }

@@ -265,7 +265,7 @@ def knight():
 
 GEOM = {"k": king, "q": queen, "r": rook, "b": bishop, "n": knight, "p": pawn}      # family "studio": our turned Staunton pieces
 
-# ---- family "classic": the diagram pieces Or reads at a glance ---------------------------------------
+# ---- family "classic": the diagram pieces that read at a glance ---------------------------------------
 # The outlines are the cburnett pieces (Wikimedia Commons, CC BY-SA 3.0, as lib/cm-assets/pieces/standard.svg): this family's sprites are
 # derivatives and stay CC BY-SA 3.0 (LICENSES.md). Their paths (a 40-unit tile, each piece in its group's translate) become the same
 # parts a Style paints: closed paths are body parts, open paths are seams. A piece stands on BASE, centred on CX, 6.6 canvas px a unit.

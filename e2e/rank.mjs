@@ -1,4 +1,4 @@
-// Sounds and ranks (docs/specs/2026-12-17-looks.md): the level chip shows the rank emblem (Or's backup is Bishop II), Me's Rank card and ladder, the rank-up card
+// Sounds and ranks (docs/specs/2026-12-17-looks.md): the level chip shows the rank emblem (from the private backup), Me's Rank card and ladder, the rank-up card
 // once per new rank, Settings -> Sounds lists the packs and the play button starts a Web Audio source. Phone and computer, English and Hebrew.
 // Shots: rank-chip-<phone|computer>[-he], rank-me-<...>, rank-up-<...>, sounds-settings-<...> in e2e/shots/.   CT_BACKUP=<file> node e2e/rank.mjs
 import { chromium } from 'playwright';
@@ -10,7 +10,7 @@ export async function rank({ url, browser }) {
   const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
   let fails = 0;
   const check = (dev, name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${dev}: ${name}${ok || !extra ? '' : '  <= ' + String(extra).slice(0, 220)}`); if (!ok) fails++; };
-  if (!backup) { console.log('CT_BACKUP not set: the rank e2e needs Or\'s backup (Bishop II)'); return 1; }
+  if (!backup) { console.log('CT_BACKUP not set: the rank e2e needs the private backup (Bishop II)'); return 1; }
   for (const phone of [true, false]) for (const lang of ['en', 'he']) {
     const he = lang === 'he', dev = `${phone ? 'phone' : 'computer'}-${lang}`, sfx = `${phone ? 'phone' : 'computer'}${he ? '-he' : ''}`;
     const { page, close } = await launch({ phone, lang, baseURL: url, browser }); const errs = errors(page);
