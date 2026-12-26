@@ -195,12 +195,40 @@ The first rule asked only that the evaluation jumped, so many questions had noth
   punishment: axb5. It wins two pawns.", or the mate. A piece he takes back is never called won for nothing. "His last move
   left the knight loose" is used only when that capture is all the proof wins (`looseSaysAll`). The line under Show me ends
   where the gain is settled.
-- **Few left:** `punNewLeft` offers only punishments without a card (and one control); with none due or new the drill's page
-  says "No punishment is due or new. New ones come from your next games." and Today has no row.
+- **Few left:** puzzles fill the session (below); only without `data/conv-pz.json` does `punNewLeft` offer just the unasked
+  punishments and one control.
 - **Size** (a set of 234 games): 21 punish items in the pool, 89 before. Every one was read on the board.
 
 The counts required in the Pieces and Acceptance tests sections ("punish 70 or more") are counts of the verification file;
 the test counts the items this rule drops among them.
+
+## Puzzle punishments (2026-12-26)
+
+His own games give few real punishments, so the drill is filled from the bundled puzzles (a puzzle's first move is the mistake,
+the rest is the punishment).
+
+- **His own first.** Due cards (his, then puzzles), then his unasked punishments, and puzzles only for what is left
+  (`pickConv`'s `fill`). Controls come only from his games, in the same share (about one in three): no control is made from a
+  puzzle, because none would be verified.
+- **The data** is `data/conv-pz.json`, made by `tools/make_punpz.mjs`: `[puzzle id, fen before the mistake, moves, rating,
+  kind, engine lines after the mistake]`. The puzzle files are not read by the drill and no live search is needed.
+  A puzzle is kept when: not an endgame or promotion puzzle, move 6 to 28, 22 or more men, both kings on their first two
+  ranks, no extra queen or piece, material within 2 points before the mistake, not a plain taking back and not a queen that can
+  simply be taken; its own line passes
+  `realPunish`; native Stockfish finds the game open before the mistake (his chance 20 to 70), the puzzle's move the best after
+  it (70 or more) and no other move within 10 points. `tests/conv.test.mjs` proves every shipped row, so the app does not
+  prove them again when a session starts. Kinds: a loose piece, another capture, a check, a quiet move (fork,
+  pin, trap), a mate in 3 or less; the file holds a quota of each per 100 rating points.
+- **Choice** (`pzChoose`): within 150 points of his puzzle rating (wider only when there are too few), the kinds taking turns,
+  never one he has had here, as a puzzle or in another drill.
+- **The page.** The source is said after the answer only, in the small line: "A position from another player's game." or
+  "From your game". Before the answer it would tell him that there is a punishment, since quiet positions are always his own.
+- **Ids and cards.** Item `pun-pz~<puzzle id>-1` (game id `pz~<puzzle id>`); the puzzle stands as a game of one move
+  (`pzGame`), so judging, the sentences, the resume and the ladder are the same code. The first answer marks the puzzle seen.
+  A right answer retires the card; a miss stays on the ladder until he gets it right. A card costs about 100 bytes, and a
+  retired one is pruned like other old cards when the deck grows very large (`pruneDeck`).
+- **Today** offers the four new ones every day (after the lesson), however few of his own are left. With no games imported the
+  drill still asks for games: it would have no quiet positions.
 
 ## Transfer: the game review
 
