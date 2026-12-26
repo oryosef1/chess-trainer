@@ -31,6 +31,14 @@ test('master games: every fact behind every note is true', () => {
   assert.deepEqual(games.flatMap(falseFacts), []);
 });
 
+test('master games: a piece a sentence puts on a square has to stand there, not only the square be right', () => {
+  const g = { w: 'a', b: 'b', winner: 'w', san: ['e4', 'e5', 'Nf3'], intro: 'White wants the d5 pawn.', outro: 'The e4 pawn stayed.',
+    moments: [{ ply: 2, uci: 'g1f3', san: 'Nf3', note: 'Nf3 protects the d5 pawn and hits the e5 pawn.', facts: [] }] };
+  const out = wordFaults(g).join('\n');
+  assert.match(out, /d5 pawn/);
+  assert.doesNotMatch(out, /e5 pawn|e4 pawn/);
+});
+
 test('master games: each moment plays the game move and has a short note with facts', () => {
   for (const g of games) for (const m of g.moments) {
     const at = `${g.w}-${g.b} ply ${m.ply}`;
@@ -86,4 +94,9 @@ test('master games: an opening\'s game follows one of the app\'s lines for six m
 test('master games: the first twelve keep their places, moves and questions', () => {
   const first = games.slice(0, 12).map(g => [g.kind, g.w, g.b, g.san.join(' '), g.moments.map(m => m.ply)]);
   assert.equal(createHash('sha256').update(JSON.stringify(first)).digest('hex'), 'bcb53b0e3a822a65bcb42fcfe2faad5ff9f6ebd78ed2d709fad712370006a82c');
+});
+
+// the end screen shows where a game was played, with a link where the moves were read at a public address
+test('master games: every game says its event and year', () => {
+  for (const g of games) { assert.ok(g.event, `${g.w}-${g.b}: no event`); assert.match(g.year, /^\d{4}$/, `${g.w}-${g.b}: year`); if (g.url) assert.match(g.url, /^https:\/\/[^ ]+$/, `${g.w}-${g.b}`); }
 });

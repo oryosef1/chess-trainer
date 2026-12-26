@@ -142,9 +142,46 @@ function unshown(game, m) {
   return out;
 }
 
+// "the d5 pawn", "Black's b6 pawn", "a rook on d8", "pawns on c4 and e4": the named piece must stand on the named square
+const PIECE = { pawn: 'p', knight: 'n', bishop: 'b', rook: 'r', queen: 'q', king: 'k' }, KINDS = 'pawn|knight|bishop|rook|queen|king';
+export function namedPieces(text) {
+  const out = [], colour = w => (w ? w[0].toLowerCase() : '');
+  for (const m of text.matchAll(new RegExp(`(?:\\b(White|Black)'s\\s+)?(?<![A-Za-z0-9-])([a-h][1-8])[ -](${KINDS})s?\\b`, 'g'))) out.push({ color: colour(m[1]), sq: m[2], type: PIECE[m[3]], words: m[0] });
+  for (const m of text.matchAll(new RegExp(`(?:\\b(White|Black)'s\\s+)?\\b(${KINDS})s? on (?:the )?([a-h][1-8])\\b(?:(?:,| and) ([a-h][1-8])\\b)?`, 'g'))) for (const sq of [m[3], m[4]]) if (sq) out.push({ color: colour(m[1]), sq, type: PIECE[m[2]], words: m[0] });
+  return out;
+}
+const stands = (fen, n) => { const p = new Chess(fen).get(n.sq); return !!p && p.type === n.type && (!n.color || p.color === n.color); };
+// A note speaks of the position after its move. It may also name the moved piece by the square it left, the piece it took, a piece
+// as it stands in a line one of its facts plays out, or one it says "was gone". An intro or outro tells the whole game: the piece
+// must have stood on that square at some point of it.
+const lineFens = (f, fen) => {
+  if (f[0] === 'before') return [];
+  if (f[0] !== 'line' && f[0] !== 'pass') return [];
+  const c = new Chess(fen), out = [];
+  if (f[0] === 'pass') c.move('--');
+  for (const s of f[1].split(' ')) { c.move(s); out.push(c.fen()); }
+  return out;
+};
+function misnamed(game) {
+  const out = [], c = new Chess(), ever = [c.fen()];
+  for (const s of game.san) { c.move(s); ever.push(c.fen()); }
+  for (const m of game.moments) {
+    const pos = positions(game, m.ply), mv = new Chess(pos.before).move(game.san[m.ply]);
+    const taken = mv.captured && (mv.flags.includes('e') ? mv.to[0] + mv.from[1] : mv.to);
+    const later = (m.facts || []).flatMap(f => lineFens(f, pos.after));
+    for (const n of namedPieces(m.note)) {
+      const ok = [pos.after, ...later].some(f => stands(f, n)) || ((n.sq === mv.from || n.sq === taken) && stands(pos.before, n))
+        || (m.note.includes(`${n.words} was gone`) && ever.some(f => stands(f, n)));
+      if (!ok) out.push(`ply ${m.ply} ${m.san}: says "${n.words}", no such piece on ${n.sq}`);
+    }
+  }
+  for (const [name, text] of [['intro', game.intro], ['outro', game.outro]]) for (const n of namedPieces(text || '')) if (!ever.some(f => stands(f, n))) out.push(`${name}: says "${n.words}", never on ${n.sq}`);
+  return out;
+}
+
 export function wordFaults(game) {
   const who = `${game.w}-${game.b}`, qs = game.moments;
-  const out = [];
+  const out = misnamed(game).map(t => `${who} ${t}`);
   if (game.intro) out.push(...spoils(game, game.intro, qs[0].ply - 1, qs).map(t => `${who} intro: ${t}`));
   qs.forEach((m, i) => out.push(...[...spoils(game, m.note, m.ply, qs.slice(i + 1)), ...unshown(game, m)].map(t => `${who} ply ${m.ply} ${m.san}: ${t}`)));
   return out;

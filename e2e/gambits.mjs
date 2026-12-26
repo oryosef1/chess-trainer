@@ -1,6 +1,7 @@
 // The two gambits to try (docs/specs/2026-12-24-gambits.md) on a backup (CT_BACKUP, memory mode), phone and computer, English and Hebrew: the
 // quiet place on the Openings page, nothing added before one is started, the Evans started there, its first line learned, a review where the
-// move of the other opening is played (not a miss) in both directions, put away, and started again with the progress kept.
+// move of the other opening is played (not a miss) in both directions, put away, and started again with the progress kept. Last, the row
+// of master games on an opening not started and on a started one: Back, the end of a game, and where its end button leads.
 //   CT_BACKUP=... CT_E2E=gambits node e2e/run.mjs   (CT_ONLY=phone-en picks devices; CT_SHOTS=<dir> saves the screens)
 import { existsSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
@@ -25,6 +26,7 @@ export async function gambits({ url, browser }) {
     const noEnglish = async (what, root = '#view') => { if (en) return; const left = (await visibleEnglish(page, ign, root)).filter(x => !/^[\w-]+$/.test(x)); check(`${dev} ${what}: no English left`, !left.length, JSON.stringify(left.slice(0, 6))); };
     const sideways = () => page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
     const mains = () => page.$$eval('#view .t2main', a => a.length);
+    const ROW = '#opmasters a[data-masters]', hash = () => page.evaluate(() => location.hash);
     const state = () => page.evaluate(() => { const c = window.__ct; return { off: { evans: c.TREES.evans.off, vienna: c.TREES.vienna.off }, meta: c.S.meta.gambits || null, due: c.allDueN(), plan: c.planTrees().map(t => t.key).join(), cards: JSON.stringify(c.S.cards.evans || {}), white: JSON.stringify(c.S.cards.white || {}) }; });
     // the cards of one tree at a position
     const cardsAt = (key, pos) => page.evaluate(([key, pos]) => { const c = window.__ct, T = c.TREES[key], reg = c.regOf(T); return (reg.byPos.get(pos) || []).map(id => ({ id, san: reg.cards.get(id).san })); }, [key, pos]);
@@ -50,6 +52,14 @@ export async function gambits({ url, browser }) {
       await noEnglish('the start page');
       await go('today'); const s1 = await state();
       check(`${dev} looking added nothing to the plan or Today`, s1.plan === s0.plan && s1.due === s0.due && s1.white === s0.white && (await page.$eval('#view', v => v.innerText)) === today0);
+
+      // 2b. the master games of an opening not started yet: one quiet row under the text, the main button stays the only one; Back returns
+      await go('evans'); await page.waitForSelector('#gstart'); await page.waitForSelector(ROW, { timeout: 8000 });
+      check(`${dev} not started: a row of master games, not a second main button`, (await mains()) === 1 && /^#model-\d+-op-evans$/.test(await page.$eval(ROW, a => a.getAttribute('href'))) && (!en || /0 of 1 played/.test(await page.$eval(ROW, a => a.innerText))) && !(await sideways()));
+      await snap('start-masters'); await noEnglish('the start page with its master games');
+      await tap(ROW); await page.waitForSelector('#nextq'); await sleep(500);
+      await tap('.topbar .x'); await sleep(700);
+      check(`${dev} Back from the game is the start page again, still not started`, (await hash()) === '#evans' && !!(await page.$('#gstart')) && (await state()).off.evans);
 
       // 3. start the Evans, learn its first line
       await go('evans'); await tap('#gstart'); await sleep(700);
@@ -132,6 +142,30 @@ export async function gambits({ url, browser }) {
       await snap('vienna-page'); await noEnglish('the Vienna page'); check(`${dev} the Vienna page: no sideways scroll`, !(await sideways()));
       await go('viennaline-vi-trunk', 1200); await snap('vienna-line'); await noEnglish('a Vienna line page'); check(`${dev} the line page: no sideways scroll`, !(await sideways()));
       await go('evansline-ev-ba5', 1200); await snap('evans-line'); await noEnglish('an Evans line page');
+      // 7. a master game from a started opening, played to its end: the event is named, the end button returns to the page he came
+      // from (#najdorf, a view of the White page), and Back from there does not reopen the finished game
+      await go('najdorf', 1500); await page.waitForSelector(ROW, { state: 'attached', timeout: 8000 });
+      if (!(await page.isVisible(ROW))) { await tap('#opmore > summary'); await sleep(300); }
+      await snap('najdorf-masters');
+      await tap(ROW); await page.waitForSelector('#nextq'); await sleep(500);
+      const moments = await page.evaluate(async () => (await (await fetch('data/models.json')).json())[+location.hash.split('-')[1]].moments);
+      let shown = false;
+      for (let i = 0; i < 3 * moments.length + 3 && !(await page.$('#credit')); i++) {
+        await tap('#nextq'); await sleep(900);
+        const mom = await page.evaluate(all => (window.__tb.inputOn ? all.find(x => x.ply === document.querySelectorAll('#lm span').length) : null), moments);
+        if (!mom) continue;
+        await page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t }), [mom.uci.slice(0, 2), mom.uci.slice(2, 4)]); await sleep(1300);
+        // the move list: two whole lines at most, never a line cut in half
+        if (!shown && mom.ply > 20) { shown = true; await snap('model-answer', false); const lm = await page.$eval('#lm', e => ({ h: e.clientHeight, line: parseFloat(getComputedStyle(e).lineHeight), top: e.scrollTop })); const off = x => Math.abs(x / lm.line - Math.round(x / lm.line)) * lm.line; check(`${dev} the move list shows whole lines`, off(lm.h) <= 1.5 && off(lm.top) <= 1.5, JSON.stringify(lm)); }
+      }
+      check(`${dev} the game ends with its event and year`, !!(await page.$('#credit')) && /\d{4}/.test(await page.$eval('#credit', v => v.innerText)));
+      await snap('model-end'); await noEnglish('the end of a master game', '.helpbox');
+      await tap('#nextq'); await sleep(900);
+      check(`${dev} the end button returns to the page he came from`, (await hash()) === '#najdorf', await hash());
+      await page.waitForSelector(ROW, { state: 'attached', timeout: 8000 });
+      await page.evaluate(() => history.back()); await sleep(900);
+      check(`${dev} Back from there does not reopen the finished game`, !(await hash()).startsWith('#model'), await hash());
+
       check(`${dev} no errors`, !errs.list.length, errs.list.join(' | '));
     } catch (e) {
       check(`${dev} ran to its end`, false, e.stack || e.message); await snap('broke', false);

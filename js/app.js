@@ -4884,6 +4884,7 @@ function vGambitStart(T) {
   const again = !!(S.meta.gambits || {})[T.key], kept = again ? rememberedIn([T]) : null;
   view.innerHTML = gambitStartHtml({ key: T.key, title: T.name, backLabel: trNow('Openings'), line: T.sub, about: GAMBIT_TEXT[T.key].about, lines: T.P.length,
     kept: kept && kept.n + kept.more ? rememberText(kept.n, kept.total, kept.more) : '', main: again ? 'Start it again' : 'Start learning it' });
+  mastersRow(T, [T], true);
   view.querySelector('.t2back').onclick = () => (S.navDepth > 0 ? history.back() : go('openings'));
   $('#gstart').onclick = () => { switchGambit(T.key, true); vTree(T); };
 }
@@ -6640,9 +6641,9 @@ const MODEL_KINDS = {
   'chain-white': { name: 'The pawn chain (as White)', idea: 'With the chain on d4 and e5, White has space on the kingside. Keep d4 safe, then attack with f4-f5 or pieces against Black\'s king.' },
   oppcastle: { name: 'Opposite-side castling', idea: 'Kings on opposite sides: a race. Throw your pawns at his king to open files, and bring rooks and queen to them. Speed matters more than a pawn.' },
   // games of an opening he learns: `tree` is the opening page that offers them (mastersRow)
-  caro: { name: 'Caro-Kann', tree: 'caro', idea: 'Black gets the light-squared bishop out before playing ...e6, then hits White\'s centre with ...c5.' },
-  dragon: { name: 'Sicilian Dragon', tree: 'dragon', idea: 'Black puts the dark-squared bishop on g7, on the long diagonal. Play on the queenside, and break with ...d5 when you can.' },
-  najdorf: { name: 'Najdorf, as Black', tree: 'najdorf', idea: 'Black plays ...a6 first, so no white piece can use b5. Then Black gains space and attacks on the queenside.' },
+  caro: { name: 'Caro-Kann', tree: 'caro', idea: 'Black brings the light-squared bishop out and hits White\'s centre with ...c5.' },
+  dragon: { name: 'Sicilian Dragon', tree: 'dragon', idea: 'Black puts the dark-squared bishop on g7, on the long diagonal. Then Black plays on the queenside or strikes at White\'s centre.' },
+  najdorf: { name: 'Najdorf, as Black', tree: 'najdorf', idea: 'Black plays ...a6 first, so White\'s knights and light bishop cannot easily use b5. Then Black gains space and attacks on the queenside.' },
   'open-sicilian': { name: 'Open Sicilian, as White', tree: 'najdorf', idea: 'White trades the d-pawn for the c-pawn and gets a knight to d4. Develop fast, then use the d-file, the d5 square or an attack on the king.' },
   italian: { name: 'Quiet Italian', tree: 'white', idea: 'White builds slowly with c3 and d3, takes the b1 knight to the kingside, and only then opens the centre or attacks.' },
   evans: { name: 'Evans Gambit', tree: 'evans', idea: 'White gives the b4 pawn to build the centre with c3 and d4 fast, and attacks while Black is behind in development.' },
@@ -6672,12 +6673,13 @@ async function vModel(idx, from, tree) {
   const op = from === 'op' && TREES[tree];
   const back = op ? op.route : !from ? 'models' : from === 'week' ? 'structure' : 'structure-' + from;
   const flow = 'model:' + idx, cid = contentId(m.san);
+  const credit = m.event ? `<p class="note" id="credit"><bdi data-notr>${esc(m.event)}, ${esc(m.year)}</bdi>${m.url ? ` · <a href="${esc(m.url)}" target="_blank" rel="noopener">Source</a>` : ''}</p>` : '';
   modelScreen(m, MODEL_KINDS[m.kind], {
-    close: back, kept: AT.load(flow, cid), onState: state => AT.save(flow, cid, state.k, state),
+    close: back, credit, kept: AT.load(flow, cid), onState: state => AT.save(flow, cid, state.k, state),
     onFinish: found => {
       AT.clear(flow);
       S.meta.models = { ...(S.meta.models || {}), [idx]: Math.max(found, (S.meta.models || {})[idx] || 0) }; saveMeta();
-      return { label: op ? 'Back to the opening' : from ? SWT.back : 'All master games', go: () => go(back) };
+      return { label: op ? 'Back to the opening' : from ? SWT.back : 'All master games', go: () => (op && S.navDepth > 0 ? history.back() : op ? swapTo('#' + back) : go(back)) };
     },
   });
 }
@@ -6685,7 +6687,7 @@ async function vModel(idx, from, tree) {
 // first question, one at the end), K = { name, idea } (the plan in words);
 // onFinish(found, asked) -> { label, go } : the button at the end (called once). onState(state) as the screen changes, until the end; kept: that state
 // after a reload (the move on the board, what was asked and found, the question being answered)
-function modelScreen(m, K, { close, onFinish, extra = '', bar = `${m.w} vs ${m.b}`, sub = K.name, kept = null, onState = null }) {
+function modelScreen(m, K, { close, onFinish, extra = '', credit = '', bar = `${m.w} vs ${m.b}`, sub = K.name, kept = null, onState = null }) {
   const sid = SID;
   const fens = [new Chess().fen()], ucis = [];
   { const c = new Chess(); for (const s of m.san) { const mv = c.move(s); ucis.push(mv.lan); fens.push(c.fen()); } }
@@ -6699,7 +6701,7 @@ function modelScreen(m, K, { close, onFinish, extra = '', bar = `${m.w} vs ${m.b
   view.innerHTML = `${topbar(bar, { sub, close })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel">${m.intro ? `<p class="note" id="intro">${esc(m.intro)}</p>` : ''}<p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="why" class="explain"></div>
-    <p class="linemoves" id="lm" style="max-height:72px;overflow:auto"></p>
+    <p class="linemoves" id="lm" style="max-height:3.8em;overflow:auto"></p>
     <details class="tgroup"><summary><b>${K.tree ? 'The plan in this opening' : 'The plan in this structure'}</b></summary><p class="note">${esc(K.idea)}</p>${extra}</details></section>
     <div class="actions"><button type="button" class="alt" id="back">◀</button><button type="button" class="alt" id="fwd">▶</button><button type="button" id="nextq">Next question</button></div>`;
   board = new Board($('#b'), { fen: fens[0], orientation: m.winner, onMove: uci => guess(uci) });
@@ -6755,7 +6757,7 @@ function modelScreen(m, K, { close, onFinish, extra = '', bar = `${m.w} vs ${m.b
   const finish = () => {
     after = after || onFinish(found, asked);
     $('#msg').className = 'msg ok'; $('#msg').textContent = `Game over (${m.result}). You found ${found} of ${asked} key moves.`;
-    $('#why').innerHTML = `<div class="helpbox"><p><b>The plan to remember</b></p><p>${esc(m.outro || K.idea)}</p></div>`;
+    $('#why').innerHTML = `<div class="helpbox"><p><b>The plan to remember</b></p><p>${esc(m.outro || K.idea)}</p></div>${credit}`;
     $('#nextq').textContent = after.label; $('#nextq').onclick = after.go;
   };
   $('#back').onclick = () => { if (asking || k === 0) return; show(k - 1); };
