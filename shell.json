@@ -1,5 +1,5 @@
 {
-"v": "ct-v75",
+"v": "ct-v76",
 "files": {
 "./js/resume.js": "2e20cf7dd210773730ec4980bfb57d81b0f27c2b2a4889c64cda0e69a1154358",
 "./js/openfair.js": "3f0489ba6070c54332328010eedf06654074724accb8bc09d38c96f454109430",
@@ -39,7 +39,7 @@
 "./js/skillwork.js": "85a7bdac1bc814f9d7406f40d8b1b6d281d414034478aedc0ba667a31dae31b1",
 "./js/i18n-he-skills.js": "b64f4ab071b1cf8305718ef113c61cdb93ae78d8ddf5066be3c4534a2f0c3681",
 "./js/i18n-he-hebrew.js": "33ec846cc0316b73f0f09a93b0cdf9c964b10a2a462d86f329de2612c595e64f",
-"./js/version.js": "68aee111b948a510989e2d21c244df40c3645603cfe7ff2f66616421ee035c93",
+"./js/version.js": "d0821e8d0048613ae7985b5c4fc790221280ae263a4e60e5b264c69664ce4187",
 "./js/memo.js": "927e83198e79d1fc6f322a15f7da49f4cf4adec45009bc4440012997c5d13f92",
 "./js/idle.js": "e5414a3e30ef10af558b8fdd51d524c0dccbd6f52e550360cffb923da78b3a0b",
 "./js/dcache.js": "df27370dae7a7b315c8ffd5c2e99c084c7cd4d31fb50d45135980d2599f45dc4",
@@ -216,7 +216,7 @@
 "./js/opening.js": "d8d3a7edc11f7f3a71c30aa6e7b5112bb80cd36be42ac83f967d52eb858c788e",
 "./js/i18n-he-opening.js": "579c68d45b11a057e9995faddbe45d8206429e05f91c4d8643803ed0545d01af",
 "./js/trade.js": "a52cbf543e1d675e785dc7dad18f00de6ab5a15876ccd0427850de71a0d52004",
-"./js/i18n-he-facts.js": "a035a74538eac2ecfe644dd2c596571e8d717f35b0ff6c007c5f007a5a27eb3f",
+"./js/i18n-he-facts.js": "fab88b569f317af7f9f2c5798500d160a505a7389afea8e8eb4196771feb2819",
 "./img/ranks/pawn1.webp": "d30b108746fef15d7d78c80ea1d4e0c4e305864e07b91a808fd013411a148c00",
 "./img/ranks/pawn2.webp": "369147ea25c2766b064cbe0db17c63d55e3444b2f3c5b5c6d2a8d5b90a36ea94",
 "./img/ranks/pawn3.webp": "fe43542d6b79cf9a2b4e1b925e77928d1839a4d7985683e931ab305abb4dc8d4",
@@ -263,7 +263,7 @@
 "./js/i18n-he-reply.js": "ede8d8269420f142d39251f60c27cdb2793886bd607a5ee85335f4e597e6294c",
 "./css/reply.css": "55ca13b6e6d1ad5cde0a791ce9d94fd04c1c9cedd954aad1318af4b3d3e6d4d7",
 "./css/bscreen.css": "263cbec8ed0507d4e3a1b36205dff61e5b17a22f9702c6dc3582a0e182bd525f",
-"./js/bscreen.js": "a45d511d3150ffbb65f64881290db755420c371a96a964df08c0800754380bf1",
+"./js/bscreen.js": "762cb11fbe03c9841c0a00bb20fac4809e5d5717a5aa3d4a15c72bb0e3861e74",
 "./js/i18n-he-bscreen.js": "4467c5f03d75a3df048695369494bf8709a7484fe608f01b3ce3174a6783b243",
 "./js/merge.js": "447d008e25ac50ab4b576a69e6d48adb5d9042df8ea4ee72a9f206404835b42b",
 "./js/pagesize.js": "ce6de4afa741d50a6cc2b61f95b0e5830b7c7e410b40960eba7f1e7a455df163",
