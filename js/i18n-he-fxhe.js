@@ -116,6 +116,7 @@ export const HE_FXHE = {
   'The move you missed will be asked more often.': 'את המסע שפספסת תראה לעיתים קרובות יותר.',
   'You got it.': 'הצלחת.',
   'Also good. Your line plays another move here.': 'גם זה מסע טוב. בווריאנט שלך משחקים כאן מסע אחר.',
+  'Also good. Now play the move of your line.': 'גם זה מסע טוב. עכשיו תשחק את המסע של הווריאנט שלך.',
   'But ⟦0⟧ is stronger.': 'אבל ⟦0⟧ חזק יותר.',
   'Start again': 'להתחיל מההתחלה',
   'Clean! ⟦0⟧ of ⟦1⟧ in a row.': 'נקי! ⟦0⟧ מתוך ⟦1⟧ ברצף.',

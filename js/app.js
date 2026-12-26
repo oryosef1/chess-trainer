@@ -5186,6 +5186,7 @@ const warmFair = () => { if (fairWarm || engine.crashed() || (window.__ct && win
 const fairMove = (T, P, ply, san) => { const pieces = [P, ...allTrees().filter(U => U.side === T.side).flatMap(U => U.P)]; return alsoGood({ lines: pieces.map(x => x.moves), pieces, side: T.side, moves: P.moves.split(' '), ply, san,
   search: engine.crashed() ? null : (window.__ct && window.__ct.retrySearch) || ((f, o) => engine.search(f, o)) }); };
 const ALSO_SAY = 'Also good. Your line plays another move here.';
+const ALSO_SAY_SHOWN = 'Also good. Now play the move of your line.'; // (when that move is on the screen already)
 // the move strip in move pairs: the pairs are nothing on a phone's one row, and what wraps on a computer (css/bscreen.css)
 const inPairs = cells => cells.map((c, n) => (n % 2 ? '' : `<span class="pr">${cells.slice(n, n + 2).join(' ')}</span>`)).filter(Boolean).join(' ');
 // Learning a new piece (a queue of pieces): guided with reasons and the question, then from memory until clean, then the plan.
@@ -5592,12 +5593,16 @@ function pieceRun(run, sess, done) {
     const other = (reg.byPos.get(CD.posKey(fenAt(k))) || []).find(x => x !== id && reg.cards.get(x).san === san);
     // the move of my other opening from here (a gambit beside my White lines): not a miss, and the move asked for stays unsaid
     const U = otherOpening(activeTrees(), T, fenAt(k), san);
-    if (!other && !U && !shownNow && !wrong.includes(san)) { // as good as the line's move: not a miss either (the same move again is not looked at twice)
+    if (!other && !U && !wrong.includes(san)) { // as good as the line's move: not a miss either (the same move again is not looked at twice)
       const at = k;
-      bsSet(view, 'checking', { msg: 'Checking…', say: '', why: '', small: '', act: '' });
+      if (shownNow) { $('#msg').className = 'msg'; $('#msg').textContent = 'Checking…'; } else bsSet(view, 'checking', { msg: 'Checking…', say: '', why: '', small: '', act: '' }); // (a shown reason stays up)
       const ok = await fairMove(T, P, at, san);
       if (sidP !== SID || k !== at) return; await br.idle(); if (sidP !== SID) return;
-      if (ok) { await board.set(fenAt(k), false); if (sidP !== SID) return; if (k > 0) board.lastMove(ucis[k - 1]); return askAgain(); }
+      if (ok) {
+        await board.set(fenAt(k), false); if (sidP !== SID) return; if (k > 0) board.lastMove(ucis[k - 1]);
+        if (!shownNow) return askAgain();
+        board.arrow(ucis[k], 'good'); say(ALSO_SAY_SHOWN, 'ok'); board.enable(T.side); return;
+      }
     }
     if (other) {
       // his move in another line: good, not a slip. From memory the move asked for here is not named (the hint, a miss, is there for it)
@@ -5786,13 +5791,17 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
       // the move of my other opening from here (a gambit beside my White lines): not a miss, and the move asked for stays unsaid
       const U = san && otherOpening(activeTrees(), T, fenAt(k), san);
       if (U && san !== moves[k]) { await board.set(fenAt(k), false); if (sidP !== SID) return; $('#msg').className = 'msg warn'; $('#msg').innerHTML = otherOpeningHtml(U, T); board.enable(T.side); if (NAVP) NAVP(); return; }
-      // as good as the line's move: not a miss either (in the guided step also after the move was shown: the arrow shows it all along)
-      if (san && san !== moves[k] && (round === 'guided' || !shownNow)) {
-        const at = k; board.disable(); if (NAVP) NAVP();
-        bsSet(view, 'checking', { msg: 'Checking…', say: '', why: '', act: '' });
+      // as good as the line's move: not a miss either, also after the line's move was shown
+      if (san && san !== moves[k]) {
+        const at = k, told = round !== 'guided' && shownNow; board.disable(); if (NAVP) NAVP();
+        if (told) { $('#msg').className = 'msg'; $('#msg').textContent = 'Checking…'; } else bsSet(view, 'checking', { msg: 'Checking…', say: '', why: '', act: '' }); // (a shown reason stays up)
         const ok = await fairMove(T, P, at, san);
         if (sidP !== SID || k !== at) return; await br.idle(); if (sidP !== SID) return;
-        if (ok) return askAgain();
+        if (ok && !told) return askAgain();
+        if (ok) {
+          await board.set(fenAt(k), false); if (sidP !== SID) return; if (k > 0) board.lastMove(ucis[k - 1]);
+          board.arrow(ucis[k], 'good'); say(ALSO_SAY_SHOWN, 'ok'); board.enable(T.side); if (NAVP) NAVP(); return;
+        }
       }
       sfx.bad(); miss(); shownNow = true;
       const why = P.why[moves[k]], one = oneLine(trNow(why || '')), rest = why && trNow(why) !== one ? `<div class="helpbox"><p>${esc(why)}</p></div>` : '';
