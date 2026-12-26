@@ -4,7 +4,7 @@
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, barClick } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, barClick, twiceIds } from './helpers.mjs';
 
 const posOf = fen => fen.split(' ').slice(0, 3).join(' ');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -358,7 +358,10 @@ export async function cards({ url, browser }) {
       await page.click('.topbar .x'); await page.waitForTimeout(500);
       await page.evaluate(() => { __ct.daily().newMoves = 0; __ct.S.cards.caro = JSON.parse(window.__kept); location.hash = 'openings'; }); await page.waitForTimeout(400);
       await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(600);
-      await page.click('#chk'); await until(page, ['ask']);
+      // the check line refreshes itself every 20 s: it must not write over this one (they once had the same id)
+      await page.evaluate(() => __ct.chkTick()); await page.waitForTimeout(200);
+      check((await page.$eval('#pendrev', a => a.textContent).catch(() => '')) === 'Review now' && !(await twiceIds(page)).length, '"Review now" stays after the check line ticks, and no id is used twice: ' + (await page.innerText('#view')).slice(0, 200));
+      await page.click('#pendrev'); await until(page, ['ask']);
       check(await page.evaluate(() => /^1 \/ 2$/.test(document.querySelector('.topbar .cnt').textContent)), 'Review now asks the 2 waiting moves');
       await page.click('.topbar .x'); await page.waitForTimeout(600);
       // 31 minutes later the new moves are due
@@ -764,6 +767,107 @@ export async function cards({ url, browser }) {
     }
   }
   /* 16 was the Najdorf prep; since 2026-12-22 that tree is the Open Sicilian, part of his White: e2e/opensic.mjs */
+
+  /* 17. from memory, another line's move is good but not this line's: said without giving the move away, and only the hint is a miss */
+  if (want(17)) for (const lang of ['en', 'he']) {
+    const { page, close } = await launch({ phone: true, lang, baseURL: url, browser });
+    const errs = errors(page), where = `17 ${lang}`;
+    try {
+      await openApp(page, 'caroline-tk-dxe4', { caro: true }); await page.waitForTimeout(800); await page.click('#rev');
+      const at = () => page.evaluate(() => { const l = window.__ct.line; return l && { k: l.k(), round: l.round(), moves: l.moves, errors: l.errors(), weak: l.weak(), on: !!window.__tb && window.__tb.inputOn, fen: window.__tb && window.__tb.fen() }; });
+      const msg = () => page.innerText('#msg');
+      // the sentence, and nothing after the other line's name that names the move asked for
+      const unsaid = lang === 'en' ? /That is your move in .+ too\. Play this line's move\./s : /זה המסע שלך גם ב.+עכשיו תשחק את המסע של הווריאנט הזה\./s;
+      const other = async (fen, label) => {
+        await playSan(page, fen, 'Bg4'); await sleep(900);
+        const t = await msg();
+        check(unsaid.test(t), `${where} ${label}: ${t}`);
+        return at();
+      };
+      let done = false, ending = '';
+      for (let i = 0; i < 200; i++) {
+        if (await page.$('#nx')) break;
+        if (!ending && await page.$('#qopts[data-plan]')) ending = await msg(); // the plan's line says how the run from memory went
+        if (await page.$('#qopts')) { for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext, #nx')) break; await b.click().catch(() => {}); await sleep(150); } if (await page.$('#qnext')) await page.click('#qnext'); await sleep(300); continue; }
+        const a = await at();
+        if (!a || !a.on || a.k >= a.moves.length) { await sleep(150); continue; }
+        if (a.round === 'memory' && a.k === 5 && !done) {
+          done = true;
+          const b = await other(a.fen, 'the memory round');
+          check(b.k === 5 && b.errors === 0 && !b.weak.length && !!(await page.$('#hint')), `${where}: no miss for another line's move, and the hint is there: ${JSON.stringify([b.k, b.errors, b.weak])}`);
+          await shot(page, `cards-other-line-${lang}`);
+          if (lang === 'he') { // the hint is the miss, and the move stays unsaid until the second tap shows it
+            await page.click('#hint'); await sleep(300);
+            const c = await other(a.fen, 'after the hint');
+            check(c.errors === 1 && c.weak.length === 1, `${where}: the hint is the miss: ${JSON.stringify([c.errors, c.weak])}`);
+          }
+          continue;
+        }
+        await playSan(page, a.fen, a.moves[a.k]); await sleep(300);
+      }
+      check(done, `${where}: the other line's move was tried in the memory round`);
+      if (lang === 'en') {
+        check(/Clean from memory!/.test(ending), `${where}: nothing was missed: ${ending}`);
+        // the same move in a review
+        const lapses = () => ct(page, () => Object.values(__ct.S.cards.caro).reduce((n, c) => n + (c.lapses || 0), 0));
+        await ct(page, () => { const t = __ct.nowCtx().today; for (const c of Object.values(__ct.S.cards.caro)) { c.due = t; delete c.at; } });
+        const before = await lapses(), g = new Chess(); for (const m of 'e4 c6 Nc3 d5 Nf3'.split(' ')) g.move(m);
+        await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(900); await page.click('#rev');
+        let tried = false;
+        for (let i = 0; i < 60; i++) {
+          const s = await state(page);
+          if (s.kind === 'end') break;
+          if (s.kind === 'continue') { await page.click('#nx'); await sleep(300); continue; }
+          if (s.kind !== 'ask' && s.kind !== 'wait') { await sleep(150); continue; }
+          if (!tried && posOf(s.fen) === posOf(g.fen())) { tried = true; await other(s.fen, 'the review'); check(!!(await page.$('#hint')), `${where}: the review keeps its hint`); await playSan(page, s.fen, 'dxe4'); await sleep(500); continue; }
+          const cs = await cardsAt(page, posOf(s.fen)); await playSan(page, s.fen, (cs.find(c => c.due) || cs[0]).san); await sleep(500);
+        }
+        check(tried, `${where}: the other line's move was tried in the review`);
+        check(await lapses() === before, `${where}: the review counted no miss: ${before} -> ${await lapses()}`);
+      }
+      check(errs.list.length === 0, `${where}: errors ${errs.list.join(' | ')}`);
+      rows.push({ test: where });
+    } catch (e) { failures.push(`${where}: ${e.message.split('\n')[0]}`); }
+    await close();
+  }
+  /* 18. a joined lesson says which lines it teaches, and the shorter line's own question and plan are under "Show me" at its end */
+  if (want(18)) for (const lang of ['en', 'he']) {
+    const { page, close } = await launch({ phone: true, lang, baseURL: url, browser });
+    const errs = errors(page), where = `18 ${lang}`;
+    try {
+      await openApp(page, 'openings', { caro: true }); await page.waitForTimeout(600);
+      await page.evaluate(() => { location.hash = 'dragonline-ad-start'; }); await page.waitForTimeout(900); await page.click('#rev'); await page.waitForTimeout(900);
+      const at = () => page.evaluate(() => { const l = window.__ct.line; return l && { k: l.k(), moves: l.moves, asked: l.asked, id: l.id, also: l.also, on: !!window.__tb && window.__tb.inputOn, fen: window.__tb && window.__tb.fen() }; });
+      const first = await at();
+      check(first.id === 'ad-nf3' && first.also.join() === 'ad-start', `${where}: the two lines are joined: ${first.id} ${first.also}`);
+      const said = async () => ((await page.$('#joined')) ? (await page.innerText('#joined')) : '');
+      const names = lang === 'en' ? /These lines are learned together: The start: 1\.e4 c5.*Developing: 2\.Nf3 Nc6/s : /את הווריאנטים האלה לומדים יחד:.+ההתחלה.+התפתחות/s;
+      check(names.test(await said()), `${where}: said at the first move: ${await said()}`);
+      await shot(page, `cards-joined-${lang}`);
+      let later = null;
+      for (let i = 0; i < 200; i++) {
+        if (await page.$('#nx')) break;
+        if (await page.$('#qopts')) { for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext, #nx')) break; await b.click().catch(() => {}); await sleep(150); } if (await page.$('#qnext')) await page.click('#qnext'); await sleep(300); continue; }
+        const a = await at();
+        if (!a || !a.on || a.k >= a.moves.length) { await sleep(150); continue; }
+        if (a.k > Math.min(...a.asked) && later === null) later = await said();
+        await playSan(page, a.fen, a.moves[a.k]); await sleep(300);
+      }
+      check(later === '', `${where}: said once, not on the next move: ${later}`);
+      const more = '#why .bmore';
+      check(!!(await page.$('#more')) && !(await page.isVisible(more)), `${where}: one "Show me" at the end, closed`);
+      await page.click('#more'); await sleep(300);
+      const text = await page.innerText(more);
+      const wanted = lang === 'en' ? [/The start: 1\.e4 c5/, /What is your move\?/, /c5, the Sicilian/, /White has many second moves/] : [/ההתחלה/, /[א-ת]+.*c5/s];
+      check(wanted.every(r => r.test(text)), `${where}: the first line's question and plan: ${text.slice(0, 300)}`);
+      if (lang === 'he') { const en = (await visibleEnglish(page)).filter(x => !/^[\w-]+$/.test(x)); check(!en.length, `${where}: English left: ${JSON.stringify(en.slice(0, 6))}`); }
+      await shot(page, `cards-joined-end-${lang}`);
+      const sc = await noHorizontalScroll(page); check(sc.ok, `${where}: no horizontal scroll`);
+      check(errs.list.length === 0, `${where}: errors ${errs.list.join(' | ')}`);
+      rows.push({ test: where });
+    } catch (e) { failures.push(`${where}: ${e.message.split('\n')[0]}`); }
+    await close();
+  }
   console.table(rows);
   for (const f of failures) console.log('FAIL ' + f);
   const nb =!process.env.CT_CARDS || process.env.CT_CARDS.split(',').includes('book') ? await book({ url, browser }) : 0;

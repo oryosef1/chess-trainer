@@ -127,7 +127,7 @@ export async function sync({ url, browser }) {
       await go(page, byButton ? 'games' : 'today', 900);
       await page.click('#syncready'); await sleep(1500);
       check(await page.evaluate(() => /^#game-9900112233$/.test(location.hash)), tag('tapping the pill opens the game'));
-      check(await waitFor(page, () => !!document.querySelector('#kr-start .krres') && !!document.querySelector('#view .actions button:not(.alt)'), 20000), tag('the game screen has the start of its review: the result and the main button'));
+      check(await waitFor(page, () => !!document.querySelector('.bs #hint') || (!!document.querySelector('#kr-start .krres') && !!document.querySelector('#view .actions button:not(.alt)')), 20000), tag('the game screen opens its review: the first question (its start page when it has no moment)'));
       await go(page, 'game-9900112233-full', 900);
       check(await page.evaluate(() => !!document.querySelector('#rv-result')?.innerText && !!document.querySelector('#rv-graph svg') && document.querySelectorAll('#rv-table tbody tr').length === 10 && !!document.querySelector('#view .actions button:not(.alt)')), tag('the full game has content: the result, the graph, the label table and the main button')); // (the rest is folded, so the text in view is short)
       await go(page, 'today', 900);
@@ -174,7 +174,7 @@ async function whenCases({ url, browser, lang, data, known, tpl, user }) {
     if (mode === 'fail') return r.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' }, body: 'down' });
     r.fulfill({ status: 200, contentType: 'application/x-chess-pgn', headers: { 'access-control-allow-origin': '*' }, body: month });
   });
-  const line = () => page.evaluate(() => document.querySelector('#chk')?.textContent?.replace(/\s+/g, ' ').trim() || '');
+  const line = () => page.evaluate(() => document.querySelector('#chkline')?.textContent?.replace(/\s+/g, ' ').trim() || '');
   const vis = v => page.evaluate(v => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); }, v);
   const back = ms => page.evaluate(ms => __ct.chkSet({ tried: Date.now() - ms }), ms);
   const settle = async () => { await sleep(700); await waitFor(page, () => !__ct.S.sync.fetching, 15000); };
@@ -193,7 +193,7 @@ async function whenCases({ url, browser, lang, data, known, tpl, user }) {
     let t = await line();
     check(lang === 'he' ? /נבדק ב־Chess\.com הרגע/.test(t) : /^Checked Chess\.com just now ?Check now ?Paste a game \(PGN\)$/.test(t), 'the line says it just checked: ' + t);
     // Games shows the line only when a check failed (css/pages.css); while all is well it is in the page, hidden
-    const shown = () => page.evaluate(() => { const b = document.querySelector('#chk'), r = b && b.getBoundingClientRect(); return { h: r ? r.height : -1, btn: Math.min(...[...document.querySelectorAll('#chk button')].map(x => x.getBoundingClientRect().height)) }; });
+    const shown = () => page.evaluate(() => { const b = document.querySelector('#chkline'), r = b && b.getBoundingClientRect(); return { h: r ? r.height : -1, btn: Math.min(...[...document.querySelectorAll('#chkline button')].map(x => x.getBoundingClientRect().height)) }; });
     const press = sel => page.evaluate(q => document.querySelector(q).click(), sel); // (the hidden line's buttons)
     const lh = await shown(); check(lh.h === 0, 'the line is hidden while the checks work: ' + JSON.stringify(lh));
     check(await page.evaluate(() => (__ct.S.sync.retryLog || []).includes('open')), 'opening the app soon after his newest game arms the retries');
@@ -238,12 +238,12 @@ async function whenCases({ url, browser, lang, data, known, tpl, user }) {
     mode = 'fail'; h0 = hits; await press('#chknow'); await settle();
     t = await line();
     check(lang === 'he' ? /Chess\.com ענה 503 — תלחץ כדי לנסות שוב/.test(t) : t.startsWith('Chess.com answered 503 — tap to try again'), 'a failing Chess.com shows its reason: ' + t);
-    const bad = await page.evaluate(() => { const b = document.querySelector('#chk .chkbad'); return !!b && b.tagName === 'BUTTON' && b.classList.contains('ghost'); });
+    const bad = await page.evaluate(() => { const b = document.querySelector('#chkline .chkbad'); return !!b && b.tagName === 'BUTTON' && b.classList.contains('ghost'); });
     check(bad, 'the note is a ghost button');
     const nh = await shown(); check(nh.h >= 44 && nh.btn >= 44, 'the failed check is shown, with buttons a thumb can hit: ' + JSON.stringify(nh));
     if (lang === 'he') { const eng = await visibleEnglish(page, [...opponentNames(), OPP.toLowerCase()]); check(!eng.length, 'English left on the failed line: ' + eng.slice(0, 4).join(' || ')); }
     await go(page, 'today', 900);
-    check(/503|ענה/.test(await line()) && await page.evaluate(() => !!document.querySelector('#chk .chkbad')?.offsetParent), 'Today shows the same note: ' + await line());
+    check(/503|ענה/.test(await line()) && await page.evaluate(() => !!document.querySelector('#chkline .chkbad')?.offsetParent), 'Today shows the same note: ' + await line());
     await go(page, 'games', 900);
     mode = 'offline'; await page.click('#chknow'); await settle(); t = await line();
     check(lang === 'he' ? /אין חיבור ל־Chess\.com/.test(t) : t.startsWith('Could not reach Chess.com — tap to try again'), 'offline shows: ' + t);

@@ -10,6 +10,8 @@ export const HE_CARDS = {
   '⟦0⟧ new moves come back at ⟦1⟧ ·': '⟦0⟧ מסעים חדשים יחזרו ב־⟦1⟧ ·',
   '⟦0⟧ new move comes back at ⟦1⟧ ·': 'מסע חדש אחד יחזור ב־⟦1⟧ ·',
   'Check now': 'בדוק עכשיו',
+  // the line page
+  'Practise': 'תרגול',
   '⟦0⟧ moves due': '⟦0⟧ מסעים לחזרה',
   '⟦0⟧ move due': 'מסע אחד לחזרה',
   'Nothing is due right now.': 'אין כרגע מה לחזור עליו.',
@@ -29,6 +31,8 @@ export const HE_CARDS = {
   'The move is ⟦0⟧. Play it.': 'המסע הוא ⟦0⟧. תשחק אותו.',
   'That is your move in': 'זה המסע שלך גם ב־',
   'too. This line goes on with ⟦0⟧.': '. הווריאנט הזה ממשיך עם ⟦0⟧.',
+  "too. Play this line's move.": '. עכשיו תשחק את המסע של הווריאנט הזה.',
+  'These lines are learned together:': 'את הווריאנטים האלה לומדים יחד:',
   'Right.': 'נכון.',
   '⟦0⟧ (your move)': '⟦0⟧ (המסע שלך)',
   // the end of a run
@@ -99,5 +103,5 @@ export const HE_CARDS = {
   'I play them': 'אני משחק אותם',
   'Played for me': 'משוחקים בשבילי',
   'Your move: you know this part already.': 'המסע שלך: אתה כבר מכיר את החלק הזה.',
-  'The moves before the part of a line you are learning or reviewing. I play them: you play your own moves from the first move, and his replies are played for you. Played for me: the start plays itself and you only enter the new moves. A slip in the lead-in shows the right move; in a review that move comes back tomorrow.': 'המסעים שלפני החלק בווריאנט שאתה לומד או חוזר עליו. אני משחק אותם: אתה משחק את המסעים שלך מהמסע הראשון, והתשובות שלו משוחקות בשבילך. משוחקים בשבילי: ההתחלה משוחקת מעצמה ואתה מכניס רק את המסעים החדשים. טעות בהקדמה מראה את המסע הנכון; בחזרה המסע הזה יחזור מחר.'
+  'The moves before the part of a line you are reviewing. I play them: you play your own moves from the first move, and his replies are played for you. Played for me: the start plays itself and you only enter the move asked. A slip in the lead-in shows the right move, and that move comes back tomorrow. A new line always starts at its first new move.': 'המסעים שלפני החלק בווריאנט שאתה חוזר עליו. אני משחק אותם: אתה משחק את המסעים שלך מהמסע הראשון, והתשובות שלו משוחקות בשבילך. משוחקים בשבילי: ההתחלה משוחקת מעצמה ואתה מכניס רק את המסע שנשאל. טעות בהקדמה מראה את המסע הנכון, והמסע הזה יחזור מחר. וריאנט חדש מתחיל תמיד במסע החדש הראשון שלו.',
 };

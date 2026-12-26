@@ -1,8 +1,8 @@
-// Every main route: no page/console errors, no horizontal scroll on the phone. Phone/computer x English/Hebrew,
+// Every main route: no page/console errors, no id used twice, no horizontal scroll on the phone. Phone/computer x English/Hebrew,
 // then again after loading the backup in env CT_BACKUP (if set).
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, ROUTES } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, ROUTES, twiceIds } from './helpers.mjs';
 
 export async function smoke({ url, browser }) {
   const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
@@ -22,6 +22,7 @@ export async function smoke({ url, browser }) {
           await page.evaluate(h => { location.hash = h; }, r); await page.waitForTimeout(r === 'today' ? 1500 : 900);
           if (process.env.CT_VERBOSE || Date.now() - t0 > 8000) console.log(`  ${withBackup ? 'backup ' : ''}${phone ? 'phone' : 'computer'} ${lang} #${r} ${Date.now() - t0}ms`);
           const msgs = [...errs.list];
+          const two = await twiceIds(page); if (two.length) msgs.push('two elements with one id: ' + two.join(' '));
           if (phone) { const s = await noHorizontalScroll(page); if (!s.ok) { msgs.push(`horizontal scroll ${s.scrollWidth}>${s.clientWidth}`); scroll++; } }
           if (msgs.length) { bad++; failures.push(`${withBackup ? 'backup ' : ''}${phone ? 'phone' : 'computer'} ${lang} #${r}: ${[...new Set(msgs)].join(' | ')}`); }
         }

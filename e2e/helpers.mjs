@@ -74,6 +74,9 @@ export async function alapinOn(page) {
   await page.evaluate(() => { location.hash = 'today'; }); await page.waitForTimeout(800);
 }
 
+// ids used by more than one element of the page: a script that looks one up by id finds the wrong one
+export const twiceIds = page => page.evaluate(() => { const n = new Map(); for (const e of document.querySelectorAll('[id]')) n.set(e.id, (n.get(e.id) || 0) + 1); return [...n].filter(([, c]) => c > 1).map(([id]) => id); });
+
 const IGNORED_ERR = /service ?worker|serviceWorker|sw\.js/i;
 // Collect page errors and console errors. -> { list, clear() }
 export function errors(page) {

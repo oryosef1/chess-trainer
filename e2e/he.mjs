@@ -46,7 +46,8 @@ export async function he({ url, browser }) {
     let headOk = 0, headBad = [];
     for (const [i, n] of want.slice(0, 6).entries()) {
       const rid = await page.evaluate(i => window.__ct.S.games[i].rid, i);
-      await go(page, 'game-' + rid, 1800);
+      // (the full game: a game not reviewed yet opens on its first question, whose header names no one)
+      await go(page, 'game-' + rid + '-full', 1800);
       const top = await page.evaluate(() => (document.querySelector('.topbar')?.textContent || '').replace(/[\u2066\u2069]/g, ''));
       if (top.includes(n)) headOk++; else headBad.push(`${n} in "${top.slice(0, 60)}"`);
     }

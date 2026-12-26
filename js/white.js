@@ -1330,7 +1330,7 @@ export const WPIECES = [
     {
      "san": "Nxe5",
      "t": "Nxe5, taking the free pawn",
-     "why": "It's a trap: ...Qg5! attacks your e5 knight and g2 at once. After the natural Nxf7?? it is mate, and even with the best play you are worse (engine: Black about +0.7)."
+     "why": "It's a trap: ...Qg5! attacks your e5 knight and g2 at once. After the natural Nxf7?? comes ...Qxg2 and you are lost, and even with the best play you are worse (engine: Black about +0.7)."
     },
     {
      "san": "Bxf7+",
@@ -1744,7 +1744,7 @@ export const WPIECES = [
   "from": 1,
   "why": {
    "c3": "The Alapin: prepare d4, so you can take back with a pawn and keep a full centre. It avoids the long Open Sicilian theory.",
-   "exd5": "Take. Black's queen has to come out early and can be chased later.",
+   "exd5": "Take. If Black takes back with the queen, it comes out early and can be chased.",
    "d4": "Build the centre. Black's queen on d5 can't stop it.",
    "Nf3": "Develop and defend d4.",
    "Be2": "Break the pin on your knight.",
@@ -2332,7 +2332,7 @@ export const WPIECES = [
   "moves": "e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 Bf5 Bd2 c6 Bc4 e6 Qe2",
   "from": 1,
   "why": {
-   "exd5": "Take. Black has to bring his queen out early.",
+   "exd5": "Take. If Black takes back with the queen at once, it comes out early.",
    "Nc3": "Develop with a gain of time against the queen.",
    "d4": "Take the centre.",
    "Nf3": "Develop.",
@@ -2694,7 +2694,7 @@ export const WPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "Meet ...c5 with Be3 and take back on d4 with the bishop. Then h4 and h5 trap the bishop on h7, and dxe6 opens the lines. Watch your own king: castle long and keep the g-pawn back.",
+   "text": "Meet ...c5 with Be3 and take back on d4 with the bishop. Then h4 and h5 drive the bishop back to h7, and dxe6 opens the lines. Watch your own king: castle long and keep the g-pawn back.",
    "q": "Why do you play Be3 and not dxe6 at once?",
    "options": [
     "dxe6 gives up the centre after ...cxd4, because the c3 knight is attacked",
@@ -2716,7 +2716,7 @@ export const WPIECES = [
   "why": {
    "g5": "Attack the knight. If it leaves f6, you take back on d5 with a good centre.",
    "Nxd5": "Take the pawn back with a good centre. The knight on d5 is strong and the bishop on g6 cannot do much.",
-   "h4": "Threaten h5, which would trap the bishop on g6.",
+   "h4": "Threaten h5, which chases the bishop on g6.",
    "Ne2": "Develop the last knight. You are a pawn up and the c4 and d4 pawns hold the centre (engine: White about +2.0)."
   },
   "quiz": {
@@ -2840,8 +2840,8 @@ export const WPIECES = [
      "why": "Right. The pawn stays and you reach a good centre (engine: White about +0.7)."
     },
     {
-     "san": "Bb5+",
-     "t": "Bb5+, giving check",
+     "san": "Bb5",
+     "t": "Bb5, hitting the d7 bishop",
      "why": "...Bxb5 and you lose a bishop for nothing (engine: Black about +6)."
     },
     {
@@ -3954,13 +3954,13 @@ export const WPIECES = [
     {
      "san": "Ng5",
      "t": "Ng5, going for f7",
-     "why": "After ...Qxg5 the queen just takes the knight."
+     "why": "...Bxd1: your knight was in the bishop's way, and you lose your queen."
     }
    ],
    "answer": 0
   },
   "plan": {
-   "text": "A slow game: Re1, Nf1, Ng3, and later d4 or a4-a5 against the c5 bishop. If the bishop stays on h5, Ng3 or g4 can trap or trade it.",
+   "text": "A slow game: Re1, Nf1, Ng3, and later d4 or a4-a5 against the c5 bishop. If the bishop stays on h5, Ng3 or g4 can chase or trade it.",
    "q": "Where does your d2 knight go?",
    "options": [
     "f1 and g3",
@@ -4557,7 +4557,7 @@ export const WPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "Your king is safe and the bishop is stuck on the kingside. After g4 Bg6 Ng3, think about Nh4 or Nf5, and about h4-h5 to trap the bishop.",
+   "text": "Your king is safe and the bishop is stuck on the kingside. After g4 Bg6 Ng3, think about Nh4 or Nf5, and about h4-h5 to push the bishop back.",
    "q": "What does the knight do on g3?",
    "options": [
     "It aims at f5 and h5, next to Black's bishop",
@@ -5375,8 +5375,8 @@ export const WPIECES = [
     },
     {
      "san": "Bb5",
-     "t": "Bb5+, a check",
-     "why": "...Qa5 hits the bishop and the check wins nothing. Black is slightly better (engine: Black about +0.4)."
+     "t": "Bb5, pinning the d7 pawn",
+     "why": "The pin on d7 wins nothing. ...Qa5 hits the bishop and Black is slightly better (engine: Black about +0.4)."
     }
    ],
    "answer": 0
@@ -5749,7 +5749,7 @@ export const WPIECES = [
    "options": [
     {
      "san": "Qa4",
-     "t": "Qa4, checking",
+     "t": "Qa4, pinning the d7 pawn",
      "why": "Right. The d7 pawn is pinned, and Black's best answer, ...Kf8, loses castling (engine: about +2)."
     },
     {

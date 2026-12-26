@@ -97,11 +97,22 @@ test('Miss: only after the opponent lost 10 or more, and with a loss of 10 or mo
   assert.equal(label(mk({ san, wps: [50, 50, 69], color: 'b', best: { 1: 'd7d5' } }))[1], 'mistake'); // black 50 -> 31 is a loss of 19
   assert.equal(label(mk({ san, wps: [50, 50, 70.5], color: 'b', best: { 1: 'd7d5' } }))[1], 'blunder'); // and 50 -> 29.5 a Blunder, not a Miss
   // a Miss with a loss of 20 or more counts as a blunder, a smaller one does not
-  const big = mk({ san, wps: [50, 38, 80], color: 'b', best: { 0: 'd2d4', 1: 'd7d5' } }); // black 62 -> 20: loss 42
+  const big = mk({ san, wps: [50, 20, 55], color: 'b', best: { 0: 'd2d4', 1: 'd7d5' } }); // black 80 -> 45 (it had 50 before the gift): loss 35
   assert.equal(label(big)[1], 'miss');
   const c = labelCounts(big);
   assert.equal(c.miss, 1); assert.equal(c.blunders, 1); assert.equal(c.blunder, 0);
   assert.equal(labelCounts(g).blunders, 0);
+});
+
+test('Miss is not for a move that throws the game away or drops material', () => {
+  // black had 50, was given 62, ends with 20: worse than before the gift, so its own loss says what it is
+  assert.equal(label(mk({ san: ['e4', 'e5'], wps: [50, 38, 80], color: 'b', best: { 0: 'd2d4', 1: 'd7d5' } }))[1], 'blunder');
+  // white's move gives 25 away (black 50 to 75); black's knight move drops the knight to the pawn, though it leaves black about where it was
+  const startFen = '4k3/4n3/8/8/4P3/8/8/4K3 w - - 0 1', san = ['Kd2', 'Nf5'];
+  const gift = mk({ san, startFen, wps: [50, 25, 55], color: 'b', best: { 0: 'e4e5', 1: 'e7c6' }, pv: { 2: ['e4f5', 'e8d7'] } });
+  assert.equal(label(gift)[1], 'blunder'); // black had 50, was given 75, plays to 45 and loses the knight
+  const quiet = mk({ san, startFen, wps: [50, 25, 55], color: 'b', best: { 0: 'e4e5', 1: 'e7c6' }, pv: { 2: ['e1e2', 'e8d7'] } });
+  assert.equal(label(quiet)[1], 'miss'); // the same numbers, nothing dropped
 });
 
 test('Great: Or only, 2 lines with a gap of 20, the engine move, not a check, a winning capture or a recapture', () => {

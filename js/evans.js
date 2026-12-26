@@ -41,7 +41,7 @@ export const EPIECES = [
     },
     quiz: { before: 'd4', q: 'His bishop went back to c5. Which move gains time again?', mark: ['c5', 'd4', 'e5'], answer: 0, options: [
       O('d4', 'd4, hitting the bishop', 'Right. It attacks the bishop and the e5 pawn together: if the bishop only steps back, e5 falls.'),
-      O('Ng5', 'Ng5, going after f7', 'The attack on f7 is too early: ...Nh6 covers it, and your knight has no friends there.'),
+      O('Ng5', 'Ng5, going after f7', 'His queen still sees g5: ...Qxg5 simply takes your knight.'),
       O('d3', 'd3, a quiet move', 'It lets him settle: ...d6 and his pawn on e5 holds the centre. You have given a pawn for little.'),
     ] },
     plan: { text: 'If 7...dxc3, there is 8.Bxf7+. If he plays ...d6, ...Nf6 or ...Nge7, take back with cxd4: the pawn hits his bishop and your centre is big. If 6...Bb6 instead of taking, Nxe5 gets the pawn back.',

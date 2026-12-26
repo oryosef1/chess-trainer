@@ -69,7 +69,7 @@ export const VPIECES = [
     requires: ['vi-trunk'], from: 5, moves: `${S} d5 fxe5 Nxe4 Nf3 Be7 d4`,
     why: {
       fxe5: 'Take on e5. Your f-file opens for the rook later.',
-      Nf3: 'Develop and cover h4, so ...Qh4+ cannot happen.',
+      Nf3: 'Develop and cover h4, so ...Qh4+ only loses the queen.',
       d4: 'Take your share of the centre and support the e5 pawn.',
     },
     quiz: { before: 'Nf3', q: 'His knight is on e4. What is the safe developing move?', mark: ['e4', 'h4'], answer: 0, options: [

@@ -3,9 +3,9 @@
 //   1. default, review: a card at move 7 asks his moves 1-6 first, his replies play themselves quickly; a wrong lead-in move shows the right one and does not fail the card;
 //      the second look at a missed move plays the lead-in itself but for his one move before it
 //   2. "Played for me": the lead-in plays itself (the first ask is the card); the setting persists (reload); the toggle on the line screen and in the run flips it
-//   3. default, learning: the moves he knows play themselves (only the new ones are taught); the line's question comes after the line; the memory round
-//      starts two of his moves before the new part; a lead-in slip is no slip of the new part; "Played for me" asks from the new part
-//   4. learning with two slips from memory: only the missed moves again, then one last run (three runs at most); what was wrong at its last try takes a slip
+//   3. learning (the setting does not rule it): the moves he knows play themselves and are not asked; the line's question comes after the line; the run
+//      from memory starts by itself at the first new move; one clean run ends the lesson at the plan
+//   4. learning with slips from memory: only the missed moves again, until each is right once without help; no slip on their cards
 //      with ONE slip: only that move again, then the plan. A move as good as the line's is no slip ("Also good"). A line he left is gone on with
 //      at the same step and move, "Start again" begins it anew; in the guided step too a move as good as the line's is "Also good"
 //      (the engine is stood in for with window.__ct.retrySearch)
@@ -23,7 +23,7 @@ async function playSan(page, san) { const fen = await page.evaluate(() => window
 const waitFor = async (page, fn, ms = 20000, arg) => { try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (e) { return false; } };
 const go = async (page, h, ms = 900) => { await page.evaluate(x => { location.hash = x; }, h); await page.waitForTimeout(ms); };
 const runState = page => page.evaluate(() => { const r = window.__ct && window.__ct.run; return r ? { k: r.k(), lead: r.lead(), moves: r.moves, first: r.firstAsk, slips: r.leadSlips(), on: !!window.__tb.inputOn, fen: window.__tb.fen(), msg: ['#msg', '#say', '#bsmall'].map(s => document.querySelector(s)?.textContent || '').join(' '), show: !!document.querySelector('#hint') } : null; });
-const lineState = page => page.evaluate(() => { const r = window.__ct && window.__ct.line; return r ? { k: r.k(), lead: r.lead(), errors: r.errors(), slips: r.leadSlips(), round: r.round(), streak: r.streak(), redo: r.redo && r.redo(), moves: r.moves, newFirst: r.newFirst, on: !!window.__tb.inputOn, msg: ['#msg', '#say', '#bsmall'].map(s => document.querySelector(s)?.textContent || '').join(' ') } : null; });
+const lineState = page => page.evaluate(() => { const r = window.__ct && window.__ct.line; return r ? { k: r.k(), errors: r.errors(), round: r.round(), redo: r.redo(), asked: r.asked, moves: r.moves, newFirst: r.newFirst, on: !!window.__tb.inputOn, msg: ['#msg', '#say', '#bsmall'].map(s => document.querySelector(s)?.textContent || '').join(' ') } : null; });
 
 // a Caro-Kann card at his move 7 (ply 13) of a learned line becomes the only due card of the profile
 async function oneDueCard(page) {
@@ -223,7 +223,7 @@ export async function leadin({ url, browser }) {
       check(where, 'switching in the run plays the rest of the lead-in itself', await waitFor(page, () => { const r = window.__ct.run; return r.k() === 13 && !r.lead() && window.__tb.inputOn; }, 15000));
       await page.click('.topbar .x').catch(() => {}); await page.waitForTimeout(500);
 
-      /* 3. default, learning: the memory round asks the lead-in */
+      /* 3. learning: only what is new to him is asked, and one clean run from memory ends it */
       await ct(page, () => { __ct.PREF.leadin = 'me'; });
       const lp = await ct(page, () => {
         const { CD, S, nowCtx } = __ct, tomorrow = CD.addDays(nowCtx().today, 1);
@@ -258,86 +258,67 @@ export async function leadin({ url, browser }) {
       const mem = await guided();
       check(where, 'the guided round ended', mem);
       check(where, "the line's question came after the line, not in the middle of it", sawQuiz && !early, sawQuiz ? early : 'no question');
-      const taught = mem ? await lineState(page) : null, fresh = taught ? taught.moves.filter((m, i) => i % 2 === 1 && i >= taught.newFirst).length : 0;
-      check(where, 'the guided round asks only the moves he does not know yet (the start plays itself)', mem && taught.newFirst > 1 && asked === fresh, JSON.stringify(taught && { asked, fresh, newFirst: taught.newFirst }));
+      const taught = mem ? await lineState(page) : null;
+      check(where, 'the guided round asks only the moves he does not know yet (the start plays itself)', mem && taught.newFirst > 1 && taught.newFirst === taught.asked[0] && asked === taught.asked.length, JSON.stringify(taught && { asked, plies: taught.asked, newFirst: taught.newFirst }));
       if (mem) {
-        await page.click('#go2').catch(() => {}); await sleep(500);
-        await waitFor(page, () => window.__ct.line.round() === 'memory' && window.__tb.inputOn, 10000);
+        check(where, 'the run from memory starts by itself (no "Start" page)', !(await page.$('#go2')) && await waitFor(page, () => window.__tb.inputOn, 10000));
         const m0 = await lineState(page);
-        check(where, 'memory round: it starts two of his moves before the new part (those two are asked)', m0 && m0.newFirst >= 4 && m0.k === m0.newFirst - 4 && m0.lead, JSON.stringify(m0 && { k: m0.k, lead: m0.lead, newFirst: m0.newFirst }));
-        check(where, 'the toggle shows in the memory round', await page.evaluate(() => { const b = document.querySelector('.topbar .tmenu #leadtog'); return !!b && !b.hidden; }));
-        await shot(page, `leadin-memory-${where}`); await sweep('memory round, lead-in');
-        // a lead-in slip: the right move is shown; the new part has no slip
-        await playSan(page, wrongSan(await page.evaluate(() => window.__tb.fen()), m0.moves[m0.k])); await page.waitForTimeout(500);
-        const m1 = await lineState(page);
-        check(where, 'a wrong lead-in move in the memory round shows the move and is no slip', m1 && m1.k === m0.k && m1.errors === 0 && m1.slips === 1 && /Not this|לא זה/.test(m1.msg), JSON.stringify(m1 && { k: m1.k, errors: m1.errors, slips: m1.slips, msg: m1.msg }));
-        // play the round to its end; then "Played for me" and the next round starts at the new part
-        let g2 = 0, again = false;
-        while (g2++ < 200) {
+        check(where, 'it starts at the first new move, whatever the lead-in setting', m0 && m0.k === m0.newFirst && m0.errors === 0, JSON.stringify(m0 && { k: m0.k, newFirst: m0.newFirst }));
+        check(where, 'a lesson has no lead-in switch', !(await page.$('.topbar #leadtog')));
+        await shot(page, `leadin-memory-${where}`); await sweep('memory round');
+        const at = [];
+        for (let g = 0; g < 200 && !(await page.$('#qopts[data-plan]')); g++) {
           const L = await lineState(page);
-          if (await page.$('#go2')) { again = true; break; }
-          if (L && L.on && L.k < L.moves.length) { const k0 = L.k; await playSan(page, L.moves[L.k]); await waitFor(page, k => window.__ct.line.k() > k || !!document.querySelector('#go2') || !!document.querySelector('#qopts[data-plan]'), 8000, k0); continue; }
+          if (L && L.on && L.k < L.moves.length) { const k0 = L.k; at.push(k0); await playSan(page, L.moves[k0]); await waitFor(page, k => window.__ct.line.k() !== k || !!document.querySelector('#qopts[data-plan]'), 8000, k0); continue; }
           await sleep(150);
         }
-        check(where, 'the round ended clean (the lead-in slip did not count): "Clean! 1 of 2"', again && /1/.test(await page.innerText('#msg')) && (await lineState(page)).streak === 1, await page.innerText('#msg'));
-        await ct(page, () => { __ct.PREF.leadin = 'auto'; });
-        await page.click('#go2'); await waitFor(page, () => window.__tb.inputOn, 10000);
-        const m2 = await lineState(page);
-        check(where, 'Played for me: the next round starts at the new part, not at move 1', m2 && !m2.lead && m2.k === m2.newFirst, JSON.stringify(m2 && { k: m2.k, lead: m2.lead, newFirst: m2.newFirst }));
+        check(where, 'one clean run: each new move once, then the plan, "Clean from memory!"', JSON.stringify(at) === JSON.stringify(taught.asked) && !!(await page.$('#qopts[data-plan]')) && /Clean from memory|נקי מהזיכרון/.test(await page.innerText('#msg')), JSON.stringify({ at, plies: taught.asked, msg: await page.innerText('#msg') }));
       }
 
-      /* 4. two slips from memory: the missed moves alone, then one last run */
+      /* 4. two slips from memory: the missed moves alone, until each is right once without help */
       await go(page, 'today', 600);
       await ct(page, () => Object.keys(localStorage).filter(k => k.startsWith('ctAt:')).forEach(k => localStorage.removeItem(k))); // (the place kept in part 3 would be gone on with)
-      await ct(page, () => { __ct.PREF.leadin = 'me'; });
       const cardsAt = (moves, plies) => ct(page, ([moves, plies]) => import('/lib/chess.js').then(({ Chess }) => plies.map(n => { const { CD, TREES, regOf, cardsOf } = __ct, g = new Chess(); for (let i = 0; i < n; i++) g.move(moves[i]); const c = cardsOf(TREES.caro)[CD.cardIdAt(regOf(TREES.caro), CD.posKey(g.fen()), moves[n])]; return c ? { lapses: c.lapses, due: c.due, at: !!c.at, today: __ct.nowCtx().today } : null; })), [moves, plies]);
       await go(page, `caroline-${lp}`, 1000);
       if (check(where, 'the line is still to be learned', /Learn it|למד/.test(await page.innerText('#rev'))) && await guided()) {
         let played = asked;
-        const all = (await lineState(page)).moves, first = (await lineState(page)).newFirst, before = await cardsAt(all, [first + 2, first + 4]);
-        // one memory run (or the missed moves) to the screen that ends it; slips: plies with a wrong move first, then the right one
+        await waitFor(page, () => window.__tb.inputOn, 10000);
+        const L0 = await lineState(page), plies = L0.asked, [A, B] = plies.slice(-2), before = await cardsAt(L0.moves, [A, B]);
+        // one run from memory (or the missed moves) up to the next one or the plan; slips: plies with a wrong move first, then the right one
         const run = async (...slips) => {
-          const at = [], due = new Set(slips); let errs = 0;
+          const at = [], due = new Set(slips), was = JSON.stringify((await lineState(page)).redo); let errs = 0;
           for (let g = 0; g < 200; g++) {
             const L = await lineState(page);
             if (await page.$('#qopts[data-plan]')) return { at, end: 'plan' };
-            if (at.length && await page.$('#go2')) return { at, end: 'again', msg: await page.innerText('#msg') };
+            if (at.length && JSON.stringify(L.redo) !== was) { await waitFor(page, () => window.__tb.inputOn, 10000); return { at, end: 'again', msg: await page.innerText('#msg') }; }
             if (L && L.on && L.k < L.moves.length) {
               if (due.delete(L.k)) { await playSan(page, wrongSan(await page.evaluate(() => window.__tb.fen()), L.moves[L.k])); await page.waitForTimeout(600); const w = await lineState(page); check(where, `a slip shows the move and asks it again on the spot (ply ${L.k})`, w.k === L.k && w.on && w.errors === ++errs, JSON.stringify(w)); continue; }
               const k0 = L.k; at.push(k0); await playSan(page, L.moves[k0]); played++;
-              await waitFor(page, k => window.__ct.line.k() > k || !!document.querySelector('#go2') || !!document.querySelector('#qopts[data-plan]'), 8000, k0); continue;
+              await waitFor(page, k => window.__ct.line.k() !== k || !!document.querySelector('#qopts[data-plan]'), 8000, k0); continue;
             }
             await sleep(150);
           }
           return { at, end: 'stuck' };
         };
-        const again = async () => { await page.click('#go2'); await waitFor(page, () => window.__tb.inputOn, 10000); };
-        const L0 = await lineState(page), n = L0.newFirst, whole = Array.from({ length: (L0.moves.length - n + 5) >> 1 }, (_, i) => n - 4 + 2 * i);
-        await page.click('#go2'); await waitFor(page, () => window.__tb.inputOn, 10000);
-        const r1 = await run(n + 2, n + 4);
-        check(where, 'run 1 goes on to the end after the slips, and offers only the missed moves', r1.end === 'again' && JSON.stringify(r1.at) === JSON.stringify(whole) && /only the 2 moves you missed|המסעים שפספסת/.test(r1.msg), JSON.stringify(r1));
+        const r1 = await run(A, B);
+        check(where, 'run 1 goes on to the end after the slips, then only the missed moves start by themselves', r1.end === 'again' && JSON.stringify(r1.at) === JSON.stringify(plies) && /only the 2 moves you missed|המסעים שפספסת/.test(r1.msg) && !(await page.$('#go2')), JSON.stringify(r1));
         await shot(page, `leadin-missed-${where}`); await sweep('after a slip from memory');
-        await again();
         const b = await lineState(page);
-        check(where, 'the first missed move is asked from the position just before it', b.k === n + 2 && JSON.stringify(b.redo) === JSON.stringify([n + 2, n + 4]), JSON.stringify(b));
+        check(where, 'the first missed move is asked from the position just before it', b.k === A && JSON.stringify(b.redo) === JSON.stringify([A, B]), JSON.stringify(b));
+        const r2 = await run(B);
+        check(where, 'only those moves are asked; the one still wrong comes once more', r2.end === 'again' && JSON.stringify(r2.at) === JSON.stringify([A, B]) && /only the move you missed|רק המסע שפספסת/.test(r2.msg), JSON.stringify(r2));
         await shot(page, `leadin-redo-${where}`);
-        const r2 = await run();
-        check(where, 'only those moves are asked, then one last run is offered', r2.end === 'again' && JSON.stringify(r2.at) === JSON.stringify([n + 2, n + 4]) && /last run|מעבר אחרון/.test(r2.msg), JSON.stringify(r2));
-        await again();
-        const r3 = await run(n + 4);
-        check(where, 'the last run finishes the line although it had a slip: three runs at most', r3.end === 'plan' && JSON.stringify(r3.at) === JSON.stringify(whole), JSON.stringify(r3));
+        const r3 = await run();
+        check(where, 'right once without help: the plan', r3.end === 'plan' && JSON.stringify(r3.at) === JSON.stringify([B]), JSON.stringify(r3));
         const said = await page.innerText('#msg');
-        check(where, 'it does not say "clean" after a slip', /missed will|המסע(ים)? שפספסת/.test((await page.innerText('#view'))) && !/Clean from memory|נקי מהזיכרון/.test(said), said);
+        check(where, 'it says "You got it", not "clean"', /You got it|הצלחת/.test(said) && !/Clean from memory|נקי מהזיכרון/.test(said), said);
         await shot(page, `leadin-plan-after-slip-${where}`); await sweep('the plan after a slip');
-        const own = L0.moves.filter((m, i) => i % 2 === 1).length, fresh = L0.moves.filter((m, i) => i % 2 === 1 && i >= n).length;
-        console.log(`      ${where} moves played: ${played} (${own} of his moves in the line, ${L0.moves.slice(n).filter((m, i) => i % 2 === 0).length} new, two slips in the first run and one in the last)`);
-        check(where, 'the moves played: the new moves guided, two runs of the new part with its two lead-ins, two missed moves', played === fresh + 2 * whole.length + 2, `${played}`);
+        console.log(`      ${where} moves played: ${played} (${plies.length} new moves, two slips in the first run and one in the second)`);
+        check(where, 'the moves played: the new moves guided, once from memory, then the missed ones', played === 2 * plies.length + 3, `${played}`);
         for (let i = 0; i < 12 && !(await page.$('#nx')); i++) { await sleep(250); if (await page.$('#qnext')) await page.click('#qnext'); else await page.click('#qopts button:not([hidden])', { timeout: 1000 }).catch(() => {}); }
-        const after = await cardsAt(L0.moves, [n + 2, n + 4]);
+        const after = await cardsAt(L0.moves, [A, B]);
         const d = i => after[i] && after[i].lapses - (before[i] ? before[i].lapses : 0);
-        // a card from before is due by tomorrow; a new one keeps the second look 30 minutes later
-        const kept = after[1] && (before[1] ? after[1].due <= new Date(Date.parse(after[1].today) + 864e5).toISOString().slice(0, 10) : after[1].due === after[1].today && after[1].at);
-        check(where, 'the move put right later takes no slip; the one still wrong takes one and comes back soon', d(0) === 0 && d(1) === 1 && kept, JSON.stringify({ before, after }));
+        check(where, 'moves put right in the lesson take no slip', d(0) === 0 && d(1) === 0, JSON.stringify({ before, after }));
       }
 
       /* 4b. one slip is one move again, not two more runs; an as good move is no slip; a line he left is gone on with (a fresh profile) */
@@ -350,7 +331,7 @@ export async function leadin({ url, browser }) {
         await forgetLine(p, lp);
         const open = async () => { await go(p, 'today', 500); await go(p, `caroline-${lp}`, 900); await p.click('#rev'); await waitFor(p, () => !!(window.__ct && window.__ct.line)); await p.waitForTimeout(1500); };
         const answer = async () => { for (const b of await p.$$('#qopts button')) { if (await p.$('#qnext')) break; await b.click().catch(() => {}); await sleep(120); } if (await p.$('#qnext')) await p.click('#qnext'); await sleep(250); };
-        // guided, to the screen that asks for it from memory
+        // guided, to the run from memory (it starts by itself)
         const learn = async () => {
           for (let g = 0; g < 300; g++) {
             const L = await line();
@@ -363,18 +344,17 @@ export async function leadin({ url, browser }) {
         };
         // his moves until `stop` says so; -> the plies asked
         const playOn = async stop => {
-          const at = [];
+          const at = [], was = JSON.stringify((await line() || {}).redo);
           for (let g = 0; g < 200; g++) {
             const L = await line();
-            if (await p.$('#qopts[data-plan]') || (at.length && await p.$('#go2')) || stop(L, at)) return at;
-            if (L && L.on && L.k < L.moves.length) { const k0 = L.k; at.push(k0); await playSan(p, L.moves[k0]); await waitFor(p, k => window.__ct.line.k() > k || !!document.querySelector('#go2') || !!document.querySelector('#qopts[data-plan]'), 8000, k0); continue; }
+            if (await p.$('#qopts[data-plan]') || (at.length && L && JSON.stringify(L.redo) !== was) || stop(L, at)) return at;
+            if (L && L.on && L.k < L.moves.length) { const k0 = L.k; at.push(k0); await playSan(p, L.moves[k0]); await waitFor(p, k => window.__ct.line.k() !== k || !!document.querySelector('#qopts[data-plan]'), 8000, k0); continue; }
             await sleep(150);
           }
           return at;
         };
         // the move on the board against the move the strip marks, and whether the board shows the end of the line
         const onBoard = () => p.evaluate(async () => { const { Chess } = await import('/lib/chess.js'), r = window.__ct.line, n = s => { const e = document.querySelector('#lm span.' + s); return e ? +e.dataset.n : -1; }; const c = new Chess(); for (const m of r.moves) c.move(m); return { k: r.k(), len: r.moves.length, now: n('now'), last: n('last'), atEnd: c.fen().split(' ')[0] === window.__tb.fen().split(' ')[0] }; });
-        const start = async () => { await p.click('#go2'); await waitFor(p, () => window.__tb.inputOn, 10000); };
         const settled = async () => { await waitFor(p, () => window.__tb.inputOn, 10000); return line(); }; // the reply has played: asked again
         await open();
         const guidedFrom = (await settled()).k; // (the start he knows has played itself)
@@ -395,16 +375,15 @@ export async function leadin({ url, browser }) {
         const g2 = await settled();
         check(where, '"Start again" begins the line anew', g2.round === 'guided' && g2.k === guidedFrom && !(await inMenu()), JSON.stringify([guidedFrom, g2.k]));
         if (check(where, 'the guided round ends again', await learn())) {
-          await waitFor(p, () => !!document.querySelector('#go2'), 10000); await sleep(700);
+          await waitFor(p, () => window.__tb.inputOn, 10000); await sleep(700);
           const mk = await onBoard();
-          check(where, 'back at the start for the memory round, the move strip marks the move on the board', mk.now === mk.k && mk.last === mk.k - 1, JSON.stringify(mk));
-          await start();
+          check(where, 'back at the first new move for the run from memory, the move strip marks the move on the board', mk.now === mk.k && mk.last === mk.k - 1, JSON.stringify(mk));
           const m0 = await line();
           // a move as good as the line's: said so, asked again, no slip
           await judge(p, 0);
           await playSan(p, wrongSan(await fen(), m0.moves[m0.k])); await sleep(900);
           const also = await line();
-          check(where, 'an as good move from memory is no slip: "Also good", the same move asked, unnamed', also.k === m0.k && also.on && also.errors === 0 && also.slips === 0 && /Also good|גם זה מסע טוב/.test(also.msg) && !also.msg.includes(m0.moves[m0.k]) && !(await p.$('.ar-good')), JSON.stringify(also));
+          check(where, 'an as good move from memory is no slip: "Also good", the same move asked, unnamed', also.k === m0.k && also.on && also.errors === 0 && /Also good|גם זה מסע טוב/.test(also.msg) && !also.msg.includes(m0.moves[m0.k]) && !(await p.$('.ar-good')), JSON.stringify(also));
           await shot(p, `leadin-also-${where}`);
           await judge(p, 500);
           // one slip, then leave in the middle of the run
@@ -416,11 +395,11 @@ export async function leadin({ url, browser }) {
           const s1 = await settled(); await open(); const s2 = await line();
           check(where, 'left in the run from memory: same step, same move, the slip still counted', s2.round === 'memory' && s2.k === s1.k && s2.errors === 1 && s2.on && await inMenu(), JSON.stringify([s1.k, s2.k, s2.round, s2.errors]));
           await playOn(() => false);
-          check(where, 'the run ends and offers only the missed move', !!(await p.$('#go2')) && /only the move you missed|רק המסע שפספסת/.test(await p.innerText('#msg')), await p.innerText('#view'));
-          await start();
+          await waitFor(p, () => window.__tb.inputOn, 10000);
+          check(where, 'the run ends and goes on with only the missed move', JSON.stringify((await line()).redo) === JSON.stringify([slipPly]) && /only the move you missed|רק המסע שפספסת/.test(await p.innerText('#msg')), await p.innerText('#view'));
           const again = await playOn(() => false);
           await waitFor(p, () => !!document.querySelector('#qopts[data-plan]'), 8000);
-          check(where, 'ONE slip: only that move again, then straight to the plan', JSON.stringify(again) === JSON.stringify([slipPly]) && !!(await p.$('#qopts[data-plan]')) && !(await p.$('#go2')), JSON.stringify({ again, slipPly }));
+          check(where, 'ONE slip: only that move again, then straight to the plan', JSON.stringify(again) === JSON.stringify([slipPly]) && !!(await p.$('#qopts[data-plan]')), JSON.stringify({ again, slipPly }));
           check(where, 'it says so, not "clean"', /You got it|הצלחת/.test(await p.innerText('#msg')), await p.innerText('#msg'));
           await sleep(600);
           const pe = await onBoard();

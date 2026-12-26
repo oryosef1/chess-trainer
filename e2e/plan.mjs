@@ -152,11 +152,10 @@ export async function plan({ url, browser }) {
       const r0 = await gate();
       check(`review gate: the newest imported game not reviewed holds the next rated game (${r0.text}; ${r0.note})`, r0.kind === 'review' && r0.game === g.id && /^Review/.test(r0.text), JSON.stringify(r0));
       // open its review from the main button, answer one key moment, leave: the review is halfway
-      const openGame = async () => { await page.click('#daygo'); await page.waitForSelector('#krgo:not([disabled])', { timeout: 30000 }).catch(() => {}); };
+      const openGame = async () => { await page.click('#daygo'); await page.waitForSelector('.bs #hint, #krgo:not([disabled])', { timeout: 30000 }).catch(() => {}); if (await page.$('#krgo')) await page.click('#krgo'); await page.waitForTimeout(1200); };
       const answer = async () => { await page.click('.bs #hint'); await page.waitForTimeout(400); await page.click('.bs #hint'); await page.waitForSelector('.bs #cont', { timeout: 10000 }).catch(() => {}); };
       await openGame();
       check('review gate: the main button opens that game', await page.evaluate(rid => location.hash === '#game-' + rid, g.rid));
-      await page.click('#krgo').catch(() => {}); await page.waitForTimeout(1200);
       await answer().catch(() => {});
       const half = await page.evaluate(id => { const v = __ct.S.reviews[id] || {}; return { seen: (v.kp || []).length, done: !!v.done }; }, g.id);
       await page.click('.topbar .x').catch(() => {}); await page.waitForTimeout(1000); await redraw(page);
@@ -164,7 +163,6 @@ export async function plan({ url, browser }) {
       check(`review gate: a review left halfway (${half.seen} answered) still holds it`, half.seen >= 1 && !half.done && r1.kind === 'review' && r1.game === g.id, JSON.stringify([half, r1]));
       // finish it: every key moment answered; then the next rated game is free
       await openGame();
-      await page.click('#krgo').catch(() => {}); await page.waitForTimeout(1200);
       const reviewed = () => page.evaluate(id => !!(__ct.S.reviews[id] && __ct.S.reviews[id].done), g.id);
       for (let k = 0; k < 4 && !(await page.$('.bs.krend')); k++) { await answer().catch(() => {}); await page.click('.bs #cont').catch(() => {}); await page.waitForTimeout(1200); }
       check('review gate: the review can be finished (every key moment answered)', await reviewed() && !!(await page.$('.bs.krend')));

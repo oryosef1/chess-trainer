@@ -3,7 +3,8 @@
 // two moves of his own the engine must reject; the retry moments and Next mistake. (The deep check going on through a Retry: resumesearch.test.mjs.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gradeTry, gradeMove, closer, sameMove, retryPlies, nextPly, nearestPly, TOL, MARGIN } from '../js/retry.js';
+import { gradeTry, gradeMove, closer, repairs, sameMove, retryPlies, nextPly, nearestPly, TOL, MARGIN, CONFIRM } from '../js/retry.js';
+import { gradeKey } from '../js/keyrev.js';
 import { LiteWorker, haveLite } from '../tools/sfnode.mjs';
 import { readFileSync } from 'node:fs';
 import { after } from 'node:test';
@@ -118,7 +119,7 @@ const store1 = new Map([['engineKind', 'lite']]);
 globalThis.localStorage = { getItem: k => store1.get(k) ?? null, setItem: (k, v) => store1.set(k, String(v)) };
 globalThis.Worker = LiteWorker;
 after(() => LiteWorker.killAll());
-test('the lite engine at its Retry depth rejects a move that hangs a piece and one that loses to a 6-ply tactic (Or\'s games)', { skip: !haveLite() && 'no engine' }, async () => {
+test('the lite engine at its Retry depth rejects a move that hangs a piece and one that loses to a 6-ply tactic (two real games)', { skip: !haveLite() && 'no engine' }, async () => {
   const engine = await import('../js/engine.js');
   const D = engine.retryDepth();
   assert.deepEqual(D, { depth: 16, floor: 14, movetime: 1500, total: 4000 });
@@ -169,4 +170,56 @@ test('closer: not good enough, yet clearly better than the move he played in the
   // its stored line and the line after it disagree: it must be clearly better than both
   assert.equal(closer(no(old + 15), { ...o, lines: [L(40, ['e2e4']), L(-100, ['f2f3'])] }), false);
   assert.equal(closer(no(60), { ...o, me: 'b', next: L(300, ['e7e5']), played: 'f7f6', uci: 'g8f6' }), true, 'as Black');
+});
+
+// A move that repairs the mistake is the move found. He played a move worth -0.8 where +4.5 was there.
+test('repairs: within 10 % of the best and 70 % of what was lost won back is right; an only move that changes the result is not', () => {
+  const played = L(-80, ['g3f5']), best = L(450, ['g3h5']), say = (tried, lines) => repairs({ tried: winFor(L(tried, []), 'w'), best: winFor(best, 'w') }, { uci: 'f2f6', played: 'g3f5', me: 'w', lines });
+  const lines = [best, L(360, ['g3e2']), played];
+  assert.equal(say(330, lines), true, '+3.3'); assert.equal(say(360, lines), true, '+3.6');
+  assert.equal(say(150, lines), false, 'more than 10 % under the best');
+  // a smaller mistake: the same try wins back less than 70 % of it
+  assert.equal(say(330, [best, L(360, ['g3e2']), L(150, ['g3f5'])]), false);
+  // the only move that keeps the win: a try that only draws stays "Closer"; with a second winning move it is right
+  const only = [L(300, ['g3h5']), L(0, ['g3e2']), L(-600, ['g3f5'])], two = [L(300, ['g3h5']), L(280, ['g3e2']), L(-600, ['g3f5'])];
+  const at = l => repairs({ tried: winFor(L(200, []), 'w'), best: winFor(l[0], 'w') }, { uci: 'f2f6', played: 'g3f5', me: 'w', lines: l });
+  assert.equal(at(only), false); assert.equal(at(two), true);
+  // a mate given up: right only when the position stays clearly winning (which "within 10 %" of a mate is)
+  const mate = [{ t: 'm', v: 3, pv: ['g3h5'], dp: 16 }, L(900, ['g3e2']), L(-80, ['g3f5'])];
+  const m = v => repairs({ tried: winFor(L(v, []), 'w'), best: winFor(mate[0], 'w') }, { uci: 'f2f6', played: 'g3f5', me: 'w', lines: mate });
+  assert.equal(m(900), true); assert.equal(m(300), false);
+  // never the move of the game, never without a value of it
+  assert.equal(repairs({ tried: 80, best: 82 }, { uci: 'g3f5', played: 'g3f5', me: 'w', lines }), false);
+  assert.equal(repairs({ tried: 80, best: 82 }, { uci: 'f2f6', played: 'h2h3', me: 'w', lines }), false);
+  // Black's side, the game move valued by the line after it
+  assert.equal(repairs({ tried: winFor(L(-330, []), 'b'), best: winFor(L(-450, []), 'b') }, { uci: 'd8d5', played: 'd8d1', me: 'b', lines: [L(-450, ['d8d4']), L(-400, ['d8d6'])], next: L(80, ['a2a3']) }), true);
+});
+
+test('a narrow yes is looked at once more, deeper: taken back when the deeper pair says so, kept when it cannot say', async () => {
+  const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const g = { color: 'w', uci: ['a2a3'], ev: [{ l: [L(50, ['e2e4'], 16)] }] };
+  const at = v => winFor(L(50, []), 'w') - winFor(L(v, []), 'w');
+  assert.ok(at(-19) > 6 && at(-19) <= TOL + MARGIN && at(-90) > TOL + MARGIN, `${at(-19)} ${at(-90)}`);
+  const searches = deep => { const depths = []; return { depths, search: async (f, o) => {
+    depths.push(o.depth);
+    const v = o.depth >= CONFIRM.depth ? deep : -19;
+    return { l: [L(50, ['e2e4'], o.depth), L(v, ['g1f3', 'e7e5'], v === deep && deep === null ? 0 : o.depth)] };
+  } }; };
+  const grade = s => gradeKey(g, 0, start, 'g1f3', { search: s.search, depth: 16, floor: 14 });
+  const no = searches(-90), r = await grade(no);
+  assert.deepEqual(no.depths, [16, CONFIRM.depth]);
+  assert.equal(r.right, false, 'the deeper pair takes it back'); assert.equal(r.confirmed, true); assert.ok(r.best - r.tried > TOL + MARGIN);
+  assert.equal((await grade(searches(-19))).right, true, 'the deeper pair agrees');
+  const shallow = { search: async (f, o) => ({ l: [L(50, ['e2e4'], 16), L(o.depth >= CONFIRM.depth ? -90 : -19, ['g1f3'], o.depth >= CONFIRM.depth ? CONFIRM.floor - 1 : 16)] }) };
+  assert.equal((await grade(shallow)).right, true, 'a deeper search that stayed shallow changes nothing');
+  const fails = { search: async (f, o) => { if (o.depth >= CONFIRM.depth) throw new Error('gone'); return { l: [L(50, ['e2e4'], 16), L(-19, ['g1f3'], 16)] }; } };
+  assert.equal((await grade(fails)).right, true);
+  const clear = searches(-90); // a clear yes is not looked at again
+  await gradeKey(g, 0, start, 'g1f3', { search: async (f, o) => { clear.depths.push(o.depth); return { l: [L(50, ['e2e4'], 16), L(30, ['g1f3'], 16)] }; }, depth: 16, floor: 14 });
+  assert.deepEqual(clear.depths, [16]);
+  // a repair that is still a repair at the deeper values stays right (within 10 and most of a big loss won back)
+  const mend = { color: 'w', uci: ['a2a3'], ev: [{ l: [L(300, ['e2e4'], 16), L(280, ['d2d4'], 16)] }, { l: [L(-200, ['e7e5'], 16)] }] };
+  const still = { search: async (f, o) => ({ l: [L(300, ['e2e4'], o.depth), L(o.depth >= CONFIRM.depth ? 190 : 200, ['g1f3'], o.depth)] }) };
+  const m = await gradeKey(mend, 0, start, 'g1f3', { ...still, depth: 16, floor: 14 });
+  assert.deepEqual([m.right, m.better, m.confirmed], [true, true, undefined]);
 });

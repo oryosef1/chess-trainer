@@ -42,7 +42,7 @@ export const measure = page => page.evaluate(() => {
     texts.push(el);
   }
   const panel = view.querySelector('.panel.bs') || view, act = panel.querySelector('#act, #gameact') || view.querySelector(':scope > .actions') || document.createElement('div');
-  const buttons = [...panel.querySelectorAll('button')].filter(b => vis(b) && !b.closest('.linemoves, .moves, .demo, .chips, #qopts, .topbar, .tmenu, .dsk-list') && !b.matches('.rvfolds :is(.rvchip, .cnt, .item, .rvjump)')); // (inside the full game's folds these are rows, the plan's third kind)
+  const buttons = [...panel.querySelectorAll('button')].filter(b => vis(b) && !b.closest('.linemoves, .moves, .demo, .chips, #qopts, .topbar, .tmenu, .dsk-list') && !b.matches('.expm') && !b.matches('.rvfolds :is(.rvchip, .cnt, .item, .rvjump)')); // (inside the full game's folds these are rows, the plan's third kind)
   const boardEl = view.querySelector('.panel.bs') && view.querySelector('#b'), r = boardEl ? boardEl.getBoundingClientRect() : null;
   const actTop = act.children.length ? act.getBoundingClientRect().top : innerHeight, phone = innerWidth < 760;
   const under = [...new Set(texts)].filter(e => !act.contains(e) && e.getBoundingClientRect().bottom > (phone ? actTop : innerHeight) + 1).map(e => e.textContent.trim().slice(0, 30));
@@ -128,12 +128,12 @@ export async function uirules({ url, browser: given } = {}) {
     await run('learn', async () => {
       await go('caro'); await page.click('#learn'); await page.waitForSelector('#qopts, #hint, .panel.bs #msg', { state: 'attached', timeout: 30000 }); await sleep(1500);
       await state('guided');
-      for (let i = 0; i < 80 && !(await page.$('#go2')); i++) {
+      for (let i = 0; i < 80 && (await page.evaluate(() => window.__ct.line.round())) !== 'memory'; i++) {
         if (await page.$('#qopts')) { for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext')) break; await b.click().catch(() => {}); await sleep(200); } await page.click('#qnext'); await sleep(500); continue; }
         if (await page.evaluate(() => window.__tb.inputOn)) { await tap(await lineMove('line')); await sleep(600); continue; }
         await sleep(300);
       }
-      await page.click('#go2'); await ready('#hint'); await state('ask', false);
+      await ready('#hint'); await state('ask', false); // (the run from memory starts by itself)
       await page.click('#hint'); await state('hint', false);
     });
 

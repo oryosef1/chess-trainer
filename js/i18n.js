@@ -144,14 +144,20 @@ export const isolateSigns = v => v.replace(/(^|[^\w\u2066])([+−]\d+(?:[.,:]\d+
 // ("Ne5? He answers ..." is one key); null unless every run has its Hebrew
 function bySentence(s, of) {
   const parts = s.split(/(?<=[.!?])\s+/), out = [];
-  const one = p => { if (!latin(p)) return p; if (DICT[p]) return DICT[p]; const { t, keep } = mask(p), h = of(t) || (/[A-Za-z]{2}/.test(t) ? null : t); return h == null ? null : unmaskHe(h, keep); };
+  const one = p => { if (!latin(p)) return p; if (DICT[p]) return DICT[p]; const { t, keep } = mask(p), h = of(t) || (/[A-Za-z]{2}/.test(t) ? null : t); return h == null ? named(p) : unmaskHe(h, keep); };
+  // "Better was Nd5: it wins a pawn." (js/keyrev.js betterSay): the reason is its own sentence ("Nd5 wins a pawn."), said after the move's name
+  const named = p => {
+    const b = p.match(/^Better was (\S+): (.+)$/); if (!b) return null;
+    const own = b[2].startsWith('it '), h = one(own ? `${b[1]} ${b[2].slice(3)}` : b[2].replace(/^(after|with) /, w => w[0].toUpperCase() + w.slice(1)));
+    return h == null ? null : `עדיף היה \u2066${b[1]}\u2069: ${own ? h.replace(/^\u200f?\u2066[^\u2069]*\u2069\s*/, '') : h}`;
+  };
   for (let i = 0, j; i < parts.length; i = j) {
     let h = null;
     for (j = parts.length; j > i; j--) if ((h = one(parts.slice(i, j).join(' '))) != null) break;
     if (h == null) return null;
     out.push(h);
   }
-  return parts.length > 1 ? out.join(' ') : null;
+  return parts.length > 1 || /^Better was /.test(s) ? out.join(' ') : null;
 }
 function apply(node) {
   const raw = orig.get(node) ?? node.nodeValue; const s = raw.trim();

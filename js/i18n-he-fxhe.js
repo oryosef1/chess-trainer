@@ -105,7 +105,7 @@ export const HE_FXHE = {
   // ---- learning a line ----
   'Step ⟦0⟧ of ⟦1⟧: play it from memory.': 'שלב ⟦0⟧ מתוך ⟦1⟧: תשחק אותו מהזיכרון.',
   'Step ⟦0⟧ of ⟦1⟧: the plan.': 'שלב ⟦0⟧ מתוך ⟦1⟧: התוכנית.',
-  'Now play it again, from memory.': 'עכשיו שחק אותו שוב, מהזיכרון.',
+  'Now play it again.': 'עכשיו תשחק אותו שוב.',
   'From memory: ⟦0⟧ of ⟦1⟧ clean in a row.': 'מהזיכרון: ⟦0⟧ מתוך ⟦1⟧ נקיים ברצף.',
   'Step ⟦0⟧ of ⟦1⟧: the ones you missed.': 'שלב ⟦0⟧ מתוך ⟦1⟧: מה שפספסת.',
   'Step ⟦0⟧ of ⟦1⟧: the last run.': 'שלב ⟦0⟧ מתוך ⟦1⟧: המעבר האחרון.',

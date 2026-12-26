@@ -23,8 +23,31 @@ export const sameMove = (a, b) => !!a && !!b && a.slice(0, 4) === b.slice(0, 4) 
 // be off. The game move's value is the higher of its stored line's and the best line's after it (next), so the sentence holds by either.
 export function closer({ right, tried }, { uci, played, me, lines = [], next = null }) {
   if (right !== false || tried == null || !played || sameMove(uci, played)) return false;
+  const had = hadOf({ played, me, lines, next });
+  return had != null && tried - had > TOL + MARGIN;
+}
+
+// A move that REPAIRS the mistake is right too: it loses under REPAIR_LOSS win % against the best and wins back at least REPAIR_SHARE of what
+// the move of the game lost (+3.3 where he played -0.8 and +4.5 was there is the move found, not "a stronger move"). The loss of the tried move
+// is taken inside the grade's own search (best - tried), the game move's loss inside the stored analysis (the best line minus its value, as
+// closer() takes it). Two exceptions stay "Closer": on an only move (the second stored line has a worse result than the best, or there is no
+// second line) a tried move whose result is worse too (win to draw, draw to loss); and a forced mate given up where the position is not clearly
+// winning without it, which REPAIR_LOSS already covers (a mate counts 97 %, so what is within 10 of it is winning).
+export const REPAIR_LOSS = 10, REPAIR_SHARE = 0.7;
+export const WON_AT = 70, LOST_AT = 30; // a result by win %: won (2), drawn (1), lost (0)
+export const resultOf = w => (w >= WON_AT ? 2 : w <= LOST_AT ? 0 : 1);
+// the game move's value: the higher of its stored line's and the best line's after it (next); null when neither is stored
+function hadOf({ played, me, lines = [], next = null }) {
   const had = [lines.find(l => l && l.pv && sameMove(l.pv[0], played)), next].filter(Boolean);
-  return had.length > 0 && tried - Math.max(...had.map(l => winFor(l, me))) > TOL + MARGIN;
+  return had.length ? Math.max(...had.map(l => winFor(l, me))) : null;
+}
+export function repairs({ tried, best }, { uci, played, me, lines = [], next = null }) {
+  if (tried == null || best == null || !played || sameMove(uci, played) || !lines[0]) return false;
+  const had = hadOf({ played, me, lines, next }); if (had == null) return false;
+  const top = winFor(lines[0], me), loss = Math.max(0, best - tried), was = top - had;
+  if (!(loss < REPAIR_LOSS && was > 0 && loss <= (1 - REPAIR_SHARE) * was + 1e-9)) return false;
+  const only = !lines[1] || resultOf(winFor(lines[1], me)) < resultOf(top);
+  return !(only && resultOf(tried) < resultOf(best));
 }
 
 // -> { right: true | false | null (not known: search, or the search failed), tried, best, after, from }
@@ -90,6 +113,29 @@ export async function gradeMove({ fen, uci, me, lines = [], end = null, search, 
     const gr = gradeTry({ uci, me, pair: r.l, tol });
     return gr.right == null ? no('his move not in the search', dOf(r)) : { ...gr, depth: dOf(r) };
   } catch (e) { return no(String(e && e.message || e)); }
+}
+
+// A move about to be called right although it is not the best and loses nearly as much as the rule allows is looked at once more, deeper:
+// the first search (depth 16) can be too generous there (measured 2026-12-26, README "A narrow yes": the deeper pair took back 5 of the 11
+// it was asked about; 3 to 6 s of waiting). The rule is the same
+// one with the deeper values; a deeper search that fails, is late or stays shallow changes nothing.
+export const CONFIRM_LOSS = TOL, CONFIRM = { depth: 22, floor: 18, movetime: 6000, spare: 4000 };
+export const doubtful = (r, { uci, lines = [] }) => !!r && r.tried != null && r.best != null && r.best - r.tried > CONFIRM_LOSS
+  && !!(lines[0] && lines[0].pv && lines[0].pv[0]) && !sameMove(lines[0].pv[0], uci);
+// r: a grade of gradeTry / gradeMove; judged: { uci, played, me, lines, next }. -> r, or the same as wrong with the deeper values
+export async function confirmRight(r, { fen, search, end = null, ...judged }) {
+  const right = !!r && (r.right === true || (r.right === false && repairs(r, judged)));
+  if (!right || end === 'mate' || !doubtful(r, judged)) return r;
+  const { uci, me, lines, played } = judged, { depth, floor, movetime, spare } = CONFIRM;
+  let x = null, late = null;
+  try {
+    x = await Promise.race([search(fen, { multipv: 2, only: [lines[0].pv[0], uci], depth, movetime, front: true }),
+      new Promise(res => { late = setTimeout(() => res(null), movetime + spare); })]);
+  } catch (e) { x = null; } finally { clearTimeout(late); }
+  if (!x || !x.l || x.l.length < 2 || Math.min(...x.l.map(l => l.dp || 0)) < floor) return r;
+  const deeper = gradeTry({ uci, me, pair: x.l, tol: TOL + (played && sameMove(uci, played) ? 0 : MARGIN) });
+  if (deeper.right !== false || repairs(deeper, judged)) return r;
+  return { ...r, right: false, better: false, tried: deeper.tried, best: deeper.best, after: deeper.after, from: 'search', confirmed: true };
 }
 
 // his retry moments: the plies where he played an inaccuracy or worse (the review's labels, one per ply)

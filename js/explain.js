@@ -442,10 +442,10 @@ export function explainBetter({ fenBefore, best, betterLine, betterEval, me, aft
     const p = c.get(sq);
     if (p && p.color === them && p.type !== 'k' && seeGain(fenAfterBest, sq) >= 2 && !was.has(sq) && seeGain(fenBefore, sq) < 2) hits.push(`${PIECE_NAME[p.type]} on ${sq}`);
   }
-  if (hits.length) did.push(`attacks his ${hits.join(' and ')}`);
   // pins: a line piece that hits one of his pieces with his king or queen behind it
   const dirs = { b: [[1, 1], [1, -1], [-1, 1], [-1, -1]], r: [[1, 0], [-1, 0], [0, 1], [0, -1]] };
   dirs.q = [...dirs.b, ...dirs.r];
+  const pins = [], pinned = new Set();
   if (dirs[mv.piece]) for (const [df, dr] of dirs[mv.piece]) {
     let f = mv.to.charCodeAt(0) - 97 + df, r = +mv.to[1] - 1 + dr, first = null;
     while (f >= 0 && f < 8 && r >= 0 && r < 8) {
@@ -453,13 +453,17 @@ export function explainBetter({ fenBefore, best, betterLine, betterEval, me, aft
       if (p) {
         if (!first) { if (p.color !== them || p.type === 'k') break; first = { sq, p }; }
         else { // pinned to the king or queen: only if the pinned piece cannot just take the pinner (it may, along the pin line)
-          if (p.color === them && (p.type === 'k' || (p.type === 'q' && mv.piece !== 'q')) && !c.moves({ verbose: true }).some(m => m.from === first.sq && m.to === mv.to) && !pinnedAlready(new Chess(fenBefore), first.sq, sq, me)) did.push(`pins his ${PIECE_NAME[first.p.type]} on ${first.sq} to his ${PIECE_NAME[p.type]}`);
+          if (p.color === them && (p.type === 'k' || (p.type === 'q' && mv.piece !== 'q')) && !c.moves({ verbose: true }).some(m => m.from === first.sq && m.to === mv.to) && !pinnedAlready(new Chess(fenBefore), first.sq, sq, me)) { pins.push(`pins his ${PIECE_NAME[first.p.type]} on ${first.sq} to his ${PIECE_NAME[p.type]}`); pinned.add(first.sq); }
           break;
         }
       }
       f += df; r += dr;
     }
   }
+  // (a piece it pins is not named a second time as attacked)
+  const free = hits.filter(h => !pinned.has(h.slice(-2)));
+  if (free.length) did.push(`attacks his ${free.join(' and ')}`);
+  did.push(...pins);
   const other = played ? { from: played.slice(0, 2), to: played.slice(2, 4), promotion: played[4] } : moveBetween(fenBefore, fenAfterBad);
   if (did.length) out.push(`${mv.san} ${did.join(' and ')}.`);
   else { const fact = betterFact(fenBefore, best, other && other.from + other.to + (other.promotion || '')); if (fact) out.push(fact); }

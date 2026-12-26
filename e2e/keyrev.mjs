@@ -58,7 +58,8 @@ export async function keyrev({ url, browser: given } = {}) {
       await shot(page, `keyrev-${dev}-${name}`);
     };
     const go = async (hash, sel) => { await page.evaluate(() => { location.hash = 'games'; }); await sleep(page, 500); await page.evaluate(h => { location.hash = h; }, hash); await page.waitForSelector(sel, { timeout: 60000 }); await sleep(page, 900); };
-    const start = rid => go(`game-${rid}`, '#kr-start');
+    const start = rid => go(`game-${rid}`, '#kr-start'); // the start page: a game reviewed already, or one with no moment
+    const open = rid => go(`game-${rid}`, '#hint'); // a game not reviewed yet: the first question at once
     const has = sel => page.waitForSelector(sel, { timeout: 30000 });
     const tap = u => page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t, promotion: 'q' }), [u.slice(0, 2), u.slice(2, 4)]);
     const ready = async () => { await has('#hint'); await page.waitForFunction(() => window.__tb && window.__tb.inputOn, null, { timeout: 30000 }); };
@@ -78,18 +79,15 @@ export async function keyrev({ url, browser: given } = {}) {
       const g = await pickGames(page);
       for (const k of ['lost', 'win', 'miss', 'old', 'deep']) check(dev, `the backup has a game for: ${k}`, !!g[k]);
 
-      /* a lost game: the start, three moments, the end */
+      /* a lost game: the first question, three moments, the end */
       if (g.lost) {
         const x = g.lost;
-        await start(x.rid);
-        const first = await startBtn();
-        check(dev, 'the start: one main button, no table and no label counts', await page.evaluate(() => !document.querySelector('#view :is(#rv-summary, #rv-table, #rv-chips, table)') && document.querySelectorAll('#view > .actions button').length === 1));
-        const said = await text('.krsay');
-        check(dev, 'the start says what decided the game, without the move he played', said.length > 10 && !x.san.some(s => said.split(/\s+/).includes(s)), said);
-        await state('start', MAX.step);
+        await open(x.rid); await ready();
+        check(dev, 'a game not reviewed opens on its first question, number 1 of 3: no start page', !(await page.$('#kr-start')) && (await at()) === '0' && (await text('#view .topbar .cnt')) === '1 / 3', await text('#view .topbar .cnt'));
         check(dev, 'opening a game marks nothing as reviewed', !JSON.parse(await rev(x.id))?.done);
-        await page.click('#krgo'); await ready();
-        check(dev, 'the first moment is number 1 of 3', (await at()) === '0' && (await text('#view .topbar .cnt')) === '1 / 3', await text('#view .topbar .cnt'));
+        await page.goBack(); await sleep(page, 900);
+        check(dev, 'the browser Back from it is Games', (await page.evaluate(() => location.hash)) === '#games', await page.evaluate(() => location.hash));
+        await open(x.rid); await ready();
         check(dev, 'a question: only Hint, and nothing of what he played', await page.evaluate(() => [...document.querySelectorAll('#act button')].map(b => b.id).join() === 'hint' && !document.querySelector('#whatline') && !document.querySelector('#bsmall').textContent.includes(':')));
         await state('ask', MAX.ask);
         check(dev, 'the question names the move to beat', (await text('#prompt')).includes(x.san[0]), await text('#prompt'));
@@ -104,6 +102,7 @@ export async function keyrev({ url, browser: given } = {}) {
         check(dev, 'after the answer: one word, one sentence, Next and Show me', await page.evaluate(() => !!document.querySelector('#msg').textContent && !!document.querySelector('#say').textContent && [...document.querySelectorAll('#act button')].map(b => b.id).join() === 'show,cont'));
         check(dev, 'the move he played is named under the answer', (await text('#bsmall')).includes(x.san[0]), await text('#bsmall'));
         await state('right', MAX.after);
+        check(dev, 'the move he found is not called "better"', !/^(Better was|עדיף היה)/.test(await page.$eval('#say', e => e.textContent.trim())));
         // Show me: the move of the game and his answer to it, then the better move and its line; one move a tap, then Next
         await page.click('#show'); await has('#shownext, #better'); await sleep(page, 500);
         check(dev, 'Show me starts with the move of the game', (await text('#bsmall')).includes(x.san[0]) && (lang === 'en' ? (await text('#say')) === `In the game you played ${x.san[0]}.` : /שיחקת/.test(await text('#say'))), `${await text('#bsmall')} / ${await text('#say')}`);
@@ -121,12 +120,8 @@ export async function keyrev({ url, browser: given } = {}) {
         check(dev, 'one moment answered is not yet a review', !JSON.parse(await rev(x.id))?.done);
 
         /* leave halfway, come back */
-        await start(x.rid);
-        const half = await startBtn();
-        check(dev, 'coming back, the start offers to continue', half !== first && !!half, `${first} -> ${half}`);
-        await state('halfway', MAX.step);
-        await page.click('#krgo'); await ready();
-        check(dev, 'and goes on from the moment he had not answered', (await at()) === '1', await at());
+        await open(x.rid); await ready();
+        check(dev, 'coming back, it goes on from the moment he had not answered', (await at()) === '1' && (await text('#view .topbar .cnt')) === '2 / 3', await at());
         await page.click('#hint'); await sleep(page, 400);
         await state('hint', MAX.ask);
         await page.click('#hint'); await has('#cont'); await sleep(page, 900);
@@ -144,12 +139,21 @@ export async function keyrev({ url, browser: given } = {}) {
         await page.click('#krall'); await has('#rv-summary'); await sleep(page, 900);
         check(dev, 'Full game opens the whole review', (await page.evaluate(() => location.hash)) === `#game-${x.rid}-full` && !!(await page.$('#rv-start')) && !!(await page.$('#rv-fix, #rv-mine')));
         await state('full', MAX.step);
+        const bar = await page.evaluate(async id => {
+          const R = await import('./js/review.js'), { S, bookNow } = window.__ct, g = S.games.find(x => x.id === id), kp = (S.reviews[id] || {}).kp || [];
+          const b = s => document.querySelector(s);
+          return { asked: R.fixMoments(g, R.labelGame(g, { book: bookNow() })).every(e => kp.includes(e.ply)), main: b('#view > .actions button:not(.alt)')?.id || '', quiet: b('#view > .actions button.alt')?.id || '' };
+        }, x.id);
+        check(dev, 'after the review the main button steps through the game; Fix my mistakes is the quiet one when those moments were just asked', bar.asked ? bar.main === 'rv-start' && bar.quiet === 'rv-fix' : bar.main === 'rv-fix' && bar.quiet === 'rv-start', JSON.stringify(bar));
+        if (bar.asked) await shot(page, `keyrev-full-after-${dev}`);
         await page.click('#rv-start'); await has('#rv-panel'); await sleep(page, 900);
         await state('full-step', MAX.step, true);
 
         await start(x.rid);
         const again = await startBtn();
-        check(dev, 'a reviewed game offers the review again and the full game', again !== first && again !== half && !!(await page.$('#krall.alt')), again);
+        check(dev, 'a reviewed game offers the review again and the full game', again.length > 3 && !!(await page.$('#krall.alt')), again);
+        const summed = await text('.krsay');
+        check(dev, 'and says what decided the game, without the move he played', summed.length > 10 && !x.san.some(sn => summed.split(/\s+/).includes(sn)), summed);
         await state('reviewed', MAX.step);
         await page.click('#krgo'); await ready();
         check(dev, 'the second run starts at the first moment', (await at()) === '0');
@@ -220,7 +224,7 @@ export async function keyrev({ url, browser: given } = {}) {
         await tap(await unstored()); await page.waitForFunction(() => { const s = document.querySelector('.bs')?.dataset.bs; return s === 'wrong' || s === 'right' || !!document.querySelector('.bs #msg')?.textContent; }, null, { timeout: 30000 });
         const said = [await text('#msg'), await text('#say')];
         check(dev, 'a move better than the game\'s but not good enough: "Closer", one sentence, not wrong',
-          !!(await page.$('.bs[data-bs="ask"]')) && !(await page.$('#retry')) && (lang === 'en' ? said[0] === 'Closer' && said[1] === `Better than ${san}, but there is a stronger move.` : said[0] === 'קרוב יותר' && /^עדיף .*אבל יש מסע חזק יותר\.$/.test(said[1])), JSON.stringify(said));
+          !!(await page.$('.bs[data-bs="ask"]')) && !(await page.$('#retry')) && !!(await page.$('#show')) && !!(await page.$('#hint')) && (lang === 'en' ? said[0] === 'Closer' && said[1] === `Better than ${san}, but there is a stronger move.` : said[0] === 'קרוב יותר' && /^עדיף .*אבל יש מסע חזק יותר\.$/.test(said[1])), JSON.stringify(said));
         await state('closer', MAX.after);
         await page.evaluate(() => { delete window.__ct.retrySearch; });
         await ready(); await tap(x.uci[0]); await has('#retry, #cont');
@@ -255,7 +259,8 @@ export async function keyrev({ url, browser: given } = {}) {
 
       /* a missed win */
       if (g.miss) {
-        await start(g.miss.rid); await startBtn(); await page.click('#krgo');
+        await go(`game-${g.miss.rid}`, '#kr-start, #hint');
+        if (await page.$('#kr-start')) { await startBtn(); await page.click('#krgo'); }
         for (let k = 0; k < g.miss.at; k++) { await giveUp(); await page.click('#cont'); }
         await ready();
         check(dev, 'the missed win is one of the moments', (await at()) === String(g.miss.at), `${await at()} of ${g.miss.at}`);
@@ -297,6 +302,33 @@ export async function keyrev({ url, browser: given } = {}) {
         check(dev, 'a link to a move opens the full game at it', !(await page.$('#kr-start')) && (await page.evaluate(() => window.__tb.fen())).split(' ')[0] === g.deep.fen.split(' ')[0]);
         await state('deeplink', MAX.step, true);
       }
+      /* where he left his own line: one line at the end of the review, a tap to that line; nothing when the opponent left first */
+      const lines = await page.evaluate(async () => {
+        const R = await import('./js/review.js'), K = await import('./js/keyrev.js'), { S, caroMatch, loadOpenings, bookNow } = window.__ct; await loadOpenings();
+        const all = S.games.filter(g => g.san && !g.startFen && S.imported.has(g.id) && !g.pending && S.cls[g.id] && g.ev).map(g => ({ g, r: caroMatch(g) })).filter(x => x.r);
+        const out = x => x && { rid: x.g.rid, n: K.momentPlies(x.g, R.labelGame(x.g, { book: bookNow() })).length, played: x.r.played, hash: `#${x.r.T.line}-${x.r.P.id}` };
+        return { me: out(all.find(x => x.r.who === 'me' && x.r.L >= 2)), him: out(all.find(x => x.r.who === 'him')), seen: all.map(x => x.r.who + x.r.L).join(' ') };
+      });
+      const toEnd = async x => {
+        await go(`game-${x.rid}`, '#hint, #kr-start');
+        if (x.n && await page.$('#krgo')) await page.click('#krgo');
+        await has('#hint, #krdone');
+        for (let k = 0; k < 4 && !(await page.$('#krdone')); k++) { await giveUp(); await page.click('#cont'); await has('#hint, #krdone'); }
+        await sleep(page, 600);
+      };
+      check(dev, 'the backup has a game he left his line in', !!lines.me, lines.seen);
+      if (lines.him) { await toEnd(lines.him); check(dev, 'the opponent left first: the end says nothing of it', !(await page.$('#krleft'))); }
+      if (lines.me) {
+        await toEnd(lines.me);
+        const got = await page.evaluate(() => ({ say: document.querySelector('#krleft')?.textContent || '', hash: document.querySelector('#krleft a')?.getAttribute('href') }));
+        check(dev, 'he left his line: the end says where, and links that line', got.say.includes(lines.me.played) && got.hash === lines.me.hash && (dev.endsWith('-he') ? /[א-ת]/.test(got.say) : /^You left your line at .+ \(your line: .+\)\.$/.test(got.say)), JSON.stringify(got));
+        const m = await measure(page), f = faults(m, { max: MAX.step });
+        check(dev, 'the rules on the end with that line', !f.length, f.join(' ; '));
+        await shot(page, `keyrev-${dev}-end-left`);
+        await page.click('#krleft a'); await sleep(page, 1500);
+        check(dev, 'a tap on it opens the line', (await page.evaluate(() => location.hash)) === lines.me.hash && !(await page.$('#kr-start, #krleft')) && !!(await page.$('#view .topbar, #view h1')), await page.evaluate(() => location.hash));
+        await shot(page, `keyrev-${dev}-end-line`);
+      }
       /* last (the reload drops the backup): one Back leaves a page whose session a reload ended */
       if (g.lost) {
         await go('train', '#view .t2, #view h1, #view .topbar');
@@ -320,13 +352,12 @@ export async function keyrev({ url, browser: given } = {}) {
     const L = await launch({ phone: true, lang, baseURL: url, browser }), { page } = L, errs = errors(page);
     await L.ctx.route(/^https?:\/\/([^/]*\.)?(chess\.com|lichess\.org|lichess\.ovh)\//, r => r.fulfill({ status: 200, contentType: 'application/x-chess-pgn', headers: { 'access-control-allow-origin': '*' }, body: '' }));
     const has = sel => page.waitForSelector(sel, { timeout: 60000 }), hash = () => page.evaluate(() => location.hash);
-    const review = async () => { await page.click('#daygo'); await has('#kr-start'); await sleep(page, 600); await page.click('#krgo'); await has('#hint'); await sleep(page, 600); };
+    const review = async () => { await page.click('#daygo'); await has('#hint'); await sleep(page, 600); };
     const answer = async () => { await has('#hint'); await sleep(page, 300); await page.click('#hint'); await sleep(page, 200); await page.click('#hint'); await has('#cont'); await sleep(page, 600); await page.click('#cont'); await sleep(page, 600); };
     try {
       await openApp(page, 'today'); await loadBackup(page, backup);
       await page.evaluate(() => { const d = window.__ct.S.navDepth; if (d) history.go(-d); }); await sleep(page, 900);
       await review(); await answer();
-      await page.click('#view .topbar .x'); await has('#kr-start'); await sleep(page, 500);
       await page.click('#view .topbar .x'); await has('#daygo'); await sleep(page, 900);
       await review();
       for (let k = 0; k < 3 && !(await page.$('#krdone')); k++) await answer();
