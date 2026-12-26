@@ -63,7 +63,7 @@ export const HE_TODAY = {
   'Two games need a review.': 'שני משחקים מחכים לסקירה.',
   'You played early. That is OK.': 'שיחקת מוקדם. זה בסדר.',
   'Day done. Good work.': 'סיימת את היום. כל הכבוד.',
-  'No streak today. The day still counts.': 'היום לא נספר ברצף. היום עצמו כן נחשב.',
+  'No streak today. The day still counts.': 'היום לא נספר לרצף, אבל הוא עדיין נחשב.',
 
   // the game's page
   'Game ⟦0⟧ of ⟦1⟧': 'משחק ⟦0⟧ מתוך ⟦1⟧',
@@ -88,7 +88,7 @@ export const HE_TODAY = {
   'Review:': 'חזרה:', 'Lucena': "לוצ'נה", 'Philidor': 'פילידור',
   '⟦0⟧ of ⟦1⟧ done on the first try': '⟦0⟧ מתוך ⟦1⟧ הצליחו בניסיון הראשון',
   '⟦0⟧ of ⟦1⟧ found': '⟦0⟧ מתוך ⟦1⟧ נמצאו', '⟦0⟧ of ⟦1⟧ lines right': '⟦0⟧ מתוך ⟦1⟧ וריאנטים נכונים',
-  'when the check ends, tap to review it.': 'כשהבדיקה תסתיים, תקיש כדי לסקור אותו.',
+  'when the check ends, tap to review it.': 'כשהבדיקה תסתיים, תלחץ כדי לסקור אותו.',
   'review it before your next game.': 'תסקור אותו לפני המשחק הבא.',
   'the review comes next.': 'אחר כך מגיעה הסקירה.',
   'Not there yet. It can take a few minutes.': 'הוא עוד לא הגיע. זה יכול לקחת כמה דקות.',

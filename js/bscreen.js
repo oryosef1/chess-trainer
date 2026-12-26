@@ -176,7 +176,7 @@ export async function showLine(root, { demo, start, moves, me, done = ['nx', 'Ne
   const step = async k => {
     const mine = k ? fens[k - 1].split(' ')[1] === me : false;
     bsSet(root, 'show', {
-      msg: '', say: !k ? '' : says ? says[k - 1] || '' : moveSay(fens[k - 1], ucis[k - 1], mine) || (k === 1 ? first : ''), why: '', small: `<span data-notr>${k ? `${moveNo(fens[k - 1])}${sans[k - 1]} · ` : ''}${k} / ${ucis.length}</span>${tail ? ` · ${tail}` : ''}`,
+      msg: '', say: !k ? '' : says ? says[k - 1] || '' : moveSay(fens[k - 1], ucis[k - 1], mine) || (k === 1 ? first : ''), why: '', small: `<span dir="ltr" data-notr>${k ? `${moveNo(fens[k - 1])}${sans[k - 1]} · ` : ''}${k} / ${ucis.length}</span>${tail ? ` · ${tail}` : ''}`,
       act: btns(['showback', k === 0 && onBack ? 'Back to the answer' : 'Previous move', 'alt', k === 0 && !onBack ? ' disabled' : ''], k < ucis.length ? ['shownext', 'Next move'] : done), // (named for where it goes: the top arrow leaves the session)
     });
     q(root, '#why').appendChild(host);
@@ -249,7 +249,8 @@ export function wireMore(root, keep = false) {
   b.onclick = () => { b.remove(); q(root, '.bmore').hidden = false; if (!keep) q(root, '#say').textContent = ''; if (opened2) opened2(root); };
 }
 // an explanation line that points at something on the board (a piece, a square, a mate), not only "you are worse"
-export const concrete = s => /\b(pawn|knight|bishop|rook|queen|king|mate|check|fork|pin|castle)|\b[a-h][1-8]\b/i.test(s);
+const STEP = /^(?:Then|You play|You take it:|You have to move it:|You must answer the check:) \S+\.$/; // (js/explain.js: the line told move by move)
+export const concrete = s => !STEP.test(s) && /\b(pawn|knight|bishop|rook|queen|king|mate(?!ri)|check|fork|pin|castle)|\b[a-h][1-8]\b/i.test(s);
 
 // The one sentence of a wrong move in a puzzle, never giving the solution away (`hide`: the moves that must not be named). `mine`: the search
 // of the position before the move ({ b, l }); `reply`: the first line searched after it. (app.js solvePuzzle)

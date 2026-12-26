@@ -60,6 +60,9 @@ test('the queen is feminine: the predicate after her takes its feminine form, th
   assert.equal(unmaskHe('ה⟦0⟧ שלך ב־⟦1⟧ כבר היה מותקף', ['queen', 'e4']), 'המלכה שלך ב־⁦e4⁩ כבר הייתה מותקפת');
   assert.equal(unmaskHe('ה⟦0⟧ מותקף.', ['rook']), 'הצריח מותקף.');
   assert.equal(unmaskHe('ה⟦0⟧ והפרש הוא שם', ['queen']), 'המלכה והפרש הוא שם');
+  // she is what the move takes or hits: the verb joined with ו goes on about the piece that moves
+  assert.match(unmaskHe('⟦0⟧ לוקח את ה⟦1⟧ שלך ותוקף את המלך', ['Nxd5', 'queen']), /את המלכה שלך ותוקף את המלך/);
+  assert.match(unmaskHe('תוקף את ה⟦0⟧ שלך שעומד כאן', ['queen']), /שעומדת/);
 });
 
 test('the banned words are caught in every inflection (the regexes themselves)', () => {
@@ -166,4 +169,14 @@ test('moves joined by a hyphen share one isolate (apart, "d4-e5" shows as "e5-d4
   assert.equal(isolateMoves('השרשרת d4-e5 שלו'), 'השרשרת \u2066d4-e5\u2069 שלו');
   assert.equal(isolateMoves('שוב \u2066...Nh6\u2069-\u2066f7\u2069, ואז'), 'שוב \u2066...Nh6-f7\u2069, ואז');
   assert.equal(isolateMoves('אלכסון b8-h2.'), 'אלכסון \u2066b8-h2\u2069.');
+});
+
+test('a button name inside a Hebrew sentence stands in quotes, as the button is written (תלחץ על "בדוק")', () => {
+  const NAMES = { Check: 'בדוק', Done: 'סיום', Stop: 'עצור', 'It is safe': 'זה בטוח', Safe: 'בטוח' };
+  const bad = [];
+  for (const [k, v] of Object.entries(HE)) for (const [en, he] of Object.entries(NAMES)) {
+    if (!new RegExp(`\\b(?:[Tt]ap|[Pp]ress) ${en}\\b|\\bThen ${en}\\.`).test(k)) continue;
+    if (v.includes(he) && !v.includes(`"${he}"`)) bad.push(`${k.slice(0, 60)} => ${v.slice(0, 90)}`);
+  }
+  assert.equal(bad.length, 0, `${bad.length} strings:\n${bad.join('\n')}`);
 });

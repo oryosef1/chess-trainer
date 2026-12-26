@@ -26,6 +26,12 @@ test('the threat sentences say "מאיים ב־"', () => {
   for (const s of [T.right('Rxc1#'), T.wrong('Bxf7+')]) assert.match(HE[mask(s).t], /מאיים ב־/, s);
   assert.match(HE[mask(T.typeMate('Rxc1#')).t], /מאיים במט/);
 });
+test('a mate is said with its line only when the line shown ends in mate', () => {
+  assert.equal(T.typeMate('Qh5 g6 Qxf7#'), 'He threatens mate: Qh5 g6 Qxf7#.');
+  const cut = T.typeMate('Kb6 Kc8 c7 Kd7 Kb7 Kd6');
+  assert.equal(cut, 'He threatens mate, starting with Kb6.');
+  assert.match(HE[mask(cut).t], /מאיים במט, שמתחיל/);
+});
 test('sw.js SHELL covers the new files and the app imports them', () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   for (const f of ['./js/threat.js', './js/thrtext.js', './js/i18n-he-thr.js']) assert.ok(sw.includes(`'${f}'`), f);
