@@ -5208,6 +5208,7 @@ const fairMove = (T, P, ply, san) => { const pieces = [P, ...allTrees().filter(U
   search: engine.crashed() ? null : (window.__ct && window.__ct.retrySearch) || ((f, o) => engine.search(f, o)) }); };
 const ALSO_SAY = 'Also good. Your line plays another move here.';
 const ALSO_SAY_SHOWN = 'Also good. Now play the move of your line.'; // (when that move is on the screen already)
+const alsoSay = (fine, plain) => (fine && fine.takes ? `Playable, but he can take on ${fine.takes}. Now play the move of your line.` : plain); // (js/openfair.js letsTake)
 // the move strip in move pairs: the pairs are nothing on a phone's one row, and what wraps on a computer (css/bscreen.css)
 const inPairs = cells => cells.map((c, n) => (n % 2 ? '' : `<span class="pr">${cells.slice(n, n + 2).join(' ')}</span>`)).filter(Boolean).join(' ');
 // Learning a new piece (a queue of pieces): guided with reasons and the question, then from memory until clean, then the plan.
@@ -5539,10 +5540,10 @@ function pieceRun(run, sess, done) {
     board.enable(T.side);
   };
   // his move was as good as the line's: the same question again, the line's move still unsaid
-  const askAgain = () => {
+  const askAgain = fine => {
     if (leadNow) { bsSet(view, 'ask', { say: '', why: '', small: '', act: btns(['hint', 'Show move', 'alt']) }); $('#hint').onclick = () => { board.disable(); leadMiss('Answer'); }; }
     else { askScreen(); if (slipped) board.mark(ucis[k].slice(0, 2), 'hint'); }
-    say(ALSO_SAY, 'ok'); board.enable(T.side);
+    say(alsoSay(fine, ALSO_SAY), 'ok'); board.enable(T.side);
   };
   async function step() {
     board.disable(); // no input while his moves and the known start play by themselves: a tap there is not a slip (enabled again below)
@@ -5621,8 +5622,8 @@ function pieceRun(run, sess, done) {
       if (sidP !== SID || k !== at) return; await br.idle(); if (sidP !== SID) return;
       if (ok) {
         await board.set(fenAt(k), false); if (sidP !== SID) return; if (k > 0) board.lastMove(ucis[k - 1]);
-        if (!shownNow) return askAgain();
-        board.arrow(ucis[k], 'good'); say(ALSO_SAY_SHOWN, 'ok'); board.enable(T.side); return;
+        if (!shownNow) return askAgain(ok);
+        board.arrow(ucis[k], 'good'); say(alsoSay(ok, ALSO_SAY_SHOWN), 'ok'); board.enable(T.side); return;
       }
     }
     if (other) {
@@ -5748,12 +5749,12 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
     $('#act').innerHTML = '';
   };
   // his move was as good as the line's: the same question again, the line's move still unsaid
-  const askAgain = async () => {
+  const askAgain = async fine => {
     await board.set(fenAt(k), false); if (sidP !== SID) return; if (k > 0) board.lastMove(ucis[k - 1]);
     const guided = round === 'guided'; // there the line's move and its reason stay on screen
     bsSet(view, 'ask', { say: '', why: '', act: guided ? '' : btns(['hint', hinted ? 'Show move' : 'Hint', 'alt']) });
     if (guided) { board.arrow(ucis[k], 'good'); showWhy(k); phase(); } else $('#hint').onclick = hint;
-    say(ALSO_SAY, 'ok'); if (hinted) board.mark(ucis[k].slice(0, 2), 'hint'); board.enable(T.side); if (NAVP) NAVP();
+    say(alsoSay(fine, ALSO_SAY), 'ok'); if (hinted) board.mark(ucis[k].slice(0, 2), 'hint'); board.enable(T.side); if (NAVP) NAVP();
   };
   // A joined lesson says so at its first move: it opens under the longer line's name (joinLesson)
   const joined = also.length ? `<p class="note" id="joined"><span>These lines are learned together:</span> ${[...also, P0].map(L => `<b>${esc(L.name)}</b>`).join('<i data-notr> · </i>')}</p>` : '';
@@ -5818,10 +5819,10 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
         if (told) { $('#msg').className = 'msg'; $('#msg').textContent = 'Checking…'; } else bsSet(view, 'checking', { msg: 'Checking…', say: '', why: '', act: '' }); // (a shown reason stays up)
         const ok = await fairMove(T, P, at, san);
         if (sidP !== SID || k !== at) return; await br.idle(); if (sidP !== SID) return;
-        if (ok && !told) return askAgain();
+        if (ok && !told) return askAgain(ok);
         if (ok) {
           await board.set(fenAt(k), false); if (sidP !== SID) return; if (k > 0) board.lastMove(ucis[k - 1]);
-          board.arrow(ucis[k], 'good'); say(ALSO_SAY_SHOWN, 'ok'); board.enable(T.side); if (NAVP) NAVP(); return;
+          board.arrow(ucis[k], 'good'); say(alsoSay(ok, ALSO_SAY_SHOWN), 'ok'); board.enable(T.side); if (NAVP) NAVP(); return;
         }
       }
       sfx.bad(); miss(); shownNow = true;
@@ -5868,7 +5869,7 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
         sfx.move(); asking = false;
         board.clearArrows && board.clearArrows();
         for (const u of [ucis[opts.indexOf(o)], ucis[opts.findIndex(x => x.ok)]]) if (u) board.arrow(u, 'good');
-        bsSet(view, 'right', { msg: 'Also good', say: SPT.fineToo(o.san, Q.before), why: '', prompt: '', act: btns(['qnext', 'Next']) });
+        bsSet(view, 'right', { msg: fine.takes ? 'Playable' : 'Also good', say: fine.takes ? SPT.fineTakes(o.san, fine.takes, Q.before) : SPT.fineToo(o.san, Q.before), why: '', prompt: '', act: btns(['qnext', 'Next']) });
         goOn();
       } else {
         sfx.bad(); b.disabled = true; b.hidden = true; // its reason takes its place
@@ -7416,7 +7417,7 @@ function sparRound({ T, scope, target, fmt, sess }) {
       if (fine) {
         sfx.move(); await board.set(c.fen(), false); if (sid !== SID) return;
         const rm = new Chess(c.fen()).move(r.right); board.arrow(rm.from + rm.to, 'good');
-        $('#msg').textContent = SPT.fineToo(mv.san, r.right); $('#why').innerHTML = '';
+        $('#msg').textContent = fine.takes ? SPT.fineTakes(mv.san, fine.takes, r.right) : SPT.fineToo(mv.san, r.right); $('#why').innerHTML = '';
         goLine(); showBelowBoard($('#msg')); return;
       }
     }
