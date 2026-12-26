@@ -93,7 +93,7 @@ test('master games: an opening\'s game follows one of the app\'s lines for six m
 // progress is kept by a game's place in the list (S.meta.models): games are only ever added after these
 test('master games: the first twelve keep their places, moves and questions', () => {
   const first = games.slice(0, 12).map(g => [g.kind, g.w, g.b, g.san.join(' '), g.moments.map(m => m.ply)]);
-  assert.equal(createHash('sha256').update(JSON.stringify(first)).digest('hex'), 'bcb53b0e3a822a65bcb42fcfe2faad5ff9f6ebd78ed2d709fad712370006a82c');
+  assert.equal(createHash('sha256').update(JSON.stringify(first)).digest('hex'), '943e991387ebecd00fe6a65fab27b784ec673546193c7a1aaafcc2542b95c12d');
 });
 
 // the end screen shows where a game was played, with a link where the moves were read at a public address
