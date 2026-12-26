@@ -2,7 +2,8 @@
 // a line he left is gone on with, for a day; a surprise's second best is not "wrong"; one count of lines per Openings row.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { alsoGood, transposes, nextRun, placeState, placeMidway, surVerdict, rowTrees, knownMoves, knownStart, moveKey, newPlies, ALSO_MS } from '../js/openfair.js';
+import { Chess } from '../lib/chess.js';
+import { alsoGood, transposes, nextRun, placeState, placeMidway, surVerdict, rowTrees, knownMoves, knownStart, moveKey, newPlies, letsTake, ALSO_MS } from '../js/openfair.js';
 import { buildRegistry, learnPiece, walkPiece } from '../js/cards.js';
 import { isolateMoves, movesName, oneName } from '../js/i18n.js';
 import { makeResume, contentId, TTL_MS } from '../js/resume.js';
@@ -174,4 +175,29 @@ test('a lesson asks only the moves he does not know, and always at least the las
   const plies = (T, id, trees) => newPlies(piece(T.P, id), 0, knownMoves(trees, 0));
   assert.deepEqual(plies(evTree, 'ev-trunk', [none(evTree), learnt(whiteTree, 'w-trunk')]), [6, 8], 'after 1.e4 2.Nf3 3.Bc4: 4.b4 and 5.c3');
   assert.deepEqual(plies(whiteTree, 'w-trunk', [learnt(whiteTree, 'w-trunk')]), [4], 'all known: the last move still');
+});
+
+test('a move only the engine passes, after which he can take something, says what: 5.Bc4 lets him take on e4', async () => {
+  // Najdorf move order: the line's 5.Nc3 guards e4; 5.Bc4 is level for the engine and lets the pawn go
+  const q = { lines: [], side: 'w', moves: 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3'.split(' '), ply: 8 };
+  // the grade's search (White to move): the two moves level; after my move (Black to move): `first` is his best, `taking` the value of ...Nxe4
+  const search = (first, taking = 30) => async (fen, o) => ({ l: fen.split(' ')[1] === 'w'
+    ? o.only.map((u, i) => ({ pv: i ? [u, first] : [u], t: 'c', v: i ? 0 : 30, dp: 16 }))
+    : o.only.map(u => ({ pv: [u], t: 'c', v: u === first ? 0 : taking, dp: 16 })) });
+  assert.deepEqual(await alsoGood({ ...q, san: 'Bc4', search: search('e7e6') }), { takes: 'e4' }, 'taking is as good as his first choice');
+  assert.deepEqual(await alsoGood({ ...q, san: 'Bc4', search: search('e7e6') }), { takes: 'e4' }, 'remembered');
+  assert.deepEqual(await alsoGood({ ...q, san: 'Bb3', search: search('e7e6') }), false, 'illegal stays a miss');
+  assert.equal(await alsoGood({ ...q, san: 'Qd3', search: search('e7e6') }), true, 'the queen guards e4: nothing to take');
+  assert.equal(await alsoGood({ ...q, san: 'h3', search: search('e7e6', 400) }), true, 'taking is much worse for him than his best: not claimed');
+  assert.deepEqual(await alsoGood({ ...q, san: 'g3', search: search('f6e4') }), { takes: 'e4' }, 'his best reply is the capture');
+});
+
+test('letsTake: only a capture that comes out ahead, and that the line\'s move does not allow', () => {
+  const at = ms => { const c = new Chess(); for (const m of ms.split(' ')) c.move(m); return c.fen(); };
+  const take = (ms, his, theirs) => { const fen = at(ms), m = s => new Chess(fen).move(s); return letsTake(fen, m(his), m(theirs)).map(x => x.uci); };
+  const naj = 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6';
+  assert.deepEqual(take(naj, 'Bc4', 'Nc3'), ['f6e4']);
+  assert.deepEqual(take(naj, 'Nc3', 'Bc4'), [], 'the knight guards e4: taking it loses a piece');
+  assert.deepEqual(take(naj, 'Bc4', 'Be2'), [], 'the line\'s move lets the same pawn go');
+  assert.deepEqual(take('e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6', 'Nxc6', 'Nc3'), [], 'bxc6 only takes back');
 });

@@ -48,7 +48,7 @@ export const HE_OPENINGS = {
   'Forget what you learned here and learn it again': 'מה שלמדת כאן נמחק, ותלמד אותו מחדש',
   'I remember it: play it from memory': 'אני זוכר אותו: שחק מהזיכרון',
   'You learned this line before: play it from memory.': 'למדת את הווריאנט הזה בעבר. תשחק אותו מהזיכרון.',
-  'Last: the plan.': 'לסיום: התוכנית.', 'The answer:': 'התשובה:', 'Also good': 'גם טוב',
+  'Last: the plan.': 'לסיום: התוכנית.', 'The answer:': 'התשובה:', 'Also good': 'גם טוב', 'Playable': 'אפשרי',
   '⟦0⟧ slip. Learn it again.': 'מעידה אחת. תלמד אותו מחדש.',
   '⟦0⟧ slips. Learn it again.': '⟦0⟧ מעידות. תלמד אותו מחדש.',
   // Next opponent

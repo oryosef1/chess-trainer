@@ -32,6 +32,7 @@ export const HE_BSCREEN = {
   [`${ph(0)} takes your ${ph(1)} and gives check and attacks your ${ph(2)} on ${ph(3)}.`]: `${ph(0)} לוקח את ה${ph(1)} שלך, נותן שח ותוקף את ה${ph(2)} שלך ב־${ph(3)}.`,
   [`${ph(0)} takes your ${ph(1)}.`]: `${ph(0)} לוקח את ה${ph(1)} שלך.`,
   [`${ph(0)} gives check.`]: `${ph(0)} נותן שח.`,
+  [`${ph(0)} gives check and wins material.`]: `${ph(0)} נותן שח ומרוויח חומר.`,
   [`${ph(0)} attacks your ${ph(1)} on ${ph(2)}.`]: `${ph(0)} תוקף את ה${ph(1)} שלך ב־${ph(2)}.`,
   [`${ph(0)} takes your ${ph(1)} and gives check.`]: `${ph(0)} לוקח את ה${ph(1)} שלך ונותן שח.`,
   [`${ph(0)} takes your ${ph(1)} and attacks your ${ph(2)} on ${ph(3)}.`]: `${ph(0)} לוקח את ה${ph(1)} שלך ותוקף את ה${ph(2)} שלך ב־${ph(3)}.`,

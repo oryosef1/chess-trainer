@@ -6,6 +6,7 @@
 import { Chess } from '../lib/chess.js';
 import { gradeMove, TOL } from './retry.js';
 import { posKey, walkPiece } from './cards.js';
+import { captureNet, winFor, VAL } from './core.js';
 import { isOld } from './openreset.js';
 
 export const ALSO_TOL = TOL;  // at most this much win chance below the line's move: the app's one "Also good" rule
@@ -55,7 +56,36 @@ export function namedFine(pieces, fen, san) {
 // -> true only when `san` is fine: a line's question says so (namedFine), or it is known to be as good as the line's move moves[ply];
 // false for a worse move, and whenever it cannot be told in time (engine off, not loaded, too slow), so it is then a miss as before
 // Once a move was called good here it stays good for the visit: a second, noisier look never takes it back.
-const saidGood = new Set();
+const saidGood = new Map();
+// A move the engine passes may still let him take something. -> the captures of his, after my move `his`, that come out ahead on the board (the
+// exchange on that square played out, what my move took counted), when after the line's move `theirs` none of his comes out as far ahead:
+// [{ uci, sq }], the biggest first. his, theirs: chess.js moves from `fen`.
+export function letsTake(fen, his, theirs) {
+  const after = m => { const c = new Chess(fen); c.move(m.san); return c; };
+  const caps = (c, took) => c.moves({ verbose: true }).filter(m => m.captured)
+    .map(m => ({ uci: m.lan, sq: m.to, n: captureNet(c.fen(), m.lan) - (took ? VAL[took] : 0) })).filter(x => x.n >= 1).sort((a, b) => b.n - a.n);
+  const had = Math.max(0, ...caps(after(theirs), theirs.captured).map(x => x.n));
+  return caps(after(his), his.captured).filter(x => x.n > had).map(({ uci, sq }) => ({ uci, sq }));
+}
+// Which of those the engine also plays: his best answer in its line (`reply`: the line after my move), or a capture that another search of the two
+// finds as good as that answer (within ALSO_TOL: 5.Bc4 Nxe4 and 5...e6 are level). -> the square, or ''
+async function takenSquare(fen, his, theirs, reply, search, ms) {
+  const best = reply && reply.pv && reply.pv[0];
+  if (!best) return '';
+  const caps = letsTake(fen, his, theirs), hit = caps.find(x => x.uci === best);
+  if (hit || !caps.length) return hit ? hit.sq : '';
+  const c = new Chess(fen); c.move(his.san);
+  const cap = caps[0], him = c.turn();
+  let timer;
+  try {
+    const r = await Promise.race([search(c.fen(), { multipv: 2, only: [cap.uci, best], depth: 16, movetime: ms }), new Promise(res => { timer = setTimeout(() => res(null), ms + 200); })]);
+    const of = u => r && r.l && r.l.find(l => l.pv && l.pv[0] === u && (l.dp || 0) >= 14);
+    const a = of(cap.uci), b = of(best);
+    return a && b && winFor(a, him) >= winFor(b, him) - ALSO_TOL ? cap.sq : '';
+  } catch (e) { return ''; } finally { clearTimeout(timer); }
+}
+
+// -> false (a miss) | true (as good) | { takes: square } (as good by the engine only, but he can take something there: takenSquare)
 export async function alsoGood({ lines, side, moves, ply, san, pieces = [], search = null, ms = ALSO_MS }) {
   const c = new Chess();
   let fen, his, theirs, mate;
@@ -70,13 +100,15 @@ export async function alsoGood({ lines, side, moves, ply, san, pieces = [], sear
   const t = transposes({ lines, moves, ply, san: his.san });
   if (t === 'now') return true;
   const seen = `${fen} ${his.lan} ${theirs.lan}`;
-  if (saidGood.has(seen)) return true;
+  if (saidGood.has(seen)) return saidGood.get(seen);
   if (!search) return false;
   try {
     const g = await gradeMove({ fen, uci: his.lan, me: side, lines: [{ pv: [theirs.lan] }], end: mate ? 'mate' : null, search,
       depth: 16, floor: 14, movetime: Math.max(200, ms - 400), total: ms, tol: t ? TRANS_TOL : ALSO_TOL });
-    if (g.right === true) saidGood.add(seen);
-    return g.right === true;
+    if (g.right !== true) return false;
+    const takes = await takenSquare(fen, his, theirs, g.after, search, 700), said = takes ? { takes } : true;
+    saidGood.set(seen, said);
+    return said;
   } catch (e) { return false; }
 }
 

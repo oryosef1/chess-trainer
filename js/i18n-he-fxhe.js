@@ -117,6 +117,7 @@ export const HE_FXHE = {
   'You got it.': 'הצלחת.',
   'Also good. Your line plays another move here.': 'גם זה מסע טוב. בווריאנט שלך משחקים כאן מסע אחר.',
   'Also good. Now play the move of your line.': 'גם זה מסע טוב. עכשיו תשחק את המסע של הווריאנט שלך.',
+  'Playable, but he can take on ⟦0⟧. Now play the move of your line.': 'אפשר לשחק את זה, אבל הוא יכול לקחת ב־⟦0⟧. עכשיו תשחק את המסע של הווריאנט שלך.',
   'But ⟦0⟧ is stronger.': 'אבל ⟦0⟧ חזק יותר.',
   'Start again': 'להתחיל מההתחלה',
   'Clean! ⟦0⟧ of ⟦1⟧ in a row.': 'נקי! ⟦0⟧ מתוך ⟦1⟧ ברצף.',

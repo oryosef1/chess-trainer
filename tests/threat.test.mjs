@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { classifyGame, CLSV, threatOf, quietOf, spotKey, winFor, fensOf, captureNet, nullMoveFen } from '../js/core.js';
 import { blunderItem } from '../js/bc.js';
-import { threatPlies, ownerOf, thrItem, thrItemAt, thrPool, thrPick, thrId, parryKind, lastMoveRole, thrQueue, refMoves, tierOf, threatAt, step2Of, temptOf, thrSearchGame, threatCarried, smallerThreat, thrFacts } from '../js/threat.js';
+import { threatPlies, ownerOf, thrItem, thrItemAt, thrPool, thrPick, thrId, parryKind, lastMoveRole, thrQueue, refMoves, tierOf, threatAt, step2Of, temptOf, thrSearchGame, threatCarried, smallerThreat, stopClaim, thrFacts } from '../js/threat.js';
 import { FIX_KEY } from '../js/roast.js';
 import { kindCounts } from '../js/stats.js';
 import { plan } from '../js/plan.js';
@@ -282,4 +282,25 @@ test('"a smaller threat" is only said of a move that wins something', () => {
   assert.equal(smallerThreat(nm, 'h2h3', { t: 'c', v: 300, pv: ['h7h6', 'g1f1', 'g8f8'] }, 'b'), false);
   assert.equal(smallerThreat(nm, 'c4f7', { t: 'c', v: 400, pv: ['g8f8', 'f7b3'] }, 'b'), true);
   assert.equal(smallerThreat(nm, 'e1e7', { t: 'm', v: 3, pv: ['h7h6'] }, 'b'), true);
+});
+
+test('a smaller threat that needs two checks before the piece falls is still a threat', () => {
+  // Rb5+ Kd6 Rb6+ Kd7 Rgxe6: the bishop is won on his third move, each of his moves a check or a capture
+  const nm = 'r5r1/PR4p1/4b1R1/3k1p1p/3p1P2/3K2P1/2P4P/8 w - - 0 1';
+  assert.equal(smallerThreat(nm, 'b7b5', { t: 'c', v: 443, pv: ['d5d6', 'b5b6', 'd6d7', 'g6e6', 'a8a7'] }, 'b'), true);
+  // a pawn won on his third move after two quiet ones is not
+  const q = '6k1/1p6/8/8/8/8/8/R5K1 w - - 0 1';
+  assert.equal(smallerThreat(q, 'a1a2', { t: 'c', v: 300, pv: ['g8f8', 'a2b2', 'f8g8', 'b2b7'] }, 'b'), false);
+});
+
+test('a move that drops material, the king or the game never "deals with" the threat', () => {
+  // he threatens Bxb7; Qh3 is simply taken (gxh3), so Bxb7 is not what comes next
+  const fen = 'rn2kb1r/ppp1pppp/4qn2/8/3P4/5B2/PPP2PPP/RNBQ1RK1 b kq - 0 7', T = { move: 'f3b7', mate: false, pv: ['f3b7'], nm: nullMoveFen(fen) };
+  const claim = (uci, pv, w, best = 30) => stopClaim(fen, T, uci, { t: 'c', v: 0, pv }, w, best).kind;
+  assert.equal(claim('e6h3', ['g2h3', 'b8c6', 'c2c3', 'e8c8'], 2), 'material');
+  assert.equal(claim('c7c6', ['f1e1', 'e6d7', 'c2c4'], 33), 'dealt');
+  assert.equal(claim('b8c6', ['f3c6', 'b7c6'], 25), 'dealt');   // his capture is taken back: nothing is lost
+  assert.equal(claim('a7a6', ['f3b7', 'c7c6', 'b7a8'], 10), 'carried');
+  assert.equal(claim('c7c6', ['f1e1', 'e6d7'], 10, 40), 'lost');
+  assert.equal(stopClaim(fen, T, 'c7c6', { t: 'm', v: 2, pv: ['f1e1'] }, 0, 30).kind, 'mate');
 });

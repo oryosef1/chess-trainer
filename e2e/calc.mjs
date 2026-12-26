@@ -156,7 +156,12 @@ export async function calc({ url, browser }) {
         check(await settled(page), tag(`drill A: no answer shown for ${info.kind} (${how})`));
         const said = await page.evaluate(() => document.querySelector('#say')?.textContent || '');
         if (info.kind === 'blunder' && how !== 'right') { first.misses = (first.misses || 0) + 1; if (await page.$('#why > .lead')) first.leads = (first.leads || 0) + 1; }
+        // after a right "safe" no arrow lies on the board until "Show me" draws it with the story that explains it
+        const arrows = () => page.evaluate(() => document.querySelectorAll('#b g.arrow').length);
+        const quietSafe = info.kind === 'safe' && how !== 'tap' && !!(await page.$('#more'));
+        if (quietSafe) { await sleep(400); first.quiet = (first.quiet || 0) + 1; const n = await arrows(); if (n) first.loud = (first.loud || 0) + 1; }
         if (await page.$('#more')) await page.click('#more'); // "Show me": the rows under the one sentence
+        if (quietSafe && await waitFor(page, () => document.querySelectorAll('#b g.arrow').length > 0, 4000)) first.drawn = (first.drawn || 0) + 1;
         if (full && info.kind === 'blunder') {
           await waitFor(page, () => !!document.querySelector('#why .demo'), 8000);
           const o = await page.evaluate(() => ({ dt: document.querySelector('#why .dt')?.textContent || '', box: [...document.querySelectorAll('#why .bmore p')].map(p => p.textContent).join('\n'), lead: !!document.querySelector('#why > .lead.once')?.getClientRects().length }));
@@ -173,6 +178,7 @@ export async function calc({ url, browser }) {
         if (info.kind === 'safe' && !first.safeShot) { first.safeShot = true; await sleep(300); if (full) await shot(page, `drill-a-safe-reveal-${sfx}`); }
         await page.click('#nx'); await sleep(450);
       }
+      check(first.quiet > 0 && !first.loud && first.drawn === first.quiet, tag(`drill A, a right "safe": no arrow before "Show me", one after (${first.quiet || 0} answers, ${first.loud || 0} with an arrow before, ${first.drawn || 0} after)`));
       row.asked = asked; row.pz = pzAsked;
       check(!first.misses || first.leads > 0, tag(`drill A: what his reply does is said without "Show me" (${first.leads || 0} of ${first.misses || 0} misses)`));
       check(asked > 10, tag(`the misses came back at the end (asked ${asked}, counter ${lastCnt})`));

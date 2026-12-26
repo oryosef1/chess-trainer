@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
 const { Chess } = await import('../lib/chess.js');
-const { fensOf, winFor, material, resultScore, goodMoves } = await import('../js/core.js');
+const { fensOf, winFor, material, resultScore, goodMoves, seeGain } = await import('../js/core.js');
+const { winsSurely } = await import('../js/facts.js');
 const { makeBook, labelGame, mistakePlies, reviewState, keyOrder, graphPoints, LOST_W } = await import('../js/review.js');
 const K = await import('../js/keyrev.js');
 const { repairs } = await import('../js/retry.js');
@@ -142,10 +143,14 @@ test('accepted: the stored lines close to the best, and any mate', () => {
 const VALUE = { 'a queen': 8, 'a rook': 4, 'a bishop': 2, 'a knight': 2, 'a pawn': 1, 'two pawns': 2, 'the exchange': 1, 'a piece': 2, "a rook's worth of material": 4, "a queen's worth of material": 8 };
 
 // the gains of `side` after each of the other side's replies, from the first one where it is ahead
-const gains = (fen, moves, side) => {
+// (`open`: after a reply that is itself a capture, the best capture still on the board is counted: the line stops inside an exchange)
+const gains = (fen, moves, side, open = false) => {
   const c = new Chess(fen), other = side === 'w' ? 'b' : 'w', bal = () => material(c, side) - material(c, other), start = bal(), out = [];
   let n = 0;
-  for (const u of moves.slice(0, 10)) { try { c.move(uci(u)); } catch (e) { break; } if (++n % 2 === 0 || c.isCheckmate()) out.push(bal() - start); }
+  for (const u of moves.slice(0, 10)) {
+    let m; try { m = c.move(uci(u)); } catch (e) { break; }
+    if (++n % 2 === 0 || c.isCheckmate()) out.push(bal() - start + (open && m.captured ? Math.max(0, ...c.moves({ verbose: true }).filter(x => x.captured).map(x => seeGain(c.fen(), x.to))) : 0));
+  }
   const i = out.findIndex(v => v > 0);
   return i < 0 ? [] : out.slice(i);
 };
@@ -226,7 +231,8 @@ test('reasons: every sentence is true on its board', () => {
       assert.ok(mateFor(line) >= 0, `${at}: the better move is mated too`);
     } else if (r.kind === 'wins' || r.kind === 'back') {
       assert.ok(K.WON_PHRASES.includes(r.words), `${at}: ${r.words}`);
-      assert.ok(Math.min(...gains(fen, line.pv, me)) >= VALUE[r.words], `${at}: ${r.say}`);
+      // a line that stops inside an exchange is read with it played out, and then the win must hold against every answer too
+      assert.ok(Math.min(...gains(fen, line.pv, me)) >= VALUE[r.words] || Math.min(...gains(fen, line.pv, me, true)) >= VALUE[r.words] && winsSurely(fen, u, VALUE[r.words], line.pv), `${at}: ${r.say}`);
       const c = new Chess(fen), behind = material(c, me) < material(c, me === 'w' ? 'b' : 'w');
       assert.equal(r.kind === 'back', behind, at);
     } else if (r.kind === 'loses') {
@@ -439,4 +445,14 @@ test('a sentence names the pinned piece once, and a check alone is no reason', a
   const r = K.reason(check, 0, 'a1b1');
   assert.equal(r.m, 'Rb1+');
   assert.equal(r.kind, 'plain', r.say);
+});
+
+test('a pawn the better move wins is named even when the stored line stops between his capture and my recapture', () => {
+  // axb5 wins a pawn; the line ends on ...Bxf5 with exf5 still to come. b3 takes nothing and loses nothing: his Ne7 is not why it was worse
+  const fen = 'r1b4r/3q1kb1/p2p1pn1/1p1PpNpp/P1p1P3/2P2P1P/1PQ3PN/R1B1R1K1 w - - 1 21';
+  const l = (v, pv) => ({ t: 'c', v, pv: pv.split(' '), dp: 17 });
+  const g = { id: 'm', color: 'w', startFen: fen, san: ['b3'], uci: ['b2b3'], clk: [], tc: '900+10',
+    ev: [{ b: 'a4b5', l: [l(312, 'a4b5 g6f4 c1f4 g5f4 b5a6 d7c7 g1h1 c8f5')] }, { b: 'g6e7', l: [l(137, 'g6e7 f5e3 c4b3 c2b3 b5a4 a1a4 d7a7 c1a3')] }] };
+  assert.equal(K.reason(g, 0, 'a4b5').say, 'axb5 wins a pawn.');
+  assert.equal(K.rememberPick(g, { 0: { ply: 0, loss: 12 } }, [0]).say, 'Look at captures and threats first: on move 21, axb5 would have won a pawn.');
 });
