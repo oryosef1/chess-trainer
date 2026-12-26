@@ -3,7 +3,7 @@
 // is never cut, the screen's markup and states, "Show me" on the same board, and the sentences the board proves.
 import { Chess } from '../lib/chess.js';
 import { PIECE_NAME, attacksFrom, seeGain, pvGain, pvToSan, classifyGame, VAL } from './core.js';
-import { tradeOf, wonWords, heldTrade, settledTrade } from './trade.js';
+import { tradeOf, wonWords, worthWords, heldTrade, settledTrade } from './trade.js';
 import { missedFact, winsSurely } from './facts.js';
 import { explain, explainBetter, lessBest, laterSteps } from './explain.js';
 import { trNow } from './i18n.js';
@@ -220,11 +220,13 @@ export function solveSay(fen, line, credit = '') {
   if (c.isCheckmate() && c.turn() !== me) return 'It ends in checkmate.';
   // (not while he can still take a piece back: the line ends before the swap does)
   const loose = c.board().flat().some(p => p && p.color === me && p.type !== 'k' && c.turn() !== me && seeGain(c.fen(), p.square) >= 2);
-  const gain = pvGain(fen, line, me, n).gain, words = gain >= 1 && !loose ? wonWords(tradeOf(fen, line, me === 'w' ? 'b' : 'w', n)) : '';
+  const gain = pvGain(fen, line, me, n).gain, t = gain >= 1 && !loose ? tradeOf(fen, line, me === 'w' ? 'b' : 'w', n, credit) : null, named = wonWords(t);
+  const words = named.split(' ').length > 10 ? worthWords(t.net) : named; // (longer than that, the answer passes its 25 words)
   if (gain >= 2 && words) return `In the end you have won ${words}.`;
+  if (gain >= 2 && t && credit && t.net === 0) return 'In the end you have won the material back.'; // (a queen he had just taken from me)
   // a bare check hides the gain: say there is one when the line ends ahead with its captures played out and the check wins it against
   // every answer; name it when the line got there
-  if (gain >= 1 && settledTrade(fen, line, me === 'w' ? 'b' : 'w', n).net >= 1 && /^\S+ gives check\.$/.test(first) && winsSurely(fen, line[0], 1 + (VAL[credit] || 0), line)) return words && !credit ? `In the end you have won ${words}.` : first.replace(/\.$/, ' and wins material.');
+  if (gain >= 1 && settledTrade(fen, line, me === 'w' ? 'b' : 'w', n).net >= 1 && /^\S+ gives check\.$/.test(first) && winsSurely(fen, line[0], 1 + (VAL[credit] || 0), line)) return words ? `In the end you have won ${words}.` : first.replace(/\.$/, ' and wins material.');
   return first || (words ? `In the end you have won ${words}.` : 'That was the best move.');
 }
 export const words = s => String(s).split(/\s+/).filter(w => /[A-Za-z֐-׿]/.test(w)).length;
