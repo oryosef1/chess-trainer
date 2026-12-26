@@ -129,7 +129,7 @@ export async function calc({ url, browser }) {
       /* drill A: ask 10 (and the ones he gets wrong once more) */
       const plan = { blunder: ['right', 'wrong', 'safe', 'right', 'right'], safe: ['safe', 'tap', 'safe', 'safe', 'tap'] }, used = { blunder: 0, safe: 0 };
       const done = { rightBlunder: 0, wrongBlunder: 0, safeOnBlunder: 0, safeRight: 0, safeWrong: 0 };
-      const before = await page.evaluate(() => ({ ...__ct.drillState() }));
+      const before = await page.evaluate(() => ({ ...__ct.drillState(), at: Date.now() }));
       const first = {}; let asked = 0, askShot = false, wrongShot = false, lastCnt = '', pzAsked = 0, ownUnsafe = 0, safeAsked = 0;
       for (let q = 0; q < 30; q++) {
         if (!await waitFor(page, () => !!document.body.dataset.bc && !!document.querySelector('#safe') || !!document.querySelector('#again'), 20000)) { failures.push(tag('drill A: no question and no end screen')); break; }
@@ -187,11 +187,12 @@ export async function calc({ url, browser }) {
       if (full) check(/^Reply blunders per game \(his winning reply to your move\): \d+\.\d\d in your last \d+ games/.test(await page.evaluate(() => document.querySelector('#replyrate')?.textContent || '')), tag('the end screen shows the reply blunders per game'));
       await he('drill A end'); await scroll('drill A end');
       const end = await text(page); if (full) check(/of 10 right/.test(end) && /Drill rating/.test(end), tag('the end screen: ' + end.slice(0, 100).replace(/\n/g, ' ')));
-      const after = await page.evaluate(() => { const D = __ct.drillState(), bc = Object.values(__ct.S.deck).filter(x => x.kind === 'bc'), pz = bc.filter(x => x.pid), seen = __ct.puzState().seen; return { D: { ...D }, n: bc.length, lapsed: bc.filter(x => x.lapses > 0).length, today: __ct.localDate(), tomorrow: __ct.addDays(__ct.localDate(), 1), due: bc.filter(x => x.lapses > 0).map(x => x.due),
-        pz: pz.length, pzOk: pz.every(x => /^bc-pz-/.test(x.id) && !x.gameId && seen.includes(x.pid)), pzRetired: pz.filter(x => x.retired).every(x => x.lapses === 0 || x.reps > 0), pzRightRetired: pz.filter(x => !x.lapses).every(x => x.retired) }; });
+      const after = await page.evaluate(t0 => { const D = __ct.drillState(), bc = Object.values(__ct.S.deck).filter(x => x.kind === 'bc'), pz = bc.filter(x => x.pid), seen = __ct.puzState().seen; return { D: { ...D }, n: bc.length, lapsed: bc.filter(x => x.lapses > 0 && x.last >= t0).length, today: __ct.localDate(), tomorrow: __ct.addDays(__ct.localDate(), 1), due: bc.filter(x => x.lapses > 0 && x.last >= t0).map(x => x.due),
+        pz: pz.length, pzOk: pz.every(x => /^bc-pz-/.test(x.id) && !x.gameId && seen.includes(x.pid)), pzRetired: pz.filter(x => x.retired).every(x => x.lapses === 0 || x.reps > 0), pzRightRetired: pz.filter(x => !x.lapses).every(x => x.retired) }; }, before.at);
       check(after.n >= 8 && after.D.games > before.games, tag(`drill A saved its items and moved the rating: ${JSON.stringify(after.D)}, ${after.n} items`));
       check(after.pz >= 3 && after.pzOk, tag(`puzzle items are saved by puzzle id and are never served as tactics puzzles: ${after.pz}`));
       check(after.pzRightRetired, tag('a puzzle item answered right leaves the drill; a missed one stays on the ladder'));
+      // (of this session: an older miss that moved into this drill was put 5 days off above)
       check(after.lapsed >= 2 && after.due.every(d => d === after.tomorrow), tag('wrong answers are due tomorrow'));
       row.rating = `${before.rating}->${after.D.rating}`;
 
