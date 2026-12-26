@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { fensOf, classifyGame, winFor, cpOf } from '../js/core.js';
-import { servedByDrill, punProof, punNewLeft, looseSaysAll, looseOf, controlKind, punishItem, controlItem, controlCandidates, punishPool, convItemAt, acceptedOf, judgeMove, recordOk, holdFloor, holdStep, holdTB, holdFloorAfter, HOLD_MOVES, convStats, pickConv, convRating, legalCount, rookNext, X, pickSpare } from '../js/conv.js';
+import { servedByDrill, punProof, punNewLeft, looseSaysAll, looseOf, controlKind, punishItem, controlItem, controlCandidates, punishPool, convItemAt, acceptedOf, judgeMove, recordOk, holdFloor, holdStep, holdTB, holdFloorAfter, HOLD_MOVES, convStats, pickConv, convRating, legalCount, rookNext, X, pickSpare, pzRead, pzItem, pzGame, pzRec, pzChoose, pzItemId, isPzGame, pzPid, idGame, idPly, punShown, PZ_KINDS } from '../js/conv.js';
+import { cheap, RATINGS } from '../tools/make_punpz.mjs';
 import { mineWinsToo, realPunish } from '../js/punwin.js';
 import { ownerOf } from '../js/threat.js';
 
@@ -339,4 +340,67 @@ test('pickSpare: a ready position first, of the best kind that has one; an unche
   assert.equal(pickSpare([() => ['a']], ready), 'a');
   assert.equal(pickSpare([() => ['a']], ready, false), null);
   assert.equal(pickSpare([() => []], ready), null);
+});
+
+/* ---- punishments from puzzles (data/conv-pz.json, tools/make_punpz.mjs) ---- */
+// Black's queen steps to a2 as a puzzle: the fen before the mistake, then the mistake and the punishment
+const PZROW = ['aB1x2', '4k3/8/8/8/8/8/3q4/R3K3 b - - 0 1', 'd2a2 a1a2', 1200, 0, [['a1a2', 99], ['e1f1', 0]]];
+test('puzzle item: its id cannot be a game\'s, idGame and idPly read it, and it stands as a game of one move', () => {
+  const it = pzItem(PZROW), g = pzGame(PZROW);
+  assert.equal(it.id, 'pun-pz~aB1x2-1'); assert.equal(it.id, pzItemId('aB1x2')); assert.equal(it.gameId, 'pz~aB1x2');
+  assert.equal(idGame(it.id), it.gameId); assert.equal(idPly(it.id), 1);
+  assert.ok(isPzGame(it.gameId)); assert.ok(!isPzGame('142857')); assert.equal(pzPid(it.gameId), 'aB1x2');
+  assert.deepEqual([it.kind, it.src, it.answer, it.opp, it.oppSan, it.mine, it.rating], ['punish', 'pz', 'a1a2', 'd2a2', 'Qa2', '', 1200]);
+  assert.equal(g.color, 'w'); assert.equal(fensOf(g).length, 2); assert.equal(fensOf(g)[1], pzRead(PZROW).fenAfter);
+  assert.ok(punShown(g, it.ply, pzRec(PZROW)), 'the record\'s move wins what the screen says');
+  assert.equal(pzRec(PZROW).top, 99);
+  assert.equal(convRating(it), 1200, 'rated as the puzzle is');
+  assert.equal(pzItem(['x', PZROW[1], 'd2a2 e1f1', 1200, 0, []]), null, 'a line that wins nothing is no punishment');
+  assert.equal(pzRead(['x', PZROW[1], 'd2a2 a1h8']), null, 'a move that cannot be played');
+});
+const PZ = read('../data/conv-pz.json').items;
+test('data/conv-pz.json: every row proves its punishment on its own line, is accepted as a record, and looks like a game', () => {
+  assert.ok(PZ.length >= 500, String(PZ.length));
+  assert.equal(new Set(PZ.map(r => r[0])).size, PZ.length, 'no puzzle twice');
+  const kinds = {};
+  for (const row of PZ) {
+    const [pid, , , rating, k, lines] = row, it = pzItem(row), r = pzRead(row), rec = pzRec(row);
+    assert.ok(!pid.includes('-') && !pid.includes('~'), pid);
+    assert.ok(it, pid + ' realPunish');
+    assert.equal(PZ_KINDS[k], r.kind, pid); kinds[r.kind] = (kinds[r.kind] || 0) + 1;
+    assert.ok(rating >= RATINGS.min && rating <= RATINGS.max, pid);
+    assert.ok(cheap([pid, row[1], row[2], rating, '']), pid + ' the cheap tests (the themes are checked when the file is made)');
+    assert.equal(lines[0][0], it.answer, pid); assert.ok(lines[0][1] >= 70, pid); assert.ok(lines.length < 2 || lines[1][1] < lines[0][1] - 10, pid + ' one answer');
+    assert.ok(punShown(r.g, 1, rec), pid);
+    assert.equal(recordOk(it, rec, { mineWin: 0 }).why, undefined, pid); // (he has no move of his own here)
+  }
+  for (const k of PZ_KINDS) assert.ok(kinds[k] >= 50, k + ' ' + kinds[k]);
+  assert.ok(kinds.hanging <= PZ.length * 0.3, 'not mostly loose pieces');
+});
+test('pzChoose: near his rating, the kinds take turns, never a skipped one or the same twice, wider only when it must', () => {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const target of [800, 1500, 2300]) {
+    const got = pzChoose(PZ, 5, { target, rnd });
+    assert.equal(got.length, 5); assert.equal(new Set(got.map(r => r[0])).size, 5);
+    for (const r of got) assert.ok(Math.abs(r[3] - target) <= 150, `${target}: ${r[3]}`);
+    assert.equal(new Set(got.map(r => r[4])).size, 5, 'one of each kind');
+  }
+  const first = pzChoose(PZ, 40, { target: 1500, rnd }), used = new Set(first.map(r => r[0]));
+  for (const r of pzChoose(PZ, 40, { target: 1500, rnd, skip: id => used.has(id) })) assert.ok(!used.has(r[0]));
+  const rows = [['a', '', '', 1500, 0], ['b', '', '', 1700, 1], ['c', '', '', 2300, 2]];
+  assert.deepEqual(pzChoose(rows, 1, { target: 1500, rnd }).map(r => r[0]), ['a']);
+  assert.deepEqual(pzChoose(rows, 2, { target: 1500, rnd }).map(r => r[0]), ['a', 'b']);
+  assert.deepEqual(pzChoose(rows, 9, { target: 1500, rnd }).map(r => r[0]).sort(), ['a', 'b', 'c']);
+  assert.deepEqual(pzChoose(rows, 0, { target: 1500 }), []);
+  assert.deepEqual(pzChoose(rows, 2, { target: 1500, skip: () => true }), []);
+});
+test('session filling: his own punishments first, puzzles only for the rest, controls only from his games and the same share', () => {
+  const mk = (kind, n, tag, tempt) => Array.from({ length: n }, (_, i) => ({ id: tag + i, kind, tempt }));
+  const pools = own => ({ punish: mk('punish', own, 'own'), fill: mk('punish', 8, 'pz'), controlT: mk('control', 6, 'ct', 'a1a2'), controlP: mk('control', 6, 'cp') });
+  const count = (n, own) => { const q = pickConv(pools(own), n); return [q.filter(x => x.id.startsWith('own')).length, q.filter(x => x.id.startsWith('pz')).length, q.filter(x => x.kind === 'control').length]; };
+  assert.deepEqual(count(6, 0), [0, 4, 2], 'an empty own pool: the drill is still there');
+  assert.deepEqual(count(6, 1), [1, 3, 2]);
+  assert.deepEqual(count(6, 9), [4, 0, 2], 'enough of his own: no puzzle');
+  assert.deepEqual(count(4, 2), [2, 1, 1]);
+  assert.deepEqual(count(5, 0), [0, 3, 2]);
 });

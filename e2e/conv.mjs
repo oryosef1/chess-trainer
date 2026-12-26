@@ -202,6 +202,60 @@ export async function holdSection(page, { full, heavy, sfx, tag, check, scroll, 
   { const t = await text(page); if (/No boss today/.test(t)) console.log('conv: no boss today in this backup'); else { if (full) check(/Checkmate him or reach \+6 to win/.test(t), tag('the boss still says reach +6 or mate')); check(await waitFor(page, () => !!document.querySelector('#undo'), 40000), tag('the boss keeps Undo')); } }
 }
 
+// Drill D with an empty own pool (docs/specs/2026-12-16-converting.md, "Puzzle punishments")
+async function puzzleSection(page, { full, sfx, tag, check, he, scroll }) {
+  const SRC = /A position from another player's game|עמדה ממשחק של שחקן אחר|From your game|מהמשחק שלך/;
+  await page.evaluate(async () => {
+    const ct = window.__ct, S = ct.S; await ct.ensureConvOk();
+    for (const id of Object.keys(S.deck)) if (id.startsWith('pun-')) delete S.deck[id];
+    for (const k of Object.keys(localStorage)) if (k.startsWith('ctAt:') && k.includes(':pun:')) localStorage.removeItem(k); // (no session kept from the sections above)
+    for (const it of ct.convPoolNow().punish) S.deck[it.id] = { id: it.id, kind: 'pun', gameId: it.gameId, ply: it.ply, due: '2099-01-01', step: 3, reps: 3, lapses: 0 };
+    S.deck['l-finish'] = { id: 'l-finish', kind: 'lesson', lesson: 'finish', due: '2099-01-01', step: 1, reps: 1, lapses: 0 }; ct.daily().punNew = false; ct.daily().pun = 0;
+  });
+  await go(page, 'train', 600); await go(page, 'today', 2000);
+  const offered = await page.evaluate(() => window.__ct.lastPlan.blocks.flatMap(b => b.entries).find(e => e.id === 'punnew')?.n || 0);
+  check(offered > 0, tag('Today still offers new punishments with none of his own left: ' + offered));
+  await go(page, 'pundrill', 1500);
+  const seenAsked = [];
+  for (let k = 0; k < 6; k++) {
+    if (!check(await asked(page), tag(`puzzle fill: question ${k + 1} is asked (before it: ${JSON.stringify(seenAsked)}): ${(await text(page)).slice(0, 80).replace(/\n/g, ' ')}`))) return;
+    await sleep(500);
+    const it = await page.evaluate(() => { const x = window.__ct.asking, r = window.__ct.convRecSync(x); return { id: x.id, kind: x.kind, src: x.src || '', pid: x.pid || '', best: r.lines[0].uci }; });
+    seenAsked.push(it);
+    check(!SRC.test(await text(page)), tag(`the question does not say where the position is from (it would say whether there is a punishment): ${it.id}`));
+    await he(`puzzle ask ${k}`); await scroll(`puzzle ask ${k}`);
+    if (it.src === 'pz' && !seenAsked.shot) { seenAsked.shot = true; await shot(page, `pun-pz-ask-${sfx}`); }
+    const miss = it.src === 'pz' && !seenAsked.missed; // the first puzzle position is answered "Nothing": it stays due
+    if (miss) seenAsked.missed = it.id;
+    if (it.kind === 'control' || miss) await page.click('#nothing'); else await playUci(page, it.best);
+    check(await answered(page), tag('puzzle fill: answered ' + it.id)); await sleep(700);
+    const small = await page.evaluate(() => document.querySelector('#bsmall')?.textContent || '');
+    check(it.src === 'pz' ? /another player|שחקן אחר/.test(small) : /From your game|מהמשחק שלך/.test(small), tag(`after the answer it says where the position is from (${it.src || 'own'}): ${small}`));
+    await he(`puzzle answer ${k}`); await scroll(`puzzle answer ${k}`);
+    if (it.src === 'pz') it.kept = await page.evaluate(x => { const S = window.__ct.S, c = S.deck[x.id]; return { retired: !!(c && c.retired), card: !!c, seen: S.meta.puz.seen.includes(x.pid) }; }, it); // (asked here, at once: the reload below starts from the backup again)
+    if (miss) { await page.evaluate(() => window.scrollTo(0, 0)); await sleep(1500); await shot(page, `pun-pz-wrong-${sfx}`); }
+    if (k === 1) { // a reload keeps the session: the same next position
+      await page.click('#nx'); check(await asked(page), tag('the third question')); const id = await page.evaluate(() => document.body.dataset.pun);
+      await page.reload(); await page.waitForFunction(() => window.__boot === '', null, { timeout: 30000 }); await sleep(1500);
+      if (await page.evaluate(() => !window.__ct?.asking)) await go(page, 'pundrill', 1500);
+      check(await asked(page), tag('after a reload the drill asks again')); const id2 = await page.evaluate(() => document.body.dataset.pun);
+      check(id2 === id, tag(`after a reload: the same position (${id} then ${id2})`));
+      continue;
+    }
+    await page.click('#nx'); await sleep(900);
+  }
+  const pz = seenAsked.filter(x => x.src === 'pz'), ctl = seenAsked.filter(x => x.kind === 'control');
+  check(pz.length === 4 && ctl.length === 2 && new Set(seenAsked.map(x => x.id)).size === 6, tag(`4 punishments from puzzles and 2 quiet positions from his games: ${JSON.stringify(seenAsked)}`));
+  check(pz.every(x => /^pun-pz~[^-]+-1$/.test(x.id)), tag('puzzle ids: ' + pz.map(x => x.id).join(' ')));
+  if (seenAsked.missed) { check(await asked(page), tag('the missed puzzle position comes back')); check(await page.evaluate(() => document.body.dataset.pun) === seenAsked.missed, tag('it is the missed one')); await playUci(page, pz[0].best); await answered(page); await sleep(400); await page.click('#nx'); await sleep(900); }
+  check(pz.every(x => x.kept.card && x.kept.seen), tag('each puzzle position has a card and is a seen puzzle: ' + JSON.stringify(pz.map(x => x.kept))));
+  check(pz.every(x => x.kept.retired === (x.id !== seenAsked.missed)), tag('a right one is not asked again, the missed one stays: ' + JSON.stringify(pz.map(x => [x.id, x.kept.retired]))));
+  const next = await page.evaluate(() => window.__ct.punPick(6).map(x => x.id)), after = await page.evaluate(ids => ids.filter(x => window.__ct.S.deck[x.id]?.retired).map(x => x.id), pz);
+  check(!next.some(id => after.includes(id)), tag('no puzzle position he got right comes again: ' + next.join(' ')));
+  if (full) check(/of \d+ right/.test(await text(page)), tag('the puzzle session ends: ' + (await text(page)).slice(0, 80).replace(/\n/g, ' ')));
+  await he('puzzle end'); await scroll('puzzle end');
+}
+
 export async function conv({ url, browser }) {
   const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
   if (!backup) { console.log('conv: CT_BACKUP not set or not found, skipped'); return 0; }
@@ -429,6 +483,8 @@ export async function conv({ url, browser }) {
         check(await waitFor(page, () => /pundrill-fz/.test(location.hash) || !!document.body.dataset.pun, 10000), tag('the weak spot launches the drill'));
         await sleep(1200); await he('weak spot drill'); await scroll('weak spot drill');
       }
+      /* none of his own to ask (all asked, none due): the session is filled from puzzles, the controls still from his games */
+      await puzzleSection(page, { full, sfx, tag, check, he, scroll });
       await go(page, 'tr-mine', 900); await he('my games hub'); await scroll('my games hub');
       if (full) check(/Punish his mistake/.test(await text(page)) && /Hold the won position/.test(await text(page)), tag('the hub shows the drill and the hold tile'));
       if (lang === 'he') {

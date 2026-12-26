@@ -6,7 +6,7 @@ import { fensOf, winFor, cpOf, sameMove } from './core.js';
 import { swapOf, capturesOn } from './see.js';
 import { replyLabel } from './bc.js';
 import { memo } from './memo.js';
-import { mineWinsToo, realPunish, creditFor } from './punwin.js';
+import { mineWinsToo, realPunish, creditFor, matesNow, MATE_IN } from './punwin.js';
 
 export const HOLD_MOVES = 10;            // the hold goal: this many of his moves above the floor
 export const X = 5;                      // an answer is accepted within X win-chance points of the best move
@@ -230,23 +230,84 @@ export function convNumbers(g, it, rec) {
 }
 
 /* ---------- difficulty and rating ---------- */
-// How hard an item is, as a rating: a bigger swing is easier to see; a quiet best move is harder; a control is 1500.
-export const convRating = it => it.kind === 'punish' ? Math.round(1900 - 8 * Math.min(Number.isFinite(it.swing) ? it.swing : 0, 60) + (it.label === 'quiet' ? 100 : 0)) : 1500;
+// How hard an item is, as a rating: a bigger swing is easier to see; a quiet best move is harder; a control is 1500; a puzzle has its own.
+export const convRating = it => it.src === 'pz' ? it.rating : it.kind === 'punish' ? Math.round(1900 - 8 * Math.min(Number.isFinite(it.swing) ? it.swing : 0, 60) + (it.label === 'quiet' ? 100 : 0)) : 1500;
 
 // How many to offer as new: the punishments of the pool (`ids`) not asked yet, with one control, four at most. seen(id): it has a card.
 export const punNewLeft = (ids, seen) => { const left = ids.filter(id => !seen(id)).length; return left ? Math.min(4, left + 1) : 0; };
 
 // Pick up to n items: 2 punish : 1 control, the controls half tempting and half plain (one of each in a session of 6); what exists, no padding:
 // with few punishments left the controls are fewer too.
-// `taken` ids are never picked. pools = { punish: [item], controlT: [item], controlP: [item] }.
+// `taken` ids are never picked. pools = { punish: [item], fill?: [item], controlT: [item], controlP: [item] }. `fill` (punishments from puzzles)
+// is used only for what `punish` (his own games) does not have.
 export function pickConv(pools, n, { rnd = Math.random, taken = new Set() } = {}) {
   const sh = a => { const x = a.slice(); for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
-  const P = sh(pools.punish.filter(x => !taken.has(x.id))), T = sh(pools.controlT.filter(x => !taken.has(x.id))), L = sh(pools.controlP.filter(x => !taken.has(x.id)));
+  const P = [...sh(pools.punish.filter(x => !taken.has(x.id))), ...(pools.fill || []).filter(x => !taken.has(x.id))], T = sh(pools.controlT.filter(x => !taken.has(x.id))), L = sh(pools.controlP.filter(x => !taken.has(x.id)));
   // fewer punishments than a full session holds: a control for every two of them (a session of one punishment is it and one control, of none: none)
   const nc = Math.min(Math.round(n / 3), T.length + L.length, Math.ceil(Math.min(P.length, n - Math.round(n / 3)) / 2)), np = n - nc, wantT = Math.ceil(nc / 2), wantP = nc - wantT;
   let ct = T.slice(0, wantT), cp = L.slice(0, wantP);
   if (ct.length < wantT) cp = L.slice(0, nc - ct.length); else if (cp.length < wantP) ct = T.slice(0, nc - cp.length);
   return sh([...P.slice(0, np), ...ct, ...cp]);
+}
+
+/* ---------- punishments from puzzles ---------- */
+// His own games give few real punishments, so a session is filled from the bundled puzzles: a puzzle's first move is the mistake, the rest is the
+// punishment. data/conv-pz.json (tools/make_punpz.mjs) holds the chosen ones: [puzzle id, fen before the mistake, "mistake reply ...", rating, kind,
+// [[uci, win], ...] the engine's lines after the mistake]. A puzzle stands in the drill as a game of one move, so every screen reads it as it reads
+// his own: gameId 'pz~<puzzle id>', ply 1, item id 'pun-pz~<puzzle id>-1' (a puzzle id has no '-', so idGame/idPly read it).
+export const PZ_PREFIX = 'pz~';
+export const PZ_KINDS = ['hanging', 'capture', 'check', 'quiet', 'mate'];
+export const isPzGame = gameId => String(gameId).startsWith(PZ_PREFIX);
+export const pzGameId = pid => PZ_PREFIX + pid;
+export const pzPid = gameId => String(gameId).slice(PZ_PREFIX.length);
+export const pzItemId = pid => convId(pzGameId(pid), 1);
+// What a row says on the board: { g, color, opp, oppSan, answer, fenAfter, credit, proof (realPunish of the puzzle's own line, or null), kind } or
+// null when its moves cannot be played. A line that ends in mate within MATE_IN moves is given to realPunish as a forced mate.
+export function pzRead(row) {
+  const [pid, fen, moves] = row, line = String(moves).split(' ');
+  let c, fenAfter, oppSan, color, credit, first, san;
+  try {
+    c = new Chess(fen);
+    const play = u => c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' });
+    const m = play(line[0]); oppSan = m.san; credit = m.captured || ''; fenAfter = c.fen(); color = c.turn();
+    first = play(line[1]); san = first.san;
+    for (const u of line.slice(2)) play(u);
+  } catch (e) { return null; }
+  const pv = line.slice(1), n = Math.ceil(pv.length / 2), mate = c.isCheckmate() && pv.length % 2 === 1 && n <= MATE_IN;
+  const l = { t: mate ? 'm' : 'c', v: (color === 'w' ? 1 : -1) * (mate ? n : 0), pv };
+  const sw = first.captured ? swapOf(fenAfter, pv[0]) : null;
+  const kind = mate || matesNow(fenAfter, pv[0]) ? 'mate' : /\+/.test(san) ? 'check' : sw && sw.net >= 2 ? 'hanging' : first.captured ? 'capture' : 'quiet';
+  const g = { id: pzGameId(pid), color, startFen: fen, uci: [line[0]], san: [oppSan], ev: [{ l: [{ t: 'c', v: 0, pv: [line[0]] }] }, { l: [l] }] };
+  // (worked out only when asked for, the dear part: the same question punShown asks when the answer is shown, so it is asked once)
+  return { g, color, opp: line[0], oppSan, answer: pv[0], fenAfter, credit, kind, get proof() { return realPunish(fenAfter, pv.join(' '), l.t, l.v, credit); } };
+}
+// the drill item of a row, and its record ({ top, lines }: the form of data/conv-ok.json). null for a row that proves nothing. The app passes
+// prove: false for the shipped file, every row of which tests/conv.test.mjs proves: proving a session's rows at once would stall a phone.
+export function pzItem(row, { prove = true } = {}) {
+  const r = pzRead(row); if (!r || (prove && !r.proof)) return null;
+  const label = replyLabel(r.fenAfter, r.answer);
+  return { id: pzItemId(row[0]), kind: 'punish', src: 'pz', pid: row[0], gameId: r.g.id, ply: 1, rating: row[3], answer: r.answer, opp: r.opp, oppSan: r.oppSan, mine: '', san: '', swing: 0, label, loose: looseOf(r.fenAfter, r.opp, r.answer) };
+}
+export const pzGame = row => { const r = pzRead(row); return r && r.g; };
+export const pzRec = row => ({ top: row[5][0][1], lines: row[5].map(([uci, win]) => ({ uci, win })) });
+// Up to n rows near `target` (his puzzle rating), in order of choice: within 150 points, then wider until there are n. Never one of `skip(pid)`.
+// The kinds take turns, so a session is not all loose pieces; `have` (kinds already in it) come last in the turn.
+export function pzChoose(rows, n, { target = 1500, skip = () => false, rnd = Math.random, have = [] } = {}) {
+  const out = [], used = new Set(), count = PZ_KINDS.map(k => have.filter(x => x === k).length);
+  if (n <= 0) return out;
+  for (const band of [150, 300, 600, Infinity]) {
+    const near = rows.filter(r => !used.has(r[0]) && (band === Infinity || Math.abs(r[3] - target) <= band) && !skip(r[0]));
+    const byKind = PZ_KINDS.map((k, i) => near.filter(r => r[4] === i));
+    while (out.length < n) {
+      const open = PZ_KINDS.map((k, i) => i).filter(i => byKind[i].length);
+      if (!open.length) break;
+      const least = Math.min(...open.map(i => count[i])), turn = open.filter(i => count[i] === least), i = turn[Math.floor(rnd() * turn.length)];
+      const [r] = byKind[i].splice(Math.floor(rnd() * byKind[i].length), 1);
+      out.push(r); used.add(r[0]); count[i]++;
+    }
+    if (out.length >= n) break;
+  }
+  return out;
 }
 
 /* ---------- evidence totals (tools and tests) ---------- */
