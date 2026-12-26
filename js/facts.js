@@ -221,6 +221,8 @@ function takes(c, at, need) {
 const ALG = i => 'abcdefgh'[i & 15] + (8 - (i >> 4));
 // Is the mover of `uci` surely `need` pawns up after it? Every answer is played out; then he may take, get out of a check, or check again
 // (`depth` more checks or evasions, each with every answer again). A fork, a skewer, a hanging or a trapped-by-check piece is proved this way.
+// Material already taken counts only if, after each quiet answer of his, a move of mine still keeps it: a grab that walks into a pin, a skewer
+// or a counter-attack is not a win. Neither is one he can better by checking before he takes back.
 // A win that needs a quiet move later is proved only through the moves of `line` (the engine's, from `fen`): they are tried as his too, and
 // every answer of mine is still played out, so a move from the line can only add a proof, never assume one.
 export function winsSurely(fen, uci, need, line = null, depth = line ? 2 : 1, nodes = 4000) {
@@ -241,14 +243,36 @@ function holds(c, need, depth, budget) {
   }
   return true;
 }
+// he may take `spare` back and the win stands. Can he take more by checking first, before he takes back?
+function between(c, spare, budget) {
+  for (const q of legal(c)) {
+    if (swing(q)) continue; // (captures and queenings are quiesce's own)
+    make(c, q);
+    let works = c.isCheck();
+    if (works) for (const e of legal(c).sort((a, b) => swing(b) - swing(a))) {
+      if (--budget.left < 0) break; // (not seen to the end: it works, so nothing is claimed)
+      make(c, e); const mine = swing(e) - quiesce(c, swing(e) + spare, swing(e) + spare + 1); undo(c);
+      if (mine >= -spare) { works = false; break; }
+    }
+    undo(c);
+    if (works) return true;
+  }
+  return false;
+}
 // his turn: can he be `need` up?
 function gets(c, need, depth, budget) {
-  const check = c.isCheck();
-  if (!check && need <= 0) return true;
+  // paid: the material is taken already and his answer was no check. It still has to be kept: his quiet move may be a threat.
+  const check = c.isCheck(), paid = !check && need <= 0;
   const moves = legal(c).sort((a, b) => swing(b) - swing(a));
+  if (paid && !moves.length) return true;
   for (const m of moves) {
-    if (!check && !swing(m)) break;
-    make(c, m); const v = swing(m) - quiesce(c, swing(m) - need, 99), ok = v >= need && !mateInOne(c); undo(c);
+    if (!check && !paid && !swing(m)) break;
+    if (paid && --budget.left < 0) return false;
+    make(c, m);
+    // (a check that takes nothing keeps nothing: it only puts his threat off past what is looked at here)
+    let ok = !(paid && !swing(m) && c.isCheck());
+    if (ok) { const spare = swing(m) - need; ok = swing(m) - quiesce(c, spare, 99) >= need && !mateInOne(c) && !between(c, spare, budget); }
+    undo(c);
     if (ok) return true;
   }
   if (!depth) return false;

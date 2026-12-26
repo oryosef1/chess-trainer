@@ -183,6 +183,19 @@ test('winning material is proved on the board against every answer', () => {
   assert.equal(winsSurely('4k3/8/8/3n4/8/2P5/1P6/4K3 b - - 0 1', 'd5c3', 1), false); // it is: the knight is lost for it
 });
 
+test('a grab is not "won" when a quiet answer takes it back, or a check comes before the recapture', () => {
+  // Qxd5: ...Rd8 pins the queen to the king, and it goes for the rook
+  assert.equal(winsSurely('r7/4k3/8/3p4/8/8/3Q4/3K4 w - - 0 1', 'd2d5', 1), false);
+  // Qxe4: ...Re7 hits the queen, and the knight on e1 cannot be held
+  assert.equal(winsSurely('5k2/p2r1pp1/8/q6p/P3p3/7P/2Q2PP1/3rNRK1 w - - 1 32', 'c2e4', 1), false);
+  // ...Ne2+ and ...Nxc3 look like the queen for two knights, but Ne7+ comes before Kxc3 and picks up more
+  assert.equal(winsSurely('2kr1q1r/1pp2p2/p1Np1P1p/5P2/5n2/P1Q4P/BPP2P2/2KR3R b - - 0 23', 'f4e2', 9), false);
+  // a quiet answer that threatens nothing leaves the pawn won
+  assert.equal(winsSurely('4k3/8/8/3p4/8/8/3Q4/3K4 w - - 0 1', 'd2d5', 1), true);
+  // out of nodes is "not sure"
+  assert.equal(winsSurely('4k3/8/8/3n4/8/2P5/8/4K3 b - - 0 1', 'd5c3', 1, null, 1, 1), false);
+});
+
 test('a pawn is not "won" because the searched line happens not to take back', () => {
   assert.doesNotMatch(wrong('4k3/8/8/3n4/8/2P5/1P4P1/4K3 w - - 0 1', 'g2g3', ['d5c3', 'e1f1', 'e8e7', 'f1e1'], ['e1d2']), /wins|lose/);
   assert.match(wrong('4k3/8/8/3n4/8/2P5/6P1/4K3 w - - 0 1', 'g2g3', ['d5c3', 'e1f2', 'e8e7'], ['c3c4']), /He answers Nxc3 and wins a pawn\./);

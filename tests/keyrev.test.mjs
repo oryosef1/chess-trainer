@@ -357,9 +357,12 @@ test('picking: a move that is within the rule by what the position after it is w
 });
 
 test('reasons: "he does not" is never said from a line too short to show it', () => {
-  const short = pawnGame([line(120, 18, 'e4d5', 'e8d7'), line(110, 18, 'e4e5', 'e8e7')]);
+  // (the pawn he takes must stay taken: the f5 and g6 pawns guard it. Without them the rook picks it up, and "he wins a pawn" is false)
+  const KEPT = '4k3/8/6p1/3p1p2/4P3/8/8/4K2R w - - 0 1';
+  const short = { ...pawnGame([line(120, 18, 'e4d5', 'e8d7'), line(110, 18, 'e4e5', 'e8e7')]), startFen: KEPT };
   assert.equal(K.reason(short, 0, 'e4e5').say, 'After Rh2 he wins a pawn.');
-  const long = pawnGame([line(120, 18, 'e4d5', 'e8d7'), line(110, 18, 'e4e5', 'e8e7', 'h1h3', 'e7e6', 'h3e3', 'e6e7')]);
+  assert.notEqual(K.reason({ ...short, startFen: PAWN }, 0, 'e4e5').say, 'After Rh2 he wins a pawn.');
+  const long = { ...pawnGame([line(120, 18, 'e4d5', 'e8d7'), line(110, 18, 'e4e5', 'e8e7', 'h1h3', 'e7e6', 'h3e3', 'e6e7')]), startFen: KEPT };
   assert.equal(K.reason(long, 0, 'e4e5').say, 'After Rh2 he wins a pawn; after e5 he does not.');
   // and a 2-ply reply proves a win only when every answer is played out: here the pawn is taken back
   const held = pawnGame([line(120, 18, 'e4d5', 'e8d7')], line(-150, 18, 'd5e4', 'e1d2'));
