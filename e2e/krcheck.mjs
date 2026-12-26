@@ -53,7 +53,7 @@ export async function krcheck({ url, browser: given } = {}) {
 
   // one part: a fresh page. tb: how the tablebase answers (none: no connection); file: the backup to load; hook(page) before it is loaded
   async function part(name, fn, { tb = null, file = backup, hook = null } = {}) {
-    if (process.env.CT_ONLY && /^[a-gst]$/.test(process.env.CT_ONLY) && process.env.CT_ONLY !== name) return;
+    if (process.env.CT_ONLY && /^[a-ghst]$/.test(process.env.CT_ONLY) && process.env.CT_ONLY !== name) return;
     const L = await launch({ phone: true, baseURL: url, browser }), { page } = L, errs = errors(page);
     await L.ctx.route(/\/js\/store\.js/, async r => {
       const res = await r.fetch(), body = (await res.text()).replace('export function put(coll, id, body) {', "export function put(coll, id, body) {\n  (window.__puts ||= []).push(coll + '/' + id);");
@@ -196,6 +196,47 @@ export async function krcheck({ url, browser: given } = {}) {
     check('a review with every question answered is done once opened', rev.km === true && rev.done === true, JSON.stringify({ km: rev.km, done: rev.done }));
     await goto(page, 'today'); await sleep(page, 1200);
     check('and the day no longer asks for it', (await asks()) !== x.rid);
+  });
+
+  /* h. the game he brought himself: its first moment confirmed only by the last position of the check. The check is over, and marked so */
+  await part('h', async page => {
+    // a bundled game of that kind, taken in the app's own order (js/app.js deepCheck)
+    const id = await page.evaluate(async () => {
+      const { S, loadOpenings, bookNow } = window.__ct, C = await import('./js/core.js'), R = await import('./js/review.js'), K = await import('./js/keyrev.js'); await loadOpenings();
+      const bundled = await (await fetch('data/games-seed.json')).json();
+      const whole = g => !g.startFen && g.ev && g.ev.length === g.san.length + 1 && g.ev.every(e => e && e.l && e.l.length)
+        && !C.fensOf({ ...g }).some(f => (f.split(' ')[0].match(/[a-z]/gi) || []).length <= 7);
+      const last = bundled.filter(g => g.san.length < 40 && whole(g)).find(g => {
+        const c = { ...g, deep: undefined, ev: g.ev.map(e => { const x = structuredClone(e); delete x.d; return x; }) };
+        for (;;) {
+          const left = C.recheckPlies(c); if (!left.length) return false;
+          c.ev[K.checkNext(c, R.labelGame(c, { book: bookNow() }), left) ?? left[0]].d = 1;
+          const rest = C.recheckPlies(c);
+          if (K.sureMoments(c, R.labelGame(c, { book: bookNow() }), new Set(rest)).length) return !rest.length;
+        }
+      });
+      if (!last) return null;
+      // as a pasted game after its quick pass: in the queue, its values all there, nothing checked
+      const g = structuredClone(last);
+      for (const k of ['deep', 'cls', 'clsv', 'lab', 'labv', 'labm', 'skf', 'skfv']) delete g[k];
+      for (const e of g.ev) delete e.d;
+      g.id = 'krcheck-last'; g.url = ''; g.end = Math.floor(Date.now() / 1000) - 60;
+      window.__last = g;
+      return last.id;
+    });
+    check('a bundled game has its first moment checked last', !!id);
+    if (!id) return;
+    await page.evaluate(async () => {
+      const C = await import('./js/core.js'), g = window.__last, D = window.__dc = { n: 0 }, map = {};
+      C.fensOf({ ...g }).forEach((f, i) => { map[f] = structuredClone(g.ev[i]); });
+      window.__ct.deepSearch = async f => { D.n++; return structuredClone(map[f] || { b: null, l: [] }); };
+      const { S, pumpQueue } = window.__ct;
+      S.sync.hand = g.id; S.queue.push(g); pumpQueue();
+    });
+    await until(page, () => page.evaluate(() => !!window.__ct.S.byId['krcheck-last']), 60000);
+    await sleep(page, 1500);
+    const s = await state(page, 'krcheck-last'), n = await page.evaluate(() => window.__dc.n);
+    check('it is marked checked to the end', n > 0 && s.deep && !s.half && !s.left, `${n} searched, ${JSON.stringify(s)}`);
   });
 
   /* games whose labels are of an older rule, taken in as a start takes them in (not the backup loader): labelled and their facts made in the

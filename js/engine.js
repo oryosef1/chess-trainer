@@ -194,10 +194,15 @@ async function calibrate() {
 }
 const clamp = (x, a, b) => Math.max(a, Math.min(b, Math.round(x)));
 // Node budgets by job, aimed at a time per position on this device.
-//  quick: the first pass over a whole game (and the extension of a short line); deep: the re-check of a key moment; play: an opponent's reply
+//  first: the first pass over a whole game; quick: one short look (the extension of a short line, the analysis board, a repair); deep: the
+//  re-check of a key moment; play: an opponent's reply
+// The first pass stops growing with the device's speed here: from this many nodes a position the review asks about the same moments, and twice
+// as many change it no further (measured, docs/notes/2026-12-26-first-pass.md). A person who pasted a game waits for this pass first.
+export const FIRST_CAP = 500000;
 export function budget(job) {
   const k = kind(), nps = speed(k) || (k === 'full' ? 150000 : 300000);
-  // the first pass: every position of a game, his and his opponent's alike (3 lines for his, 1 for the opponent's)
+  // every position of a game, his and his opponent's alike (3 lines for his, 1 for the opponent's)
+  if (job === 'first') return clamp(nps * 0.35, 80000, FIRST_CAP);
   if (job === 'quick') return clamp(nps * 0.35, 80000, 2500000);
   if (job === 'deep') return clamp(nps * (isPhone() ? 4 : 7), 700000, 30000000);
   // a second, closer look at a move the quick check didn't like: about 1.5 s per position on a phone, 2.5 s on a PC

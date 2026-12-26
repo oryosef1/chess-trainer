@@ -149,7 +149,7 @@ export function etaText(ms) {
 }
 
 // The first, quick pass over a game: one search per position, from where `g.ev` ends (a game saved at ply 20 goes on at 20).
-// Every position gets the same budget ('quick'), his and his opponent's, so both sides' moves are judged from lines of the same kind;
+// Every position gets the same budget ('first'), his and his opponent's, so both sides' moves are judged from lines of the same kind;
 // his positions get 3 lines, his opponent's 1. Lines are made long enough to read (`full`, js/pv.js). A game started here is stamped
 // with ANAV; a game resumed from an older pass keeps what it had (the repair in app.js looks at it).
 // deps: search(fen, opts), budget(job), save(g) (every SAVE_EVERY plies and at the end), progress(done, total), stale() -> true to stop.
@@ -163,7 +163,7 @@ export async function analyseQuick(g, { search, budget, save, progress, stale })
     if (c.isGameOver()) g.ev.push(null);
     else {
       const mine = c.turn() === g.color;
-      const r = await search(fens[i], { nodes: budget('quick'), multipv: mine ? 3 : 1, bg: true, full: true });
+      const r = await search(fens[i], { nodes: budget('first'), multipv: mine ? 3 : 1, bg: true, full: true });
       if (stale && stale()) return false;
       g.ev.push(r);
     }

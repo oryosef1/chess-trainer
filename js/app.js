@@ -982,7 +982,7 @@ async function deepCheck(g, onStep = null, sid = null, { save = null, stale = nu
       g.ev[i] = { ...r, d: 1 };
       if (save && k % 3 === 0) save(g);
       if (onPly) onPly();
-      if (enough && enough()) return k;
+      if (enough && enough() && recheckPlies(g).length) return k; // (after the last one the check is over: the game is marked so, below)
     }
   }
   delete g.half;

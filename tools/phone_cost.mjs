@@ -28,7 +28,7 @@ for (const kind of KINDS) {
       const g = { ...src, ev: [], deep: undefined, thr: undefined }; delete g.cls;
       const t0 = performance.now();
       await sync.analyseQuick(g, { search: engine.search, budget: engine.budget, save: null, progress: null });
-      const tq = performance.now() - t0, qn = engine.budget('quick');
+      const tq = performance.now() - t0, qn = engine.budget('first');
       // the key moments: found on the stored quick pass of the same game (the new one differs a little), then searched at the deep budget
       const h = { ...src, ev: g.ev, deep: undefined }; let k = 0; const t1 = performance.now();
       for (let round = 0; round < 3; round++) {
