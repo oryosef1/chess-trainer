@@ -39,6 +39,7 @@ export const HE_CARDS = {
   '+⟦0⟧ XP · opening moves': '+⟦0⟧ נק׳ ניסיון · מסעי פתיחה',
   '+⟦0⟧ XP · new moves': '+⟦0⟧ נק׳ ניסיון · מסעים חדשים',
   '⟦0⟧ of ⟦1⟧ right first time': '⟦0⟧ מתוך ⟦1⟧ נכון בפעם הראשונה',
+  'Again: ⟦0⟧ of ⟦1⟧': 'שוב: ⟦0⟧ מתוך ⟦1⟧',
   'This one comes back tomorrow:': 'זה חוזר מחר:',
   'These come back tomorrow:': 'אלה חוזרים מחר:',
   'Every move came to you first time.': 'זכרת כל מסע כבר בפעם הראשונה.',

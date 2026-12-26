@@ -11,6 +11,14 @@ export const CLSV = 6; // 3: "back-rank mate" only for a rook or queen mating al
 export const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 export const PIECE_NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 
+/* ---------- a drill session's counter ---------- */
+// The first round counts to its own end; the missed ones then come once more and are counted by themselves, so the total he started with does
+// not grow while he works. q: the session, [{ replay }]; i: the one on screen. -> { again, at, of }
+export function askedAt(q, i) {
+  const again = !!q[i].replay, same = x => !!x.replay === again;
+  return { again, at: q.slice(0, i + 1).filter(same).length, of: q.filter(same).length };
+}
+
 /* ---------- which games come in ---------- */
 // The one filter for import and sync. tc is the PGN TimeControl ("600", "180+2", "1/86400"); mode 'rapid' keeps a base of 600 s and more,
 // 'blitz' also keeps 180 s and more. Bullet and daily games never come in.

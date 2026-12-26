@@ -173,6 +173,12 @@ function nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiv
   return play('games1') || learn2() || play('games2') || step('done', 'See your day', 'everything for today is done.');
 }
 
+// The step "Next in plan" takes. He tapped "Learn first" (at `first`, ms): the learning goes on until it is done or he takes the main
+// button, the game, again (at `play`); a game of his that ended since means he has played. Today's own buttons are not changed by this.
+export function followOn(next, { first = 0, play = 0, games = [] } = {}) {
+  return next.later && first > play && !games.some(g => g.end >= first) ? next.later : next;
+}
+
 // "Learned first: N days": days in a row on which he learned before the first rated game. today: 'YYYY-MM-DD';
 // learnDays: { day: ms the learning was done }; firstGame: { day: ms the first rated game of that day started }
 const DAY_MS = 864e5;
