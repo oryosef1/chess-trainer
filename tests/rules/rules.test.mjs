@@ -13,7 +13,7 @@ const openCode = RULES.slice(m2).split('\n').filter(l => /^\s*\/\/\s+(match |all
 if (!openCode.includes('entitlements')) throw new Error('firestore.rules MODE 2 block not found');
 const openRules = head + openCode + '\n  }\n}\n';
 
-const APPROVED = 'ory7724@gmail.com';
+const APPROVED = 'person1@example.com';
 const mk = async (rules, id) => initializeTestEnvironment({ projectId: id, firestore: { rules, host: '127.0.0.1', port: 8089 } });
 
 // ---------- current mode ----------
@@ -33,7 +33,7 @@ const mk = async (rules, id) => initializeTestEnvironment({ projectId: id, fires
     await assertSucceeds(db.doc('users/alice/data/app/games/g1').delete());
   });
   test('current: all four approved emails work', async () => {
-    for (const e of ['ory7724@gmail.com', 'ory7244@gmail.com', 'yuvalorperelman@gmail.com', 'binip7724@gmail.com'])
+    for (const e of ['person1@example.com', 'person2@example.com', 'person3@example.com', 'person4@example.com'])
       await assertSucceeds(as('u-' + e.length, e).doc('users/u-' + e.length + '/data/app').set({ ok: 1 }));
   });
   test("current: another user's docs are denied (read, write, delete, list)", async () => {
