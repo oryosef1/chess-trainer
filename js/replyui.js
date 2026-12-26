@@ -2,7 +2,7 @@
 // (Hebrew in js/i18n-he-reply.js). This file draws a question and holds a session. app.js gives it what it needs (makeReplyUI(env)): the store (S), the shell
 // (topbar, resultScreen, go, enterSession, cleanup, sfx, addXP, saveMeta, the pace and the plan's counts), the board and the shared demo.
 import { Chess } from '../lib/chess.js';
-import { fensOf, winFor, takenOf, PIECE_NAME } from './core.js';
+import { fensOf, winFor, takenOf, PIECE_NAME, sameMove } from './core.js';
 import * as R from './reply.js';
 import { T } from './replytext.js';
 import { bsSet, btns, showLine, menuAdd } from './bscreen.js';
@@ -189,7 +189,7 @@ export function makeReplyUI(env) {
       } else {
         const [story, won = ''] = whyRows(g, it);
         say = story; wins = won;
-        const other = ok && uci && uci.slice(0, 4) !== it.reply.slice(0, 4) ? PLAYED_TEXT.also(new Chess(fen1).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }).san, it.replySan) : saidSafeOnBlunder ? T.notWasSafe : '';
+        const other = ok && uci && !sameMove(uci, it.reply) ? PLAYED_TEXT.also(new Chess(fen1).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }).san, it.replySan) : saidSafeOnBlunder ? T.notWasSafe : '';
         small = [other, T.better(it.bestSan)].filter(Boolean).join(' ');
       }
       const lastOf = k => (k > 0 ? g.uci[k - 1] : null);

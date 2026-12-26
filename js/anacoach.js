@@ -1,7 +1,7 @@
 // What the coach says about a move tried on the analysis board (or in a line of the game review) and about the threat after it.
 // Pure: engine lines in, sentences out (no DOM, no engine). Mate goes before everything else; what cannot be shown on the board is left unsaid.
 import { Chess } from '../lib/chess.js';
-import { classifyGame, uciToSan, nullMoveFen, winFor, captureNet, pvLoss } from './core.js';
+import { classifyGame, uciToSan, nullMoveFen, winFor, captureNet, pvLoss, sameMove } from './core.js';
 import { explain, explainBetter, mateWords } from './explain.js';
 import { winningWords } from './truth.js';
 import { looseOf, looseFree } from './conv.js';
@@ -14,7 +14,7 @@ const GOOD = ['best', 'excellent', 'good'], SET = { brilliant: () => RT.brillian
 // game is over); label, loss, wb, wa, best: js/review.js labelMove's. `mine`: the mover is the side the board is seen from; the other side's
 // move is never told as "you". `top`: say so when the move was the engine's first. -> { lines (a line may be a list of sentences), warn }
 export function moveWords({ fenBefore, fenAfter, uci, san, before, after, label, loss, wb, wa, best, mine = true, top = false }) {
-  const mover = fenBefore.split(' ')[1], bestSan = uciToSan(fenBefore, best), differs = best.slice(0, 4) !== uci.slice(0, 4);
+  const mover = fenBefore.split(' ')[1], bestSan = uciToSan(fenBefore, best), differs = !sameMove(best, uci);
   const bad = !GOOD.includes(label) && !SET[label], over = new Chess(fenAfter).isGameOver();
   const mate = mateWords({ fenBefore, fenAfter, uci, me: mover, best: before.l[0], reply: after && after.l[0], bad });
   let lines = [], warn = bad && label !== 'inaccuracy';

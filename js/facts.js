@@ -2,7 +2,7 @@
 // threatens, what the move gave up, what the better move does, whether an earlier threat still works, and what a punishment saves, attacks and
 // wins by the end of its line. Pure (no DOM); no sentence here rests on an evaluation. Hebrew: js/i18n-he-explain.js; tests/reasons.test.mjs; tools/check_reasons.mjs checks every one on real positions.
 import { Chess } from '../lib/chess.js';
-import { PIECE_NAME, attacksFrom, seeGain, nullMoveFen, captureNet, pvToSan } from './core.js';
+import { PIECE_NAME, attacksFrom, seeGain, nullMoveFen, captureNet, pvToSan, sameMove } from './core.js';
 import { settledTrade, tradeOf, wonWords } from './trade.js';
 
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
@@ -154,7 +154,7 @@ export function missedFact(fen, played, best, san) {
 // is his best answer, when it now mates, or when it is a capture that still wins material. `reply`: the line searched after my move (uci).
 // `mate`: the threat was a mate in one, and only a mate is that threat still.
 export function threatStands(fenAfter, reply, move, mate = false) {
-  if (!mate && reply && reply[0] && reply[0].slice(0, 4) === move.slice(0, 4)) return true;
+  if (!mate && reply && reply[0] && sameMove(reply[0], move)) return true;
   const c = new Chess(fenAfter), m = play(c, move);
   if (!m) return false;
   return c.isCheckmate() || (!!m.captured && captureNet(fenAfter, move) >= 1);

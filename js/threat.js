@@ -3,7 +3,7 @@
 // lines are always re-read from the game: g.thr = { v: 1, k: [plies searched], p: { [ply]: { nm: lines, r: lines } } } (nm: the null-move
 // position, r: the real one, both MultiPV 3, white POV like g.ev).
 import { Chess } from '../lib/chess.js';
-import { fensOf, winFor, nullMoveFen, captureNet, threatOf, quietOf, pvLoss, pvGain, replayLine, attacksFrom, uciToSan, pvToSan, VAL, PIECE_NAME } from './core.js';
+import { fensOf, winFor, nullMoveFen, captureNet, threatOf, quietOf, pvLoss, pvGain, sameMove, replayLine, attacksFrom, uciToSan, pvToSan, VAL, PIECE_NAME } from './core.js';
 import { forcingMoves } from './forcing.js';
 import { tradeOf, wonWords, amountWords } from './trade.js';
 import { blunderItem } from './bc.js';
@@ -204,7 +204,7 @@ export function parryKind(fen, T, uci, line = null) {
   if (m.to === from) return 'take';
   // (not when it can be taken where it lands: then he has traded it or left it in another attack, not moved it out)
   if (tgt && m.from === tgt.sq && !c.moves({ verbose: true }).some(x => x.captured && x.to === m.to && captureNet(c.fen(), x.from + x.to + (x.promotion || '')) >= 2)) return 'move';
-  if (/[+#]/.test(m.san) || (line && line.length && line[0].slice(0, 4) === uci.slice(0, 4) && pvGain(fen, line, me, 8).gain >= 2)) return 'hit';
+  if (/[+#]/.test(m.san) || (line && line.length && sameMove(line[0], uci) && pvGain(fen, line, me, 8).gain >= 2)) return 'hit';
   if (tgt && tgt.piece !== 'k' && tgt.sq !== m.to && tgt.sq !== m.from) { // (a mate threat's king is not "guarded": it is blocked, or the mate is stopped)
     const def = b => { let n = 0; for (const row of b.board()) for (const p of row) if (p && p.color === me && p.square !== tgt.sq && attacksFrom(b, p.square).includes(tgt.sq)) n++; return n; };
     if (def(c) > def(new Chess(fen))) return 'guard';
@@ -227,12 +227,12 @@ export function threatCarried(fen, T, uci, line = null) {
     const back = now.fen(), counter = Math.max(0, ...now.moves({ verbose: true }).filter(x => x.captured && x.to !== t.to).map(x => captureNet(back, x.from + x.to + (x.promotion || ''))));
     if (captureNet(after, T.move) - took - counter >= 2) return T.move;
   }
-  const reply = line && line[0] && line[0].slice(0, 4) === uci.slice(0, 4) ? line.slice(1) : [];
+  const reply = line && sameMove(line[0], uci) ? line.slice(1) : [];
   if (!reply.length) return null;
   const mate = replayLine(after, reply, me).mate;
   if (T.mate) return mate ? reply[0] : null;
   if (!mate && pvLoss(after, reply, me, 6, took).loss < 2) return null;
-  if (mate || reply[0].slice(0, 4) === T.move.slice(0, 4)) return reply[0];
+  if (mate || sameMove(reply[0], T.move)) return reply[0];
   const tgt = targetOf(T, me); if (!tgt || tgt.piece === 'k') return null;
   let sq = tgt.sq === m.from ? m.to : tgt.sq;
   const walk = new Chess(after);

@@ -3,7 +3,7 @@
 // or the first move of a Lichess puzzle (an unsafe item, `puzzleItem` below: the puzzle row holds the position and the refutation).
 // What the drill and the lesson say after his reply (bcRows) is told by js/explain.js (narrate, visibleLoss) in the sentences of js/bctext.js.
 import { Chess } from '../lib/chess.js';
-import { fensOf, winFor, seeGain, uciToSan, pvToSan, pvLoss, creditOf, takenOf } from './core.js';
+import { fensOf, winFor, seeGain, uciToSan, pvToSan, pvLoss, creditOf, takenOf, sameMove, goodMoves } from './core.js';
 import { tradeOf, wonWords, amountWords } from './trade.js';
 import { forcingMoves } from './forcing.js';
 import { memo } from './memo.js';
@@ -186,7 +186,7 @@ export const bcShownLine = (it, tv, pv, R) => (it.kind === 'safe' && tv ? [it.te
 export function temptStored(g, it) {
   const ev = g.ev[it.ply + 1], me = g.color, best = winFor(ev.l[0], me);
   for (const l of ev.l.slice(1)) {
-    if (!l.pv || l.pv.length < 2 || l.pv[0].slice(0, 4) !== it.tempt.slice(0, 4)) continue;
+    if (!l.pv || l.pv.length < 2 || !sameMove(l.pv[0], it.tempt)) continue;
     const w = winFor(l, me);
     if (w - best >= 10) return { answer: l.pv[1], winAfter: w };
   }
@@ -231,9 +231,11 @@ export function puzzleItem(p) {
 // Is `uci` (his reply, played for the opponent) right? The puzzle's move, or any move that mates at once (Lichess accepts every mate in one).
 export function pzAccepts(it, uci) {
   if (!uci) return false;
-  if (uci.slice(0, 4) === it.answer.slice(0, 4)) return true;
+  if (sameMove(uci, it.answer)) return true;
   try { const c = new Chess(it.fenAfter); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); return c.isCheckmate(); } catch (e) { return false; }
 }
+// The moves a position's lines call good for `color`, as SAN, the best first. A promotion is its own move: c1=Q is never c1=N.
+export const goodSans = (fen, ev, color) => goodMoves(ev, color).map(u => uciToSan(fen, u));
 // The facts drill A says about a puzzle item (as bcFacts does for a game item).
 export function pzFacts(it) {
   const reply = pvToSan(it.fenAfter, it.line, 6);

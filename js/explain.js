@@ -1,6 +1,6 @@
 // Turns checked facts into short sentences. Every sentence states a computed fact.
 import { Chess } from '../lib/chess.js';
-import { PIECE_NAME, takenOf, nullMoveFen, goodMoves, fensOf, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain, winFor, visibleLoss, captureNet, cpDropOf, cpFor, classifyGame } from './core.js';
+import { PIECE_NAME, takenOf, nullMoveFen, goodMoves, fensOf, sameMove, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain, winFor, visibleLoss, captureNet, cpDropOf, cpFor, classifyGame } from './core.js';
 import { tradeOf, heldTrade, settledTrade, surer, lower, wonWords, endWords, isEven, amountWords, worthWords } from './trade.js';
 import { threatLine, betterFact, missedFact, winsSurely, shapeLine, trapsMine, pinnedAlready } from './facts.js';
 import { shownLater, costLine, bestWins } from './reason.js';
@@ -284,8 +284,8 @@ export function explain(g, e) {
   if (e.oppJustBlundered && e.ply > 0 && g.uci[e.ply - 1]) {
     const lo = looseOf(fenBefore, g.uci[e.ply - 1], e.best);
     // only when the capture is the best move or an accepted one: else the line would point away from the answer
-    const acc = new Set([e.best, ...goodMoves(before, me)].filter(Boolean).map(u => u.slice(0, 4)));
-    if (lo && acc.has(lo.uci.slice(0, 4))) { out.lines.push((looseFree(lo) ? CT.looseLine : CT.looseLineHalf)(lo.piece, lo.square, lo.san, lo.net)); out.punD = true; looseLine = true; }
+    const acc = [e.best, ...goodMoves(before, me)].filter(Boolean);
+    if (lo && acc.some(a => sameMove(a, lo.uci))) { out.lines.push((looseFree(lo) ? CT.looseLine : CT.looseLineHalf)(lo.piece, lo.square, lo.san, lo.net)); out.punD = true; looseLine = true; }
   }
   // Count the swap (docs/specs/2026-12-16-safe-captures.md): his own capture and the retake. A miscount or an even trade says the swap, never "hung a piece".
   let kind = e.kind, swapS = null;

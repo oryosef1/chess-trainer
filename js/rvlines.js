@@ -5,13 +5,12 @@
 // Pure but for the engine, which the screen hands in (search, quick, owner): no DOM, no store. The screen (vGame in js/app.js) keeps the board.
 import { Chess } from '../lib/chess.js';
 import { labelMove } from './review.js';
-import { winFor } from './core.js';
+import { winFor, sameMove } from './core.js';
 import { moveWords } from './anacoach.js';
 import { T as RT } from './reviewtext.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-// the same move: its squares, and its promotion (a queen when none is named)
-export const sameMove = (a, b) => !!a && !!b && a.slice(0, 4) === b.slice(0, 4) && (a[4] || 'q') === (b[4] || 'q');
+export { sameMove };
 // a move in a position -> { uci, san, fen, over } or null when it is not legal there
 export function legal(fen, uci) {
   const c = new Chess(fen);
