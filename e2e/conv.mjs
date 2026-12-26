@@ -252,7 +252,8 @@ export async function conv({ url, browser }) {
       { const t = await text(page), msg = (await page.textContent('#msg')).replace(/\s+/g, ' ').trim(), fact = await page.evaluate(async () => {
           const P = await import('/js/punwin.js'), { T } = await import('/js/convtext.js'), ct = window.__ct, it = window.__e2e.punA, l = ct.convRecSync(it).lines[0];
           const g = ct.S.games.find(x => x.id === it.gameId);
-          return P.rightFact(T, window.__tbFen, l.uci, { pv: l.pv, credit: P.creditFor(g, it.ply) });
+          const F = await import('/js/facts.js');
+          return P.rightFact(T, window.__tbFen, l.uci, { pv: l.pv, credit: P.creditFor(g, it.ply) }) || P.howSay(window.__tbFen, l.uci, F.punSay(T, window.__tbFen, it, l.pv, null), true) || null;
         }, await page.evaluate(async () => { const { fensOf } = await import('/js/core.js'), it = window.__e2e.punA; window.__tbFen = fensOf(window.__ct.S.games.find(x => x.id === it.gameId))[it.ply]; }));
         if (full) check(/Right/.test(msg) && (fact ? t.includes(fact) && !/punishes it/.test(t) : /punishes it/.test(t)) && !/comes back/.test(t), tag(`right: ${t.slice(0, 200).replace(/\n/g, ' ')} (provable: ${fact})`)); }
       await he('drill D right'); await scroll('drill D right');
