@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { classifyGame, CLSV, missedWin } from '../js/core.js';
+import { classifyGame, CLSV, missedWin, endgameEvents } from '../js/core.js';
 import { Chess } from '../lib/chess.js';
 import { labelCounts } from '../js/review.js';
 import { keyIndex, findSame, addKey } from '../js/sync.js';
@@ -207,4 +207,22 @@ test('a missed win is one only when the best move had 65% or more', () => {
   assert.equal(win.kind, 'missed'); assert.equal(save.kind, 'missed');
   assert.equal(missedWin(win), true, `best move ${win.wb}%`);
   assert.equal(missedWin(save), false, `best move ${save.wb}%: a plain mistake`);
+});
+
+/* ---------- your own endgames: no position under 45%, one per few moves ---------- */
+// White to move, a rook ending from a FEN; the stored best line decides the start's win chance.
+const endingEvent = bestCp => {
+  const fen = '6k1/5ppp/8/8/8/8/r4PPP/1R4K1 w - - 0 40', c = new Chess(fen), m = c.move('h3');
+  const g = { id: 'eg', startFen: fen, color: 'w', san: [m.san], uci: [m.from + m.to], clk: [], tc: '600', result: 'resigned',
+    ev: [{ l: [{ t: 'c', v: bestCp, pv: ['b1b8'] }] }, { l: [{ t: 'c', v: -900, pv: ['a2a1'] }] }] };
+  return classifyGame(g).events[0];
+};
+test('an own endgame is offered from 45% up, and once per stretch of 6 plies', () => {
+  const even = endingEvent(0), worse = endingEvent(-90);
+  assert.equal(even.endgame, true); assert.ok(worse.wb >= 40 && worse.wb < 45, String(worse.wb));
+  assert.deepEqual(endgameEvents([even]), [even]);
+  assert.deepEqual(endgameEvents([worse]), [], 'under 45%: not "about equal"');
+  const at = ply => ({ ...even, ply }), plies = (evs, done) => endgameEvents(evs, done).map(e => e.ply);
+  assert.deepEqual(plies([at(60), at(64), at(66), at(68), at(80)]), [60, 68, 80]);
+  assert.deepEqual(plies([at(60), at(64)], e => e.ply === 64), [64], 'the one he has done stands for the stretch');
 });

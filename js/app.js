@@ -12,7 +12,7 @@ import { tone as VT, opener as VO, signoff as VS, VOICES, NAME as VNAME, BLURB a
 import { hasClocks, clockAt, spentAt, timeStats, clockText, spentText, spentTone, TROUBLE } from './rvtime.js'; // the review's clocks (js/rvtime.js)
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, labelsOfAsync, labelsReady, compactLabels, primeLabels, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
-import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, askedAt, missedWin } from './core.js';
+import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, askedAt, missedWin, endgameEvents } from './core.js';
 import { drawHeld } from './kpk.js';
 import { checkNext, sureMoments } from './keyrev.js';
 import { keyReview } from './keyrevui.js'; // the game review's start, key moments and end (js/keyrevui.js)
@@ -11008,10 +11008,8 @@ const EG_PUZ = [['pawnEndgame', 'Pawn endgames'], ['rookEndgame', 'Rook endgames
 // endgame moments from your games where you went wrong: newest first, ones you've already won again last
 function egMoments() {
   const done = new Set(S.meta.egGames || []), out = [];
-  for (const g of S.games) for (const e of S.cls[g.id].events) {
-    if (!e.endgame || e.kind === 'deep' || e.wb < 40 || e.wb > 88) continue;
+  for (const g of S.games) for (const e of endgameEvents(S.cls[g.id].events, x => done.has(`${g.id}-${x.ply}`)))
     out.push({ g, e, key: `${g.id}-${e.ply}`, done: done.has(`${g.id}-${e.ply}`) });
-  }
   return out.filter(x => !x.done).concat(out.filter(x => x.done));
 }
 function egMine(list, i, wins) {
