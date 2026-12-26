@@ -5,7 +5,7 @@
 // Sentences are English templates; js/i18n-he-keyrev.js holds the Hebrew of every one of them (tests/keyrev.test.mjs).
 import { Chess } from '../lib/chess.js';
 import { fensOf, winFor, takenOf, material, goodMoves, resultScore, seeGain, tacticOf, PIECE_NAME, VAL } from './core.js';
-import { tradeOf, settle, amountWords } from './trade.js';
+import { tradeOf, settledTrade, settle, amountWords } from './trade.js';
 import { stands } from './explain.js';
 import { winsSurely, threatLine, shapeLine } from './facts.js';
 import { gradeTry, gradeMove, sameMove, repairs, doubtful, confirmRight, TOL } from './retry.js';
@@ -124,19 +124,22 @@ function endOf(fen, uci) {
 // What the side to move at `fen` wins along `pv`: looked at after each of the other side's replies (never in the middle of an exchange), from
 // the first such point where it is ahead, the SMALLEST gain to the end of the line. So a pawn taken now is one pawn, even when the stored line
 // later happens to pick up another, and what is given back is not won. What first shows up after the third reply is not the move's doing.
-// `credit`: the piece letter the other side took with the move just before (not won twice).
+// `credit`: the piece letter the other side took with the move just before (not won twice). `open`: a reply that is itself a capture leaves the
+// exchange open there, and it is played out: without that a pawn won four moves ago reads as nothing because the line happens to stop between
+// his capture and my recapture (used only by missedWin).
 // -> { n: points won, words: 'a rook' | 'two pawns' | 'the exchange' | 'a piece' | ... } ({ n: 0 } when nothing is won)
-export function winsAlong(fen, pv, credit = '') {
+export function winsAlong(fen, pv, credit = '', open = false) {
   const side = fen.split(' ')[1], other = side === 'w' ? 'b' : 'w', c = new Chess(fen);
   let n = 0, mate = false;
+  const took = [];
   for (const u of (pv || []).slice(0, 10)) {
-    try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { break; }
+    try { took.push(!!c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }).captured); } catch (e) { break; }
     n++; if (c.isCheckmate()) { mate = true; break; }
   }
   let t = null;
   for (let k = 2; k <= n + 1; k += 2) {
     if (k > n && !(mate && n % 2)) break; // (a mate ends the line after his own move: that position is settled too)
-    const at = tradeOf(fen, pv, other, Math.min(k, n), credit);
+    const i = Math.min(k, n), at = (open && took[i - 1] ? settledTrade : tradeOf)(fen, pv, other, i, credit);
     if (t ? at.net < t.net : at.net >= 1 && k <= 6) t = at;
   }
   if (!t || t.net < 1) return { n: 0, words: '' };
@@ -344,6 +347,10 @@ export function reason(g, ply, uci, searched = null) {
       return done('loses', line && winsNothing(afterOf(fen, uci), rest, mine) ? `After ${played} he wins ${pun.words}; after ${m} he does not.` : pun.say, { words: pun.words });
     }
   }
+  // nothing of mine is taken after the move he played, and it wins nothing: what the move cost is the material the better one wins. That is the
+  // reason, before anything about what he threatens.
+  const missed = line && !(pun && pun.n) && missedWin(g, ply, uci, line);
+  if (missed) return done(missed.back ? 'back' : 'wins', missed.back ? `${m} wins back ${missed.words}.` : `${m} wins ${missed.words}.`, { words: missed.words });
   const s = moveSay(fen, uci, true, g.uci[ply]);
   // (that it gives check, alone, is no reason)
   if (s && s !== `${m} gives check.` && concrete(s) && /attacks|pins|check|safe|no longer|idea/.test(s) && s.split(/\s+/).length <= 16) return done('move', s);
@@ -361,6 +368,18 @@ export function reason(g, ply, uci, searched = null) {
     }
   }
   return done('plain', `${m} was stronger than ${played}.`);
+}
+
+// The better move's win, read with the open exchange played out (winsAlong `open`). Said only when the board proves it against every answer
+// (winsSurely, not merely a long line) and the move he played wins nothing at all. -> { words, back } or null
+function missedWin(g, ply, uci, line) {
+  const fens = fensOf(g), fen = fens[ply], me = g.color, reply = g.ev[ply + 1] && g.ev[ply + 1].l && g.ev[ply + 1].l[0];
+  if (!reply || winFor(line, me) < 45) return null;
+  const credit = ply ? takenOf(fens[ply - 1], g.uci[ply - 1]) : '';
+  const won = winsAlong(fen, line.pv, credit, true);
+  if (!won.n || !won.words || (won.n < 3 && winFor(line, me) - winFor(reply, me) >= 30)) return null;
+  if (!winsSurely(fen, line.pv[0], won.n + (VAL[credit] || 0), line.pv) || winsAlong(fen, [g.uci[ply], ...reply.pv], '', true).n) return null;
+  return { words: won.words, back: balance(fen, me) < 0 };
 }
 
 // The answer's one sentence names the better move first ("After e5 he answers dxe5" alone never said what to play instead).
