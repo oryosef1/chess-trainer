@@ -6665,6 +6665,8 @@ async function vModels() {
   wireBackTo('structure');
   wireMain(m && (() => go('model-' + next)));
 }
+// Lichess broadcast games are CC BY-SA 4.0: the credit names the source and the licence, links it and says what was added (LICENSES.md)
+const broadcastCredit = url => { if (!/^https:\/\/lichess\.org\/broadcast\//.test(url || '')) return ''; const he = getLang() === 'he'; return `<span data-notr> · ${he ? 'המהלכים משידורי <bdi dir="ltr">Lichess</bdi>, רישיון ' : 'Moves from Lichess broadcasts, licence '}<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener"><bdi dir="ltr">CC&nbsp;BY-SA&nbsp;4.0</bdi></a>${he ? '; ההערות והשאלות נוספו.' : '; notes and questions added.'}</span>`; };
 // `from`: opened from the structure of the week ('week', or a structure's id), or from an opening's page ('op' and its tree):
 // leaving and finishing go back there
 async function vModel(idx, from, tree) {
@@ -6673,7 +6675,7 @@ async function vModel(idx, from, tree) {
   const op = from === 'op' && TREES[tree];
   const back = op ? op.route : !from ? 'models' : from === 'week' ? 'structure' : 'structure-' + from;
   const flow = 'model:' + idx, cid = contentId(m.san);
-  const credit = m.event ? `<p class="note" id="credit"><bdi data-notr>${esc(m.event)}, ${esc(m.year)}</bdi>${m.url ? ` · <a href="${esc(m.url)}" target="_blank" rel="noopener">Source</a>` : ''}</p>` : '';
+  const credit = m.event ? `<p class="note" id="credit"><bdi data-notr>${esc(m.event)}, ${esc(m.year)}</bdi>${m.url ? ` · <a href="${esc(m.url)}" target="_blank" rel="noopener">Source</a>` : ''}${broadcastCredit(m.url)}</p>` : '';
   modelScreen(m, MODEL_KINDS[m.kind], {
     close: back, credit, kept: AT.load(flow, cid), onState: state => AT.save(flow, cid, state.k, state),
     onFinish: found => {
