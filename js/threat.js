@@ -5,7 +5,7 @@
 import { Chess } from '../lib/chess.js';
 import { fensOf, winFor, nullMoveFen, captureNet, threatOf, quietOf, pvLoss, pvGain, sameMove, replayLine, attacksFrom, uciToSan, pvToSan, VAL, PIECE_NAME } from './core.js';
 import { forcingMoves } from './forcing.js';
-import { tradeOf, wonWords, amountWords } from './trade.js';
+import { tradeOf, heldTrade, wonWords, amountWords } from './trade.js';
 import { blunderItem } from './bc.js';
 import { punishItem } from './conv.js';
 
@@ -242,16 +242,39 @@ export function threatCarried(fen, T, uci, line = null) {
   }
   return null;
 }
+// What may be said of my move `uci` against his threat (fen: the real position, me to move; T: threatOf; reply: the engine line of the position
+// after uci, his answer first, or null; w, best: my win chance after uci and after the best move). -> { kind, carried }: 'carried' (he still
+// carries the threat out, `carried` is the move) | 'mate' (his answer mates me) | 'material' (his line leaves me material down that my move did
+// not take, the captures played out) | 'lost' (the game goes: 25% or less, 20 or more under the best) | 'dealt'. A move that drops material
+// or the game is never one that "deals with it", even when the threat itself is gone (Qh3 gxh3 does not carry out Bxb7).
+export function stopClaim(fen, T, uci, reply = null, w = null, best = null) {
+  const carried = threatCarried(fen, T, uci, [uci, ...((reply && reply.pv) || [])]), out = kind => ({ kind, carried });
+  if (carried) return out('carried');
+  const me = fen.split(' ')[1];
+  let c; try { c = new Chess(fen); } catch (e) { return out('dealt'); }
+  const m = mv(c, uci); if (!m) return out('dealt');
+  const after = c.fen(), pv = (reply && reply.pv) || [], took = m.captured || '';
+  if (reply && ((reply.t === 'm' && winFor(reply, me) < 50) || replayLine(after, pv, me, pv.length).mate)) return out('mate');
+  if (pv.length && Math.min(pvLoss(after, pv, me, 6, VAL[took] || 0).loss, heldTrade(after, pv, me, 6, took).net) >= 1) return out('material');
+  return out(w != null && best != null && w <= 25 && best - w >= 20 ? 'lost' : 'dealt');
+}
 // A wrong answer to "what does he want?" that still threatens something: his move `uci` in the null-move position `nm` with my best answer
 // `reply` (a line of the position after it). Only then may it be called a smaller threat: with a free move almost any quiet move gains
-// 10 win points, and most of them threaten nothing. It mates, or it wins material within its first two moves.
+// 10 win points, and most of them threaten nothing. It mates, or it wins material within its first two moves, or later when each of his moves
+// up to the win is a check or a capture (two checks, then the piece falls: nothing I could do in between).
 export function smallerThreat(nm, uci, reply, me) {
   if (reply && reply.t === 'm' && winFor(reply, me) < 50) return true;
   const line = [uci, ...((reply && reply.pv) || [])], r = replayLine(nm, line, me);
   if (r.mate) return true;
   if (r.loss < 1) return false;
   const at = pvLoss(nm, line, me, 6, 0, 1).at;
-  return at >= 0 && at <= 3;
+  return at >= 0 && (at <= 3 || forcing(nm, line, at));
+}
+// every move of his (the even plies) before ply `at` of the line is a check or a capture
+function forcing(fen, line, at) {
+  const c = new Chess(fen);
+  for (let k = 0; k <= at && k < line.length; k++) { const m = mv(c, line[k]); if (!m) return false; if (k % 2 === 0 && !m.captured && !/[+#]/.test(m.san)) return false; }
+  return true;
 }
 // the squares strictly between two squares on one line (none when they are not on a rank, file or diagonal)
 export function between(a, b) {

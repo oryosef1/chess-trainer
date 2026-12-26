@@ -107,7 +107,7 @@ import { judgeWin, mayWin, rightFact, howSay, creditFor, CLEAR_WIN } from './pun
 import { convLessonSteps } from './convlesson.js';
 import { threatStands, punSay, extendLine, betterWas } from './facts.js';
 import { moveWords, threatWords } from './anacoach.js';
-import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, threatCarried, smallerThreat, ownerOf, thrQueue, refMoves, thrSearchGame, THR_V } from './threat.js';
+import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, stopClaim, smallerThreat, ownerOf, thrQueue, refMoves, thrSearchGame, THR_V } from './threat.js';
 import { T as TT } from './thrtext.js';
 import { makeReplyUI } from './replyui.js';
 import { makeSlowUI } from './slowpzui.js'; // Slow puzzles (#slow): 5 a day, no clock (docs/specs/2026-12-22-slow-puzzles.md)
@@ -8784,7 +8784,7 @@ function thrStop(it, g, { T0, F, deep, ok1, mult, secs, replay, onGraded, onNext
       if (j.after) { reply = j.after; line = [uci, ...(j.after.pv || [])]; } else if (!line) line = [uci];
       if (j.bestLine) { bestUci = j.bestLine.pv[0]; top = [j.bestLine]; }
     }
-    const carried = threatCarried(fen, T0, uci, line), dealt = !carried;
+    const claim = stopClaim(fen, T0, uci, reply, w, best), carried = claim.carried, dealt = !carried;
     const san = m.san, ok = ok1 && ok2;
     ok2 ? sfx.good() : sfx.bad();
     if (ok2 && !replay) addXP(4, TT.xp);
@@ -8793,7 +8793,7 @@ function thrStop(it, g, { T0, F, deep, ok1, mult, secs, replay, onGraded, onNext
     if (ok2) {
       const k = parryKind(fen, T0, uci, line);
       if (k === 'hit') said = TT.rightHit(san);
-      else if (!dealt) said = TT.rightOk(san);
+      else if (claim.kind !== 'dealt') said = TT.rightOk(san);
       else {
         said = TT.rightStop(san);
         const tg = F.T && thrTarget(F);
@@ -8804,7 +8804,8 @@ function thrStop(it, g, { T0, F, deep, ok1, mult, secs, replay, onGraded, onNext
       }
     } else {
       const bestSan = bestUci ? uciToSan(fen, bestUci) : null;
-      said = dealt && bestSan && w != null ? TT.half2(san, bestSan) : TT.notDealt(san, carried || (line && line[1]) ? uciToSan(c.fen(), carried || line[1]) : F.threatSan);
+      const not = { dealt: TT.half2, mate: TT.mated, material: TT.drops, lost: TT.worse }[claim.kind]; // (dealt: only then "deals with it")
+      said = not && bestSan && w != null ? not(san, bestSan) : TT.notDealt(san, carried || (line && line[1]) ? uciToSan(c.fen(), carried || line[1]) : F.threatSan);
     }
     bsSet(view, ok2 ? 'right' : 'wrong', { say: said });
     // a worse move: why, at once (the first reason) and in full behind "Show me", each half with its line on the board
