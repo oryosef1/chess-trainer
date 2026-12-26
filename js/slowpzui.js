@@ -22,7 +22,7 @@ export function makeSlowUI(d) {
   function ownWanted() {
     const due = dueItems('pos').map(it => ({ id: it.id, g: it.gameId, ply: it.ply }));
     const fresh = positionCandidates().sort((a, b) => b.g.end - a.g.end).map(c => ({ id: c.id, g: c.g.id, ply: c.e.ply }));
-    return [...due, ...fresh].filter(o => moment(o.g, o.ply));
+    return [...due, ...fresh].filter(o => moment(o.g, o.ply) && SL.oneBest(S.byId[o.g], o.ply)); // (the others still come in Missed positions)
   }
   function build(date, round) {
     const P = puzState();
