@@ -104,7 +104,6 @@ step, due, reps and lapses; a moment with no owner is dropped). The Train row st
 75% after it, `stillAGame` in `js/truth.js`) and remembers each answer in a deck record of its own, kind `fhr` (`fhr-<gameId>-<ply>`), graded, stored and synced like
 the records of Check his reply; not kind `ref` and not an `r-` id, so it does not give the moment to this drill in `ownerOf`. The line (`replyLine`): the missed
 ones that are back (the next day), then new ones, then right ones, the longest ago first; one answered today is not asked again that day. A position is never retired.
-The owner has 12 `ref` items today.
 
 ## Drill T, "His threats"
 
