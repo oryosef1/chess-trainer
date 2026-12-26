@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { fensOf, classifyGame, winFor, cpOf } from '../js/core.js';
-import { servedByDrill, looseOf, controlKind, punishItem, controlItem, controlCandidates, punishPool, convItemAt, acceptedOf, judgeMove, recordOk, holdFloor, holdStep, holdTB, holdFloorAfter, HOLD_MOVES, convStats, pickConv, convRating, legalCount, rookNext, X, pickSpare } from '../js/conv.js';
-import { mineWinsToo } from '../js/punwin.js';
+import { servedByDrill, punProof, punNewLeft, looseSaysAll, looseOf, controlKind, punishItem, controlItem, controlCandidates, punishPool, convItemAt, acceptedOf, judgeMove, recordOk, holdFloor, holdStep, holdTB, holdFloorAfter, HOLD_MOVES, convStats, pickConv, convRating, legalCount, rookNext, X, pickSpare } from '../js/conv.js';
+import { mineWinsToo, realPunish } from '../js/punwin.js';
+import { ownerOf } from '../js/threat.js';
 
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const BACKUP = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
@@ -173,14 +174,19 @@ test('real data: pool sizes and totals equal an independent loop, conv-ok.json i
   // moments where the move he played would itself pass the winning-move rule (js/punwin.js) are no longer questions
   let gameWins = 0; for (const g of games) for (const e of eventsOf(g)) if (e.oppJustBlundered && e.ply > 0 && g.uci[e.ply].slice(0, 4) !== String(e.best).slice(0, 4) && mineWinsToo(g, e.ply)) gameWins++;
   assert.ok(gameWins <= pn / 10, `few moments are dropped: ${gameWins} of ${pn}`);
-  assert.equal(P.length, pn - gameWins); assert.equal(C.length, cc);
+  // and so are those whose answer wins nothing real (js/punwin.js realPunish): most of them
+  let nothing = 0; for (const g of games) for (const e of eventsOf(g)) if (e.oppJustBlundered && e.ply > 0 && (g.uci[e.ply].slice(0, 4) === String(e.best).slice(0, 4) || !mineWinsToo(g, e.ply)) && !punProof(g, e.ply, e.best)) nothing++;
+  assert.ok(P.length >= 20, 'punishments ' + P.length);
+  assert.equal(P.length, pn - gameWins - nothing); assert.equal(C.length, cc);
   console.log(`# ${games.length} games: ${st.games} at +3 on two of his moves (${st.won} won), ${st.oppBlunders} opponent blunders, ${st.missedPunish} missed; punish pool ${P.length}, control candidates ${C.length}`);
   // conv-ok.json
   const ok = read('../data/conv-ok.json'), ids = Object.keys(ok.items), byId = new Map(games.map(g => [g.id, g]));
-  let pun = 0, ctl = 0, inLines = 0, seen = 0;
+  let pun = 0, ctl = 0, gone = 0, inLines = 0, seen = 0;
   for (const id of ids) {
-    const gid = id.slice(4, id.lastIndexOf('-')), ply = +id.slice(id.lastIndexOf('-') + 1), g = byId.get(gid); if (!g) continue; seen++;
-    const it = convItemAt(g, eventsOf(g), ply); assert.ok(it, 'every id rebuilds: ' + id);
+    const gid = id.slice(4, id.lastIndexOf('-')), ply = +id.slice(id.lastIndexOf('-') + 1), g = byId.get(gid); if (!g) continue;
+    const it = convItemAt(g, eventsOf(g), ply);
+    if (!it) { assert.ok(eventsOf(g).some(e => e.ply === ply && e.oppJustBlundered), 'every control rebuilds: ' + id); gone++; continue; } // (a punish item that wins nothing real)
+    seen++;
     const fen = fensOf(g)[ply], rec = ok.items[id]; assert.equal(rec.top, rec.lines[0].win);
     for (const l of rec.lines) assert.ok(new Chess(fen).moves({ verbose: true }).some(m => m.from + m.to + (m.promotion || '') === l.uci), 'legal ' + id + ' ' + l.uci);
     const aft = g.ev[ply + 1], mineWin = aft && aft.l.length ? Math.round(winFor(aft.l[0], g.color) * 10) / 10 : null;
@@ -189,7 +195,7 @@ test('real data: pool sizes and totals equal an independent loop, conv-ok.json i
     if (rec.lines.some(l => l.uci.slice(0, 4) === g.ev[ply].l[0].pv[0].slice(0, 4))) inLines++;
   }
   console.log(`# conv-ok.json: ${ids.length} items (${pun} punish, ${ctl} controls); the stored best is among the six lines in ${(inLines / seen * 100).toFixed(1)}%`);
-  assert.ok(pun >= 70, 'punish ' + pun); assert.ok(ctl >= 150, 'controls ' + ctl); assert.ok(inLines / seen >= 0.95, 'agreement ' + inLines / seen);
+  assert.ok(pun + gone >= 70, 'punish in the file ' + (pun + gone)); assert.ok(pun >= 15, 'punish that still qualify ' + pun); assert.ok(ctl >= 150, 'controls ' + ctl); assert.ok(inLines / seen >= 0.95, 'agreement ' + inLines / seen);
   void cpOf;
 });
 
@@ -245,7 +251,53 @@ test('the lesson steps: five ideas in order, a find then a show per example, thr
   assert.ok(!steps.some(s => (s.t === 'pick') && /ctrades|piece down/.test(s.q || '') && false));
 });
 
-/* ---- 7. a position goes to drill D or stays a missed position, never neither and never both ---- */
+/* ---- 7. a punishment wins something real: mate, or the exchange or more ---- */
+// a game from the position before his opponent's move: that move, then his; `pv` the stored best line of the position between
+const two = (startFen, opp, mine, pv, color = 'w') => {
+  const c = new Chess(startFen), san = [opp, mine].map(u => c.move({ from: u.slice(0, 2), to: u.slice(2, 4) }).san);
+  return { id: 'g', color, startFen, uci: [opp, mine], san, ev: [{ l: [{ t: 'c', v: 0, pv: [opp] }] }, { l: [{ t: 'c', v: 300, pv }] }, { l: [{ t: 'c', v: 0, pv: [] }] }] };
+};
+// (the bishop has just come to f6: Nxf6 is taken back, and eleven plies on nothing is won)
+const SWAP = two('r2qr3/1ppnbpkp/p1n3p1/6B1/1P1pNP2/P2B3P/6P1/R2Q1RK1 b - - 0 1', 'e7f6', 'd1d2', ['e4f6', 'd7f6', 'f4f5', 'd8d6', 'f5g6', 'h7g6']);
+test('a trade that wins nothing is no punishment, whatever the evaluation says: no item, none for a card already due', () => {
+  const e = pev({ best: 'e4f6', uci: 'd1d2', san: 'Qd2' });
+  assert.equal(punishItem(SWAP, e), null);
+  assert.equal(convItemAt(SWAP, [e], 1), null, 'the card of a kept position is not rebuilt, so it is never asked or counted');
+});
+test('a clear punishment stays one; one pawn is not one', () => {
+  const g = two('4k3/8/2n5/8/8/8/8/3QK3 b - - 0 1', 'c6d4', 'e1f2', ['d1d4', 'e8e7', 'd4e3', 'e7f7', 'e1d2', 'f7g6']);
+  const it = punishItem(g, pev({ best: 'd1d4', uci: 'e1f2', san: 'Kf2' }));
+  assert.equal(it && it.answer, 'd1d4');
+  assert.equal(realPunish('4k3/8/8/3p4/8/8/8/3RK3 w - - 0 1', 'd1d5 e8e7 d5a5', 'c', 500), null, 'a pawn');
+  const r = realPunish('4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1', 'd1d5 e8e7 d5a5 e7f6 e1e2 f6g6', 'c', 500);
+  assert.deepEqual(r, { mate: false, gain: 3, pv: ['d1d5'] }, 'the line ends where the piece is won');
+});
+test('the record of a position has to win something with its own move too', () => {
+  const it = { id: 'pun-g-1', kind: 'punish', gameId: 'g', ply: 1 }, g = two('4k3/8/2n5/8/8/8/8/3QK3 b - - 0 1', 'c6d4', 'e1f2', ['d1d4', 'e8e7']);
+  const rec = (uci, pv) => ({ top: 90, lines: [{ uci, win: 90, pv }] });
+  assert.equal(servedByDrill(it, { rec: rec('d1d4', ['d1d4', 'e8e7']), g }), true);
+  assert.equal(servedByDrill(it, { rec: rec('d1d2', ['d1d2', 'e8e7']), g }), false);
+});
+test('few punishments left: a shorter session and a smaller count, none when none is left', () => {
+  const mk = (p, n) => Array.from({ length: n }, (_, i) => ({ id: p + i, tempt: p === 't' ? 'a1a2' : null }));
+  const pools = n => ({ punish: mk('p', n), controlT: mk('t', 9), controlP: mk('l', 9) });
+  assert.deepEqual([0, 1, 2, 3, 9].map(n => pickConv(pools(n), 6).length), [0, 2, 3, 5, 6]);
+  assert.deepEqual([0, 1, 2, 3, 9].map(n => pickConv(pools(n), 4).length), [0, 2, 3, 4, 4]);
+  const ids = ['a', 'b', 'c', 'd', 'e'];
+  assert.deepEqual([0, 2, 3, 4, 5].map(k => punNewLeft(ids, id => ids.indexOf(id) < k)), [4, 4, 3, 2, 0]);
+  // cards of positions that left the pool do not eat the count
+  assert.equal(punNewLeft(['a', 'b'], id => ['x', 'y', 'z', 'w', 'v'].includes(id)), 3);
+});
+
+test('"he left it loose" is the whole sentence only when that capture is all the proof wins', () => {
+  const lo = { piece: 'n', square: 'd4', uci: 'd1d4', san: 'Qxd4', net: 3 };
+  assert.equal(looseSaysAll(lo, { mate: false, gain: 3, pv: ['d1d4'] }), true);
+  assert.equal(looseSaysAll(lo, { mate: false, gain: 2, pv: ['d1d4'] }), false, 'he took a pawn with the move: the knight is not free');
+  assert.equal(looseSaysAll(lo, { mate: false, gain: 3, pv: ['d1d2'] }), false, 'the answer is another move');
+  assert.equal(looseSaysAll({ ...lo, net: 2 }, { mate: false, gain: 3, pv: ['d1d4'] }), false, 'it is taken back');
+});
+
+/* ---- 8. a position goes to drill D or stays a missed position, never neither and never both ---- */
 test('servedByDrill: a dropped item of a seen game is not served (it stays a missed position); an unseen game or a kept item is; a failed one is not', () => {
   const file = { cov: new Set(['seen']) };
   assert.equal(servedByDrill({ id: 'pun-seen-9', gameId: 'seen' }, { file }), false, 'dropped by the verification');
@@ -257,14 +309,16 @@ test('servedByDrill: a dropped item of a seen game is not served (it stays a mis
 test('real data: every punish event is served by drill D or stays a missed-position candidate, exactly one of the two (the 28 the file dropped stay)', { skip: !BACKUP && 'CT_BACKUP not set' }, () => {
   const seed = read('../data/games-seed.json'), have = new Set(seed.map(g => g.id)), games = [...seed, ...read(BACKUP).games.filter(g => !have.has(g.id) && g.ev)];
   const ok = read('../data/conv-ok.json'), file = { cov: new Set(ok.games), items: ok.items };
+  const serves = (g, e) => { const it = punishItem(g, e); return !!it && servedByDrill(it, { file, rec: file.items[it.id], g }); };
   let served = 0, stay = 0;
   for (const g of games) for (const e of classifyGame(g).events) {
-    if (!e.oppJustBlundered || !(e.ply > 0)) continue;
-    const it = punishItem(g, e); if (!it) continue;
-    if (servedByDrill(it, { file, hasRec: !!file.items[it.id] })) served++; else stay++;
+    if (!e.oppJustBlundered || !(e.ply > 0) || !e.sev) continue;
+    const drill = serves(g, e);
+    assert.equal(ownerOf(g, e, () => false, { punServes: serves }) === 'pun', drill, g.id + ' ' + e.ply);
+    if (drill) served++; else stay++;
   }
   console.log(`# drill D serves ${served} punish events, ${stay} stay missed positions`);
-  assert.ok(stay >= 20 && served >= 84, `served ${served}, stay ${stay}`);
+  assert.ok(stay >= 60 && served >= 18 && served <= 45, `served ${served}, stay ${stay}`);
 });
 
 test('real rook endings: a position nobody can hold is not asked, and the others keep their numbers', () => {

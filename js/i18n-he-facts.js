@@ -45,6 +45,10 @@ const WIN_FRAMES = [
   [`He captures it with ${ph(0)}. You win some of it back, but the line wins him `, `הוא לוקח עם ${ph(0)}. אתה מחזיר חלק, אבל הווריאנט מרוויח לו `, '.', '.', 1, 1, true],
   [`He answers ${ph(0)}, and the line ${ph(1)} wins him `, `הוא עונה ${ph(0)}, והווריאנט ${ph(1)} מרוויח לו `, '.', '.', 2, 2, false],
   [`The line ${ph(0)} wins `, `הווריאנט ${ph(0)} מרוויח `, '.', '.', 1, 1, false],
+  // "Punish his mistake": what the punishment wins (js/punwin.js proofSays, js/convtext.js)
+  [`${ph(0)} wins `, `${ph(0)} מרוויח `, '.', '.', 1, 1, true],
+  [`The punishment: ${ph(0)}. It wins `, `העונש: ${ph(0)}. הוא מרוויח `, '.', '.', 1, 1, true],
+  [`${ph(0)} is the move from your game. ${ph(1)} wins `, `${ph(0)} הוא המסע מהמשחק שלך. ${ph(1)} מרוויח `, '.', '.', 2, 2, true],
   [`${ph(0)}? He answers ${ph(1)} and wins `, `${ph(0)}? הוא עונה ${ph(1)} ומרוויח `, '.', '.', 2, 2, false],
   [`Then ${ph(0)} takes your ${ph(1)} on ${ph(2)}, and the line wins him `, `אחר כך ${ph(0)} לוקח את ה${ph(1)} שלך ב־${ph(2)}, והווריאנט מרוויח לו `, '.', '.', 3, 1, true],
   // His threats: what the threat wins, named by its pieces (js/threat.js thrFacts; the value-word forms are in js/i18n-he-thr.js)
@@ -64,7 +68,8 @@ add(`${ph(0)} misses a forced mate in ${ph(1)}.`, `${ph(0)} מפספס מט כפ
 add(`${ph(0)} misses a way to get a new ${ph(1)}.`, `${ph(0)} מפספס דרך לקבל ${ph(1)} חדשה.`);
 const MOVES = {}; // per key: how many leading placeholders are moves (for the castling-with-check variants below)
 // a clean win names its pieces ("a rook", "a rook and a pawn", "two knights": js/trade.js wonWords, 2026-12-17): the lists in every frame
-for (const [en0, he0, en1, he1, n, moves, fresh] of WIN_FRAMES) for (const w of [...(fresh ? WON : TRADES), ...LISTS]) { const [en, he] = w(n); add(en0 + en + en1, he0 + he + he1); MOVES[en0 + en + en1] = moves; }
+const EXCHANGE = () => ['the exchange', 'איכות', 0]; // (named without its pieces: js/punwin.js provenWin)
+for (const [en0, he0, en1, he1, n, moves, fresh] of WIN_FRAMES) for (const w of [...(fresh ? WON : TRADES), ...LISTS, EXCHANGE]) { const [en, he] = w(n); add(en0 + en + en1, he0 + he + he1); MOVES[en0 + en + en1] = moves; }
 // whyNotText says the value words of explain.js ("a rook's worth of material"; the old app words were "a rook's worth")
 add(`${ph(0)}? He answers ${ph(1)} and wins a rook's worth of material.`, `${ph(0)}? הוא עונה ${ph(1)} ומרוויח חומר בשווי צריח.`);
 // (and when only part of the loss is certain, no amount)

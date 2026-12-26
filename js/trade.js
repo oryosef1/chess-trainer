@@ -42,8 +42,9 @@ function playOut(c, alpha, beta, depth) { // -> { v: the balance of the side to 
   let best = balance(c, c.turn()), at = { w: count(c, 'w'), b: count(c, 'b') };
   if (best >= beta || depth >= 8) return { v: best, at };
   alpha = Math.max(alpha, best);
-  for (const m of c.moves({ verbose: true }).filter(x => x.captured).sort((a, b) => VAL[b.captured] - VAL[a.captured] || (VAL[a.piece] || 10) - (VAL[b.piece] || 10))) {
-    c.move({ from: m.from, to: m.to, promotion: m.promotion }); const r = playOut(c, -beta, -alpha, depth + 1); c.undo();
+  // (the board's own moves, as js/facts.js takes them: moves({ verbose }) writes SAN and two FENs for every move, and Today counts thousands)
+  for (const m of c._moves({ legal: true }).filter(x => x.captured).sort((a, b) => VAL[b.captured] - VAL[a.captured] || (VAL[a.piece] || 10) - (VAL[b.piece] || 10))) {
+    c._makeMove(m); const r = playOut(c, -beta, -alpha, depth + 1); c._undoMove();
     if (-r.v > best) { best = -r.v; at = r.at; }
     alpha = Math.max(alpha, best);
     if (alpha >= beta) break;

@@ -6,7 +6,7 @@ import { fensOf, winFor, cpOf, sameMove } from './core.js';
 import { swapOf, capturesOn } from './see.js';
 import { replyLabel } from './bc.js';
 import { memo } from './memo.js';
-import { mineWinsToo } from './punwin.js';
+import { mineWinsToo, realPunish, creditFor } from './punwin.js';
 
 export const HOLD_MOVES = 10;            // the hold goal: this many of his moves above the floor
 export const X = 5;                      // an answer is accepted within X win-chance points of the best move
@@ -53,13 +53,17 @@ function looseOf0(fen, oppUci, preferUci = null) {
 }
 export const looseOf = memo(looseOf0, { id: 'looseOf' }); // pure in (fen, oppUci, preferUci): kept, as Today asks it for every moment on every visit
 // Does drill D serve this punish item? file = data/conv-ok.json ({ cov: Set of game ids it has seen, items }) or null; bad = ids that failed live checks twice;
-// hasRec = a cached record exists. An item of a game the file has seen but did not write was dropped by the verification; any other item is checked live, once.
-export function servedByDrill(it, { file = null, bad = [], hasRec = false } = {}) {
+// rec = the cached record (hasRec: there is one), g = its game. An item of a game the file has seen but did not write was dropped by the verification; any
+// other item is checked live, once. A punish item whose record's best move wins nothing real (punShown) is not served.
+export function servedByDrill(it, { file = null, bad = [], rec = null, g = null, hasRec = !!rec } = {}) {
   if (bad.includes(it.id)) return false;
+  if (rec && g && it.kind === 'punish' && !punShown(g, it.ply, rec)) return false;
   return hasRec || !(file && file.cov && file.cov.has(it.gameId));
 }
 // does the capture win the piece outright (the exchange nets at least its value)?
 export const looseFree = lo => lo.net >= (val[lo.piece] || 99);
+// ...and is that all the proof (js/punwin.js realPunish) wins? Then "his last move left it loose" is the whole punishment.
+export const looseSaysAll = (lo, proof) => !!lo && !!proof && !proof.mate && same(lo.uci, proof.pv[0]) && looseFree(lo) && val[lo.piece] === proof.gain;
 // the legal captures of the piece the opponent just moved: [{ uci, san }]
 export function capturesOfMoved(fen, oppUci) {
   let c; try { c = new Chess(fen); } catch (e) { return []; }
@@ -68,7 +72,19 @@ export function capturesOfMoved(fen, oppUci) {
 }
 
 /* ---------- items ---------- */
-// A punish item for event `e` of game `g`: the opponent's last move was a mistake and the stored best move punishes it. null otherwise.
+// What `best` (the answer at `ply`) really wins, by the stored line of the position before his move: js/punwin.js realPunish. null: nothing real.
+export function punProof(g, ply, best) {
+  const l = g.ev[ply].l[0], pv = l.pv && same(l.pv[0], best) ? l.pv : [best];
+  return realPunish(fensOf(g)[ply], pv.join(' '), l.t, l.v, creditFor(g, ply));
+}
+// The screen shows the record's best move and its line (a deeper search than the stored one, or a live one): that has to win something real too.
+export function punShown(g, ply, rec) {
+  const top = rec.lines[0], l = g.ev[ply].l[0];
+  if (l.pv && same(l.pv[0], top.uci) && !(top.pv && top.pv.length > 1)) return punProof(g, ply, top.uci);
+  return realPunish(fensOf(g)[ply], (top.pv && top.pv.length ? top.pv : [top.uci]).join(' '), '', 0, creditFor(g, ply));
+}
+// A punish item for event `e` of game `g`: the opponent's last move was a mistake and the stored best move really wins something for it (mate, or
+// the exchange or more: punProof). null otherwise.
 export function punishItem(g, e) {
   if (!e || !e.oppJustBlundered || !(e.ply > 0) || !e.best || !g.ev || !g.ev[e.ply] || !g.ev[e.ply].l.length || !g.ev[e.ply - 1] || !g.ev[e.ply - 1].l.length) return null;
   const fens = fensOf(g), me = g.color;
@@ -76,6 +92,7 @@ export function punishItem(g, e) {
   const opp = g.uci[e.ply - 1], label = replyLabel(fens[e.ply], e.best);
   if (!label) return null;
   if (!same(g.uci[e.ply], e.best) && mineWinsToo(g, e.ply)) return null;   // the move of the game won too (js/punwin.js): nothing to ask
+  if (!punProof(g, e.ply, e.best)) return null;                             // the evaluation jumped, but nothing is really won: no question
   const swing = Math.round(winFor(g.ev[e.ply].l[0], me) - winFor(g.ev[e.ply - 1].l[0], me));
   return { id: convId(g.id, e.ply), kind: 'punish', gameId: g.id, ply: e.ply, answer: e.best, opp, oppSan: g.san[e.ply - 1], mine: g.uci[e.ply], san: g.san[e.ply], swing, label, loose: looseOf(fens[e.ply], opp, e.best) };
 }
@@ -216,12 +233,17 @@ export function convNumbers(g, it, rec) {
 // How hard an item is, as a rating: a bigger swing is easier to see; a quiet best move is harder; a control is 1500.
 export const convRating = it => it.kind === 'punish' ? Math.round(1900 - 8 * Math.min(Number.isFinite(it.swing) ? it.swing : 0, 60) + (it.label === 'quiet' ? 100 : 0)) : 1500;
 
-// Pick up to n items: 2 punish : 1 control, the controls half tempting and half plain (one of each in a session of 6); what exists, no padding.
+// How many to offer as new: the punishments of the pool (`ids`) not asked yet, with one control, four at most. seen(id): it has a card.
+export const punNewLeft = (ids, seen) => { const left = ids.filter(id => !seen(id)).length; return left ? Math.min(4, left + 1) : 0; };
+
+// Pick up to n items: 2 punish : 1 control, the controls half tempting and half plain (one of each in a session of 6); what exists, no padding:
+// with few punishments left the controls are fewer too.
 // `taken` ids are never picked. pools = { punish: [item], controlT: [item], controlP: [item] }.
 export function pickConv(pools, n, { rnd = Math.random, taken = new Set() } = {}) {
   const sh = a => { const x = a.slice(); for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
   const P = sh(pools.punish.filter(x => !taken.has(x.id))), T = sh(pools.controlT.filter(x => !taken.has(x.id))), L = sh(pools.controlP.filter(x => !taken.has(x.id)));
-  const nc = Math.min(Math.round(n / 3), T.length + L.length), np = n - nc, wantT = Math.ceil(nc / 2), wantP = nc - wantT;
+  // fewer punishments than a full session holds: a control for every two of them (a session of one punishment is it and one control, of none: none)
+  const nc = Math.min(Math.round(n / 3), T.length + L.length, Math.ceil(Math.min(P.length, n - Math.round(n / 3)) / 2)), np = n - nc, wantT = Math.ceil(nc / 2), wantP = nc - wantT;
   let ct = T.slice(0, wantT), cp = L.slice(0, wantP);
   if (ct.length < wantT) cp = L.slice(0, nc - ct.length); else if (cp.length < wantP) ct = T.slice(0, nc - cp.length);
   return sh([...P.slice(0, np), ...ct, ...cp]);

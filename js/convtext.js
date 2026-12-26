@@ -7,16 +7,20 @@ const name = p => PIECE_NAME[p] || 'piece';
 
 export const T = {
   // drill D
-  drillD: 'Punish his mistake', drillDsub: 'When he slips, find the punishment', drillDnew: n => `Punish his mistake: ${n} new`, drillDdue: n => `Punish his mistake: ${n} due`,
+  drillD: 'Punish his mistake', drillDsub: 'When he slips, win material or mate', drillDnew: n => `Punish his mistake: ${n} new`, drillDdue: n => `Punish his mistake: ${n} due`,
   rating: r => `Drill rating ${r}`,
   want: san => `He just played ${san}. Is there a punishment? Find it, or tap Nothing to punish.`,
   nothingBtn: 'Nothing to punish', checking: 'Checking…', checkingSub: 'The engine is getting the position ready.',
-  rightPunish: san => `${san} punishes it.`, rightOther: san => `${san} punishes it too.`, bestWas: san => `The engine's first choice was ${san}.`,
+  rightPunish: san => `${san} punishes it.`, bestWas: san => `The engine's first choice was ${san}.`,
   rightNothing: 'There was nothing to punish.', rightSound: san => `There was nothing to punish, and ${san} is a sound move.`,
   wrongWeak: san => `${san} is clearly worse than the best moves here.`,
   wrongTempt: san => `${san} is the tempting capture, and it is not the move.`,
   answerIs: san => `The punishment: ${san}.`,
-  // a right answer: what it does (js/punwin.js rightFact); `w`: a phrase of js/keyrev.js WON_PHRASES
+  // after a miss, with what it wins (js/punwin.js proofSays)
+  answerWins: (san, w) => `The punishment: ${san}. It wins ${w}.`, answerPiece: (san, piece, sq) => `The punishment: ${san}. It wins the ${name(piece)} on ${sq}.`,
+  answerMate: san => `The punishment: ${san}. It is checkmate.`, answerForces: san => `The punishment: ${san}. It forces checkmate.`,
+  forcesMate: san => `${san} forces checkmate.`, fromGameWins: (san, best, w) => `${san} is the move from your game. ${best} wins ${w}.`,
+  // a right answer: what it wins (js/punwin.js proofSays); `w`: a phrase of js/keyrev.js WON_PHRASES
   winsPiece: (san, piece, sq) => `${san} wins the ${name(piece)} on ${sq}.`, winsWhat: (san, w) => `${san} wins ${w}.`, isMate: san => `${san} is checkmate.`,
   fromGame: (san, best) => `${san} is the move from your game. ${best} is stronger.`,
   stronger: san => `${san} was even stronger.`,
@@ -52,6 +56,7 @@ export const T = {
   comesBack: 'This one comes back at the end of the session.',
   nothingYet: 'Nothing to practise yet', needGames: 'Import your games first: this drill uses positions from your own games.',
   noneLeft: 'Nothing is due right now. New positions come back on their own schedule.',
+  noneReal: 'No punishment is due or new. New ones come from your next games.', // (only a won piece, the exchange, two pawns or mate is one)
   rightOf: (r, n) => `${r} of ${n} right`, ratingMove: (r, d) => `Drill rating ${r} (${d >= 0 ? '+' : '-'}${Math.abs(d)}).`,
   askEvery: 'When his last move was a mistake, ask first what it left loose or open: your checks, then your captures, then threats against the piece he just moved.',
   done: 'Done', another: n => `Another ${n}`, next: 'Next', practise: 'Practise: Punish his mistake',
@@ -119,6 +124,8 @@ export const T = {
   simplifyAsk: 'You are ahead. Which trade makes the win easier?',
 };
 
+// what a punishment is said to win (js/trade.js wonWords)
+const WON = ['a queen', 'a rook', 'a piece', 'a pawn', 'two pawns', 'the exchange', "a rook's worth of material", "a queen's worth of material", 'a knight for a pawn', 'a rook and a pawn', 'material worth 2 pawns'];
 // one sample of every sentence, for the Hebrew coverage test
 export function allSamples() {
   const out = [];
@@ -129,11 +136,14 @@ export function allSamples() {
     switch (k) {
       case 'drillDnew': case 'drillDdue': case 'another': add(v(6)); break;
       case 'rating': add(v(1400)); break;
-      case 'want': case 'rightPunish': case 'rightOther': case 'bestWas': case 'rightSound': case 'wrongWeak': case 'wrongTempt': case 'answerIs': case 'mates': case 'stopsMate': case 'temptHead': case 'bestHere': case 'exFindPunish': add(v('Nxd4')); break;
+      case 'want': case 'rightPunish': case 'bestWas': case 'rightSound': case 'wrongWeak': case 'wrongTempt': case 'answerIs': case 'mates': case 'stopsMate': case 'temptHead': case 'bestHere': case 'exFindPunish': add(v('Nxd4')); break;
       case 'fromGame': add(v('Nxd4', 'Bg5')); break;
-      case 'isMate': case 'stronger': add(v('Nxd4')); break;
+      case 'isMate': case 'stronger': case 'answerMate': case 'answerForces': case 'forcesMate': add(v('Nxd4')); break;
+      case 'answerPiece': for (const p of ['p', 'n', 'b', 'r', 'q']) add(v('Nxd4', p, 'd4')); break;
+      case 'answerWins': for (const w of WON) add(v('Nxd4', w)); break;
+      case 'fromGameWins': for (const w of WON) add(v('Bg4', 'Nxd4', w)); break;
       case 'winsPiece': for (const p of ['p', 'n', 'b', 'r', 'q']) add(v('Nxd4', p, 'd4')); break;
-      case 'winsWhat': for (const w of ['a queen', 'a rook', 'a piece', 'a pawn', 'two pawns', 'the exchange', "a rook's worth of material", "a queen's worth of material"]) add(v('Nxd4', w)); break;
+      case 'winsWhat': for (const w of WON) add(v('Nxd4', w)); break;
       case 'isCapture': case 'isCheck': case 'isQuiet': add(v()); break;
       case 'savesStill': case 'savesHits': for (const p of ['p', 'n', 'b', 'r', 'q']) add(v('Nxd4', p, 'n', 'g4')); break;
       case 'keepsStill': case 'keepsHits': for (const p of ['p', 'n', 'b', 'r', 'q']) add(v('Nxd4', p, 'a1', 'n', 'g4')); break;

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from '../lib/chess.js';
-import { CLEAR_WIN, realGain, winsClearly, matesNow, mineWinsToo, mayWin, judgeWin, rightFact } from '../js/punwin.js';
+import { CLEAR_WIN, realGain, winsClearly, matesNow, mineWinsToo, mayWin, judgeWin, realPunish, proofSays } from '../js/punwin.js';
 import { punishItem } from '../js/conv.js';
 import { T } from '../js/convtext.js';
 
@@ -83,11 +83,21 @@ test('a move of the game whose line wins nothing stays wrong', () => {
   assert.equal(mayWin({ top: 91, lines: [{ uci: 'e7g5', win: 91 }] }, fen, 'e7d6', 'e7d6'), false);
 });
 
-test('a right answer is told what it does, and nothing that cannot be shown', () => {
-  assert.equal(rightFact(T, TWO, 'd1d5'), 'Rxd5 wins the rook on d5.');
-  assert.equal(rightFact(T, TWO, 'b1b6'), 'Qxb6 wins the bishop on b6.');
-  assert.equal(rightFact(T, MATE, 'd1d8'), 'Qd8# is checkmate.');
-  assert.equal(rightFact(T, TWO, 'd1d5', { loose: { uci: 'd1d5' }, looseSay: 'He left the rook loose.' }), 'He left the rook loose.');
-  assert.equal(rightFact(T, TWO, 'e1e2'), 'After Ke2, his rook on d5 is still attacked.');
-  assert.equal(rightFact(T, '4k3/8/8/8/8/8/8/3RK3 w - - 0 1', 'e1e2'), null);
+test('a proof says what is won, in one sentence: the piece and its square, a trade by name, mate', () => {
+  const says = (fen, pv) => proofSays(T, fen, realPunish(fen, pv, '', 0));
+  assert.deepEqual(says(TWO, 'd1d5'), { right: 'Rxd5 wins the rook on d5.', answer: 'The punishment: Rxd5. It wins the rook on d5.' });
+  assert.equal(says(TWO, 'b1b6').right, 'Qxb6 wins the bishop on b6.');
+  assert.equal(says(MATE, 'd1d8').answer, 'The punishment: Qd8#. It is checkmate.');
+  // Bxa8 is taken back by the other rook: the exchange, never "wins the rook"
+  const EXCH = 'r2r2k1/5ppp/8/8/8/8/6BP/6K1 w - - 0 1';
+  assert.equal(says(EXCH, 'g2a8 d8a8').answer, 'The punishment: Bxa8. It wins the exchange.');
+  assert.equal(says(EXCH, 'g2a8 d8a8').right, 'Bxa8 wins the exchange.');
+});
+
+test('the line of a proof is shown to the end of the exchange, never stopping where the next move takes back', () => {
+  // Rxd8+ takes the queen and the king takes the rook back: the take-back is part of what is shown, and of what is said
+  const fen = '3qk3/8/8/8/8/8/6PP/3R2K1 w - - 0 1';
+  const r = realPunish(fen, 'd1d8 e8d8 g1f2 d8d7', '', 0);
+  assert.deepEqual(r.pv, ['d1d8', 'e8d8']);
+  assert.equal(proofSays(T, fen, r).answer, 'The punishment: Rxd8+. It wins a queen for a rook.');
 });

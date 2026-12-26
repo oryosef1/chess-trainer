@@ -4,8 +4,8 @@
 // it mates or really wins material on the board, and it is not the move he played in the game.
 import { Chess } from '../lib/chess.js';
 import { fensOf, winFor, takenOf } from './core.js';
-import { settledTrade, settle, wonWords } from './trade.js';
-import { winsSurely, punSay, betterFact } from './facts.js';
+import { settledTrade, settle, wonWords, ORDER } from './trade.js';
+import { winsSurely } from './facts.js';
 import { gradeMove, sameMove } from './retry.js';
 import { memo } from './memo.js';
 
@@ -100,19 +100,56 @@ export function wonFact(fen, pv, credit = '') {
   return WORDS.has(words) ? { words } : null;
 }
 
-// The one sentence about a right answer: mate, what he left loose (`loose`: the item's, `looseSay`: its sentence), what the move wins, else
-// what it does on the board (js/facts.js punSay). null when nothing can be proved. T: js/convtext.js T
-export function rightFact(T, fen, uci, { pv = null, credit = '', loose = null, looseSay = '' } = {}) {
-  const san = sanOf(fen, uci);
-  if (matesNow(fen, uci)) return T.isMate(san);
-  if (loose && sameMove(uci, loose.uci)) return looseSay;
-  const line = pv && pv.length && sameMove(pv[0], uci) ? pv : [uci];
-  const w = wonFact(fen, line, credit);
-  if (w) return w.piece ? T.winsPiece(san, w.piece, w.square) : T.winsWhat(san, w.words);
-  const P = punSay(T, fen, { loose: null }, line, null);
-  return P.told ? P.lead : null;
+// Is the stored best move a real punishment, one a player would call so? The evaluation jumping is not enough: it has to mate (now, or the
+// engine's forced mate of at most MATE_IN moves), or win REAL points of material or more, net (the exchange, never a single pawn): counted by
+// realGain, or proved against every answer (js/facts.js winsSurely), the piece he just took credited both ways. And the line has to show it:
+// within SHOWN plies the material is on the board and is not given back (an exchange still under way there is then shown to its end). Which
+// moments are questions of the drill is this function (js/conv.js punishItem). `pv`: the line from `fen` (uci, space-separated), its first move the answer; `t`, `v`: its stored value.
+// -> null, or { mate: true, pv } | { mate: false, gain (pawns), pv } ; pv: the line cut at the move that shows it
+export const REAL = 2;
+export const MATE_IN = 3;
+const SHOWN = 7;
+export const realPunish = memo((fen, pv, t, v, credit = '') => {
+  const all = String(pv || '').split(' ').filter(Boolean), line = played(fen, all); if (!line.length) return null;
+  const me = fen.split(' ')[1], him = me === 'w' ? 'b' : 'w';
+  if (matesNow(fen, line[0])) return { mate: true, pv: [line[0]] };
+  if (t === 'm' && winFor({ t, v: +v }, me) > 50 && Math.abs(+v) <= MATE_IN) return { mate: true, pv: line.slice(0, 2 * MATE_IN - 1) };
+  // First the line itself (cheap: most moments never get there): the first move from which the win is on the board (not only to come) and is
+  // still there at the end of the line.
+  const c = new Chess(fen), takes = [], net = [];
+  const settled = i => (net[i] ??= settledTrade(fen, line, him, i + 1, credit).net);
+  const bal = () => c.board().reduce((a, row) => a + row.reduce((b, p) => b + (p ? (p.color === me ? 1 : -1) * VAL[p.type] : 0), 0), 0), start = bal();
+  const plain = line.map(u => { const m = move(c, u); takes.push(!!m.captured); return bal() - start - (VAL[credit] || 0); });
+  const cut = need => {
+    if (!plain.slice(0, SHOWN).some(x => x >= need) || settled(line.length - 1) < need) return null;
+    for (let i = 0; i < Math.min(SHOWN, line.length); i++) if (plain[i] >= need && settled(i) >= need && settled(line.length - 1) >= settled(i)) {
+      // an exchange under way is shown to its end: where it can, the line does not stop with the next move taking back
+      let end = i; while (end < line.length && (plain[end] < need || takes[end + 1] || settled(end) < need || settled(end) > settled(line.length - 1))) end++;
+      if (end === line.length) end = i;
+      return { mate: false, gain: settled(end), pv: line.slice(0, end + 1) };
+    }
+    return null;
+  };
+  const least = cut(REAL); if (!least) return null;
+  // then the gate (the dear part when the answers have to be played out): won within his third move, or proved against every answer
+  const g = realGain(fen, line, credit);
+  if (!(g && g.n >= REAL) && !winsSurely(fen, line[0], REAL + (VAL[credit] || 0), line)) return null;
+  return (g && g.n > REAL && cut(g.n)) || least;
+}, { id: 'realPunish' });   // (kept across starts: Today asks it of every moment of every game)
+// What a proof of realPunish wins, in words: { words } and, when it is one piece and he takes nothing back along the line, { piece, square }.
+// null for a mate. `words` names a trade (js/trade.js wonWords): a piece that is taken back is never called free.
+export function provenWin(fen, proof, credit = '') {
+  if (!proof || proof.mate) return null;
+  const him = fen.split(' ')[1] === 'w' ? 'b' : 'w', t = settledTrade(fen, proof.pv, him, proof.pv.length, credit);
+  const words = wonWords(t).replace(/^the exchange \(.*\)$/, 'the exchange');
+  const one = ORDER.every(k => !t.his[k]) ? wonFact(fen, proof.pv, credit) : null;
+  return one && one.piece && VAL[one.piece] === proof.gain ? { words, piece: one.piece, square: one.square } : { words };
 }
-
-// A right punishment with nothing for rightFact to say still says how: `W` (punSay of the stored best line, when `uci` is that move) ends
-// in a line that wins or mates, else what the move does on the board. '' when neither can be shown: then only "X punishes it."
-export const howSay = (fen, uci, W, isBest) => (isBest && W.how) || betterFact(fen, uci);
+// The sentences of a proof (T: js/convtext.js T): `right` after a right answer, `answer` after a miss
+export function proofSays(T, fen, proof, credit = '') {
+  const u = proof.pv[0], san = sanOf(fen, u);
+  if (proof.mate) return matesNow(fen, u) ? { right: T.isMate(san), answer: T.answerMate(san) } : { right: T.forcesMate(san), answer: T.answerForces(san) };
+  const w = provenWin(fen, proof, credit);
+  return w.piece ? { right: T.winsPiece(san, w.piece, w.square), answer: T.answerPiece(san, w.piece, w.square) }
+    : { right: T.winsWhat(san, w.words), answer: T.answerWins(san, w.words) };
+}

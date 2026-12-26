@@ -102,9 +102,9 @@ import { T } from './bctext.js';
 import { swapOf } from './see.js';
 import { swapId, staticId, gameItem, staticItem, itemAt as swapItemAt, swapChips, swapRating, swapCandidates, pickItems, playoutNew, playoutMoves, playoutPlay, playoutStop, playoutRight, needsTakeKeep, takeKeepAnswer, swapFacts } from './swap.js';
 import { T as ST, swapSteps, swapExplain } from './swaptext.js';
-import { servedByDrill, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, legalCount, convNumbers, convRating, pickConv, pickSpare, looseFree, looseOf, holdFloor, holdStep, HOLD_MOVES, capturesOfMoved, holdTB, holdFloorAfter, rookNext } from './conv.js';
+import { servedByDrill, punShown, looseSaysAll, punNewLeft, idPly, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, legalCount, convNumbers, convRating, pickConv, pickSpare, looseFree, looseOf, holdFloor, holdStep, HOLD_MOVES, capturesOfMoved, holdTB, holdFloorAfter, rookNext } from './conv.js';
 import { T as CT } from './convtext.js';
-import { judgeWin, mayWin, rightFact, howSay, creditFor, CLEAR_WIN } from './punwin.js';
+import { judgeWin, mayWin, realPunish, provenWin, proofSays, creditFor, CLEAR_WIN } from './punwin.js';
 import { convLessonSteps } from './convlesson.js';
 import { threatStands, punSay, extendLine, betterWas } from './facts.js';
 import { moveWords, threatWords } from './anacoach.js';
@@ -1413,11 +1413,12 @@ function dueItems(kind) {
 // does drill D serve this event? (a punish item the file kept, or one of a game the file has not seen and that did not fail its live checks)
 function punServes(g, e) {
   if (!e.oppJustBlundered || !(e.ply > 0)) return false;
-  const it = punishItem(g, e); return !!it && servedByDrill(it, { file: CONV_OK, bad: convBad(), hasRec: !!convRecSync(it) });
+  const it = punishItem(g, e); return !!it && convKnown(it);
 }
 // One owner for every moment (js/threat.js ownerOf, docs/specs/2026-12-18-his-threats.md): a moment in a deck stays there; else drill D, His threats
 // (a missed threat), drill A, Missed positions, His threats. Drill A's pool, the missed positions, drill D's pool and His threats all ask it.
-const deckHas = id => !!S.deck[id];
+// (a drill D card that stopped being a punishment holds nothing: punRetired)
+const deckHas = id => !!S.deck[id] && !(id.startsWith('pun-') && punRetired(id));
 const ownerNow = (g, e) => ownerOf(g, e, deckHas, { punServes });
 function positionCandidates({ any = false } = {}) {
   const out = [];
@@ -2176,7 +2177,7 @@ function weekDrill(kind) {
   if (kind === 'hung' || kind === 'missed') return has(focusList(kind), () => focusMoments(kind));
   if (kind === 'ignored') return has(thrMissedOpen(), () => go('thrdrill-fz'));
   if (kind === 'miscount') return has(swapPoolNow().trouble, () => go('swapdrill-fz'));
-  if (kind === 'punish') return has(convPoolNow().punish, () => go('pundrill-fz'));
+  if (kind === 'punish') return has(punOpen(), () => go('pundrill-fz'));
   if (kind === 'slip') return has(convertCandidates().filter(x => !(S.meta.converted || []).includes(x.id)), () => go('convert'));
   if (kind === 'endgame') { const open = egMoments().filter(x => !x.done); return has(open, () => { S.fzEg = true; egMine(open.slice(0, 2), 0, 0); }); }
   const spot = weakSpots().find(x => x.key === 'tactic'); return spot ? spot.task.start : () => tacticMust(null);
@@ -6524,14 +6525,14 @@ function weakSpots() {
   const n = gs.length, K = SX.kindCounts(gs, S.cls), cnt = k => K[k] || 0, name = SX.nameOf;
   const out = [];
   // a must-do needs material to train on: positions not fixed yet, endgames not won yet, won positions not converted yet
-  const avail = { punish: Math.max(0, convPoolNow().punish.length - (fz().punish || 0)), miscount: Math.max(0, swapPoolNow().trouble.length - (fz().miscount || 0)), missed: focusList('missed').length, hung: focusList('hung').length, ignored: thrMissedOpen().length,
+  const avail = { punish: punOpen().length, miscount: Math.max(0, swapPoolNow().trouble.length - (fz().miscount || 0)), missed: focusList('missed').length, hung: focusList('hung').length, ignored: thrMissedOpen().length,
     endgame: egMoments().filter(x => !x.done).length, slip: convertCandidates().filter(x => !(S.meta.converted || []).includes(x.id)).length };
   // positions answered right today wait for another day (two-day rule): the spot stays while any is unfixed, today's target counts the rest
   const today = { missed: focusList('missed', { today: true }).length, hung: focusList('hung', { today: true }).length, ignored: focusList('ignored', { today: true }).length };
   // a kind's Must chip on Today is its one name and its target (js/stats.js mustLabel): "Unpunished mistakes: 5 positions"
   const add = (key, score, title, why, task) => {
     if (score < 3) return;
-    if (key in avail) { if (!avail[key]) return; task = { ...task, target: Math.min(task.target, (key in today ? today[key] : avail[key]) + (fz()[key] || 0)) }; }
+    if (key in avail) { if (!avail[key] && !(key === 'punish' && fz().punish)) return; task = { ...task, target: Math.min(task.target, (key in today ? today[key] : avail[key]) + (fz()[key] || 0)) }; }
     if (SX.NAMES[key]) task = { ...task, label: SX.mustLabel(key, task.target) };
     out.push({ key, score, title, why, task });
   };
@@ -7124,7 +7125,7 @@ const SEE = makeSeeUI({ S, view, $, esc, topbar, go, enterSession, cleanup, sfx,
   puzzles: async () => { await ensurePuzzles(); return PZ.allPuzzles(); } });
 
 /* ---- Check his reply (docs/specs/2026-12-21-check-his-reply.md): js/reply.js (items, motifs), js/replyui.js (the screens), js/replytext.js (the words) ---- */
-const RCD = makeReplyUI({ S, view, $, esc, topbar, emptyScreen, go, enterSession, cleanup, sfx, saveMeta, addXP, resultScreen, Board, puzzleLayout, boardDemo, showBelowBoard, paceStart, paceStop, paceCount, planTake, daily, grade, dueItems, localDate, setTab,
+const RCD = makeReplyUI({ S, deckHas, view, $, esc, topbar, emptyScreen, go, enterSession, cleanup, sfx, saveMeta, addXP, resultScreen, Board, puzzleLayout, boardDemo, showBelowBoard, paceStart, paceStop, paceCount, planTake, daily, grade, dueItems, localDate, setTab,
   engine, judge: (fen, uci, accept, o) => judgeNow(fen, uci, accept, o), anaHere, anaStart: ANA_START, sid: () => SID, skeleton: () => motion.skeleton('lesson'), makeBoard: (el, o) => (board = new Board(el, o)) });
 
 /* ---- blindfold calculation: picture moves without seeing them, then find the next move ---- */
@@ -8676,7 +8677,7 @@ function thrMissedOpen() {
 // n new items: 7 threats to 3 no-threat (what exists: one kind fills in for the other), near his drill rating
 function thrPickNew(n, taken = new Set()) {
   if (n <= 0) return [];
-  const P = thrPoolNow(), D = thrState(), fresh = x => !S.deck[x.id] && !taken.has(x.id) && !S.deck[bcId(x.gameId, x.ply)] && !S.deck[`p-${x.gameId}-${x.ply}`] && !S.deck[`pun-${x.gameId}-${x.ply}`];
+  const P = thrPoolNow(), D = thrState(), fresh = x => !S.deck[x.id] && !taken.has(x.id) && !S.deck[bcId(x.gameId, x.ply)] && !S.deck[`p-${x.gameId}-${x.ply}`] && !deckHas(`pun-${x.gameId}-${x.ply}`);
   const th = P.threats.filter(fresh), no = P.nones.filter(fresh), nNo = Math.min(no.length, Math.round(n * 0.3)), nTh = Math.min(th.length, n - nNo);
   return shuffle([...thrPick(th, D.rating, nTh), ...thrPick(no, D.rating, Math.min(no.length, n - nTh))]);
 }
@@ -9295,7 +9296,14 @@ function convRecSync(it) {
   return m ? { top: m[0], lines: m[1].map(([uci, win], i) => (i ? { uci, win } : { uci, win, pv: String(m[2] || uci).split(' ') })) } : null;
 }
 // an item of a game the file has seen but did not write was dropped by the verification; any other item is checked live, once
-const convKnown = it => servedByDrill(it, { file: CONV_OK, bad: convBad(), hasRec: !!convRecSync(it) });
+function convKnown(it) { return servedByDrill(it, { file: CONV_OK, bad: convBad(), rec: convRecSync(it), g: S.byId[it.gameId] }); }
+// a card of a position that is no longer a punishment (nothing real is won: js/conv.js punishItem, or the record's move: punShown): the card is
+// kept, never shown or counted, and the moment is a missed position like any other
+function punRetired(id) {
+  const g = S.byId[idGame(id)], cls = g && S.cls[g.id], e = cls && cls.events.find(x => x.ply === idPly(id));
+  if (!e || !e.oppJustBlundered) return false; // (not classified yet, or a control)
+  const it = punishItem(g, e); return !it || !convKnown(it);
+}
 const punOwn = it => { if (!convKnown(it)) return false; const g = S.byId[it.gameId], e = poolEvents(g).find(x => x.ply === it.ply); return !!(S.deck[it.id] || !e || ownerNow(g, e) === 'pun'); };
 const convPending = new Map(), convMiss = new Set();   // convMiss: failed the check in this page, not asked again before the next one
 // one live MultiPV of the position before his move -> the record, null when the item fails the rules (then it is remembered in S.meta.convBad),
@@ -9309,7 +9317,7 @@ async function convLive(it, g, ahead) {
   lines[0].pv = res.l[0].pv.slice(0, 8);
   const rec = { top: lines[0].win, lines }, after = g.ev[it.ply + 1];
   const ok = recordOk(it, rec, { legalN: legalCount(fen), mineWin: after && after.l.length ? winFor(after.l[0], me) : null });
-  if (!ok.ok) { // a ~4 s search can fail an item the depth-22 file would keep: only the second failed check blacklists it
+  if (!ok.ok || (it.kind === 'punish' && !punShown(g, it.ply, rec))) { // a ~4 s search can fail an item the depth-22 file would keep: only the second failed check blacklists it
     const F = S.meta.convFail || (S.meta.convFail = {}); F[it.id] = (F[it.id] || 0) + 1;
     if (F[it.id] >= 2) { const L = convBad(); if (!L.includes(it.id)) { L.push(it.id); if (L.length > 600) L.shift(); } delete F[it.id]; }
     saveMeta(); return null;
@@ -9369,18 +9377,21 @@ function convPoolNow(made) {
   }
   for (const c of made ? made.open : controlCandidates(S.games.filter(g => !convCovered(g)), eventsOf)) open.push({ ...c, id: convId(c.g.id, c.ply) });
   punCache = { key, punish, byTempt, open, built: new Map() };
-  const size = punish.length + nFile + open.length; if (S.meta.punPoolN !== size) { S.meta.punPoolN = size; saveMeta(); }
+  const size = punish.length + nFile + open.length, ids = punish.map(x => x.id);
+  if (S.meta.punPoolN !== size || String(S.meta.punIds) !== String(ids)) { S.meta.punPoolN = size; S.meta.punIds = ids; saveMeta(); }
   return punCache;
 }
 // the control item of a candidate, built when first needed
 const convCtl = c => { const P = convPoolNow(); if (!P.built.has(c.id)) P.built.set(c.id, controlItem(c.g, c.ply)); return P.built.get(c.id); };
 const punDueCount = () => punDue().length;
 const convLessonOpen = () => !!S.games.length && !S.deck['l-finish'];
-// four new a day, only after the lesson (a day too short to hold Learn 2 never offers the lesson: no wait there), while unseen items remain
+// the punishments not asked yet (the onlyPunish session and the weak spot run on these)
+function punOpen() { return convPoolNow().punish.filter(x => !S.deck[x.id]); }
+// four new a day, only after the lesson (a day too short to hold Learn 2 never offers the lesson: no wait there), while unasked punishments
+// remain: with fewer than three left the session is that many and one control. S.meta.punIds: the punishments of the pool when it was last built
 function punNewCount() {
   if (!S.games.length || (!S.deck['l-finish'] && shapeOf(dayHours()).learn2) || daily().punNew) return 0;
-  const c = S.meta.punPoolN, seen = Object.values(S.deck).filter(x => x.kind === 'pun').length;
-  return c == null ? 4 : Math.max(0, Math.min(4, c - seen));
+  return S.meta.punIds ? punNewLeft(S.meta.punIds, id => !!S.deck[id]) : 4;
 }
 function punDue() {
   const out = [];
@@ -9430,7 +9441,8 @@ async function vPunDrill(mode) {
   if (at) return punRun({ ...o, list: at.q.map(x => x.it), at });
   const list = mode === 'due' ? punDue().slice(0, cap ? cap.n : 10) : mode === 'fz' ? punPick(5, { onlyPunish: true }) : punPick(cap ? cap.n : mode === 'new' ? 4 : 6, { newOnly: mode === 'new' });
   if (!list.length) {
-    return emptyScreen(CT.drillD, 'tr-mine', S.games.length ? CT.noneLeft : CT.needGames, S.games.length ? CT.drillD : CT.nothingYet);
+    const none = !punDue().length && !punOpen().length; // no real punishment to ask at all, not only none today
+    return emptyScreen(CT.drillD, 'tr-mine', !S.games.length ? CT.needGames : none ? CT.noneReal : CT.noneLeft, S.games.length ? CT.drillD : CT.nothingYet);
   }
   punRun({ ...o, list });
 }
@@ -9439,8 +9451,9 @@ async function vPunDrill(mode) {
 // game is not here
 function punKept() {
   const at = AT.load('pun:' + location.hash, PUN_AT); if (!at) return null;
-  const q = at.q.map(([it, replay]) => ({ it, replay }));
-  return q.every(({ it }) => S.byId[it.gameId]) ? { ...at, q } : null;
+  const all = at.q.map(([it, replay]) => ({ it, replay })), gone = all.map(({ it }) => it.kind === 'punish' && punRetired(it.id)); // (one that stopped being a punishment is left out)
+  const q = all.filter((x, k) => !gone[k]), step = at.step - gone.slice(0, at.step).filter(Boolean).length;
+  return q.length && q.every(({ it }) => S.byId[it.gameId]) ? { ...at, step, q } : null;
 }
 // one session of drill D: the items, then each one he got wrong again (as an ordinary question, counted once for the rating)
 function punRun(o) {
@@ -9459,11 +9472,12 @@ function punRun(o) {
         return;
       }
       paceStop(firsts - before);
-      // inside Today's plan the end has one button, Next in plan: Done and Another 6 wait in the menu
+      // inside Today's plan the end has one button, Next in plan: Done and Another wait in the menu
+      const more = punPick(6).length, another = esc(CT.another(more)); // (real punishments are few: the next session may be shorter, or none)
       resultScreen(o.title, o.close, esc(CT.rightOf(right, firsts)), `<p>${esc(CT.ratingMove(D.rating, D.rating - start))}</p><p>${esc(CT.askEvery)}</p>`,
-        S.fromPlan ? '' : `<button type="button" class="alt" id="hub">${esc(CT.done)}</button><button type="button" id="again">${esc(CT.another(6))}</button>`);
-      if (S.fromPlan) menuAdd(view, [['hub', esc(CT.done)], ['again', esc(CT.another(6))]]);
-      $('#hub').onclick = () => go(o.close); $('#again').onclick = o.again;
+        S.fromPlan ? '' : `<button type="button" class="${more ? 'alt' : ''}" id="hub">${esc(CT.done)}</button>${more ? `<button type="button" id="again">${another}</button>` : ''}`);
+      if (S.fromPlan) menuAdd(view, [['hub', esc(CT.done)], ...(more ? [['again', another]] : [])]);
+      $('#hub').onclick = () => go(o.close); if (more) $('#again').onclick = o.again;
       return;
     }
     const sid1 = SID;
@@ -9487,14 +9501,25 @@ function punRun(o) {
   };
   next();
 }
-// the fixed-set sentences about the best move (js/facts.js punSay): loose, capture or check, what it saves or attacks, what the line wins; `line` is
-// the stored line, or that line searched further (punAsk), so its win is on the board
+// The sentences about the answer and the line shown: a punishment from its proof (punProved), a control from the engine's line (js/facts.js
+// punSay; `line` is the stored line, or that line searched further, punAsk)
 function punWhy(it, g, rec, line = null) {
-  const fen = fensOf(g)[it.ply], best = rec.lines[0], pv = line || (best.pv && best.pv.length ? best.pv : [best.uci]), lo = it.loose;
-  const W = punSay(CT, fen, it, pv, lo ? (looseFree(lo) ? CT.looseFree : CT.looseHalf)(lo.piece, lo.square, lo.san, lo.net) : null);
-  const N = convNumbers(g, it, rec);
+  const fen = fensOf(g)[it.ply], best = rec.lines[0], pv = line || (best.pv && best.pv.length ? best.pv : [best.uci]);
+  const W = it.kind === 'punish' ? punProved(it, g, rec, fen) : punSay(CT, fen, it, pv, null), N = convNumbers(g, it, rec);
   if (N.after != null && N.before - N.after >= 8) W.rows.push(CT.yourMove(it.san, N.before, N.after));
   return W;
+}
+// What the screen says about a punishment, from its proof (js/punwin.js realPunish): the move, what it wins, and the line cut where that is on
+// the board. -> { rows, lead (the one sentence after a miss), pv, san, says: { right, answer }, words (what is won, '' for a mate), free }
+function punProved(it, g, rec, fen) {
+  const proof = punShown(g, it.ply, rec), cr = creditFor(g, it.ply), lo = it.loose;
+  const moves = proof ? proof.pv : [rec.lines[0].uci], sans = pvToSan(fen, moves, moves.length), san = sans[0];
+  const says = proof ? proofSays(CT, fen, proof, cr) : { right: CT.rightPunish(san), answer: CT.answerIs(san) };
+  const words = proof && !proof.mate ? provenWin(fen, proof, cr).words : '', free = looseSaysAll(lo, proof);
+  const lead = free ? CT.looseFree(lo.piece, lo.square, lo.san) : says.answer, rows = [lead], line = sans.join(' ');
+  if (sans.length > 1 && words) rows.push(CT.lineWins(line, words));
+  else if (sans.length > 1 && line.endsWith('#')) rows.push(CT.endsMate(line));
+  return { rows, lead, pv: moves, san, says, words, free };
 }
 // one question: the board shows the position before his move, the opponent's last move as an arrow
 function punAsk(it, g, rec, { header, replay, onGraded, onNext }) {
@@ -9510,7 +9535,7 @@ function punAsk(it, g, rec, { header, replay, onGraded, onNext }) {
   let done = false;
   // the stored line is searched on while he thinks, so the line shown can reach its win; a search that is late is not waited for
   const stored = lines[0].pv && lines[0].pv.length ? lines[0].pv : [lines[0].uci];
-  const longer = extendLine(fen, stored, f => engine.search(f, { nodes: 200000 })).catch(() => stored);
+  const longer = it.kind === 'punish' ? Promise.resolve(stored) : extendLine(fen, stored, f => engine.search(f, { nodes: 200000 })).catch(() => stored); // (a punishment's line ends where its win is)
   $('#nothing').onclick = () => finish(it.kind === 'control', true, null);
   let judging = false;
   const answer = async uci => {
@@ -9537,15 +9562,15 @@ function punAsk(it, g, rec, { header, replay, onGraded, onNext }) {
     const W = punWhy(it, g, rec, long), bestUci = lines[0].uci, bestSan = W.san, rows = [];
     let msg, demo = null;
     if (it.kind === 'punish') {
-      const isBest = sameMove(uci, bestUci), lo = it.loose;
-      // a right answer says what it wins, as a miss does; one that passed because it wins (js/punwin.js) and is clearly weaker names the stronger move
-      const fact = ok ? rightFact(CT, fen, uci, { pv: isBest ? long : J && J.pv, credit: creditFor(g, it.ply), loose: lo, looseSay: lo ? (looseFree(lo) ? CT.looseFree : CT.looseHalf)(lo.piece, lo.square, lo.san, lo.net) : '' }) : null;
-      const weaker = ok && !!J && J.gap > 5;
+      const isBest = sameMove(uci, bestUci), cr = creditFor(g, it.ply);
+      // the sentence says what is won, right or wrong; a move that passed without being the best says its own win only when it is proved too
+      const own = ok && !isBest ? realPunish(fen, (J && J.pv && sameMove(J.pv[0], uci) ? J.pv : [uci]).join(' '), '', 0, cr) : null;
+      const fact = !ok ? null : isBest ? (W.free ? W.lead : W.says.right) : own ? proofSays(CT, fen, own, cr).right : null;
+      const weaker = ok && !!J && J.gap > 5;          // passed because it wins (js/punwin.js), clearly weaker: name the stronger move
       const again = !ok && sameMove(uci, it.mine);   // the move he played in the game: say so, it may look good
-      msg = again ? CT.fromGame(mv, bestSan) : !ok ? W.lead : weaker ? CT.stronger(bestSan) : fact || howSay(fen, uci, W, isBest) || (isBest ? CT.rightPunish(mv) : CT.rightOther(mv)); // after a miss: the most concrete line (what he left loose, what the move does, else the move)
-      if (weaker && fact) rows.push(fact); else if (ok && !isBest && !weaker) rows.push(CT.bestWas(bestSan));
-      if (again && W.lead !== msg && !W.rows.includes(W.lead)) rows.push(W.lead);
-      rows.push(...W.rows.filter((r, k) => r !== msg && (k > 0 || !ok || weaker))); demo = { start: fen, moves: W.pv }; // ("The punishment: X." once, after a miss)
+      msg = again ? (W.words ? CT.fromGameWins(mv, bestSan, W.words) : CT.fromGame(mv, bestSan)) : !ok ? W.lead : weaker ? CT.stronger(bestSan) : fact || W.lead;
+      if (weaker && fact) rows.push(fact); else if (ok && !isBest && !weaker && fact) rows.push(CT.bestWas(bestSan));
+      rows.push(...W.rows.filter((r, k) => r !== msg && (k > 0 || (!ok && !(again && W.words)) || weaker))); demo = { start: fen, moves: W.pv }; // ("The punishment: X." once, after a miss)
     } else {
       const N = convNumbers(g, it, rec), tempting = !!it.tempt, tSan = tempting ? uciToSan(fen, it.tempt) : null, tookTempt = tempting && sameMove(uci, it.tempt);
       msg = ok ? (saidNothing ? CT.rightNothing : CT.rightSound(mv)) : (tookTempt ? CT.wrongTempt(mv) : CT.wrongWeak(mv));
@@ -9569,12 +9594,11 @@ function punAsk(it, g, rec, { header, replay, onGraded, onNext }) {
     $('#act').innerHTML = btns(more && ['more', 'Show me', 'alt'], ['nx', esc(CT.next)]); $('#nx').onclick = onNext; wireMore(view, true);
     showBelowBoard($('#msg'));
     if (ok) return;
-    // a miss: why, under the word, when the engine has looked. A punishment missed: what his move loses, else what the punishment does.
+    // a miss: why, under the word, when the engine has looked. A punishment missed: what his move loses (the sentence has what was to be won).
     // A quiet position got wrong: what is wrong with his move.
     const nx = $('#nx'), say = t => { if (t && sid === SID && nx.isConnected) $('#why').insertAdjacentHTML('afterbegin', `<p class="lead">${esc(t)}</p>`); };
     if (it.kind !== 'punish') { if (uci) whyWrong(fen, uci, me).then(say); return; }
-    const does = it.loose || W.told ? '' : moveSay(fen, bestUci, true);
-    if (uci) whyNotMove(fen, uci, me).catch(() => '').then(t => say(t || betterWas(uciToSan(fen, bestUci), does))); else say(does);
+    if (uci) whyNotMove(fen, uci, me).catch(() => '').then(say);
   }
 }
 // the lesson "Finishing a won game": the steps come from data/conv-lesson.json (tools/make_conv_lesson.py)
