@@ -63,6 +63,10 @@ export function shapeLine(fenAfter, uci, me) {
   return '';
 }
 
+// A sentence about what a move does is said of the move on the board. Said of the move that was NOT played, it has to say so first,
+// else "d6 attacks his knight" is read with the pawn still on d5. Same words as js/keyrev.js betterSay (translated in js/i18n.js).
+export const betterWas = (san, say) => (say.startsWith(san + ' ') ? `Better was ${san}: it${say.slice(san.length)}` : say);
+
 // What the better move `best` does that can be seen on the board (beyond what it takes, checks, hits and pins: explainBetter says those).
 // `played`: the move made instead (uci, or null): a fact it shares is not why the other one is better. -> one sentence that names `best`, or ''.
 export function betterFact(fen, best, played = null) {

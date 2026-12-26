@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setItem: () => {} };
-const { mask } = await import('../js/i18n.js');
+const { mask, hasHebrew } = await import('../js/i18n.js');
 const { HE } = await import('../js/i18n-he.js');
 const { fensOf, tacticOf } = await import('../js/core.js');
 const { explain, explainBetter, narrate, _answerLine } = await import('../js/explain.js');
@@ -55,7 +55,8 @@ export function collect(games, { step = 1 } = {}) {
   return out;
 }
 
-export const missing = map => [...map.entries()].filter(([t]) => !HE[t]);
+// "Better was X: it ..." has no key of its own: js/i18n.js reads it as the reason said after the move's name, so it is asked the same way
+export const missing = map => [...map.entries()].filter(([t, ex]) => !HE[t] && !(/^Better was /.test(t) && hasHebrew(ex)));
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const games = loadGames();

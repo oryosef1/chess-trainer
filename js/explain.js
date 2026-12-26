@@ -2,7 +2,7 @@
 import { Chess } from '../lib/chess.js';
 import { PIECE_NAME, takenOf, nullMoveFen, goodMoves, fensOf, sameMove, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain, winFor, visibleLoss, captureNet, cpDropOf, cpFor, classifyGame } from './core.js';
 import { tradeOf, heldTrade, settledTrade, surer, lower, wonWords, endWords, isEven, amountWords, worthWords } from './trade.js';
-import { threatLine, betterFact, missedFact, winsSurely, shapeLine, trapsMine, pinnedAlready } from './facts.js';
+import { threatLine, betterFact, betterWas, missedFact, winsSurely, shapeLine, trapsMine, pinnedAlready } from './facts.js';
 import { shownLater, costLine, bestWins } from './reason.js';
 import { swapOf } from './see.js';
 import { verify } from './swap.js';
@@ -348,7 +348,7 @@ export function explain(g, e) {
     const what = e.oppJustBlundered && e.ply > 0 ? 'answer' : 'move';
     const limits = !gainWords && isDown(kept) ? (kept === lost ? `${bestSan} was the best ${what}, but you stay ${kept}.` : `${bestSan} was the best ${what}: it leaves you ${kept} instead of ${lost}.`) : '';
     if (e.oppJustBlundered && e.ply > 0) { if (!looseLine) out.lines.push(limits ? `His last move, ${g.san[e.ply - 1]}, was a mistake.` : `His last move, ${g.san[e.ply - 1]}, was a mistake, and ${bestSan} punishes it.`); if (limits && !looseLine) out.lines.push(limits); }
-    else out.lines.push(limits || betterFact(fenBefore, e.best, e.uci || g.uci[e.ply]) || `${bestSan} was there for you.`);
+    else out.lines.push(limits || betterWas(bestSan, betterFact(fenBefore, e.best, e.uci || g.uci[e.ply])) || `${bestSan} was there for you.`);
     out.lines.push(gainWords ? `The line ${pvToSan(fenBefore, before.l[0].pv, 8).join(' ')} wins ${gainWords}.` : `After the line ${out.better.slice(0, 4).join(' ')} you are ${stands(before.l[0], me, fenBefore)}.`);
   } else if (e.kind === 'slip' || e.kind === 'endgame') {
     const w0 = stands(before.l[0], me, fenBefore), w1 = stands(after && after.l[0], me, fenAfter);
@@ -357,7 +357,7 @@ export function explain(g, e) {
     const N = tellLoss(fenAfter, reply, me, credit, cpDrop); // (the line below already says where the move leaves him: only what he gives back)
     // something the board shows goes first: what his answer does, else what the better move does
     let shown = '';
-    if (N.loss < 1) { const a = answerLine(fenAfter, reply[0], me, reply, credit); shown = (tellsWhy(a) && a) || betterFact(fenBefore, e.best, e.uci || g.uci[e.ply]); if (shown) out.lines.push(shown); }
+    if (N.loss < 1) { const a = answerLine(fenAfter, reply[0], me, reply, credit); shown = (tellsWhy(a) && a) || betterWas(bestSan, betterFact(fenBefore, e.best, e.uci || g.uci[e.ply])); if (shown) out.lines.push(shown); }
     out.lines.push(where);
     if (N.loss >= 1) { pushStory(out, N); if (N.vis) { gbDone = true; out.lines.push(...giveBackLines(N.vis)); } }
     else {
@@ -373,7 +373,7 @@ export function explain(g, e) {
     // (a story whose first loss he sees at once, confirmed by the evaluation, is not "beyond" either, even when the line wins more later)
     if (N.loss >= 1) { pushStory(out, N); if (N.vis) out.lines.push(...laterLine(N.vis)); else if (N.at > 2 && !visibleLoss(fenAfter, reply, me, credit, cpDrop, 0, { more: true, floor: 1 })) out.lines.push(BEYOND); return finishOut(); }
     const ans = answerLine(fenAfter, reply[0], me, reply, credit), mine = e.uci || g.uci[e.ply], fact = tellsWhy(ans) ? '' : betterFact(fenBefore, e.best, mine);
-    if (fact) out.lines.push(fact);
+    if (fact) out.lines.push(betterWas(bestSan, fact));
     if (tellsWhy(ans)) out.lines.push(ans); // (a bare "His best answer is X." says nothing)
     const pl = loss < 1 ? { loss: 0, at: -1 } : vis ? { loss: vis.loss, at: 0 } : reply.length ? pvLoss(fenAfter, reply, me, 6, VAL[credit] || 0) : { loss: 0, at: -1 };
     const atOnce = pl.loss >= 1 && pl.at >= 0 && pl.at <= 2;

@@ -105,7 +105,7 @@ import { servedByDrill, convId, punishItem, punishPool, controlCandidates, contr
 import { T as CT } from './convtext.js';
 import { judgeWin, mayWin, rightFact, howSay, creditFor, CLEAR_WIN } from './punwin.js';
 import { convLessonSteps } from './convlesson.js';
-import { threatStands, punSay, extendLine } from './facts.js';
+import { threatStands, punSay, extendLine, betterWas } from './facts.js';
 import { moveWords, threatWords } from './anacoach.js';
 import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, threatCarried, smallerThreat, ownerOf, thrQueue, refMoves, thrSearchGame, THR_V } from './threat.js';
 import { T as TT } from './thrtext.js';
@@ -3321,7 +3321,7 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
       board.disable(); board.clearArrows(); board.clearMarks();
       const why = whyBad ? await whyBad : said; // (no wait otherwise: the first try's "Show me" taps this screen's own button at once)
       if (sid !== SID) return;
-      bsSet(view, solved ? 'right' : 'wrong', { msg: solved ? 'Right' : uci ? 'Not this' : 'Answer', say: why || say, why: '', small: `In the game: ${esc(e.san)}`, act: btns(['show', 'Show me', 'alt'], ['cont', 'Next']) });
+      bsSet(view, solved ? 'right' : 'wrong', { msg: solved ? 'Right' : uci ? 'Not this' : 'Answer', say: why || (solved ? say : betterWas(uciToSan(before, shown), say)), why: '', small: `In the game: ${esc(e.san)}`, act: btns(['show', 'Show me', 'alt'], ['cont', 'Next']) });
       $('#cont').onclick = onDone;
       $('#show').onclick = () => showMe('better');
       menuAdd(view, [['whatline', `What happened after ${e.san}`], ['play', `Play on from ${uciToSan(before, shown)}`], x.swap && ['swapprac', ST.practise], x.punD && ['punprac', CT.practise]]);
@@ -6341,7 +6341,7 @@ function surStep(list, i, right, after = null) {
     const b0 = best[0], bestSan = uciToSan(item.fen, b0.uci), yours = ok ? uciToSan(item.fen, uci) : null, g = S.byId[item.gameId];
     const why = moveSay(item.fen, ok ? uci : b0.uci, true, ok ? null : uci);
     // bad: what is wrong with the move that used his last try; the best answer then goes on the small line
-    const say = bad || (good ? `But ${bestSan} is stronger.` : ok && yours !== bestSan ? `${yours} is good too; the engine's first choice is ${bestSan}.` : (words(why) <= 16 && why) || `The best answer is ${bestSan}.`);
+    const say = bad || (good ? `But ${bestSan} is stronger.` : ok && yours !== bestSan ? `${yours} is good too; the engine's first choice is ${bestSan}.` : (words(why) <= 16 && why && (ok ? why : betterWas(bestSan, why))) || `The best answer is ${bestSan}.`);
     const about = () => {
       const others = best.slice(1).filter(x => x.w >= b0.w - 3).map(x => uciToSan(item.fen, x.uci));
       const m = item.mine && best.find(x => uciToSan(item.fen, x.uci) === item.mine);
@@ -9484,7 +9484,7 @@ function punAsk(it, g, rec, { header, replay, onGraded, onNext }) {
     const nx = $('#nx'), say = t => { if (t && sid === SID && nx.isConnected) $('#why').insertAdjacentHTML('afterbegin', `<p class="lead">${esc(t)}</p>`); };
     if (it.kind !== 'punish') { if (uci) whyWrong(fen, uci, me).then(say); return; }
     const does = it.loose || W.told ? '' : moveSay(fen, bestUci, true);
-    if (uci) whyNotMove(fen, uci, me).catch(() => '').then(t => say(t || does)); else say(does);
+    if (uci) whyNotMove(fen, uci, me).catch(() => '').then(t => say(t || betterWas(uciToSan(fen, bestUci), does))); else say(does);
   }
 }
 // the lesson "Finishing a won game": the steps come from data/conv-lesson.json (tools/make_conv_lesson.py)
