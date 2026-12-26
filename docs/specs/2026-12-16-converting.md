@@ -162,6 +162,11 @@ page card, the key-moments conversion line, a threat hint, play-out replays.
   5, start: () => go('pundrill-fz') })`, `MUST_AT.punish = ['games', 'pun', 1]` (`MUST_AT` is at app.js:519), `avail.punish` = items
   not answered right today, `fzAdd('punish')` per answer. The `missed` spot's `avail` counts only the non-punish events.
   Warm-up tips (app.js:2551) stay.
+- **A missed win is a real one (2026-12-26).** "You missed a win here" (the positions drill of the `missed` spot and Missed
+  positions) is said only when the best move had 65% or more (`missedWin(e)`, `js/core.js`); otherwise the sentence is the plain
+  mistake one, and Missed positions' closing line does not count it as a missed win. The `missed` spot's positions are only such
+  wins, and the spot is not offered with fewer than 3 of them (fixed ones counted); its other positions still come in Missed
+  positions. Records in `S.meta.fzFixed` / `fzRight` and the deck are kept.
 
 ## Where it lives in the day
 

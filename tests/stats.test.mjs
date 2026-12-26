@@ -4,7 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { classifyGame, CLSV } from '../js/core.js';
+import { classifyGame, CLSV, missedWin } from '../js/core.js';
+import { Chess } from '../lib/chess.js';
 import { labelCounts } from '../js/review.js';
 import { keyIndex, findSame, addKey } from '../js/sync.js';
 import { roastWeek, weekRows } from '../js/roast.js';
@@ -191,4 +192,19 @@ test('mainTc: the time control played most; games without clock times count only
   assert.equal(SX.mainTc(games, false), '300', 'a daily game is never the answer');
   assert.equal(SX.mainTc([g('300', 1, false)]), null);
   assert.equal(SX.mainTc([]), null);
+});
+
+/* ---------- "You missed a win here" is said of a real win only ---------- */
+// One move from a FEN, with its stored lines (White's view): the best move takes something, the move played does not.
+const missedEvent = (startFen, bestCp, playedCp) => {
+  const c = new Chess(startFen), m = c.move('Kf1');
+  const g = { id: 'fx', startFen, color: 'w', san: [m.san], uci: [m.from + m.to], clk: [], tc: '600', result: 'resigned',
+    ev: [{ l: [{ t: 'c', v: bestCp, pv: ['d1d8'] }] }, { l: [{ t: 'c', v: playedCp, pv: ['a7a2'] }] }] };
+  return classifyGame(g).events[0];
+};
+test('a missed win is one only when the best move had 65% or more', () => {
+  const win = missedEvent('3n3k/r7/8/8/8/8/8/3RK3 w - - 0 1', 600, 0), save = missedEvent('3n3k/r7/8/8/8/8/8/3RK3 w - - 0 1', 0, -600);
+  assert.equal(win.kind, 'missed'); assert.equal(save.kind, 'missed');
+  assert.equal(missedWin(win), true, `best move ${win.wb}%`);
+  assert.equal(missedWin(save), false, `best move ${save.wb}%: a plain mistake`);
 });

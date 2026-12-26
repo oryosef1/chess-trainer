@@ -418,6 +418,11 @@ export const KINDS = {
   deep: 'Deep or positional',
 };
 
+// "You missed a win here" is said only when the best move really stood to win (its win chance MISSED_WIN or more): a classified
+// 'missed' event under that is told as a plain mistake, and is no position of the "missed wins" drill.
+export const MISSED_WIN = 65;
+export const missedWin = e => !!e && e.kind === 'missed' && e.wb >= MISSED_WIN;
+
 export function resultScore(r) {
   if (r === 'win') return 1;
   if (['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient'].includes(r)) return 0.5;

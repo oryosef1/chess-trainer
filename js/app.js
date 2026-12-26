@@ -12,7 +12,7 @@ import { tone as VT, opener as VO, signoff as VS, VOICES, NAME as VNAME, BLURB a
 import { hasClocks, clockAt, spentAt, timeStats, clockText, spentText, spentTone, TROUBLE } from './rvtime.js'; // the review's clocks (js/rvtime.js)
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, labelsOfAsync, labelsReady, compactLabels, primeLabels, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
-import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, askedAt } from './core.js';
+import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, askedAt, missedWin } from './core.js';
 import { drawHeld } from './kpk.js';
 import { checkNext, sureMoments } from './keyrev.js';
 import { keyReview } from './keyrevui.js'; // the game review's start, key moments and end (js/keyrevui.js)
@@ -2174,7 +2174,7 @@ function clockChoices(chosen) {
 // Your week (js/weekly.js decides, js/weeklyui.js shows): its button opens the drill of the week's mistake, when it has something to practise
 function weekDrill(kind) {
   const has = (list, run) => (list.length ? run : null);
-  if (kind === 'hung' || kind === 'missed') return has(focusList(kind), () => focusMoments(kind));
+  if (kind === 'hung' || (kind === 'missed' && missedDrill())) return has(focusList(kind), () => focusMoments(kind));
   if (kind === 'ignored') return has(thrMissedOpen(), () => go('thrdrill-fz'));
   if (kind === 'miscount') return has(swapPoolNow().trouble, () => go('swapdrill-fz'));
   if (kind === 'punish') return has(punOpen(), () => go('pundrill-fz'));
@@ -3246,7 +3246,7 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
   const accepted = goodMoves(g.ev[e.ply], g.color), before = fens[e.ply];
   if (window.__ct) window.__ct.fixNow = { accepted, best: e.best }; // (for the e2e: the moves this screen accepts)
   let tries = 0, finished = false, hinted = false, stronger = false; // stronger: his move was accepted because it repairs the mistake
-  const thing = e.kind === 'missed' ? 'missed a win' : e.kind === 'slip' ? 'let a win slip' : e.sev === 'blunder' ? 'blundered' : 'made a mistake';
+  const thing = missedWin(e) ? 'missed a win' : e.kind === 'slip' ? 'let a win slip' : e.sev === 'blunder' ? 'blundered' : 'made a mistake';
   const side = g.color === 'w' ? 'White' : 'Black';
   const task = mode === 'deck' ? `As ${side} you ${thing} here: find the best move.` : `As ${side} you played ${moveLabel(e.ply, e.san)}: find something better.`;
   const small = `Move ${e.moveNo}`;
@@ -4553,7 +4553,7 @@ async function vDeck() {
     const item = queue[i], g = S.byId[item.gameId];
     const e = g && S.cls[g.id].events.find(x => x.ply === item.ply);
     if (!e) { item.due = addDays(localDate(), 3650); store.put('deck', item.id, item).catch(() => {}); i++; return next(); }
-    kinds[e.kind] = (kinds[e.kind] || 0) + 1;
+    if (e.kind !== 'missed' || missedWin(e)) kinds[e.kind] = (kinds[e.kind] || 0) + 1; // (the closing line names no missed win under the bar)
     fixScreen(g, e, fensOf(g), {
       mode: 'deck', head: topbar('Missed positions', { sub: `From your game against ${oppName(g.opp)}`, cnt: `${i + 1} / ${queue.length}`, pct: i / queue.length * 100, close: S.lastPage || 'today' }),
       onGraded: ok => { if (ok) { right++; addXP(10); } grade(item, ok); },
@@ -6532,7 +6532,7 @@ function weakSpots() {
   const n = gs.length, K = SX.kindCounts(gs, S.cls), cnt = k => K[k] || 0, name = SX.nameOf;
   const out = [];
   // a must-do needs material to train on: positions not fixed yet, endgames not won yet, won positions not converted yet
-  const avail = { punish: punOpen().length, miscount: Math.max(0, swapPoolNow().trouble.length - (fz().miscount || 0)), missed: focusList('missed').length, hung: focusList('hung').length, ignored: thrMissedOpen().length,
+  const avail = { punish: punOpen().length, miscount: Math.max(0, swapPoolNow().trouble.length - (fz().miscount || 0)), missed: missedDrill() ? focusList('missed').length : 0, hung: focusList('hung').length, ignored: thrMissedOpen().length,
     endgame: egMoments().filter(x => !x.done).length, slip: convertCandidates().filter(x => !(S.meta.converted || []).includes(x.id)).length };
   // positions answered right today wait for another day (two-day rule): the spot stays while any is unfixed, today's target counts the rest
   const today = { missed: focusList('missed', { today: true }).length, hung: focusList('hung', { today: true }).length, ignored: focusList('ignored', { today: true }).length };
@@ -6600,14 +6600,18 @@ function focusDone(x) {
 // positions from your own games with one kind of mistake: find the move you should have played.
 // A position is fixed (S.meta.fzFixed) after right answers on two different days (S.meta.fzRight, fixStep in js/srs.js); `today`: leave
 // out the ones answered right today (they wait for another day). The weak spot counts them all, so it stays while they wait.
-function focusList(kind, { today = false } = {}) {
+function focusList(kind, { today = false, all = false } = {}) { // (`all`: the fixed ones too)
   const fixed = new Set(S.meta.fzFixed || []), R = S.meta.fzRight || {}, d = localDate(), out = [];
   for (const g of S.games.slice(0, 120)) for (const e of S.cls[g.id].events) {
-    if (e.sev !== 'blunder' || spotKey(e) !== kind || !e.visible || (kind === 'missed' && e.oppJustBlundered)) continue;
-    const key = `${g.id}-${e.ply}`; if (!fixed.has(key) && !(today && rightToday(R[key], d))) out.push({ g, e, key });
+    if (e.sev !== 'blunder' || spotKey(e) !== kind || !e.visible || (kind === 'missed' && (e.oppJustBlundered || !missedWin(e)))) continue;
+    const key = `${g.id}-${e.ply}`; if (all || (!fixed.has(key) && !(today && rightToday(R[key], d)))) out.push({ g, e, key });
   }
   return out;
 }
+// The missed wins are a drill only with MISSED_DRILL positions or more (the fixed ones counted, so a drill under way stays); under that
+// it is not offered, and those positions still come in Missed positions.
+const MISSED_DRILL = 3;
+const missedDrill = () => focusList('missed', { all: true }).length >= MISSED_DRILL;
 // one answer to a must-do position: the two-day rule, and the review ladder (a miss goes on the Missed positions ladder, so it comes back
 // on schedule even after the weak spot leaves the week; a position another drill already holds stays with that drill)
 function focusGraded(g, e, key, ok) {
