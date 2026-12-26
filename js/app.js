@@ -95,7 +95,7 @@ import { CUES, SOUND_CHOICES, packFor, cueFile } from './sounds.js';
 const applyDir = () => { document.documentElement.dir = getLang() === 'he' ? 'rtl' : 'ltr'; };
 import { nextStep, fixStep, rightToday } from './srs.js';
 import { forcingMoves, forcingPairs } from './forcing.js';
-import { bcActive, bcToRetire, bcId, blunderItem, blunderPool, safeCandidates, safeItem, itemAt, bcFacts, itemRating, drillRate, bcConsequence, amountWords, temptStored, puzzleItem, pzAccepts, pzFacts, pzPick, unsafeSplit, pzRetires, isPzBc, replyRate, bcRows, bcUnder, bcShownLine, goodSans } from './bc.js';
+import { bcActive, bcToRetire, bcId, blunderItem, blunderPool, safeCandidates, safeItem, itemAt, bcFacts, itemRating, drillRate, bcConsequence, amountWords, temptStored, puzzleItem, pzAccepts, pzFacts, pzPick, unsafeSplit, pzRetires, isPzBc, replyRate, bcRows, bcUnder, bcShownLine, goodSans, safeWrongText } from './bc.js';
 import { lineFen, canPick, tapMove, peekDelta, PEEK_MS } from './calcline.js';
 import { T } from './bctext.js';
 import { swapOf } from './see.js';
@@ -8384,7 +8384,7 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
       if (ev0 && ev0.prep && ev0.thr !== 'missed' && it.ply > 0) rows.push(TT.revPrep(g.san[it.ply - 1], best)); // his last move set it up (His threats)
     } else {
       tv = await bcTemptVerdict(g, it, fenAfter, me, sid); if (sid !== SID) return;
-      $('#msg').textContent = ok ? T.safeRight : T.safeWrong;
+      $('#msg').textContent = ok ? T.safeRight : safeWrongText(g, it);
       if (tv) rows.push(T.verdict(Math.round(winFor(g.ev[it.ply].l[0], me)), Math.round(winFor(g.ev[it.ply + 1].l[0], me))), T.temptStory(F.temptSan, F.temptLabel, uciToSan(tv.fenT, tv.answer), Math.round(tv.winAfter)));
       else rows.push(T.bestOnly(best), T.hisLine);
     }

@@ -68,6 +68,13 @@ export function safeItem(g, ply) {
   return { id: bcId(g.id, ply), kind: 'safe', gameId: g.id, ply, answer: null, label: replyLabel(fens[ply + 1], r.uci), tempt: t.uci, swing: 8, mine: g.uci[ply], san: g.san[ply] };
 }
 
+// What a safe item says to a reply he played. "Safe" means his move cost nothing against the best one, not that no reply takes
+// anything: in a bad position replies still hurt, so the sentence says only what the two evaluations show.
+export function safeWrongText(g, it) {
+  const before = winFor(g.ev[it.ply].l[0], g.color), after = winFor(g.ev[it.ply + 1].l[0], g.color);
+  return before <= 35 && after <= 40 ? T.safeWorse : T.safeWrong;
+}
+
 // Rebuild the item for a stored id (gameId + ply) from the game and its events. null if it no longer qualifies.
 export function itemAt(g, events, ply) {
   const e = (events || []).find(x => x.ply === ply && x.sev === 'blunder');

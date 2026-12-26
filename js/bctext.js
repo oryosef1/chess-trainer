@@ -11,7 +11,8 @@ export const T = {
   rightBlunder: san => `His best reply is ${san}.`,
   wrongTap: san => `Not his best reply. His best reply is ${san}.`,
   wrongSafe: san => `It was not safe. His best reply is ${san}.`,
-  safeRight: 'It is safe.', safeWrong: 'It was safe: no reply of his hurts you.',
+  safeRight: 'It is safe.', safeWrong: 'It was safe: your move did not make your position worse.',
+  safeWorse: 'It was safe: you were already worse, and your move did not change that.',
   replyIs: (san, label) => pick(label, { check: `His reply ${san} is a check.`, capture: `His reply ${san} is a capture.`, quiet: `His reply ${san} is not a check or a capture.` }),
   itIs: label => pick(label, { check: 'It is a check.', capture: 'It is a capture.', quiet: 'It is not a check or a capture.' }), // under a sentence that names the move
   finds: (san, label) => pick(label, { check: `The blunder check finds it: his reply ${san} is a check.`, capture: `The blunder check finds it: his reply ${san} is a capture.`, quiet: `The blunder check finds it: his reply ${san} is not a check or a capture.` }),
