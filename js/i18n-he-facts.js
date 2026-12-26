@@ -67,6 +67,8 @@ const MOVES = {}; // per key: how many leading placeholders are moves (for the c
 for (const [en0, he0, en1, he1, n, moves, fresh] of WIN_FRAMES) for (const w of [...(fresh ? WON : TRADES), ...LISTS]) { const [en, he] = w(n); add(en0 + en + en1, he0 + he + he1); MOVES[en0 + en + en1] = moves; }
 // whyNotText says the value words of explain.js ("a rook's worth of material"; the old app words were "a rook's worth")
 add(`${ph(0)}? He answers ${ph(1)} and wins a rook's worth of material.`, `${ph(0)}? הוא עונה ${ph(1)} ומרוויח חומר בשווי צריח.`);
+// (and when only part of the loss is certain, no amount)
+for (const [en, he] of [['', ''], [' He gives some of it back later.', ' אחר כך הוא מחזיר חלק מזה.']]) { const k = `${ph(0)}? He answers ${ph(1)} and wins material.${en}`; add(k, `${ph(0)}? הוא עונה ${ph(1)} ומרוויח חומר.${he}`); MOVES[k] = 2; }
 // "In the end you get only a pawn for your bishop."
 for (const a of LISTS) for (const y of YOURS) { const [x, hx, n] = a(0), [yy, hy] = y(n); add(`In the end you get only ${x} for ${yy}.`, `בסוף אתה מקבל רק ${hx} תמורת ${hy}.`); }
 // a defended piece is a trade, and the next capture is the loss

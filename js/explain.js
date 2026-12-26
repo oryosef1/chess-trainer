@@ -581,10 +581,12 @@ export function whyNotText({ fen, uci, me, line, bestW = null, best = null, forc
   if (c.isGameOver() || !line || !line.pv || !line.pv.length) return '';
   const after = c.fen(), w = winFor(line, me), rs = uciToSan(after, line.pv[0]), taken = m.captured || '';
   const own = replyCost(after, line, me, taken, bestW), { vis, plain6, held, t } = own;
-  // (a search that short often sees a win that is not there: said only when he wins it whatever I answer)
-  const loss = own.loss >= 1 && (!quick || winsSurely(after, line.pv[0], own.loss + (VAL[taken] || 0), line.pv)) ? own.loss : 0;
+  // (a search that short often sees a win that is not there: said only when he wins it whatever I answer. When not all of it is sure,
+  // the largest part of it that is: a cost that is certain is not left unsaid)
+  let loss = own.loss;
+  while (quick && loss >= 1 && !winsSurely(after, line.pv[0], loss + (VAL[taken] || 0), line.pv)) loss--;
   // "a rook for a knight" names what goes each way, and the proof only holds the count: named only when it is his capture for mine
-  let words = wonWords(t) || amountWords(loss);
+  let words = (loss === own.loss && wonWords(t)) || (loss < own.loss && loss < 3 ? 'material' : amountWords(loss)); // (part of it, under a piece: no amount is named)
   if (quick && / for |^the exchange/.test(words)) {
     const his = PIECE_NAME[(c.get(line.pv[0].slice(2, 4)) || {}).type], mine = PIECE_NAME[taken];
     if (words !== `a ${his} for a ${mine}` && words !== `the exchange (a ${his} for a ${mine})`) words = worthWords(loss);
