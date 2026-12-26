@@ -235,7 +235,7 @@ const localWait = () => Math.max(250, LOCAL_WAIT_AT - (typeof performance !== 'u
 // document, are asked for meanwhile, and its games, reviews and deck only when they are needed. A slow copy is not given up: after COPY_MS the
 // server is read too, and whichever comes first is used. Except when the server's settings are the copy's own and the last full read is recent:
 // then the copy is all that stands between the start and reading nothing more, and it is waited for as long as it may take (COPY_MAX_MS; the server
-// is read only if it then turns out to be none, or its cards to be behind). A copy that takes more than COPY_MS is a large one, and reading the
+// is read only if it then turns out to be none, or its cards or the settings, asked for once more, to be behind). A copy that takes more than COPY_MS is a large one, and reading the
 // whole server beside it took minutes.
 export const COPY_MS = 8000, COPY_MAX_MS = 60000; // (a copy that never answers is no copy)
 // `trees` () -> the key of every opening there is: one this device holds no cards of may have them on the server
@@ -254,7 +254,10 @@ export async function loadAll(onMeta, onProgress, trees = () => []) {
   const server = (async () => {
     const usable = recent(fullRec());
     at('settings');
-    const a = await readMeta(), equal = usable && !!known && !a.own && equalDoc(a.meta || {}, known), local = await (equal ? copy : soon);
+    const own = m => usable && !!known && !m.own && equalDoc(m.meta || {}, known);
+    let a = await readMeta(), equal = own(a), local = await soon;
+    // a slow copy: waited for, then the settings are asked for again (one document), since another device may have saved while it was being read
+    if (equal && !local && (local = await copy)) { a = { ...await readMeta(), was: a.was }; equal = own(a); }
     // (what the app has meanwhile changed in these cards is later still, and held until this is known)
     if (local && equal && await holdsCards(everyTree(trees(), copyCards(local)))) { unmark(a); return null; }
     return fromServer(once, onProgress, a);

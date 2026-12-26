@@ -112,6 +112,19 @@ test('the copy takes 20 s and the settings are its own: no full read, and the ma
   assert.equal(w.record().part, undefined);
 });
 
+test('another device saves while the slow copy is read: the settings are asked for again, and the server is read', async () => {
+  const w = await returning({ copyMs: 20000 }), got = start(await w.page());
+  await w.time.run(10000);
+  w.server.set(APP, { v: 1, xp: { total: 9 } }); w.server.set(`${APP}/deck/new`, { id: 'new', v: 1 });
+  await w.time.run(10000);
+  assert.equal(got.done, true);
+  await w.time.run(1000);
+  assert.deepEqual(w.reads, FULL);
+  const v = got.value.fromCache ? await got.value.refresh : got.value;
+  assert.equal(v.meta.xp.total, 9); assert.ok(v.deck.some(d => d.id === 'new'));
+  assert.equal(w.record().part, undefined);
+});
+
 test('the same with the cards answered late: refresh gives null, and the held writes go out as they are', async () => {
   const w = await returning({ copyMs: 20000 }), s = await w.page(), got = start(s);
   w.cardsMs = 2000;
