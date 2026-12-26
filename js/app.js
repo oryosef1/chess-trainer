@@ -8543,7 +8543,7 @@ function bcCourse(L) {
     // the answer names what was taken, the trade and how the line ends, with the line as moves (decided 2026-12-17); the next step plays it
     steps.push({ t: 'find', fen: fenAfter, me: him, flip: true, last: it.mine, arrows: [[it.mine, 'warning']], title: T.exTitle(k + 1, ex.length), text: [T.exText(Math.floor(it.ply / 2) + 1, it.san)],
       ask: T.exAsk, accept, any: true, why: R.rows, hint: T.exHint, hintSq: [it.answer.slice(0, 2)] });
-    steps.push({ t: 'show', fen: fenAfter, me, title: T.exAfter, text: [T.hisLine], moves: R.moves, last: it.mine });
+    steps.push({ t: 'show', fen: fenAfter, me, title: T.exAfter, text: [T.hisLine, ...(g.san[it.ply + 1] ? [T.gameReply(g.san[it.ply + 1])] : [])], moves: R.moves, last: it.mine });
   });
   const q = (q, a, b, c, aw, bw, cw) => ({ t: 'pick', q, options: [{ t: a, ok: true, why: aw }, { t: b, ok: false, why: bw }, { t: c, ok: false, why: cw }] });
   steps.push(q(T.q1, T.q1a, T.q1b, T.q1c, T.q1a_why, T.q1b_why, T.q1c_why));
@@ -8817,7 +8817,7 @@ function thrCourse(L) {
     const uciM = m => m.from + m.to + (m.promotion || ''), best = m => (sameMove(uciM(m), T0.move) ? 0 : 1), accept = new Chess(T0.nm).moves({ verbose: true }).filter(m => T0.accepted.some(a => sameMove(a, uciM(m)))).sort((a, b) => best(a) - best(b)).map(m => m.san);
     steps.push({ t: 'find', fen: T0.nm, me: him, flip: true, last, title: TT.exTitle(k + 1, ex.length), text: [TT.exText(Math.floor((it.ply - 1) / 2) + 1, F.lastSan)],
       ask: TT.exAsk, accept, any: true, why: [TT.right(F.threatSan), ...thrTypeRows(F)], hint: TT.exHint, hintSq: [T0.move.slice(0, 2)] });
-    steps.push({ t: 'show', fen: T0.nm, me, title: TT.exAfter, text: [TT.gameMissed(F.mineSan, F.replySan || F.threatSan), ...narrate(T0.nm, T0.pv, me).lines], moves: pvToSan(T0.nm, T0.pv, 6), last });
+    steps.push({ t: 'show', fen: T0.nm, me, title: TT.exAfter, text: [...narrate(T0.nm, T0.pv, me).lines, F.replySan ? TT.gameMissed(F.mineSan, F.replySan) : TT.gamePlayed(F.mineSan)], moves: pvToSan(T0.nm, T0.pv, 6), last });
   });
   const q = (q, a, b, c, aw, bw, cw) => ({ t: 'pick', q, options: [{ t: a, ok: true, why: aw }, { t: b, ok: false, why: bw }, { t: c, ok: false, why: cw }] });
   steps.push(q(TT.q1, TT.q1a, TT.q1b, TT.q1c, TT.q1a_why, TT.q1b_why, TT.q1c_why));

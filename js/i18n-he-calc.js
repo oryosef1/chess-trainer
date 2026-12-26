@@ -67,7 +67,7 @@ export const HE_CALC = {
   'On move ⟦0⟧ you played ⟦1⟧. Now you are him. Find his best reply.': 'במסע ⟦0⟧ שיחקת ⟦1⟧. עכשיו אתה הוא. תמצא את התשובה הטובה ביותר שלו.',
   'Look at his checks and captures first. Find his best reply.': 'קודם הסתכל על השחים והלקיחות שלו. תמצא את התשובה הטובה ביותר שלו.',
   'Look at his checks and captures. One of them hurts.': 'תסתכל על השחים והלקיחות שלו. אחד מהם פוגע.',
-  'What happened in the game': 'מה קרה במשחק',
+  'His best line': 'הווריאנט הכי טוב שלו', 'In the game he answered ⟦0⟧.': 'במשחק הוא ענה ⟦0⟧.', 'What his threat does': 'מה האיום שלו עושה',
   'You found a strong move in a long line. What now?': 'מצאת מסע חזק בווריאנט ארוך. מה עכשיו?',
   'Check his replies to it': 'תבדוק את התשובות שלו לזה',
   'Play it before I start to doubt': 'תשחק אותו לפני שתתחיל להסס',
