@@ -5551,7 +5551,7 @@ function pieceRun(run, sess, done) {
   }
   // the move and its reason: one sentence here, the rest (your game's note, the other reason) under "Show me"
   function answerShown(word, why, bad, note = '', slipped2 = '') {
-    const one = oneLine(trNow(bad ? bad.why : why || '')); // translated whole, then cut: the dictionary has no half entries
+    const src = bad ? bad.why : why || '', one = oneLine(trNow(src), 17, src); // translated whole, then cut: the dictionary has no half entries
     const box = (text, label, cls = '') => (text ? `<div class="helpbox${cls}"><p><b>${label}</b></p><p>${esc(text)}</p></div>` : '');
     const cost = bad ? '' : slipped2; // what his second wrong move costs is then the one sentence; the right move's reason waits under "Show me"
     const rest = note + (why && (cost || trNow(why) !== one) ? box(why, `${esc(heLabel(k))} (your move)`) : '') + (bad ? box(bad.why, `${esc(wrong[wrong.length - 1])}?`, ' warn') : '');
@@ -5804,7 +5804,7 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
         }
       }
       sfx.bad(); miss(); shownNow = true;
-      const why = P.why[moves[k]], one = oneLine(trNow(why || '')), rest = why && trNow(why) !== one ? `<div class="helpbox"><p>${esc(why)}</p></div>` : '';
+      const why = P.why[moves[k]], one = oneLine(trNow(why || ''), 17, why || ''), rest = why && trNow(why) !== one ? `<div class="helpbox"><p>${esc(why)}</p></div>` : '';
       bsSet(view, 'wrong', { say: one || `The move is ${moves[k]}. Play it.`, why: moreBox(rest), act: btns(rest && ['more', 'Show me', 'alt']) });
       if (one) $('#phase').textContent = `Play ${moves[k]}.`; // the small line names the move when the sentence does not
       wireMore(view);
