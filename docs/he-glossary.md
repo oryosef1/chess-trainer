@@ -30,4 +30,5 @@ One word per idea, the way Israeli club players say it. `tests/he-glossary.mjs` 
 - **Player names and usernames are never translated** (`data-notr`) and sit in a `<bdi>` (`nm()` in js/app.js), or the names inside a sentence are placeholders that the translator puts back as written.
 - **One is written after its noun** ("טעות גסה אחת", "מסע חדש אחד", "משחק ראפיד אחד"), never as a digit before the noun ("1 טעויות"). The English singular exists only for 1, so its Hebrew has no number placeholder.
 - **The queen is feminine.** The translator (`queenFix` in js/i18n.js) gives the predicate after "ה⟦n⟧" its feminine form when the piece is the queen ("המלכה מותקפת").
+- **Whose piece comes before its square:** "הצריח שלך ב־e4", "המלכה שלו ב־d8" (never "ה... ב־e4 שלך", which reads as "your e4").
 - Pieces after a number or in a plural construction are written out ("שרשרת רגלים", "זוג הרצים"), never `ה⟦0⟧ים`.

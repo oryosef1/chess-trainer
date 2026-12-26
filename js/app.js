@@ -1774,7 +1774,7 @@ const flipBtn = () => `<button type="button" class="flip" hidden aria-label="${f
 // o.face: a face of its own.
 // A session started from Today's plan ends on "Next in plan", its primary button; the session's own buttons step back to secondary.
 const resultScreen = (title, close, headline, body, actions, o = {}) => {
-  paceStop();
+  paceStop(); CAPNOTE = null;
   const sc = PICS.scoreOf(headline), face = o.face || PICS.endFace(sc, headline);
   view.innerHTML = `${topbar(title, { close })}<section class="hero" style="margin-top:12px">${PICS.img('mascot', face, { size: 84, lang: getLang(), cls: 'coachfig endfig' })}<h2>${headline}</h2>${body}</section><div class="actions">${actions}${S.fromPlan ? '<button type="button" id="plannext">Next in plan</button>' : ''}</div>`;
   if ($('#plannext')) { for (const b of view.querySelectorAll('.actions button:not(#plannext)')) b.classList.add('alt'); $('#plannext').onclick = () => planNext(); }
@@ -2221,7 +2221,7 @@ function vDayDone() {
   const { D, X } = dayState();
   if (!D.done && D.next.kind !== 'done') return swapTo('#today');
   const n = X.games.length, r = X.games.filter(g => g.reviewed).length, five = D.five.done;
-  const items = five ? ['Two slow positions.'] : [!D.early && !noOnline() && 'You learned first', D.steps.some(x => x.id === 'learn2') ? 'Learn 1 and Learn 2' : 'Learn 1',
+  const items = five ? ['Two slow positions.'] : [!D.early && !noOnline() && n > 0 && 'You learned first', D.steps.some(x => x.id === 'learn2') ? 'Learn 1 and Learn 2' : 'Learn 1',
     n && (n === 1 ? '1 game' : `${n} games`), r && (r === 1 ? '1 review' : `${r} reviews`)].filter(Boolean);
   view.innerHTML = doneHtml({ alone: noOnline(), learned: learnedDays(), early: D.early, five, items, extra: remindHtml('remind-t'), backLabel: trNow('Back') });
   $('#ddclose').onclick = () => go('today');
@@ -3047,7 +3047,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
       const L = LB[p];
       el.innerHTML = `<p class="rvfixk"><b>${esc(RT.fixOf(fix.k + 1, fix.list.length))}</b></p>` + (s === 'ask' ? `${asking}${retry.closer ? '' : `<p class="note">${esc(RT.fixOnce)}</p>`}` : s === 'check' ? checking
         : s === 'unknown' ? `<p class="msg warn" id="rv-unknown">${esc(vUnknown)}</p>`
-        : `<p class="msg ${s === 'right' ? 'ok' : 'bad'}">${esc(s === 'right' ? vRight : vNot)}</p>${bestSan && differs ? `<p>${esc(s !== 'right' ? RT.bestWas(bestSan) : retry.better ? RT.evenStronger(bestSan) : RT.alsoGood(bestSan))}</p>` : ''}${s === 'wrong' && retry.why ? `<p>${esc(retry.why)}</p>` : ''}<p><span>${esc(RT.head(L.label, san))}</span> <span data-notr>${Math.round(L.wb)}% → ${Math.round(L.wa)}%</span></p>`);
+        : `<p class="msg ${s === 'right' ? 'ok' : 'bad'}">${esc(s === 'right' ? vRight : vNot)}</p>${bestSan && differs ? `<p>${esc(s !== 'right' ? RT.bestWas(bestSan) : retry.better ? RT.evenStronger(bestSan) : RT.alsoGood(bestSan))}</p>` : ''}${s === 'wrong' && retry.why ? `<p>${esc(retry.why)}</p>` : ''}<p><span>${esc(RT.head(L.label, san))}</span> <span dir="ltr" data-notr>${Math.round(L.wb)}% → ${Math.round(L.wa)}%</span></p>`);
       return;
     }
     el.innerHTML = s === 'ask' ? asking : s === 'check' ? checking
@@ -3479,6 +3479,12 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     <div class="chips" role="group" aria-label="Opponent strength">${Object.entries(LEVELS).filter(([k]) => k !== 'coach' && k !== 'club' && !HU.isHuman(k)).map(([k, v]) => `<button type="button" data-lv="${k}" class="${k === level() ? 'on' : ''}">${v.label}</button>`).join('')}</div>
     <div class="chips" role="group" aria-label="Plays like a human"><small class="soft" style="align-self:center">Plays like a human:</small>${HU.HUMAN_CHIPS.map(l => `<button type="button" data-lv="${HU.humanKey(l)}" class="${HU.humanKey(l) === level() ? 'on' : ''}">${l}</button>`).join('')}</div></details>`;
   $('#actions').innerHTML = exam ? `<button type="button" id="exit">${esc(exitLabel)}</button>` : `${goal && goal.type === 'hold' ? '' : '<button type="button" class="alt" id="undo">Undo</button>'}<button type="button" class="alt" id="restart">Restart</button><button type="button" ${skipLabel ? 'class="alt" ' : ''}id="exit">${esc(skipLabel || exitLabel)}</button>`;
+  // one main button: while "Try another move" stands under the board, leaving the position is the quiet one
+  let exitWasMain = false;
+  const exitQuiet = on => {
+    const b = $('#exit'); if (!b) return;
+    if (on) { exitWasMain ||= !b.classList.contains('alt'); b.classList.add('alt'); } else if (exitWasMain) { b.classList.remove('alt'); exitWasMain = false; }
+  };
   for (const b of $('#exp').querySelectorAll('[data-lv]')) b.onclick = () => {
     S.meta.oppLevel = b.dataset.lv; saveMeta();
     if (HU.isHuman(b.dataset.lv)) HU.humanPreload(HU.humanLevel(b.dataset.lv)); // the 1.3 MB net starts downloading now
@@ -3509,17 +3515,18 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     if (exam && countText && $('#pocount')) $('#pocount').textContent = countText(Math.min(myMoves() + 1, maxNow()), maxNow());
   };
   const setBar = line => { const w = winFor(line, color); if (!$('#evw')) return w; $('#evw').style.width = Math.round(w) + '%'; $('#evt').textContent = `${Math.round(w)}% for you`; return w; };
-  const finish = (won, text) => {
+  // limit: the moves ran out. No move of his was the mistake, so none is named, taken back or explained
+  const finish = (won, text, limit = false) => {
     ended = true; board.disable();
     if (skipLabel && !judged) { judged = true; const b = $('#exit'); b.textContent = exitLabel; b.classList.remove('alt'); }
     if (won) sfx.good(); else sfx.bad();
     say(text, won ? 'ok' : 'bad');
-    if (!won && lastPair && $('#undo')) {
+    if (!won && !limit && lastPair && $('#undo')) {
       $("#undo").textContent = `Undo ${lastPair.san}`; $('#undo').classList.remove('alt');
       explainOnReturn = lastPair;
     }
     if (goal) { if (goal.type === 'hold' && !goal.stage2) goal.onHold(won); else goal.onEnd(won); }
-    if (!won && goal && goal.type === 'hold') holdWhy();
+    if (!won && !limit && goal && goal.type === 'hold') holdWhy();
   };
   // The hold goal is lost: why the move was bad, his line on the board, what was better, and the position before it to try again:
   // the last move, or an earlier one that cost clearly more. A new try from there is practice: it
@@ -3569,7 +3576,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       const cp2 = line.t === 'm' ? (w > 50 ? 9999 : -9999) : (color === 'w' ? line.v : -line.v);
       if (cp2 >= 600) { finish(true, CT.holdEndWin); return true; }
       if (hold && Math.round(w) < hold.floor && !holdLog.at(-1)?.best && holdLog.at(-1)?.tb !== true) { finish(false, CT.holdEndLost(hold.floor)); return true; }
-      if (myMoves() >= 40) { finish(false, CT.holdLimit); return true; }
+      if (myMoves() >= 40) { finish(false, CT.holdLimit, true); return true; }
       return false;
     }
     if (gt === 'judge') { // the caller reads the game so far (every position, his turn last) and says when the goal is reached or gone
@@ -3581,7 +3588,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       const left = new Chess(hist[hist.length - 1].fen).board().flat().filter(p => p && p.color !== color && p.type !== 'k').length;
       if (!left && w >= 85) { finish(true, 'His pawn is gone and the win is safe. Well played!'); return true; }
       if (w < 60) { finish(false, `The win is gone (${Math.round(w)}% winning chances). Undo and try again.`); return true; }
-      if (myMoves() >= max) { finish(false, `${max} moves and his pawn is still there. Restart and look for a faster way.`); return true; }
+      if (myMoves() >= max) { finish(false, `${max} moves and his pawn is still there. Restart and look for a faster way.`, true); return true; }
       return false;
     }
     if (gt === 'promote') {
@@ -3599,7 +3606,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     }
     if (gt === 'mate' || gt === 'promote') {
       if (w < 60) { finish(false, `The win is gone (${Math.round(w)}% winning chances). Undo and find a better plan.`); return true; }
-      if (myMoves() >= max) { finish(false, `${max - (goal.base || 0)} moves and no ${gt === 'mate' ? 'mate' : 'queen'} yet. Restart and look for a faster plan.`); return true; }
+      if (myMoves() >= max) { finish(false, `${max - (goal.base || 0)} moves and no ${gt === 'mate' ? 'mate' : 'queen'} yet. Restart and look for a faster plan.`, true); return true; }
       return false;
     }
     if (gt === 'draw') {
@@ -3614,7 +3621,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     const cp = line.t === 'm' ? (w > 50 ? 9999 : -9999) : (color === 'w' ? line.v : -line.v);
     if (cp >= 600 && !(goal.boss && myMoves() === 0)) { finish(true, `You reached a clearly won position (${cp > 9000 ? 'forced mate' : '+' + (cp / 100).toFixed(1)}).${goal.boss ? ' Boss beaten!' : ' Well played!'}`); return true; }
     if (w < 60) { finish(false, `The advantage is gone (${Math.round(w)}% winning chances).`); return true; }
-    if (myMoves() >= 40) { finish(false, '40 moves and still not won. Retry, or start over.'); return true; }
+    if (myMoves() >= 40) { finish(false, '40 moves and still not won. Retry, or start over.', true); return true; }
     return false;
   };
   const yourTurn = async () => {
@@ -3787,6 +3794,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       ${showPunish ? '<div id="demoBad"></div>' : ''}</div>
       ${tries >= 2 ? `<div class="helpbox"><p><b>Why ${esc(bestSan)} works</b></p>${betterWhy.map(l => `<p>${esc(l)}</p>`).join('')}<div id="demoGood"></div></div>` : ''}
       <div class="row"><button type="button" id="tryagain">${tries >= 2 ? 'Back to the position' : 'Try another move'}</button></div>`;
+    exitQuiet(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     board.disable();
     const drawBad = showPunish ? boardDemo($('#demoBad'), { start: after, moves: pv, me: color, firstLast: uci }) : null;
@@ -3795,6 +3803,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     $('#tryagain').onclick = async () => {
       for (const d of $('#help').querySelectorAll('#demoBad,#demoGood')) d.remove();
       $('#tryagain').closest('.row').remove();
+      exitQuiet(false);
       await board.set(before, false); board.lastMove(hist[hist.length - 1].uci); setBar(mine.l[0]);
       if (tries >= 2) board.arrow(mine.l[0].pv[0], 'good');
       say(tries >= 2 ? `Play ${bestSan}, or any move you like.` : 'Your move.', tries >= 2 ? 'ok' : '');
@@ -3804,6 +3813,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   };
   const resume = async () => {
     $('#help').innerHTML = ''; engOk(); ended = false; anaReg(); // (after Keep playing too: the verdict had its own)
+    exitQuiet(false);
     const top = hist[hist.length - 1];
     if (new Chess(top.fen).isGameOver()) { await board.set(top.fen, false); board.lastMove(top.uci); movesText(); over(top.fen); board.disable(); return; }
     if (new Chess(top.fen).turn() !== color) {
@@ -3828,7 +3838,6 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       const x = ev ? explain(mini, ev) : null;
       const bestSan = uciToSan(lost.before, lost.mine.l[0].pv[0]);
       let why = x ? lessBest(x, bestSan) : [];
-      if (!why.length) why = ['From here the advantage drained away move by move. Look for the most forcing, active plan.'];
       $('#help').innerHTML = `<div class="helpbox warn"><p><b>Back before ${esc(lost.san)}</b></p>${why.map(l => `<p>${esc(l)}</p>`).join('')}<p><b>Find a better move.</b> Miss again and the engine shows you the best one.</p></div>`;
       tries = 1;
     }
@@ -5292,7 +5301,7 @@ function reviewSession({ runs, total }) {
     const tomorrow = sess.slips.length;
     const left = allDueN(), { sur, check } = offer ? surKnown(done) : { sur: null };
     resultScreen('Opening moves', 'openings', `${sess.right} of ${sess.total} right first time`,
-      `${sess.slips.length ? `<p>${sess.slips.length === 1 ? 'This one comes' : 'These come'} back tomorrow:</p>${[...groups.values()].map(g => `<p><b>${esc(g.P.name)}</b><br>${esc(g.labels.join(', '))}</p>`).join('')}` : '<p>Every move came to you first time.</p>'}
+      `${sess.slips.length ? `<p>${sess.slips.length === 1 ? 'This one comes' : 'These come'} back tomorrow:</p>${[...groups.values()].map(g => `<p class="endmoves"><b>${esc(g.P.name)}</b><br>${esc(g.labels.join(', '))}</p>`).join('')}` : '<p>Every move came to you first time.</p>'}
        ${tomorrow ? `<p>Tomorrow: ${tomorrow} move${tomorrow === 1 ? '' : 's'} come${tomorrow === 1 ? 's' : ''} back.</p>` : ''}`,
       `${sur ? `<button type="button" class="alt" id="sursee">${surTitle(sur)}</button>` : ''}${sur && left ? '' : `<button type="button" ${sur ? '' : 'class="alt" '}id="hub">Done</button>`}${left ? `<button type="button" id="more">Review ${left} more</button>` : ''}`);
     if ($('#hub')) $('#hub').onclick = () => go('openings');
@@ -10566,7 +10575,7 @@ function vCourse(L, i, score) {
       const o = st.options[+b.dataset.k];
       if (first) { rec(o.ok ? 1 : 0); first = false; }
       b.classList.add(o.ok ? 'right' : 'wrong'); o.ok ? sfx.good() : sfx.bad(); buzz(o.ok ? 30 : 80);
-      { const w = [].concat(o.why); $('#why').innerHTML = `<div class="helpbox ${o.ok ? '' : 'warn'}"><p><b>${o.ok ? 'Right.' : 'Not quite.'}</b> ${esc(w[0])}</p>${w.slice(1).map(t => `<p>${esc(t)}</p>`).join('')}</div>`; }
+      { const w = [].concat(o.why); $('#why').innerHTML = `<div class="helpbox ${o.ok ? '' : 'warn'}"><p>${(o.ok ? /^(?:Yes|Right|Exactly|Correct)\b/ : /^(?:No|Not)\b/).test(w[0]) ? '' : `<b>${o.ok ? 'Right.' : 'Not quite.'}</b> `}${esc(w[0])}</p>${w.slice(1).map(t => `<p>${esc(t)}</p>`).join('')}</div>`; }
       if (o.san && board) { board.clearArrows && board.clearArrows(); const c = new Chess(st.fen); try { const mv = c.move(o.san); board.arrow(mv.from + mv.to, o.ok ? 'good' : 'bad'); } catch (e) { /* not a move */ } }
       if (o.ok) {
         open = false; for (const x of view.querySelectorAll('#qopts button')) x.disabled = true; $('#cnext').disabled = false;
@@ -10703,7 +10712,7 @@ function lessonFinish(L, right, total, extra = '') {
   const nx = lessonDue().filter(x => x !== L)[0] || (PL.newLessonsLeft(dl.lessonNew) ? lessonNext() : null);
   resultScreen(L.name, 'lessons', `${right} of ${total} solved`,
     `<p>${ok ? 'You have the idea. It comes back in a few days so it stays.' : 'Not solid yet: this lesson comes back tomorrow.'} ${extra}</p>`,
-    `<button type="button" class="alt" id="back">All lessons</button>${L.practice ? `<button type="button" id="prac">${esc(L.id === 'swap' ? ST.practice : L.id === 'finish' ? CT.practise : L.id === 'histhreats' ? TT.practise : T.practice)}</button>` : ''}${nx ? `<button type="button" id="nxl">Next: <span>${esc(nx.name)}</span></button>` : ''}`, { cheer: first || (total > 0 && right === total) });
+    `<button type="button" class="alt" id="back">All lessons</button>${L.practice ? `<button type="button" id="prac">${esc(L.id === 'swap' ? ST.practice : L.id === 'finish' ? CT.practise : L.id === 'histhreats' ? TT.practise : T.practice)}</button>` : ''}${nx ? `<button type="button" ${L.practice ? 'class="alt" ' : ''}id="nxl">Next: <span>${esc(nx.name)}</span></button>` : ''}`, { cheer: first || (total > 0 && right === total) }); // one main button: the practice of what he just learned, else the next lesson
   $('#back').onclick = () => go('lessons');
   if (L.practice) $('#prac').onclick = () => go(L.practice);
   if (nx) $('#nxl').onclick = () => go('lesson-' + nx.id);

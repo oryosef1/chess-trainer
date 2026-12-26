@@ -54,7 +54,7 @@ export const HE_SWAP = {
   'Your ⟦0⟧ on ⟦1⟧ is pinned to your ⟦2⟧, so it cannot take.': 'ה⟦0⟧ שלך ב־⟦1⟧ מרותק ל⟦2⟧ שלך, אז הוא לא יכול לקחת.',
   'His ⟦0⟧ on ⟦1⟧ is pinned to his ⟦2⟧, so it cannot take.': 'ה⟦0⟧ שלו ב־⟦1⟧ מרותק ל⟦2⟧ שלו, אז הוא לא יכול לקחת.',
   '⟦0⟧ gives check, so it has to be answered first.': '⟦0⟧ נותן שח, אז קודם צריך לענות עליו.',
-  'Play the swap yourself. Take on ⟦0⟧ with any piece you like, or tap Stop.': 'תשחק את ההחלפה בעצמך. תיקח ב־⟦0⟧ עם כל כלי שתרצה, או תלחץ על עצור.',
+  'Play the swap yourself. Take on ⟦0⟧ with any piece you like, or tap Stop.': 'תשחק את ההחלפה בעצמך. תיקח ב־⟦0⟧ עם כל כלי שתרצה, או תלחץ על "עצור".',
   'Stop': 'עצור',
   'He takes back: ⟦0⟧.': 'הוא לוקח בחזרה: ⟦0⟧.',
   'He stops: taking again would not win him anything.': 'הוא עוצר: לקיחה נוספת לא תרוויח לו כלום.',

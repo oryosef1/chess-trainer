@@ -11,6 +11,11 @@ test('a sign stays with its number', () => {
   assert.equal(isolateSigns('+2.5%'), `${LRI}+2.5%${PDI}`);
   assert.equal(isolateSigns('כאן על +5.3.'), `כאן על ${LRI}+5.3${PDI}.`); // the full stop is the sentence's, not the number's
 });
+test('an ASCII minus is a sign too, and a hyphen that is not one is left alone', () => {
+  assert.equal(isolateSigns('דירוג -18'), `דירוג ${LRI}-18${PDI}`);
+  assert.equal(isolateSigns('עלה (-12).'), `עלה (${LRI}-12${PDI}).`);
+  assert.equal(isolateSigns('ו־1-0, ב־2026-12-26, 3 - 4'), 'ו־1-0, ב־2026-12-26, 3 - 4');
+});
 test('plain numbers, moves and already isolated signs are left alone', () => {
   assert.equal(isolateSigns('15 מתוך 50'), '15 מתוך 50');
   assert.equal(isolateSigns('Qh5+ 1-0'), 'Qh5+ 1-0');

@@ -21,7 +21,8 @@ export const T = {
   typeCapture: (san, piece, sq) => `${san} takes your ${piece} on ${sq}.`,
   typeFork: (san, p1, s1, p2, s2) => `${san} hits two pieces: your ${p1} on ${s1} and your ${p2} on ${s2}.`,
   typeCheck: (san, amount) => `${san} gives check, and then he wins ${amount}.`,
-  typeMate: line => `He threatens mate: ${line}.`,
+  // (the line shown is cut after a few moves: when it does not end in mate, only the first move is named)
+  typeMate: line => (line.endsWith('#') ? `He threatens mate: ${line}.` : `He threatens mate, starting with ${line.split(' ')[0]}.`),
   typeQuiet: (san, amount) => `${san} is not a capture or a check, but after it he wins ${amount}.`,
   roleMoved: (piece, sq, target, tsq) => `His last move brought his ${piece} to ${sq}. From there it hits your ${target} on ${tsq}.`,
   roleLine: (piece, sq) => `His last move opened a line for his ${piece} on ${sq}.`,

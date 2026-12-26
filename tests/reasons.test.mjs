@@ -298,3 +298,10 @@ test('"now safe" only for a piece that was in danger before; a rook "becomes act
   assert.doesNotMatch(end('a8', 'b8'), /becomes active/);
   assert.match(end('a8', 'a2'), /becomes active/);
 });
+
+test('a reason points at the board: "material" is no mate, and a step that only names a move is no reason', async () => {
+  const { concrete } = await import('../js/bscreen.js');
+  for (const s of ['Then d7.', 'You play Kg8.', 'You take it: Rxd5.', 'You have to move it: Qe2.', 'You must answer the check: Kg8.']) assert.equal(concrete(s), false, s);
+  assert.equal(concrete('You win material.'), false);
+  for (const s of ['Rxd5 takes your rook.', 'Qxf7 is checkmate.', 'He threatens mate.', 'The square d5 is weak.']) assert.equal(concrete(s), true, s);
+});

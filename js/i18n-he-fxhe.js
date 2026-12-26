@@ -144,7 +144,7 @@ export const HE_FXHE = {
   '✕ That was ⟦0⟧': '✕ זו הייתה ⟦0⟧',
   'Knight from ⟦0⟧ to ⟦1⟧: how many moves?': 'פרש מ־⟦0⟧ אל ⟦1⟧: כמה מסעים?',
   '✕ It takes ⟦0⟧': '✕ זה לוקח ⟦0⟧',
-  'Tap every ⟦0⟧, ⟦1⟧, ⟦2⟧ or ⟦3⟧ (both colours) that nothing defends. Then Check.': 'תלחץ על כל ⟦0⟧, ⟦1⟧, ⟦2⟧ או ⟦3⟧ (משני הצבעים) שאף כלי לא מגן עליהם. אחר כך תלחץ על בדוק.',
+  'Tap every ⟦0⟧, ⟦1⟧, ⟦2⟧ or ⟦3⟧ (both colours) that nothing defends. Then Check.': 'תלחץ על כל ⟦0⟧, ⟦1⟧, ⟦2⟧ או ⟦3⟧ (משני הצבעים) שאף כלי לא מגן עליהם. אחר כך תלחץ על "בדוק".',
   '⟦0⟧ right': '⟦0⟧ נכונות',
   '⟦0⟧ right, ⟦1⟧ wrong': '⟦0⟧ נכונות, ⟦1⟧ שגויות',
   'New best!': 'שיא חדש!',

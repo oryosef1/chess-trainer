@@ -100,9 +100,12 @@ export const queenFix = (t, keep) => {
     if (keep[+m[1]] !== 'queen') continue;
     const from = m.index + m[0].length, rest = /^[^.!?;:,\n]*/.exec(t.slice(from))[0];
     const parts = rest.split(/( +)/); let seen = 0, done = 0, prev = '';
+    // "לוקח את המלכה שלך ותוקף": she is what is taken, so a verb joined with ו goes on about the one who takes
+    const object = /(?:^|[\s"(])(?:(?:את|על|אל|של) |ו?ש?[לב])$/.test(t.slice(0, m.index));
     for (let k = 0; k < parts.length && seen < 5 && done < 2; k++) {
       const w = parts[k]; if (!w.trim()) continue; seen++;
       const x = w.match(/^([וש]?)(.+)$/), pre = x[1], base = x[2], place = /^[ובלמ]{0,2}מקום$/.test(prev); prev = w;
+      if (object && pre === 'ו') break;
       if (base === 'זה') break; // a new subject: "עם המלכה זה פשוט וחזק יותר"
       if (place && /^(?:בטוח|טוב|גרוע|שבו)$/.test(w)) continue; // the word describes the place, not the queen: "למקום בטוח", "במקום שבו היא"
       if (FEM_SKIP.test(w)) continue;
@@ -139,7 +142,7 @@ export const oneName = s => `\u2066${bare(s)}\u2069`;
 // A Hebrew line that STARTS with a move or a name ("...Nf6, ..."): Safari takes the Latin inside the isolate as the line's first strong letter and
 // lays the whole line out from the left. A right-to-left mark in front settles it (Chrome skips isolates and needs nothing).
 export const rtlStart = v => /^\s*\u2066/.test(v) && /[\u05d0-\u05ea]/.test(v) ? '\u200f' + v : v;
-export const isolateSigns = v => v.replace(/(^|[^\w\u2066])([+−]\d+(?:[.,:]\d+)*%?)/g, '$1\u2066$2\u2069');
+export const isolateSigns = v => v.replace(/(^|[^\w\u2066])([+−]\d+(?:[.,:]\d+)*%?)/g, '$1\u2066$2\u2069').replace(/(^|[\s(])(-\d+(?:[.,]\d+)*%?)/g, '$1\u2066$2\u2069');
 // A line that glues fixed sentences to computed ones ("<why> One more try.") is read in runs of sentences, the longest run that has a key first
 // ("Ne5? He answers ..." is one key); null unless every run has its Hebrew
 function bySentence(s, of) {

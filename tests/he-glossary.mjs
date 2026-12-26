@@ -14,12 +14,14 @@ export const BANNED = [
   [/נק״ס/, 'XP is נק׳ ניסיון'],
   [/להמיר|המרה/, 'convert is לממש יתרון'],
   [/נגד־משחק/, 'counterplay is משחק נגדי'],
-  [/(?:^|\s)הקש(?:\s|$)/, 'tap is לחץ'],
+  [/(?:^|\s)הקש(?:\s|$)|(?<![א-ת])ו?(?:תקיש|להקיש)(?![א-ת])/, 'tap is לחץ'],
+  [/(?:להזיז|להגן|לחסום)[^.!?]*[\s,]לקח(?![א-ת])/, 'the infinitive is לקחת (לקח is "took" or a lesson)'],
   [/רוסט/, 'the weekly roast is סיכום שבועי'],
   [/מאולץ/, 'forced is כפוי'],
   [/מהספר|מספר הפתיחות|מסע הספר|נשאר בהכנה/, 'in book is בתיאוריה / מהתיאוריה (הכנה is Prep only)'],
   [/אמנים/, 'master games are משחקי מאסטרים'],
   [/לא מדויק(?! מ)/, 'the label is אי־דיוק'],
+  [/ב־\u2066?(?:⟦\d⟧|[a-h][1-8])\u2069? של[וך](?![א-ת])/, 'whose piece comes before the square: "ה... שלך ב־e4", never "ב־e4 שלך"'],
 ];
 // a number written as a digit next to a noun that must be plural / singular: "1 טעויות", "3 טעות", "2 שעה"
 const SING = '(?:טעות גסה|טעות|שעה|נקודה|משחק|פספוס|דקה|שיעור|יום|שבוע|מסע|עמדה|רגע|תרגיל|חידה|סיום|פתיחה|וריאנט)';
@@ -43,7 +45,7 @@ export const IMPERATIVE_TO_FUTURE = {
   'בדוק': 'תבדוק', 'הראה': 'תראה', 'דמיין': 'תדמיין', 'נחש': 'תנחש', 'כתוב': 'תכתוב', 'סקור': 'תסקור', 'רשום': 'תרשום', 'הזז': 'תזיז', 'מחק': 'תמחק', 'נסח': 'תנסח',
   'זרוק': 'תזרוק', 'הסתכל': 'תסתכל', 'התפתח': 'תתפתח', 'תרגל': 'תתרגל', 'חזור': 'תחזור', 'פתור': 'תפתור', 'בטל': 'תבטל', 'הסתר': 'תסתיר', 'תפוס': 'תתפוס',
   'התכונן': 'תתכונן', 'נצל': 'תנצל', 'חסום': 'תחסום', 'הצל': 'תציל', 'החזר': 'תחזיר', 'נצח': 'תנצח', 'ייבא': 'תייבא', 'הגע': 'תגיע', 'הקלד': 'תקלד', 'נתק': 'תנתק',
-  'השב': 'תשיב', 'העתק': 'תעתיק', 'השווה': 'תשווה', 'לחץ': 'תלחץ',
+  'טפל': 'תטפל', 'הגן': 'תגן', 'השב': 'תשיב', 'העתק': 'תעתיק', 'השווה': 'תשווה', 'לחץ': 'תלחץ',
 };
 export const FUTURE = new Set(Object.values(IMPERATIVE_TO_FUTURE));
 // the first word of a Hebrew string, without a leading ו, a quote or a bracket
@@ -63,13 +65,15 @@ export const isSentenceKey = (key, treeText = '') => {
 };
 // a bare imperative where the future is the rule: at the start of a clause (after . : ; ! ? , · ( or ואז / קודם / עכשיו / "after ⟦0⟧"), or one of the unambiguous commands anywhere
 // (never after על: 'לחץ על בדוק' names a button)
-const CLAUSE_BEFORE = '(?:^|[.!?:;·,—(]\\s*|(?<=\\s)(?:ו?אז|קודם|עכשיו|פשוט|רק|תמיד|שוב|ראשית|כך|גם|לפני כל מסע|בעמדות שקטות|בעמדה שקטה|בכל מסע)\\s+|(?<=(?:אחרי|לפני|נגד|על|אם|עם)\\s(?:\\.\\.\\.)?⟦\\d+⟧\\s))';
+const CLAUSE_BEFORE = '(?:^|[.!?:;·,—(]\\s*|(?<=^|\\s)(?:ו?אז|קודם|עכשיו|פשוט|רק|תמיד|שוב|ראשית|כך|גם|לפני כל מסע|בעמדות שקטות|בעמדה שקטה|בכל מסע)\\s+|(?<=(?:אחרי|לפני|נגד|על|אם|עם)\\s(?:\\.\\.\\.)?⟦\\d+⟧\\s))';
 const ANYWHERE = ['קח', 'שים', 'ספור', 'חפש', 'החלף', 'תקוף', 'התחל', 'הוצא', 'הורד', 'שפר', 'השתמש', 'הצרח', 'היזהר', 'הוסף', 'הצג', 'גרש'];
 const alts = a => [...a].sort((x, y) => y.length - x.length).join('|');
 const RE_CLAUSE = new RegExp(`(?:${CLAUSE_BEFORE})ו?(${alts(Object.keys(IMPERATIVE_TO_FUTURE).filter(w => w !== 'לחץ'))})(?![א-ת])`, 'g');
 const RE_ANY = new RegExp(`(?<![א-ת־])(?<!על )ו?(${alts(ANYWHERE)})(?![א-ת])`, 'g');
 // לחץ is also "pressure" ("לחץ על ⟦0⟧"): it is a command only where the English says tap or press
 const RE_TAP = new RegExp(`(?:${CLAUSE_BEFORE})ו?(לחץ)(?![א-ת])`, 'g');
-export const bareImperatives = (he, key = '') => [...new Set([...he.matchAll(RE_CLAUSE)].map(m => m[1])
+// (a button named after "press", in quotes, keeps the button's own command: תלחץ על "התחל מחדש")
+const noLabels = he => he.replace(/(לחץ על )"[^"]*"/g, '$1');
+export const bareImperatives = (text, key = '', he = noLabels(text)) => [...new Set([...he.matchAll(RE_CLAUSE)].map(m => m[1])
   .concat([...he.matchAll(RE_ANY)].map(m => m[1]))
   .concat(/\b(?:Tap|tap|Press|press)\b/.test(key) && !/pressure/.test(key) ? [...he.matchAll(RE_TAP)].map(m => m[1]) : []))];

@@ -598,7 +598,7 @@ export const HE_FIXB = {
   "Black · ⟦0⟧ blunders": "שחור · ⟦0⟧ טעויות גסות",
   "Black · ⟦0⟧ blunders · reviewed": "שחור · ⟦0⟧ טעויות גסות · נסקר",
   "Your review first": "הסקירה שלך קודם",
-  "Step through the game. On each of your moves that felt critical, tap a reason. Then see what the engine found.": "עבור על המשחק. בכל מסע שלך שהרגיש קריטי, תלחץ על סיבה. אחר כך תראה מה המנוע מצא.",
+  "Step through the game. On each of your moves that felt critical, tap a reason. Then see what the engine found.": "תעבור על המשחק. בכל מסע שלך שהרגיש קריטי, תלחץ על סיבה. אחר כך תראה מה המנוע מצא.",
   "Go to one of your own moves to mark it.": "עבור לאחד המסעים שלך כדי לסמן אותו.",
   "⟦0⟧ moves flagged": "⟦0⟧ מסעים סומנו",
   "⟦0⟧ move flagged": "מסע אחד סומן",

@@ -91,8 +91,8 @@ add(`${ph(0)} was there for you.`, `היה לך ${ph(0)}.`);
 for (const [en, he, first] of [['a ⟦2⟧ fork', 'מזלג של ⟦2⟧', 3], ['a double attack', 'התקפה כפולה', 2]]) {
   for (let n = 2; n <= 4; n++) {
     const pe = [], pu = [];
-    for (let k = 0; k < n; k++) { const a = first + k * 2; pe.push(`${ph(a)} on ${ph(a + 1)}`); pu.push(`ה${ph(a)} ב־${ph(a + 1)}`); }
-    add(`After ${ph(0)}, ${ph(1)} is ${en}: it hits your ${pe.join(' and ')}.`, `אחרי ${ph(0)}, ${ph(1)} הוא ${he}: הוא תוקף את ${pu.join(' ואת ')} שלך.`);
+    for (let k = 0; k < n; k++) { const a = first + k * 2; pe.push(`${ph(a)} on ${ph(a + 1)}`); pu.push(`ה${ph(a)} ${k ? '' : 'שלך '}ב־${ph(a + 1)}`); }
+    add(`After ${ph(0)}, ${ph(1)} is ${en}: it hits your ${pe.join(' and ')}.`, `אחרי ${ph(0)}, ${ph(1)} הוא ${he}: הוא תוקף את ${pu.join(' ואת ')}.`);
   }
 }
 
@@ -120,15 +120,15 @@ add(`You play ${ph(0)}.`, `אתה משחק ${ph(0)}.`);
 {
   // his move: [takes your P] and [gives check and also hits your ... | gives check | attacks your ...]
   const hitsEn = (from, n) => Array.from({ length: n }, (_, k) => `${ph(from + 2 * k)} on ${ph(from + 2 * k + 1)}`).join(' and your ');
-  const hitsHe = (from, n) => Array.from({ length: n }, (_, k) => `ה${ph(from + 2 * k)} ב־${ph(from + 2 * k + 1)}`).join(' ואת ');
+  const hitsHe = (from, n) => Array.from({ length: n }, (_, k) => `ה${ph(from + 2 * k)} ${k ? '' : 'שלך '}ב־${ph(from + 2 * k + 1)}`).join(' ואת '); // "את המלכה שלך ב־d8", never "ב־d8 שלך"
   for (const taking of [false, true]) {
     const f = taking ? 2 : 1; // the first free index
     const tEn = `takes your ${ph(1)}`, tHe = `לוקח את ה${ph(1)} שלך`;
     if (taking) add(`${ph(0)} ${tEn}.`, `${ph(0)} ${tHe}.`);
     add(`${ph(0)} ${taking ? tEn + ' and ' : ''}gives check.`, `${ph(0)} ${taking ? tHe + ' ו' : ''}נותן שח.`);
     for (let n = 1; n <= 6; n++) {
-      add(`${ph(0)} ${taking ? tEn + ' and ' : ''}gives check and also hits your ${hitsEn(f, n)}.`, `${ph(0)} ${taking ? tHe + ' ו' : ''}נותן שח וגם תוקף את ${hitsHe(f, n)} שלך.`);
-      add(`${ph(0)} ${taking ? tEn + ' and ' : ''}attacks your ${hitsEn(f, n)}.`, `${ph(0)} ${taking ? tHe + ' ו' : ''}תוקף את ${hitsHe(f, n)} שלך.`);
+      add(`${ph(0)} ${taking ? tEn + ' and ' : ''}gives check and also hits your ${hitsEn(f, n)}.`, `${ph(0)} ${taking ? tHe + ' ו' : ''}נותן שח וגם תוקף את ${hitsHe(f, n)}.`);
+      add(`${ph(0)} ${taking ? tEn + ' and ' : ''}attacks your ${hitsEn(f, n)}.`, `${ph(0)} ${taking ? tHe + ' ו' : ''}תוקף את ${hitsHe(f, n)}.`);
     }
   }
 }
@@ -136,7 +136,7 @@ add(`You play ${ph(0)}.`, `אתה משחק ${ph(0)}.`);
 // ---- why a move is the better one (explainBetter): "Qxe5 takes his knight and gives check and attacks his bishop on c4 and queen on d1." ----
 {
   const attacksEn = (from, n) => `attacks his ${Array.from({ length: n }, (_, k) => `${ph(from + 2 * k)} on ${ph(from + 2 * k + 1)}`).join(' and ')}`;
-  const attacksHe = (from, n) => `תוקף את ${Array.from({ length: n }, (_, k) => `ה${ph(from + 2 * k)} ב־${ph(from + 2 * k + 1)}`).join(' ואת ')} שלו`;
+  const attacksHe = (from, n) => `תוקף את ${Array.from({ length: n }, (_, k) => `ה${ph(from + 2 * k)} ${k ? '' : 'שלו '}ב־${ph(from + 2 * k + 1)}`).join(' ואת ')}`;
   const pinEn = from => `pins his ${ph(from)} on ${ph(from + 1)} to his ${ph(from + 2)}`;
   const pinHe = from => `מרתק את ה${ph(from)} שלו ב־${ph(from + 1)} אל ה${ph(from + 2)} שלו`;
   for (const taking of [false, true]) for (const check of [false, true]) for (let hits = 0; hits <= 4; hits++) for (let pins = 0; pins <= 2; pins++) {
