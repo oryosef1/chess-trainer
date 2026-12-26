@@ -196,7 +196,7 @@ export const HE_DTREE2 = {
  "Bishop to ⟦0⟧, on the long diagonal. Your ⟦1⟧ will be safe behind it.": "רץ ל־⟦0⟧, על האלכסון הארוך. ה⟦1⟧ שלך יהיה בטוח מאחוריו.",
  "Develop the ⟦0⟧. It backs up the ⟦1⟧ and your ⟦2⟧.": "תפתח את ה⟦0⟧. הוא תומך ב⟦1⟧ וב⟦2⟧ שלך.",
  "White attacks your ⟦0⟧ with ⟦1⟧. How do you keep your pawns healthy if he takes on ⟦2⟧?": "הלבן תוקף את ה⟦0⟧ שלך עם ⟦1⟧. איך אתה שומר על הרגלים בריאים אם הוא לוקח ב־⟦2⟧?",
- "After ⟦0⟧ your ⟦1⟧ ⟦2⟧ is attacked and White wins at least a ⟦3⟧.": "אחרי ⟦0⟧ ה⟦2⟧ ב־⟦1⟧ שלך מותקף והלבן זוכה לפחות ב⟦3⟧.",
+ "After ⟦0⟧ your ⟦1⟧ ⟦2⟧ is attacked and White wins at least a ⟦3⟧.": "אחרי ⟦0⟧ ה⟦2⟧ שלך ב־⟦1⟧ מותקף והלבן זוכה לפחות ב⟦3⟧.",
  "Fianchetto: the ⟦0⟧ ⟦1⟧ goes to the long diagonal.": "פיאנקטו: ה⟦1⟧ ב־⟦0⟧ הולך לאלכסון הארוך.",
  "After ⟦0⟧! White attacks ⟦1⟧ and ⟦2⟧ together. White is better.": "אחרי ⟦0⟧! הלבן תוקף את ⟦1⟧ ואת ⟦2⟧ ביחד. הלבן עדיף.",
  "After ⟦0⟧ your knights get kicked around. White is clearly better.": "אחרי ⟦0⟧ הפרשים שלך נדחפים לכל עבר. הלבן עדיף בבירור.",

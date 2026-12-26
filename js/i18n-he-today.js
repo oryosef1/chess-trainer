@@ -63,7 +63,7 @@ export const HE_TODAY = {
   'Two games need a review.': 'שני משחקים מחכים לסקירה.',
   'You played early. That is OK.': 'שיחקת מוקדם. זה בסדר.',
   'Day done. Good work.': 'סיימת את היום. כל הכבוד.',
-  'No streak today. The day still counts.': 'היום לא נספר לרצף, אבל הוא עדיין נחשב.',
+  'No streak today. The day still counts.': 'היום לא נספר ברצף. היום עצמו כן נחשב.',
 
   // the game's page
   'Game ⟦0⟧ of ⟦1⟧': 'משחק ⟦0⟧ מתוך ⟦1⟧',

@@ -2221,7 +2221,7 @@ function vDayDone() {
   const { D, X } = dayState();
   if (!D.done && D.next.kind !== 'done') return swapTo('#today');
   const n = X.games.length, r = X.games.filter(g => g.reviewed).length, five = D.five.done;
-  const items = five ? ['Two slow positions.'] : [!D.early && !noOnline() && 'You learned first', D.steps.some(x => x.id === 'learn2') ? 'Learn 1 and Learn 2' : 'Learn 1',
+  const items = five ? ['Two slow positions.'] : [!D.early && !noOnline() && n > 0 && 'You learned first', D.steps.some(x => x.id === 'learn2') ? 'Learn 1 and Learn 2' : 'Learn 1',
     n && (n === 1 ? '1 game' : `${n} games`), r && (r === 1 ? '1 review' : `${r} reviews`)].filter(Boolean);
   view.innerHTML = doneHtml({ alone: noOnline(), learned: learnedDays(), early: D.early, five, items, extra: remindHtml('remind-t'), backLabel: trNow('Back') });
   $('#ddclose').onclick = () => go('today');
@@ -3479,6 +3479,12 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     <div class="chips" role="group" aria-label="Opponent strength">${Object.entries(LEVELS).filter(([k]) => k !== 'coach' && k !== 'club' && !HU.isHuman(k)).map(([k, v]) => `<button type="button" data-lv="${k}" class="${k === level() ? 'on' : ''}">${v.label}</button>`).join('')}</div>
     <div class="chips" role="group" aria-label="Plays like a human"><small class="soft" style="align-self:center">Plays like a human:</small>${HU.HUMAN_CHIPS.map(l => `<button type="button" data-lv="${HU.humanKey(l)}" class="${HU.humanKey(l) === level() ? 'on' : ''}">${l}</button>`).join('')}</div></details>`;
   $('#actions').innerHTML = exam ? `<button type="button" id="exit">${esc(exitLabel)}</button>` : `${goal && goal.type === 'hold' ? '' : '<button type="button" class="alt" id="undo">Undo</button>'}<button type="button" class="alt" id="restart">Restart</button><button type="button" ${skipLabel ? 'class="alt" ' : ''}id="exit">${esc(skipLabel || exitLabel)}</button>`;
+  // one main button: while "Try another move" stands under the board, leaving the position is the quiet one
+  let exitWasMain = false;
+  const exitQuiet = on => {
+    const b = $('#exit'); if (!b) return;
+    if (on) { exitWasMain ||= !b.classList.contains('alt'); b.classList.add('alt'); } else if (exitWasMain) { b.classList.remove('alt'); exitWasMain = false; }
+  };
   for (const b of $('#exp').querySelectorAll('[data-lv]')) b.onclick = () => {
     S.meta.oppLevel = b.dataset.lv; saveMeta();
     if (HU.isHuman(b.dataset.lv)) HU.humanPreload(HU.humanLevel(b.dataset.lv)); // the 1.3 MB net starts downloading now
@@ -3788,6 +3794,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       ${showPunish ? '<div id="demoBad"></div>' : ''}</div>
       ${tries >= 2 ? `<div class="helpbox"><p><b>Why ${esc(bestSan)} works</b></p>${betterWhy.map(l => `<p>${esc(l)}</p>`).join('')}<div id="demoGood"></div></div>` : ''}
       <div class="row"><button type="button" id="tryagain">${tries >= 2 ? 'Back to the position' : 'Try another move'}</button></div>`;
+    exitQuiet(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     board.disable();
     const drawBad = showPunish ? boardDemo($('#demoBad'), { start: after, moves: pv, me: color, firstLast: uci }) : null;
@@ -3796,6 +3803,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     $('#tryagain').onclick = async () => {
       for (const d of $('#help').querySelectorAll('#demoBad,#demoGood')) d.remove();
       $('#tryagain').closest('.row').remove();
+      exitQuiet(false);
       await board.set(before, false); board.lastMove(hist[hist.length - 1].uci); setBar(mine.l[0]);
       if (tries >= 2) board.arrow(mine.l[0].pv[0], 'good');
       say(tries >= 2 ? `Play ${bestSan}, or any move you like.` : 'Your move.', tries >= 2 ? 'ok' : '');
@@ -3805,6 +3813,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   };
   const resume = async () => {
     $('#help').innerHTML = ''; engOk(); ended = false; anaReg(); // (after Keep playing too: the verdict had its own)
+    exitQuiet(false);
     const top = hist[hist.length - 1];
     if (new Chess(top.fen).isGameOver()) { await board.set(top.fen, false); board.lastMove(top.uci); movesText(); over(top.fen); board.disable(); return; }
     if (new Chess(top.fen).turn() !== color) {
@@ -10668,7 +10677,7 @@ function lessonFinish(L, right, total, extra = '') {
   const nx = lessonDue().filter(x => x !== L)[0] || (PL.newLessonsLeft(dl.lessonNew) ? lessonNext() : null);
   resultScreen(L.name, 'lessons', `${right} of ${total} solved`,
     `<p>${ok ? 'You have the idea. It comes back in a few days so it stays.' : 'Not solid yet: this lesson comes back tomorrow.'} ${extra}</p>`,
-    `<button type="button" class="alt" id="back">All lessons</button>${L.practice ? `<button type="button" id="prac">${esc(L.id === 'swap' ? ST.practice : L.id === 'finish' ? CT.practise : L.id === 'histhreats' ? TT.practise : T.practice)}</button>` : ''}${nx ? `<button type="button" id="nxl">Next: <span>${esc(nx.name)}</span></button>` : ''}`, { cheer: first || (total > 0 && right === total) });
+    `<button type="button" class="alt" id="back">All lessons</button>${L.practice ? `<button type="button" id="prac">${esc(L.id === 'swap' ? ST.practice : L.id === 'finish' ? CT.practise : L.id === 'histhreats' ? TT.practise : T.practice)}</button>` : ''}${nx ? `<button type="button" ${L.practice ? 'class="alt" ' : ''}id="nxl">Next: <span>${esc(nx.name)}</span></button>` : ''}`, { cheer: first || (total > 0 && right === total) }); // one main button: the practice of what he just learned, else the next lesson
   $('#back').onclick = () => go('lessons');
   if (L.practice) $('#prac').onclick = () => go(L.practice);
   if (nx) $('#nxl').onclick = () => go('lesson-' + nx.id);

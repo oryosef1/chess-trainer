@@ -21,6 +21,7 @@ export const BANNED = [
   [/מהספר|מספר הפתיחות|מסע הספר|נשאר בהכנה/, 'in book is בתיאוריה / מהתיאוריה (הכנה is Prep only)'],
   [/אמנים/, 'master games are משחקי מאסטרים'],
   [/לא מדויק(?! מ)/, 'the label is אי־דיוק'],
+  [/ב־\u2066?(?:⟦\d⟧|[a-h][1-8])\u2069? של[וך](?![א-ת])/, 'whose piece comes before the square: "ה... שלך ב־e4", never "ב־e4 שלך"'],
 ];
 // a number written as a digit next to a noun that must be plural / singular: "1 טעויות", "3 טעות", "2 שעה"
 const SING = '(?:טעות גסה|טעות|שעה|נקודה|משחק|פספוס|דקה|שיעור|יום|שבוע|מסע|עמדה|רגע|תרגיל|חידה|סיום|פתיחה|וריאנט)';
