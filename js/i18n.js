@@ -183,7 +183,9 @@ function apply(node) {
   if (pre2) { setv(node, raw.replace(s, lead[1] + unmask(pre2, keep))); return; }
   const glued = bySentence(s, k => HE[k] || cache[k]);
   if (glued) { setv(node, raw.replace(s, glued)); return; }
-  if (!sample || ownTexts.some(n => s.includes(n))) return;
+  // the player's own words (an imported line's name, "Chapter 2: 3...Bc5 4.a3") are never translated; with moves in them they are one left-to-right unit
+  if (ownTexts.some(n => s.includes(n))) { if (t.includes('⟦') && s.search(SAN) >= 0) setv(node, raw.replace(s, oneName(s))); return; }
+  if (!sample) return;
   if (!queue.has(t)) queue.set(t, []);
   queue.get(t).push({ node, raw, s, keep });
   clearTimeout(timer); timer = setTimeout(flush, 250);
