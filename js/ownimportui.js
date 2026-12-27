@@ -139,14 +139,14 @@ export function importSheet(o) {
     let told = false;
     const press = (id, v) => { for (const b of $(id).children) { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } };
     // the file's notes this adds, by opening. One that gets lines takes all of them on its moves (each import keeps its own); one that only has
-    // these lines already takes the ones not there yet -> { by: [[tree, Map(move -> text)]], count: the moves they are on }
+    // these lines already takes the ones not there yet -> { by: [[tree, Map(move -> text)]], count: the notes that are new here }
     const notesOf = p => {
       const docs = o.docs(), have = o.notes(), by = [], moves = new Set();
       for (const k of p.over ? [] : p.placed) {
-        const all = notesFor(chapters, o.pieces(k, p.writes[k] || docs[k])), n = p.writes[k] ? all : freshNotes(have[k] || [], all);
+        const all = notesFor(chapters, o.pieces(k, p.writes[k] || docs[k])), fresh = freshNotes(have[k] || [], all), n = p.writes[k] ? all : fresh;
         if (!n.size) continue;
         by.push([k, n]);
-        for (const key of n.keys()) moves.add(key);
+        for (const key of fresh.keys()) moves.add(key);
       }
       return { by, count: moves.size };
     };
@@ -198,23 +198,23 @@ export function importSheet(o) {
     $('oiadd').onclick = () => {
       const p = plan(), add = notesOf(p); // (again: his changes may have arrived from another device meanwhile)
       if (!p.lines && !add.count) return update();
-      const have = o.notes(), noted = [];
+      const have = o.notes(), noted = [], added = new Set();
       let left = 0;
       for (const [k, notes] of add.by) {
         const n = addNotes(have[k] || [], o.noteId(k), notes, imp, Date.now());
-        noted.push(...n.writes); left += n.left;
+        noted.push(...n.writes); left += n.left; n.added.forEach(k => added.add(k));
       }
-      done(p, o.add(p.writes, imp, noted), left, add.count - left);
+      done(p, o.add(p.writes, imp, noted), left, added.size);
     };
     update();
   };
 
-  // notes: the moves a note was added on (said only when no line was)
+  // notes: how many new notes were written; beside new lines they are said under them
   const done = (p, undo, left, notes) => {
     const go = p.lines ? o.learn(Object.keys(p.writes)) : null;
-    const head = p.lines ? (p.lines === 1 ? `${num(p.lines)} line added.` : `${num(p.lines)} lines added.`)
-      : !notes ? 'No notes added.' : notes === 1 ? `${num(notes)} note added.` : `${num(notes)} notes added.`;
-    s.paint(head, `${left ? `<p class="oinote">${left === 1 ? '1 note does not fit and is left out.' : `${num(left)} notes do not fit and are left out.`}</p>` : ''}<div class="shacts">${go ? '<button type="button" id="oilearn">Learn the next line</button>' : ''}<button type="button" class="alt" id="ownundo">Undo</button></div>`);
+    const said = !notes ? '' : notes === 1 ? `${num(notes)} note added.` : `${num(notes)} notes added.`;
+    const head = p.lines ? (p.lines === 1 ? `${num(p.lines)} line added.` : `${num(p.lines)} lines added.`) : said || 'No notes added.';
+    s.paint(head, `${p.lines && said ? `<p class="oinote">${said}</p>` : ''}${left ? `<p class="oinote">${left === 1 ? '1 note does not fit and is left out.' : `${num(left)} notes do not fit and are left out.`}</p>` : ''}<div class="shacts">${go ? '<button type="button" id="oilearn">Learn the next line</button>' : ''}<button type="button" class="alt" id="ownundo">Undo</button></div>`);
     if (go) $('oilearn').onclick = () => { s.close(); go(); };
     $('ownundo').onclick = () => { undo(); s.close(); };
   };

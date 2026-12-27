@@ -9,6 +9,7 @@
 //   base:  { on, at, imp }  false: the built-in lines are off in this tree while it has a line from a file (they are never deleted)
 // An entry that is taken back stays, with `off`, so the later of two devices' writes can tell (mergeOwn).
 import { walkPiece, isMine, fnv } from './cards.js';
+import { mergeNotes } from './learnown.js';
 
 export const ownId = key => 'own-' + key;
 // the documents of his own openings: the changes and lines, the notes of his files and the moves the engine has looked at (js/learnown.js).
@@ -381,13 +382,16 @@ export function mergeOwn(a, b) {
   if (!b) return a;
   const top = num(a.last) !== num(b.last) ? (num(a.last) > num(b.last) ? a : b) : said(a) >= said(b) ? a : b;
   const out = { ...(top === a ? b : a), ...top, last: Math.max(num(a.last), num(b.last)) };
-  for (const f of top.kind === 'ownnote' ? ['notes', 'gone'] : top.kind === 'ownseen' ? ['checks'] : ['lines', 'ans', 'acc']) {
-    if ((f === 'acc' || f === 'gone') && !a[f] && !b[f]) continue;
+  for (const f of top.kind === 'ownnote' ? [] : top.kind === 'ownseen' ? ['checks'] : ['lines', 'ans', 'acc']) {
+    if (f === 'acc' && !a.acc && !b.acc) continue;
     out[f] = {};
     for (const k of new Set([...Object.keys(a[f] || {}), ...Object.keys(b[f] || {})])) out[f][k] = later((a[f] || {})[k], (b[f] || {})[k]);
   }
-  // (the notes of an import that was undone go, whichever copy still had them: js/learnown.js)
-  if (out.gone) out.notes = Object.fromEntries(Object.entries(out.notes || {}).filter(([, e]) => !(e && out.gone[e.imp])));
+  if (top.kind === 'ownnote') { // (notes keep every import that brought them, and a size a database takes: js/learnown.js)
+    const n = mergeNotes(a, b);
+    out.notes = n.notes;
+    if (a.gone || b.gone) out.gone = n.gone;
+  }
   if (a.base || b.base) out.base = later(a.base, b.base);
   const all = said(out);
   return all === said(a) ? a : all === said(b) ? b : out;

@@ -79,7 +79,8 @@ test('note documents: up to 300 KB each and 900 KB in all, the rest counted; the
   const kept = writes.reduce((a, d) => a + Object.keys(d.notes).length, 0);
   assert.equal(kept + left, 600);
   assert.ok(left > 0 && writes.reduce((a, d) => a + Buffer.byteLength(JSON.stringify(d)), 0) <= NOTES_MAX + 1000);
-  assert.deepEqual(addNotes(writes, 'own-white', new Map([['k0.z', notes.get('k0.z')]]), 'i2', 200).writes, []);
+  const again = addNotes(writes, 'own-white', new Map([['k0.z', notes.get('k0.z')]]), 'i2', 200);
+  assert.deepEqual([again.added, again.left, Object.values(again.writes[0].notes)[0].by], [[], 0, ['i1', 'i2']], 'words kept once, both imports');
   assert.ok(writes.every(isNoteDocOf('own-white')));
   assert.ok(!isNoteDocOf('own-white')({ id: 'own-white-s-c1', kind: 'ownnote' }), 'the starter version has its own');
   assert.ok(isNoteDocOf('own-white-s')({ id: 'own-white-s-c1', kind: 'ownnote' }));
@@ -92,7 +93,7 @@ test('Undo of an import takes its notes and their text, another import stays; tw
   const gone = dropNotes(two, 'i2', 300);
   assert.deepEqual([...noteMap(gone)], [['a.b', 'first']]);
   assert.ok(!JSON.stringify(gone).includes('second') && !JSON.stringify(gone).includes('other'));
-  assert.deepEqual(dropNotes(gone, 'i2', 400), []);
+  assert.deepEqual(dropNotes(gone, 'i2', 400, 'own-white'), []);
   // the other device still holds the document as it was before the Undo, with a note of its own on top
   const there = addNotes(two, 'own-white', new Map([['e.f', 'theirs']]), 'i3', 250).writes[0];
   const merged = mergeOwn(gone[0], there);
@@ -236,4 +237,49 @@ test('a chapter of more than 20 lines is counted in parts of 10, and the next pa
   assert.deepEqual(goal(30, 30), { name: 'Chapter 1', part: 3, n: 10, total: 10 });
   assert.match(goalHtml(goal(1000, 13)), /Chapter 1<\/span><span>, <\/span><span>part 2<\/span><span>: <\/span><span>3 of 10 lines learned/);
   assert.match(goalHtml(goal(21, 20)), /10 of 11 lines learned/);
+});
+
+const bytes = v => Buffer.byteLength(JSON.stringify(v));
+const many = (n, pre = 'key') => new Map(Array.from({ length: n }, (_, i) => [`${pre}${i}.z`, `${i} `.padEnd(150, 'x')]));
+const keep = (docs, list) => { for (const w of list) docs = [...docs.filter(d => d.id !== w.id), w]; return docs; };
+
+test('notes shared by five imports: undoing the older four loses none of the last one’s; what has no room is counted', () => {
+  let docs = [];
+  for (let c = 1; c <= 5; c++) { const r = addNotes(docs, 'own-white', many(1000), 'import-' + c, c); assert.equal(r.left, 0, `import ${c}`); docs = keep(docs, r.writes); }
+  assert.ok(bytes(docs) < NOTES_MAX, `${bytes(docs)}`);
+  for (let c = 1; c <= 4; c++) docs = keep(docs, dropNotes(docs, 'import-' + c, 10 + c, 'own-white'));
+  assert.equal(noteMap(docs).size, 1000);
+  // no room left: an import that cannot be written down as one of the owners says so, note by note
+  let full = keep([], addNotes([], 'own-white', many(6000), 'a', 1).writes);
+  const kept = noteMap(full).size;
+  let r = { left: 0 }, c = 0;
+  while (!r.left && c < 30) { r = addNotes(full, 'own-white', many(kept), 'owner-number-' + ++c, c + 1); full = keep(full, r.writes); }
+  assert.ok(r.left > 0, 'it runs out of room');
+  const recorded = Object.values(full.flatMap(d => Object.values(d.notes)).filter(e => e.by.includes('owner-number-' + c))).length;
+  assert.equal(recorded + r.left, kept, 'recorded or said: none in silence');
+});
+
+test('Undo on a device the note documents have not reached yet: the mark is written, and the notes do not come back', () => {
+  const there = addNotes([], 'own-white', new Map([['a.b', 'words']]), 'i1', 1).writes[0];
+  const mark = dropNotes([], 'i1', 2, 'own-white');
+  assert.deepEqual(mark.map(d => [d.id, d.kind, Object.keys(d.gone)]), [['own-white-c1', 'ownnote', ['i1']]]);
+  for (const m of [mergeOwn(there, mark[0]), mergeOwn(mark[0], there)]) assert.deepEqual([Object.keys(m.notes), Object.keys(m.gone)], [[], ['i1']]);
+  // a second note document arrives later: the mark in the first one holds for it too
+  assert.equal(noteMap([mark[0], { ...there, id: 'own-white-c2' }]).size, 0);
+});
+
+test('note documents of several devices merged: under what a database document holds, the same on every device, the undone ones out first', () => {
+  const device = i => addNotes([], 'own-white', many(1700, `d${i}k`), 'i' + i, 10 * i).writes.find(d => d.id === 'own-white-c1');
+  const big = [0, 1, 2, 3].map(i => ({ ...device(i), notes: Object.assign({}, ...addNotes([], 'own-white', many(1700, `d${i}k`), 'i' + i, 10 * i).writes.map(d => d.notes)) }));
+  assert.ok(big.reduce((a, d) => a + bytes(d), 0) > 1048576, 'more than a document holds');
+  const one = big.reduce((a, d) => mergeOwn(a, d)), other = [...big].reverse().reduce((a, d) => mergeOwn(a, d));
+  assert.ok(bytes(one) < NOTES_MAX + 1000, `${bytes(one)}`);
+  assert.deepEqual(Object.keys(one.notes).sort(), Object.keys(other.notes).sort());
+  const has = (doc, i) => Object.values(doc.notes).filter(e => e.by.includes('i' + i)).length;
+  assert.equal(has(one, 0), 1700, 'the oldest are kept');
+  assert.ok(has(one, 3) < 1700);
+  // the oldest import undone: its room goes to the others before any of theirs is left out
+  const after = mergeOwn(dropNotes([big[0]], 'i0', 99, 'own-white')[0], big.slice(1).reduce((a, d) => mergeOwn(a, d), big[0]));
+  assert.equal(has(after, 0), 0);
+  assert.equal(has(after, 1), 1700);
 });

@@ -168,6 +168,7 @@ export async function ownimport({ url, browser }) {
         await tap('#oiadd');
         s = await sheet();
         check(`${dev} added: one main button, and Undo`, s.main.join() === 'oilearn' && !!(await page.$('#ownundo')) && (!en || s.title === '4 lines added.'), JSON.stringify(s));
+        check(`${dev} the note that came with the lines is said too`, !en || s.text.includes('1 note added.'), s.text);
         await snap('added'); await fine('added');
         check(`${dev} no "My own: None yet" beside his lines`, !(await page.$('#view #repmode')));
         const after = await lines(), mine = Object.values(after).flat().filter(x => x.own);

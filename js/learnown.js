@@ -46,9 +46,9 @@ export function playedUpTo(games, side, moves, n) {
 }
 
 /* ---------- his notes ---------- */
-// documents `<id of the opening's changes>-c1`, -c2 ...: { id, kind: 'ownnote', v, last, notes: { <move>.<import>: { t, imp, at } },
-// gone: { <import>: { at } } }. Each import keeps its own entry, also for words another one has: undoing that one leaves them. gone: the
-// imports that were undone; their entries are deleted, and the mark keeps another device's older copy from bringing them back
+// documents `<id of the opening's changes>-c1`, -c2 ...: { id, kind: 'ownnote', v, last, notes: { <move>.<words>: { t, at, by: [import] } },
+// gone: { <import>: { at } } }. Words are kept once, with every import that brought them (by): undoing one leaves them for the others.
+// gone: the imports that were undone; what only they had is deleted, and the mark keeps another device's older copy from bringing it back
 export const NOTE_DOC = 300 * 1024, NOTES_MAX = 900 * 1024;
 export const NOTE_LEN = 2000;
 // plain text: no control characters, none that turn the writing direction round, no half of an emoji where it was cut
@@ -81,8 +81,16 @@ export function notesFor(chapters, pieces) {
 }
 const size = v => new TextEncoder().encode(JSON.stringify(v)).length;
 const goneIn = docs => new Set(docs.flatMap(d => Object.keys(d.gone || {})));
-// the entries that count: [`<move>.<import>`, entry], without those of an import that was undone
-const liveNotes = docs => { const gone = goneIn(docs); return docs.flatMap(d => Object.entries(d.notes || {})).filter(([, e]) => e && typeof e.t === 'string' && !gone.has(e.imp)); };
+// the entries without the imports that were undone; one that no import has any more is dropped
+function without(notes, gone) {
+  return Object.fromEntries(Object.entries(notes || {}).flatMap(([k, e]) => {
+    if (!e || typeof e.t !== 'string' || !Array.isArray(e.by)) return [];
+    const by = e.by.filter(i => !gone.has(i));
+    return by.length ? [[k, by.length === e.by.length ? e : { ...e, by }]] : [];
+  }));
+}
+// the entries that count: [`<move>.<words>`, entry]
+const liveNotes = docs => { const gone = goneIn(docs); return docs.flatMap(d => Object.entries(without(d.notes, gone))); };
 const moveOf = k => k.slice(0, k.lastIndexOf('.'));
 // of these notes, those whose words no document has on that move
 export function freshNotes(docs, notes) {
@@ -90,30 +98,58 @@ export function freshNotes(docs, notes) {
   for (const [k, e] of liveNotes(docs)) (said.get(moveOf(k)) || said.set(moveOf(k), []).get(moveOf(k))).push(e.t);
   return new Map([...notes].filter(([key, t]) => !(said.get(key) || []).some(x => x.includes(t))));
 }
-// puts them into the opening's note documents (docs: those it has; id: the opening's changes) -> { writes: the changed ones, left: how many
-// moves' notes do not fit and are nowhere here }
+// puts them into the opening's note documents (docs: those it has; id: the opening's changes) -> { writes: the changed ones; added: the moves
+// that got words which were not here; left: how many could not be written down for this import (no room), so nothing is lost in silence }
 export function addNotes(docs, id, notes, imp, now) {
-  const out = docs.map(d => ({ ...d, notes: { ...d.notes } })).sort((a, b) => docNo(a.id) - docNo(b.id));
-  const sizes = out.map(d => size(d)), changed = new Set(), missing = freshNotes(docs, notes);
+  const undone = goneIn(docs);
+  const out = docs.map(d => ({ ...d, notes: without(d.notes, undone) })).sort((a, b) => docNo(a.id) - docNo(b.id));
+  const sizes = out.map(d => size(d)), changed = new Set(), fresh = freshNotes(docs, notes);
+  const added = [];
   let total = sizes.reduce((a, b) => a + b, 0), left = 0;
   for (const [key, t] of notes) {
-    const k = `${key}.${imp}`, e = { t, imp, at: now }, n = size({ [k]: e });
-    if (out.some(d => d.notes[k] && d.notes[k].t === t)) continue;
-    if (total + n > NOTES_MAX) { if (missing.has(key)) left++; continue; }
-    let i = sizes.findIndex(s => s + n <= NOTE_DOC);
+    const k = `${key}.${fnv(t)}`;
+    let i = out.findIndex(d => d.notes[k]);
+    const had = i < 0 ? null : out[i].notes[k];
+    if (had && had.by.includes(imp)) continue;
+    const e = had ? { ...had, by: [...had.by, imp].sort() } : { t, at: now, by: [imp] };
+    const n = had ? size(imp) + 1 : size({ [k]: e });
+    if (total + n > NOTES_MAX) { left++; continue; }
+    if (i < 0) i = sizes.findIndex(s => s + n <= NOTE_DOC);
     if (i < 0) {
       const no = out.reduce((a, d) => Math.max(a, docNo(d.id)), 0) + 1;
       i = out.push({ id: `${id}-c${no}`, kind: 'ownnote', last: now, notes: {} }) - 1; sizes.push(100);
     }
     out[i].notes[k] = e; out[i].last = Math.max(out[i].last || 0, now); sizes[i] += n; total += n; changed.add(out[i]);
+    if (!had && fresh.has(key)) added.push(key);
   }
-  return { writes: [...changed], left };
+  return { writes: [...changed], added, left };
+}
+// two copies of one note document -> { notes, gone }: every import of both, without the undone ones; and no more than NOTES_MAX (a database
+// document holds 1 MiB): then the newest notes are left out, the same ones whichever device merges
+export function mergeNotes(a, b) {
+  const gone = { ...a.gone };
+  for (const [imp, m] of Object.entries(b.gone || {})) if (!gone[imp] || (m.at || 0) > (gone[imp].at || 0)) gone[imp] = m;
+  const all = new Map();
+  for (const d of [a, b]) for (const [k, e] of Object.entries(without(d.notes, new Set(Object.keys(gone))))) {
+    const had = all.get(k);
+    all.set(k, { t: had && had.t > e.t ? had.t : e.t, at: had ? Math.min(had.at || 0, e.at || 0) : e.at, by: [...new Set([...(had ? had.by : []), ...e.by])].sort() });
+  }
+  const notes = {};
+  let used = size(gone);
+  for (const [k, e] of [...all].sort((x, y) => (x[1].at || 0) - (y[1].at || 0) || (x[0] < y[0] ? -1 : 1))) {
+    used += size({ [k]: e });
+    if (used > NOTES_MAX) break;
+    notes[k] = e;
+  }
+  return { notes, gone };
 }
 const docNo = id => +(/-c(\d+)$/.exec(id) || [0, 0])[1];
 export const isNoteDocOf = id => d => !!d && d.kind === 'ownnote' && d.id.startsWith(`${id}-c`) && /^\d+$/.test(d.id.slice(id.length + 2));
-// an import undone: its notes are deleted and every document says so (another device's copy of any of them may hold some) -> the changed ones
-export function dropNotes(docs, imp, now) {
-  return docs.filter(d => !(d.gone || {})[imp]).map(d => ({ ...d, notes: Object.fromEntries(Object.entries(d.notes || {}).filter(([, e]) => e && e.imp !== imp)),
+// an import undone: what only it had is deleted and every document says so (another device's copy of any of them may hold some). With no
+// document here (they have not arrived from the other device yet) the first one is made for the mark -> the changed ones
+export function dropNotes(docs, imp, now, id) {
+  const list = docs.length ? docs : [{ id: `${id}-c1`, kind: 'ownnote', last: 0, notes: {} }];
+  return list.filter(d => !(d.gone || {})[imp]).map(d => ({ ...d, notes: without(d.notes, new Set([imp])),
     gone: { ...d.gone, [imp]: { at: now } }, last: Math.max(now, (d.last || 0) + 1) }));
 }
 // what these documents say: Map(move -> text), the notes of several imports one after the other

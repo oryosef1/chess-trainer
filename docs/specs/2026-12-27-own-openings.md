@@ -63,7 +63,7 @@ Not planned: a tree editor, fetching a study by link, sharing lines.
 - `ans`: the player's answer in one position.
 - `acc`: a file had more than one move in a position. `san` is asked, the moves in `too` count as right and have no card. It is written at the import, so the order of lines and of devices cannot change which move is asked. A change by the player in that position replaces them all.
 - `off`: removed, but kept for undo.
-- PGN comments go in separate documents, `own-<treeKey>-c1` and so on, up to 300 KB each. They are not stored before step 3.
+- PGN comments go in separate documents, `own-<treeKey>-c1` and so on, up to 300 KB each; words are kept once, with every import that brought them, and a copy merged from several devices stays under 900 KB (the newest notes go first). They are not stored before step 3.
 - The document is written as one text (`__json`), with its id and kind beside it, as the move cards are: field by field, each entry would get index entries of its own, and one document may have 40,000. Both forms are read.
 
 **How it is applied.** A new pure file, `js/own.js`, takes a tree's lines and this document and returns new lines. `applyRep` calls it. `applyRep` now runs before the deck is loaded (read), so it must run once more after.
