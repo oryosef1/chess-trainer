@@ -121,3 +121,15 @@ test('only his own moves are looked at: not the app’s, not a gambit’s given 
   assert.equal(doc('a', 1).id, 'own-white-w');
   assert.deepEqual(Object.keys(mergeOwn(doc(list[0].key, 1), doc(list[1].key, 2)).checks).sort(), [list[0].key, list[1].key].sort());
 });
+
+test('the new sentences with a number are found in Hebrew, for one and for several', async () => {
+  globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+  globalThis.document = { documentElement: { classList: { toggle() {} } }, addEventListener() {} };
+  const { mask, unmaskHe } = await import('../js/i18n.js');
+  const { HE } = await import('../js/i18n-he.js');
+  for (const s of ['You played this in 1 game.', 'You played this in 14 games.', '1 note does not fit and is left out.', '3 notes do not fit and are left out.']) {
+    const { t, keep } = mask(s);
+    assert.ok(HE[t], 'no Hebrew: ' + s);
+    assert.ok(!/[A-Za-z]/.test(unmaskHe(HE[t], keep)), s);
+  }
+});

@@ -128,9 +128,9 @@ export const HE_OWN = {
   '⟦0⟧ of ⟦1⟧ lines learned': '⟦0⟧ מתוך ⟦1⟧ וריאנטים נלמדו',
   'Your note on ⟦0⟧:': 'ההערה שלך על ⟦0⟧:',
   'Your note:': 'ההערה שלך:',
-  'You played this in 1 game.': 'שיחקת את זה במשחק אחד.',
+  'You played this in ⟦0⟧ game.': 'שיחקת את זה במשחק אחד.',
   'You played this in ⟦0⟧ games.': 'שיחקת את זה ב־⟦0⟧ משחקים.',
   'The engine prefers ⟦0⟧ to your ⟦1⟧: ⟦2⟧ against ⟦3⟧.': 'המנוע מעדיף את ⟦0⟧ על פני ⟦1⟧ שלך: ⟦2⟧ לעומת ⟦3⟧.',
-  '1 note does not fit and is left out.': 'הערה אחת לא נכנסת ולא תישמר.',
+  '⟦0⟧ note does not fit and is left out.': 'הערה אחת לא נכנסת ולא תישמר.',
   '⟦0⟧ notes do not fit and are left out.': '⟦0⟧ הערות לא נכנסות ולא יישמרו.',
 };
