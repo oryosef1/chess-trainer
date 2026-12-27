@@ -17,7 +17,7 @@ import { drawHeld } from './kpk.js';
 import { checkNext, sureMoments } from './keyrev.js';
 import { keyReview } from './keyrevui.js'; // the game review's start, key moments and end (js/keyrevui.js)
 import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, onMore, oneLine, words, puzzleWhy, barGuard, hintNext, SLOW_AFTER, slowCheck, offerShow, clearOffer } from './bscreen.js';
-import { dropLine, dangerOf, refuteOk, stillAGame, warmList, replyLine, gameMoveFine, surpriseFine, quizPly, otherLineWith, otherOpening, askMarks } from './truth.js';
+import { dropLine, dangerOf, refuteOk, stillAGame, warmList, replyLine, gameMoveFine, surpriseFine, quizPly, otherLineWith, otherOpening, askMarks, takesMore } from './truth.js';
 import { ANAV, repairGame } from './pv.js';
 import { narrate, explain, explainBetter, lessBest, whyNotText, evalWords, moveWhy, wrongWhy } from './explain.js';
 import { PIECES } from './caro.js';
@@ -8388,7 +8388,7 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext, task = '', auto =
   // "Show me": the solution on the same board, one move a tap
   const show = (from, moves, tail, back) => {
     showing = true; board.disable(); board.clearMarks();
-    showLine(view, { demo: boardDemo, start: from, moves, me, tail, onDone: onNext, onBack: back });
+    showLine(view, { demo: boardDemo, start: from, moves, me, tail, onDone: onNext, onBack: back, leave: ['nx', 'Next', onNext] });
   };
   const finish = (solved, say = '') => {
     finished = true; board.disable();
@@ -8671,7 +8671,7 @@ function calcPuzzle(p, { header, onResult, onNext }) {
       bsSet(view, ok ? 'right' : 'wrong', { msg, say: text, why: '', small: note ? `<span>${rating}</span> · <span>${note}</span>` : rating, act: btns(['show', 'Show me', 'alt'], ['nx', 'Next']) });
       if (right) $('#say').innerHTML = `<span>${esc(text)}</span> <span>The right move is ${esc(right)}.</span>`; // (two nodes: each is translated whole)
       $('#nx').onclick = onNext;
-      $('#show').onclick = () => { board.clearArrows(); showLine(view, { demo: boardDemo, start: startFen, moves: sol, me, done: ['nx', 'Next'], onDone: onNext, onBack: paint }); };
+      $('#show').onclick = () => { board.clearArrows(); showLine(view, { demo: boardDemo, start: startFen, moves: sol, me, done: ['nx', 'Next'], onDone: onNext, onBack: paint, leave: ['nx', 'Next', onNext] }); };
       menuAdd(view, []);
       board.clearArrows();
       await board.set(startFen, false);
@@ -8702,7 +8702,7 @@ function calcPuzzle(p, { header, onResult, onNext }) {
   const peekLine = () => {
     if (done) return;
     done = true; checking = false; accepting = false; engine.dropGrades(); unpick(); board.clearArrows(); menuAdd(view, []);
-    showLine(view, { demo: boardDemo, start: startFen, moves: sol, me, done: ['nx', 'Next'], onDone: onNext });
+    showLine(view, { demo: boardDemo, start: startFen, moves: sol, me, done: ['nx', 'Next'], onDone: onNext, leave: ['nx', 'Next', onNext] });
   };
   async function check() {
     if (done || checking || peeking || !accepting || !entered.length) return;
@@ -10786,7 +10786,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
       const mateThreat = r.l[0].t === 'm' && winFor(r.l[0], color) < 50;
       if (mv && winFor(mine.l[0], color) - winFor(r.l[0], color) >= 12) {
         if (mateThreat) threat = { uci: u, san: mv.san, sq: kingSq(), mate: true };
-        else if (mv.captured && captureNet(nf, u) >= 1) threat = { uci: u, san: mv.san, sq: mv.to, piece: mv.captured }; // only a capture that really wins (a trade is no threat)
+        else if (mv.captured && captureNet(nf, u) >= 1) threat = { uci: u, san: mv.san, sq: mv.to, piece: mv.captured, more: takesMore(nf, u) }; // only a capture that really wins (a trade is no threat)
         else return; // a quiet threat: too vague for a tap question, so skip it
       }
     }
@@ -10803,7 +10803,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
         if (threat) board.arrow(threat.uci, 'bad');
         if (threat && threat.sq) board.mark(threat.sq, 'hint');
         say(right ? 'Spotted.' : 'Not quite.', right ? 'ok' : 'bad');
-        $('#exp').innerHTML = `<p>${threat ? (threat.mate ? `He threatens mate, starting with ${esc(threat.san)}.` : `He threatens ${esc(threat.san)}, winning your ${PIECE_NAME[threat.piece]} on ${threat.sq}.`) : 'Nothing direct: he doesn\'t threaten to win anything or mate. Still ask what his last move changed.'}</p>`;
+        $('#exp').innerHTML = `<p>${threat ? (threat.mate ? `He threatens mate, starting with ${esc(threat.san)}.` : `He threatens ${esc(threat.san)}, winning ${threat.more ? 'material' : `your ${PIECE_NAME[threat.piece]} on ${threat.sq}`}.`) : 'Nothing direct: he doesn\'t threaten to win anything or mate. Still ask what his last move changed.'}</p>`;
         $('#gact').innerHTML = '<button type="button" id="cont">Continue</button>';
         $('#cont').onclick = async () => {
           board.clearArrows(); board.clearMarks('hint');
@@ -10830,11 +10830,11 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     async function answer(sq) {
       if (done) return; done = true; off();
       const r = await replyP; if (gone()) return;
-      let danger = null, line = null, dangerLine = null;
+      let danger = null, line = null, dangerLine = null, more = false;
       if (r && r.l.length) {
         line = r.l[0];
         const dg = dangerOf(after, line, color); // a piece is named only when his capture really wins it (the retake counted)
-        if (dg) { danger = dg.sq; dangerLine = dg.line; }
+        if (dg) { danger = dg.sq; dangerLine = dg.line; more = !!dg.more; }
       }
       checks++;
       const right = danger ? sq === danger : sq === null;
@@ -10847,8 +10847,9 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
       }
       board.arrow(line.pv[0], 'bad'); board.mark(danger, 'hint');
       const piece = PIECE_NAME[pieceOn(after, danger).type] || 'piece';
+      const got = more ? 'material' : `your ${piece} on ${danger}`; // (a capture that also forks: the piece taken is not the news)
       const what = line.t === 'm' ? `${reply} and it leads to mate`
-        : dangerLine.length === 1 ? `${reply} wins your ${piece} on ${danger}` : `the line ${dangerLine.join(' ')} wins your ${piece} on ${danger}`;
+        : dangerLine.length === 1 ? `${reply} wins ${got}` : `the line ${dangerLine.join(' ')} wins ${got}`;
       if (right) { sfx.good(); say(`Right: after ${san}, ${what}. Still want it?`, 'warn'); }
       else { sfx.bad(); say(`Careful: after ${san}, ${what}.`, 'bad'); }
       $('#gact').innerHTML = '<button type="button" class="alt" id="playit">Play it anyway</button><button type="button" id="takeback">Take it back</button>';
@@ -13388,7 +13389,7 @@ async function bootWarm(rep, url) {
   document.addEventListener('keydown', e => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' || /input|textarea/i.test((e.target && e.target.tagName) || '')) return;
     const ids = e.key === 'ArrowLeft' ? ['#prev', '#aprev', '#sb', '#showback', '.demo .dp'] : ['#nextm', '#anext', '#sf', '#shownext', '.demo .dn'];
-    for (const q of ids) { const b = document.querySelector(q); if (b && b.offsetParent && !b.disabled) { e.preventDefault(); b.click(); return; } }
+    for (const q of ids) { const b = document.querySelector(q); if (b && (b.offsetParent || b.id === 'showback') && !b.disabled) { e.preventDefault(); b.click(); return; } } // (#showback: a "..." row mid-line)
   });
   // PC: Enter = the screen's primary button, H = the hint, Esc = back (js/keys.js); Enter waits while the board takes his move
   installMenu(); // the top bar's "..." (before the keys: its Esc is its own)

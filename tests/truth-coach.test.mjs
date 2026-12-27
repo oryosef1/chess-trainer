@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { fensOf, captureNet, nullMoveFen } from '../js/core.js';
-import { dropLine, dangerOf, winningWords } from '../js/truth.js';
+import { dropLine, dangerOf, winningWords, takesMore } from '../js/truth.js';
 
 const seed = JSON.parse(readFileSync(new URL('../data/games-seed.json', import.meta.url), 'utf8'));
 const game = id => seed.find(g => g.id.startsWith(id));
@@ -63,4 +63,12 @@ test('Hebrew: every sentence dropLine can make has a static Hebrew entry with th
   const made = new Set();
   for (let a = 0; a <= 100; a += 1.5) for (let b = 0; b < a; b += 1.5) for (const suffix of ['', ' Watch why on the board.']) made.add(mask(dropLine('Nf3', a, b) + suffix).t);
   for (const k of Object.keys(HE_TRUTH).filter(k => k.startsWith('⟦0⟧'))) assert.ok(made.has(k), 'unused key ' + k);
+});
+
+test('a capture that also goes after more is not described by what it takes', () => {
+  // 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6 4.Ng5, White to move again: Nxf7 takes a pawn and forks the queen and the rook
+  assert.equal(winningWords('r1bqkb1r/pppp1ppp/2n2n2/4p1N1/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq - 0 5', 'g5f7'), ', winning material');
+  assert.ok(takesMore('r1bqkb1r/pppp1ppp/2n2n2/4p1N1/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq - 0 5', 'g5f7'));
+  // the queen is taken and a rook attacked besides: the queen is still the news
+  assert.ok(!takesMore('6k1/8/5r2/3q4/8/2N5/8/6K1 w - - 0 1', 'c3d5'));
 });

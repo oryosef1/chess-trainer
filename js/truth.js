@@ -30,11 +30,26 @@ export function dangerOf(after, top, color) {
     sans.push(m.san);
     if (m.color !== color && m.captured) {
       const p = new Chess(after).get(m.to); // a piece of yours that stands there now (not one that moves there later in the line)
-      if (p && p.color === color && captureNet(fen, u) >= 1) return { sq: m.to, piece: PIECE_NAME[p.type] || 'piece', line: sans.slice() };
+      if (p && p.color === color && captureNet(fen, u) >= 1) return { sq: m.to, piece: PIECE_NAME[p.type] || 'piece', line: sans.slice(), ...(takesMore(fen, u) ? { more: true } : {}) };
       break;
     }
   }
   return null;
+}
+
+// Does this capture also go after something as big as what it takes, or bigger, that was not attacked before (a fork, a line opened on a
+// piece)? Then what it takes does not say what it does ("Nxf7, winning the pawn" hides the queen and the rook): say "material", or less.
+export function takesMore(fen, uci) {
+  try {
+    const before = new Chess(fen), after = new Chess(fen), me = before.turn(), him = me === 'w' ? 'b' : 'w';
+    const m = after.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
+    if (!m || !m.captured) return false;
+    return after.board().some(row => row.some(p => {
+      if (!p || p.color !== him || p.type === 'k' || VAL[p.type] < VAL[m.captured] || before.attackers(p.square, me).length) return false;
+      const by = after.attackers(p.square, me);
+      return by.length > 0 && (!after.attackers(p.square, him).length || by.some(sq => VAL[after.get(sq).type] < VAL[p.type])); // (loose, or worth more than what hits it)
+    }));
+  } catch (e) { return false; }
 }
 
 // "winning the queen on d1" only when the capture really wins all of it (the retake counted), "winning material" when it wins part, '' otherwise. `fen` is the position with the capturer to move.
@@ -42,7 +57,7 @@ export function winningWords(fen, uci) {
   try {
     const m = new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
     const net = m && m.captured ? captureNet(fen, uci) : 0; // (a rook taken for a knight wins material, not a rook)
-    return net >= 1 ? (net >= VAL[m.captured] ? `, winning the ${PIECE_NAME[m.captured]} on ${m.to}` : ', winning material') : '';
+    return net >= 1 ? (net >= VAL[m.captured] && !takesMore(fen, uci) ? `, winning the ${PIECE_NAME[m.captured]} on ${m.to}` : ', winning material') : '';
   } catch (e) { return ''; }
 }
 

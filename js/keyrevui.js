@@ -264,7 +264,7 @@ export function keyReview(ctx) {
       const real = legal(g.uci.slice(ply, ply + 6)), realSays = facts(real); realSays[0] = inGame;
       const show = which => {
         const b = ctx.board(); b.disable(); b.clearArrows();
-        const opts = { demo: ctx.demo, start: before, me, onBack: paint };
+        const opts = { demo: ctx.demo, start: before, me, onBack: paint, leave: ['cont', 'Next', next] };
         showLine(view, which === 'bad' ? { ...opts, moves: bad, says: badSays, done: ['better', 'Better move'], onDone: () => show('better') }
           : which === 'real' ? { ...opts, moves: real, says: realSays, done: ['cont', 'Next'], onDone: next }
             : { ...opts, moves: better, done: ['cont', 'Next'], onDone: next, first: own ? r.say : captionSay(r) });

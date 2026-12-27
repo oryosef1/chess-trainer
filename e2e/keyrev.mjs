@@ -107,13 +107,20 @@ export async function keyrev({ url, browser: given } = {}) {
         await page.click('#show'); await has('#shownext, #better'); await sleep(page, 500);
         check(dev, 'Show me starts with the move of the game', (await text('#bsmall')).includes(x.san[0]) && (lang === 'en' ? (await text('#say')) === `In the game you played ${x.san[0]}.` : /שיחקת/.test(await text('#say'))), `${await text('#bsmall')} / ${await text('#say')}`);
         await state('line', MAX.after);
-        let taps = 0, stepped = true, halves = 0;
+        const leave = () => page.evaluate(() => !!document.querySelector('#act #cont:not([class])') && document.querySelectorAll('#act button').length === 2 && !!document.querySelector('#act button.alt'));
+        check(dev, 'Next is there from the first step of the shown line, beside one quiet button', await leave(), await text('#act'));
+        const first = await text('#bsmall');
+        await page.click('#shownext'); await sleep(page, 400); await page.keyboard.press('ArrowLeft'); await sleep(page, 500);
+        check(dev, 'a step back is still there mid-line (the menu row, and the left arrow)', (await text('#bsmall')) === first && !!(await page.$('.tsheet #showback')), `${first} -> ${await text('#bsmall')}`);
+        let taps = 0, stepped = true, halves = 0, always = true;
         while (await page.$('#shownext, #better')) {
+          always = always && await leave();
           const a = await text('#bsmall');
           if (await page.$('#better')) { halves++; await state('line-bad', MAX.after); await page.click('#better'); } else await page.click('#shownext');
           await sleep(page, 400); taps++; const b = await text('#bsmall'); stepped = stepped && a !== b; if (taps > 30) break;
         }
         check(dev, 'Show me plays one move a tap, goes on to the better move and ends on Next', stepped && halves === 1 && !!(await page.$('#cont')), `${taps} taps, ${halves} halves`);
+        check(dev, 'Next stays through both halves; the last step goes back with the quiet button', always && await leave() && !!(await page.$('#act #showback.alt')), await text('#act'));
         await state('line-end', MAX.after);
         await page.click('#cont'); await ready();
         check(dev, 'the second moment follows', (await at()) === '1', await at());
@@ -271,6 +278,8 @@ export async function keyrev({ url, browser: given } = {}) {
         await page.click('#show'); await has('#shownext, #better'); await sleep(page, 600);
         check(dev, 'the answer\'s Show me plays it first', (await text('#bsmall')).includes(x.san[0]), await text('#bsmall'));
         if (await page.$('#shownext')) { await page.click('#shownext'); await sleep(page, 500); check(dev, 'and then the reply, with a caption', (await text('#say')).length > 5, await text('.bsay')); await state('punish', MAX.after); }
+        const n = await at(); await page.click('#cont'); await ready();
+        check(dev, 'Next in the middle of a shown line goes to the next moment, and the step row is gone', (await at()) !== n && !(await page.$('.tsheet #showback')), `${n} -> ${await at()}`);
         /* the real engine grades a move the stored lines do not settle */
         await moment(); await tap(await unstored()); await page.waitForFunction(() => /right|wrong/.test(document.querySelector('.bs')?.dataset.bs) || /Couldn't check|לא הצלחתי/.test(document.querySelector('#prompt')?.textContent || ''), null, { timeout: 60000 });
         check(dev, 'the real engine gives a verdict on an unstored move', !!(await page.$('.bs:is([data-bs="right"],[data-bs="wrong"])')), await text('.bsay'));

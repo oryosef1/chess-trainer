@@ -65,6 +65,7 @@ export const HE_GAPS = {
   "Did he just blunder? Look for the punishment.": "הוא עשה עכשיו טעות גסה? תחפש את העונש.",
   "He threatens mate, starting with ⟦0⟧.": "הוא מאיים במט, שמתחיל ב־⟦0⟧.",
   "He threatens ⟦0⟧, winning your ⟦1⟧ on ⟦2⟧.": "הוא מאיים ⟦0⟧, ומרוויח את ה⟦1⟧ שלך ב־⟦2⟧.",
+  "He threatens ⟦0⟧, winning material.": "הוא מאיים ב־⟦0⟧, ומרוויח חומר.",
   "Nothing direct: he doesn't threaten to win anything or mate. Still ask what his last move changed.": "אין איום ישיר: הוא לא מאיים להרוויח משהו או לתת מט. ובכל זאת תשאל מה המסע האחרון שלו שינה.",
   "⟦0⟧ was a mistake (−⟦1⟧). Better was ⟦2⟧.": "⟦0⟧ היה טעות (−⟦1⟧). עדיף היה ⟦2⟧.",
   "⟦0⟧ was a little inaccurate (−⟦1⟧). Better was ⟦2⟧.": "⟦0⟧ היה אי־דיוק (−⟦1⟧). עדיף היה ⟦2⟧.",

@@ -61,6 +61,8 @@ export async function slowpz({ url, browser: given } = {}) {
       const solve = async (sol, from = 0) => { for (let k = from; k < sol.length; k += 2) { await ready(); await tap(sol[k]); await sleep(900); } await page.waitForSelector('#nx', { timeout: 30000 }); };
       const step = async () => { while (await page.$('#shownext')) { await page.click('#shownext'); await sleep(300); } };
       const next = () => page.click('#nx');
+      const early = () => page.evaluate(() => !!document.querySelector('#act #nx:not([class])') && !!document.querySelector('#act button.alt') && document.querySelectorAll('#act button').length === 2);
+      const acts = () => page.evaluate(() => document.querySelector('#act')?.innerHTML || '');
       const hash = async h => { await page.evaluate(x => { location.hash = x; }, h); await sleep(900); };
       const meta = () => page.evaluate(() => JSON.parse(JSON.stringify({ slow: window.__ct.S.meta.slow, z: Object.keys(window.__ct.S.deck).filter(k => k.startsWith('z-')).length })));
       const results = () => page.evaluate(() => ({
@@ -101,9 +103,11 @@ export async function slowpz({ url, browser: given } = {}) {
           await state('1-ask', 'ask', false);
           await solve(sol); await state('2-right', 'right');
           await sleep(1800); check((await cnt()) === '1 / 5' && await page.$('#nx'), 'it waits for Next');
-          if (await page.$('#show')) { await page.click('#show'); await page.waitForSelector('#showback'); await state('3-show', 'show');
-            check(await page.$eval('#showback', e => e.textContent === (document.documentElement.lang === 'he' ? 'המסע הקודם' : 'Previous move')), 'the bar button says where it goes', await page.$eval('#showback', e => e.textContent));
-            await step(); }
+          if (await page.$('#show')) { await page.click('#show'); await page.waitForSelector('#shownext'); await state('3-show', 'show');
+            check(await early(), 'Next is there from the first step, beside the next move', await acts());
+            await step(); await state('3-show-end', 'show end');
+            check(await page.$eval('#act #showback', e => e.textContent === (document.documentElement.lang === 'he' ? 'המסע הקודם' : 'Previous move')), 'the bar button says where it goes', await page.$eval('#showback', e => e.textContent));
+            check(await early(), 'Next on the last step too', await acts()); }
           // (a double tap on Next: the second tap lands on the next position's Hint, which must not take it)
           await page.dblclick('#nx');
           // 2: wrong, then right
@@ -126,8 +130,8 @@ export async function slowpz({ url, browser: given } = {}) {
           await hash('today'); await hash('slow');
           sol = await asked(4); check((await id()) === at, 'back on the same position', `${await id()} is not ${at}`);
           await tap(await other([sol[0]])); await page.waitForSelector('#retry, #nx', { timeout: 60000 });
-          await page.click('#show'); await page.waitForSelector('#showback'); await state('8-shown', 'shown');
-          await step(); await state('9-shown-end', 'shown end'); await next();
+          await page.click('#show'); await page.waitForSelector('#shownext'); await state('8-shown', 'shown');
+          check(await early(), 'the shown answer has Next from its first step', await acts()); await next(); // (leaving from the first step)
           // 5: left after a wrong move: still a miss when he comes back and finds it
           sol = await asked(5); const fifth = await id(); ids.push(fifth);
           await tap(await other([sol[0]])); await page.waitForSelector('#retry, #nx', { timeout: 60000 });
