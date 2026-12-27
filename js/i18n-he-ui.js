@@ -446,7 +446,7 @@ export const HE_UI = {
   "The app uses it to find your side in the games you import (rapid, ⟦0⟧ minutes or more).": "האפליקציה משתמשת בו כדי למצוא את הצד שלך במשחקים שאתה מייבא (ראפיד, ⟦0⟧ דקות או יותר).",
   "Where do you play?": "איפה אתה משחק?",
   "Your Lichess username": "שם המשתמש שלך ב־Lichess",
-  "Your rapid games come in by themselves.": "משחקי הראפיד שלך נכנסים מעצמם.",
+  "Your rapid games come in by themselves, or your blitz games if you have no rapid ones.": "משחקי הראפיד שלך נכנסים מעצמם, ואם אין לך כאלה, משחקי הבליץ.",
   "I don't play online": "אין לי משחקים באינטרנט",
   "Checking Chess.com…": "בדיקה ב־Chess.com…",
   "You play no games online.": "אין לך משחקים באינטרנט.",

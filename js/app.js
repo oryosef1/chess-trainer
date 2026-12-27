@@ -634,7 +634,7 @@ function vWelcome() {
       <div class="chips" id="wsite" role="group" aria-label="Where do you play?"><button type="button" data-site="chesscom" class="on" aria-pressed="true" data-notr>Chess.com</button><button type="button" data-site="lichess" aria-pressed="false" data-notr>Lichess</button></div>
       <label for="ccu"><b id="ccul">Your Chess.com username</b></label>
       <input id="ccu" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(USER || ask || '')}">
-      <p class="soft">Your rapid games come in by themselves.</p>
+      <p class="soft">Your rapid games come in by themselves, or your blitz games if you have no rapid ones.</p>
       <label for="ccr"><b>Your rapid rating, roughly</b></label>
       <input id="ccr" inputmode="numeric" placeholder="${esc(trNow('for example 1200'))}" autocomplete="off" class="field" value="${S.meta.selfRating || ''}">
       <p class="soft">Puzzles and the engine start at your level. If you don't know, leave it empty.</p>
@@ -2355,14 +2355,19 @@ function endWord(g, score) {
 // Games: the newest first, by day, GU.PAGE at a time; one main button only when a game waits for review (js/gamesui.js)
 // said where a new account finds nothing: a blitz player's games do not come in unless he asks for them
 const rapidOnlyHtml = () => '<p class="note" id="rapidonly"><span>Only games of 10 minutes or more come in.</span> <a href="#settings-games">Bring in blitz too</a></p>';
+// the same where the sites bring them: until he picks in Settings, blitz games come in by themselves when there are no rapid ones (blitzInstead)
+const speedsHtml = () => (S.meta.gamesPick ? rapidOnlyHtml() : '<p class="note" id="rapidonly">Games of 10 minutes or more come in, or blitz games when there are none. Bullet games are not used.</p>');
+// said on Games while it holds: blitz came in because no rapid games were found, and none is in the list
+const rapidGame = g => (LI.isLi(g) ? ['rapid', 'classical'].includes(LI.speedOf(...String(g.tc).split('+'))) : wantGame(g.tc));
+const blitzUsedHtml = () => (S.meta.autoBlitz && isBlitz() && (S.games.length || S.queue.length) && ![...S.games, ...S.queue].some(rapidGame) ? '<p class="note" id="blitzused">No recent rapid games found, so your blitz games are used.</p>' : '');
 function vGames() {
   const F = S.gameFilter || 'all', q = S.gameQ || '', panel = !!S.gamePanel || F !== 'all' || !!q;
   const wait = lastGameUnreviewed() || oldGameToReview();
   const keep = g => { const f = S.gameFilter || 'all', score = S.cls[g.id].score; return f === 'all' || (f === 'loss' && score === 0) || (f === 'unrev' && score === 0 && S.imported.has(g.id) && asksReview(g, wait)) || (f === 'bl' && nBl(g) > 0); };
   const opening = g => openingName(g, S.openings);
   const list = () => gameList(GU.searchGames(S.games.filter(keep), S.gameQ, opening), S.gameShown || GU.PAGE, wait);
-  view.innerHTML = GU.gamesHtml({ notices: `${syncPill()}${chkLine()}${fpTodayHtml()}`, review: wait && { rid: wait.rid, opp: oppName(wait.opp) }, f: F, q, qLabel: trNow('Opponent or opening'), panel, list: list(), empty: !S.games.length, alone: noOnline(), analysing: !!S.queue.length && !S.sync.err,
-    hint: !isBlitz() && LI.sitesOf(S.meta).some(k => (k === 'lichess' ? liUser() : USER)) ? rapidOnlyHtml() : '', profileLabel: trNow('Profile') });
+  view.innerHTML = GU.gamesHtml({ notices: `${syncPill()}${chkLine()}${blitzUsedHtml()}${fpTodayHtml()}`, review: wait && { rid: wait.rid, opp: oppName(wait.opp) }, f: F, q, qLabel: trNow('Opponent or opening'), panel, list: list(), empty: !S.games.length, alone: noOnline(), analysing: !!S.queue.length && !S.sync.err,
+    hint: !isBlitz() && LI.sitesOf(S.meta).some(k => (k === 'lichess' ? liUser() : USER)) ? speedsHtml() : '', profileLabel: trNow('Profile') });
   // (the handlers hold the page's own element: on a computer the list is moved beside a game)
   const root = view.querySelector('[data-page="games"]'), $r = sel => root.querySelector(sel);
   const redraw = () => { $r('#glist').innerHTML = list(); wireMore(); if (SPLIT && SPLIT.aside.contains(root)) deskMark(SPLIT.aside); };
@@ -12147,7 +12152,7 @@ function vSettings(arg) {
   if (view.querySelector('#srcsave')) srcAgain = srcWire();
   all('[data-gm]', b => {
     if (S.meta.games !== b.dataset.gm && fromSite('lichess')) { S.meta.liCur = { u: liUser(), t: null }; chkSet({ tried: 0 }); } // Lichess is asked again from the start (the speeds it left out)
-    S.meta.games = b.dataset.gm; saveMeta(); mark('[data-gm]', b);
+    S.meta.games = b.dataset.gm; S.meta.gamesPick = true; delete S.meta.autoBlitz; saveMeta(); mark('[data-gm]', b);
   });
   all('[data-eng]', b => { engine.choose(b.dataset.eng); mark('[data-eng]', b); engStat(); });
   one('engtest', async bt => {
@@ -12227,13 +12232,16 @@ function vImport() {
       const r = await fetchLichess(n => { const p = $('#prog'); if (p) p.innerHTML = `<p class="msg" id="liread">Reading Lichess: ${n} games</p>`; });
       liGames = r.games;
     } catch (e) { if (failKind(e, navigator.onLine) === 'offline' && errs.some(x => x.includes(NO_NET))) once++; else errs.push(`<p class="msg bad" id="lierr">${liErrHtml(e)}</p>`); }
+    if (!errs.length && !(liGames && liGames.length) && !pickNew(text, parsePgn, [], []).fresh.length) try {
+      const b = await blitzInstead(now); if (b && b.text) text = b.text; if (b && b.games) liGames = b.games;
+    } catch (e) { errs.push(`<p class="msg bad" id="lierr">${liErrHtml(e)}</p>`); }
     bt.textContent = 'Check for new games'; bt.disabled = false;
     if (errs.length + once < (cc ? 1 : 0) + (li ? 1 : 0)) { chkSet({ at: Date.now(), tried: Date.now() }); refreshChk(); }
     const pr = $('#prog'); if (!pr) return;
     if (!text.trim() && !(liGames && liGames.length)) {
       // nothing from Chess.com may also be a name that is not there (kept unchecked: offline or busy when it was given)
       if (cc && !li && !text.trim() && !errs.length && await noCcPlayer(USER)) { pr.innerHTML = `<p class="msg bad" id="ccerr">${noCcHtml(USER)} <span>Check your username in Settings.</span></p>`; return; }
-      pr.innerHTML = errs.join('') + (errs.length + once === (cc ? 1 : 0) + (li ? 1 : 0) ? '' : [cc && !text.trim() ? `<p class="msg">${isBlitz() ? 'No rapid or blitz games this month yet.' : 'No rapid games this month yet.'}</p>` : '', li ? '<p class="msg" id="linone">No new games on Lichess.</p>' : '', !isBlitz() && !S.games.length ? rapidOnlyHtml() : ''].join(''));
+      pr.innerHTML = errs.join('') + (errs.length + once === (cc ? 1 : 0) + (li ? 1 : 0) ? '' : [cc && !text.trim() ? `<p class="msg">${isBlitz() ? 'No rapid or blitz games this month yet.' : 'No rapid games this month yet.'}</p>` : '', li ? '<p class="msg" id="linone">No new games on Lichess.</p>' : '', !isBlitz() && !S.games.length ? speedsHtml() : ''].join(''));
       return;
     }
     runImport(text, liGames);
@@ -12355,6 +12363,7 @@ async function fetchNew({ force = false, why = 'open' } = {}) {
     let n = 0, err = null, ok = false;
     if (cc) try { const fresh = await takeStored(await fetchChessCom()); enqueue(fresh); n += fresh.length; ok = true; } catch (e) { err = failInfo('Chess.com', e); }
     if (li) try { const r = await fetchLichess(), fresh = await takeStored(r.fresh); enqueue(LI.queueOrder(fresh)); n += fresh.length; ok = true; } catch (e) { err = err || failInfo('Lichess', e); }
+    if (!n && !err) try { const b = await blitzInstead(), fresh = b ? await takeStored([...b.cc, ...b.li]) : []; enqueue(LI.queueOrder(fresh)); n += fresh.length; } catch (e) { err = failInfo('Lichess', e); }
     if (ok) chkSet({ at: Date.now() });
     Y.lastN = n; if (n) Y.retry = null; // (a game came in: no more asking again)
     if (err) { Y.fetchErr = err; throw new Error(failText(err)); }
@@ -12392,7 +12401,8 @@ function firstInner() {
   if (S.games.length || S.queue.length || S.loadError || !(cc || li)) return '';
   if (Y.fetching) return `<span>Getting your games from ${SITE_NAME[chkSite()]}…</span>`;
   if (Y.fetchErr || !chkGet().at) return ''; // (no answer yet; a failed check says so on its own line)
-  return `<span>${isBlitz() ? 'No recent rapid or blitz games found under this name:' : 'No recent rapid games found under this name:'}</span> <b data-notr dir="ltr">${esc([cc && USER, li && liUser()].filter(Boolean).join(', '))}</b>`;
+  const both = isBlitz() || !S.meta.gamesPick; // (blitz was looked for too: blitzInstead)
+  return `<span>${both ? 'No recent rapid or blitz games found under this name:' : 'No recent rapid games found under this name:'}</span> <b data-notr dir="ltr">${esc([cc && USER, li && liUser()].filter(Boolean).join(', '))}</b>${both ? '<br><span>Bullet games are not used.</span>' : ''}`;
 }
 const firstGetLine = () => (syncOn() && !S.games.length && !S.queue.length && !noOnline() ? `<p class="note" id="firstget" role="status">${firstInner()}</p>` : '');
 function refreshChk() {
@@ -12417,21 +12427,23 @@ function retryArm(why) {
 // A profile with no game yet and under FIRST_CC games of its speed there (a casual player, a month just begun) goes back a month at a time until
 // it has FIRST_CC, so a new account does not open empty. The first error ends the walk with what came.
 const FIRST_CC = 30, FIRST_BACK = 6;
-async function ccText(now = new Date()) {
+async function ccText(now = new Date(), kept = null) { // kept: the month files of the look just made, read again from memory
+  const months = kept || (S.sync.months = new Map());
+  const read = async u => { if (!months.has(u)) months.set(u, await get(u)); return months.get(u); };
   const get = async u => {
     const ac = new AbortController(), t = setTimeout(() => ac.abort(), S.fetchMs || 20000);
     try { const r = await fetch(u, { signal: ac.signal }); if (r.ok) return await r.text(); if (r.status !== 404) throw Object.assign(new Error('Chess.com answered ' + r.status), { status: r.status }); return ''; }
     finally { clearTimeout(t); }
   };
   let text = '';
-  for (const u of monthUrls(USER, now)) text += (await get(u)) + '\n\n';
+  for (const u of monthUrls(USER, now)) text += (await read(u)) + '\n\n';
   if (S.games.length || S.queue.length) return text;
   let n = pickNew(text, parsePgn, [], []).fresh.length;
   try {
     // (a name with nothing at all in FIRST_BACK months is asked for two of them from then on: it is asked again every few minutes)
-    for (const u of olderUrls(USER, now, S.sync.noPast === USER ? 2 : FIRST_BACK)) {
-      if (n >= FIRST_CC) break;
-      const mine = splitPgn(await get(u)).filter(p => parsePgn(p)).slice(-(FIRST_CC - n));
+    for (const u of olderUrls(USER, now, !kept && S.sync.noPast === USER ? 2 : FIRST_BACK)) {
+      if (n >= FIRST_CC || (kept && !kept.has(u))) break;
+      const mine = splitPgn(await read(u)).filter(p => parsePgn(p)).slice(-(FIRST_CC - n));
       text = mine.join('\n\n') + '\n\n' + text; n += mine.length;
     }
     if (!n) S.sync.noPast = USER;
@@ -12441,6 +12453,21 @@ async function ccText(now = new Date()) {
 // -> the games not seen yet
 async function fetchChessCom() {
   return pickNew(await ccText(), parsePgn, S.games, S.queue).fresh;
+}
+// Nothing came from a rapid look, nothing is here yet and he never picked which games come in: his blitz games come in instead, and Games
+// says so (blitzUsedHtml). Nothing there either: the profile stays on rapid. null: not tried. -> { text, cc, games, li }
+async function blitzInstead(now = new Date()) {
+  if (S.games.length || S.queue.length || gamesMode() !== 'rapid' || S.meta.gamesPick) return null;
+  const out = { text: '', cc: [], games: null, li: [] };
+  S.meta.games = 'blitz';
+  try {
+    if (fromSite('chesscom') && S.sync.months) { out.text = await ccText(now, S.sync.months); out.cc = pickNew(out.text, parsePgn, S.games, S.queue).fresh; }
+    if (fromSite('lichess')) { S.meta.liCur = { u: liUser(), t: null }; const r = await fetchLichess(); out.games = r.games; out.li = r.fresh; }
+  } finally {
+    if (out.cc.length || out.li.length) S.meta.autoBlitz = true; else S.meta.games = 'rapid';
+    saveMeta();
+  }
+  return out;
 }
 // What went wrong with Lichess, in words that have their Hebrew (the name stays as it is)
 function liErrHtml(e) {

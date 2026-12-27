@@ -243,7 +243,7 @@ export async function walkms71({ url, browser }) {
       month = 'empty';
       await waitFor(page, n => (document.querySelector('#firstget')?.textContent || '').includes(n), 30000, NAME);
       t = await text(page, '#firstget');
-      check('Today: none found under that name', t.includes(NAME) && (en ? /^No recent rapid games found under this name:/.test(t) : HE.test(t)), t);
+      check('Today: none found under that name', t.includes(NAME) && (en ? /^No recent rapid or blitz games found under this name:/.test(t) : HE.test(t)), t);
       await english(page, 'Today with none found', '#view'); await fits(page, 'Today'); await see(page, '#firstget'); await shot(page, `walkms71-none-${lang}`);
     });
   }
