@@ -218,6 +218,8 @@ The first rule asked only that the evaluation jumped, so many questions had noth
   line, searched on from its end when the first one stops early (that gain rests on the engine's line, not on every answer).
   The move he played in the game is judged like any other. A clearly weaker right answer is told "Also wins a piece. Bg5 is
   stronger." ("material" when it is not a piece). A move after which nothing is won, or the win is gone, stays wrong.
+- **What is claimed.** A piece or a count of pawns is named only when it stands against every answer (`winsSurely`); the
+  engine's line shows one defence only, so otherwise the sentence says "It wins material."
 
 The counts required in the Pieces and Acceptance tests sections ("punish 70 or more") are counts of the verification file;
 the test counts the items this rule drops among them.

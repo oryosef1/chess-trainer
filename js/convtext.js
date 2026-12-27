@@ -126,7 +126,7 @@ export const T = {
 };
 
 // what a punishment is said to win (js/trade.js wonWords)
-const WON = ['a queen', 'a rook', 'a piece', 'a pawn', 'two pawns', 'the exchange', "a rook's worth of material", "a queen's worth of material", 'a knight for a pawn', 'a rook and a pawn', 'material worth 2 pawns'];
+const WON = ['a queen', 'a rook', 'a piece', 'a pawn', 'two pawns', 'the exchange', "a rook's worth of material", "a queen's worth of material", 'a knight for a pawn', 'a rook and a pawn', 'material worth 2 pawns', 'material'];
 // one sample of every sentence, for the Hebrew coverage test
 export function allSamples() {
   const out = [];
@@ -155,7 +155,7 @@ export function allSamples() {
       case 'endsMate': add(v('Bxd4 exd4 Qxd4#')); break;
       case 'looseFree': case 'looseLine': for (const p of ['p', 'n', 'b', 'r', 'q']) add(v(p, 'd4', 'Bxd4')); break;
       case 'looseHalf': case 'looseLineHalf': add(v('n', 'd4', 'exd4', 1), v('n', 'd4', 'exd4', 2)); break;
-      case 'lineWins': for (const w of ['a pawn', 'two pawns', 'a piece', "a rook's worth of material", "a queen's worth of material", 'a knight for a pawn', 'the exchange (a rook for a bishop)']) add(v('Bxd4 exd4 Qxd4', w)); break;
+      case 'lineWins': for (const w of ['a pawn', 'two pawns', 'a piece', "a rook's worth of material", "a queen's worth of material", 'a knight for a pawn', 'the exchange (a rook for a bishop)', 'material']) add(v('Bxd4 exd4 Qxd4', w)); break;
       case 'yourMove': case 'yourMoveNow': case 'temptCost': case 'temptCostLow': add(v('Bg4', 92, 25)); break;
       case 'notMistake': case 'holdNote': case 'holdMove': add(v(84, 75)); break;
       case 'rightOf': add(v(3, 10)); break;

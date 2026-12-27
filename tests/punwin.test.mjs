@@ -110,6 +110,14 @@ test('a proof says what is won, in one sentence: the piece and its square, a tra
   assert.equal(says(EXCH, 'g2a8 d8a8').right, 'Bxa8 wins the exchange.');
 });
 
+// The line wins two pawns only if he answers as it does: against every answer one pawn is proved, so no count is claimed
+test('a count that is not proved against every answer is not claimed', () => {
+  const FEN = 'r1b2k1r/3q2b1/p2p1pn1/1p1PpNpp/P1p1P3/1PP2P1P/2Q3PN/R1B1R1K1 w - - 0 20', pv = 'a4b5 g6e7 f5e7 d7e7 b3c4';
+  const r = realPunish(FEN, pv, 'c', 300);
+  assert.ok(r);
+  assert.deepEqual(proofSays(T, FEN, r), { right: 'axb5 wins material.', answer: 'The punishment: axb5. It wins material.' });
+});
+
 test('the line of a proof is shown to the end of the exchange, never stopping where the next move takes back', () => {
   // Rxd8+ takes the queen and the king takes the rook back: the take-back is part of what is shown, and of what is said
   const fen = '3qk3/8/8/8/8/8/6PP/3R2K1 w - - 0 1';

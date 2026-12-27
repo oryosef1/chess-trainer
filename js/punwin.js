@@ -156,6 +156,8 @@ export const realPunish = memo((fen, pv, t, v, credit = '') => {
 // null for a mate. `words` names a trade (js/trade.js wonWords): a piece that is taken back is never called free.
 export function provenWin(fen, proof, credit = '') {
   if (!proof || proof.mate) return null;
+  // a count or a piece is named only when it stands against every answer (js/facts.js winsSurely); the line alone is one defence
+  if (!winsSurely(fen, proof.pv[0], proof.gain + (VAL[credit] || 0), proof.pv)) return { words: 'material' };
   const him = fen.split(' ')[1] === 'w' ? 'b' : 'w', t = settledTrade(fen, proof.pv, him, proof.pv.length, credit);
   const words = wonWords(t).replace(/^the exchange \(.*\)$/, 'the exchange');
   const one = ORDER.every(k => !t.his[k]) ? wonFact(fen, proof.pv, credit) : null;
