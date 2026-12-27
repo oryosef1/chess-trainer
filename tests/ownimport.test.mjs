@@ -410,3 +410,10 @@ test('after an import the line to learn is the first of those just added that is
   assert.equal(addedToLearn([{ P, doc }], 'i1', () => true), null);
   assert.equal(addedToLearn([{ P, doc }], 'other', () => false), undefined);
 });
+
+test('every family a line of his can be named by has Hebrew', async () => {
+  const { HE } = await import('../js/i18n-he.js');
+  const table = JSON.parse(readFileSync(new URL('../data/openings.json', import.meta.url))).n;
+  const families = new Set(Object.values(table).map(n => n.replace(/^[A-E]\d\d /, '').split(/[:,]/)[0].replace(/ (?:Defense|Defence|Game|Opening)$/, '').trim()));
+  assert.deepEqual([...families].filter(f => !HE[`${f}: ⟦0⟧`]), []);
+});
