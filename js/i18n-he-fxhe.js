@@ -49,6 +49,7 @@ export const HE_FXHE = {
   // ---- the intro ----
   'Your games, analyzed move by move': 'המשחקים שלך, מנותחים מסע אחרי מסע',
   '⟦0⟧ games in ⟦1⟧ days': '⟦0⟧ משחקים ב־⟦1⟧ ימים',
+  '⟦0⟧ games in one day': '⟦0⟧ משחקים ביום אחד',
   'clear blunders a game': 'טעויות גסות ברורות למשחק',
   'points in games started right after a loss (by rating you should have scored about ⟦0⟧)': 'נקודות במשחקים שהתחילו מיד אחרי הפסד (לפי הדירוג היית אמור לצבור בערך ⟦0⟧)',
   'points with the old ⟦0⟧ Scandinavian': 'נקודות עם הסקנדינבית הישנה ⟦0⟧',

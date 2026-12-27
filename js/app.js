@@ -331,7 +331,7 @@ try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () =
 // the move-label colours are data (js/review.js): written to CSS variables once, the same in every look
 for (const [k, v] of Object.entries(LABEL_COLOR)) document.documentElement.style.setProperty('--lb-' + k, v);
 // <body data-screen="<route name>">: a hook for the looks
-const setScreen = () => { const n = (location.hash.replace('#', '') || (S.meta.introDone ? 'today' : 'intro')).split('-')[0]; if (document.body.dataset.screen !== n) document.body.dataset.screen = n; };
+const setScreen = () => { const n = (location.hash.replace('#', '') || (S.meta.introDone || !introReady() ? 'today' : 'intro')).split('-')[0]; if (document.body.dataset.screen !== n) document.body.dataset.screen = n; };
 setScreen(); addEventListener('hashchange', setScreen); new MutationObserver(setScreen).observe(document.getElementById('view'), { childList: true });
 // the area a screen belongs to (its colour): the top bar of an area's screens carries data-area
 const AREA_OF = { tr: '', tactics: 'tactics', slow: 'tactics', rush: 'tactics', vision: 'tactics', blind: 'tactics', see: 'calc', patterns: 'tactics', villains: 'tactics', calc: 'calc', swapdrill: 'calc', bcdrill: 'calc', thrdrill: 'calc', rcdrill: 'calc', bforce: 'calc', trades: 'calc', refute: 'calc', convert: 'calc', pundrill: 'mine', game: 'mine', deck: 'mine', boss: 'mine', warmup: 'mine', fix: 'mine', endgames: 'endgames', eg: 'endgames', rookend: 'endgames', lessons: 'lessons', lesson: 'lessons', play: 'play', analysis: 'play',
@@ -643,7 +643,7 @@ function vWelcome() {
       <div class="chips" id="whours" role="group" aria-label="How long do you want to train a day?">${[[0.5, '30 min'], [1, '1 hour'], [2, '2 hours or more']].map(([h, t]) => `<button type="button" data-h="${h}" class="${h === 1 ? 'on' : ''}" aria-pressed="${h === 1}">${t}</button>`).join('')}</div>` : ''}
       <div class="row"><button type="button" id="ccgo">Start</button><button type="button" class="ghost" id="ccno">I don't play online</button></div><p class="msg" id="ccmsg" role="status"></p>
       <details class="helpbox" style="margin-top:12px"><summary><b>Bring over progress from a backup file</b></summary><p>Replaces this profile's progress with the backup's.</p><div id="bkin"></div></details></div></section>`;
-  const done = () => { const h = S.games.length && !S.meta.introDone ? '#intro-1' : '#today'; if (location.hash === h) route(); else location.hash = h; };
+  const done = () => { const h = introReady() && !S.meta.introDone ? '#intro-1' : '#today'; if (location.hash === h) route(); else location.hash = h; };
   let hours = 1;
   for (const b of view.querySelectorAll('#whours button')) b.onclick = () => {
     hours = Number(b.dataset.h);
@@ -1548,7 +1548,7 @@ function route(nav) {
   inSession = null; paceStop(PACE && PACE.count ? PACE.count() : 0); CAPNOTE = null;
   setNames(S.games.map(g => g.opp));
   cleanup();
-  const h = location.hash.replace('#', '') || (S.meta.introDone || !configured() || !S.games.length ? 'today' : 'intro-1');
+  const h = location.hash.replace('#', '') || (S.meta.introDone || !configured() || !introReady() ? 'today' : 'intro-1');
   const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', rcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', weekly: 'today', rush: 'train', roast: 'me', rookend: 'train', rookc: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', evans: 'openings', evansline: 'openings', vienna: 'openings', viennaline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today', dayplay: 'today', daydone: 'today', extras: 'me', puzzles: 'train', learn: 'train', structure: 'train', slow: 'train' };
   Object.assign(TAB, PERS_TABS);
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
@@ -2127,7 +2127,7 @@ async function todaySlices(run, sid, waiting = '.t2[data-page=today]', draw = vT
 const todayNotices = () => {
   const legacy = S.meta.legacy && !S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size;
   return `${syncPill()}${chkLine()}${firstGetLine()}${legacy ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
-    ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
+    ${!S.meta.introDone && introReady() ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
     ${offerWeek({ games: weekPool(), seen: S.meta.weekSeen, now: Date.now() }) ? weekOffer() : ''}`;
 };
 const wireNotices = () => { if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; } };
@@ -2245,6 +2245,14 @@ function villainRow(x) {
 }
 
 /* ---- first run ---- */
+// the tour of his games is offered from 10 analysed ones: fewer say nothing about him
+function introReady() { return S.games.length >= 10; } // hoisted: setScreen asks at load
+// its steps with something to say: mistakes seen more than once, and a game he was clearly winning (70%+) and did not win
+const introVillains = () => villainStats().filter(x => x.total >= 2);
+function introPainful() {
+  const lost = S.games.filter(g => S.cls[g.id].score < 1 && S.cls[g.id].peak >= 70 && S.cls[g.id].events.length).sort((a, b) => S.cls[b.id].peak - S.cls[a.id].peak)[0];
+  return lost && { lost, e: S.cls[lost.id].events.slice().sort((a, b) => b.drop - a.drop)[0] };
+}
 function introStats() {
   const gs = [...S.games].sort((a, b) => a.end - b.end);
   const days = new Set(gs.map(g => localDate(g.end * 1000))).size;
@@ -2265,23 +2273,23 @@ function vIntro(step = '1') {
   const next = n => `<div class="row" style="margin-top:14px"><button type="button" id="next">${n}</button></div>`;
   if (step === '1') {
     view.innerHTML = `<section class="card"><p class="soft">Your games, analyzed move by move</p>
-      <p class="big">${st.n} games in ${st.days} days</p>
+      <p class="big">${st.days === 1 ? `${st.n} games in one day` : `${st.n} games in ${st.days} days`}</p>
       <div class="stat"><div><b class="num">${st.perGame.toFixed(1)}</b>clear blunders a game</div>
       ${st.afterLossN ? `<div><b>${st.afterLoss} of ${st.afterLossN}</b>points in games started right after a loss (by rating you should have scored about ${Math.round(st.afterLossExp)})</div>` : ''}
       ${S.meta.owner ? `<div><b>${st.scandPts} of ${st.scandN}</b>points with the old 2...Nf6 Scandinavian</div>` : ''}</div>
-      <p>This app trains exactly these things, using your own games.</p>${next('Meet your villains')}</section>`;
+      <p>This app trains exactly these things, using your own games.</p>${next(introVillains().length ? 'Meet your villains' : 'Next')}</section>`;
     $('#next').onclick = () => go('intro-2');
   } else if (step === '2') {
-    const v = villainStats().filter(x => x.total);
+    const v = introVillains();
     if (!v.length) return vIntro('3');
     view.innerHTML = `<section class="card"><h2>Your villains</h2><p class="soft">Each is a mistake you keep making. Their meters move every time new games come in, and a villain retires after a week without showing up in your games.</p>
       ${v.map(x => `<div class="item" style="margin:8px 0"><span><b>${esc(x.name)}</b><br><small>${esc(x.you)}</small></span><span class="tag loss">${x.total} ${x.total === 1 ? 'time' : 'times'}</span></div>`).join('')}
-      ${next('Fix your most painful one')}</section>`;
+      ${next(introPainful() ? 'Fix your most painful one' : 'Next')}</section>`;
     $('#next').onclick = () => go('intro-3');
   } else if (step === '3') {
-    const lost = S.games.filter(g => S.cls[g.id].score < 1).sort((a, b) => S.cls[b.id].peak - S.cls[a.id].peak)[0];
-    const e = lost && S.cls[lost.id].events.slice().sort((a, b) => b.drop - a.drop)[0];
-    if (!e) return vIntro('4'); // (every game won, or no moment to show)
+    const p = introPainful();
+    if (!p) return vIntro('4');
+    const { lost, e } = p;
     view.innerHTML = `<section class="card"><h2>Your most painful game</h2>
       <p>Against ${esc(oppName(lost.opp))} on ${shortDate(lost.end * 1000)} you reached ${S.cls[lost.id].peak}% winning chances, and didn't win. Here's the moment it turned.</p>
       <div class="row"><button type="button" id="fixit">Try to fix it</button><button type="button" class="alt" id="skip">Skip</button></div></section>`;
@@ -2289,8 +2297,8 @@ function vIntro(step = '1') {
     $('#skip').onclick = () => go('intro-4');
   } else {
     const t = bestTrophies(1)[0];
-    view.innerHTML = `<section class="card"><h2>Your first trophy</h2>
-      ${t ? `<p>Your best find so far: <b>${esc(t.san)}</b> against ${esc(oppName(t.g.opp))}. It was the only good move, ${t.gap} points of winning chances better than anything else.</p><div class="board" id="tboard" style="max-width:320px"></div>` : ''}
+    view.innerHTML = `<section class="card">${t ? `<h2>Your first trophy</h2>
+      <p>Your best find so far: <b>${esc(t.san)}</b> against ${esc(oppName(t.g.opp))}. It was the only good move, ${t.gap} points of winning chances better than anything else.</p><div class="board" id="tboard" style="max-width:320px"></div>` : ''}
       <p>From now on: play your games, and review each one before the next.</p>
       <div class="row"><button type="button" id="done">Start training</button></div></section>`;
     if (t) { board = new Board($('#tboard'), { fen: t.fen, orientation: t.g.color }); board.arrow(t.g.uci[t.ply]); }
