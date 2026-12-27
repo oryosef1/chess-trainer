@@ -306,3 +306,11 @@ test('a stored game whose moves do not play from its start is told from one that
   assert.equal(playable(g(['e4', 'e5'])), true);
   assert.equal(playable(g(['e6'], { startFen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1' })), true);
 });
+
+test('a game the parser knew by its id alone, asked with empty lists: it counts, and nothing stops on its missing moves', () => {
+  const month = '[Event "Live Chess"]\n\n1. e4 *\n\n[Event "Live Chess"]\n\n1. d4 *\n';
+  let n = 0;
+  const r = pickNew(month, () => ({ id: 'known' + ++n }), [], []);
+  assert.equal(r.fresh.length, 2);
+  assert.equal(r.read, 2);
+});
