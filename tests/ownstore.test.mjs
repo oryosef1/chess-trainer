@@ -95,7 +95,8 @@ test('a refused write of his lines stays said, also after the stamp that follows
   S.onDeckSave(() => S.saveMeta({ deckAt: 1 }));
   refused.add(DOC);
   await S.put('deck', 'own-white', own(['a', line(1, 'e4 e5')])); await tick();
-  assert.ok(server.has('users/u1/data/app'), 'the stamp went through');
+  await S.saveMeta({ deckAt: 2 }); await tick(); // (another write goes through afterwards)
+  assert.equal(server.get('users/u1/data/app').deckAt, 2);
   assert.deepEqual(seen.at(-1), [1, 'resource-exhausted']);
   assert.ok(!server.has(DOC));
   refused.clear(); S.retryAll(); await tick();
