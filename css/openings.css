@@ -10,9 +10,8 @@
 .op .item small{display:block;font-size:calc(14px*var(--desk-scale,1))}
 .op .item .optext{flex:1;min-width:0}
 .op .item .optext b{display:block}
-/* the row of a move he often plays: the sentence and the question run on as one text, two lines at 390px */
-.op #keeprow .optext{line-height:1.4;text-wrap:pretty;font-size:calc(15px*var(--desk-scale,1))}
-.op #keeprow .optext b,.op #keeprow .optext small{display:inline;font-size:inherit;line-height:inherit}
+/* the row of a move he often plays: two short lines, the move and how often (17), then where and the question (14) */
+.op #keeprow .optext{line-height:1.4;font-size:calc(17px*var(--desk-scale,1))}
 .op .oprow .meter{display:block;margin:6px 0 0}
 .op .oprow .meter i{display:block;height:100%}
 .op .oprow .meter.lines{display:flex}

@@ -419,7 +419,7 @@ test('the new sentences are found in Hebrew, with their numbers and moves', asyn
   globalThis.document = { documentElement: { classList: { toggle() {} } }, addEventListener() {} };
   const { mask, unmaskHe } = await import('../js/i18n.js');
   const { HE } = await import('../js/i18n-he.js');
-  for (const s of ['After 5...Bc5 you often play 6.h3 (14 games).', 'You often play 1.e4 (6 games).', 'Keep it?', 'Your line plays 6...Nf6, which is better.', 'No, keep my line', "No, don't add it", 'Your line stays.', 'Not added.',
+  for (const s of ['You often play 6.h3 (14 games).', 'Keep it?', 'After 5...Bc5. Keep it?', 'After 5...Bc5, your 6.c3 is better.', 'Your 1.e4 is better.', 'No, keep my line', "No, don't add it", 'Your line stays.', 'Not added.',
     'Save as PGN', 'Your lines and notes, in one file.', 'PGN saved.', '1 note from a PGN file', '3 notes from a PGN file']) {
     const { t, keep } = mask(s);
     assert.ok(HE[t], 'no Hebrew: ' + s);

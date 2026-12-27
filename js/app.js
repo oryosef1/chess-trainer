@@ -474,7 +474,7 @@ const devKey = k => `${k}:${uidNow()}:${store.currentProfile()}`;
 // where he is in a multi-step screen, kept on this device so a reload comes back to it (js/resume.js)
 const AT = makeResume({ scope: () => `${uidNow()}:${store.currentProfile()}` });
 window.addEventListener('hashchange', () => AT.away());
-function forgetAccount() { try { for (const k of Object.keys(localStorage)) if (/^(ctCfg|ccUser|ctAt|ctOpp):/.test(k)) localStorage.removeItem(k); localStorage.removeItem('ctUid'); } catch (e) { /* no storage */ } }
+function forgetAccount() { try { for (const k of Object.keys(localStorage)) if (/^(ctCfg|ccUser|ctAt|ctOpp|ctKeep):/.test(k)) localStorage.removeItem(k); localStorage.removeItem('ctUid'); } catch (e) { /* no storage */ } }
 function forgetOtherAccount() { const uid = uidNow(); let last = null; try { last = localStorage.getItem('ctUid'); } catch (e) { /* no storage */ } if (last === uid) return; forgetAccount(); try { localStorage.setItem('ctUid', uid); } catch (e) { /* no storage */ } }
 // the texts of the claude.ai version: for a legacy profile (before its saved data is in: as this device last saw it)
 const legacyNow = () => !!(S.meta.cfg ? S.meta.legacy : (cfgKept() || {}).legacy);
@@ -4865,7 +4865,7 @@ function ownLesson(T, P) {
   const warn = n => { const c = P.own && ((S.deck[LO.seenId(id)] || {}).checks || {})[LO.moveKey(pos[n], moves[n])]; return c && c.b ? c : null; };
   return { note: n => notes.get(LO.moveKey(pos[n], moves[n])), warn, games: n => (P.own ? LO.playedUpTo(S.games, T.side, moves, n + 1) : 0) };
 }
-// "You often play 6.h3 here (14 games). Keep it?" (js/keepmove.js): one quiet row on an opening's page, there once the engine has looked at
+// "You often play 6.h3 (14 games). After 5...Bc5. Keep it?" (js/keepmove.js): one quiet row on an opening's page, there once the engine has looked at
 // the move. Background searches, so a board he is on never waits for it
 const looked = new Map(); // what was asked -> the engine's word, or the search going on now
 function keepSearch(key, run) {
@@ -4889,16 +4889,25 @@ const keepCompare = (side, path, was) => keepSearch(`${path.join(' ')} | ${was}`
   const of = u => ((r && r.l) || []).find(l => l && l.pv && l.pv[0] === u), a = of(his), b = of(line);
   return a && b ? { x: Math.round(winFor(a, side)), y: Math.round(winFor(b, side)) } : null;
 });
-// the master games' row goes under More when the page has no room for it next to this one (12 actions; base: those without the two)
+// 12 actions on an opening's page (base: those without the two rows). With no room, the master games' row goes under More, then the
+// lines waiting to be proved; a page full without them (many chapters, two buttons) takes the row of his move under More too
 function makeRoom(base) {
-  const keep = $('#opkeep'), masters = $('#opmasters');
-  if (!keep || keep.hidden) return;
-  const n = base + 1 + (masters && !masters.hidden && !masters.closest('#opmore') ? 1 : 0);
-  if (n <= 12) return;
-  const body = $('#opmore .opmorebody');
-  if (masters && !masters.closest('#opmore')) body.prepend(masters);
-  const pend = $('#pend');
-  if (pend && !pend.closest('#opmore')) body.prepend(pend);
+  const keep = $('#opkeep'), body = $('#opmore .opmorebody');
+  if (!keep || keep.hidden || keep.closest('#opmore')) return;
+  const shown = el => !!el && !el.hidden && !el.closest('#opmore');
+  const masters = $('#opmasters'), pend = $('#pend');
+  let n = base + 1 + (shown(masters) ? 1 : 0); // (base counts #pend)
+  for (const el of [masters, pend]) if (n > 12 && shown(el)) { body.prepend(el); n--; }
+  if (n > 12) body.prepend(keep);
+}
+// the row's engine words, on this device only, so that opening a page writes nothing to his data (what lessons kept in the deck is read too)
+const KEEP_MAX = 200;
+const keepSeen = () => { try { return JSON.parse(localStorage.getItem(devKey('ctKeep'))) || {}; } catch (e) { return {}; } };
+function keepNote(move, r) {
+  try {
+    const all = { ...keepSeen(), [move]: r };
+    localStorage.setItem(devKey('ctKeep'), JSON.stringify(Object.fromEntries(Object.entries(all).slice(-KEEP_MAX))));
+  } catch (e) { /* no storage: asked again next time */ }
 }
 // the position of the row, with his move on it, on a board of the app's set, and the moves that lead there
 function keepBoard(c) {
@@ -4931,15 +4940,17 @@ async function keepRow(T, trees, base) {
   const breathe = () => new Promise(r => setTimeout(r, 0));
   await breathe(); // the page first
   if (!box.isConnected || !hasRep() || !S.games.length) return;
+  const who = devKey('ctKeep'); // (a search that ends after a sign-out or "Delete my data" keeps nothing)
   const hit = await KM.pickRow({ games: S.games, side: T.side, trees: activeTrees().filter(t => t.side === T.side), page: trees.filter(t => !t.off).map(t => t.key), now: Date.now() }, {
     breathe, offer: path => ownOffer(path, T.side), tree: k => TREES[k], doc: k => ownDoc(TREES[k]),
-    seen: (k, m) => ((S.deck[LO.seenId(ownDocId(TREES[k]))] || {}).checks || {})[m],
-    keep: (k, m, r) => keepChecks(TREES[k], { [m]: r }), look: path => keepLook(T.side, path), compare: (path, was) => keepCompare(T.side, path, was),
+    seen: (k, m) => ((S.deck[LO.seenId(ownDocId(TREES[k]))] || {}).checks || {})[m] || keepSeen()[m],
+    keep: (k, m, r) => { if (devKey('ctKeep') === who) keepNote(m, r); }, look: path => keepLook(T.side, path), compare: (path, was) => keepCompare(T.side, path, was),
   });
   if (!hit || !box.isConnected) return;
   const { kind, c, p } = hit;
-  const sub = kind === 'keep' ? 'Keep it?' : `Your line plays ${OWN.plyText(p.ply, p.was)}, which is better.`;
-  const move = OWN.plyText(p.ply, p.san), said = c.path.length > 1 ? `After ${OWN.plyText(p.ply - 1, c.path[p.ply - 1])} you often play ${move} (${c.n} games).` : `You often play ${move} (${c.n} games).`;
+  const said = `You often play ${OWN.plyText(p.ply, p.san)} (${c.n} games).`;
+  const after = c.path.length > 1 ? OWN.plyText(p.ply - 1, c.path[p.ply - 1]) : '', better = kind === 'keep' ? '' : OWN.plyText(p.ply, p.was);
+  const sub = !better ? (after ? `After ${after}. Keep it?` : 'Keep it?') : after ? `After ${after}, your ${better} is better.` : `Your ${better} is better.`;
   box.innerHTML = `<div class="list"><button type="button" class="item" id="keeprow"><span class="optext"><b>${esc(said)}</b> <small>${esc(sub)}</small></span></button></div>`;
   box.hidden = false;
   makeRoom(base);
