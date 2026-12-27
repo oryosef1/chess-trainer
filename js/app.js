@@ -4584,7 +4584,7 @@ function prepDrillRun(prep, { runs, total }) {
   const end = () => {
     cleanup(); for (const t of document.querySelectorAll('.xptoast')) t.remove();
     prep.drilled = today; prepSave(prep);
-    resultScreen(PT.drillTitle, 'prep-' + prep.id, esc(PT.drillHead(sess.right, sess.total)), `<p>${esc(PT.drillAll)}</p>`,
+    resultScreen(PT.drillTitle, 'prep-' + prep.id, esc(rightOf(sess, PT.drillHead)), `<p>${esc(sess.shownMoves ? shownSay(sess.shownMoves) : PT.drillAll)}</p>`,
       `<button type="button" class="alt" id="hub">${esc(PT.backPrep)}</button><button type="button" id="pspar2">${esc(PT.spar)}</button>`);
     $('#hub').onclick = () => go('prep-' + prep.id);
     $('#pspar2').onclick = () => prepSparStart(prep);
@@ -5768,6 +5768,9 @@ function reviewMoves({ only = null, treeKeys = null, pending = false, nothing = 
   if (!out.runs.length) { for (const x of view.querySelectorAll('.lblock')) x.remove(); const p = document.createElement('p'); p.className = 'banner stop lblock'; p.textContent = nothing; view.prepend(p); return; }
   reviewSession(out);
 }
+// a card run's end, when moves were shown after an answer that could not be checked: they count neither way (look() in pieceRun)
+const shownSay = n => (n === 1 ? 'One move was shown before yours could be checked: it counts neither way.' : `${n} moves were shown before yours could be checked: they count neither way.`);
+const rightOf = (sess, head) => { const n = sess.total - (sess.shown || 0); return n ? head(sess.right, n) : 'Done'; };
 function reviewSession({ runs, total }) {
   enterSession(); paceStart('card', total);
   const sess = { total, answered: 0, right: 0, slips: [], redo: false, redoTotal: 0, redoDone: 0, tally: true }; // tally: its runs go into the day's `runs` and `clean`
@@ -5781,8 +5784,9 @@ function reviewSession({ runs, total }) {
     for (const x of sess.slips) { const g = groups.get(x.P.id) || groups.set(x.P.id, { P: x.P, labels: [] }).get(x.P.id); g.labels.push(plyLabel(x.ply, regOf(x.T).cards.get(x.id).san)); }
     const tomorrow = sess.slips.length;
     const left = allDueN(), { sur, check } = offer ? surKnown(done) : { sur: null };
-    resultScreen('Opening moves', 'openings', `${sess.right} of ${sess.total} right first time`,
-      `${sess.slips.length ? `<p>${sess.slips.length === 1 ? 'This one comes' : 'These come'} back tomorrow:</p>${[...groups.values()].map(g => `<p class="endmoves"><b>${esc(g.P.name)}</b><br>${esc(g.labels.join(', '))}</p>`).join('')}` : '<p>Every move came to you first time.</p>'}
+    resultScreen('Opening moves', 'openings', rightOf(sess, (r, n) => `${r} of ${n} right first time`),
+      `${sess.slips.length ? `<p>${sess.slips.length === 1 ? 'This one comes' : 'These come'} back tomorrow:</p>${[...groups.values()].map(g => `<p class="endmoves"><b>${esc(g.P.name)}</b><br>${esc(g.labels.join(', '))}</p>`).join('')}` : sess.shownMoves ? '' : '<p>Every move came to you first time.</p>'}
+       ${sess.shownMoves ? `<p>${shownSay(sess.shownMoves)}</p>` : ''}
        ${tomorrow ? `<p>Tomorrow: ${tomorrow} move${tomorrow === 1 ? '' : 's'} come${tomorrow === 1 ? 's' : ''} back.</p>` : ''}`,
       `${sur ? `<button type="button" class="alt" id="sursee">${surTitle(sur)}</button>` : ''}${sur && left ? '' : `<button type="button" ${sur ? '' : 'class="alt" '}id="hub">Done</button>`}${left ? `<button type="button" id="more">Review ${left} more</button>` : ''}`);
     if ($('#hub')) $('#hub').onclick = () => go('openings');
@@ -5976,7 +5980,8 @@ function pieceRun(run, sess, done) {
   // A review's first asks count in the day's record: `runs`, and `clean` for a run with no slip on any of his moves, lead-in included
   // (docs/specs/2026-12-24-remembering-openings.md). Only with "I play them" from start to end; no page shows the two numbers.
   let whole = leadMe(), dirty = false, shownNow = false, looked = false; // shownNow: the move asked has been shown. looked: by "Show me" after a move that was never judged
-  const tally = () => { if (!sess.tally || sess.redo || !whole) return; const d = daily(); d.runs = (d.runs || 0) + 1; d.clean = (d.clean || 0) + (dirty ? 0 : 1); saveMeta(); };
+  let unjudged = false; // a move of this run was shown and never judged: with no slip elsewhere the run is counted neither way
+  const tally = () => { if (!sess.tally || sess.redo || !whole || (unjudged && !dirty)) return; const d = daily(); d.runs = (d.runs || 0) + 1; d.clean = (d.clean || 0) + (dirty ? 0 : 1); saveMeta(); };
   // one of his own moves before the last card that is not itself a card to ask (the lead-in): he plays it when PREF.leadin is 'me'; a slip there shows the move and counts for its card (leadSlip)
   // In the second look at missed moves the lead-in plays itself, whatever the setting, but for his one move before a missed one.
   const isLead = () => !asks.has(k) && CD.isMine(T.side, k) && (sess.redo ? asks.has(k + 2) : leadMe() && k < lastAsk);
@@ -6090,6 +6095,7 @@ function pieceRun(run, sess, done) {
   }
   // "Show me" after a check that ran long or failed: the line's move. The move he tried was never judged, so nothing is graded for this ask
   const look = async () => {
+    if (!looked && !slipped && !sess.redo && !missed(asks.get(k))) { unjudged = true; sess.shownMoves = (sess.shownMoves || 0) + 1; if (!leadNow) sess.shown = (sess.shown || 0) + 1; }
     looked = true; shownNow = true; board.disable(); board.clearMarks('hint');
     await board.set(fenAt(k), false); if (sidP !== SID) return; if (k > 0) board.lastMove(ucis[k - 1]); board.arrow(ucis[k], 'good');
     answerShown('Answer', P.why[moves[k]], null); board.enable(T.side);
@@ -6152,6 +6158,7 @@ function pieceRun(run, sess, done) {
     sfx.bad();
     await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]);
     if (U) { bsSet(view, 'ask', { say: '', small: '' }); $('#msg').className = 'msg warn'; $('#msg').innerHTML = otherOpeningHtml(U, T); board.enable(T.side); return; }
+    if (looked) { answerShown('Not this', P.why[moves[k]], null); board.arrow(ucis[k], 'good'); board.enable(T.side); return; } // the move was shown: nothing more is graded for this ask
     if (leadNow) return leadMiss('Not this');
     wrong.push(san); tries++;
     // a move that costs something (it hangs a piece, it allows mate) is told why at once; a near miss gets no more words
@@ -6257,7 +6264,7 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
     const lm = $('#lm'), on = lm.querySelector('.now, .view') || [...lm.querySelectorAll('span[data-n]')].pop(); lm.scrollLeft = Math.max(0, on.offsetLeft - lm.offsetLeft - lm.clientWidth / 2);
   };
   const say = (t, cls = '') => { $('#msg').className = 'msg ' + cls; $('#msg').textContent = t; };
-  let hinted = false;
+  let hinted = false, looked = false; // looked: the move asked was shown after an answer that was never judged
   // from memory: the first tap marks the piece (a miss, as a wrong move is), the second shows the move
   const hint = () => {
     if (!hinted) { hinted = true; miss(); board.mark(ucis[k].slice(0, 2), 'hint'); hintNext(); say('The marked piece moves. It counts as a miss.'); return; }
@@ -6313,7 +6320,7 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
     paint();
     if (over()) { keep(); return endRound(); }
     board.cb.removeArrows();
-    hinted = false; shownNow = false; missedHere = missedAt === k; missedAt = -1; keep();
+    hinted = false; looked = false; shownNow = false; missedHere = missedAt === k; missedAt = -1; keep();
     warmFair();
     const first = intro ? intro + ' ' : ''; intro = '';
     if (round === 'guided') { board.arrow(ucis[k], 'good'); showWhy(k); say(`${first}${played()}Play ${moves[k]} (green arrow).`); }
@@ -6328,7 +6335,7 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
   const notChecked = async (got, told) => {
     const shown = !!(got && got.shown);
     if (told) { await board.set(fenAt(k), false); if (sidP !== SID) return; if (k > 0) board.lastMove(ucis[k - 1]); board.arrow(ucis[k], 'good'); say(shown ? `The move is ${moves[k]}. Play it.` : PLAYED_TEXT.unsure); board.enable(T.side); if (NAVP) NAVP(); return; }
-    const look = () => { if (round !== 'guided') { missedHere = true; slippedOnce = true; keep(); } showMove(); };
+    const look = () => { looked = true; if (round !== 'guided') { missedHere = true; slippedOnce = true; keep(); } showMove(); };
     await askAgain(null, shown ? `The move is ${moves[k]}. Play it.` : PLAYED_TEXT.unsure); if (sidP !== SID) return;
     if (shown) return look();
     offerShow($('#act'), look);
@@ -6369,7 +6376,7 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
           board.arrow(ucis[k], 'good'); say(alsoSay(ok, ALSO_SAY_SHOWN), 'ok'); board.enable(T.side); if (NAVP) NAVP(); return;
         }
       }
-      sfx.bad(); miss(); shownNow = true;
+      sfx.bad(); if (!looked) miss(); shownNow = true;
       const why = P.why[moves[k]], one = oneLine(trNow(why || ''), 17, why || ''), rest = (why && trNow(why) !== one ? `<div class="helpbox"><p>${esc(why)}</p></div>` : '') + notesAt(k);
       bsSet(view, 'wrong', { say: one || `The move is ${moves[k]}. Play it.`, why: moreBox(rest), act: btns(rest && ['more', 'Show me', 'alt']) });
       if (one) $('#phase').textContent = `Play ${moves[k]}.`; // the small line names the move when the sentence does not
@@ -6869,8 +6876,8 @@ function surStep(list, i, right, after = null) {
   cleanup(); if (!after) paceCount(() => i - (list.from || 0));
   if (i >= list.length && after) return after();
   if (i >= list.length) {
-    const asked = list.length - (list.fine || 0);
-    resultScreen('Opening surprises', 'train', asked ? `${right} of ${asked} found first time` : 'Nothing to learn here', '<p>Each answer comes back on a schedule until you know it. New surprises are added when you import games.</p>', '<button type="button" id="hub">Done</button>');
+    const asked = list.length - (list.fine || 0) - (list.shown || 0); // (fine: not asked after all; shown: counted neither way)
+    resultScreen('Opening surprises', 'train', asked ? `${right} of ${asked} found first time` : list.shown ? 'Done' : 'Nothing to learn here', `<p>Each answer comes back on a schedule until you know it. New surprises are added when you import games.</p>${list.shown ? `<p>${shownSay(list.shown)}</p>` : ''}`, '<button type="button" id="hub">Done</button>');
     $('#hub').onclick = () => go(S.lastPage || 'train');
     return;
   }
@@ -6985,7 +6992,7 @@ function surStep(list, i, right, after = null) {
         else { const r = c.isGameOver() ? null : await waited(gradeSearch()(c.fen(), { nodes: 300000, multipv: 1 })); if (r && r.shown) verdict = 'shown'; else if (r) { if (r.l.length) verdict = surVerdict(winFor(r.l[0], me) - 0.5, best[0].w); else checked = false; } } // (a shallower look than the best one's: half a point more is asked of it)
       } catch (e) { checked = false; }
       if (sid !== SID || done) return;
-      if (verdict === 'shown') { done = true; shownUci = null; return answer(false, null); } // ("Show me" while the engine looked: the move was never judged, nothing is graded)
+      if (verdict === 'shown') { done = true; shownUci = null; if (!tries && !hinted) list.shown = (list.shown || 0) + 1; return answer(false, null); } // ("Show me" while the engine looked: the move was never judged, nothing is graded)
       if (!checked) { // a move nobody looked at is not a wrong one: the question again, and it costs nothing
         ask(); bsSet(view, 'ask', { msg: 'The engine did not answer. Try your move again.' });
         await board.set(item.fen, false); if (sid !== SID || done) return;

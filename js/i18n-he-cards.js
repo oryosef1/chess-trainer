@@ -42,6 +42,8 @@ export const HE_CARDS = {
   'Again: ⟦0⟧ of ⟦1⟧': 'שוב: ⟦0⟧ מתוך ⟦1⟧',
   'This one comes back tomorrow:': 'זה חוזר מחר:',
   'These come back tomorrow:': 'אלה חוזרים מחר:',
+  'One move was shown before yours could be checked: it counts neither way.': 'מסע אחד הוצג לפני שהיה אפשר לבדוק את שלך: הוא לא נספר לכאן או לכאן.',
+  '⟦0⟧ moves were shown before yours could be checked: they count neither way.': '⟦0⟧ מסעים הוצגו לפני שהיה אפשר לבדוק את שלך: הם לא נספרים לכאן או לכאן.',
   'Every move came to you first time.': 'זכרת כל מסע כבר בפעם הראשונה.',
   'Tomorrow: ⟦0⟧ moves come back.': 'מחר: ⟦0⟧ מסעים חוזרים.',
   'Tomorrow: ⟦0⟧ move comes back.': 'מחר: מסע אחד חוזר.',
