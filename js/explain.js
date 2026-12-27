@@ -1,7 +1,7 @@
 // Turns checked facts into short sentences. Every sentence states a computed fact.
 import { Chess } from '../lib/chess.js';
 import { PIECE_NAME, takenOf, nullMoveFen, goodMoves, fensOf, sameMove, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain, winFor, visibleLoss, captureNet, cpDropOf, cpFor, classifyGame } from './core.js';
-import { tradeOf, heldTrade, settledTrade, surer, lower, wonWords, endWords, isEven, amountWords, worthWords } from './trade.js';
+import { tradeOf, heldTrade, settledTrade, surer, lower, wonWords, lineWords, inLine, endWords, isEven, amountWords, worthWords } from './trade.js';
 import { threatLine, betterFact, betterWas, missedFact, winsSurely, shapeLine, trapsMine, pinnedAlready } from './facts.js';
 import { shownLater, costLine, bestWins } from './reason.js';
 import { swapOf } from './see.js';
@@ -174,7 +174,10 @@ export function narrate(fen, pv, me, maxPlies = 16, credit = '') {
   out.lines.push('Here is what happens:', ...parts);
   out.storyLen = 1 + parts.length;
   // the closing words name the trade ("you get only a pawn for your bishop"), never a bare net count; part of the story: dropped with it
-  if (out.loss >= 1) { out.lines.push(endWords(surer(tradeOf(fen, pv, me, maxPlies, credit), held), !!credit) || 'In the end he wins material.'); out.storyLen++; }
+  if (out.loss >= 1) {
+    const t = surer(tradeOf(fen, pv, me, maxPlies, credit), held);
+    out.lines.push((t.promo || inLine(t, fen, pv, me, credit)) && endWords(t, !!credit) || 'In the end he wins material.'); out.storyLen++;
+  }
   return out;
 }
 
@@ -266,7 +269,7 @@ export function explain(g, e) {
     const held = vis ? settledTrade(fenAfter, reply, me, vis.plies, credit) : heldTrade(fenAfter, reply, me, 6, credit);
     if (lower(loss, held.net)) { trade = held; loss = Math.max(0, held.net); }
   }
-  const lossWords = loss >= 1 ? wonWords(trade) || 'material' : '';
+  const lossWords = loss >= 1 ? lineWords(trade, fenAfter, reply, me, credit) || 'material' : '';
   const clean = !lossWords || lossWords === amountWords(loss); // a clean win, told by its value words ("a piece")
   const worse = () => worseWords(before.l[0], after && after.l[0], me, fenBefore, fenAfter);
   // after a story told to the end of the capture sequence: what he gives back later, and where the engine's whole line leaves him
@@ -343,7 +346,7 @@ export function explain(g, e) {
   } else if (e.kind === 'missed') {
     const gain = pvGain(fenBefore, before.l[0].pv, me).gain;
     const him = me === 'w' ? 'b' : 'w', got = gain >= 1 ? surer(tradeOf(fenBefore, before.l[0].pv, him, 8, prev), heldTrade(fenBefore, before.l[0].pv, him, 6, prev)) : null;
-    const gainWords = got && got.net >= 1 ? wonWords(got) : '';
+    const gainWords = got && got.net >= 1 ? lineWords(got, fenBefore, before.l[0].pv, him, prev) : '';
     // still worse after the best move: it does not "punish" anything, it limits the damage (absolute bands, never a contradiction)
     const kept = stands(before.l[0], me, fenBefore), lost = stands(after && after.l[0], me, fenAfter);
     const what = e.oppJustBlundered && e.ply > 0 ? 'answer' : 'move';
@@ -561,7 +564,7 @@ function missedText(fen, uci, san, me, line, best, prev = '') {
   if (t.net < 1 || (had && t.net <= VAL[had.type] && line.pv[0].slice(2, 4) !== uci.slice(2, 4)) || own.net >= 1 || cpFor(best, me) - cpFor(line, me) < 60 * Math.min(5, t.net)) return '';
   if (!winsSurely(fen, best.pv[0], t.net + (VAL[prev] || 0), best.pv)) return '';
   if (t.promo && t.his.q < 0) return `${san} misses a way to get a new queen.`;
-  return `${san} misses a move that wins ${wonWords(t)}.`;
+  return `${san} misses a move that wins ${lineWords(t, fen, best.pv, me === 'w' ? 'b' : 'w', prev)}.`;
 }
 // Is this line of explain() a reason on its own? It must point at the board ("an active king is worth a lot" says nothing about his move) and
 // say what happens: a bare move ("His best answer is h6.", "Then f6.") or a row of moves ("The problem only shows a few moves later: ...") does not.
@@ -588,7 +591,7 @@ export function whyNotText({ fen, uci, me, line, bestW = null, best = null, forc
   let loss = own.loss;
   while (quick && loss >= 1 && !winsSurely(after, line.pv[0], loss + (VAL[taken] || 0), line.pv)) loss--;
   // "a rook for a knight" names what goes each way, and the proof only holds the count: named only when it is his capture for mine
-  let words = (loss === own.loss && wonWords(t)) || 'material'; // (only part of it is certain: nothing is named)
+  let words = (loss === own.loss && lineWords(t, after, line.pv, me, taken)) || 'material'; // (only part of it is certain: nothing is named)
   if (quick && / for |^the exchange/.test(words)) {
     const his = PIECE_NAME[(c.get(line.pv[0].slice(2, 4)) || {}).type], mine = PIECE_NAME[taken];
     if (words !== `a ${his} for a ${mine}` && words !== `the exchange (a ${his} for a ${mine})`) words = worthWords(loss);

@@ -113,6 +113,15 @@ export function wonWords(t) {
   const a = listWords(m), b = listWords(h);
   return a && b ? `${a} for ${b}` : worthWords(t.net);
 }
+// Do the pieces of `t` stand captured after some move of the line itself? A count with the captures played out beyond it may name pieces no one
+// sees taken there: then the sentence says "material".
+export function inLine(t, fen, pv, me, credit = '') {
+  const key = JSON.stringify(settle(t));
+  for (let k = 1; k <= (pv || []).length; k++) if (JSON.stringify(settle(tradeOf(fen, pv, me, k, credit))) === key) return true;
+  return false;
+}
+// wonWords for a sentence about that line
+export const lineWords = (t, fen, pv, me, credit = '') => { const w = wonWords(t); return w && (t.promo || inLine(t, fen, pv, me, credit) ? w : 'material'); };
 export const worthWords = n => n === 1 ? 'material worth a pawn' : `material worth ${n} pawns`;
 // Material came out level (something was traded and nothing is won).
 export const isEven = t => !!t && !t.promo && t.net === 0 && ORDER.some(k => t.mine[k] || t.his[k]);

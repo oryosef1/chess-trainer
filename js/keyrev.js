@@ -5,7 +5,7 @@
 // Sentences are English templates; js/i18n-he-keyrev.js holds the Hebrew of every one of them (tests/keyrev.test.mjs).
 import { Chess } from '../lib/chess.js';
 import { fensOf, winFor, takenOf, material, goodMoves, resultScore, seeGain, tacticOf, PIECE_NAME, VAL } from './core.js';
-import { tradeOf, settledTrade, settle, wonWords } from './trade.js';
+import { tradeOf, settledTrade, settle, wonWords, inLine } from './trade.js';
 import { stands } from './explain.js';
 import { winsSurely, threatLine, shapeLine } from './facts.js';
 import { gradeTry, gradeMove, sameMove, repairs, doubtful, confirmRight, TOL } from './retry.js';
@@ -149,7 +149,7 @@ export function winsAlong(fen, pv, credit = '', open = false) {
   }
   if (!t || t.net < 1) return { n: 0, words: '' };
   const words = wonPhrase(t);
-  return { n: t.net, words: words && !done(t, at) ? 'material' : words, at };
+  return { n: t.net, words: words && (!done(t, at) || open && !inLine(t, fen, pv, other, credit)) ? 'material' : words, at };
 }
 const piecesKey = t => JSON.stringify(settle(t));
 // the pieces themselves (js/trade.js wonWords), never a value put as a name ("two pawns" for a knight for a pawn): '' when they are too mixed
