@@ -13,6 +13,8 @@ const DEVICES = [['phone-en', true, 'en'], ['phone-he', true, 'he'], ['wide-en',
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const MARK = 'Quillon';
+// one game of the seed, so the Games page has its search box
+const SEED = JSON.parse(readFileSync(new URL('../data/games-seed.json', import.meta.url), 'utf8'))[0];
 const NASTY = `${MARK} <img src=x onerror=window.__pwn=1>`;
 const NAMES = [`${MARK} open`, NASTY, `${MARK} queen side`];
 const tags = (chapter, more = '') => `[Event "${MARK} study: ${chapter}"]\n[ChapterName "${chapter}"]\n${more}\n`;
@@ -292,7 +294,7 @@ export async function ownimport({ url, browser }) {
 
     /* ---- the openings table (data/openings.json) is slow or does not come: nothing waits for it, the names fill in after ---- */
     {
-      const db = await dbServer(0, { meta: { v: 1, ccUser: 'own_fixture', games: 'rapid', cfg: 1, rules: false, xp: { total: 10 }, startedAt: Date.now() - 20 * 864e5, introDone: true }, games: {}, reviews: {}, deck: {} });
+      const db = await dbServer(0, { meta: { v: 1, ccUser: 'own_fixture', games: 'rapid', cfg: 1, rules: false, xp: { total: 10 }, startedAt: Date.now() - 20 * 864e5, introDone: true }, games: { [SEED.id]: SEED }, reviews: {}, deck: {} });
       let mode = 'ok', asks = 0, C = null;
       const held = [];
       try {
@@ -322,6 +324,24 @@ export async function ownimport({ url, browser }) {
         await sleep(800);
         check(`${dev} and no button on the page moved`, (await buttons()) === at, `${at}  ->  ${await buttons()}`);
 
+        // only a page of the openings is drawn again when it comes: not Games while he searches, nothing under an open sheet
+        const stalled = async () => { mode = 'stall'; await page.reload({ waitUntil: 'commit' }); await drawn(); await sleep(600); };
+        const release = async () => { mode = 'ok'; for (const r of held.splice(0)) await r.continue(); const ok = await named(); await sleep(800); return ok; };
+        const marked = () => page.evaluate(() => !!document.querySelector('#view').firstElementChild.__mark);
+        const mark = () => page.evaluate(() => { document.querySelector('#view').firstElementChild.__mark = 1; });
+        await stalled(); await go('games'); await tap('#gfind'); await page.click('#gq'); await page.keyboard.type('ab'); await mark();
+        const came = await release();
+        await page.keyboard.type('c');
+        const box = await page.evaluate(() => ({ at: document.activeElement.id, text: document.querySelector('#gq')?.value, open: document.querySelector('#gpanel')?.checkVisibility() }));
+        check(`${dev} the table comes while he searches his games: the box keeps his typing`, came && box.at === 'gq' && box.text === 'abc' && box.open && await marked(), JSON.stringify(box));
+        await stalled(); await go('openings'); await mark();
+        check(`${dev} on the Openings page it is drawn again with the names`, await release() && !(await marked()), await names());
+        await stalled(); await go('openings'); await more('#ownimport', 'opmore'); await page.waitForSelector('#ownsheet #oitext', { timeout: 4000 });
+        await page.fill('#oitext', '1. d4 d5'); await page.focus('#oitext'); await mark();
+        const under = await release();
+        const sheetNow = await page.evaluate(() => ({ at: document.activeElement.id, text: document.querySelector('#oitext')?.value }));
+        check(`${dev} under an open sheet nothing is drawn again`, under && await marked() && sheetNow.at === 'oitext' && sheetNow.text === '1. d4 d5', JSON.stringify(sheetNow));
+        await tap('#ownx');
         mode = 'stall'; await page.reload({ waitUntil: 'commit' }); await drawn(); await sleep(600);
         await go('openings'); await more('#ownimport', 'opmore');
         check(`${dev} a stalled table does not hold up the import sheet`, await page.waitForSelector('#ownsheet #oitext', { timeout: 4000 }).then(() => true, () => false));

@@ -1229,7 +1229,7 @@ function loadOpenings() {
     openingsAsk = null;
     if (!t) return { h: '', n: {} };
     S.openings = t; OWN.setOpenings(t);
-    if (hasOwnDocs()) { ownChanged(); routeIdle(); }
+    if (hasOwnDocs()) { ownChanged(); if (curHash() === 'openings' && !busyAtPage()) routeIdle(); } // only that page is drawn again for names
     return t;
   }));
 }
@@ -1640,6 +1640,9 @@ function noData() {
   view.innerHTML = `${topbar('Not loaded', { close: 'today' })}<p class="banner stop" id="datafail">Could not load this page. Check the connection and try again.</p><p class="row"><button type="button" id="dataretry">Try again</button></p>`;
   $('#dataretry').onclick = () => route();
 }
+// he is typing in a box, or has a sheet open: nothing under it is drawn again
+const busyAtPage = () => !!document.activeElement?.matches('input, textarea, select, [contenteditable]')
+  || [...document.querySelectorAll('[role="dialog"]')].some(d => d.getClientRects().length > 0);
 // Background work (the analysis of a new game, the relabelling) draws the list screens again: never while a drill or a game is open on the
 // same address (a drill started from Today keeps #today), as route() would wipe it
 function routeIdle() {
