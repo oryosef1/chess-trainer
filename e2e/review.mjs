@@ -295,6 +295,11 @@ export async function review({ url, browser }) {
         fnext: !document.querySelector('#rv-fnext').hidden, fnextT: document.querySelector('#rv-fnext').textContent, skip: !document.querySelector('#rv-skip').hidden, seen: (v && v.seen) || [] }; }, pick.rid);
       check(dev, 'his own move again: Not this one, the best move named and drawn green, his try red, no second try, Next', /bad/.test(fw.msg) && fw.good === 1 && fw.bad === 1 && !fw.again && !fw.input && fw.fnext && !fw.skip
         && (en ? /Not this one\. Best was \S+\./.test(fw.coach) && fw.fnextT === (n > 1 ? 'Next mistake' : 'Finish') : /[֐-׿]/.test(fw.coach)), JSON.stringify(fw).slice(0, 240));
+      // nothing above the text reads as the verdict, and the text ends with the move of the game, quietly: no label, no loss figure
+      const quiet = () => page.evaluate(() => ({ chip: document.querySelector('#moveinfo').textContent.trim(), coach: document.querySelector('#rv-coach')?.innerText.replace(/\s+/g, ' ').trim() || '',
+        bad: !!document.querySelector('#rv-coach .msg.bad'), red: document.querySelectorAll('#b g.arrow.ar-bad').length, green: document.querySelectorAll('#b g.arrow.ar-good').length }));
+      const q0 = await quiet();
+      check(dev, 'in Fix my mistakes no move chip or label stands above the text, and no loss figure', !q0.chip && !/%|→|[Bb]lunder|[Mm]istake is|is a /.test(q0.coach) && (!en || /In the game: \S+$/.test(q0.coach)), JSON.stringify(q0));
       check(dev, 'the retried moment counts as seen', fw.seen.includes(pick.fixes[0]), JSON.stringify(fw.seen));
       await he('Fix my mistakes (the answer)'); await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `review-fix-answer-${sfx}${en ? '' : '-he'}`);
       if (!phone) { await page.waitForFunction(() => document.querySelector('#rv-fnext')?.title === 'Enter', null, { timeout: 3000 }).catch(() => {}); check(dev, 'the Next button shows its key (Enter) in its title', await page.evaluate(() => document.querySelector('#rv-fnext').title === 'Enter'), ''); await page.keyboard.press('Enter'); }
@@ -323,6 +328,57 @@ export async function review({ url, browser }) {
       for (let k = 0; k < n; k++) { await page.click('#rv-skip'); await sleep(page, 1000); }
       await page.click('#rv-done'); await sleep(page, 1200);
       check(dev, 'skipping to the end and its button: the summary again', !!(await page.$('#rv-summary')), await text(page, '#view'));
+
+      // fixed mistakes count: one answered right (the other shown after a "Closer" try) leaves one to fix, after coming back too; with both right
+      // the main button is no longer the drill, which stays in More
+      {
+        const reopen = async () => { await go(page, 'games', 1000); await go(page, 'game-' + pick.rid + '-full', 2500); };
+        const bar = () => page.evaluate(() => ({ main: document.querySelector('.actions button:not(.alt)')?.textContent || '', fix: document.querySelector('.actions #rv-fix')?.textContent || '', more: document.querySelector('.tsheet #rv-fix')?.textContent.trim() || '' }));
+        const answerRight = async p => {
+          const best = await page.evaluate(([r, ply]) => window.__ct.S.byRid[r].ev[ply].l[0].pv[0], [pick.rid, p]);
+          await page.waitForFunction(() => window.__tb.inputOn, null, { timeout: 15000 }).catch(() => {});
+          await mv(page, best.slice(0, 2), best.slice(2, 4)); await page.waitForFunction(() => document.querySelector('#rv-coach .msg'), null, { timeout: 90000 }).catch(() => {}); await sleep(page, 600);
+        };
+        await page.evaluate(r => { const S = window.__ct.S; delete S.reviews[S.byRid[r].id]; }, pick.rid); await reopen();
+        await page.click('#rv-fix'); await sleep(page, 600);
+        await answerRight(pick.fixes[0]);
+        const r1 = await quiet();
+        check(dev, 'a right answer: the text is about the move just played; the move of the game is named once, quietly', !r1.chip && !r1.bad && !r1.red && !/%|→|[Bb]lunder/.test(r1.coach) && (en ? new RegExp(`^Mistake 1 of ${n} Yes, that works\\. In the game: \\S+$`).test(r1.coach) : /[֐-׿]/.test(r1.coach)), JSON.stringify(r1));
+        await he('Fix my mistakes (right)'); await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `review-fix-right-${sfx}${en ? '' : '-he'}`);
+        await page.click('#rv-fnext'); await sleep(page, 1200);
+        if (n > 1) {
+          // a "Closer" try, then Show me: the best move, and nothing called wrong (he played no move to be judged)
+          const uci = await page.evaluate(async p => {
+            const { Chess } = await import('./lib/chess.js'), { winFor } = await import('./js/core.js'), R = window.__ct.review, g = R.g, me = R.me, sign = me === 'w' ? 1 : -1;
+            const old = Math.max(...[g.ev[p].l.find(l => l.pv[0] === g.uci[p]), g.ev[p + 1] && g.ev[p + 1].l[0]].filter(Boolean).map(l => winFor(l, me)));
+            let cp = -1000; while (cp < 1000 && winFor({ t: 'cp', v: sign * cp }, me) < old + 10) cp += 5;
+            window.__ct.retrySearch = async (f, o) => ({ l: o.only.map((u, i) => ({ t: 'cp', v: sign * (i ? cp : 1000), dp: o.depth, pv: [u] })) });
+            const stored = g.ev[p].l.map(l => l.pv[0].slice(0, 4));
+            return new Chess(R.fens[p]).moves({ verbose: true }).map(m => m.from + m.to).find(u => !stored.includes(u) && u !== g.uci[p].slice(0, 4));
+          }, pick.fixes[1]);
+          await page.waitForFunction(() => window.__tb.inputOn, null, { timeout: 15000 }).catch(() => {});
+          await mv(page, uci.slice(0, 2), uci.slice(2, 4));
+          await page.waitForFunction(() => document.querySelector('#rv-showme') && window.__tb.inputOn, null, { timeout: 20000 }).catch(() => {}); await sleep(page, 700);
+          await page.evaluate(() => { delete window.__ct.retrySearch; });
+          await barClick(page, '#rv-showme'); await sleep(page, 1200);
+          const sh = await quiet(), next = await page.evaluate(() => !document.querySelector('#rv-fnext').hidden && document.querySelector('#rv-skip').hidden && !document.querySelector('#rv-showme'));
+          check(dev, 'Show me after "Closer": the best move, no "Not this one", no red, Next', next && !sh.chip && !sh.bad && !sh.red && sh.green === 1 && (en ? /^Mistake 2 of 2 Best was \S+\. In the game: \S+$/.test(sh.coach) : /[֐-׿]/.test(sh.coach)), JSON.stringify(sh));
+          await he('Fix my mistakes (shown)'); await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `review-fix-shown-${sfx}${en ? '' : '-he'}`);
+          await page.click('#rv-fnext'); await sleep(page, 900);
+          await page.click('#rv-done'); await sleep(page, 1200);
+          const b1 = await bar(); await reopen(); const b2 = await bar();
+          check(dev, 'one of the two fixed: the button asks the other one only, after coming back too', /\(1\)/.test(b1.fix) && /\(1\)/.test(b2.fix), JSON.stringify([b1, b2]));
+          await page.click('#rv-fix'); await sleep(page, 600);
+          await answerRight(pick.fixes[1]);
+          await page.click('#rv-fnext'); await sleep(page, 900);
+          const last = await page.evaluate(() => document.querySelector('#rv-coach')?.innerText.replace(/\s+/g, ' ').trim() || '');
+          check(dev, 'the drill asked only the one left, and says it was the last', en ? last === 'Done That was the last one.' : /[֐-׿]/.test(last) && !/[A-Za-z]{3}/.test(last), last);
+        }
+        await page.click('#rv-done'); await sleep(page, 1200);
+        const c1 = await bar(); await reopen(); const c2 = await bar();
+        check(dev, 'all fixed: the main button is no longer the drill (More keeps it), after coming back too', [c1, c2].every(b => !b.fix && b.main && !/\(\d\)/.test(b.main) && b.more.includes(`(${n})`)), JSON.stringify([c1, c2]));
+        await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `review-fix-fixed-${sfx}${en ? '' : '-he'}`);
+      }
 
       // the button says what the drill asks (at most two), however many mistakes the game holds
       const many = await page.evaluate(async () => {

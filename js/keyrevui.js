@@ -188,9 +188,9 @@ export function keyReview(ctx) {
         bsSet(view, 'ask', { prompt: '', msg: 'The marked piece moves. It counts as a miss.' });
       };
     };
-    const answered = () => {
+    const answered = (right = false) => { // right: he found it, with no hint (rev.right: Fix my mistakes does not ask it as unfixed)
       finished = true; const b = ctx.board(); b.disable(); b.clearMarks();
-      if (markAnswered(rev, known(), ply) && ctx.tracked()) ctx.save();
+      if (markAnswered(rev, known(), ply, right) && ctx.tracked()) ctx.save();
     };
     // "Show me" and the second Hint: the answer at once. uci: his wrong try (its arrow in red, as after a second wrong try)
     const giveUp = (uci = null) => { if (finished) return; answered(); answer(false, uci); };
@@ -227,7 +227,7 @@ export function keyReview(ctx) {
       tries++;
       if (gr.right) {
         stronger = gr.better ? best : null;
-        sfx.good(); answered(); solvedWith = uci;
+        sfx.good(); answered(!hinted); solvedWith = uci;
         solvedLine = gr.after && !ev.l.some(l => l.pv[0] === uci) ? { ...gr.after, pv: [uci, ...gr.after.pv] } : null;
         answer(true, uci); return;
       }
@@ -268,7 +268,7 @@ export function keyReview(ctx) {
       };
       const paint = async () => {
         const b = ctx.board(); b.disable(); b.clearArrows(); b.clearMarks();
-        bsSet(view, solved ? 'right' : 'wrong', { msg: solved ? 'Right' : uci ? 'Not this' : 'Answer', prompt: '', say: own ? r.say : solved ? T.evenStronger(r.m) : betterSay(r), why: '', small: `In the game: ${esc(played)}`, act: btns(['show', 'Show me', 'alt'], ['cont', 'Next']) });
+        bsSet(view, solved ? 'right' : 'wrong', { msg: solved ? (stronger ? 'Good' : 'Right') : uci ? 'Not this' : 'Answer', prompt: '', say: own ? r.say : solved ? T.evenStronger(r.m) : betterSay(r), why: '', small: `In the game: ${esc(played)}`, act: btns(['show', 'Show me', 'alt'], ['cont', 'Next']) });
         $('#cont').onclick = next;
         $('#show').onclick = () => show('bad');
         menuAdd(view, menuRows([['whatline', `What happened after ${esc(played)}`]])); wireMenu();

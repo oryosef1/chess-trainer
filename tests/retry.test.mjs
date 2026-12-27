@@ -3,7 +3,7 @@
 // two moves of his own the engine must reject; the retry moments and Next mistake. (The deep check going on through a Retry: resumesearch.test.mjs.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gradeTry, gradeMove, closer, repairs, sameMove, nextPly, nearestPly, TOL, MARGIN, CONFIRM } from '../js/retry.js';
+import { gradeTry, gradeMove, closer, repairs, keeps, goodEnough, confirmRight, sameMove, nextPly, nearestPly, TOL, MARGIN, CONFIRM } from '../js/retry.js';
 import { gradeKey } from '../js/keyrev.js';
 import { LiteWorker, haveLite } from '../tools/sfnode.mjs';
 import { readFileSync } from 'node:fs';
@@ -221,4 +221,38 @@ test('a narrow yes is looked at once more, deeper: taken back when the deeper pa
   const still = { search: async (f, o) => ({ l: [L(300, ['e2e4'], o.depth), L(o.depth >= CONFIRM.depth ? 190 : 200, ['g1f3'], o.depth)] }) };
   const m = await gradeKey(mend, 0, start, 'g1f3', { ...still, depth: 16, floor: 14 });
   assert.deepEqual([m.right, m.better, m.confirmed], [true, true, undefined]);
+});
+
+test('a move clearly better than the game\'s that keeps what the best keeps is good enough; one that gives it away is not', () => {
+  const played = 'g3f5', judged = (lines, extra = {}) => ({ uci: 'f2f6', played, me: 'w', lines, ...extra });
+  const of = (tried, lines) => ({ right: false, tried: winFor(L(tried, []), 'w'), best: winFor(lines[0], 'w') });
+  // winning: +3.2 where +5.1 was there, after a move that left a level game: more than 10 % from the best, so not a repair, but still winning
+  const won = [L(510, ['g3h5']), L(360, ['g3e2']), L(-40, ['g3f5'])];
+  assert.equal(repairs(of(320, won), judged(won)), false);
+  assert.equal(keeps(of(320, won)), true);
+  assert.equal(goodEnough(of(320, won), judged(won)), true);
+  assert.equal(goodEnough(of(200, won), judged(won)), false, 'the win is gone: +2.0 is not a win by the app\'s count');
+  assert.equal(goodEnough(of(-40, won), judged(won)), false);
+  // never the move of the game, and never a move that is no better than it
+  assert.equal(goodEnough(of(320, won), judged(won, { uci: played })), false);
+  const already = [L(700, ['g3h5']), L(360, ['g3e2']), L(320, ['g3f5'])];
+  assert.equal(goodEnough(of(320, already), judged(already)), false, 'as good as the game move: nothing was repaired');
+  // level: not lost and less than 10 % under the best
+  const level = [L(0, ['g3h5']), L(-20, ['g3e2']), L(-300, ['g3f5'])];
+  assert.equal(repairs(of(-100, level), judged(level)), false);
+  assert.equal(goodEnough(of(-100, level), judged(level)), true);
+  assert.equal(goodEnough(of(-200, level), judged(level)), false, 'still "level" by the band, but 18 % under the best');
+  const edge = [L(-150, ['g3h5']), L(-200, ['g3e2']), L(-600, ['g3f5'])];
+  assert.equal(goodEnough(of(-260, edge), judged(edge)), false, 'level to lost');
+});
+
+test('confirmRight asks the same rule of the deeper values: a move that keeps the win stays right', async () => {
+  const lines = [L(510, ['g3h5'], 16), L(-40, ['g3f5'], 16)];
+  const r = { right: false, tried: winFor(L(320, []), 'w'), best: winFor(lines[0], 'w'), after: null };
+  const search = v => async (f, o) => ({ l: [L(510, ['g3h5'], o.depth), L(v, ['f2f6'], o.depth)] });
+  const judged = { uci: 'f2f6', played: 'g3f5', me: 'w', lines };
+  const kept = await confirmRight(r, { fen: 'x', search: search(300), ...judged });
+  assert.equal(goodEnough(kept, judged), true);
+  const taken = await confirmRight(r, { fen: 'x', search: search(100), ...judged });
+  assert.equal(goodEnough(taken, judged), false); assert.equal(taken.confirmed, true);
 });

@@ -57,7 +57,7 @@ import * as HU from './human.js'; // the "Human" opponent: Maia-1 picks the move
 import { T as SPT } from './spartext.js';
 const HUT = { loading: 'Loading the human opponent…', failed: "Couldn't load the human opponent: playing the 1500 engine for now", after: 'After the book he plays:', club: 'Like your opponents', human: 'Like a human' };
 import { installKeys, mainButtons } from './keys.js';
-import { gradeMove, confirmRight, closer, repairs, nextPly, nearestPly, sameMove, TOL, MARGIN, notBestSay } from './retry.js';
+import { gradeMove, confirmRight, closer, goodEnough, nextPly, nearestPly, sameMove, TOL, MARGIN, notBestSay } from './retry.js';
 import * as RVL from './rvlines.js';
 import { openSetup } from './setupview.js';
 import { seedVars, badMove } from './setup.js';
@@ -2570,7 +2570,9 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     // stepping through the game is, and the drill is the quiet button beside it
     const fixes = fixMoments(g, LB), nFix = fixes.length, lostFix = c.score === 0 && nFix > 0; // (the button says what the drill asks)
     const startLbl = esc(rev.km || rev.done ? RT.goThrough : RT.startReview); // after a review it is no start: the button says what it does
-    const fixed = lostFix && fixes.every(e => ((rev && rev.kp) || []).includes(e.ply)), fixOn = lostFix && !fixed;
+    // one he has answered right (here or in the short review: rev.right) is not asked as unfixed again; with none left, the drill is a row of More
+    const todo = fixes.filter(e => !((rev && rev.right) || []).includes(e.ply)), nTodo = lostFix ? todo.length : 0;
+    const fixed = nTodo > 0 && todo.every(e => ((rev && rev.kp) || []).includes(e.ply)), fixOn = nTodo > 0 && !fixed;
     const kmRow = e => `<button type="button" class="item" data-p="${e.ply}"><span>${lbIcon(e.label, '', e.ply)} <b>${esc(moveLabel(e.ply))}</b> <small>${esc(LABEL_EN[e.label])}</small><br><small>${Math.round(e.wb)}% → ${Math.round(e.wa)}%</small></span></button>`;
     const kmHtml = !km.length ? '<p id="rv-key">No mistakes worth flagging in this game.</p>'
       : `<div id="rv-key"><div class="list">${(ko.top.length ? ko.top : ko.rest).map(kmRow).join('')}</div>${ko.top.length && ko.rest.length ? `<p class="note rvkrest">${esc(RT.kmRest)}</p><div class="list">${ko.rest.map(kmRow).join('')}</div>` : ''}</div>`;
@@ -2614,9 +2616,9 @@ function vGame(rid, plyArg, { preview = false } = {}) {
           ${fold('rv-about', RT.aboutGame, about)}
         </div>
       </section>
-      <div class="actions">${fixOn ? `<button type="button" class="alt" id="rv-start">${startLbl}</button><button type="button" id="rv-fix">${esc(RT.fixMine(nFix))}</button>`
-        : `${fixed ? `<button type="button" class="alt" id="rv-fix">${esc(RT.fixMine(nFix))}</button>` : first ? `<button type="button" class="alt" id="rv-mine">${esc(RT.yourMistakes)}</button>` : ''}<button type="button" id="rv-start">${startLbl}</button>`}</div>`;
-    menuAdd(view, [['playhere', 'Play on'], ['analyze', 'Analyze here']]);
+      <div class="actions">${fixOn ? `<button type="button" class="alt" id="rv-start">${startLbl}</button><button type="button" id="rv-fix">${esc(RT.fixMine(nTodo))}</button>`
+        : `${fixed ? `<button type="button" class="alt" id="rv-fix">${esc(RT.fixMine(nTodo))}</button>` : first ? `<button type="button" class="alt" id="rv-mine">${esc(RT.yourMistakes)}</button>` : ''}<button type="button" id="rv-start">${startLbl}</button>`}</div>`;
+    menuAdd(view, [lostFix && !nTodo && ['rv-fix', esc(RT.fixMine(nFix))], ['playhere', 'Play on'], ['analyze', 'Analyze here']]);
     wireFolds();
     setDeep(deepMsg); paintGraph(); hookGraph();
     $('#rv-start').onclick = () => renderStep(1);
@@ -2797,7 +2799,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   function renderBar() {
     if (!$('#gameact')) return;
     // a shown line (finding 14 of the UX review): the ◀ ▶ under the board step through it, and the bar holds only "Back to the game"
-    const L = cur > 0 ? LB[cur - 1] : null, fx = !!(retry && retry.fix), s = retry ? retry.state : null, tried = fx && (s === 'right' || s === 'wrong');
+    const L = cur > 0 ? LB[cur - 1] : null, fx = !!(retry && retry.fix), s = retry ? retry.state : null, tried = fx && (s === 'right' || s === 'wrong' || s === 'shown');
     const nx = nextKey(), inV = rv.inLine(), off = lineOn || inV, normal = !retry && !off;
     const bn = $('#rv-next'); bn.hidden = !normal || nx == null; bn.textContent = RT.nextKey;
     const dn = $('#rv-done'); dn.hidden = s !== 'over' && (!normal || nx != null); // the last key moment (or Fix my mistakes) is behind him: the main button leads back
@@ -3021,6 +3023,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   // the heading of the move: its number and san in a chip (the colour of the side that played it), its label, the eval pill and the time it took
   function updateInfo() {
     const info = $('#moveinfo'); if (!info) return;
+    if (retry && retry.fix) { info.innerHTML = ''; setEval(); return; } // (the game's move and its label would read as the verdict on his try)
     if (rv.inLine()) { // a line he tried: the number and san of its move in a chip (the colour of the side that played it), its label from the engine, the eval pill; no clock (a line has none)
       const v = rv.v(), i = rv.k() - 1, mv = v.moves[i], n = RVL.numbers(fens[v.at], v.moves.length)[i], mover = n.white ? 'w' : 'b', L = mv.lab, pl = whoIs(mover);
       info.innerHTML = `<span class="mvno inline${pl.you ? ' me' : ''}">${discH(mover)}${tm(`${n.num}${n.white ? '.' : '...'} ${mv.san}`)}</span>`
@@ -3117,15 +3120,15 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const checking = `<p class="note rvcheck"><span>${esc(RT.checkingMove)}</span> <span class="rvprog" aria-hidden="true"><i></i></span></p>`;
     const asking = retry.closer ? `<p class="msg" id="rv-closer">${esc(RT.retryCloser)}</p><p>${esc(RT.retryCloserSay(san))}</p>` : `<p>${esc(RT.retryPrompt(san))}</p>`;
     if (retry.fix) {
-      if (s === 'over') { el.innerHTML = `<p class="msg" id="rv-fixend">${esc(RT.fixEnd)}</p><p>${esc(RT.fixAll(fix.list.length))}</p>`; return; }
-      const L = LB[p];
+      if (s === 'over') { el.innerHTML = `<p class="msg" id="rv-fixend">${esc(RT.fixEnd)}</p><p>${esc(fix.rest ? RT.fixLastOne : RT.fixAll(fix.list.length))}</p>`; return; }
       el.innerHTML = `<p class="rvfixk"><b>${esc(RT.fixOf(fix.k + 1, fix.list.length))}</b></p>` + (s === 'ask' ? `${asking}${retry.closer ? '' : `<p class="note">${esc(RT.fixOnce)}</p>`}` : s === 'check' ? checking
         : s === 'unknown' ? `<p class="msg warn" id="rv-unknown">${esc(vUnknown)}</p>`
-        : `<p class="msg ${s === 'right' ? 'ok' : 'bad'}">${esc(s === 'right' ? vRight : vNot)}</p>${bestSan && differs ? `<p>${esc(s !== 'right' ? RT.bestWas(bestSan) : retry.better ? RT.evenStronger(bestSan) : RT.alsoGood(bestSan))}</p>` : ''}${s === 'wrong' && retry.why ? `<p>${esc(retry.why)}</p>` : ''}<p><span>${esc(RT.head(L.label, san))}</span> <span dir="ltr" data-notr>${Math.round(L.wb)}% → ${Math.round(L.wa)}%</span></p>`);
+        // the answer is about the move he just played; the move of the game is named once, quietly (no label, no loss figure)
+        : `${s === 'shown' ? `<p>${esc(RT.bestWas(bestSan))}</p>` : `<p class="msg ${s === 'right' ? 'ok' : 'bad'}">${esc(s !== 'right' ? vNot : retry.better ? RT.retryGood : vRight)}</p>${bestSan && differs ? `<p>${esc(s !== 'right' ? RT.bestWas(bestSan) : retry.better ? RT.evenStronger(bestSan) : RT.alsoGood(bestSan))}</p>` : ''}${s === 'wrong' && retry.why ? `<p>${esc(retry.why)}</p>` : ''}`}<p class="note" id="rv-ingame">${esc(RT.inGame(san))}</p>`);
       return;
     }
     el.innerHTML = s === 'ask' ? asking : s === 'check' ? checking
-      : s === 'right' ? `<p class="msg ok">${esc(vRight)}</p>${differs && bestSan ? `<p>${esc(retry.better ? RT.evenStronger(bestSan) : RT.alsoGood(bestSan))}</p>` : ''}`
+      : s === 'right' ? `<p class="msg ok">${esc(retry.better ? RT.retryGood : vRight)}</p>${differs && bestSan ? `<p>${esc(retry.better ? RT.evenStronger(bestSan) : RT.alsoGood(bestSan))}</p>` : ''}`
       : s === 'shown' ? `<p>${esc(RT.bestWas(bestSan))}</p>`
       : s === 'unknown' ? `<p class="msg warn" id="rv-unknown">${esc(vUnknown)}</p>`
       : `<p class="msg bad">${esc(vNot)}</p>${retry.why ? `<p class="rvwhy">${esc(retry.why)}</p>` : ''}`;
@@ -3145,8 +3148,8 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     if (!retry || retry.p !== p || retry.state !== 'check') return; // (skipped while the engine looked)
     if (gr.right == null) { retry.state = 'unknown'; retry.tried = uci; if (window.__ct) window.__ct.retry = { right: null, ms: Date.now() - t0, uci, error: gr.error || 'no lines' }; renderCoach(); renderBar(); return; }
     const judged = { uci, played: g.uci[p], me, lines: ev && ev.l ? ev.l : [], next: g.ev[p + 1] && g.ev[p + 1].l && g.ev[p + 1].l[0] };
-    // a move that repairs the mistake is right too, and the sentence names the stronger one (js/retry.js repairs)
-    const better = gr.right === false && repairs(gr, judged), right = gr.right === true || better;
+    // a move good enough (it repairs the mistake, or keeps the result) is right too, and the sentence names the stronger one (js/retry.js)
+    const better = gr.right === false && goodEnough(gr, judged), right = gr.right === true || better;
     retry.better = better;
     if (!better && closer(gr, judged)) { // better than the game's move, not good enough: no try, his to move again
       retry.state = 'ask'; retry.closer = true; retry.best = ev && ev.l.length ? ev.l[0].pv[0] : null; if (retry.fix) retry.had = uci; if (window.__ct) window.__ct.retry = { right: false, closer: true, tried: gr.tried, best: gr.best, ms: Date.now() - t0, uci };
@@ -3158,6 +3161,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     retry.why = !right && gr.after && gr.after.pv && gr.after.pv.length ? whyNotText({ fen: fens[p], uci, me, line: gr.after, bestW: gr.best, best: ev && ev.l ? ev.l[0] : null, force: true, quick: true, prev: p ? takenOf(fens[p - 1], g.uci[p - 1]) : '' }) : '';
     if (window.__ct) window.__ct.retry = { right, tried: gr.tried, best: gr.best, from: gr.from, depth: gr.depth, ms: Date.now() - t0, uci, reply: gr.after && gr.after.pv ? gr.after.pv[0] : null };
     if (right) sfx.good(); else sfx.bad();
+    if (right) markRight(p);
     if (retry.fix) return fixShow(uci);
     renderCoach(); renderBar();
     // the board keeps his move; a wrong one gets his opponent's best reply as an arrow
@@ -3166,12 +3170,15 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     board.lastMove(uci); if (reply) board.arrow(reply, 'bad');
   }
 
+  // answered right: kept (rev.right), so Fix my mistakes does not ask it as unfixed again, here or on the other device (js/merge.js)
+  function markRight(p) { if (!track) return; const r = rev.right || (rev.right = []); if (!r.includes(p)) { r.push(p); checkDone(true); } }
+
   /* ----- Fix my mistakes (a lost game; UX and learning reviews 2026-12-17): his 1 or 2 biggest moments as a retry first, one try each
      (or Skip); the engine's move and its arrow only after his try. After the last one: "Done", and back to the summary. ----- */
   function startFix() {
-    const list = fixMoments(g, LB).map(e => e.ply);
+    const all = fixMoments(g, LB).map(e => e.ply), todo = all.filter(p => !(rev.right || []).includes(p)), list = todo.length ? todo : all;
     if (!list.length) return renderStep((mistakePlies(g, LB)[0] ?? 0) + 1);
-    fix = { list, k: 0 };
+    fix = { list, k: 0, rest: list.length < all.length };
     return renderStep(list[0] + 1);
   }
   function fixAsk() {
@@ -3193,12 +3200,12 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     });
     renderCoach(); renderBar();
   }
-  // "Show me" after a "Closer" try: the answer state of a wrong try, with the closer try in red
+  // "Show me" after a "Closer" try: the best move and its arrow. Nothing is called wrong: he played no move to be judged here
   function fixGiveUp() {
     if (!retry || !retry.had) return;
     const p = retry.p;
-    retry.state = 'wrong'; retry.closer = false; retry.why = ''; revealed.add(p); board.disable();
-    fixShow(retry.had);
+    retry.state = 'shown'; retry.closer = false; retry.why = ''; revealed.add(p); board.disable();
+    fixShow(null);
   }
   // Skip, or Next after a try: the next moment; after the last one its end (one word, one sentence, back to the summary)
   function fixNext() {
@@ -3367,8 +3374,8 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
       if (j.ok == null) { ask(); bsSet(view, 'ask', { prompt: '', msg: PLAYED_TEXT.unsure }); return reset(sidA); } // (no try lost)
     }
     tries++;
-    // the same question as the review's Retry: a move that repairs the mistake of the game is right too (js/retry.js repairs)
-    const better = !!j && !j.ok && repairs(j, { uci, played: g.uci[e.ply], me: g.color, lines: g.ev[e.ply].l, next: g.ev[e.ply + 1] && g.ev[e.ply + 1].l && g.ev[e.ply + 1].l[0] });
+    // the same question as the review's Retry: a move good enough is right too (js/retry.js goodEnough)
+    const better = !!j && !j.ok && goodEnough({ right: false, tried: j.tried, best: j.best }, { uci, played: g.uci[e.ply], me: g.color, lines: g.ev[e.ply].l, next: g.ev[e.ply + 1] && g.ev[e.ply + 1].l && g.ev[e.ply + 1].l[0] });
     if (accepted.includes(uci) || (j && j.ok) || better) {
       sfx.good(); finished = true; board.disable(); board.clearMarks();
       if (better) stronger = true;
@@ -3429,7 +3436,7 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
       board.disable(); board.clearArrows(); board.clearMarks();
       const why = whyBad ? await whyBad : said; // (no wait otherwise: the first try's "Show me" taps this screen's own button at once)
       if (sid !== SID) return;
-      bsSet(view, solved ? 'right' : 'wrong', { msg: solved ? 'Right' : uci ? 'Not this' : 'Answer', say: why || (solved ? say : betterWas(uciToSan(before, shown), say)), why: '', small: `In the game: ${esc(e.san)}`, act: btns(['show', 'Show me', 'alt'], ['cont', 'Next']) });
+      bsSet(view, solved ? 'right' : 'wrong', { msg: solved ? (stronger ? 'Good' : 'Right') : uci ? 'Not this' : 'Answer', say: why || (solved ? say : betterWas(uciToSan(before, shown), say)), why: '', small: `In the game: ${esc(e.san)}`, act: btns(['show', 'Show me', 'alt'], ['cont', 'Next']) });
       $('#cont').onclick = onDone;
       $('#show').onclick = () => showMe('better');
       menuAdd(view, [['whatline', `What happened after ${e.san}`], ['play', `Play on from ${uciToSan(before, shown)}`], x.swap && ['swapprac', ST.practise], x.punD && ['punprac', CT.practise]]);

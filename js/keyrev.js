@@ -8,7 +8,7 @@ import { fensOf, winFor, takenOf, material, goodMoves, resultScore, seeGain, tac
 import { tradeOf, settledTrade, settle, wonWords, inLine } from './trade.js';
 import { stands } from './explain.js';
 import { winsSurely, threatLine, shapeLine } from './facts.js';
-import { gradeTry, gradeMove, sameMove, repairs, doubtful, confirmRight, TOL } from './retry.js';
+import { gradeTry, gradeMove, sameMove, goodEnough, doubtful, confirmRight, TOL } from './retry.js';
 import { keyOrder, mistakePlies, graphPoints, LOST_W, alreadyLost } from './review.js';
 import { moveSay, concrete } from './bscreen.js';
 
@@ -76,10 +76,11 @@ export function nextMoment(plies, rev, i, again = false) {
   const kp = new Set((rev && rev.kp) || []), open = plies.map((p, k) => k).filter(k => k !== i && !kp.has(plies[k]));
   return open.find(k => k > i) ?? open[0] ?? null;
 }
-// One moment answered. Writes rev.kp, rev.seen (what the earlier review counted) and rev.km; true when something changed.
-export function markAnswered(rev, plies, ply) {
+// One moment answered. Writes rev.kp, rev.seen (what the earlier review counted) and rev.km, and rev.right when he found it (right: the move
+// he played there was accepted, with no hint): that mistake is not asked again as unfixed (Fix my mistakes). true when something changed.
+export function markAnswered(rev, plies, ply, right = false) {
   let changed = false;
-  for (const k of ['kp', 'seen']) if (!(rev[k] || []).includes(ply)) { rev[k] = [...(rev[k] || []), ply]; changed = true; }
+  for (const k of ['kp', 'seen', ...(right ? ['right'] : [])]) if (!(rev[k] || []).includes(ply)) { rev[k] = [...(rev[k] || []), ply]; changed = true; }
   if (!rev.km && plies.every(p => rev.kp.includes(p))) { rev.km = true; changed = true; }
   return changed;
 }
@@ -94,9 +95,10 @@ export function gradeStored(g, ply, fen, uci, floor = FLOOR) {
   const r = gradeTry({ uci, me: g.color, lines: ev.l, end, floor });
   return better(g, ply, uci, { right: r.right, end, after: r.after, tried: r.tried, best: r.best });
 }
-// not within the rule of the best, but it repairs the mistake (retry.js repairs): right, and `better` says a stronger move is there to name
+// not within the rule of the best, but good enough (retry.js goodEnough: it repairs the mistake, or keeps the result): right, and `better` says
+// a stronger move is there to name
 function better(g, ply, uci, r) {
-  if (r.right !== false || !repairs(r, { uci, played: g.uci[ply], me: g.color, lines: g.ev[ply].l, next: nextLine(g, ply) })) return r;
+  if (r.right !== false || !goodEnough(r, { uci, played: g.uci[ply], me: g.color, lines: g.ev[ply].l, next: nextLine(g, ply) })) return r;
   return { ...r, right: true, better: true };
 }
 export const nextLine = (g, ply) => (g.ev[ply + 1] && g.ev[ply + 1].l && g.ev[ply + 1].l[0]) || null;

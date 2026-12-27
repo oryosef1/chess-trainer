@@ -9,7 +9,7 @@ const { fensOf, winFor, material, resultScore, goodMoves, seeGain } = await impo
 const { winsSurely } = await import('../js/facts.js');
 const { makeBook, labelGame, mistakePlies, reviewState, keyOrder, graphPoints, LOST_W } = await import('../js/review.js');
 const K = await import('../js/keyrev.js');
-const { repairs } = await import('../js/retry.js');
+const { repairs, closer } = await import('../js/retry.js');
 const { mask, unmaskHe, queenFix, hasHebrew } = await import('../js/i18n.js');
 const { HE } = await import('../js/i18n-he.js');
 
@@ -115,6 +115,17 @@ test('state: answering all the moments reviews the game; it stays reviewed; old 
   assert.equal(K.nextMoment(plies, rev, 2), null);
 });
 
+test('a moment answered right is kept apart from one only answered (rev.right: the mistakes not to ask again as unfixed)', () => {
+  const rev = { id: 'x' }, plies = [10, 20];
+  K.markAnswered(rev, plies, 10, false);
+  assert.deepEqual(rev.right || [], []);
+  assert.equal(K.markAnswered(rev, plies, 20, true), true);
+  assert.deepEqual(rev.right, [20]);
+  assert.equal(K.markAnswered(rev, plies, 20, true), false);
+  assert.equal(K.markAnswered(rev, plies, 10, true), true, 'got right on a later look');
+  assert.deepEqual(rev.right, [20, 10]);
+});
+
 test('state: reviewState (the Today gate) takes the new rev.km and both old kinds of review', () => {
   for (const x of all()) {
     const need = mistakePlies(x.g, x.L);
@@ -132,9 +143,11 @@ test('accepted: the stored lines close to the best, and any mate', () => {
     assert.ok(K.accepted(x.g, p, fen, x.g.ev[p].l[0].pv[0]), where(x, p));
     assert.ok(!K.accepted(x.g, p, fen, x.g.uci[p]), `${where(x, p)}: the move he played is not an answer`);
     for (const l of x.g.ev[p].l) if (K.accepted(x.g, p, fen, l.pv[0]) && !new Chess(after(fen, l.pv[0])).isCheckmate()) {
-      // within 5 of the best, or a repair of the mistake (retry.js): under 10 from the best
-      const loss = winFor(x.g.ev[p].l[0], x.g.color) - winFor(l, x.g.color);
-      assert.ok(loss <= 5 || loss < 10 && repairs({ tried: winFor(l, x.g.color), best: winFor(x.g.ev[p].l[0], x.g.color) }, { uci: l.pv[0], played: x.g.uci[p], me: x.g.color, lines: x.g.ev[p].l, next: K.nextLine(x.g, p) }), where(x, p));
+      // within 5 of the best; or a repair of the mistake (retry.js): under 10 from the best; or clearly better than the game's move with the
+      // result of the best kept: a winning position still winning (70 % or more), a level one under 10 from the best
+      const top = winFor(x.g.ev[p].l[0], x.g.color), his = winFor(l, x.g.color), loss = top - his;
+      const r = { right: false, tried: his, best: top }, judged = { uci: l.pv[0], played: x.g.uci[p], me: x.g.color, lines: x.g.ev[p].l, next: K.nextLine(x.g, p) };
+      assert.ok(loss <= 5 || loss < 10 && repairs(r, judged) || (top >= 70 ? his >= 70 : loss < 10 && his > 30) && closer(r, judged), where(x, p));
     }
   }
 });

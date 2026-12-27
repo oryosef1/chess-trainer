@@ -131,7 +131,7 @@ export async function walkms71({ url, browser }) {
       await english(page, 'after Closer'); await see(page, '#rv-showme'); await shot(page, `walkms71-closer-${lang}`);
       await page.click('#rv-showme'); await sleep(page, 900);
       const b = await look();
-      check('Show me opens the answer: the engine\'s move named and drawn, his try red, Next', !b.input && !b.showme && !b.skip && b.fnext && b.good === 1 && b.bad === 1 && (en ? /Best was \S+\./.test(b.coach) : HE.test(b.coach)), JSON.stringify(b));
+      check('Show me opens the answer: the engine\'s move named and drawn, nothing called wrong, Next', !b.input && !b.showme && !b.skip && b.fnext && b.good === 1 && b.bad === 0 && (en ? /Best was \S+\./.test(b.coach) && !/Not this one/.test(b.coach) : HE.test(b.coach)), JSON.stringify(b));
       await english(page, 'the answer'); await fits(page, 'the answer'); await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `walkms71-showme-${lang}`);
     });
 

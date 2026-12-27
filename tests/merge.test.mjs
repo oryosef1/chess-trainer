@@ -192,3 +192,11 @@ test('cards: merging any earlier state of a card with a later one gives the late
     }));
   }
 });
+
+test('a review keeps what each device answered right (rev.right), and an older copy without it loses nothing', () => {
+  const a = { id: 'g', seen: [3], right: [3] }, b = { id: 'g', seen: [9], right: [9] };
+  assert.deepEqual(mergeReview(a, b).right, [3, 9]);
+  assert.ok(equalDoc(mergeReview(a, b), mergeReview(b, a)), 'either way round');
+  assert.deepEqual(mergeReview({ id: 'g' }, b).right, [9]);
+  assert.deepEqual(mergeReview(b, { id: 'g' }).right, [9]);
+});

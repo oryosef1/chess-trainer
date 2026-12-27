@@ -55,6 +55,18 @@ export function repairs({ tried, best }, { uci, played, me, lines = [], next = n
   return !(only && resultOf(tried) < resultOf(best));
 }
 
+// A move clearly better than the one of the game (closer) that also KEEPS what the best move keeps is right too, and the stronger one is named
+// ("Good. Nh5 is stronger."). The result by the win % the app counts one with (WON_AT / LOST_AT, repairs' only-move rule): where the best wins,
+// his move still wins (+3.2 where +5.1 was there); where the best is level, his is not lost and under REPAIR_LOSS from it. A win given back to
+// level, or level to lost, is not kept.
+export function keeps({ tried, best }) {
+  if (tried == null || best == null) return false;
+  const was = resultOf(best);
+  return was === 2 ? resultOf(tried) === 2 : was === 1 && resultOf(tried) >= 1 && best - tried < REPAIR_LOSS;
+}
+// right although it is not within TOL of the best: it repairs the mistake, or it is clearly better than it and keeps the result
+export const goodEnough = (r, judged) => repairs(r, judged) || (keeps(r) && closer(r, judged));
+
 // -> { right: true | false | null (not known: search, or the search failed), tried, best, after, from }
 // Both values of a comparison always come from one search, so they are at the same depth (the Retry review, 2026-12-18):
 // lines: the stored lines of the position (one search, best first): his move's value when they hold it, and both lines reach `floor`
@@ -129,7 +141,7 @@ export const doubtful = (r, { uci, lines = [] }) => !!r && r.tried != null && r.
   && !!(lines[0] && lines[0].pv && lines[0].pv[0]) && !sameMove(lines[0].pv[0], uci);
 // r: a grade of gradeTry / gradeMove; judged: { uci, played, me, lines, next }. -> r, or the same as wrong with the deeper values
 export async function confirmRight(r, { fen, search, end = null, ...judged }) {
-  const right = !!r && (r.right === true || (r.right === false && repairs(r, judged)));
+  const right = !!r && (r.right === true || (r.right === false && goodEnough(r, judged)));
   if (!right || end === 'mate' || !doubtful(r, judged)) return r;
   const { uci, me, lines, played } = judged, { depth, floor, movetime, spare } = CONFIRM;
   let x = null, late = null;
@@ -139,7 +151,7 @@ export async function confirmRight(r, { fen, search, end = null, ...judged }) {
   } catch (e) { x = null; } finally { clearTimeout(late); }
   if (!x || !x.l || x.l.length < 2 || Math.min(...x.l.map(l => l.dp || 0)) < floor) return r;
   const deeper = gradeTry({ uci, me, pair: x.l, tol: TOL + (played && sameMove(uci, played) ? 0 : MARGIN) });
-  if (deeper.right !== false || repairs(deeper, judged)) return r;
+  if (deeper.right !== false || goodEnough(deeper, judged)) return r;
   return { ...r, right: false, better: false, tried: deeper.tried, best: deeper.best, after: deeper.after, from: 'search', confirmed: true };
 }
 

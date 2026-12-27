@@ -37,8 +37,9 @@ export const T = {
   retryRight: 'Yes, that works.', retryNot: 'Not this one.',
   // not good enough, yet clearly better than the move he played (js/retry.js closer): one word, one sentence, no try spent
   retryCloser: 'Closer', retryCloserSay: san => `Better than ${san}, but there is a stronger move.`,
-  // right because it repairs the mistake (js/retry.js repairs): the one sentence names the stronger move
-  evenStronger: san => `${san} is even stronger.`,
+  // right because it is good enough (js/retry.js goodEnough): one word, and the one sentence names the stronger move
+  retryGood: 'Good.', evenStronger: san => `${san} is stronger.`,
+  inGame: san => `In the game: ${san}`,
   blSplit: (n, b, m) => `Blunders: ${n} (${b} blunder${b === 1 ? '' : 's'} and ${m} miss${m === 1 ? '' : 'es'} that lost 20% or more).`,
   of: (k, n) => `${k} of ${n}`,
   price: (p, n, p2) => `1...d5 again. In your last 60 days you scored ${p}% in ${n} games with 1.e4 d5, and ${p2}% in your other Black games.`,
@@ -46,6 +47,7 @@ export const T = {
   // a lost game (UX and learning reviews 2026-12-17): Fix my mistakes retries his biggest moments first, one try each, then the step-through
   fixMine: n => `Fix my mistakes (${n})`, fixOf: (k, n) => `Mistake ${k} of ${n}`, fixOnce: 'One try, then the engine shows its move.',
   skip: 'Skip', nextMistake: 'Next mistake', fixLast: 'Finish',
+  fixLastOne: 'That was the last one.',
   fixEnd: 'Done', fixAll: n => n === 1 ? 'That was the only one.' : n === 2 ? 'That was both of them.' : `Those were all ${n}.`,
   // the summary's numbers folded into one line; the key moments
   foldBl: n => n === 0 ? 'No blunders' : n === 1 ? '1 blunder' : `${n} blunders`, foldMi: n => n === 1 ? '1 mistake' : `${n} mistakes`,
@@ -65,11 +67,11 @@ export function allSamples() {
   const out = [];
   for (const l of Object.keys(LABEL_EN)) { out.push(LABEL_EN[l], T.head(l, 'Nf3'), T.head(l, 'exd4'), T.head(l, 'O-O')); }
   for (const k of ['you', 'him', 'accuracy', 'accuracyHelp', 'chesscom', 'lichess', 'graphHint', 'startReview', 'goThrough', 'gameSummary', 'yourMistakes', 'backSummary', 'nextKey', 'noMoreKey', 'showLine', 'retry', 'more', 'stepIntro', 'topLine', 'aboutGame',
-    'mateLine', 'drawLine', 'brilliantLine', 'greatLine', 'bookLine', 'forcedLine', 'found', 'retryRight', 'retryNot', 'retryCloser', 'priceAns', 'deepWait',
+    'mateLine', 'drawLine', 'brilliantLine', 'greatLine', 'bookLine', 'forcedLine', 'found', 'retryRight', 'retryGood', 'retryNot', 'retryCloser', 'fixLastOne', 'priceAns', 'deepWait',
     'fixOnce', 'skip', 'nextMistake', 'fixLast', 'fixEnd', 'kmRest', 'accQ', 'retryAny', 'checkingMove', 'retryUnknown',
     'yourMovesH', 'noLabels', 'bothSides', 'winChances', 'timeH', 'avgMove', 'longest', 'leftEnd', 'tipLeft', 'tipSpent', 'tipLong', 'tipTrouble']) out.push(T[k]);
   out.push(...ENDS);
-  out.push(T.alsoGood('Nf3'), T.evenStronger('Nf3'));
+  out.push(T.alsoGood('Nf3'), T.evenStronger('Nf3'), T.inGame('Nf3'));
   out.push(T.onlyMoves(2, 5));
   out.push(T.equalAlt('Nf3'), T.slightlyPreferred('Nf3'), T.bestWas('Nf3'), T.yourBest('Qxd4'), T.instead('Bb5+'), T.hisFall(62, 31), ...[[1, 1], [1, 2], [2, 1], [2, 2]].map(([b, m]) => T.blSplit(b + m, b, m)), T.retryPrompt('Qh5'), T.retryCloserSay('Qh5'), T.of(2, 3), T.price(39, 73, 49));
   out.push(T.fixMine(3), T.fixOf(1, 2), T.fixAll(1), T.fixAll(2), T.fixAll(3), ...[0, 1, 2].map(T.foldBl), ...[1, 3].map(T.foldMi), ...[1, 4].map(T.kmLost));
