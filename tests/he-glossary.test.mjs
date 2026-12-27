@@ -43,7 +43,7 @@ test('a move in Hebrew text is one left-to-right unit, with its ? and ! and with
   assert.equal(isolateMoves(isolateMoves('שיחקת 8.h3')), `שיחקת ${I('8.h3')}`);   // twice is once
   const { t, keep } = mask('He played 9...Qd5? and 15.Qf3');
   assert.equal(unmaskHe('שיחק ⟦0⟧ ו־⟦1⟧', keep), `שיחק ${I('9...Qd5')} ו־${I('15.Qf3')}`);
-  assert.equal(unmaskHe('שיחק ⟦0⟧? ⟦1⟧', keep), `שיחק ${I('9...Qd5?')} ${I('15.Qf3')}`);
+  assert.equal(unmaskHe('שיחק ⟦0⟧? ⟦1⟧', keep), `שיחק ${I('9...Qd5? 15.Qf3')}`);   // moves side by side are one unit, or right to left shows the second first
   assert.ok(t.includes('⟦0⟧?'));
 });
 
