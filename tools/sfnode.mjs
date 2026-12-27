@@ -47,11 +47,12 @@ function child(kind, mt = false) {
 
 // A Worker for js/engine.js (postMessage / onmessage / terminate) that runs the lite engine in a child process.
 // LiteWorker.killAll() ends every one still running (a test's `after`: a child process keeps node from exiting).
+// None starts after it: js/engine.js starts a new engine when one stops answering, and on a loaded machine that came after `after` and the run never ended.
 export class LiteWorker {
-  constructor() { this.c = child('lite'); this.c.onLine = l => this.onmessage && this.onmessage({ data: l }); LiteWorker.all.add(this); }
+  constructor() { if (LiteWorker.closed) throw new Error('the engines are closed'); this.c = child('lite'); this.c.onLine = l => this.onmessage && this.onmessage({ data: l }); LiteWorker.all.add(this); }
   postMessage(cmd) { this.c.p.stdin.write(cmd + '\n'); }
   terminate() { LiteWorker.all.delete(this); try { this.c.p.kill(); } catch (e) { /* gone */ } }
-  static killAll() { for (const w of [...LiteWorker.all]) w.terminate(); }
+  static killAll() { LiteWorker.closed = true; for (const w of [...LiteWorker.all]) w.terminate(); }
 }
 LiteWorker.all = new Set();
 
