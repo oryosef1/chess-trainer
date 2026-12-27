@@ -363,6 +363,14 @@ test('a line goes to the group its moves belong to, and without a name in the fi
   assert.deepEqual(other.mine.map(x => x.group), ['Chapter 1']);
 }));
 
+test('as Black, the first move of White alone does not put a line in a group: his answer has to be played there too', () => {
+  const g = (id, moves, group) => ({ ...L(id, moves), group });
+  const T = { key: 'e5', id: 'own-e5-s', side: 'b', slot: 'e4', skip: 0, P: [g('x', 'e4 e5 Bc4 Nf6', 'Against other second moves'), g('y', 'e4 e5 Nf3 Nc6', 'Italian')] };
+  const into = text => { const r = plan(text, { trees: [T] }); return applied(T, r.writes.e5).P.filter(x => x.own).map(x => x.group); };
+  assert.deepEqual(into(game('1. e4 c6 2. d4 d5', { Orientation: 'black' })), ['Chapter 1']);
+  assert.deepEqual(into(game('1. e4 e5 2. Qh5 Nc6', { Orientation: 'black' })), ['Against other second moves']);
+});
+
 test('a chapter name that says something stays, told apart by the moves where lines share it; a title of the file stays too', () => named(() => {
   const one = intoWhite(game('1. e4 e6 2. d4 d5 3. exd5', { Event: 'My study: The exchange', ChapterName: 'The exchange' }));
   assert.deepEqual(one.mine.map(x => [x.group, x.name]), [['Against the French (1...e6)', 'The exchange']]);

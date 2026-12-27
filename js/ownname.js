@@ -39,10 +39,12 @@ function groupOf(m, groups, side) {
       for (const [ply, san] of movesInName(name)) if (ply !== null) (named.get(ply) || named.set(ply, new Set()).get(ply)).add(san);
       if ([...named].some(([ply, set]) => (m[ply] === undefined ? !/start/i.test(name) : !set.has(m[ply])))) continue;
     }
-    // how far the line goes with the group's lines, up to an opponent's move
+    // how far the line goes with the group's lines, up to an opponent's move; a move of each colour at least (as Black, White's first
+    // move alone says nothing about his answers)
     let s = 0, n = 0;
     for (const x of lines) {
       let k = shared(m, x);
+      if (k < 2) continue;
       while (k > 0 && (k - 1) % 2 === mine) k--;
       if (k > s) { s = k; n = 1; } else if (k === s) n++;
     }

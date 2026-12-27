@@ -102,7 +102,7 @@ export async function ownimport({ url, browser }) {
         const bad = await page.evaluate(() => ({ ran: window.__pwn || 0, imgs: document.querySelectorAll('img[src="x"], [onerror]').length }));
         check(`${dev} ${what}: a name with HTML in it is only text`, !bad.ran && !bad.imgs, JSON.stringify(bad));
       };
-      const lines = () => page.evaluate(() => Object.fromEntries(Object.entries(window.__ct.TREES).filter(([, T]) => !T.off).map(([k, T]) => [k, T.P.map(P => ({ moves: P.moves, own: !!P.own, group: P.group || '' }))])));
+      const lines = () => page.evaluate(() => Object.fromEntries(Object.entries(window.__ct.TREES).filter(([, T]) => !T.off).map(([k, T]) => [k, T.P.map(P => ({ moves: P.moves, own: !!P.own, group: P.group || '', name: P.name }))])));
       const open = async () => { await go('openings'); await more('#ownimport', 'opmore'); await page.waitForSelector('#ownsheet #oitext', { timeout: 30000 }); };
       const paste = async text => { await page.fill('#oitext', text); await tap('#oicheck'); await page.waitForSelector('#ownsheet #oiadd', { state: 'attached', timeout: 90000 }); await sleep(500); };
       const file = async text => { await page.setInputFiles('#oiinput', { name: 'study.pgn', mimeType: 'application/x-chess-pgn', buffer: Buffer.from(text) }); await page.waitForSelector('#ownsheet #oiadd', { state: 'attached', timeout: 90000 }); await sleep(500); };
@@ -172,7 +172,7 @@ export async function ownimport({ url, browser }) {
         await snap('added'); await fine('added');
         check(`${dev} no "My own: None yet" beside his lines`, !(await page.$('#view #repmode')));
         const after = await lines(), mine = Object.values(after).flat().filter(x => x.own);
-        check(`${dev} the four lines are in the openings, with their chapters`, mine.length === 4 && mine.every(x => x.group.startsWith(MARK)), JSON.stringify(mine));
+        check(`${dev} the four lines are in the openings, with their chapters`, mine.length === 4 && mine.every(x => x.name.startsWith(MARK) && x.group), JSON.stringify(mine));
         const names = await page.evaluate(() => Object.values(window.__ct.TREES).filter(T => !T.off && T.own).map(T => T.name));
         check(`${dev} an opening with only his lines is not called the starter's`, names.length === 3 && !names.some(n => /Starter/.test(n)), JSON.stringify(names));
         check(`${dev} White and Black both`, after.white.length === 1 && after.white[0].own && Object.entries(after).filter(([k]) => k !== 'white').flatMap(([, v]) => v).filter(x => x.own).length === 3, JSON.stringify(after.white));
