@@ -42,7 +42,7 @@ const META = () => ({
 // five older reviewed games with a mistake in the structure, and two of today's waiting: the older one had it, the newer did not
 function backup({ justPlayed = false, mistakes = true } = {}) {
   const E = x => (mistakes ? x : null);
-  const old = [[14, 'g1f3'], [16, 'g1e2'], [18, 'a1c1'], [12, 'g1f3'], [10, 'a1c1']].map((e, i) => game(i + 1, { ago: (i + 2) * 24 * H, opp: OPPS[i], err: E(e) }));
+  const old = [14, 16, 18, 12, 10].map(p => [p, 'a1c1']).map((e, i) => game(i + 1, { ago: (i + 2) * 24 * H, opp: OPPS[i], err: E(e) }));
   const week = game(11, { ago: 5 * H, opp: 'own_opp_week' }), other = game(12, { san: CARO, ago: justPlayed ? H / 6 : 3 * H, opp: 'own_opp_other' });
   return { meta: META(), games: [...old, week, other], reviews: old.map(g => ({ id: g.id, flags: {}, done: true, at: g.end * 1000 })), deck: [] };
 }
@@ -164,7 +164,7 @@ export async function ownstruct({ url, browser: given } = {}) {
       check(dev, 'the day keeps its positions', JSON.stringify(await own(4)) === JSON.stringify(kept4), JSON.stringify(await own(4)));
 
       /* ---- day 7: three other positions of his; a good move the stored analysis does not name counts ---- */
-      // His three, in the order asked (the better move stored; the move he played): Rc1; O-O, Nf3; Bd3, Rc1; e3
+      // His three, in the order asked (the move he played; the better one stored is always Rc1, a move of the Carlsbad plan): O-O; Bd3; e3
       const own7 = () => { let n = -1; const seen = new Set(); return st => { if (!/^own-/.test(st.key || '')) return -1; if (!seen.has(st.key)) { seen.add(st.key); n++; } return n; }; };
       const day7 = async (moves, names) => {
         await page.evaluate(k => { __ct.S.meta.struct.carlsbad.own = { d4: k }; }, kept4);

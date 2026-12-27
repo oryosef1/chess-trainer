@@ -38,7 +38,7 @@ The goal: understand positional chess and pawn structures. One structure is taug
 | 1 Read the pawns | The bare pawns, then one fact at a time with arrows and marked squares, then 4 questions | the board |
 | 2 A master game | Guess the moves (Sicilian: White; isolated pawn: the side that has it; Dragon and Najdorf: Black; the others: White) | the Master games screen |
 | 3 Two master games | The other side; both games are Black wins (isolated pawn: Black plays against it; the others: Black) | the Master games screen |
-| 4 Your own games | His positions where the plan went wrong: pick a plan out of three, then the move, then why. The Dragon and Najdorf and the Carlsbad use positions from master games, with the players named, and the day is called so. Up to 2 are replaced by positions from his last 60 days (below) | the board |
+| 4 Your own games | His positions where the plan matters: pick a plan out of three, then the move, then why. The Dragon and Najdorf and the Carlsbad use positions from master games, with the players named, and the day is called so. Up to 2 are replaced by positions from his last 60 days (below) | the board |
 | 5 Play it out, side one | A set position against the bot, goal in one line | Play it out |
 | 6 Play it out, side two | The same from the other side (Dragon and Najdorf: Black again, day 5 the Dragon pawns, day 6 the Najdorf pawns) | Play it out |
 | 7 Check | 8 new positions, no hints. A miss goes into the review deck. Up to 3 of the 8 are from his own games (below) | the board, the existing scheduling |
@@ -111,18 +111,36 @@ answer is kept for the session.
 ## His positions on the practice days
 
 Days 4 and 7 use moments from his own games with the week's structure (`js/ownstruct.js`, pure): the position,
-his move, and the better move the review or the game check had already stored in the game (`g.ev`). No engine is
-ever started to find one (only to judge a move of his that the stored answers do not name, below).
+his move, and the moves the review or the game check had already stored as good (`g.ev`). No engine is ever
+started to find one (only to judge a move of his that the stored answers do not name, below).
 
-A move qualifies when all of this holds:
+**Every such position is about the structure, not about tactics.** Most mistakes in a game are tactical or
+defensive, so a mistake is not what picks a position: every move he made with the structure on the board is looked
+at, the ones he got right too. A position qualifies when all of this holds:
 
-- the game is from the last 60 days, had this week's structure (as above) and names its opponent;
-- he was to move, the structure was on the board at that moment, and his move is a stored Mistake or Blunder
-  (the review's own labels: 10 points of winning chances or more);
-- the stored analysis has a verdict for the position before and after, and its best move is not the one he played;
-- the game was not decided: not 85 or more winning chances both before and after, and not 15 or less both.
+- the game is from the last 60 days and had this week's structure (as above);
+- he was to move, the structure was on the board at that moment, and the analysis of the position before and after
+  is stored;
+- the game is open: 25 to 75 winning chances for him;
+- it is quiet (`quiet()`): not in check; no exchange under way; no piece or pawn either side can win by taking it;
+  no mate in one and no mate threat; the stored best line ends with the material it began with; no threat found in
+  the stored "what if he passed" search (`g.thr`, where the game check looked);
+- a move within 3 points of the best is **a move of the plan the structure's lesson teaches** (`PLAN_MOVES`: a
+  pawn break, a piece to its square, a rook to its file, a trade the lesson wants), and it is no check and takes
+  nothing back.
 
-Right answers are the stored best move and any other stored line within 3 points of it, never the move he played.
+Right answers are the plan move (first: it is the one shown), the stored best, and the move he played when the
+analysis of the next position shows it cost 3 points or less. The other stored lines of the quick search are not
+listed (checked against a deep search, they were the ones that fell short): any other move is judged by the engine
+when he plays it.
+
+**The sentence after the answer** says what the plan move does, in the lesson's words ("Rc1 puts a rook on the
+c-file, its open road."), then "In the game you played <move>.". Each sentence is tied to a test of the board, so it
+is true whenever it is shown; a move the lesson has no words for is not asked. Every sentence has its Hebrew.
+
+Limits of the rule: the lines are the ones stored by a quick search, so a deep tactic can slip through, and "good"
+means within 3 points by that search (measured with a deep search, about 1 shown move in 50 is 5 or 6 behind).
+A structure whose games hold no such position uses its set positions only.
 
 **A move as good as the best is never marked wrong.** The stored analysis often holds one line, so another good move
 is not in it. In these positions (days 4 and 7, and their later reviews) a move that is neither a stored right
@@ -136,12 +154,13 @@ review item, and a review that was due stays due. Leaving the step during the ch
 positions of the days are judged as before, by their listed answers.
 
 **How many.** Day 4: up to 2 of its positions. Day 7: up to 3 of its 8. Each takes the place of one hand-written
-position (the last ones); with none the day is as before. The newest games first, one position per game (its
-worst move), and no position twice in a week (also not one the hand-written days show).
+position (the last ones); with none the day is as before. The newest games first, one position per game (the one he
+got most wrong), and no position twice in a week (also not one the hand-written days show).
 
 **The exercise** is the find-the-move step of those days: the same look, "From your game against <name>" above
-the buttons, and "In the game you played <move>." with the answer. Day 4 asks only the move for his own
-positions: there is no written plan to choose for them.
+the buttons (nothing when the game has no name), and the sentences above with the answer. Day 4 asks only the move
+for his own positions: there is no written plan to choose for them. A day already kept (and a review item) from
+before this rule stays as it was.
 
 **When they are looked for.** Only when day 4 or 7 is opened, in slices of about 12 ms, so Today never waits for
 it. What is found (also nothing) is kept with the date the day started
