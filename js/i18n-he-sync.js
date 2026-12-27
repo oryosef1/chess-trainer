@@ -35,7 +35,7 @@ export const HE_SYNC = {
   'Your first game is being analysed. It shows here when it is ready.': 'המשחק הראשון שלך בניתוח. הוא יופיע כאן כשיהיה מוכן.',
   'Only games of ⟦0⟧ minutes or more come in.': 'נכנסים רק משחקים של ⟦0⟧ דקות ומעלה.',
   'Bring in blitz too': 'הוסף גם בליץ',
-  'Games of 10 minutes or more come in, or blitz games when there are none. Bullet games are not used.': 'משחקים של 10 דקות ומעלה נכנסים, ואם אין כאלה, משחקי בליץ. משחקי בולט לא נכנסים.',
+  'Games of ⟦0⟧ minutes or more come in, or blitz games when there are none. Bullet games are not used.': 'משחקים של ⟦0⟧ דקות ומעלה נכנסים, ואם אין כאלה, משחקי בליץ. משחקי בולט לא נכנסים.',
   'No recent rapid games found, so your blitz games are used.': 'לא נמצאו משחקי ראפיד מהזמן האחרון, ולכן משחקי הבליץ שלך נכנסים במקומם.',
   'Bullet games are not used.': 'משחקי בולט לא בשימוש.',
   'Check your username in Settings.': 'תבדוק את שם המשתמש שלך בהגדרות.',

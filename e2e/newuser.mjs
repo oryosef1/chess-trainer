@@ -142,6 +142,14 @@ export async function newuser({ url, browser }) {
     await d.page.evaluate(() => { window.__ct.S.meta.games = 'blitz'; }); await d.go('today', 300); await d.go('games', 900);
     check('empty games: not said to a blitz profile', !(await d.page.$('#rapidonly')), '');
     await d.close();
+
+    const h = await device(u => (/\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync', undefined, 'he');
+    await h.page.fill('#ccu', 'newfriend_demo'); await h.page.click('#ccgo'); await h.page.waitForTimeout(1500);
+    await h.go('games', 1200);
+    const he = await h.page.textContent('#rapidonly').catch(() => '');
+    check('empty games he: says which games come in, in Hebrew', /10 דקות ומעלה/.test(he) && !/[A-Za-z]{2}/.test(he), he);
+    await shot(h.page, 'newuser-empty-games-he');
+    await h.close();
   });
 
   // only blitz: with no rapid game anywhere his blitz games come in, are analysed, and Games says so; only bullet: nothing comes in, said plainly
