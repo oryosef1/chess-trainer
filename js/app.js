@@ -4937,7 +4937,7 @@ async function keepRow(T, trees, base) {
 const noteHtml = (label, text) => (text ? `<div class="helpbox ownnote"><p><b>${esc(label)}</b> <span data-notr translate="no" dir="auto">${esc(text)}</span></p></div>` : '');
 const warnHtml = (moves, n, c) => (c ? `<div class="helpbox warn ownweak"><p>${esc(`The engine prefers ${OWN.plyText(n, c.b)} to your ${OWN.plyText(n, moves[n])}: ${c.x}% against ${c.y}%.`)}</p><button type="button" class="alt" data-chg="${n}">Change a move</button></div>` : '');
 function dropImportNotes(T, imp) {
-  for (const d of LO.dropNotes(Object.values(S.deck).filter(LO.isNoteDocOf(ownDocId(T))), imp, Date.now())) { S.deck[d.id] = d; store.put('deck', d.id, d).catch(() => {}); }
+  for (const d of LO.dropNotes(Object.values(S.deck).filter(LO.isNoteDocOf(ownDocId(T))), imp, Date.now(), ownDocId(T))) { S.deck[d.id] = d; store.put('deck', d.id, d).catch(() => {}); }
 }
 // what the sheet says about p (ownOffer)
 function ownSays(p, T) {

@@ -222,7 +222,11 @@ test('of two moves of his in one position the asked one is written first', () =>
 test('notes a file brought without a line are listed by import, and gone when undone', () => {
   const docs = addNotes([], 'own-white', new Map([['m1', 'one'], ['m2', 'two']]), 'i7', 500).writes;
   assert.deepEqual(noteImports(docs), [{ imp: 'i7', n: 2, at: 500 }]);
-  assert.deepEqual(noteImports(dropNotes(docs, 'i7', 600)), []);
+  assert.deepEqual(noteImports(dropNotes(docs, 'i7', 600, 'own-white')), []);
+  // words two imports brought are listed for both, and stay when one is undone
+  const both = addNotes(docs, 'own-white', new Map([['m1', 'one']]), 'i8', 700).writes;
+  assert.deepEqual(noteImports(both), [{ imp: 'i7', n: 2, at: 500 }, { imp: 'i8', n: 1, at: 500 }]);
+  assert.deepEqual([...noteMap(dropNotes(both, 'i7', 800, 'own-white'))], [['m1', 'one']]);
 });
 
 test('the new sentences are found in Hebrew, with their numbers and moves', async () => {

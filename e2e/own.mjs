@@ -243,7 +243,8 @@ export async function own({ url, browser }) {
         return d;
       };
       const ready = async page => { await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0 && !document.querySelector('#view .skel'), null, { timeout: 90000 }); await sleep(1500); };
-      const docOf = () => { const k = Object.keys(db.data.deck || {}).find(x => x.startsWith('own-')); return k ? { id: k, doc: open1(db.data.deck[k]) } : null; };
+      // the document of the changes: not the notes (-c1) or the checked moves (-w) kept beside it, which may be written first
+      const docOf = () => { const k = Object.keys(db.data.deck || {}).find(x => x.startsWith('own-') && !/-(w|c\d+)$/.test(x)); return k ? { id: k, doc: open1(db.data.deck[k]) } : null; };
       const count = doc => (doc ? { ans: Object.values(doc.ans || {}).filter(e => !e.off).length, lines: Object.values(doc.lines || {}).filter(e => !e.off).length } : null);
       const until = async f => { for (let i = 0; i < 150; i++) { if (f()) return true; await sleep(100); } return false; };
       const board = async (d, sans) => { await d.go('analysis', 1800); await d.toStart(); for (const m of sans) await d.mv(m); await d.page.waitForSelector('#view #ownoffer', { timeout: 15000 }); await d.tap('#view #ownoffer'); await d.tap('#owngo'); await d.tap('#ownx'); };
