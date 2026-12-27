@@ -1,5 +1,5 @@
 {
-"v": "ct-v79",
+"v": "ct-v80",
 "files": {
 "./js/resume.js": "2e20cf7dd210773730ec4980bfb57d81b0f27c2b2a4889c64cda0e69a1154358",
 "./js/openfair.js": "a87b9f414c97c19e3f6f35969b11a6a2d71ba8176e3bc90c78300c072debd082",
@@ -39,7 +39,7 @@
 "./js/skillwork.js": "85a7bdac1bc814f9d7406f40d8b1b6d281d414034478aedc0ba667a31dae31b1",
 "./js/i18n-he-skills.js": "b64f4ab071b1cf8305718ef113c61cdb93ae78d8ddf5066be3c4534a2f0c3681",
 "./js/i18n-he-hebrew.js": "33ec846cc0316b73f0f09a93b0cdf9c964b10a2a462d86f329de2612c595e64f",
-"./js/version.js": "6515984bbbb63c502c8ce9f14c0387b1d10758a3eae9dcdac03fe0931635e711",
+"./js/version.js": "dc5b6eda0fc932bb5f5484ab5069bc210068d7bb1a35c17feb6a212a27987915",
 "./js/memo.js": "927e83198e79d1fc6f322a15f7da49f4cf4adec45009bc4440012997c5d13f92",
 "./js/idle.js": "e5414a3e30ef10af558b8fdd51d524c0dccbd6f52e550360cffb923da78b3a0b",
 "./js/dcache.js": "5db9cf6074d549a8d1a86bc4b4fc731b31ded97a6fc8a840f7c79af32cf961fc",
@@ -80,7 +80,7 @@
 "./js/i18n-he-spar.js": "414271ce4832ac8bd042d919fbb05c9817e6af622ce93026b4f9438a1450c3da",
 "./js/pv.js": "b6904a5bccf8324c636ce784103e91f74b09a079da83a168260ace0f9d5a0af2",
 "./index.html": "32911a30b83046899ba4e9d2003897ba4dcec6db45c974773355d2da49ba91c9",
-"./js/app.js": "7f1e01b39121024b5ef9a095e7772cdb69d8c6f08ed39e785bdbec6428938364",
+"./js/app.js": "91df20b8c39ae582bb47037cc65010813d82f9a4daac47bfe7a35636b3fce58d",
 "./js/looks.js": "7c14137db345295c92aa10472ea6cd1caa26baad61dd25d1279ff98963760cbb",
 "./js/motion.js": "a737895c26855d7fb80ac88f59344003d0d8ea2d7c6bec1eeb8f582061eadbe3",
 "./js/pics.js": "4b99f307d1177defe3a2d8f70b973c95bc3cf7a9175887e612dfa0235b92ecf2",
@@ -125,7 +125,7 @@
 "./data/conv-pz.json": "3ac022feb3709d85ff0a3d2755f5d15b1482bf8c756bb07022f0db5d02d02e38",
 "./data/conv-lesson.json": "cbc4e140cffa19e4411c18c1e60e956ddb8b58d2250ab8c75d4c64de6cf849c0",
 "./js/board.js": "e5febf0aeda80bd0c8a16ca7d9d6560972b0d93825a074d96fba8d958193896e",
-"./js/store.js": "6cc98a41458aa2d23d0734e1458729047db20ed97e65f2b6a445c4e44645e37c",
+"./js/store.js": "9def590711bc46ad13a84af45fcde373ee8075b43c02fb41af9244cb8f0653a9",
 "./js/cards.js": "24ea963bd1715f916d0589fea14361390f93499d64d035e93adc15cc0308c832",
 "./js/plan.js": "50cdaff3b7ed9274d5032697343d69399b18aabba3e2e569903492e3895e3a45",
 "./js/fb.js": "7535027c23d72256ebcda7e5ce9d85a61eb0a4b8e088ad8d61b9eede46cd9e00",
