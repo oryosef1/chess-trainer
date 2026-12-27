@@ -5,6 +5,7 @@ import { sheet } from './ownui.js';
 import { readPgn, decodePgn, MAX_BYTES, MAX_GAMES } from './pgntree.js';
 import { chaptersOf, linesOfChapter, readLines, planImport, MAX_LINES, LINE_CAP } from './ownimport.js';
 import { plyText } from './own.js';
+import { notesFor, addNotes } from './learnown.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = n => String(n); // (no thousands comma: it would split a number in two for the Hebrew)
@@ -56,7 +57,8 @@ function leftOut(plan) {
 }
 
 // o: { tr, starters (the app's starter lines are in use), trees() -> planImport's trees, docs() -> { tree: its document },
-//      add(writes, imp) -> undo(), learn(trees) -> start | null }
+//      add(writes, imp, note documents) -> undo(), notes() -> { tree: its note documents }, noteId(tree), pieces(tree, its new document),
+//      learn(trees) -> start | null }
 export function importSheet(o) {
   const s = sheet(o);
   let run = 0, text = '';
@@ -182,15 +184,22 @@ export function importSheet(o) {
     $('oiadd').onclick = () => {
       const p = plan();            // (again: his changes may have arrived from another device meanwhile)
       if (!p.lines) return update();
-      done(p, o.add(p.writes, imp));
+      // the file's notes, on the moves of the lines as they are with these changes
+      const docs = o.notes(), noted = [];
+      let left = 0;
+      for (const [k, d] of Object.entries(p.writes)) {
+        const n = addNotes(docs[k] || [], o.noteId(k), notesFor(chapters, o.pieces(k, d)), imp, Date.now());
+        noted.push(...n.writes); left += n.left;
+      }
+      done(p, o.add(p.writes, imp, noted), left);
     };
     update();
   };
 
-  const done = (p, undo) => {
+  const done = (p, undo, left = 0) => {
     const go = o.learn(Object.keys(p.writes));
     s.paint(p.lines === 1 ? `${num(p.lines)} line added.` : `${num(p.lines)} lines added.`,
-      `<div class="shacts">${go ? '<button type="button" id="oilearn">Learn the next line</button>' : ''}<button type="button" class="alt" id="ownundo">Undo</button></div>`);
+      `${left ? `<p class="oinote">${left === 1 ? '1 note does not fit and is left out.' : `${num(left)} notes do not fit and are left out.`}</p>` : ''}<div class="shacts">${go ? '<button type="button" id="oilearn">Learn the next line</button>' : ''}<button type="button" class="alt" id="ownundo">Undo</button></div>`);
     if (go) $('oilearn').onclick = () => { s.close(); go(); };
     $('ownundo').onclick = () => { undo(); s.close(); };
   };

@@ -24,8 +24,8 @@ profiles you create. If you ask for a daily reminder, the app does not store the
 [At launch: the plan you chose and its payment status.]
 
 **Opening lines you import.** A PGN file you choose, or text you paste, is read on your device; the file and the text are not kept or
-uploaded. The lines you add from it (their moves and chapter names) are stored only in your account and on your devices. They are not put
-into a game or a PGN you share.
+uploaded. The lines you add from it (their moves, chapter names and notes) are stored only in your account and on your devices. They are not
+put into a game or a PGN you share, and your notes are not sent to be translated.
 
 **On your device.** The app keeps local copies so that it opens fast and works offline: settings and language (`localStorage`),
 a cache of games and engine results, derived positions (IndexedDB), and the app's own files (service worker cache). These stay on your

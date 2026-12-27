@@ -19,7 +19,10 @@ function merge(into, from, title = '') {
   for (const k of from.kids) {
     let d = into.kids.find(x => x.san === k.san);
     if (!d) into.kids.push(d = { san: k.san, kids: [], note: k.note, q: k.q, ...(title ? { title } : {}) });
-    else if (!d.q) d.q = k.q;
+    else {
+      if (!d.q) d.q = k.q;
+      if (k.note && !d.note.includes(k.note)) d.note = d.note ? `${d.note} ${k.note}` : k.note; // (a course with one line a game)
+    }
     merge(d, k, title);
   }
 }

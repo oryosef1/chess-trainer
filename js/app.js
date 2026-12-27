@@ -66,6 +66,7 @@ import * as PGN from './pgn.js'; // PGN export (a game or the analysis board as 
 import { openShare, closeShare } from './pgnshare.js';
 import * as OR from './openreset.js'; // starting an opening over (Openings, More)
 import * as OWN from './own.js'; // his own openings: changes and lines of his own, laid over a tree's lines
+import * as LO from './learnown.js'; // learning them: the order, his notes, the engine on his moves
 import { askSheet, doneSheet, changesSheet } from './ownui.js'; // and their sheets
 import { gameLink } from './gamelink.js'; // the Share sheet
 import { idleWait, slicer } from './idle.js';
@@ -86,7 +87,7 @@ import * as LU from './learnui.js';
 import * as PU from './profileui.js';
 import * as SG from './settingsui.js';
 import { chaptersOf, linesIn, pickNew as pickOpening, followUp, firstSentence } from './openpage.js';
-import { openingsHtml, openingHtml, moreHtml, reviewLabel, nextReason, textReason, findHimHtml, savedHtml, opponentHtml, rememberText, gambitStartHtml, gambitAwayHtml } from './openui.js';
+import { openingsHtml, openingHtml, moreHtml, reviewLabel, nextReason, textReason, goalHtml, findHimHtml, savedHtml, opponentHtml, rememberText, gambitStartHtml, gambitAwayHtml } from './openui.js';
 import { weekSummary, offerWeek, keepWeek, goalFirst } from './weekly.js';
 import { weeklyHtml, weekOffer, weekLink } from './weeklyui.js';
 import * as motion from './motion.js';
@@ -803,7 +804,7 @@ function applyJournal(all, prior) {
         if (!th || !MG.same(map, th.cards)) rewrite.push(j);
       } else {
         const ours = store.unpackDoc(j.body), t = theirs && store.unpackDoc(theirs);
-        if (ours.kind === 'own') { // (opening changes merge entry by entry, whichever was written later)
+        if (MG.isOwnDoc(ours)) { // (opening changes merge entry by entry, whichever was written later)
           const m = MG.mergeItem(t, ours);
           if (!t || m !== t) { put({ ...m, wt: Math.max(at, j.n || 0) }); rewrite.push(j); }
           continue;
@@ -1890,7 +1891,7 @@ function anaShut() {
   if (A.tb) window.__tb = A.tb;
   return A;
 }
-function anaClose() { const A = anaShut(); if (!A) return; barPaint(); window.scrollTo(0, A.y); }
+function anaClose() { const A = anaShut(); if (!A) return; barPaint(); window.scrollTo(0, A.y); if (A.onClose) A.onClose(); }
 
 /* ---- Flip the board (the top bar's, F), on every screen with a board ---- */
 // FLIPPED: the boards are turned from their screen's own orientation. It lasts while the screen is open: the next board of the same drill
@@ -4103,7 +4104,7 @@ function vOpenings() {
   const dueN = allDueN(), nl = nextLine(planTrees(), !!TREES.white.parked), next = nl && nl.P;
   const main = dueN ? { id: 'opgo', label: reviewLabel(dueN) } : next ? { id: 'opgo', label: 'Learn the next line' } : null;
   const quiet = dueN && next ? { id: 'oplearn', label: 'Learn the next line' } : null;
-  const reason = dueN ? '' : next ? nextReason(next.name, nl.T.name) : textReason('Nothing to review today.'); // (with moves due the footer is the two buttons alone)
+  const reason = dueN ? '' : next ? nextReason(next.name, nl.T.name, goalOf(next)) : textReason('Nothing to review today.'); // (with moves due the footer is the two buttons alone)
   const X = preps.length ? dayState().X : null, plines = X ? [X.prepNote, X.prepFull].filter(Boolean) : [];
   const mine = ownChanges().length;
   const more = `${repSwitchHtml()}${alapinHtml()}
@@ -4793,7 +4794,7 @@ store.onOwnMerged((id, doc) => {
   const mine = S.deck[id], m = MG.mergeItem(mine, doc);
   if (mine && m === mine) return;
   if (mine) replaceInPlace(mine, m); else S.deck[id] = jcopy(m);
-  ownChanged();
+  if (m.kind === 'own') ownChanged(); // (his notes and the engine's checks change no line)
 });
 // every line that can hold progress in a tree: also those his changes cut short or took away (starting the opening over takes them too)
 function allLinesOf(T) {
@@ -4831,13 +4832,48 @@ async function ownWeak(p, T, alive) {
   const o = { nodes: engine.budget('quick'), multipv: 1, front: true };
   // a change: its own move, then those after it; a new line: its new moves (never more than six, so the answer comes while the sheet is up)
   for (let i = p.ply, n = 0; i < moves.length && n < 6 && alive(); i += 2, n++) {
-    const best = (await search(fens[i], o)).l[0]; if (!best || !best.pv || !best.pv[0]) continue;
-    const bestSan = uciToSan(fens[i], best.pv[0]); if (!bestSan || bestSan === moves[i]) continue;
-    const after = (await search(fens[i + 1], o)).l[0]; if (!after) continue;
-    const x = Math.round(winFor(best, T.side)), y = Math.round(winFor(after, T.side));
-    if (x - y >= 10) return `The engine prefers ${OWN.plyText(i, bestSan)}: ${x}% against ${y}%.`;
+    const r = await LO.checkMove({ search, uciToSan, winFor }, fens, moves, i, T.side, o);
+    if (!r) continue;
+    keepChecks(T, { [LO.moveKey(CD.posKey(fens[i]), moves[i])]: r });
+    if (r.b) return `The engine prefers ${OWN.plyText(i, r.b)}: ${r.x}% against ${r.y}%.`;
   }
   return null;
+}
+// what the engine said about his moves is kept (kind 'ownseen'), so no move is looked at twice
+function keepChecks(T, found) {
+  const id = LO.seenId(ownDocId(T)), d = S.deck[id] || { id, kind: 'ownseen', checks: {} }, at = Date.now();
+  S.deck[id] = { ...d, last: at, checks: { ...d.checks, ...Object.fromEntries(Object.entries(found).map(([k, r]) => [k, { at, ...r }])) } };
+  store.put('deck', id, S.deck[id]).catch(() => {});
+}
+// the moves of his line, looked at while the lesson goes on; the lesson never waits for it
+const checking = new Set();
+async function ownCheck(T, P, alive) {
+  const search = (window.__ct && window.__ct.retrySearch) || (engine.crashed() ? null : (f, o) => engine.search(f, o));
+  if (!search) return;
+  const moves = P.moves.split(' '), { fen } = CD.walkPiece(P), book = LO.movesOfLines(T.base || T.P.filter(x => !x.own));
+  const list = LO.toCheck(P, T.side, T.skip, book, (S.deck[LO.seenId(ownDocId(T))] || {}).checks || {}).filter(x => !checking.has(x.key));
+  for (const x of list) checking.add(x.key);
+  const o = { nodes: engine.budget('quick'), multipv: 1 };
+  try {
+    for (const { ply, key } of list) {
+      if (!alive()) break;
+      const r = await LO.checkMove({ search, uciToSan, winFor }, fen, moves, ply, T.side, o);
+      if (r) keepChecks(T, { [key]: r });
+    }
+  } finally { for (const x of list) checking.delete(x.key); }
+}
+// a line in a lesson or on its page: his notes, the engine's word on a move of his line, in how many of his games he got this far
+function ownLesson(T, P) {
+  const id = ownDocId(T), { pos } = CD.walkPiece(P), moves = P.moves.split(' ');
+  const notes = LO.noteMap(Object.values(S.deck).filter(LO.isNoteDocOf(id)));
+  const warn = n => { const c = P.own && ((S.deck[LO.seenId(id)] || {}).checks || {})[LO.moveKey(pos[n], moves[n])]; return c && c.b ? c : null; };
+  return { note: n => notes.get(LO.moveKey(pos[n], moves[n])), warn, games: n => (P.own ? LO.playedUpTo(S.games, T.side, moves, n + 1) : 0) };
+}
+// someone else's text, as text: never HTML, never translated
+const noteHtml = (label, text) => (text ? `<div class="helpbox ownnote"><p><b>${esc(label)}</b> <span data-notr translate="no" dir="auto">${esc(text)}</span></p></div>` : '');
+const warnHtml = (moves, n, c) => (c ? `<div class="helpbox warn ownweak"><p>${esc(`The engine prefers ${OWN.plyText(n, c.b)} to your ${OWN.plyText(n, moves[n])}: ${c.x}% against ${c.y}%.`)}</p><button type="button" class="alt" data-chg="${n}">Change a move</button></div>` : '');
+function dropImportNotes(T, imp) {
+  for (const d of LO.dropNotes(Object.values(S.deck).filter(LO.isNoteDocOf(ownDocId(T))), imp, Date.now())) { S.deck[d.id] = d; store.put('deck', d.id, d).catch(() => {}); }
 }
 // what the sheet says about p (ownOffer)
 function ownSays(p, T) {
@@ -4876,7 +4912,7 @@ function ownList(onClose) {
       lines: c.t === 'ans' ? [`${OWN.plyText(c.ply, c.san)} instead of ${OWN.plyText(c.ply, c.was)}`]
         : c.t === 'imp' ? [`${c.n} ${c.n === 1 ? 'line' : 'lines'} from a PGN file`] : [c.name, c.removed ? 'Line removed' : 'Line added'],
       sub: c.T.name,
-      undo: () => { ownWrite(c.T, d => OWN.undoChange(d, { t: c.t, k: c.k }, c.T.base || c.T.P, c.T, Date.now())); },
+      undo: () => { ownWrite(c.T, d => OWN.undoChange(d, { t: c.t, k: c.k }, c.T.base || c.T.P, c.T, Date.now())); if (c.t === 'imp') dropImportNotes(c.T, c.k); },
     })),
   });
 }
@@ -4886,11 +4922,15 @@ function ownImport(after) {
     tr: trNow, starters: SR.useStarter(S.meta),
     trees: () => activeTrees().map(T => ({ key: T.key, id: ownDocId(T), side: T.side, slot: T.slot, skip: T.skip, gambit: T.gambit, P: T.base || T.P, order: T.baseOrder || T.order })),
     docs: () => Object.fromEntries(activeTrees().map(T => [T.key, ownDoc(T)]).filter(x => x[1])),
-    add: (writes, imp) => {
+    notes: () => Object.fromEntries(activeTrees().map(T => [T.key, Object.values(S.deck).filter(LO.isNoteDocOf(ownDocId(T)))])),
+    noteId: k => ownDocId(TREES[k]),
+    pieces: (k, d) => { const T = TREES[k], r = OWN.applyOwn(T.base || T.P, T.baseOrder || T.order, d, T); return r ? r.P : T.base || T.P; },
+    add: (writes, imp, noteDocs = []) => {
       const keys = Object.keys(writes);
+      for (const d of noteDocs) { S.deck[d.id] = d; store.put('deck', d.id, d).catch(() => {}); }
       for (const k of keys) ownSave(ownDocId(TREES[k]), writes[k]);
       after();
-      return () => { for (const k of keys) { const T = TREES[k]; ownWrite(T, d => OWN.undoChange(d, { t: 'imp', k: imp }, T.base || T.P, T, Date.now())); } after(); };
+      return () => { for (const k of keys) { const T = TREES[k]; ownWrite(T, d => OWN.undoChange(d, { t: 'imp', k: imp }, T.base || T.P, T, Date.now())); dropImportNotes(T, imp); } after(); };
     },
     learn: keys => { const nl = nextLine(keys.map(k => TREES[k]).filter(T => !T.off), false); return nl && nl.P ? () => startLearn(nl.P) : null; },
   })).catch(() => {});
@@ -5122,8 +5162,17 @@ const treeNext = (T, { deep = false } = {}) => {
   // the position it starts from (learning review 2026-12-17, finding 3; a prep tree is for one game and is learned whole)
   const reach = treeReach(T), reg = regOf(T);
   const base = [...new Set([...(T.order || []).map(id => T.P.find(x => x.id === id)).filter(Boolean), ...T.P])];
-  return T.P.filter(P => !pieceItem(P) && treeUnlocked(T, P) && (deep || !PL.deepWaits({ from: P.from || 0, reached: reach.get(reg.startPos[P.id]) || 0, exempt: !!T.prep }))).sort((a, b) => (reach.get(reg.startPos[b.id]) || 0) - (reach.get(reg.startPos[a.id]) || 0) || base.indexOf(a) - base.indexOf(b))[0];
+  const open = base.filter(P => !pieceItem(P) && treeUnlocked(T, P) && (deep || !PL.deepWaits({ from: P.from || 0, reached: reach.get(reg.startPos[P.id]) || 0, exempt: !!T.prep })));
+  const first = [...open].sort((a, b) => (reach.get(reg.startPos[b.id]) || 0) - (reach.get(reg.startPos[a.id]) || 0) || base.indexOf(a) - base.indexOf(b))[0];
+  // among his own lines: the one he will meet most (js/learnown.js); a tie keeps the order of his file
+  return first && first.own ? LO.byMeet(open.filter(P => P.own), T.side, T.skip, reach)[0] : first;
 };
+// the chapter of the next line of his, as the goal ("Chapter 3: 4 of 12 lines learned"), over every opening its file went into
+function goalOf(P) {
+  if (!P || !P.own) return null;
+  const all = activeTrees(), side = treeOf(P).side, imp = x => { for (const T of all) { const e = ((ownDoc(T) || {}).lines || {})[x.own]; if (e) return e.imp || ''; } return ''; };
+  return LO.chapterGoal(P, all.filter(T => T.side === side).flatMap(T => T.P), x => !!pieceItem(x), imp);
+}
 // what he can learn next by hand: when only the deep lines wait, those too (Today's plan keeps them back, a page never does)
 const treeNextAny = T => treeNext(T) || treeNext(T, { deep: true });
 // any line, any time: due moves, the day's count and the age of the opening never stop it
@@ -5196,7 +5245,7 @@ function vTree(T, { show = '' } = {}) {
   });
   const main = dueN ? { id: 'rev', label: reviewLabel(dueN) } : next ? { id: 'learn', label: 'Learn the next line' } : null;
   const quiet = dueN && next ? { id: 'learn', label: 'Learn the next line' } : null;
-  const reason = dueN ? '' : next ? nextReason(next.name) : textReason('Moves come back on their own schedule: the better you know one, the later.');
+  const reason = dueN ? '' : next ? nextReason(next.name, '', goalOf(next)) : textReason('Moves come back on their own schedule: the better you know one, the later.');
   const pendHtml = pendN ? `<p class="oppend" id="pend">${pendN} new move${pendN > 1 ? 's come' : ' comes'} back at ${hhmm(pendAt)} · <a href="#${T.route}" id="pendrev"><b>Review now</b></a></p>` : '';
   // at most 12 actions before a chapter is opened: back, the chapters, More, the buttons, and Review now where it fits
   const pendInline = 2 + chapters.length + (main ? 1 : 0) + (quiet ? 1 : 0) + 1 <= 12;
@@ -5422,6 +5471,7 @@ function vCaroLine(...parts) {
   view.querySelector('.panel.bs').dataset.page = 'line';
   $('#prompt').innerHTML = P.plan ? `<span data-notr>${esc(firstSentence(trNow(P.plan.text)))}</span>` : '';
   $('#why').innerHTML = `${parked ? '<div class="helpbox warn" id="parkednote"><p>This line is switched off, so nothing from it comes up. Your progress is saved. To switch it back on: <a href="#openings">Openings</a>.</p></div>' : ''}
+    ${parked || !P0.own ? '' : (() => { const o = ownLesson(T, P0), n = moves.findIndex((m, i) => o.warn(i)); return n < 0 ? '' : warnHtml(moves, n, o.warn(n)); })()}
     <div id="expl" class="explwrap"></div>
     ${moreHtml(`${P.plan ? `<div class="helpbox"><p><b>The plan from here</b></p><p>${esc(P.plan.text)}</p></div>` : ''}
       ${it && P0.from >= 2 ? leadRow() : ''}
@@ -5463,6 +5513,7 @@ function vCaroLine(...parts) {
   wireLead();
   // "Change a move": the analysis board on this line, where "Play 8.h3 from now on" comes with the first other move of his
   if ($('#ownchange')) $('#ownchange').onclick = () => anaOpen({ moves: end.u, color: T.side, hint: true });
+  for (const bt of view.querySelectorAll('#why [data-chg]')) bt.onclick = () => anaOpen({ moves: end.u.slice(0, +bt.dataset.chg), color: T.side, hint: true });
   if ($('#ownremove')) $('#ownremove').onclick = () => {
     const h = P0.own; let gone = true;
     const undo = ownWrite(T, d => OWN.removeLine(d, h, Date.now()));
@@ -5521,7 +5572,7 @@ function runPieces(queue, { onDone = null } = {}) {
     const { sur, check } = offer ? surKnown(lines) : { sur: null };
     const surBtn = sur ? `<button type="button" class="alt" id="sursee">${surTitle(sur)}</button>` : '';
     resultScreen(row[0].name, T.route, 'Done',
-      `<p>${rememberText(r.n, r.total, r.more)}${r.more ? '' : '.'}${nx ? ` <span>Next:</span> <span>${esc(nx.name)}</span>.` : ''}</p>`,
+      `<p>${rememberText(r.n, r.total, r.more)}${r.more ? '' : '.'}${nx ? ` <span>Next:</span> <span>${esc(nx.name)}</span>.` : ''}</p>${goalOf(nx) ? `<p class="note" id="goal">${goalHtml(goalOf(nx))}</p>` : ''}`,
       nx ? `${surBtn || '<button type="button" class="alt" id="sparit">Play it out</button>'}<button type="button" id="more">${own ? 'Learn the next one' : `<span>Learn next:</span> <span>${esc(other.T.name)}</span>`}</button>`
         : `${surBtn || '<button type="button" class="alt" id="totree">Back to the opening</button>'}<button type="button" id="sparit">Play it out</button>`);
     if (nx && sur) menuAdd(view, [['sparit', 'Play it out']]); // (one quiet button: the surprise has it)
@@ -5964,6 +6015,9 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
   const known = knownOf(T), asked = new Set(newPlies(P0, mine, known));
   const P = { ...P0, why: fullWhy(P0), qFrom: P0.from, from: knownStart(P0, mine, known) };
   const sidP = SID; if (mode === 'learn' && !fromMemory && !redrawn) paceStart('newmove', 1); // (drawn again: the same session, its time runs on)
+  // his own line: its moves are looked at by the engine while the lesson goes on (nothing waits for it); his notes and what is counted
+  if (mode === 'learn' && !fromMemory && [P0, ...also].some(x => x.own)) ownCheck(T, P0, () => sidP === SID).catch(() => {});
+  const his = ownLesson(T, P0), warned = new Set();
   const moves = P.moves.split(' ');
   const ucis = []; { const c = new Chess(); for (const m of moves) ucis.push(c.move(m).lan); }
   const fenAt = n => { const c = new Chess(); for (let j = 0; j < n; j++) c.move(moves[j]); return c.fen(); };
@@ -6045,9 +6099,23 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
   // A joined lesson says so at its first move: it opens under the longer line's name (joinLesson)
   const joined = also.length ? `<p class="note" id="joined"><span>These lines are learned together:</span> ${[...also, P0].map(L => `<b>${esc(L.name)}</b>`).join('<i data-notr> · </i>')}</p>` : '';
   const joinedAt = n => (n === Math.min(...asked) ? joined : '');
+  // the notes of his file on the move he is asked and on the reply that led to it
+  const notesAt = n => (n > 0 ? noteHtml(`Your note on ${heLabel(n - 1)}:`, his.note(n - 1)) : '') + noteHtml('Your note:', his.note(n));
+  // the engine's one sentence on a move of his line, with the way to change it
+  const warnAt = n => { const c = his.warn(n); if (!c) return ''; warned.add(n); return warnHtml(moves, n, c); };
+  const wireWarn = () => {
+    for (const bt of $('#why').querySelectorAll('[data-chg]')) bt.onclick = () => {
+      anaOpen({ moves: ucis.slice(0, +bt.dataset.chg), color: T.side, hint: true });
+      // back with another move kept: this lesson's line is no more
+      if (ANA) ANA.onClose = () => { if (!T.P.some(x => x.id === P0.id && x.moves === P0.moves)) { AT.clear(flow); cleanup(); go(T.route); } };
+    };
+  };
   const showWhy = n => {
     const r = P.why[moves[n]], said = r || (P.own || P.cut ? `Your line plays ${heLabel(n)}.` : ''); // (his own line: only what is certain)
-    $('#why').innerHTML = joinedAt(n) + (said ? `<div class="helpbox"><p>${esc(said)}</p></div>` : ''); // (the line above already names the move)
+    const times = r ? 0 : his.games(n);
+    $('#why').innerHTML = joinedAt(n) + (said ? `<div class="helpbox"><p><span>${esc(said)}</span>${times ? ` <span>${times === 1 ? 'You played this in 1 game.' : `You played this in ${times} games.`}</span>` : ''}</p></div>` : '') // (the line above already names the move)
+      + notesAt(n) + warnAt(n);
+    wireWarn();
   };
   // a question or the plan needs the room: the move strip and the step buttons step aside (the board stays where it is)
   const bare = on => { for (const id of ['#bnav', '#lm', '#phase']) $(id).hidden = on; };
@@ -6112,7 +6180,7 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
         }
       }
       sfx.bad(); miss(); shownNow = true;
-      const why = P.why[moves[k]], one = oneLine(trNow(why || ''), 17, why || ''), rest = why && trNow(why) !== one ? `<div class="helpbox"><p>${esc(why)}</p></div>` : '';
+      const why = P.why[moves[k]], one = oneLine(trNow(why || ''), 17, why || ''), rest = (why && trNow(why) !== one ? `<div class="helpbox"><p>${esc(why)}</p></div>` : '') + notesAt(k);
       bsSet(view, 'wrong', { say: one || `The move is ${moves[k]}. Play it.`, why: moreBox(rest), act: btns(rest && ['more', 'Show me', 'alt']) });
       if (one) $('#phase').textContent = `Play ${moves[k]}.`; // the small line names the move when the sentence does not
       wireMore(view);
@@ -6239,8 +6307,9 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
   // the end of a lesson: what was learned, and Next
   const ended = (made, state, why) => {
     const rest = earlier();
-    bsSet(view, state, { prompt: '', say: '', why: `${why}${moreBox(rest && `<div class="helpbox">${rest}</div>`)}`, act: btns(rest && ['more', 'Show me', 'alt'], ['nx', 'Next']) });
-    wireMore(view, true);
+    const late = moves.findIndex((m, i) => !warned.has(i) && his.warn(i)); // (the engine answered after the move was taught)
+    bsSet(view, state, { prompt: '', say: '', why: `${why}${late < 0 ? '' : warnAt(late)}${moreBox(rest && `<div class="helpbox">${rest}</div>`)}`, act: btns(rest && ['more', 'Show me', 'alt'], ['nx', 'Next']) });
+    wireMore(view, true); wireWarn();
     bare(false); if (NAVP) NAVP(); // the line's moves and the small line again
     $('#phase').textContent = madeSay(made);
     $('#nx').onclick = done;

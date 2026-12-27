@@ -140,3 +140,6 @@ main:has(> .t2.opp){padding:8px 16px env(safe-area-inset-bottom)}
 .orsheet .oiout{margin:0 0 6px}
 .orsheet .oiout small{display:block;text-align:start;color:var(--soft);font-size:calc(13px*var(--desk-scale,1));overflow-wrap:anywhere}
 .orsheet .oich button{flex:none;min-height:44px}
+/* a note of his file, in the lesson: its own lines under the label, and it scrolls when long */
+.helpbox.ownnote span[data-notr]{display:block;max-height:7.5em;overflow-y:auto;overflow-wrap:anywhere}
+.helpbox.ownweak button{margin-top:4px}
