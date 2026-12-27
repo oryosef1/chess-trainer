@@ -104,6 +104,7 @@ export function surpriseFine(item, g, margin) {
 export function quizPly(moves, from, mine, quiz) {
   const fresh = n => { const c = new Chess(); for (let j = 0; j < n; j++) c.move(moves[j]); return c; };
   const legal = (n, o) => { try { return !!fresh(n).move(typeof o === 'object' ? o.san : o); } catch (e) { return false; } };
+  if (!quiz) return -1; // (a line of his own has none)
   let first = -1;
   for (let i = Math.max(0, from); i < moves.length; i++) {
     if (i % 2 !== mine || moves[i] !== quiz.before) continue;

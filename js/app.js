@@ -5240,20 +5240,21 @@ function vCaroLine(...parts) {
   const parked = !!T.parked && T.parked.includes(P0);
   const it = pieceItem(P0), st = it && !parked ? pieceStats(T, P0) : null;
   // the quiz comes before the first of my own moves with that name (the same move name can come earlier for the other side)
+  // (a line of his own, or one that ends early because he changed a move, has no question and no plan: js/own.js)
   const Q = P.quiz; let qk = quizPly(moves, P0.from, T.side === 'w' ? 0 : 1, Q); // the same rule as piece(): my own move, from the line's first new move on (OP-2)
-  if (qk < 0) qk = Math.max(0, moves.indexOf(Q.before));
-  const qfen = sanLine(moves.slice(0, qk).join(' ')).fen;
-  const wrong = Q.options.filter((o, i) => i !== Q.answer && typeof o === 'object' && !(Q.fine || []).includes(o.san));
-  const trap = TRAPS[P.id] || P0.trap;
+  if (qk < 0 && Q) qk = Math.max(0, moves.indexOf(Q.before));
+  const qfen = Q ? sanLine(moves.slice(0, qk).join(' ')).fen : null;
+  const wrong = Q ? Q.options.filter((o, i) => i !== Q.answer && typeof o === 'object' && !(Q.fine || []).includes(o.san)) : [];
+  const trap = P0.cut ? null : TRAPS[P.id] || P0.trap;
   // the board screen (js/bscreen.js): the board, the moves, one sentence of the plan, what people play here, one main button; the rest behind one closed "More"
   const due = st ? st.due : 0;
   view.innerHTML = bsHtml(topbar(P.name, { sub: parked ? 'Switched off' : it ? `Learned · ${!st.n ? 'no moves yet' : due ? `${due} of ${st.n} moves due` : `next move ${egDaysLike(st.nextDue)}`}` : 'Not learned yet', close: T.route }),
     { nav: navHtml(), extra: `<p class="linemoves">${inPairs(moves.map((m, n) => `${n % 2 === 0 ? (n / 2 + 1) + '.' : ''}${m}`))}</p>` });
   view.querySelector('.panel.bs').dataset.page = 'line';
-  $('#prompt').innerHTML = `<span data-notr>${esc(firstSentence(trNow(P.plan.text)))}</span>`;
+  $('#prompt').innerHTML = P.plan ? `<span data-notr>${esc(firstSentence(trNow(P.plan.text)))}</span>` : '';
   $('#why').innerHTML = `${parked ? '<div class="helpbox warn" id="parkednote"><p>This line is switched off, so nothing from it comes up. Your progress is saved. To switch it back on: <a href="#openings">Openings</a>.</p></div>' : ''}
     <div id="expl" class="explwrap"></div>
-    ${moreHtml(`<div class="helpbox"><p><b>The plan from here</b></p><p>${esc(P.plan.text)}</p></div>
+    ${moreHtml(`${P.plan ? `<div class="helpbox"><p><b>The plan from here</b></p><p>${esc(P.plan.text)}</p></div>` : ''}
       ${it && P0.from >= 2 ? leadRow() : ''}
       ${wrong.length ? `<h3>Natural moves that are wrong</h3><div class="list">${wrong.map((o, i) => `<button type="button" class="item" data-w="${i}"><span><b>${esc(o.t)}</b></span></button>`).join('')}</div><div id="wwhy"></div>` : ''}
       ${trap ? `<h3>A trap to know</h3><div class="helpbox warn"><p>${esc(trap.text)}</p><div id="trap"></div></div>` : ''}
@@ -5299,7 +5300,7 @@ function vCaroLine(...parts) {
     cleanup();
     view.innerHTML = `${topbar(P.name, { sub: `Play on · You are ${T.you}. The engine plays ${T.him}.`, close: T.line + '-' + P.id })}
       <div class="boardwrap"><div class="board" id="b"></div></div>
-      <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div><p class="note"><b>The plan:</b> ${esc(P.plan.text)}</p><div class="row" id="actions"></div></section>`;
+      <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div>${P.plan ? `<p class="note"><b>The plan:</b> ${esc(P.plan.text)}</p>` : ''}<div class="row" id="actions"></div></section>`;
     board = new Board($('#b'), { fen: end.fen, orientation: T.side });
     playOut({ startFen: end.fen, color: T.side, lastUci: end.u[end.u.length - 1], from: { start: ANA_START, moves: end.u }, title: 'The line is over: now play the middlegame.', onExit: () => go(T.line + '-' + P.id) });
   };
@@ -5689,7 +5690,7 @@ function pieceRun(run, sess, done) {
   async function reveal(word = 'Not this', cost = '') {
     slip(); tries = 2; shownNow = true; board.disable();
     await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); board.arrow(ucis[k], 'good');
-    const why = P.why[moves[k]], bad = wrong.length && moves[k] === P.quiz.before ? (P.quiz.options || []).find(o => typeof o === 'object' && o.san === wrong[wrong.length - 1] && o.why) : null;
+    const why = P.why[moves[k]], bad = wrong.length && P.quiz && moves[k] === P.quiz.before ? (P.quiz.options || []).find(o => typeof o === 'object' && o.san === wrong[wrong.length - 1] && o.why) : null;
     answerShown(word, why, bad, curNote ? notePrompt(curNote) : '', cost);
     board.enable(T.side);
   }
@@ -5826,10 +5827,11 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
     more: showable, show: async () => { if (!showable()) return; const u = ucis[k]; board.disable(); await board.play(u, true); return onMove(u); } });
   if (window.__ct) window.__ct.line = { k: () => k, errors: () => errors, moves, newFirst, asked: [...asked], round: () => round, redo: () => redo, weak: () => [...weak], id: P0.id, also: also.map(x => x.id), tree: T.key };
   const toStart = async () => { k = startAt(); paint(); await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); };
+  const steps = P.plan ? 3 : 2; // (a line with no plan ends after the second)
   const phase = () => {
     if ($('#irem')) $('#irem').hidden = round !== 'guided';
-    $('#phase').textContent = knew ? 'You learned this line before: play it from memory.' : round === 'guided' ? 'Step 1 of 3: learn it.'
-      : redo ? 'Step 2 of 3: the ones you missed.' : 'Step 2 of 3: from memory.';
+    $('#phase').textContent = knew ? 'You learned this line before: play it from memory.' : round === 'guided' ? `Step 1 of ${steps}: learn it.`
+      : redo ? `Step 2 of ${steps}: the ones you missed.` : `Step 2 of ${steps}: from memory.`;
   };
   const paint = () => {
     $('#rp').hidden = !(startAt() > 0 && k > 0);
@@ -5866,8 +5868,8 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
   const joined = also.length ? `<p class="note" id="joined"><span>These lines are learned together:</span> ${[...also, P0].map(L => `<b>${esc(L.name)}</b>`).join('<i data-notr> · </i>')}</p>` : '';
   const joinedAt = n => (n === Math.min(...asked) ? joined : '');
   const showWhy = n => {
-    const r = P.why[moves[n]];
-    $('#why').innerHTML = joinedAt(n) + (r ? `<div class="helpbox"><p>${esc(r)}</p></div>` : ''); // (the line above already names the move)
+    const r = P.why[moves[n]], said = r || (P.own || P.cut ? `Your line plays ${heLabel(n)}.` : ''); // (his own line: only what is certain)
+    $('#why').innerHTML = joinedAt(n) + (said ? `<div class="helpbox"><p>${esc(said)}</p></div>` : ''); // (the line above already names the move)
   };
   // a question or the plan needs the room: the move strip and the step buttons step aside (the board stays where it is)
   const bare = on => { for (const id of ['#bnav', '#lm', '#phase']) $(id).hidden = on; };
@@ -5985,7 +5987,7 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
   }
   // The line's question comes after the line, never in the middle of it: the board goes back to the position it is about
   function ask(then) {
-    const n = quizDone ? -1 : moves.findIndex((m, i) => i >= P.qFrom && i % 2 === mine && m === P.quiz.before);
+    const n = quizDone || !P.quiz ? -1 : moves.findIndex((m, i) => i >= P.qFrom && i % 2 === mine && m === P.quiz.before);
     if (n < 0) return false;
     board.disable(); asking = true;
     (async () => {
@@ -6032,43 +6034,53 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
   }
   // the shorter lines of a joined lesson have their own question and plan: not asked, shown under "Show me" at the end
   const earlier = () => also.map(L => {
-    const Q = L.quiz, o = Q && Q.q !== P.quiz.q ? Q.options[Q.answer] : null;
+    const Q = L.quiz, o = Q && (!P.quiz || Q.q !== P.quiz.q) ? Q.options[Q.answer] : null;
     const quizText = o ? `<p>${esc(Q.q)}</p><p><b>The answer:</b> <span>${esc(o.t || o)}</span></p>${o.why ? `<p>${esc(trNow(o.why).replace(/^(?:Right|נכון)[.!]\s*/, ''))}</p>` : ''}` : '';
-    const planText = L.plan.text !== P.plan.text ? `<p>${esc(L.plan.text)}</p>` : '';
+    const planText = L.plan && (!P.plan || L.plan.text !== P.plan.text) ? `<p>${esc(L.plan.text)}</p>` : '';
     return quizText || planText ? `<p><b>${esc(L.name)}</b></p>${quizText}${planText}` : '';
   }).join('');
+  // what a finished lesson keeps: its lines' marks and the new cards -> the cards made
+  const learnLines = () => {
+    // the marker says the piece is learned; the moves of its whole line that are not cards yet become cards (a second look in 30 minutes)
+    // (a wrong answer about the plan counts nowhere, as before)
+    const ctx = nowCtx(), made = [...also, P0].flatMap(L => CD.learnPiece({ reg: regOf(T), cards: cardsOf(T), P: L, ...ctx }));
+    AT.clear(flow); // finished
+    // what was still wrong at its last try takes the usual slip: a new card keeps its second look in 30 minutes, an older one is due by tomorrow
+    const cards = cardsOf(T), slips = [...weak].map(n => CD.cardIdAt(regOf(T), CD.posKey(fenAt(n)), moves[n])).filter(id => cards[id]);
+    for (const id of slips) { const c = cards[id], x = CD.review(c, 1, { ...ctx, id }); cards[id] = made.includes(id) ? { ...x, due: c.due, at: c.at } : { ...x, due: c.due < x.due ? c.due : x.due }; }
+    if (made.length || slips.length) saveCards(T);
+    paceStop(made.length); const dl = daily(); if (planTrees().includes(T)) { dl.newMoves = (dl.newMoves || 0) + made.length; (dl.newBy ||= {})[T.key] = (dl.newBy[T.key] || 0) + made.length; } saveMeta(); // a prep that is off is outside the budget
+    addXP(2 * made.length, 'new moves');
+    for (const L of [...also, P0]) {
+      const item = { id: 'k-' + L.id, kind: 'caro2', piece: L.id, due: addDays(ctx.today, 1), step: -1, reps: 0, lapses: 0, learnedAt: ctx.now };
+      S.deck[item.id] = item; store.put('deck', item.id, item).catch(() => {});
+    }
+    return made;
+  };
+  const madeSay = made => (made.length ? `${made.length} new move${made.length > 1 ? 's' : ''}. Play ${made.length > 1 ? 'them' : 'it'} right tomorrow and the line counts.` : 'Learned. Every move in it was already one of your cards.');
+  // the end of a lesson: what was learned, and Next
+  const ended = (made, state, why) => {
+    const rest = earlier();
+    bsSet(view, state, { prompt: '', say: '', why: `${why}${moreBox(rest && `<div class="helpbox">${rest}</div>`)}`, act: btns(rest && ['more', 'Show me', 'alt'], ['nx', 'Next']) });
+    wireMore(view, true);
+    bare(false); if (NAVP) NAVP(); // the line's moves and the small line again
+    $('#phase').textContent = madeSay(made);
+    $('#nx').onclick = done;
+  };
   function planStep() {
     // the plan is about the end of the line: after a missed move played again, or the line's own question, the board is elsewhere
     if (k !== ucis.length) { k = ucis.length; paint(); board.set(fenAt(k), false).then(() => { if (sidP === SID) board.lastMove(ucis[k - 1]); }); }
-    $('#phase').textContent = knew ? 'Last: the plan.' : 'Step 3 of 3: the plan.';
+    if (P.plan) $('#phase').textContent = knew ? 'Last: the plan.' : 'Step 3 of 3: the plan.';
     // the question first, without the plan's text; one tap answers it, and the text is then the one explanation
+    if (!P.plan) { asking = false; $('#msg').className = 'msg'; return ended(learnLines(), 'right', ''); }
     board.disable(); asking = true; if (NAVP) NAVP();
     const opts = shuffle(P.plan.options.map((t, i) => ({ t, ok: i === P.plan.answer })));
     bsSet(view, 'ask', { prompt: P.plan.q, msg: '', say: '', act: '', why: `<div class="list" id="qopts" data-plan="1">${opts.map((o, i) => `<button type="button" class="alt" data-i="${i}">${esc(o.t)}</button>`).join('')}</div>` }); bare(true);
     keep(true);
     for (const bt of $('#qopts').querySelectorAll('button')) bt.onclick = () => {
       const o = opts[+bt.dataset.i]; asking = false; o.ok ? sfx.good() : sfx.bad();
-      // the marker says the piece is learned; the moves of its whole line that are not cards yet become cards (a second look in 30 minutes)
-      // (a wrong answer about the plan counts nowhere, as before)
-      const ctx = nowCtx(), made = [...also, P0].flatMap(L => CD.learnPiece({ reg: regOf(T), cards: cardsOf(T), P: L, ...ctx }));
-      AT.clear(flow); // finished
-      // what was still wrong at its last try takes the usual slip: a new card keeps its second look in 30 minutes, an older one is due by tomorrow
-      const cards = cardsOf(T), slips = [...weak].map(n => CD.cardIdAt(regOf(T), CD.posKey(fenAt(n)), moves[n])).filter(id => cards[id]);
-      for (const id of slips) { const c = cards[id], x = CD.review(c, 1, { ...ctx, id }); cards[id] = made.includes(id) ? { ...x, due: c.due, at: c.at } : { ...x, due: c.due < x.due ? c.due : x.due }; }
-      if (made.length || slips.length) saveCards(T);
-      paceStop(made.length); const dl = daily(); if (planTrees().includes(T)) { dl.newMoves = (dl.newMoves || 0) + made.length; (dl.newBy ||= {})[T.key] = (dl.newBy[T.key] || 0) + made.length; } saveMeta(); // a prep that is off is outside the budget
-      addXP(2 * made.length, 'new moves');
-      for (const L of [...also, P0]) {
-        const item = { id: 'k-' + L.id, kind: 'caro2', piece: L.id, due: addDays(ctx.today, 1), step: -1, reps: 0, lapses: 0, learnedAt: ctx.now };
-        S.deck[item.id] = item; store.put('deck', item.id, item).catch(() => {});
-      }
-      const right = opts.find(x => x.ok).t;
-      const rest = earlier();
-      bsSet(view, o.ok ? 'right' : 'wrong', { prompt: '', say: '', why: `<div class="helpbox">${o.ok ? '' : `<p><b>The answer:</b> <span>${esc(right)}</span></p>`}<p>${esc(P.plan.text)}</p></div>${moreBox(rest && `<div class="helpbox">${rest}</div>`)}`, act: btns(rest && ['more', 'Show me', 'alt'], ['nx', 'Next']) });
-      wireMore(view, true);
-      bare(false); if (NAVP) NAVP(); // the line's moves and the small line again
-      $('#phase').textContent = made.length ? `${made.length} new move${made.length > 1 ? 's' : ''}. Play ${made.length > 1 ? 'them' : 'it'} right tomorrow and the line counts.` : 'Learned. Every move in it was already one of your cards.';
-      $('#nx').onclick = done;
+      const made = learnLines(), right = opts.find(x => x.ok).t;
+      ended(made, o.ok ? 'right' : 'wrong', `<div class="helpbox">${o.ok ? '' : `<p><b>The answer:</b> <span>${esc(right)}</span></p>`}<p>${esc(P.plan.text)}</p></div>`);
     };
   }
   phase();
@@ -10298,7 +10310,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     if (carry && carry.t) say(carry.t, carry.cls); else say('');
     carry = null;
     bookHere = hist.length <= 30 ? bookAt(top.fen) : null;
-    if (!bookHere && bookPlan && coached) { $('#exp').innerHTML += `<div class="helpbox"><p><b><span>Out of the book:</span> <span>${esc(bookPlan.name)}</span></b></p><p>${esc(bookPlan.plan.text)}</p></div>`; bookPlan = null; }
+    if (!bookHere && bookPlan && bookPlan.plan && coached) { $('#exp').innerHTML += `<div class="helpbox"><p><b><span>Out of the book:</span> <span>${esc(bookPlan.name)}</span></b></p><p>${esc(bookPlan.plan.text)}</p></div>`; bookPlan = null; }
     if (bookHere) { const { P } = bookWhy(bookHere, hist.length - 1, [...bookHere.next][0]); if (P) { bookPlan = P; if (!pieceItem(P)) metLines.add(P.id); } }
     if (routine && !bookHere && myMoves() > 0) await threatQuestion(top.fen);
     else if (coached && myMoves() > 0 && !bookHere) {
