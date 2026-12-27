@@ -13,6 +13,8 @@ const DEVICES = [['phone-en', true, 'en'], ['phone-he', true, 'he'], ['wide-en',
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const MARK = 'Quillon';
+// one game of the seed, so the Games page has its search box
+const SEED = JSON.parse(readFileSync(new URL('../data/games-seed.json', import.meta.url), 'utf8'))[0];
 const NASTY = `${MARK} <img src=x onerror=window.__pwn=1>`;
 const NAMES = [`${MARK} open`, NASTY, `${MARK} queen side`];
 const tags = (chapter, more = '') => `[Event "${MARK} study: ${chapter}"]\n[ChapterName "${chapter}"]\n${more}\n`;
@@ -102,7 +104,7 @@ export async function ownimport({ url, browser }) {
         const bad = await page.evaluate(() => ({ ran: window.__pwn || 0, imgs: document.querySelectorAll('img[src="x"], [onerror]').length }));
         check(`${dev} ${what}: a name with HTML in it is only text`, !bad.ran && !bad.imgs, JSON.stringify(bad));
       };
-      const lines = () => page.evaluate(() => Object.fromEntries(Object.entries(window.__ct.TREES).filter(([, T]) => !T.off).map(([k, T]) => [k, T.P.map(P => ({ moves: P.moves, own: !!P.own, group: P.group || '' }))])));
+      const lines = () => page.evaluate(() => Object.fromEntries(Object.entries(window.__ct.TREES).filter(([, T]) => !T.off).map(([k, T]) => [k, T.P.map(P => ({ moves: P.moves, own: !!P.own, group: P.group || '', name: P.name }))])));
       const open = async () => { await go('openings'); await more('#ownimport', 'opmore'); await page.waitForSelector('#ownsheet #oitext', { timeout: 30000 }); };
       const paste = async text => { await page.fill('#oitext', text); await tap('#oicheck'); await page.waitForSelector('#ownsheet #oiadd', { state: 'attached', timeout: 90000 }); await sleep(500); };
       const file = async text => { await page.setInputFiles('#oiinput', { name: 'study.pgn', mimeType: 'application/x-chess-pgn', buffer: Buffer.from(text) }); await page.waitForSelector('#ownsheet #oiadd', { state: 'attached', timeout: 90000 }); await sleep(500); };
@@ -172,7 +174,7 @@ export async function ownimport({ url, browser }) {
         await snap('added'); await fine('added');
         check(`${dev} no "My own: None yet" beside his lines`, !(await page.$('#view #repmode')));
         const after = await lines(), mine = Object.values(after).flat().filter(x => x.own);
-        check(`${dev} the four lines are in the openings, with their chapters`, mine.length === 4 && mine.every(x => x.group.startsWith(MARK)), JSON.stringify(mine));
+        check(`${dev} the four lines are in the openings, with their chapters`, mine.length === 4 && mine.every(x => x.name.startsWith(MARK) && x.group), JSON.stringify(mine));
         const names = await page.evaluate(() => Object.values(window.__ct.TREES).filter(T => !T.off && T.own).map(T => T.name));
         check(`${dev} an opening with only his lines is not called the starter's`, names.length === 3 && !names.some(n => /Starter/.test(n)), JSON.stringify(names));
         check(`${dev} White and Black both`, after.white.length === 1 && after.white[0].own && Object.entries(after).filter(([k]) => k !== 'white').flatMap(([, v]) => v).filter(x => x.own).length === 3, JSON.stringify(after.white));
@@ -287,6 +289,75 @@ export async function ownimport({ url, browser }) {
         check(`${dev} no page or console error (database)`, !A.errs.list.length && !B.errs.list.length, [...A.errs.list, ...B.errs.list].join(' | '));
       } catch (e) { check(`${dev} the walk on a database ran`, false, e.message.split('\n')[0]); if (A) await A.snap('broke-db'); }
       for (const d of [A, B]) if (d) await d.close();
+      await db.close();
+    }
+
+    /* ---- the openings table (data/openings.json) is slow or does not come: nothing waits for it, the names fill in after ---- */
+    {
+      const db = await dbServer(0, { meta: { v: 1, ccUser: 'own_fixture', games: 'rapid', cfg: 1, rules: false, xp: { total: 10 }, startedAt: Date.now() - 20 * 864e5, introDone: true }, games: { [SEED.id]: SEED }, reviews: {}, deck: {} });
+      let mode = 'ok', asks = 0, C = null;
+      const held = [];
+      try {
+        C = await device();
+        const { page, go, tap, more, open, paste, errs } = C;
+        await installFake(C.ctx);
+        await page.route('https://api.chess.com/**', r => r.fulfill({ status: 200, contentType: 'application/x-chess-pgn', headers: { 'access-control-allow-origin': '*' }, body: '' }));
+        await page.route('**/data/openings.json', r => { asks++; if (mode === 'stall') return held.push(r); if (mode === '404') return r.fulfill({ status: 404, body: 'no' }); return r.continue(); });
+        const address = `${url}/?fscache=1&fsurl=${encodeURIComponent(db.url)}&dev=1#today`;
+        const drawn = async () => { await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0 && !document.querySelector('#view .skel'), null, { timeout: 120000, polling: 20 }); return page.evaluate(() => performance.now()); };
+        const names = () => page.evaluate(() => Object.values(window.__ct.TREES).flatMap(T => (T.off ? [] : T.P.filter(P => P.own).map(P => P.name))).join(' / '));
+        const named = () => page.waitForFunction(() => window.__ct.TREES.white.P.some(P => P.own && /Italian/.test(P.name)), null, { timeout: 15000 }).then(() => true, () => false);
+        const buttons = () => page.evaluate(() => [...document.querySelectorAll('#view button')].filter(b => b.checkVisibility()).map(b => { const r = b.getBoundingClientRect(); return `${b.id} ${Math.round(r.x)},${Math.round(r.y)}`; }).join(' | '));
+        await page.goto(address, { waitUntil: 'commit' }); await drawn();
+        await open(); await paste('[Orientation "white"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 (3... Nf6 4. Ng5) 4. b4 *'); await tap('#oiadd'); await tap('#ownx');
+        await sleep(2000);
+        check(`${dev} with the table: the line is named by its opening`, /Italian/.test(await names()), await names());
+
+        await page.reload({ waitUntil: 'commit' }); const usual = await drawn();
+        mode = 'stall'; await page.reload({ waitUntil: 'commit' }); const slow = await drawn();
+        check(`${dev} a stalled table does not hold up the first screen`, slow < usual + 700, `${Math.round(slow)} ms, usually ${Math.round(usual)}`);
+        await sleep(1200);
+        const at = await buttons();
+        check(`${dev} until it is in, no opening is named`, !/Italian/.test(await names()), await names());
+        mode = 'ok'; for (const r of held.splice(0)) await r.continue();
+        check(`${dev} the names fill in when it comes`, await named(), await names());
+        await sleep(800);
+        check(`${dev} and no button on the page moved`, (await buttons()) === at, `${at}  ->  ${await buttons()}`);
+
+        // only a page of the openings is drawn again when it comes: not Games while he searches, nothing under an open sheet
+        const stalled = async () => { mode = 'stall'; await page.reload({ waitUntil: 'commit' }); await drawn(); await sleep(600); };
+        const release = async () => { mode = 'ok'; for (const r of held.splice(0)) await r.continue(); const ok = await named(); await sleep(800); return ok; };
+        const marked = () => page.evaluate(() => !!document.querySelector('#view').firstElementChild.__mark);
+        const mark = () => page.evaluate(() => { document.querySelector('#view').firstElementChild.__mark = 1; });
+        await stalled(); await go('games'); await tap('#gfind'); await page.click('#gq'); await page.keyboard.type('ab'); await mark();
+        const came = await release();
+        await page.keyboard.type('c');
+        const box = await page.evaluate(() => ({ at: document.activeElement.id, text: document.querySelector('#gq')?.value, open: document.querySelector('#gpanel')?.checkVisibility() }));
+        check(`${dev} the table comes while he searches his games: the box keeps his typing`, came && box.at === 'gq' && box.text === 'abc' && box.open && await marked(), JSON.stringify(box));
+        await stalled(); await go('openings'); await mark();
+        check(`${dev} on the Openings page it is drawn again with the names`, await release() && !(await marked()), await names());
+        await stalled(); await go('openings'); await more('#ownimport', 'opmore'); await page.waitForSelector('#ownsheet #oitext', { timeout: 4000 });
+        await page.fill('#oitext', '1. d4 d5'); await page.focus('#oitext'); await mark();
+        const under = await release();
+        const sheetNow = await page.evaluate(() => ({ at: document.activeElement.id, text: document.querySelector('#oitext')?.value }));
+        check(`${dev} under an open sheet nothing is drawn again`, under && await marked() && sheetNow.at === 'oitext' && sheetNow.text === '1. d4 d5', JSON.stringify(sheetNow));
+        await tap('#ownx');
+        mode = 'stall'; await page.reload({ waitUntil: 'commit' }); await drawn(); await sleep(600);
+        await go('openings'); await more('#ownimport', 'opmore');
+        check(`${dev} a stalled table does not hold up the import sheet`, await page.waitForSelector('#ownsheet #oitext', { timeout: 4000 }).then(() => true, () => false));
+        await tap('#ownx');
+        for (const r of held.splice(0)) await r.abort();
+
+        mode = '404'; await page.reload({ waitUntil: 'commit' }); await drawn(); await sleep(1500);
+        const asked1 = asks;
+        await sleep(3000);
+        check(`${dev} a failed table is not asked for again and again`, asks === asked1, `${asked1} -> ${asks}`);
+        mode = 'ok'; await go('openings');
+        check(`${dev} a failed table is asked for again on a later page`, await named(), `${asks} asks; ${await names()}`);
+        errs.list = errs.list.filter(x => !/404|Failed to load resource|ERR_FAILED/.test(x));
+        check(`${dev} no page or console error (slow table)`, !errs.list.length, errs.list.join(' | '));
+      } catch (e) { check(`${dev} the walk with a slow table ran`, false, e.message.split('\n')[0]); if (C) await C.snap('broke-slow'); }
+      if (C) await C.close();
       await db.close();
     }
   }

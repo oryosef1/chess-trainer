@@ -11,6 +11,7 @@ import { DPIECES } from '../js/dtree.js';
 import { GPIECES } from '../js/grunfeld.js';
 import { NPIECES } from '../js/najdorf.js';
 import { SW_PIECES } from '../js/starter-white.js';
+import { goalHtml } from '../js/openui.js';
 import { SB_DPIECES, SB_E4PIECES } from '../js/starter-black.js';
 
 const white = (P = WPIECES.filter(x => !/^w-al-/.test(x.id))) => [{ key: 'white', name: 'White with 1.e4', P }, { key: 'najdorf', name: 'Open Sicilian', P: NPIECES }];
@@ -36,6 +37,17 @@ test('White with the Alapin back: its group stays, the Open Sicilian comes befor
   assert.ok(ch.length <= MAX_CHAPTERS);
   assert.deepEqual(ids(ch), all(parts));
   assert.ok(ch.some(c => c.title.startsWith('Against the Sicilian')));
+});
+
+test('a group that holds a line of his own is not the one put into "Other lines", however small it is', () => {
+  const line = (group, i, own) => ({ id: `${group}-${i}`, group, moves: 'e4', ...(own ? { own: 'board' } : {}) });
+  const sizes = { Start: 9, A: 1, B: 2, C: 3, D: 4, E: 5, F: 6, G: 7, H: 8 };
+  const P = Object.entries(sizes).flatMap(([g, n]) => Array.from({ length: n }, (_, i) => line(g, i, g === 'A')));
+  const ch = chaptersOf([{ key: 'white', name: 'White', P }]), titles = ch.map(c => c.title);
+  assert.equal(ch.length, MAX_CHAPTERS);
+  assert.ok(titles.includes('A'), titles.join());
+  assert.deepEqual(ch.at(-1).subs.map(s => s.title), ['B', 'C']);
+  assert.deepEqual(ids(ch), P.map(x => x.id).sort());
 });
 
 test('every other opening: at most 8 chapters, every line once, and each group keeps its sparring number', () => {
@@ -114,4 +126,14 @@ test('the one sentence of a plan is its first one, with moves and numbers left w
     const one = firstSentence(P.plan.text);
     assert.ok(P.plan.text.startsWith(one) && /[.!?]$/.test(one), `${P.id}: ${one}`);
   }
+});
+
+test('lines of his under "Other lines" share the one chapter of that name with the small groups; its name is translated', () => {
+  const [main] = white(), mine = { ...main.P[0], id: 'own-x', group: 'Other lines', own: 'x' };
+  const ch = chaptersOf([{ ...main, P: [...main.P, mine] }]);
+  assert.ok(ch.length <= MAX_CHAPTERS, `${ch.length} chapters`);
+  assert.deepEqual(ch.map(c => c.title).filter(t => t === 'Other lines'), ['Other lines']);
+  assert.ok(linesIn(ch.at(-1)).includes(mine));
+  assert.ok(ch.at(-1).subs.every(x => x.title !== 'Other lines'));
+  assert.doesNotMatch(goalHtml({ name: 'Other lines', n: 1, total: 2 }), /data-notr/);
 });

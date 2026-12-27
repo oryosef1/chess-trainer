@@ -3,7 +3,7 @@
 //   readPgn(text, { cancelled, onProgress }) -> { games, cut } | null (cancelled), read in slices so the page never freezes
 //   cut: the text holds more than MAX_GAMES games and only those first ones were read
 //   game: { tags, root, plies, bad: [{ ply, san, kind: 'bad' | 'null' | 'open' }], skip: null | 'setup' | 'variant' }   'open': a comment never closed
-//   node: { san, kids: [node], note, q }   q: the move's mark, 1 !  2 ?  3 !!  4 ??  5 !?  6 ?!  (0: none); root.san is null
+//   node: { san, kids: [node], note, q, line? }   line: the name a file of this app gives the line that ends here   q: the move's mark, 1 !  2 ?  3 !!  4 ??  5 !?  6 ?!  (0: none); root.san is null
 // A move that cannot be played (or written so two pieces fit) ends its line there, with everything below it.
 import { Chess } from '../lib/chess.js';
 
@@ -124,6 +124,8 @@ function* reader(source) {
     moved = true;
     const f = stack[stack.length - 1];
     if (g.skip || f.dead) return;
+    const line = f.played && /\[%ctline ([^[\]]*)\]/.exec(s); // (the name of the line that ends here: a file this app saved, js/ownpgn.js)
+    if (line) f.cur.line = line[1];
     const t = noteText(s);
     if (stack.length > 1 && !f.played) f.pre = f.pre ? (f.pre + ' ' + t).slice(0, MAX_NOTE) : t; // before a side line's first move: that move's
     else addNote(f.cur, t);

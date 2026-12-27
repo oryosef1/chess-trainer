@@ -11,6 +11,8 @@
 // An entry that is taken back stays, with `off`, so the later of two devices' writes can tell (mergeOwn).
 import { walkPiece, isMine, fnv } from './cards.js';
 import { mergeNotes, moveKey } from './learnown.js';
+import { dress, namesVersion } from './ownname.js';
+export { setOpenings } from './ownname.js';
 
 export const ownId = key => 'own-' + key;
 // the documents of his own openings: the changes and lines, the notes of his files and the moves the engine has looked at (js/learnown.js).
@@ -24,7 +26,11 @@ const live = map => entries(map).filter(([, e]) => !e.off);
 export const isEmpty = doc => !doc || (!live(doc.lines).length && !live(doc.ans).length);
 // a name from a file is someone else's text: nothing in it can be read as HTML, whatever draws it
 const SWAP = { '<': '‹', '>': '›', '"': '”', "'": '’', '`': '’', '&': '+', '\\': '/' };
-export const cleanName = s => Array.from(String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, ' ').replace(/[<>"'`&\\]/g, c => SWAP[c]).replace(/\s+/g, ' ').trim()).slice(0, 60).join('');
+export const NAME_LEN = 140; // a line's name: a chapter's (60) and the moves that tell it apart
+const clean = (s, max) => Array.from(String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, ' ').replace(/[<>"'`&\\]/g, c => SWAP[c]).replace(/\s+/g, ' ').trim()).slice(0, max).join('');
+export const cleanName = s => clean(s, 60);
+// (a second name, so that list.map(cleanName) never cuts by the index)
+export const cleanLineName = s => clean(s, NAME_LEN);
 // "8.h3", "7...Nf6"
 export const plyText = (i, san) => `${Math.floor(i / 2) + 1}${i % 2 ? '...' : '.'}${san}`;
 
@@ -74,9 +80,9 @@ const liveLines = doc => live(doc.lines).map(([h, e]) => ({ h, e, P: typeof e.m 
 // the document's `acc` entry names it, else the first line's (in the file's order). That move is asked, also against the built-in one; another
 // move the file has there counts as right. kept: positions where a change of his stays against the file.
 // -> { file: position -> the move asked, also: position -> Set of moves, kept }
-function fileAnswers(doc, base, mine, said, side, skip) {
+function fileAnswers(doc, base, mine, said, side, skip, baseOn) {
   const file = new Map(), also = new Map(), kept = new Set(), theirs = mine.filter(x => x.e.src === 'pgn');
-  if (!theirs.length) return { file, also, kept: 0 };
+  if (!theirs.length) return { file, also, kept: 0, agreed: new Set() };
   const held = new Map(said), count = (pos, san) => (also.get(pos) || also.set(pos, new Set()).get(pos)).add(san);
   const walk = (P, at) => { const m = movesOf(P), w = walkPiece(P); for (let i = first(side, skip); i < m.length; i += 2) if (!at(w.pos[i], m[i])) break; };
   // lines added by hand first, the latest first (as in build), as far as they agree with the built-in lines
@@ -88,20 +94,30 @@ function fileAnswers(doc, base, mine, said, side, skip) {
     held.set(pos, san); return true;
   });
   const inFile = played(theirs.map(x => x.P), side, skip);
+  // where the app's lines in force have two moves themselves (they meet by another move order) and the file has only moves of theirs there,
+  // the file says nothing against them: the position stays as the app has it, with no one move in force (so what the app saved stops
+  // nothing when it comes back), and a line of the file is read on through it
+  const agreed = new Set();
+  if (baseOn) {
+    const inPos = keys => { const m = new Map(); for (const k of keys) { const i = k.lastIndexOf(' '), pos = k.slice(0, i); (m.get(pos) || m.set(pos, []).get(pos)).push(k); } return m; };
+    const theirsAt = inPos(book);
+    for (const [pos, keys] of inPos(inFile)) if (!said.has(pos) && keys.length > 1 && theirsAt.get(pos)?.length > 1 && keys.every(k => book.has(k))) agreed.add(pos);
+  }
   for (const [pos, e] of live(doc.acc)) {
-    if (said.has(pos) || !inFile.has(pos + ' ' + e.san)) continue; // (a change of his replaces both)
+    if (said.has(pos) || agreed.has(pos) || !inFile.has(pos + ' ' + e.san)) continue; // (a change of his replaces both)
     const a = held.get(pos) ?? e.san;
     held.set(pos, a); file.set(pos, a);
     for (const san of [e.san, ...Object.keys(e.too || {})]) if (san !== a) count(pos, san);
   }
   for (const { P } of theirs) walk(P, (pos, san) => {
+    if (agreed.has(pos)) return true;
     const a = held.get(pos);
     if (a === undefined) { held.set(pos, san); file.set(pos, san); return true; }
     if (a === san) return true;
     if (said.has(pos)) kept.add(pos); else { file.set(pos, a); count(pos, san); }
     return false; // what comes after is not reached by this line
   });
-  return { file, also, kept: kept.size };
+  return { file, also, kept: kept.size, agreed };
 }
 
 // how many moves of a line stay: all of them, or those before the first move of his that an answer replaces. It ends on his move.
@@ -152,23 +168,29 @@ function lineName(P, known, side, skip) {
 export function applyOwn(base, order, written, T) {
   const doc = heeded(written);
   if (isEmpty(doc)) return null;
-  const sig = JSON.stringify([T.key, T.side, T.skip || 0, doc.ans, doc.lines, order || null, doc.base || null, doc.acc || null]), hit = memo.get(base);
+  const sig = JSON.stringify([T.key, T.side, T.skip || 0, doc.ans, doc.lines, order || null, doc.base || null, doc.acc || null, T.name || '', namesVersion()]), hit = memo.get(base);
   if (hit && hit.sig === sig) return hit.res;
   const { side } = T, skip = T.skip || 0, mine = liveLines(doc);
-  const said = answersIn(doc, [...base, ...mine.map(x => x.P)], side, skip), file = fileAnswers(doc, base, mine, said, side, skip);
+  const said = answersIn(doc, [...base, ...mine.map(x => x.P)], side, skip);
+  // (the app's lines: off while the document has a line from a file and says so)
+  const wantOff = !!doc.base && doc.base.on === false && mine.some(x => x.e.src === 'pgn');
+  const file = fileAnswers(doc, base, mine, said, side, skip, !wantOff);
   const ans = new Map([...file.file, ...said]);
   // the built-in lines off: while the document has a line from a file, and only if a line of his teaches, so a tree is never empty
-  let off = !!doc.base && doc.base.on === false && mine.some(x => x.e.src === 'pgn');
+  let off = wantOff;
   // an answer that ends lines while no line plays it (the line it came with ends before it) is not in force: worked out again without it
-  let r = build(base, order, mine, ans, T, off);
-  if (off && !r.own.length) r = build(base, order, mine, ans, T, (off = false));
+  const { agreed } = file;
+  let r = build(base, order, mine, ans, T, off, agreed);
+  if (off && !r.own.length) r = build(base, order, mine, ans, T, (off = false), agreed);
   for (;;) {
     const have = played(r.P, side, skip), idle = [...ans].filter(([pos, san]) => r.cutAt.has(pos) && !have.has(pos + ' ' + san));
     if (!idle.length) break;
     for (const [pos] of idle) ans.delete(pos);
-    r = build(base, order, mine, ans, T, off);
+    r = build(base, order, mine, ans, T, off, agreed);
   }
-  const { cutAt, ...rest } = r, have = played(rest.P, side, skip);
+  const { cutAt, merged, ...rest } = r, have = played(rest.P, side, skip);
+  const of = new Map(mine.map(x => [x.h, { title: x.e.n && cleanLineName(x.e.n), chapter: x.e.g && cleanName(x.e.g) }]));
+  rest.P = dress(rest.P, { base, T, of, merged });
   for (const [pos, set] of file.also) { const a = ans.get(pos); if (a === undefined || !have.has(pos + ' ' + a)) file.also.delete(pos); else set.delete(a); }
   const res = { ...rest, ans, also: file.also.size ? file.also : null, kept: file.kept };
   memo.set(base, { sig, res });
@@ -176,8 +198,8 @@ export function applyOwn(base, order, written, T) {
 }
 // One position has one move of his. Two writes that never met (two devices, a removal taken back) can leave two of his lines with different moves
 // there: a line of his ends before its first move that differs from a built-in line still in force or from a later line of his.
-// off: without the built-in lines
-function build(base, order, mine, ans, T, off = false) {
+// off: without the built-in lines. agreed: positions where the app's two moves stand (fileAnswers)
+function build(base, order, mine, ans, T, off = false, agreed = new Set()) {
   const { side } = T, skip = T.skip || 0;
   let out = [];
   const cut = [], gone = new Map(), own = [], cutAt = new Set();
@@ -198,6 +220,12 @@ function build(base, order, mine, ans, T, off = false) {
   const held = new Map(), hold = (P, n) => { const m = movesOf(P), w = walkPiece(P); for (let i = first(side, skip); i < n; i += 2) (held.get(w.pos[i]) || held.set(w.pos[i], new Set()).get(w.pos[i])).add(m[i]); };
   if (!off) for (const P of builtIn) hold(P, movesOf(P).length);
   const lengths = new Map();
+  const sameMoves = (P, n) => {
+    const m = movesOf(P), w = walkPiece(P);
+    let through = false;
+    for (let i = first(side, skip); i < n; i += 2) { if (!known.has(w.pos[i] + ' ' + m[i])) return false; through ||= agreed.has(w.pos[i]); }
+    return through;
+  };
   for (const { h, P } of mine.slice().reverse()) { // the latest first: it wins
     const m = movesOf(P), w = walkPiece(P);
     let n = keptLength(P, m, ans, side, skip);
@@ -205,6 +233,21 @@ function build(base, order, mine, ans, T, off = false) {
     while (n > 0 && !isMine(side, n - 1)) n--;
     if (!teaches(0, n, side, skip)) continue;
     lengths.set(h, n); hold(P, n);
+  }
+  // a line cut short is listed only for what no other line plays: not when a line of the app or of his goes through all of it, and lines
+  // cut at the same place are one. (Cards are by position, so none is lost, and Undo brings the line back.)
+  const merged = new Set();
+  if (!off && cut.length) {
+    const uncut = out.filter(U => !U.cut).map(U => U.moves);
+    const his = mine.filter(x => lengths.has(x.h)).map(x => movesOf(x.P).slice(0, lengths.get(x.h)).join(' '));
+    const shown = [];
+    for (const C of out.filter(U => U.cut).sort((a, b) => movesOf(b).length - movesOf(a).length)) {
+      const goesOn = m => m.startsWith(C.moves + ' '), stands = shown.find(K => K.moves === C.moves || goesOn(K.moves));
+      if (stands) merged.add(stands.id);
+      else if (!uncut.some(m => m === C.moves || goesOn(m)) && !his.some(goesOn)) { shown.push(C); continue; }
+      gone.set(C.id, C.requires); cut.splice(cut.indexOf(C.id), 1);
+    }
+    out = out.filter(U => !gone.has(U.id));
   }
   // (sets of starts of lines, not a search through all of them: a file brings up to 1,000)
   const heads = new Set(), full = new Set(), shorter = new Set(); // every start of a line in `out`; whole lines; starts that go on
@@ -216,15 +259,17 @@ function build(base, order, mine, ans, T, off = false) {
     const all = movesOf(P), n = lengths.get(h);
     if (!n) continue;
     const m = all.slice(0, n), moves = m.join(' ');
-    // (a line from a file that another line of his only continues is that line)
-    if (builtHeads.has(moves) || full.has(moves) || (e.src === 'pgn' && shorter.has(moves))) continue;
+    // (a line from a file, or one a change cut short, that another line of his only continues is that line)
+    if (builtHeads.has(moves) || full.has(moves) || ((e.src === 'pgn' || n < all.length) && shorter.has(moves))) continue;
+    // (a line from a file that only takes the app's moves in another order, through such a position, is nothing new to learn)
+    if (agreed.size && e.src === 'pgn' && sameMoves(P, n)) continue;
     const run = starts(m);
     let from = 0;
     while (from < n && heads.has(run[from])) from++;
     if (from >= n) from = n - 1;
     const w = walkPiece(P);
     const id = `own-${T.key}-${h}`;
-    out.push({ id, own: h, name: (e.n && cleanName(e.n)) || lineName({ moves }, known, side, skip), group: (e.g && cleanName(e.g)) || 'Your lines', requires: [], moves, from, why: whyFor(m, w, book) });
+    out.push({ id, own: h, name: lineName({ moves }, known, side, skip), group: 'Your lines', requires: [], moves, from, why: whyFor(m, w, book) }); // (name and group as shown: js/ownname.js)
     for (const s of run) heads.add(s);
     full.add(moves);
     own.push(id);
@@ -234,7 +279,20 @@ function build(base, order, mine, ans, T, off = false) {
   const need = (ids, seen = new Set()) => ids.flatMap(r => (!gone.has(r) ? [r] : seen.has(r) ? [] : need(gone.get(r), seen.add(r))));
   const P = out.map(U => (U.requires.some(r => gone.has(r)) ? { ...U, requires: [...new Set(need(U.requires))] } : U));
   const ids = new Set(P.map(U => U.id));
-  return { P, order: order && [...order.filter(id => ids.has(id)), ...own], own, cut: off ? [] : cut, gone: [...gone.keys()], cutAt };
+  return { P, order: order && [...order.filter(id => ids.has(id)), ...own], own, cut: off ? [] : cut, gone: [...gone.keys()], cutAt, merged };
+}
+
+// The first of the lines an import added that is not learned yet, in the file's order. trees: [{ P (its lines now), doc }]; learned(line)
+export function addedToLearn(trees, imp, learned) {
+  let none; // null: lines of it are there and every one is learned; undefined: none of it shows as a line of its own
+  for (const { P, doc } of trees) {
+    const entry = h => ((doc && doc.lines) || {})[h] || {};
+    const added = P.filter(x => x.own && entry(x.own).imp === imp);
+    const first = added.filter(x => !learned(x)).sort((a, b) => entry(a.own).i - entry(b.own).i)[0];
+    if (first) return first;
+    if (added.length) none = null;
+  }
+  return none;
 }
 
 /* ---------- a move on the board that is not yet his ---------- */
@@ -352,8 +410,10 @@ export function undoChange(doc, ref, base, T, now) {
       const at = stamp(e, now);
       out.acc[pos] = { ...e, too: Object.fromEntries(too), off: !too.length, at }; out.last = Math.max(num(out.last), at);
     }
-    // the built-in lines it turned off come back when no line from a file is left
-    if (out.base && out.base.on === false && !live(out.lines).some(([, e]) => e.src === 'pgn')) { out.base = setBase(out, true, now).base; out.last = Math.max(num(out.last), out.base.at); }
+    // the built-in lines an import turned off come back when no line is left of an import that asked for that (so; base.imp: the one that
+    // turned them off), or no line from a file at all
+    const b = out.base, rest = live(out.lines).map(x => x[1]).filter(e => e.src === 'pgn'), asked = e => e.so || e.imp === b.imp;
+    if (b && b.on === false && (!rest.length || (b.imp && mine.some(x => asked(x[1])) && !rest.some(asked)))) { out.base = setBase(out, true, now).base; out.last = Math.max(num(out.last), out.base.at); }
   } else {
     const e = out.lines[ref.k];
     if (!e) return doc;
@@ -391,7 +451,7 @@ export function changes(written, base, order, T) {
     if (e.off ? !e.rm : !shown.has(h) || withChange(h, e)) continue;
     const P = pieceOfMoves(e.m); if (!P) continue;
     const there = res && res.P.find(x => x.own === h); // (the name its page has, when it is there)
-    out.push({ t: 'line', k: h, m: e.m, name: there ? there.name : (e.n && cleanName(e.n)) || lineName(P, known, T.side, T.skip || 0), at: num(e.at), removed: !!e.off });
+    out.push({ t: 'line', k: h, m: e.m, name: there ? there.name : (e.n && cleanLineName(e.n)) || lineName(P, known, T.side, T.skip || 0), at: num(e.at), removed: !!e.off });
   }
   out.push(...imports.values());
   return out.sort((a, b) => b.at - a.at || (a.k < b.k ? -1 : 1));

@@ -59,9 +59,11 @@ Not planned: a tree editor, fetching a study by link, sharing lines.
   acc:   { <position>: { san: 'Nc3', too: { Bc4: <import> }, at, off } } }
 ```
 
-- `base`: are the built-in or starter lines on? They are never copied.
+- `base`: are the built-in or starter lines on? They are never copied. An imported line says whether its import asked for them to be off (`so`): Undo of an import turns them on when no line of such an import is left. The player's own tap on the switch after an import stays.
 - `ans`: the player's answer in one position.
 - `acc`: a file had more than one move in a position. `san` is asked, the moves in `too` count as right and have no card. It is written at the import, so the order of lines and of devices cannot change which move is asked. A change by the player in that position replaces them all.
+- Where the app's lines themselves have two moves in one position (they meet by another move order) and a file has only those moves there, nothing changes: both stand, no `acc` is written. So a saved opening brought back stops none of the app's lines.
+- A line that another opening of the same colour already shows (kept from the board by another move order) is not added a second time.
 - `off`: removed, but kept for undo.
 - PGN comments go in separate documents, `own-<treeKey>-c1` and so on, up to 300 KB each; words are kept once, with every import that brought them, and a copy merged from several devices stays under 900 KB (the newest notes go first). They are not stored before step 3.
 - The document is written as one text (`__json`), with its id and kind beside it, as the move cards are: field by field, each entry would get index entries of its own, and one document may have 40,000. Both forms are read.
@@ -88,7 +90,7 @@ Own lines | Moves | Cards | Cards when all learned
 
 A Firestore document holds 1 MiB (general knowledge, not tested), so 2,000 lines would break the cards document.
 
-**Export.** "Save as PGN" uses `js/pgn.js`, one chapter per group.
+**Export.** "Save as PGN" uses `js/pgn.js`, one chapter per group. The last move of a line of his carries the name it is shown with (`[%ctline ...]` in its comment), so bringing the file back gives the same name whatever other lines are there. Another program may show that mark in the comment. Each chapter also has the app's key of its opening (`CtOpening`), used only for a gambit: its moves are White's too, so without it they would be read as White's. A gambit's lines go back into the gambit; while it is not started, what the file brings back of it counts as here, and only new lines go to White. An unknown key, or a line that does not start as the gambit does, is read as without it.
 
 ## 3. Checks at import
 
@@ -186,6 +188,15 @@ Change a move, from a review | 2
 Undo at once / later | 1 / 4
 Add a line, from the board | 2 after the moves
 Import a file | 5 and the phone's file picker
+
+**Where own lines are shown** (display only, `js/ownname.js`; the document is not changed, so an older version still reads it)
+- A new or imported line goes under the group its moves belong to (3.exd5 in the French under "Against the French"). A group takes a line only when neither the moves nor the name the openings table gives it contradict what the group is called; when not sure, "Other lines". A group that holds a line of his own is the last to be folded into "Other lines".
+- A title or chapter name of the file that says something stays. Else the line is named by its opening and its distinguishing moves. No page or sheet waits for the openings table: names fill in when it is here, and a load that failed is asked again on a later page.
+- A line cut short by a change is not listed or counted under its old name for moves it no longer has. Lines cut at the same place are shown once. Cards and progress are kept; "due" counts only moves still asked. Undo brings lines and names back.
+
+**After an import**
+- When the import ends lines early, one sentence shows above "Add", not folded: "12 of your lines stop at 4.c3. Their progress is kept." The number is what really stops. No sentence when nothing stops.
+- "Learn the next line" opens the first line just added that has something to learn. If all are known: "You know these lines already." and "Open the opening".
 
 ## 6. Copyright and privacy
 

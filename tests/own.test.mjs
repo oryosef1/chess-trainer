@@ -2,9 +2,12 @@
 // The lines here are made up for the tests.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyOwn, propose, record, removeLine, revert, undoChange, changes, mergeOwn, emptyDoc, isEmpty, lineKey, leadsTo, startsBy } from '../js/own.js';
+import { setOpenings, addedToLearn, applyOwn, propose, record, removeLine, revert, undoChange, changes, mergeOwn, emptyDoc, isEmpty, lineKey, leadsTo, startsBy } from '../js/own.js';
 import { buildRegistry, walkPiece, learnedMark, ensureCards } from '../js/cards.js';
 import { WPIECES, WORDER } from '../js/white.js';
+import { readFileSync } from 'node:fs';
+
+const OPENINGS = JSON.parse(readFileSync(new URL('../data/openings.json', import.meta.url), 'utf8'));
 
 const L = (id, moves, from, requires = [], more = {}) => ({ id, name: id, group: 'G', requires, moves, from, why: {}, ...more });
 const BASE = [
@@ -44,7 +47,7 @@ test('a changed move: lines with the old move stop before it, the new line is ke
   assert.deepEqual(Object.values(moves(r.P)), ['e4 e5 Nf3 Nc6 Bc4', 'e4 e5 Nf3 Nc6 Bc4 Nf6 d3', 'e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3']);
   const own = r.P[2];
   assert.equal(own.id, 'own-white-' + lineKey(own.moves));
-  assert.deepEqual([own.name, own.group, own.requires, own.from], ['With 4.O-O', 'Your lines', [], 5]);
+  assert.deepEqual([own.name, own.group, own.requires, own.from], ['With 4.O-O', 'G', [], 5]);
   assert.ok(!own.quiz && !own.plan && !own.trap);
   assert.deepEqual(own.why, { e4: 'Centre.', Bc4: 'The bishop.' }, 'the built-in sentences of built-in moves only (not c3\'s line\'s O-O or d3)');
   assert.equal(r.P[0], BASE[0], 'an untouched line is the same object');
@@ -52,7 +55,8 @@ test('a changed move: lines with the old move stop before it, the new line is ke
 });
 
 test('a line that keeps moves of its own ends before the replaced one, without quiz, plan or trap', () => {
-  const { p, doc } = make(emptyDoc('own-white'), 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4', 10);
+  // (the new line reaches the position by another order of moves, so no line of his plays the start of the cut one)
+  const { p, doc } = make(emptyDoc('own-white'), 'e4 Nc6 Nf3 e5 Bc4 Bc5 c3 Nf6 d4', 10);
   assert.deepEqual([p.kind, p.was, p.stop], ['change', 'd3', ['b', 'c']]);
   const r = run(doc), b = r.P.find(x => x.id === 'b');
   assert.deepEqual(r.cut, ['b']);
@@ -61,6 +65,38 @@ test('a line that keeps moves of its own ends before the replaced one, without q
   assert.ok(b.cut && !('quiz' in b) && !('plan' in b) && !('trap' in b));
   assert.deepEqual(b.why, { c3: 'For d4.' });
   assert.equal(BASE[1].moves.split(' ').length, 11, 'the base is not touched');
+});
+
+test('a cut line that another line plays in full is not listed on its own, and Undo brings it back', () => {
+  const { doc } = make(emptyDoc('own-white'), 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4', 10);
+  const r = run(doc);
+  assert.deepEqual([r.cut, [...r.gone].sort()], [[], ['b', 'c']]);
+  assert.ok(!r.P.some(x => x.id === 'b'));
+  assert.equal(run(undoChange(doc, changes(doc, BASE, undefined, TREE)[0], BASE, TREE, 20)), null, 'the lines are the app\'s again, name and all');
+});
+
+test('lines cut at the same place are listed once, under a name with no move they lost', () => {
+  const base = [L('x', 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3', 0, [], { name: '3...Bc5: 4.c3' }), L('y', 'e4 e5 Nf3 Nc6 Bc4 Nf6 d3', 0, [], { name: '3...Nf6: 4.d3' })];
+  setOpenings(OPENINGS);
+  try {
+    const r = run(make(emptyDoc('own-white'), 'e4 Nc6 Nf3 e5 d4', 10, base).doc, base);
+    const cut = r.P.filter(x => x.cut);
+    assert.deepEqual(cut.map(x => x.moves), ['e4 e5 Nf3']);
+    assert.ok(!/c3|d3|Bc5|Nf6|Bc4/.test(cut[0].name), cut[0].name);
+    assert.equal(new Set(r.P.map(x => x.name)).size, r.P.length, 'no two lines under one name');
+  } finally { setOpenings(null); }
+});
+
+test('3.exd5 in the French: the Advance lines are not listed under their old names', () => {
+  const { doc } = make(emptyDoc('own-white'), 'e4 e6 d4 d5 exd5 exd5 Nf3', 10, WPIECES);
+  setOpenings(OPENINGS);
+  try {
+    const r = run(doc, WPIECES, WORDER), french = r.P.filter(x => x.moves.startsWith('e4 e6 d4 d5 '));
+    assert.deepEqual(french.map(x => [x.moves, x.name, x.group]), [['e4 e6 d4 d5 exd5 exd5 Nf3', 'French: 2...d5 3.exd5', 'Against the French (1...e6)']]);
+    // only moves that are still asked have a card, so only they can be due
+    assert.ok(![...cardsIn(r.P)].some(k => / e5$/.test(k) && k.startsWith(walkPiece({ moves: 'e4 e6 d4 d5' }).pos[4])));
+    assert.equal(run(undoChange(doc, changes(doc, WPIECES, WORDER, TREE)[0], WPIECES, TREE, 20), WPIECES, WORDER), null);
+  } finally { setOpenings(null); }
 });
 
 test('the answer belongs to the position, whatever order reaches it', () => {
@@ -99,7 +135,7 @@ test('the order keeps what is left and adds his lines at the end; a line needing
   assert.deepEqual(r.order, ['a', 'own-white-' + lineKey('e4 e5 Nf3 Nc6 Bc4 Bc5 O-O')]);
   const q = propose(trees(base), 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4'.split(' '));
   const s = applyOwn([...base, L('f', 'e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5', 5, ['c'])], undefined, record(emptyDoc('own-white'), q, 3), TREE);
-  assert.deepEqual(s.P.find(x => x.id === 'f').requires, ['b'], 'c is gone, so f needs what c needed');
+  assert.deepEqual(s.P.find(x => x.id === 'f').requires, ['a'], 'c and b are gone (his line plays all of them), so f needs what they needed');
 });
 
 test('a second change of the same move, and Undo from the list, one step at a time', () => {
@@ -194,7 +230,7 @@ test('on the real White tree: one changed move leaves every other card as it was
 
 test('a kept move\'s sentence that names a move no longer played goes with it; one about moves still there stays', () => {
   const base = [L('s', 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O', 0, [], { why: { Nf3: 'Hits the pawn on e5.', Bc4: 'It makes room for O-O.', c3: 'Then d3 holds e4.' } })];
-  const { doc } = make(emptyDoc('own-white'), 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4', 10, base);
+  const { doc } = make(emptyDoc('own-white'), 'e4 Nc6 Nf3 e5 Bc4 Bc5 c3 Nf6 d4', 10, base); // (by another order of moves, so the cut line stays listed)
   const s = run(doc, base).P.find(P => P.id === 's');
   assert.equal(s.moves, 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3');
   assert.deepEqual(s.why, { Nf3: 'Hits the pawn on e5.' });
