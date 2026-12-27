@@ -11,6 +11,7 @@ import { DPIECES } from '../js/dtree.js';
 import { GPIECES } from '../js/grunfeld.js';
 import { NPIECES } from '../js/najdorf.js';
 import { SW_PIECES } from '../js/starter-white.js';
+import { goalHtml } from '../js/openui.js';
 import { SB_DPIECES, SB_E4PIECES } from '../js/starter-black.js';
 
 const white = (P = WPIECES.filter(x => !/^w-al-/.test(x.id))) => [{ key: 'white', name: 'White with 1.e4', P }, { key: 'najdorf', name: 'Open Sicilian', P: NPIECES }];
@@ -125,4 +126,14 @@ test('the one sentence of a plan is its first one, with moves and numbers left w
     const one = firstSentence(P.plan.text);
     assert.ok(P.plan.text.startsWith(one) && /[.!?]$/.test(one), `${P.id}: ${one}`);
   }
+});
+
+test('lines of his under "Other lines" share the one chapter of that name with the small groups; its name is translated', () => {
+  const [main] = white(), mine = { ...main.P[0], id: 'own-x', group: 'Other lines', own: 'x' };
+  const ch = chaptersOf([{ ...main, P: [...main.P, mine] }]);
+  assert.ok(ch.length <= MAX_CHAPTERS, `${ch.length} chapters`);
+  assert.deepEqual(ch.map(c => c.title).filter(t => t === 'Other lines'), ['Other lines']);
+  assert.ok(linesIn(ch.at(-1)).includes(mine));
+  assert.ok(ch.at(-1).subs.every(x => x.title !== 'Other lines'));
+  assert.doesNotMatch(goalHtml({ name: 'Other lines', n: 1, total: 2 }), /data-notr/);
 });

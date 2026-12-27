@@ -24,12 +24,14 @@ export function chaptersOf(parts, { max = MAX_CHAPTERS } = {}) {
   }
   if (list.length > max) {
     // the smallest groups become one chapter at the end, their names kept inside it (the first group and a joined opening stay).
-    // A group that holds a line of the player's own goes there last: he looks for it under its opening's name
+    // A group that holds a line of the player's own goes there last: he looks for it under its opening's name. Lines of his that no group
+    // takes are already "Other lines": that group joins the chapter, under no heading of its own
     const size = c => c.subs.reduce((a, s) => a + s.lines.length, 0);
     const own = c => c.subs.some(s => s.lines.some(x => x.own));
-    const small = list.map((c, i) => ({ c, i })).filter(x => x.i > 0 && !x.c.joined).sort((a, b) => own(a.c) - own(b.c) || size(a.c) - size(b.c) || b.i - a.i).slice(0, list.length - max + 1);
-    const gone = new Set(small.map(x => x.c));
-    const subs = list.filter(c => gone.has(c)).flatMap(c => c.subs.map(s => ({ ...s, title: c.title })));
+    const rest = list.find(c => c.title === 'Other lines' && !c.joined);
+    const small = list.map((c, i) => ({ c, i })).filter(x => x.i > 0 && !x.c.joined && x.c !== rest).sort((a, b) => own(a.c) - own(b.c) || size(a.c) - size(b.c) || b.i - a.i).slice(0, list.length - max + (rest ? 0 : 1));
+    const gone = new Set([...small.map(x => x.c), ...(rest ? [rest] : [])]);
+    const subs = list.filter(c => gone.has(c)).flatMap(c => c.subs.map(s => ({ ...s, title: c === rest ? null : c.title })));
     list = [...list.filter(c => !gone.has(c)), { id: `${main.key}-more`, title: 'Other lines', subs }];
   }
   return list;
