@@ -75,7 +75,9 @@ export async function ownlesson({ url, browser }) {
       await page.evaluate(async ([before, after]) => {
         const { Chess } = await import('/lib/chess.js'), pos = f => f.split(' ').slice(0, 3).join(' ');
         window.__asked = [];
-        window.__ct.retrySearch = async f => {
+        window.__ct.retrySearch = async (f, o) => {
+          // a typed move being graded (the line's move and his, named in `only`): his is clearly worse; no look at a line's move
+          if (o && o.only) return { l: o.only.map((u, i) => ({ t: 'cp', v: i ? -300 : 30, dp: 16, pv: [u] })) };
           window.__asked.push(pos(f));
           const m = new Chess(f).moves({ verbose: true })[0], weak = pos(f) === pos(before);
           return { l: [{ t: 'cp', v: weak ? 80 : pos(f) === pos(after) ? -120 : 30, dp: 10, pv: [weak ? 'c2c3' : m.from + m.to] }] };
