@@ -168,6 +168,29 @@ export async function own({ url, browser }) {
         await snap('changes-removed'); await fine('the list with a removed line', '#ownsheet');
         await tap('#ownrows [data-u="0"]'); await tap('#ownx');
         check(`${dev} Undo from the list brings it back`, (await tree('white')).lines.some(x => x.id === P.id));
+
+        // 5. another first move with White: the tree takes his 1.d4 games, and what belongs to 1.e4 goes until he takes it back
+        const games = () => page.evaluate(() => { const c = window.__ct; const left = (id, san) => (c.leftOwnLine({ id, color: 'w', san, end: Date.now() / 1000 }) || {}).say || null; return { d: left('own-d' + Math.random(), ['d4', 'd5', 'Nc3', 'Nf6']), e: left('own-e' + Math.random(), ['e4', 'e5', 'Bc4', 'Nc6']) }; });
+        const g0 = await games();
+        await go('openings');
+        const gambit0 = !!(await page.$('#view a[href="#evans"]'));
+        await go('analysis', 1800); await toStart();
+        for (const m of ['d4', 'd5', 'c4']) await mv(m);
+        await page.waitForSelector('#view #ownoffer', { timeout: 15000 });
+        await tap('#view #ownoffer'); await sleep(2000);
+        const s4 = await sheet();
+        check(`${dev} a new first move says what it replaces`, s4 && (!en || (s4.title.includes('1.d4') && s4.text.includes('It replaces 1.e4.'))), text(s4));
+        await tap('#owngo'); await tap('#ownx');
+        const T4 = await tree('white'), g1 = await games();
+        check(`${dev} every White line starts 1.d4`, T4.lines.length > 0 && T4.lines.every(x => x.moves.startsWith('d4')), text(T4.lines.map(x => x.moves)));
+        check(`${dev} a 1.d4 game is measured against them, a 1.e4 game is not`, !g0.d && !!g0.e && !!g1.d && !g1.e, text([g0, g1]));
+        await go('openings');
+        check(`${dev} no 1.e4 gambit is offered to a 1.d4 player`, gambit0 && !(await page.$('#view a[href="#evans"]')));
+        await snap('first-move'); await fine('Openings with 1.d4', '#view');
+        await more('#ownlist', 'opmore');
+        await tap('#ownrows [data-u="0"]'); await tap('#ownx');
+        await go('openings');
+        check(`${dev} Undo brings 1.e4, its lines and the gambit back`, !!(await page.$('#view a[href="#evans"]')) && (await tree('white')).lines.filter(x => !x.own).every(x => x.moves.startsWith('e4')) && !!(await games()).e);
         check(`${dev} no page or console error`, errs.list.length === 0, errs.list.join(' | '));
       } catch (e) { check(`${dev} the walk on a fresh profile ran`, false, e.message.split('\n')[0]); await snap('broke'); }
       await d.close();

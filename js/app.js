@@ -4051,7 +4051,7 @@ const repSwitchHtml = () => {
 const planSwitch = (on, attr) => `<button type="button" class="item nochev sw" ${attr} role="switch" aria-checked="${on}"><span class="optext"><b>In your daily plan</b><small>${on ? 'Its moves are in Today\'s plan.' : 'Off: not in Today\'s plan.'}</small></span><span class="switch"><i></i></span></button>`;
 // the Alapin, switched off or back on (applyRep): his progress in it, the switch, and its lines
 const alapinHtml = () => {
-  const al = TREES.white.alapin; if (!al || TREES.white.off) return '';
+  const al = TREES.white.alapin; if (!al || TREES.white.off || TREES.white.noE4) return '';
   const on = !!S.meta.alapinOn, r = rememberedIn([TREES.white], al);
   return `<section id="alapin"><div class="list"><a class="item" href="#white"><span class="optext"><b>The Alapin (2.c3)</b><small><span>${rememberText(r.n, r.total, r.more)}</span></small></span><span class="tag">${on ? 'On' : 'Off'}</span></a>
     ${planSwitch(on, 'id="alapinsw"')}</div><p class="note">${on ? 'Its lines are with your White lines again.' : 'The Open Sicilian takes its place. Its lines and your progress are saved.'}</p></section>`;
@@ -4681,7 +4681,9 @@ const linesOf = T => (T.parked ? [...T.P, ...T.parked] : T.P);
 const treeOf = P => allTrees().find(T => T.P.includes(P)) || allTrees().find(T => linesOf(T).some(x => x.id === P.id)) || activeTrees().find(T => T.side === 'b');
 const pieceById = id => { for (const T of allTrees()) { const P = linesOf(T).find(x => x.id === id); if (P) return P; } return undefined; };
 // which tree a game belongs to: by side and first move, then (when two trees answer the same move) by Black's reply
-const slotOf = g => (g.color === 'w' ? (g.san[0] === 'e4' ? 'w' : null) : g.san[0] === 'e4' ? 'e4' : 'd');
+// (his White's first move is 1.e4 until he changes it, js/own.js)
+const whiteFirst = () => { const W = TREES.white; return (W.own && W.P.length && W.P[0].moves.split(' ')[0]) || 'e4'; };
+const slotOf = g => (g.color === 'w' ? (g.san[0] === whiteFirst() ? 'w' : null) : g.san[0] === 'e4' ? 'e4' : 'd');
 // (kept per line of first moves: the weak spots ask for 80 games a tree, and replaying them each time was a long task on a phone)
 const openingPos = memo(line => { const c = new Chess(); for (const m of line.split(' ')) c.move(m); return posKey(c); }, { max: 2000 });
 function treeForGame(g) {
@@ -4738,6 +4740,11 @@ function applyRep() {
     const r = OWN.applyOwn(T.P, T.order, ownDoc(T), T);
     if (r) Object.assign(T, { base: T.P, baseOrder: T.order, P: r.P, order: r.order, own: r });
   }
+  // White no longer starts 1.e4: what belongs to 1.e4 alone (the Open Sicilian, the Alapin, the gambits, the name) goes, its progress kept
+  if (!TREES.white.off && whiteFirst() !== 'e4') {
+    for (const k of ['najdorf', ...RC.GAMBITS]) TREES[k].off = true;
+    Object.assign(TREES.white, { noE4: true, sub: '' }, TREES.white.starter ? {} : { name: 'White with 1.' + whiteFirst() });
+  }
   matchCache.clear(); for (const k of Object.keys(slotBooks)) delete slotBooks[k];
 }
 // one document per tree (the starter repertoire's trees, under the same keys, have their own)
@@ -4762,7 +4769,10 @@ function allLinesOf(T) {
 function ownOffer(path, color) {
   if (!hasRep() || !path.length) return null;
   const pref = treeForGame({ color, san: path });
-  return OWN.propose(activeTrees().filter(T => T.side === color), path, pref && pref.key);
+  const p = OWN.propose(activeTrees().filter(T => T.side === color), path, pref && pref.key);
+  // a first move other than 1.e4 takes the Open Sicilian's lines with it (applyRep): the sheet counts them too
+  if (p && p.kind === 'change' && color === 'w' && p.ply === 0 && p.san !== 'e4' && !TREES.najdorf.off) p.stop = [...p.stop, ...TREES.najdorf.P.map(P => P.id)];
+  return p;
 }
 function ownSave(id, doc) { S.deck[id] = doc; store.put('deck', id, doc).catch(() => {}); ownChanged(); }
 // writes one tree's changes; -> undo, which takes back what this write changed and nothing that came from another device meanwhile
@@ -5073,7 +5083,7 @@ const treeDepth = (T, P, n = 0) => (P.requires.length && n < 3 ? treeDepth(T, T.
 
 const vCaro = () => vTree(TREES.caro);
 // ---- the gambits to try (js/repcat.js; docs/specs/2026-12-24-gambits.md) ----
-const mayGambit = () => !TREES.white.off; // (his White is a 1.e4 tree)
+const mayGambit = () => !TREES.white.off && !TREES.white.noE4; // (his White is a 1.e4 tree)
 const GAMBIT_TEXT = { evans: EABOUT, vienna: VABOUT };
 const vEvans = () => (TREES.evans.off ? vGambitStart(TREES.evans) : vTree(TREES.evans));
 const vVienna = () => (TREES.vienna.off ? vGambitStart(TREES.vienna) : vTree(TREES.vienna));
@@ -5122,7 +5132,7 @@ function vTree(T, { show = '' } = {}) {
   const pendHtml = pendN ? `<p class="oppend" id="pend">${pendN} new move${pendN > 1 ? 's come' : ' comes'} back at ${hhmm(pendAt)} · <a href="#${T.route}" id="pendrev"><b>Review now</b></a></p>` : '';
   // at most 12 actions before a chapter is opened: back, the chapters, More, the buttons, and Review now where it fits
   const pendInline = 2 + chapters.length + (main ? 1 : 0) + (quiet ? 1 : 0) + 1 <= 12;
-  const parked = T.parked ? `<details class="tgroup" id="parked"><summary><b>The Alapin (2.c3)</b><span class="tag">Off</span></summary><p class="note" style="margin:8px 0">Nothing from these lines comes up. Your progress is saved. To switch them back on: <a href="#openings">Openings</a>.</p><div class="list">${T.parked.map(P => `<a class="item" href="#${T.line}-${P.id}"><span><b>${esc(P.name)}</b></span>${pieceItem(P) ? '<span class="tag win">Learned</span>' : ''}</a>`).join('')}</div></details>` : '';
+  const parked = T.parked && !T.noE4 ? `<details class="tgroup" id="parked"><summary><b>The Alapin (2.c3)</b><span class="tag">Off</span></summary><p class="note" style="margin:8px 0">Nothing from these lines comes up. Your progress is saved. To switch them back on: <a href="#openings">Openings</a>.</p><div class="list">${T.parked.map(P => `<a class="item" href="#${T.line}-${P.id}"><span><b>${esc(P.name)}</b></span>${pieceItem(P) ? '<span class="tag win">Learned</span>' : ''}</a>`).join('')}</div></details>` : '';
   const facts = trees.map(t => `<p class="opfacts">${trees.length > 1 ? `<b>${esc(t.name)}</b>` : ''}<span>you play ${t.you}</span>${treeCost(t).map(x => `<span>${esc(x)}</span>`).join('')}</p>`).join('');
   view.innerHTML = openingHtml({ key: T.key, title: T.name, backLabel: trNow('Back'), done: kept.n, prove: kept.more, total: kept.total, due: dueN, pend: resetNotice(trees) + (pendInline ? pendHtml : ''), chapters, main, quiet, reason,
     more: `${pendInline ? '' : pendHtml}${facts}${parked}${resetRow(trees)}${trees.map(treeReport).join('')}${T.gambit ? gambitAwayHtml(GAMBIT_TEXT[T.key].about) : ''}`, moreOpen: opOpen().has(`${T.key}:more`) });
