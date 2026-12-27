@@ -183,7 +183,7 @@ function apply(node) {
   if (pre2) { setv(node, raw.replace(s, lead[1] + unmask(pre2, keep))); return; }
   const glued = bySentence(s, k => HE[k] || cache[k]);
   if (glued) { setv(node, raw.replace(s, glued)); return; }
-  if (!sample) return;
+  if (!sample || ownTexts.some(n => s.includes(n))) return;
   if (!queue.has(t)) queue.set(t, []);
   queue.get(t).push({ node, raw, s, keep });
   clearTimeout(timer); timer = setTimeout(flush, 250);
@@ -247,6 +247,10 @@ export function setLang(l) {
 // -> a promise that is done when the dictionary of the language is ready (Hebrew: once loaded; the first screen waits for it)
 // the language to open in: what he chose; else Hebrew only for a brand new visitor (nothing of this app saved) whose browser is Hebrew
 export const startLang = (stored, hadData, navLang) => stored ? (stored === 'he' ? 'he' : 'en') : !hadData && /^(he|iw)\b/i.test(navLang || '') ? 'he' : 'en';
+// names that came from the player's own files: nothing with one in it is ever sent away to be translated
+let ownTexts = [];
+export const setOwnTexts = list => { ownTexts = [...new Set(list)].filter(n => n && /[A-Za-z]{2}/.test(n)); };
+
 export function initI18n() {
   // (window.__hadData: index.html notes it before any module has saved anything; unknown counts as used before)
   try { const nav = (navigator.languages && navigator.languages[0]) || navigator.language; lang = startLang(localStorage.getItem('lang'), window.__hadData !== false, nav); } catch (e) { lang = 'en'; }

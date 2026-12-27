@@ -77,7 +77,7 @@ window.__appStarted = true;
 // step-by-step lessons go right after the Fundamentals, so they come up early
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'histhreats', track: TT.lessonTrack, name: TT.lesson, kind: 'course', idea: [TT.lessonIdea], steps: [], practice: 'thrdrill', build: true, calc: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
 import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, resolveSet, classicBoard, LOOK_SET, skinOf, skinFontHref, skinBg } from './looks.js';
-import { initI18n, setLang, getLang, setNames, trNow, heHours, setName, oppName } from './i18n.js';
+import { initI18n, setLang, getLang, setNames, setOwnTexts, trNow, heHours, setName, oppName } from './i18n.js';
 import { day as planDay, followOn, shapeOf, weekFocus, learnedFirst, gameStart, wantsReview, FIVE_ITEMS, dayFacts, dayParts, keepDays } from './day.js';
 import { todayHtml, todayWaitHtml, playHtml, doneHtml, profileButton, backButton } from './todayui.js';
 import { poolSteps } from './todaywork.js';
@@ -4770,6 +4770,7 @@ function applyRep() {
     const r = OWN.applyOwn(T.P, T.order, ownDoc(T), T);
     if (r) Object.assign(T, { base: T.P, baseOrder: T.order, P: r.P, order: r.order, own: r, also: r.also });
   }
+  setOwnTexts(Object.values(TREES).flatMap(T => (T.own ? T.P.filter(P => P.own).flatMap(P => [P.name, P.group]) : [])));
   // White no longer starts 1.e4: what belongs to 1.e4 alone (the Open Sicilian, the Alapin, the gambits, the name) goes, its progress kept
   if (!TREES.white.off && whiteFirst() !== 'e4') {
     for (const k of ['najdorf', ...RC.GAMBITS]) TREES[k].off = true;

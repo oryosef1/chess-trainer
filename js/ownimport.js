@@ -161,6 +161,7 @@ export function planImport({ chapters, trees, docs = {}, startersOff = false, no
       if (!e || e.imp !== imp) continue;
       taught++; used.add(map.get(P.own).ch);
     }
+    res.kept += Math.max(0, after.kept - (before ? before.kept : 0));
     if (!taught) continue; // nothing of the file would be seen here: nothing is written
     res.lines += taught;
     res.writes[T.key] = out;
@@ -178,7 +179,6 @@ export function planImport({ chapters, trees, docs = {}, startersOff = false, no
     res.colors.add(T.side);
     // positions, not moves: "In 3 positions you have two moves"
     res.also += Math.max(0, (after.also ? after.also.size : 0) - (before && before.also ? before.also.size : 0));
-    res.kept += Math.max(0, after.kept - (before ? before.kept : 0));
     if (!(out.base && out.base.on === false)) res.replaced += Math.max(0, after.cut.length + after.gone.length - (before ? before.cut.length + before.gone.length : 0));
   }
   res.chapters = used.size;

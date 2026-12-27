@@ -52,6 +52,7 @@ export const HE_OWN = {
   '⟦0⟧ lines in ⟦1⟧ chapters': '⟦0⟧ וריאנטים ב-⟦1⟧ פרקים',
   'No lines chosen.': 'לא נבחרו וריאנטים.',
   'You have these lines already.': 'הווריאנטים האלה כבר אצלך.',
+  'Nothing new to add.': 'אין כאן וריאנטים חדשים להוסיף.',
   'No lines found in this text.': 'לא נמצאו וריאנטים בטקסט הזה.',
   '⟦0⟧ lines. Choose chapters, up to ⟦1⟧.': '⟦0⟧ וריאנטים. תבחר פרקים, עד ⟦1⟧.',
   'Too much for one opening. Choose fewer chapters.': 'זה יותר מדי לפתיחה אחת. תבחר פחות פרקים.',

@@ -3,11 +3,11 @@
 // an address. Every sentence is its own element, so it has its Hebrew (js/i18n.js translates text as it lands on the page).
 import { sheet } from './ownui.js';
 import { readPgn, decodePgn, MAX_BYTES } from './pgntree.js';
-import { chaptersOf, linesOfChapter, planImport } from './ownimport.js';
+import { chaptersOf, linesOfChapter, planImport, MAX_LINES } from './ownimport.js';
 import { plyText } from './own.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const num = n => n.toLocaleString('en-US');
+const num = n => String(n); // (no thousands comma: it would split a number in two for the Hebrew)
 const TITLE = 'Bring your own lines';
 const TOO_BIG = 'This file is over 5 MB. Split it and try again.';
 const MOVE = /^(?:O-O(?:-O)?|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=?[QRBN])?)[+#]?[!?]{0,2}$/;
@@ -103,9 +103,9 @@ export function importSheet(o) {
       const n = num(p.lines), ch = p.chapters;
       set(s.el.querySelector('.sh b'), p.over ? TITLE
         : p.lines ? (p.lines === 1 ? `${n} line in ${ch} chapter` : ch === 1 ? `${n} lines in ${ch} chapter` : `${n} lines in ${ch} chapters`)
-          : open.length && !on ? 'No lines chosen.' : p.have ? 'You have these lines already.' : 'No lines found in this text.');
+          : open.length && !on ? 'No lines chosen.' : p.kept ? 'Nothing new to add.' : p.have ? 'You have these lines already.' : 'No lines found in this text.');
       $('oiwarn').hidden = !p.over;
-      if (p.over) set($('oiwarn'), p.over > 1000 ? `${num(p.over)} lines. Choose chapters, up to 1,000.` : 'Too much for one opening. Choose fewer chapters.');
+      if (p.over) set($('oiwarn'), p.over > MAX_LINES ? `${num(p.over)} lines. Choose chapters, up to ${num(MAX_LINES)}.` : 'Too much for one opening. Choose fewer chapters.');
       if (p.over && !shown) { shown = true; $('oichs').open = true; }
       const colors = new Set(open.filter(c => c.on).map(c => c.color));
       press('oicolor', colors.size === 1 ? [...colors][0] : '');
