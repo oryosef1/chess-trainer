@@ -89,6 +89,8 @@ export const HE_OWN = {
   '⟦0⟧ of your moves are marked as mistakes. They are left out.': '⟦0⟧ מהמסעים שלך מסומנים כטעויות. הם לא ייכללו.',
   '⟦0⟧ line of the app stops where yours goes another way.': 'וריאנט אחד של האפליקציה ייעצר במקום שבו שלך הולך אחרת.',
   '⟦0⟧ lines of the app stop where yours go another way.': '⟦0⟧ וריאנטים של האפליקציה ייעצרו במקום שבו שלך הולכים אחרת.',
+  '⟦0⟧ line you already had goes out of use.': 'וריאנט אחד שכבר היה לך ייצא משימוש.',
+  '⟦0⟧ lines you already had go out of use.': '⟦0⟧ וריאנטים שכבר היו לך ייצאו משימוש.',
   '⟦0⟧ line has no opening to go into and is left out.': 'לווריאנט אחד אין פתיחה להיכנס אליה, והוא לא ייכלל.',
   '⟦0⟧ lines have no opening to go into and are left out.': 'ל-⟦0⟧ וריאנטים אין פתיחה להיכנס אליה, והם לא ייכללו.',
   '⟦0⟧ line is here already.': 'וריאנט אחד כבר נמצא כאן.',

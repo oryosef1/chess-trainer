@@ -328,3 +328,18 @@ test('learned cards survive an import, the starter lines off, then on again', ()
   const caro = [...first.cards.values()].filter(c => c.pieces.some(p => p.P.id === 'b')).map(c => c.id);
   assert.ok(caro.length > 1 && caro.every(id => back.cards.has(id)));
 });
+
+test('another first move as White: his earlier lines that go out of use with it are counted', () => {
+  const sic = game('1. e4 c5 2. Nc3 Nc6 3. f4'), queen = game('1. d4 d5 2. c4 e6 3. Nc3');
+  const trees = [WHITE, NAJ];
+  const one = planImport({ chapters: chapters(sic), trees, now: 5, imp: 'a' });
+  assert.equal(one.lost, 0);
+  const docs = one.writes;
+  const two = planImport({ chapters: chapters(queen), trees, docs, now: 9, imp: 'b' });
+  assert.equal(two.lost, Object.keys(docs.najdorf.lines).length, 'the Open Sicilian is off now, with his line in it');
+  assert.ok(two.lost >= 1);
+  // the same first move: nothing of his goes
+  assert.equal(planImport({ chapters: chapters(game('1. e4 e5 2. Nf3')), trees, docs, now: 9, imp: 'b' }).lost, 0);
+  // and with nothing of his own there, nothing is said
+  assert.equal(planImport({ chapters: chapters(queen), trees, now: 9, imp: 'b' }).lost, 0);
+});

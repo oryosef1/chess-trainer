@@ -29,6 +29,7 @@ function things(plan) {
   say(plan.also, n => `In ${n} position you have two moves. The first is asked, the other counts too.`, n => `In ${n} positions you have two moves. The first is asked, the other counts too.`);
   say(plan.marked, n => `${n} of your moves is marked as a mistake. It is left out.`, n => `${n} of your moves are marked as mistakes. They are left out.`);
   say(plan.replaced, n => `${n} line of the app stops where yours goes another way.`, n => `${n} lines of the app stop where yours go another way.`);
+  say(plan.lost, n => `${n} line you already had goes out of use.`, n => `${n} lines you already had go out of use.`);
   say(plan.noPlace, n => `${n} line has no opening to go into and is left out.`, n => `${n} lines have no opening to go into and are left out.`);
   say(plan.have, n => `${n} line is here already.`, n => `${n} lines are here already.`);
   return out;
