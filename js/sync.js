@@ -103,7 +103,7 @@ export function pickFresh(list, games, queue = []) {
     if (!g) continue;
     const same = byId.get(g.id) || (g.san ? findSame(seen, g) : null);
     if (same) { if (inList.has(same)) dups.push(same); continue; }
-    byId.set(g.id, g); addKey(seen, g); fresh.push(g);
+    byId.set(g.id, g); if (g.san) addKey(seen, g); fresh.push(g); // (an id-only game has no moves to index; asked with empty lists, it still counts)
   }
   fresh.sort((a, b) => a.end - b.end);
   return { fresh, dups };
