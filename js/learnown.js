@@ -1,0 +1,148 @@
+// Learning a large import well (docs/specs/2026-12-27-own-openings.md, step 3): which of his lines comes next, the chapter it is in, the
+// notes of his file, and the engine's check of his own moves. No DOM here.
+import { walkPiece, isMine, fnv } from './cards.js';
+
+// a move in a position (the position: the first three FEN fields), as the short name his notes and checked moves are kept under
+export const moveKey = (pos, san) => `${fnv(`${pos} ${san}`)}.${fnv(`${san} ${pos}`)}`;
+
+/* ---------- which line comes next ---------- */
+// how often each move of the other side on the way was met: the games that reached the position it leads to (reach: position -> games)
+function met(P, side, skip, reach) {
+  const { pos } = walkPiece(P), out = [];
+  for (let i = skip; i + 1 < pos.length; i++) if (!isMine(side, i)) out.push(reach.get(pos[i + 1]) || 0);
+  return out;
+}
+// the lines he will meet most first: by the first move of the other side on which they differ in number; no games, or a tie: as given
+export function byMeet(lines, side, skip, reach) {
+  const v = new Map(lines.map(P => [P, met(P, side, skip || 0, reach)]));
+  return [...lines].sort((a, b) => {
+    const x = v.get(a), y = v.get(b);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (y[i] || 0) - (x[i] || 0); if (d) return d; }
+    return 0;
+  });
+}
+// the chapter of his line P among `lines`: -> { name, n (learned), total }, or null (not his, or a chapter of one line)
+export function chapterGoal(P, lines, learned, from = () => '') {
+  if (!P || !P.own || !P.group) return null;
+  const all = lines.filter(x => x.own && x.group === P.group && from(x) === from(P));
+  return all.length > 1 ? { name: P.group, n: all.filter(learned).length, total: all.length } : null;
+}
+// how many of his games went through the first `n` moves of `moves`, in this order (games: of the colour he plays in the line)
+export function playedUpTo(games, side, moves, n) {
+  let c = 0;
+  outer: for (const g of games) {
+    if (g.color !== side || !g.san || g.san.length < n) continue;
+    for (let i = 0; i < n; i++) if (g.san[i] !== moves[i]) continue outer;
+    c++;
+  }
+  return c;
+}
+
+/* ---------- his notes ---------- */
+// documents `<id of the opening's changes>-c1`, -c2 ...: { id, kind: 'ownnote', v, last, notes: { <move>.<import>: { t, imp, at, off } } }
+export const NOTE_DOC = 300 * 1024, NOTES_MAX = 900 * 1024;
+const NOTE_LEN = 2000;
+// plain text: no control characters, none that turn the writing direction round
+export const plainNote = s => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]+/g, ' ').replace(/ {2,}/g, ' ').trim().slice(0, NOTE_LEN);
+
+// the notes of the chosen chapters that stand on a move these lines play: Map(move -> text)
+export function notesFor(chapters, pieces) {
+  const next = new Map(), out = new Map();
+  for (const P of pieces) { const m = P.moves.split(' '), { pos } = walkPiece(P); m.forEach((san, i) => next.set(`${pos[i]} ${san}`, pos[i + 1])); }
+  if (!pieces.length) return out;
+  const start = walkPiece(pieces[0]).pos[0];
+  for (const ch of chapters) {
+    if (ch.skip || !ch.on || !ch.root) continue;
+    const stack = [[ch.root, start]];
+    while (stack.length) {
+      const [node, pos] = stack.pop();
+      for (const k of node.kids) {
+        const to = next.get(`${pos} ${k.san}`);
+        if (to === undefined) continue;
+        const t = plainNote(k.note), key = moveKey(pos, k.san), had = out.get(key);
+        if (t && !had) out.set(key, t); else if (t && !had.includes(t)) out.set(key, plainNote(`${had} ${t}`));
+        stack.push([k, to]);
+      }
+    }
+  }
+  return out;
+}
+const size = v => new TextEncoder().encode(JSON.stringify(v)).length;
+// puts them into the opening's note documents (docs: those it has; id: the opening's changes) -> { writes: the changed ones, left: how many
+// do not fit }
+export function addNotes(docs, id, notes, imp, now) {
+  const out = docs.map(d => ({ ...d, notes: { ...d.notes } })).sort((a, b) => docNo(a.id) - docNo(b.id));
+  const sizes = out.map(d => size(d)), changed = new Set();
+  const said = new Set(out.flatMap(d => Object.entries(d.notes).filter(([, e]) => e && !e.off).map(([k, e]) => `${k.slice(0, k.lastIndexOf('.'))} ${e.t}`)));
+  let total = sizes.reduce((a, b) => a + b, 0), left = 0;
+  for (const [key, t] of notes) {
+    if (said.has(`${key} ${t}`)) continue; // (the same words on the same move are here already)
+    const k = `${key}.${imp}`, e = { t, imp, at: now }, n = size({ [k]: e });
+    if (total + n > NOTES_MAX) { left++; continue; }
+    let i = sizes.findIndex(s => s + n <= NOTE_DOC);
+    if (i < 0) {
+      const no = out.reduce((a, d) => Math.max(a, docNo(d.id)), 0) + 1;
+      i = out.push({ id: `${id}-c${no}`, kind: 'ownnote', last: now, notes: {} }) - 1; sizes.push(100);
+    }
+    out[i].notes[k] = e; out[i].last = Math.max(out[i].last || 0, now); sizes[i] += n; total += n; changed.add(out[i]);
+  }
+  return { writes: [...changed], left };
+}
+const docNo = id => +(/-c(\d+)$/.exec(id) || [0, 0])[1];
+export const isNoteDocOf = id => d => !!d && d.kind === 'ownnote' && d.id.startsWith(`${id}-c`) && /^\d+$/.test(d.id.slice(id.length + 2));
+// an import undone: its notes go, without their text -> the changed documents
+export function dropNotes(docs, imp, now) {
+  const out = [];
+  for (const d of docs) {
+    const notes = { ...d.notes };
+    let hit = false;
+    for (const [k, e] of Object.entries(notes)) if (e && !e.off && e.imp === imp) { notes[k] = { off: true, imp, at: Math.max(now, (e.at || 0) + 1) }; hit = true; }
+    if (hit) out.push({ ...d, notes, last: Math.max(now, (d.last || 0) + 1) });
+  }
+  return out;
+}
+// what these documents say: Map(move -> text), the notes of several imports one after the other
+export function noteMap(docs) {
+  const all = docs.flatMap(d => Object.entries(d.notes || {})).filter(([, e]) => e && !e.off && typeof e.t === 'string').sort((a, b) => (a[1].at || 0) - (b[1].at || 0) || (a[0] < b[0] ? -1 : 1));
+  const out = new Map();
+  for (const [k, e] of all) {
+    const key = k.slice(0, k.lastIndexOf('.')), t = plainNote(e.t), had = out.get(key);
+    if (t && !had) out.set(key, t); else if (t && !had.includes(t)) out.set(key, `${had} ${t}`);
+  }
+  return out;
+}
+
+/* ---------- the engine's check of his moves ---------- */
+// a document `<id of the opening's changes>-w`: { id, kind: 'ownseen', v, last, checks: { <move>: { at, b?, x?, y? } } } (b: the engine's
+// move, x and y: the winning chances with it and with his; no b: nothing to say)
+export const seenId = id => `${id}-w`;
+
+// one move: the engine's own against his, 10 points of winning chances or more -> { b, x, y }; fine -> {}; no answer -> null
+// h: { search(fen, opts) -> { l: [{ pv }] }, uciToSan, winFor }
+export async function checkMove(h, fens, moves, i, side, opts) {
+  const best = ((await h.search(fens[i], opts)) || { l: [] }).l[0];
+  if (!best || !best.pv || !best.pv[0]) return null;
+  const b = h.uciToSan(fens[i], best.pv[0]);
+  if (!b) return null;
+  if (b === moves[i] || b.replace(/[+#]$/, '') === moves[i].replace(/[+#]$/, '')) return {};
+  const after = ((await h.search(fens[i + 1], opts)) || { l: [] }).l[0];
+  if (!after) return null;
+  const x = Math.round(h.winFor(best, side)), y = Math.round(h.winFor(after, side));
+  return x - y >= 10 ? { b, x, y } : {};
+}
+// the moves of his line to check: his own, past the gambit's first moves, not one the app's lines play, not looked at before.
+// book: Set(move) of the app's lines; seen: the checks done -> [{ ply, key }]
+export function toCheck(P, side, skip, book, seen) {
+  const m = P.moves.split(' '), { pos } = walkPiece(P), out = [];
+  for (let i = skip || 0; i < m.length; i++) {
+    if (!isMine(side, i)) continue;
+    const key = moveKey(pos[i], m[i]);
+    if (!book.has(key) && !seen[key]) out.push({ ply: i, key });
+  }
+  return out;
+}
+export function movesOfLines(pieces) {
+  const out = new Set();
+  for (const P of pieces) { const m = P.moves.split(' '), { pos } = walkPiece(P); m.forEach((san, i) => out.add(moveKey(pos[i], san))); }
+  return out;
+}

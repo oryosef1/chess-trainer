@@ -1,0 +1,123 @@
+// Learning a large import well (js/learnown.js): which of his lines comes next, the chapter as the goal, the notes of his file (hostile text
+// too), the engine's word on a weak move, and what is kept so that nothing is looked at twice. Made-up lines.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { moveKey, byMeet, chapterGoal, playedUpTo, plainNote, notesFor, addNotes, isNoteDocOf, dropNotes, noteMap, seenId, checkMove, toCheck,
+  movesOfLines, NOTE_DOC, NOTES_MAX } from '../js/learnown.js';
+import { readPgnSync } from '../js/pgntree.js';
+import { chaptersOf } from '../js/ownimport.js';
+import { mergeOwn, isOwnDoc } from '../js/own.js';
+import { walkPiece } from '../js/cards.js';
+import { uciToSan } from '../js/core.js';
+
+const L = (id, moves, more = {}) => ({ id, name: id, group: 'Chapter 1', requires: [], moves, from: 0, why: {}, own: id, ...more });
+const posAt = (moves, n) => walkPiece(L('x', moves)).pos[n];
+
+test('order: the line he will meet most comes first, by the first reply in which they differ; none met or a tie: as in the file', () => {
+  const a = L('a', 'e4 e5 Nf3 Nc6 Bc4'), b = L('b', 'e4 c5 Nf3 d6 d4'), c = L('c', 'e4 c6 d4 d5 e5'), d = L('d', 'e4 e5 Nf3 Nf6 Nxe5');
+  const lines = [a, b, c, d], ids = x => x.map(P => P.id);
+  assert.deepEqual(ids(byMeet(lines, 'w', 0, new Map())), ['a', 'b', 'c', 'd'], 'no games: the file');
+  const reach = new Map([[posAt(a.moves, 2), 3], [posAt(b.moves, 2), 9], [posAt(d.moves, 2), 3], [posAt(d.moves, 4), 2], [posAt(a.moves, 4), 1]]);
+  assert.deepEqual(ids(byMeet(lines, 'w', 0, reach)), ['b', 'd', 'a', 'c'], '1...c5 most; in 1...e5 then the reply to 2.Nf3 he met more');
+  assert.deepEqual(ids(lines), ['a', 'b', 'c', 'd'], 'the list given is left alone');
+});
+
+test('the goal is the chapter: how many of its lines are learned, never the whole import', () => {
+  const lines = [L('a', 'e4 e5'), L('b', 'e4 c5'), L('c', 'e4 c6'), L('d', 'e4 d5', { group: 'Chapter 2' }), L('e', 'e4 d6', { own: undefined })];
+  const learned = P => P.id === 'a' || P.id === 'e';
+  assert.deepEqual(chapterGoal(lines[1], lines, learned), { name: 'Chapter 1', n: 1, total: 3 });
+  assert.equal(chapterGoal(lines[3], lines, learned), null, 'a chapter of one line says nothing');
+  assert.equal(chapterGoal(lines[4], lines, learned), null, 'not his line');
+  // the same chapter name from another file is another chapter
+  assert.deepEqual(chapterGoal(lines[1], lines, learned, P => (P.id === 'c' ? 'i2' : 'i1')), { name: 'Chapter 1', n: 1, total: 2 });
+});
+
+test('"You played this in N games": his games of that colour with these moves in this order', () => {
+  const games = [{ color: 'w', san: ['e4', 'e5', 'Nf3'] }, { color: 'w', san: ['e4', 'c5'] }, { color: 'b', san: ['e4', 'e5', 'Nf3'] }, { color: 'w', san: ['e4'] }, { color: 'w' }];
+  const moves = ['e4', 'e5', 'Nf3'];
+  assert.equal(playedUpTo(games, 'w', moves, 1), 3);
+  assert.equal(playedUpTo(games, 'w', moves, 3), 1);
+});
+
+const PGN = `[Event "Course: Italian"]
+[White "?"]
+[Black "?"]
+
+1. e4 {[%eval 0.3] [%clk 0:01:00] King's pawn first. [%csl Gd4][%cal Ge2e4]} e5 2. Nf3 {<img src=x onerror=alert(1)> Attack e5.}
+Nc6 3. Bc4 { line one
+line two ‮gnp.exe\u0000 } (3. Bb5 {Spanish.} a6) 3... Bc5 {[%eval -0.1]} *`;
+const chapters = text => chaptersOf(readPgnSync(text).games);
+const PIECES = [L('p', 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3')];
+const at = (n, san) => moveKey(posAt(PIECES[0].moves, n), san);
+
+test('notes: bound to the position and move, as plain one-line text without engine marks; only for moves the lines play', () => {
+  const notes = notesFor(chapters(PGN), PIECES);
+  assert.equal(notes.get(at(0, 'e4')), "King's pawn first.");
+  assert.equal(notes.get(at(2, 'Nf3')), '<img src=x onerror=alert(1)> Attack e5.', 'kept as written: the page shows it as text');
+  assert.equal(notes.get(at(4, 'Bc4')), 'line one line two gnp.exe', 'one line, nothing that turns the writing round');
+  assert.equal(notes.size, 3, '3.Bb5 is in none of his lines, and a note of engine marks alone is none');
+  assert.equal(plainNote('  a\tb‏⁦c  '), 'a b c');
+  assert.equal(plainNote('x'.repeat(5000)).length, 2000);
+  const off = chapters(PGN); off[0].on = false;
+  assert.equal(notesFor(off, PIECES).size, 0, 'a chapter he did not choose');
+});
+
+test('notes of a course with one line a game: a later line adds its words to a move an earlier one has', () => {
+  const game = (title, moves) => `[Event "Course"]\n[White "Openers"]\n[Black "${title}"]\n\n${moves} *\n\n`;
+  const notes = notesFor(chapters(game('one', '1. e4 e5 2. Nf3 {Develop.} Nc6 3. Bc4') + game('two', '1. e4 e5 2. Nf3 {Hit e5.} Nc6 3. Bc4 Bc5 4. c3')), PIECES);
+  assert.equal(notes.get(at(2, 'Nf3')), 'Develop. Hit e5.');
+});
+
+test('note documents: up to 300 KB each and 900 KB in all, the rest counted; the same words are not kept twice', () => {
+  const notes = new Map(Array.from({ length: 600 }, (_, i) => [`k${i}.z`, `${i} ` + 'ש'.repeat(1200)]));
+  const { writes, left } = addNotes([], 'own-white', notes, 'i1', 100);
+  assert.deepEqual(writes.map(d => d.id), writes.map((_, i) => `own-white-c${i + 1}`));
+  assert.ok(writes.length >= 3);
+  for (const d of writes) { assert.ok(Buffer.byteLength(JSON.stringify(d)) <= NOTE_DOC + 200, d.id); assert.equal(d.kind, 'ownnote'); assert.ok(isOwnDoc(d)); }
+  const kept = writes.reduce((a, d) => a + Object.keys(d.notes).length, 0);
+  assert.equal(kept + left, 600);
+  assert.ok(left > 0 && writes.reduce((a, d) => a + Buffer.byteLength(JSON.stringify(d)), 0) <= NOTES_MAX + 1000);
+  assert.deepEqual(addNotes(writes, 'own-white', new Map([['k0.z', notes.get('k0.z')]]), 'i2', 200).writes, []);
+  assert.ok(writes.every(isNoteDocOf('own-white')));
+  assert.ok(!isNoteDocOf('own-white')({ id: 'own-white-s-c1', kind: 'ownnote' }), 'the starter version has its own');
+  assert.ok(isNoteDocOf('own-white-s')({ id: 'own-white-s-c1', kind: 'ownnote' }));
+});
+
+test('Undo of an import takes its notes and their text, another import stays; two devices keep both and a removal', () => {
+  const one = addNotes([], 'own-white', new Map([['a.b', 'first']]), 'i1', 100).writes;
+  const two = addNotes(one, 'own-white', new Map([['a.b', 'second'], ['c.d', 'other']]), 'i2', 200).writes;
+  assert.equal(noteMap(two).get('a.b'), 'first second');
+  const gone = dropNotes(two, 'i2', 300);
+  assert.deepEqual([...noteMap(gone)], [['a.b', 'first']]);
+  assert.ok(!JSON.stringify(gone).includes('second') && !JSON.stringify(gone).includes('other'));
+  assert.deepEqual(dropNotes(gone, 'i2', 400), []);
+  // the other device still holds the document as it was before the Undo, with a note of its own on top
+  const there = addNotes(two, 'own-white', new Map([['e.f', 'theirs']]), 'i3', 250).writes[0];
+  const merged = mergeOwn(gone[0], there);
+  assert.deepEqual([...noteMap([merged])].sort(), [['a.b', 'first'], ['e.f', 'theirs']]);
+});
+
+// the engine's answer: its best move, and the winning chances of a line are what the stub says
+const engine = (best, win) => ({ search: async fen => ({ l: [{ pv: [best(fen)], w: win(fen) }] }), uciToSan, winFor: line => line.w });
+const fensOf = moves => { const { fen } = walkPiece(L('x', moves)); return fen; };
+
+test('a move that costs 10 points or more: the engine’s move and both numbers; less, or the same move: nothing; no answer: asked again', async () => {
+  const moves = 'e4 e5 Nf3 Nc6 h3'.split(' '), fens = fensOf(moves.join(' '));
+  const h = drop => engine(() => 'f1b5', fen => (fen === fens[5] ? 54 - drop : 54));
+  assert.deepEqual(await checkMove(h(13), fens, moves, 4, 'w', {}), { b: 'Bb5', x: 54, y: 41 });
+  assert.deepEqual(await checkMove(h(9), fens, moves, 4, 'w', {}), {});
+  assert.deepEqual(await checkMove(engine(() => 'h2h3', () => 50), fens, moves, 4, 'w', {}), {});
+  assert.equal(await checkMove({ search: async () => ({ b: null, l: [] }), uciToSan, winFor: () => 0 }, fens, moves, 4, 'w', {}), null);
+});
+
+test('only his own moves are looked at: not the app’s, not a gambit’s given moves, and not one already looked at', () => {
+  const app = [L('app', 'e4 e5 Nf3 Nc6 Bc4', { own: undefined })], P = L('me', 'e4 e5 Nf3 Nc6 h3 Nf6 d3');
+  const list = toCheck(P, 'w', 0, movesOfLines(app), {});
+  assert.deepEqual(list.map(x => x.ply), [4, 6]);
+  assert.deepEqual(toCheck(P, 'w', 6, movesOfLines(app), {}).map(x => x.ply), [6]);
+  assert.deepEqual(toCheck(P, 'w', 0, movesOfLines(app), { [list[0].key]: { at: 1 } }).map(x => x.ply), [6]);
+  // what was found is kept in a document of its own, and two devices keep both
+  const doc = (k, at) => ({ id: seenId('own-white'), kind: 'ownseen', last: at, checks: { [k]: { at } } });
+  assert.equal(doc('a', 1).id, 'own-white-w');
+  assert.deepEqual(Object.keys(mergeOwn(doc(list[0].key, 1), doc(list[1].key, 2)).checks).sort(), [list[0].key, list[1].key].sort());
+});

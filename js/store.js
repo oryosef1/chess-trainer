@@ -17,7 +17,7 @@ export function switchProfile(id) { try { localStorage.setItem('profile1', id); 
 import * as fb from './fb.js';
 import { PAGE_START, nextPageSize } from './pagesize.js';
 import { equalDoc, mergeCards, same } from './merge.js';
-import { mergeOwn } from './own.js';
+import { mergeOwn, isOwnDoc } from './own.js';
 export let user = null;
 // Signed in with Google: progress lives in Firestore under users/<uid>/data/...
 // Not signed in: nothing is saved (the sign-in screen comes first, so this is only a fallback).
@@ -96,7 +96,7 @@ const nested = x => Array.isArray(x) ? x.some(y => Array.isArray(y) || nested(y)
 export const pack = b => nested(b) ? { ...(b.id === undefined ? {} : { id: b.id }), v: b.v, __json: JSON.stringify(b) } : b;
 // A player's own opening changes (js/own.js) are many small entries in one document: written as one text too, as the move cards are. Field by field each
 // would get index entries of its own, of which one document may have 40,000. Both forms are read (adopt).
-export const packDoc = b => (b.kind === 'own' && !b.__json ? { id: b.id, kind: 'own', v: b.v, __json: JSON.stringify(b) } : pack(b));
+export const packDoc = b => (isOwnDoc(b) && !b.__json ? { id: b.id, kind: b.kind, v: b.v, __json: JSON.stringify(b) } : pack(b));
 export const unpackDoc = doc => migrate(doc);
 // a new object from data(), made for this call and held by nobody else
 function adopt(doc) {
@@ -520,7 +520,7 @@ export function put(coll, id, body) {
   removed.delete(coll + '/' + id);
   if (!b.pending) deferred.delete(coll + '/' + id); // (a checkpoint kept here is older than this)
   const n = writeNo(); if (coll === 'deck') b.wt = n;
-  const ref = base.collection(coll).doc(id), p = enqueue(coll + '/' + id, b.kind === 'own' ? ownRef(ref, id) : ref, packDoc(b), [coll, id], n);
+  const ref = base.collection(coll).doc(id), p = enqueue(coll + '/' + id, isOwnDoc(b) ? ownRef(ref, id) : ref, packDoc(b), [coll, id], n);
   if (STAMPED.includes(coll)) deckSaved(); // (after the document: a stamp that came first would tell another device it has everything)
   return p;
 }
@@ -649,8 +649,8 @@ export async function importBackup(data, onStep) {
   const clean = o => packDoc(JSON.parse(JSON.stringify({ ...o, v: SCHEMA })));
   const games = (data.games || []).map(g => [g.id, clean(g)]);
   const reviews = Object.values(data.reviews || {}).map(r => [r.id, clean(r)]);
-  const own = Object.values(data.deck || {}).filter(d => d.kind === 'own').map(unpackDoc);
-  const deck = [...Object.values(data.deck || {}).filter(d => d.kind !== 'cards' && d.kind !== 'own'), ...backupCardDocs(data)].map(d => [d.id, clean(unproven(d))]);
+  const own = Object.values(data.deck || {}).filter(isOwnDoc).map(unpackDoc);
+  const deck = [...Object.values(data.deck || {}).filter(d => d.kind !== 'cards' && !isOwnDoc(d)), ...backupCardDocs(data)].map(d => [d.id, clean(unproven(d))]);
   const total = games.length + reviews.length + deck.length + own.length; let done = 0;
   const step = n => { if (onStep) onStep(done + n, total); };
   // (opening changes made since the backup stay: merged entry by entry. First, so that a failure leaves nothing half done)
@@ -664,11 +664,11 @@ export async function importBackup(data, onStep) {
 export function importBackupMemory(data) {
   if (mode === 'db') throw new Error('Memory mode only');
   const clean = o => JSON.parse(JSON.stringify({ ...o, v: SCHEMA }));
-  const had = Object.values((mem && mem.deck) || {}).filter(d => d.kind === 'own');
+  const had = Object.values((mem && mem.deck) || {}).filter(isOwnDoc);
   mem = { meta: clean({ ...unproven(data.meta || {}), movedIn: Date.now() }), games: {}, reviews: {}, deck: {} };
   for (const g of data.games || []) mem.games[g.id] = clean(g);
   for (const r of Object.values(data.reviews || {})) mem.reviews[r.id] = clean(r);
-  for (const d of Object.values(data.deck || {})) if (d.kind !== 'cards') mem.deck[d.id] = clean(unproven(d.kind === 'own' ? unpackDoc(d) : d));
+  for (const d of Object.values(data.deck || {})) if (d.kind !== 'cards') mem.deck[d.id] = clean(unproven(isOwnDoc(d) ? unpackDoc(d) : d));
   for (const d of backupCardDocs(data)) mem.deck[d.id] = clean(d);
   for (const d of had) mem.deck[d.id] = clean(mergeOwn(mem.deck[d.id], d));
   ready = true;

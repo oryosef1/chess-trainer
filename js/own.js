@@ -11,6 +11,9 @@
 import { walkPiece, isMine, fnv } from './cards.js';
 
 export const ownId = key => 'own-' + key;
+// the documents of his own openings: the changes and lines, the notes of his files and the moves the engine has looked at (js/learnown.js).
+// All are merged entry by entry and written as one text
+export const isOwnDoc = d => !!d && (d.kind === 'own' || d.kind === 'ownnote' || d.kind === 'ownseen');
 export const emptyDoc = id => ({ id, kind: 'own', last: 0, lines: {}, ans: {} });
 export const lineKey = m => `${fnv(m)}-${m.split(' ').length.toString(36)}`;
 const num = x => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
@@ -378,7 +381,7 @@ export function mergeOwn(a, b) {
   if (!b) return a;
   const top = num(a.last) !== num(b.last) ? (num(a.last) > num(b.last) ? a : b) : said(a) >= said(b) ? a : b;
   const out = { ...(top === a ? b : a), ...top, last: Math.max(num(a.last), num(b.last)) };
-  for (const f of ['lines', 'ans', 'acc']) {
+  for (const f of top.kind === 'ownnote' ? ['notes'] : top.kind === 'ownseen' ? ['checks'] : ['lines', 'ans', 'acc']) {
     if (f === 'acc' && !a.acc && !b.acc) continue;
     out[f] = {};
     for (const k of new Set([...Object.keys(a[f] || {}), ...Object.keys(b[f] || {})])) out[f][k] = later((a[f] || {})[k], (b[f] || {})[k]);

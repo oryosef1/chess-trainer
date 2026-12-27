@@ -3,7 +3,8 @@
 // device's newer progress: cards and deck items go one by one to the later review, the settings go three ways (the copy the start began from, ours,
 // the server's), counters add what each side did, per-day and per-id maps merge key by key, id lists join, and a player's own opening changes
 // ('own' documents) merge entry by entry (js/own.js).
-import { mergeOwn } from './own.js';
+import { mergeOwn, isOwnDoc } from './own.js';
+export { isOwnDoc }; // (js/app.js applyJournal reads it from here, beside the merge it chooses)
 export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // the same document whatever the order of its keys (a database may hand a map's keys back in another order)
 export const equalDoc = (a, b) => same(sorted(a), sorted(b));
@@ -46,8 +47,7 @@ export function mergeReview(ours, theirs) {
   if (t.done && t.at && !(o.done && o.at <= t.at)) r.at = t.at; // (the first finish: both devices must come to the same review, or they would write it in turns)
   return r;
 }
-const isOwn = x => !!x && x.kind === 'own';
-export const mergeItem = (ours, theirs) => (isOwn(ours) || isOwn(theirs) ? mergeOwn(ours, theirs) : itemWins(theirs, ours) ? theirs : ours);
+export const mergeItem = (ours, theirs) => (isOwnDoc(ours) || isOwnDoc(theirs) ? mergeOwn(ours, theirs) : itemWins(theirs, ours) ? theirs : ours);
 
 // ---- the settings document (S.meta) ----
 // Fields that count (both sides' work adds up: new - base from each side) and fields that only grow (the better of the two). A per-day map
