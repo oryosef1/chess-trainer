@@ -51,8 +51,10 @@ function part(id, budget, o) {
   const answered = Math.max(0, blocks.reduce((a, b) => a + ((o.items || {})[b] || 0), 0) - (id === 'warm' ? o.reviewItems || 0 : 0));
   const count = id === 'openings' && o.prepNeed > 0 ? 0 : ENOUGH[id] || 0;
   const done_ = !go || spent >= budget || (count > 0 && answered >= count);
-  // minutes left: by its time, or by the answers still missing at today's speed when that is sooner
-  const left = done_ ? 0 : Math.min(budget - spent, count && answered ? (count - answered) * spent / answered : Infinity);
+  // minutes left: by its time, or by the answers still missing at today's speed when that is sooner; never less than a lesson that comes
+  // next, which cannot be cut short
+  const whole = go && !go.open && /^#lesson-/.test(go.href || '') ? Math.max(PL.paceOf(o.pace, go.kind) / 60, PL.MIN_SHOWN) : 0;
+  const left = done_ ? 0 : Math.max(whole, Math.min(budget - spent, count && answered ? (count - answered) * spent / answered : Infinity));
   return { id, budget, plan, go, spent, used, left, empty: !go && spent < 1, done: done_ };
 }
 

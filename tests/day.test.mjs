@@ -164,6 +164,19 @@ test('the part in hand says what is left of it, by its time or by the answers st
   assert.equal(html(d).match(/about \d+ min left/g).length, 1);
 });
 
+test('what is left is never less than the lesson that comes next: a lesson cannot be cut short', () => {
+  const lesson = { ...queues(), calc: [{ id: 'swaplesson', kind: 'calc', n: 1, href: '#lesson-swap' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }] };
+  // all but three of the thirty answers, given quickly: by the count one minute is left, but the next thing is a whole lesson
+  const d = run({ queues: lesson, done: { calc: 5 * 60 }, items: { calc: ENOUGH.tactics - 3 } });
+  assert.equal(d.parts.tactics.go.id, 'swaplesson');
+  assert.equal(d.parts.tactics.left, PL.MIN_SHOWN);
+  // the same answers with a drill to come: the count still says it
+  assert.equal(run({ done: { calc: 5 * 60 }, items: { calc: ENOUGH.tactics - 3 } }).parts.tactics.left < 1, true);
+  // a slower measured pace is believed, and a part that is done has nothing left
+  assert.equal(run({ queues: lesson, pace: { calc: 480 }, done: { calc: 5 * 60 }, items: { calc: ENOUGH.tactics - 3 } }).parts.tactics.left, 8);
+  assert.equal(run({ queues: lesson, done: { calc: 5 * 60 }, items: { calc: ENOUGH.tactics } }).parts.tactics.left, 0);
+});
+
 test('a waiting review is highlighted where it is: its games step, or a row of its own on top when it is on no card', () => {
   const html = d => todayHtml(d, { tc: '15+10', learned: 0, focus: '', week: null });
   const now = h => [...h.matchAll(/class="t2step[^"]*\bnow\b[^"]*" data-step="(\w+)"/g)].map(m => m[1]);
