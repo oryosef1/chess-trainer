@@ -2490,7 +2490,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   let sawSum = false; // the summary was up on this screen
   // his mistakes whose best move may be drawn: Retry is offered there, so the green arrow waits for a try that failed (or was right), Show me,
   // or his stepping on past the move (UX review finding 7: the arrow gave the answer the coach's hint kept back)
-  const revealed = new Set();
+  const revealed = new Set(), told = new Set(); // told: the best move shown because he asked (Show me, Show line): playing it then is no find
   // a move of his that is still a question: a mistake the key review has not asked (rev.kp), not retried or shown, not stepped past
   const secret = p => { const L = LB[p]; return !!L && L.color === me && RV_RETRY.includes(L.label) && !revealed.has(p) && !((rev && rev.kp) || []).includes(p); };
   let lateDeep = false; // a deep result came while a Retry was open (taken when it ends)
@@ -3055,7 +3055,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   function showLine() {
     if (cur < 1 || !g.ev[cur - 1] || !g.ev[cur - 1].l.length) return;
     const p = cur - 1, pv = g.ev[p].l[0].pv.slice(0, 8);
-    lineOn = true; retry = null; ++tok; revealed.add(p);
+    lineOn = true; retry = null; ++tok; revealed.add(p); told.add(p);
     if (board && board.inputOn) board.disable(); // (the shown line is not his to move)
     paintLayer(); renderBar();
     $('#rv-coach').className = 'helpbox rvcoach';
@@ -3112,11 +3112,11 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     if (!e || !e.l.length || (retry.state !== 'check' && retry.state !== 'unknown')) return;
     engine.dropGrades(); retry.closer = false; retry.why = ''; retry.best = e.l[0].pv[0];
     if (!retry.fix) return retryShowMe();
-    retry.state = 'shown'; revealed.add(retry.p); board.disable(); fixShow(null);
+    retry.state = 'shown'; revealed.add(retry.p); told.add(retry.p); board.disable(); fixShow(null);
   }
   function retryShowMe() {
     if (!retry || !retry.best) return;
-    const p = retry.p; retry.state = 'shown'; revealed.add(p);
+    const p = retry.p; retry.state = 'shown'; revealed.add(p); told.add(p);
     board.set(fens[p], false).then(() => { if (p > 0) board.lastMove(g.uci[p - 1]); board.arrow(retry.best, 'good'); });
     renderCoach(); renderBar();
   }
@@ -3144,17 +3144,17 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   }
   async function retryMove(uci) {
     if (!retry || retry.state !== 'ask') return;
-    const p = retry.p, t0 = Date.now(), n = retry.n = (retry.n || 0) + 1; board.disable(); retry.closer = false; retry.slow = false; retry.state = 'check'; renderCoach(); renderBar();
+    const R = retry, p = R.p, t0 = Date.now(), n = R.n = (R.n || 0) + 1; board.disable(); retry.closer = false; retry.slow = false; retry.state = 'check'; renderCoach(); renderBar();
     let end = null; { const c = new Chess(fens[p]); try { c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); end = c.isCheckmate() ? 'mate' : c.isDraw() ? 'draw' : null; } catch (e) { /* not a move */ } }
     const ev = g.ev[p];
     // his move and the best one, from one search at one depth (js/retry.js gradeMove, js/engine.js retryDepth); a failed search: "couldn't check"
     // (?dev: window.__ct.retrySearch stands in for the engine, so the e2e can make a search fail)
     engine.dropGrades(); const search = gradeSearch();
-    const waiting = () => sid === SID && retry && retry.p === p && retry.n === n && retry.state === 'check';
+    const waiting = () => sid === SID && retry === R && R.n === n && R.state === 'check'; // (this very try: Back and Retry count from 1 again)
     const slow = setTimeout(() => { if (waiting()) { retry.slow = true; renderBar(); } }, SLOW_AFTER); // then "Show me" is offered
     let gr = await gradeMove({ fen: fens[p], uci, me, lines: ev && ev.l ? ev.l : [], end, search, ...engine.retryDepth(), start: t0, played: g.uci[p] });
     // a narrow yes is looked at once more, deeper (js/retry.js confirmRight)
-    if (sid === SID) gr = await confirmRight(gr, { fen: fens[p], search, end, uci, played: g.uci[p], me, lines: ev && ev.l ? ev.l : [], next: g.ev[p + 1] && g.ev[p + 1].l && g.ev[p + 1].l[0] });
+    if (waiting()) gr = await confirmRight(gr, { fen: fens[p], search, end, uci, played: g.uci[p], me, lines: ev && ev.l ? ev.l : [], next: g.ev[p + 1] && g.ev[p + 1].l && g.ev[p + 1].l[0] });
     clearTimeout(slow);
     if (!waiting()) return; // (skipped, left, or shown while the engine looked)
     if (gr.right == null) { retry.state = 'unknown'; retry.tried = uci; if (window.__ct) window.__ct.retry = { right: null, ms: Date.now() - t0, uci, error: gr.error || 'no lines' }; renderCoach(); renderBar(); return; }
@@ -3172,7 +3172,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     retry.why = !right && gr.after && gr.after.pv && gr.after.pv.length ? whyNotText({ fen: fens[p], uci, me, line: gr.after, bestW: gr.best, best: ev && ev.l ? ev.l[0] : null, force: true, quick: true, prev: p ? takenOf(fens[p - 1], g.uci[p - 1]) : '' }) : '';
     if (window.__ct) window.__ct.retry = { right, tried: gr.tried, best: gr.best, from: gr.from, depth: gr.depth, ms: Date.now() - t0, uci, reply: gr.after && gr.after.pv ? gr.after.pv[0] : null };
     if (right) sfx.good(); else sfx.bad();
-    if (right) markRight(p);
+    if (right && !(told.has(p) && ev && ev.l.length && sameMove(uci, ev.l[0].pv[0]))) markRight(p);
     if (retry.fix) return fixShow(uci);
     renderCoach(); renderBar();
     // the board keeps his move; a wrong one gets his opponent's best reply as an arrow
@@ -3215,7 +3215,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   function fixGiveUp() {
     if (!retry || !retry.had) return;
     const p = retry.p;
-    retry.state = 'shown'; retry.closer = false; retry.why = ''; revealed.add(p); board.disable();
+    retry.state = 'shown'; retry.closer = false; retry.why = ''; revealed.add(p); told.add(p); board.disable();
     fixShow(null);
   }
   // Skip, or Next after a try: the next moment; after the last one its end (one word, one sentence, back to the summary)

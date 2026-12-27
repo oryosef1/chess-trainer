@@ -108,6 +108,28 @@ export async function retry({ url, browser }) {
         await tap(page, '#rv-again', phone); await waitFor(page, () => window.__tb.inputOn, 5000); s = await st(page);
         check(dev, `after "couldn't check" (${how}), Try again: the position before his move, waiting`, s.state === 'ask' && s.fen === fens[p0] && s.input, JSON.stringify(s).slice(0, 160));
       }
+      // a check still under way when he goes back and asks again: its answer belongs to that try, never to the new one
+      {
+        // two searches held by hand: the first move would be right, the second is not
+        const hold = (name, cp) => page.evaluate(([name, cp]) => {
+          const sign = window.__ct.review.me === 'w' ? 1 : -1; window.__ct[name] = [];
+          window.__ct.retrySearch = (f, o) => new Promise(res => window.__ct[name].push(() => res({ l: (o.only || []).map((u, i) => ({ t: 'cp', v: sign * (i ? cp : 200), dp: o.depth, pv: [u] })) })));
+        }, [name, cp]);
+        const release = async name => { for (let i = 0; i < 4; i++) { await page.evaluate(n => window.__ct[n].splice(0).forEach(f => f()), name); await sleep(page, 250); } };
+        const first = await outside(page, fens, gm, p0), second = await outside(page, fens, gm, p0, 1);
+        const afresh = async () => { await tap(page, '#rv-retry', phone); await waitFor(page, () => window.__ct.review.retry()?.state === 'ask' && window.__tb.inputOn, 6000); };
+        await tap(page, '#rv-rback', phone); await sleep(page, 700); await afresh(); // (his first try of a Retry just opened, as the next one is)
+        await hold('heldA', 200); await playUci(page, first); await waitFor(page, () => window.__ct.heldA.length > 0, 8000);
+        await tap(page, '#rv-rback', phone); await sleep(page, 700);
+        await afresh();
+        await hold('heldB', -900); await playUci(page, second); await waitFor(page, () => window.__ct.heldB.length > 0, 8000);
+        await release('heldA'); s = await st(page);
+        check(dev, 'the answer of a try he left does not land on the new one: still checking', s.p === p0 && s.state === 'check', JSON.stringify(s).slice(0, 220));
+        await release('heldB'); await waitFor(page, () => window.__ct.review.retry()?.state === 'wrong', 8000); s = await st(page);
+        check(dev, 'the new try gets its own verdict', s.state === 'wrong' && s.last && s.last.uci === second, JSON.stringify({ ...s, second }).slice(0, 260));
+        await page.evaluate(() => { delete window.__ct.retrySearch; });
+        await tap(page, '#rv-again', phone); await waitFor(page, () => window.__tb.inputOn, 5000); s = await st(page);
+      }
       // a move not good enough, yet clearly better than the one he played: not "Not this one", one word and one sentence, and he looks on
       {
         const san = await page.evaluate(async p => {
@@ -133,6 +155,14 @@ export async function retry({ url, browser }) {
       const back = await page.evaluate(() => document.querySelectorAll('#b g.arrow.ar-good').length);
       check(dev, 'Show me draws the best move, and back in the game it stays drawn', s.state === 'shown' && s.good >= 1 && back >= 1, JSON.stringify({ shown: s.good, back }));
       await tap(page, '#rv-retry', phone); await waitFor(page, () => window.__tb.inputOn, 6000);
+      // the move he was just shown is no find: right, yet the moment is not counted as fixed (rev.right: Fix my mistakes asks it again)
+      {
+        const best = await page.evaluate(p => { const R = window.__ct.review, r = window.__ct.S.reviews[R.g.id]; if (r && r.right) r.right = r.right.filter(x => x !== p); return R.g.ev[p].l[0].pv[0]; }, p0);
+        await playUci(page, best); await waitFor(page, () => ['right', 'wrong'].includes(window.__ct.review.retry()?.state), 15000); await sleep(page, 500); s = await st(page);
+        const kept = await page.evaluate(() => (window.__ct.S.reviews[window.__ct.review.g.id] || {}).right || []);
+        check(dev, 'the best move played after Show me is right, yet not counted as fixed', s.p === p0 && s.state === 'right' && !kept.includes(p0), JSON.stringify({ state: s.state, p: s.p, p0, kept }));
+        await tap(page, '#rv-rback', phone); await sleep(page, 900); await tap(page, '#rv-retry', phone); await waitFor(page, () => window.__tb.inputOn, 6000);
+      }
       // 3. a move outside the engine's top 3 but within 5 % is right: found with the app's engine (5 lines), then tried
       let cand = null;
       // (looked for among all the moves his Retry button grades: his inaccuracies too, which are opened by hand only)

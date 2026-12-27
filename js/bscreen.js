@@ -159,8 +159,9 @@ export const clearOffer = row => { if (row && row.offShow) row.offShow(); };
 export function slowCheck(work, { row, drop, delay = SLOW_AFTER }) {
   clearOffer(row);
   return new Promise((done, fail) => {
-    const t = setTimeout(() => offerShow(row, () => { done({ ok: null, shown: true }); drop(); }), delay);
-    const end = () => { clearTimeout(t); clearOffer(row); };
+    let mine = null; // its own offer: a check that answers late takes no later one away
+    const t = setTimeout(() => { offerShow(row, () => { done({ ok: null, shown: true }); drop(); }); mine = row && row.offShow; }, delay);
+    const end = () => { clearTimeout(t); if (mine && row.offShow === mine) mine(); };
     work.then(v => { end(); done(v); }, e => { end(); fail(e); });
   });
 }
