@@ -1,7 +1,7 @@
 // An opening's lines and his notes as a PGN file (docs/specs/2026-12-27-own-openings.md, step 4). Pure: no DOM, no store.
 // One chapter (a game of the file) for each group of lines, the lines as variations: a Lichess study makes a chapter of every game and holds 64,
 // so one game a line would not fit, and a note stands once. In it: the moves, the names of the openings and of their groups, his colour
-// (Orientation), his notes, and on the last move of a line of his the name it is shown with (%ctline: a name is worked out from the other lines,
+// (Orientation), the app's key of the opening (CtOpening: a gambit's lines come back to it), his notes, and on the last move of a line of his the name it is shown with (%ctline: a name is worked out from the other lines,
 // and must be the same when the file is brought back elsewhere). It adds no name of a person, no game of his, no link (a group's name is whatever the file it came from said:
 // js/ownimport.js chapterNames).
 import { buildPgn, pgnDate } from './pgn.js';
@@ -40,7 +40,7 @@ function movesFrom(node, part) {
   return out;
 }
 
-// parts: the openings of one page, the first is the page's own: [{ name, side: 'w'|'b', P, ans?: Map(position -> his asked move),
+// parts: the openings of one page, the first is the page's own: [{ key, name, side: 'w'|'b', P, ans?: Map(position -> his asked move),
 // also?: Map(position -> the other moves that count as right there), notes?: Map(move -> text) }]
 export function openingPgn(parts, now = Date.now()) {
   const games = [];
@@ -52,7 +52,7 @@ export function openingPgn(parts, now = Date.now()) {
       const chapter = n && group && !`: ${group}: `.includes(`: ${part.name}: `) ? `${part.name}: ${group}` : group || part.name;
       games.push(buildPgn({
         headers: [['Event', `${parts[0].name}: ${chapter}`], ['Site', 'Chess Trainer'], ['Date', pgnDate(now)], ['Round', '-'], ['White', '?'], ['Black', '?'],
-          ['Result', '*'], ['ChapterName', chapter], ['Orientation', part.side === 'w' ? 'white' : 'black']],
+          ['Result', '*'], ['ChapterName', chapter], ['Orientation', part.side === 'w' ? 'white' : 'black'], ...(part.key ? [['CtOpening', part.key]] : [])],
         moves: movesFrom(treeOf(lines, part.notes), part),
       }));
     }

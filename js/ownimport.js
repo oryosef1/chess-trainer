@@ -128,7 +128,7 @@ function guessColors(units) {
 
 export function chaptersOf(games) {
   const units = unitsOf(games), colors = guessColors(units);
-  return units.map((u, i) => ({ i, n: i + 1, name: u.name, color: colors[i], skip: u.skip, root: u.root, bad: u.bad, on: !u.skip }))
+  return units.map((u, i) => ({ i, n: i + 1, name: u.name, color: colors[i], skip: u.skip, root: u.root, bad: u.bad, on: !u.skip, from: u.tags.CtOpening }))
     .filter(c => c.skip || c.root.kids.length || c.bad.length);
 }
 
@@ -191,7 +191,7 @@ export async function readLines(chapters, { cancelled = () => false, pause = () 
 }
 
 /* ---------- where they go ---------- */
-// trees: the player's openings, [{ key, id (its document), side: 'w'|'b', slot: 'w'|'e4'|'d', skip, gambit, P, order }] (P: without his changes)
+// trees: the player's openings, [{ key, id (its document), side: 'w'|'b', slot: 'w'|'e4'|'d', skip, gambit, P, order }] (P: without his changes; off: not shown now)
 function treeFor(trees, color, m) {
   if (color === 'w') return (m.startsWith('e4 c5 ') && trees.find(t => t.key === 'najdorf')) || trees.find(t => t.key === 'white') || null;
   const slot = m.startsWith('e4 ') ? 'e4' : 'd';
@@ -220,9 +220,10 @@ function missing(m, at, side, skip) {
 //   rows:  { chapter index: { add, left, have, twin } }   add sums to `lines`; left: not in his lines; twin: a part of another chapter's line
 //   left:  [{ ply, san, his, path, n, cut, file }]   n lines play `san` where his move is `his` (after the moves `path`); cut: a part of
 //          each is still added; file: `his` comes from this file
-export function planImport({ chapters, trees, docs = {}, startersOff = false, now = Date.now(), imp = 'i' + now.toString(36) }) {
+export function planImport({ chapters, trees: all, docs = {}, startersOff = false, now = Date.now(), imp = 'i' + now.toString(36) }) {
   const res = { lines: 0, chapters: 0, writes: {}, placed: [], over: null, had: 0, more: false, rows: {}, left: [], also: 0, kept: 0, stops: { n: 0, at: null }, marked: 0, have: 0, noPlace: 0, setup: 0, variant: 0, bad: [], colors: new Set() };
   const by = new Map(), groups = new Map(); // tree -> Map(hash -> line)
+  const trees = all.filter(t => !t.off); // (off: a gambit not started. Nothing is written to it)
   for (const ch of chapters) {
     if (ch.skip) { res[ch.skip]++; continue; }
     if (!ch.on) continue;
@@ -231,8 +232,12 @@ export function planImport({ chapters, trees, docs = {}, startersOff = false, no
     res.marked += marked;
     if (more) res.more = true;
     if (res.more) continue;
+    // a gambit's moves are White's too: a file this app saved says which gambit's page its lines are from (js/ownpgn.js)
+    const G = all.find(t => t.gambit && t.key === ch.from && t.side === ch.color);
     for (const L of lines) {
-      const T = treeFor(trees, ch.color, L.m + ' ');
+      const g = G && (L.m + ' ').startsWith(G.P[0].moves.split(' ').slice(0, G.skip).join(' ') + ' ') ? G : null;
+      if (g && g.off && missing(L.m, movesAt(g.P, g.side, g.skip), g.side, g.skip) < 0) { row.have++; res.have++; continue; }
+      const T = g && !g.off ? g : treeFor(trees, ch.color, L.m + ' ');
       if (!T) { res.noPlace++; row.left++; continue; }
       const map = by.get(T) || by.set(T, new Map()).get(T), h = lineKey(L.m);
       if (!map.has(h)) { map.set(h, { m: L.m, n: L.name, g: ch.name, ch: ch.i }); if (map.size > LINE_CAP) res.more = true; }

@@ -13,6 +13,8 @@ import { WPIECES, WORDER } from '../js/white.js';
 import { NPIECES } from '../js/najdorf.js';
 import { PIECES } from '../js/caro.js';
 import { DPIECES, DORDER } from '../js/dtree.js';
+import { EPIECES, EORDER } from '../js/evans.js';
+import { VPIECES, VORDER } from '../js/vienna.js';
 
 const tree = (key, name, side, P, order, more) => ({ key, id: `own-${key}-s`, name, side, skip: 0, P, order, ...more });
 // (as the app has them: the Alapin lines are parked while the Open Sicilian is on)
@@ -112,4 +114,35 @@ test('Save as PGN and back: the same lines and names, but where the file has two
   } finally { setOpenings(null); }
   assert.ok(checked > 500, `${checked} lines checked`);
   assert.deepEqual(faults.slice(0, 12), [], `${faults.length} faults`);
+});
+
+// the two gambits, as the app has them: their first plies are White's own, and where they have another move than White's lines it is theirs
+const GAMBITS = [tree('evans', 'Evans Gambit', 'w', EPIECES, EORDER, { slot: 'w', gambit: true, skip: 6 }), tree('vienna', 'Vienna Gambit', 'w', VPIECES, VORDER, { slot: 'w', gambit: true, skip: 2 })];
+const page = (T, P = T.P, more) => openingPgn([{ key: T.key, name: T.name, side: T.side, P, ...more }], 5);
+const bring = (text, trees, docs = {}) => planImport({ chapters: chaptersOf(readPgnSync(text).games), trees, docs, now: 9000, imp: 'x' });
+
+test('Save as PGN of a gambit and back: nothing is added and nothing stops, on or off; a file\'s own word for the opening is checked', () => {
+  const all = [...TREES, ...GAMBITS];
+  for (const G of GAMBITS) {
+    const text = page(G);
+    for (const [how, trees] of [['on', all], ['off', [...TREES, ...GAMBITS.map(T => ({ ...T, off: true }))]]]) {
+      const p = bring(text, trees);
+      assert.deepEqual([p.lines, p.stops.n, Object.keys(p.writes), p.have > 0], [0, 0, [], true], `${G.key} ${how}`);
+    }
+    // a line of his added under the gambit's name goes into the gambit when it is on, and like any other line when it is off
+    const c = new Chess(), moves = G.P[0].moves.split(' ').slice(0, G.skip + 1);
+    for (const s of moves) c.move(s);
+    const mine = [...moves, c.moves().find(s => !G.P.some(P => (P.moves + ' ').startsWith([...moves, s, ''].join(' '))))];
+    c.move(mine.at(-1)); mine.push(c.moves()[0]);
+    const more = page(G, [...G.P, { moves: mine.join(' ') }]);
+    assert.deepEqual(Object.keys(bring(more, all).writes), [G.key], `${G.key}: a new line stays in it`);
+    const off = bring(more, [...TREES, ...GAMBITS.map(T => ({ ...T, off: true }))]);
+    assert.deepEqual([Object.keys(off.writes), off.lines], [['white'], 1], `${G.key} off: the new line alone goes to White`);
+  }
+  // a name the app does not know, one that is no gambit, and a line that does not start as the gambit does: read as without the header
+  const header = (text, key) => text.replace(/\[CtOpening "[^"]*"\]\n/g, key === null ? '' : `[CtOpening "${key}"]\n`);
+  const text = page(GAMBITS[0]), without = bring(header(text, null), all);
+  for (const key of ['nothing', '__proto__', 'caro', 'najdorf']) assert.deepEqual(bring(header(text, key), all), without, key);
+  const d4 = page(GAMBITS[0], [{ moves: 'd4 d5 c4' }]);
+  assert.deepEqual(bring(d4, all), bring(header(d4, null), all));
 });

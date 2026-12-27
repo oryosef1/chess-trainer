@@ -5042,7 +5042,9 @@ function ownImport(after) {
   loadOpenings(); // (not waited for: the sheet opens at once)
   import('./ownimportui.js').then(M => M.importSheet({
     tr: trNow, starters: SR.useStarter(S.meta),
-    trees: () => activeTrees().map(T => ({ key: T.key, id: ownDocId(T), side: T.side, slot: T.slot, skip: T.skip, gambit: T.gambit, P: T.base || T.P, order: T.baseOrder || T.order })),
+    // (a gambit not started too, off: with his lines in it, so that a file of its page is known again)
+    trees: () => [...activeTrees(), ...RC.GAMBITS.map(k => TREES[k]).filter(T => T.off)].map(T => ({ key: T.key, id: ownDocId(T), side: T.side, slot: T.slot, skip: T.skip, gambit: T.gambit, off: T.off, order: T.baseOrder || T.order,
+      P: T.base || (T.off && OWN.applyOwn(T.P, T.order, ownDoc(T), T)?.P) || T.P })),
     docs: () => Object.fromEntries(activeTrees().map(T => [T.key, ownDoc(T)]).filter(x => x[1])),
     notes: () => Object.fromEntries(activeTrees().map(T => [T.key, Object.values(S.deck).filter(LO.isNoteDocOf(ownDocId(T)))])),
     noteId: k => ownDocId(TREES[k]),
@@ -5077,7 +5079,7 @@ function starterRow(trees) {
 // "Save as PGN" in an opening's More: the lines the page shows, with his notes (js/ownpgn.js)
 const saveRow = () => '<div class="list"><button type="button" class="item nochev" id="ownpgn"><span class="optext"><b>Save as PGN</b><small>Your lines and notes, in one file.</small></span></button></div>';
 function savePgn(T, trees) {
-  const parts = trees.filter(t => !t.off).map(t => ({ name: t.name, side: t.side, P: t.P, ans: t.own && t.own.ans, also: t.also, notes: LO.noteMap(Object.values(S.deck).filter(LO.isNoteDocOf(ownDocId(t)))) }));
+  const parts = trees.filter(t => !t.off).map(t => ({ key: t.key, name: t.name, side: t.side, P: t.P, ans: t.own && t.own.ans, also: t.also, notes: LO.noteMap(Object.values(S.deck).filter(LO.isNoteDocOf(ownDocId(t)))) }));
   download(openingPgn(parts), `chess-trainer-${T.key}-lines-${localDate()}.pgn`);
   shToast('PGN saved.', trNow);
 }

@@ -90,7 +90,7 @@ Own lines | Moves | Cards | Cards when all learned
 
 A Firestore document holds 1 MiB (general knowledge, not tested), so 2,000 lines would break the cards document.
 
-**Export.** "Save as PGN" uses `js/pgn.js`, one chapter per group. The last move of a line of his carries the name it is shown with (`[%ctline ...]` in its comment), so bringing the file back gives the same name whatever other lines are there. Another program may show that mark in the comment.
+**Export.** "Save as PGN" uses `js/pgn.js`, one chapter per group. The last move of a line of his carries the name it is shown with (`[%ctline ...]` in its comment), so bringing the file back gives the same name whatever other lines are there. Another program may show that mark in the comment. Each chapter also has the app's key of its opening (`CtOpening`), used only for a gambit: its moves are White's too, so without it they would be read as White's. A gambit's lines go back into the gambit; while it is not started, what the file brings back of it counts as here, and only new lines go to White. An unknown key, or a line that does not start as the gambit does, is read as without it.
 
 ## 3. Checks at import
 
