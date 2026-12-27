@@ -11,7 +11,7 @@ const spans = list => list.filter(Boolean).map(t => `<span>${esc(t)}</span>`).jo
 const pct = (n, of) => (of ? Math.round(n / of * 100) : 0);
 const meter = (n, of, more = 0) => `<span class="meter lines"><i class="good" style="width:${pct(n, of)}%"></i><i class="prove" style="width:${pct(more, of)}%"></i></span>`;
 // the one sentence every count of lines uses (docs/specs/2026-12-24-remembering-openings.md, change 4)
-export const rememberText = (n, total, more) => (more ? `You remember ${n} of ${total} lines, ${more} more to prove.` : `You remember ${n} of ${total} lines`);
+export const rememberText = (n, total, more) => (total === 1 ? (more ? 'One line here, still to prove.' : n ? 'You remember the one line here' : 'One line here, not remembered yet') : more ? `You remember ${n} of ${total} lines, ${more} more to prove.` : `You remember ${n} of ${total} lines`);
 
 export const toReview = n => (n === 1 ? '1 move to review' : `${n} moves to review`);
 export const reviewLabel = n => (n === 1 ? 'Review 1 move' : `Review ${n} moves`);

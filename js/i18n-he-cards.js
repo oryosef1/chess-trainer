@@ -53,6 +53,11 @@ export const HE_CARDS = {
   // what he remembers (docs/specs/2026-12-24-remembering-openings.md)
   'You remember ⟦0⟧ of ⟦1⟧ lines': 'אתה זוכר ⟦0⟧ מתוך ⟦1⟧ וריאנטים',
   'You remember ⟦0⟧ of ⟦1⟧ lines.': 'אתה זוכר ⟦0⟧ מתוך ⟦1⟧ וריאנטים.',
+  'One line here, still to prove.': 'יש כאן וריאנט אחד, ועוד צריך להוכיח אותו.',
+  'You remember the one line here': 'אתה זוכר את הווריאנט היחיד כאן',
+  'You remember the one line here.': 'אתה זוכר את הווריאנט היחיד כאן.',
+  'One line here, not remembered yet': 'יש כאן וריאנט אחד, ועוד לא זוכרים אותו',
+  'One line here, not remembered yet.': 'יש כאן וריאנט אחד, ועוד לא זוכרים אותו.',
   'You remember ⟦0⟧ of ⟦1⟧ lines, ⟦2⟧ more to prove.': 'אתה זוכר ⟦0⟧ מתוך ⟦1⟧ וריאנטים, ועוד להוכיח: ⟦2⟧.',
   'Learned. Every move in it was already one of your cards.': 'נלמד. כל מסע בו כבר היה אחד הכרטיסים שלך.',
   // the line page and the game page
