@@ -30,13 +30,13 @@ test('clearly winning and material, or mate: both are needed', () => {
   assert.equal(winsClearly(MATE, 'd1d8', { win: 0 }), true);
 });
 
-test('the move played in the game is never passed, and a lost cause is not searched', async () => {
+test('a lost cause is not searched; the move of the game is judged like any other', async () => {
   const r = rec(BEST, { uci: 'b1b6', win: 60 });
-  assert.equal(mayWin(r, TWO, 'b1b6', 'b1b6'), false);
-  assert.equal(mayWin(r, TWO, 'b1b6', 'e1e2'), false);                                 // the stored lines say it is not winning
-  assert.equal(mayWin(rec({ ...BEST, win: 70 }), TWO, 'b1b6', 'e1e2'), false);         // not even the best move is
-  assert.equal(mayWin(r, TWO, 'e1f1', 'e1e2'), true);
-  assert.equal((await ask('b1b6', { mine: 'b1b6' })).ok, false);
+  assert.equal(mayWin(r, TWO, 'b1b6'), false);                                  // the stored lines say it is not winning
+  assert.equal(mayWin(rec({ ...BEST, win: 70 }), TWO, 'b1b6'), false);          // not even the best move is clearly winning
+  assert.equal(mayWin(r, TWO, 'e1f1'), true);
+  assert.equal((await ask('b1b6', { rec: rec(BEST, { uci: 'b1b6', win: 96 }), mine: 'b1b6' })).ok, true);
+  assert.equal((await ask('b1b6', { rec: r, mine: 'b1b6' })).ok, false);       // and refused like any other when it throws the win away
 });
 
 test('a stored move whose win is on the board needs no search; a mate needs none either', async () => {
@@ -74,13 +74,29 @@ test('a moment where the move of the game wins too is not a question', () => {
   assert.equal(punishItem(kept, e).mine, 'e1e2');
 });
 
-// Black to move; Bg5 is best and Bd6 was played in the game, and its stored line wins no material: Bd6 is no right answer here
-test('a move of the game whose line wins nothing stays wrong', () => {
-  const fen = 'r2qr1k1/p1p1bbpp/1n6/4Q3/3PB3/2P5/P2N1PPP/R1B1K2R b KQ - 2 17';
-  const pv = ['e7d6', 'e5f5', 'f7g6', 'f5g4', 'g6e4', 'd2e4', 'h7h5', 'g4f5', 'd8h4'];
-  const c = new Chess(fen); for (const u of pv) c.move({ from: u.slice(0, 2), to: u.slice(2, 4) });
-  assert.equal(winsClearly(fen, 'e7d6', { win: 85, pv }), false);
-  assert.equal(mayWin({ top: 91, lines: [{ uci: 'e7g5', win: 91 }] }, fen, 'e7d6', 'e7d6'), false);
+// Black to move; Bg5 is best and Bd6 was played in the game. Bd6 wins a piece too, but only after his fifth move: the first search's line does
+// not reach it, so the line is searched on from its end before the move is refused
+const PIN = 'r2qr1k1/p1p1bbpp/1n6/4Q3/3PB3/2P5/P2N1PPP/R1B1K2R b KQ - 2 17';
+const BD6 = ['e7d6', 'e5f5', 'f7g6', 'f5g4', 'g6e4', 'd2e4', 'd8d7', 'g4e2'];   // (8 plies, as the app's engine gives it)
+const bd6 = (more, o = {}) => {
+  const search = async (fen, so) => so.only ? { l: [line(-500, 'e7g5'), line(o.v ?? -400, ...BD6)] } : { l: [line(-400, ...more)] };
+  return judgeWin({ rec: { top: 91.4, lines: [{ uci: 'e7g5', win: 91.4 }, { uci: 'e7d6', win: o.stored ?? 74.8 }] }, fen: PIN, uci: 'e7d6', me: 'b', search, depth: 16, floor: 14 });
+};
+
+test('a move that also wins material later, and keeps the win, is right', async () => {
+  assert.equal(winsClearly(PIN, 'e7d6', { win: 85, pv: BD6 }), false);          // (the short line shows nothing yet)
+  const J = await bd6(['e8e4', 'c1e3', 'b6d5', 'e1g1']);
+  assert.equal(J.ok, true);
+  assert.ok(J.gain >= 3, 'gain ' + J.gain);
+  assert.ok(J.gap > 5);
+});
+
+test('and one that throws the point away is wrong: nothing won however far the line goes, or no longer winning', async () => {
+  assert.equal((await bd6(['h7h6', 'e1g1', 'a7a6', 'a2a3'])).ok, false);        // the line goes on and wins nothing
+  assert.equal((await bd6(['e8e4', 'c1e3', 'b6d5', 'e1g1'], { stored: 56 })).ok, false);
+  // clearly winning already, a quiet move that lets the loose pieces go: refused
+  const search = async (fen, o) => o.only ? { l: [line(900, 'd1d5'), line(700, 'e1e2', 'g8g7')] } : { l: [line(700, 'b1c2', 'g7g8')] };
+  assert.equal((await ask('e1e2', { search })).ok, false);
 });
 
 test('a proof says what is won, in one sentence: the piece and its square, a trade by name, mate', () => {

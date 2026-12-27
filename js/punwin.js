@@ -1,12 +1,13 @@
 // "Punish his mistake": a winning move is never refused, and a right answer is told what it does. Pure: no DOM, no store (the engine is given,
 // to judgeWin). Used by js/conv.js (which moments are questions) and the drill's screen (js/app.js punAsk).
 // The rule: a move outside the accepted set (js/conv.js judgeMove) still counts when he stays clearly winning after it (CLEAR_WIN or more) AND
-// it mates or really wins material on the board, and it is not the move he played in the game.
+// it mates or really wins material on the board; or when he still wins (WON_AT or more) and a longer line ends with REAL material or more won.
+// The move he played in the game is judged like any other.
 import { Chess } from '../lib/chess.js';
 import { fensOf, winFor, takenOf } from './core.js';
 import { settledTrade, settle, wonWords, ORDER } from './trade.js';
-import { winsSurely } from './facts.js';
-import { gradeMove, sameMove } from './retry.js';
+import { winsSurely, extendLine } from './facts.js';
+import { gradeMove, sameMove, WON_AT } from './retry.js';
 import { memo } from './memo.js';
 
 export const CLEAR_WIN = 80;
@@ -39,11 +40,20 @@ export function winsClearly(fen, uci, { win, mate = false, pv, credit = '' }) {
   return mate || !!realGain(fen, pv && pv.length ? pv : [uci], credit);
 }
 
+// What stands won at the end of a longer line, the captures played out: a win that only comes after his third move. -> { gain (pawns), words }
+function endGain(fen, pv, credit = '') {
+  const line = played(fen, pv, 30);
+  const t = line.length < SURE ? null : settledTrade(fen, line, fen.split(' ')[1] === 'w' ? 'b' : 'w', line.length, credit);
+  return { gain: t ? t.net : 0, words: t ? wonWords(t) : '' };
+}
+const winsLater = (fen, win, pv, credit) => win >= WON_AT && endGain(fen, pv, credit).gain >= REAL;
+
 const creditAt = (g, fens, ply) => (ply > 0 ? takenOf(fens[ply - 1], g.uci[ply - 1]) : '') || '';
 export const creditFor = (g, ply) => creditAt(g, fensOf(g), ply);
 const own = memo((fen, uci, reply, t, v, me, credit) => {
   const value = t ? { t, v } : null, win = value ? winFor(value, me) : 0;
-  return winsClearly(fen, uci, { win, mate: !!value && value.t === 'm', pv: [uci, ...(reply ? reply.split(' ') : [])], credit });
+  const pv = [uci, ...(reply ? reply.split(' ') : [])];
+  return winsClearly(fen, uci, { win, mate: !!value && value.t === 'm', pv, credit }) || winsLater(fen, win, pv, credit);
 });
 // Would the move he played in the game pass the rule itself? Then there is nothing to ask at this moment. From the stored line after it.
 export function mineWinsToo(g, ply) {
@@ -51,30 +61,37 @@ export function mineWinsToo(g, ply) {
   return own(fens[ply], g.uci[ply], a && a.pv ? a.pv.join(' ') : '', a ? a.t : '', a ? a.v : 0, g.color, creditAt(g, fens, ply));
 }
 
-// Is it worth asking the engine about a move the stored lines do not accept? Not for the move of the game, and not when even the best move of
-// the position is not clearly winning, or the lines already say this one is not.
-export function mayWin(rec, fen, uci, mine) {
-  if (sameMove(uci, mine)) return false;
+// Is it worth asking the engine about a move the stored lines do not accept? Not when even the best move of the position is not clearly
+// winning, or the lines already say this one no longer wins.
+export function mayWin(rec, fen, uci) {
   if (matesNow(fen, uci)) return true;
   if (!(rec.top >= CLEAR_WIN)) return false;
   const l = rec.lines.find(x => sameMove(x.uci, uci));
-  return !l || l.win >= CLEAR_WIN;
+  return !l || l.win >= WON_AT;
 }
-// The rule on a move the player tried. -> { ok, win, gap, pv } ; gap: how much his chance is below the best move's, pv: a line from `fen` for the
-// sentence about it. A stored move whose win is proved on the board needs no search. Else a quick search of it and the best move together, as
+// The rule on a move the player tried. -> { ok, win, gap, pv, gain, words } ; gap: how much his chance is below the best move's, pv: a line from
+// `fen` for the sentence about it, gain and words: what it wins along that line (pawns; js/trade.js wonWords). A stored move whose win is proved on the board needs no search. Else a quick search of it and the best move together, as
 // the review's Retry grades (js/retry.js gradeMove); ok false when the rule fails; unchecked: the engine could not say (the screen asks again).
-export async function judgeWin({ rec, fen, uci, me, mine, credit = '', search, ...depth }) {
+export async function judgeWin({ rec, fen, uci, me, credit = '', search, ...depth }) {
   const no = { ok: false, win: null, gap: null, pv: null };
-  if (!mayWin(rec, fen, uci, mine)) return no;
+  if (!mayWin(rec, fen, uci)) return no;
   if (matesNow(fen, uci)) return { ok: true, win: 100, gap: 0, pv: [uci] };
+  const gained = pv => { const g = realGain(fen, pv, credit); return { gain: g ? g.n : 0, words: g ? wonWords(g.trade) : '' }; };
   const listed = rec.lines.find(x => sameMove(x.uci, uci));
-  if (listed && winsClearly(fen, uci, { win: listed.win, pv: [uci], credit })) return { ok: true, win: listed.win, gap: rec.top - listed.win, pv: [uci] };
+  if (listed && winsClearly(fen, uci, { win: listed.win, pv: [uci], credit })) return { ok: true, win: listed.win, gap: rec.top - listed.win, pv: [uci], ...gained([uci]) };
   const gr = await gradeMove({ fen, uci, me, lines: rec.lines.map(l => ({ pv: l.pv && l.pv.length ? l.pv : [l.uci] })), search, ...depth });
   if (gr.right == null) return { ...no, unchecked: true }; // (not a wrong move: nobody looked)
   if (!gr.after) return no;
   const win = listed ? listed.win : gr.tried, pv = [uci, ...(gr.after.pv || [])]; // (a listed move's stored value was searched far deeper)
-  const ok = winsClearly(fen, uci, { win, mate: gr.after.t === 'm' && win >= CLEAR_WIN, pv, credit });
-  return { ok, win, gap: listed ? rec.top - listed.win : gr.best - gr.tried, pv };
+  const gap = listed ? rec.top - listed.win : gr.best - gr.tried;
+  if (winsClearly(fen, uci, { win, mate: gr.after.t === 'm' && win >= CLEAR_WIN, pv, credit })) return { ok: true, win, gap, pv, ...gained(pv) };
+  if (!(win >= WON_AT)) return { ok: false, win, gap, pv };
+  // still winning with nothing won yet on the board: the line is searched on from its end before the move is called wrong
+  let failed = false;
+  const long = await extendLine(fen, pv, async f => { try { return await search(f, { nodes: 200000 }); } catch (e) { failed = true; throw e; } }, 16);
+  const end = endGain(fen, long, credit);
+  if (end.gain < REAL && failed) return { ...no, unchecked: true };
+  return { ok: end.gain >= REAL, win, gap, pv: long, ...end };
 }
 
 // What is won, when it can be named: { piece, square } for one piece taken for nothing, else { words }. null when nothing is proved.

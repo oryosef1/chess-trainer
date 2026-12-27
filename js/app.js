@@ -10057,11 +10057,11 @@ function punAsk(it, g, rec, { header, replay, onGraded, onNext }) {
     if (done || judging) return;
     if (it.kind !== 'punish') return finish(!sameMove(uci, it.tempt) && judgeMove(lines, uci), false, uci);
     if (judgeMove(lines, uci)) return finish(true, false, uci);
-    if (!mayWin(rec, fen, uci, it.mine)) return finish(false, false, uci);
+    if (!mayWin(rec, fen, uci)) return finish(false, false, uci);
     // not one of the accepted moves, but it may win as well, and a winning move is not refused (js/punwin.js): a quick look
     judging = true; board.disable(); $('#nothing').disabled = true; $('#msg').textContent = CT.checking;
     const search = (window.__ct && window.__ct.retrySearch) || ((f, o) => engine.search(f, o));
-    const J = await judgeWin({ rec, fen, uci, me, mine: it.mine, credit: creditFor(g, it.ply), search, ...engine.retryDepth() }).catch(() => ({ ok: false, unchecked: true }));
+    const J = await judgeWin({ rec, fen, uci, me, credit: creditFor(g, it.ply), search, ...engine.retryDepth() }).catch(() => ({ ok: false, unchecked: true }));
     if (sid !== SID) return;
     if (J.unchecked) { // the engine could not look: nothing is called wrong, the move goes back and he goes on
       await board.set(fen, false); if (sid !== SID || done) return;
@@ -10082,8 +10082,10 @@ function punAsk(it, g, rec, { header, replay, onGraded, onNext }) {
       const own = ok && !isBest ? realPunish(fen, (J && J.pv && sameMove(J.pv[0], uci) ? J.pv : [uci]).join(' '), '', 0, cr) : null;
       const fact = !ok ? null : isBest ? (W.free ? W.lead : W.says.right) : own ? proofSays(CT, fen, own, cr).right : null;
       const weaker = ok && !!J && J.gap > 5;          // passed because it wins (js/punwin.js), clearly weaker: name the stronger move
+      // the best move wins material and so does his, further down the line or less: say that much, a piece only when it is one
+      const also = weaker && !!W.words && J.gain >= 2 ? (J.words === 'a piece' ? CT.alsoPiece : CT.alsoMaterial) : null;
       const again = !ok && sameMove(uci, it.mine);   // the move he played in the game: say so, it may look good
-      msg = again ? (W.words ? CT.fromGameWins(mv, bestSan, W.words) : CT.fromGame(mv, bestSan)) : !ok ? W.lead : weaker ? CT.stronger(bestSan) : fact || W.lead;
+      msg = again ? (W.words ? CT.fromGameWins(mv, bestSan, W.words) : CT.fromGame(mv, bestSan)) : !ok ? W.lead : also ? also(bestSan) : weaker ? CT.stronger(bestSan) : fact || W.lead;
       if (weaker && fact) rows.push(fact); else if (ok && !isBest && !weaker && fact) rows.push(CT.bestWas(bestSan));
       rows.push(...W.rows.filter((r, k) => r !== msg && (k > 0 || (!ok && !(again && W.words)) || weaker))); demo = { start: fen, moves: W.pv }; // ("The punishment: X." once, after a miss)
     } else {

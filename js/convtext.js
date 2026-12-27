@@ -24,6 +24,7 @@ export const T = {
   winsPiece: (san, piece, sq) => `${san} wins the ${name(piece)} on ${sq}.`, winsWhat: (san, w) => `${san} wins ${w}.`, isMate: san => `${san} is checkmate.`,
   fromGame: (san, best) => `${san} is the move from your game. ${best} is stronger.`,
   stronger: san => `${san} was even stronger.`,
+  alsoPiece: best => `Also wins a piece. ${best} is stronger.`, alsoMaterial: best => `Also wins material. ${best} is stronger.`,
   looseFree: (piece, sq, san) => `His last move left the ${name(piece)} on ${sq} loose: ${san} wins it.`,
   looseHalf: (piece, sq, san, net) => `His last move lets you win material on ${sq}: ${san} comes out ${net} point${net === 1 ? '' : 's'} ahead in the exchange.`,
   isCapture: () => 'It is a capture. After his mistake, look at your captures.',
@@ -138,7 +139,7 @@ export function allSamples() {
       case 'rating': add(v(1400)); break;
       case 'want': case 'rightPunish': case 'bestWas': case 'rightSound': case 'wrongWeak': case 'wrongTempt': case 'answerIs': case 'mates': case 'stopsMate': case 'temptHead': case 'bestHere': case 'exFindPunish': add(v('Nxd4')); break;
       case 'fromGame': add(v('Nxd4', 'Bg5')); break;
-      case 'isMate': case 'stronger': case 'answerMate': case 'answerForces': case 'forcesMate': add(v('Nxd4')); break;
+      case 'isMate': case 'stronger': case 'alsoPiece': case 'alsoMaterial': case 'answerMate': case 'answerForces': case 'forcesMate': add(v('Nxd4')); break;
       case 'answerPiece': for (const p of ['p', 'n', 'b', 'r', 'q']) add(v('Nxd4', p, 'd4')); break;
       case 'answerWins': for (const w of WON) add(v('Nxd4', w)); break;
       case 'fromGameWins': for (const w of WON) add(v('Bg4', 'Nxd4', w)); break;

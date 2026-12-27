@@ -213,6 +213,11 @@ The first rule asked only that the evaluation jumped, so many questions had noth
 - **Few left:** puzzles fill the session (below); only without `data/conv-pz.json` does `punNewLeft` offer just the unasked
   punishments and one control.
 - **Size** (a set of 234 games): 21 punish items in the pool, 89 before. Every one was read on the board.
+- **Another winning move is right too** (`judgeWin`, 2026-12-27). It mates; or he is still clearly winning (80% or more) and
+  the line wins the material as above; or he still wins (70% or more) and 2 points or more stand won at the end of a longer
+  line, searched on from its end when the first one stops early (that gain rests on the engine's line, not on every answer).
+  The move he played in the game is judged like any other. A clearly weaker right answer is told "Also wins a piece. Bg5 is
+  stronger." ("material" when it is not a piece). A move after which nothing is won, or the win is gone, stays wrong.
 
 The counts required in the Pieces and Acceptance tests sections ("punish 70 or more") are counts of the verification file;
 the test counts the items this rule drops among them.
