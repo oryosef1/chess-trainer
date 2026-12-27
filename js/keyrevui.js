@@ -58,7 +58,9 @@ export function keyReview(ctx) {
     if (g.ev[a.ply] !== a.ev) { moment(a.i); return true; }
     return false;
   }
-  const full = () => { ctx.engage(); ctx.full(); };
+  // "Full game": the board itself, at the move on screen (from the start page, its first move). after: the screen that was up, for Back
+  let stop = null; // () => { ply, end }
+  const full = () => { ctx.engage(); const s = stop && stop(); ctx.full(s ? s.ply : 1, !!(s && s.end)); };
   const menuRows = extra => [...extra, ['krfull', 'Full game']];
   const wireMenu = () => { $('#krfull').onclick = full; };
 
@@ -85,7 +87,7 @@ export function keyReview(ctx) {
 
   /* ----- the start: the first question, or (see above) the result, what decided it, one button ----- */
   function start(progress = false) {
-    ctx.mode('start'); ctx.dropBoard(); run = null; waiting = null;
+    ctx.mode('start'); ctx.dropBoard(); run = null; waiting = null; stop = null;
     const labels = ctx.labels(), plies = known();
     // every question answered and nothing left to check (the last one cleared by a check that ended elsewhere): reviewed
     if (!ctx.pending() && plies.length && !rev.km && plies.every(p => (rev.kp || []).includes(p))) { rev.km = true; if (ctx.tracked()) ctx.save(); }
@@ -138,7 +140,7 @@ export function keyReview(ctx) {
     return run.plies.length ? end() : start();
   }
   function wait(i) {
-    ctx.mode('moment'); ctx.dropBoard(); waiting = () => advance(i);
+    ctx.mode('moment'); ctx.dropBoard(); waiting = () => advance(i); stop = null;
     view.innerHTML = `${ctx.bar('Game review', { close: 'games' })}<section class="kr" id="kr-wait"><p class="krsay">Checking…</p></section>`;
     menuAdd(view, menuRows([])); wireMenu(); arm(); window.scrollTo(0, 0);
   }
@@ -153,6 +155,7 @@ export function keyReview(ctx) {
     const prev = () => { if (ply > 0) ctx.board().lastMove(g.uci[ply - 1]); };
     const after = uci => { const c = new Chess(before); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); return c.fen(); };
     let solvedWith = null, solvedLine = null, stronger = null; // the move accepted, its line when a search gave it, and the best move when the accepted one only repairs the mistake
+    stop = () => ({ ply: finished ? ply + 1 : ply }); // (not answered yet: the position before his move, as the question shows it)
     const mount = () => {
       view.innerHTML = bsHtml(ctx.bar('Game review', { cnt: `${i + 1} / ${known().length}`, close: 'games' }));
       view.querySelector('.topbar').dataset.kr = i; el = view.querySelector('.bs');
@@ -169,7 +172,7 @@ export function keyReview(ctx) {
     const ask = (tried = false) => {
       bsSet(view, 'ask', { prompt: `Find a better move than ${played}.`, msg: '', say: '', small, act: btns(tried && ['show', 'Show me', 'alt'], !(tried && hinted) && ['hint', hinted ? 'Show move' : 'Hint', tried ? '' : 'alt']) });
       menuAdd(view, menuRows([])); wireMenu();
-      if (tried) $('#show').onclick = () => { giveUp(); if ($('#show')) $('#show').click(); };
+      if (tried) $('#show').onclick = () => giveUp();
       if ($('#hint')) $('#hint').onclick = () => {
         if (finished) return;
         if (hinted) return giveUp(); // the second tap shows the answer
@@ -181,7 +184,8 @@ export function keyReview(ctx) {
       finished = true; const b = ctx.board(); b.disable(); b.clearMarks();
       if (markAnswered(rev, known(), ply) && ctx.tracked()) ctx.save();
     };
-    const giveUp = () => { if (finished) return; answered(); answer(false, null); };
+    // "Show me" and the second Hint: the answer at once. uci: his wrong try (its arrow in red, as after a second wrong try)
+    const giveUp = (uci = null) => { if (finished) return; answered(); answer(false, uci); };
     // the board back at the position, his to move again
     const again = async () => {
       const b = ctx.board(); if (!here() || finished || !b) return;
@@ -224,7 +228,7 @@ export function keyReview(ctx) {
       const own = !!gr.own; // the move of the game: said plainly, and "Show me" plays what happens after it
       bsSet(view, 'wrong', { prompt: '', say: own ? 'That is the move you played.' : 'There is a better move.', small, act: btns(['show', 'Show me', 'alt'], ['retry', 'Try again']) });
       $('#retry').onclick = ask;
-      $('#show').onclick = () => { giveUp(); if ($('#show')) $('#show').click(); };
+      $('#show').onclick = () => giveUp(uci);
       // why another move is wrong takes over as soon as the engine has his reply (the screen may have moved on by then)
       const mark = $('#retry');
       if (!own) ctx.whyWrong(before, uci, me, ev).then(why => { if (why && here() && mark.isConnected) $('#say').textContent = why; });
@@ -281,6 +285,7 @@ export function keyReview(ctx) {
     const { ply, say, ex } = rememberPick(g, ctx.labels(), run.plies), best = g.ev[ply].l[0].pv[0];
     view.innerHTML = bsHtml(ctx.bar('Game review', { close: 'games' }));
     view.querySelector('.topbar').dataset.kr = 'end';
+    stop = () => ({ ply: ply + 1, end: true });
     ctx.newBoard($('#b'), { fen: fens[ply], orientation: me });
     const b = ctx.board(); if (ply > 0) b.lastMove(g.uci[ply - 1]); b.arrow(best, 'good'); b.arrow(g.uci[ply], 'bad');
     ctx.anaHere(() => ({ start: ctx.startFen, moves: g.uci.slice(0, ply), color: me }));
@@ -293,5 +298,8 @@ export function keyReview(ctx) {
     window.scrollTo(0, 0);
   }
 
-  return { start, checked };
+  // Back from the full game he opened on the end screen: that screen again
+  function again() { run = { plies: sure(), again: true }; return run.plies.length ? end() : start(); }
+
+  return { start, checked, again };
 }

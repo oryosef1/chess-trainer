@@ -255,7 +255,7 @@ export async function rvlines({ url, browser }) {
       check(dev, 'a line starts on the position before his mistake', s.line && s.cur === p && s.vars === 1, JSON.stringify({ line: s.line, cur: s.cur, p }));
       await page.click('#rv-lback'); await sleep(page, 900);
       await clickMid(page, `#mv button[data-i="${p + 1}"]`); await sleep(page, 900);
-      const rb = await page.evaluate(() => { const b = document.querySelector('#rv-retry'); return !!b && !b.hidden && b.getClientRects().length > 0; });
+      const rb = await page.evaluate(() => { const b = document.querySelector('#rv-retry'); return !!b && !b.hidden && (b.getClientRects().length > 0 || !!b.closest('.topbar .tsheet')); }); // (in the bar, or a row of the top bar's menu)
       await page.evaluate(() => document.querySelector('#rv-retry').click()); await waitFor(page, () => window.__tb.inputOn && window.__ct.review.retry(), 8000); s = await st(page);
       check(dev, 'Retry still offers his mistake: the position before it, his move waited for, not the free board', rb && s.retry === 'ask' && s.fen === info.fens[p] && s.input && !s.free && !s.line, JSON.stringify({ rb, retry: s.retry, input: s.input, free: s.free }));
       await playUci(page, info.uci[p]); await waitFor(page, () => window.__ct.review.retry()?.state === 'wrong', 60000); s = await st(page);

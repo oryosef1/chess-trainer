@@ -289,7 +289,7 @@ export async function uirules({ url, browser: given } = {}) {
         await state('summary open', 'step');
         boards = null;
         await go(`game-${x.rid}-${x.ply}`); await has('#rv-panel'); await sleep(1500); await state('step', 'step');
-        await page.click('#rv-retry'); await ready(); await state('retry ask', false);
+        await barClick(page, '#rv-retry'); await ready(); await state('retry ask', false); // (on his mistake Retry is a row of the menu)
         await tap(await other([])); await page.waitForFunction(() => ['right', 'wrong', 'unknown'].includes(window.__ct.review.retry()?.state), null, { timeout: 90000 }); await sleep(900); await state('retry answered');
       });
 

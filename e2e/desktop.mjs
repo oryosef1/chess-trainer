@@ -185,7 +185,8 @@ export async function desktop({ url, browser }) {
         await page.evaluate(() => { document.querySelector('main#view').append(window.__acts); }); await sleep(page, 300);
         check(dev, 'Games: one main button, the summary\'s (Enter is its), "Review your last game" secondary beside it and main again without it', q1.there && q1.quiet && /^page /.test(q1.enter) && q2.there && !q2.quiet && (await two()).quiet, JSON.stringify({ q1, q2 }));
         // the game Games opens by itself is a preview: 5 s later it is still not reviewed (no summary seen, nothing marked); Start review makes it his review
-        const fullGame = async () => { await page.click('main#view > .topbar .tmb'); await page.click('#krfull'); await sleep(page, 2500); };
+        // Full game is a board screen (no list); its summary, beside the list, is a row of its menu
+        const fullGame = async () => { await page.click('main#view > .topbar .tmb'); await page.click('#krfull'); await sleep(page, 2500); await barClick(page, '#rv-sum'); await sleep(page, 2000); };
         if (big) {
           await sleep(page, 5000);
           const rv = () => page.evaluate(() => { const rid = document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href').replace('#game-', ''), S = window.__ct.S, g = S.byRid[rid], r = g && S.reviews[g.id];
@@ -196,9 +197,9 @@ export async function desktop({ url, browser }) {
           await page.click('.bs #hint'); await sleep(page, 400); await page.click('.bs #hint'); await sleep(page, 900);
           const kp = await page.evaluate(rid => { const S = window.__ct.S, r = S.reviews[S.byRid[rid].id]; return (r && r.kp || []).length; }, p0.rid);
           check(dev, 'Games: Start review makes the preview his review (the answered moment is kept)', kp >= 1, `${kp} answered`);
-          await page.click('.topbar .tmb'); await page.click('#krfull'); await sleep(page, 2500);
+          await fullGame();
           const p1 = await rv();
-          check(dev, 'Games: its Full game counts as the summary seen, the list beside it', p1.rid === p0.rid && p1.sum, JSON.stringify(p1));
+          check(dev, 'Games: its Full game counts as the summary seen, the list beside its summary', p1.rid === p0.rid && p1.sum, JSON.stringify(p1));
           // a filter chip clicked, then Enter: the chip's own (the list again), never the summary's "Fix my mistakes"
           await page.click('.dsk-list #gfind'); await sleep(page, 500);   // the chips are behind "Filter and search"
           await page.click('.dsk-list #gf [data-f="loss"]'); await sleep(page, 1500);
@@ -245,7 +246,7 @@ export async function desktop({ url, browser }) {
         check(dev, 'Games: five finished games redraw the list once, the focused row keeps the focus', g3.redraws === 1 && g3.focus === chg, JSON.stringify({ redraws: g3.redraws, focus: g3.focus, chg }));
         await fullGame();
         const g4 = await page.evaluate(() => ({ list: !!document.querySelector('main#view > .dsk-list'), sum: !!document.querySelector('main#view > #rv-summary'), cur: document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href') || '' }));
-        check(dev, 'Games: Full game opens the summary beside the same list, its row still marked', g4.list && g4.sum && g4.cur === href, JSON.stringify({ g4, href }));
+        check(dev, 'Games: the Full game\'s summary is beside the same list, its row still marked', g4.list && g4.sum && g4.cur === href, JSON.stringify({ g4, href }));
         await screen(page, dev, 'Games (list and full summary)');
         // the step-through is a board screen with no list; Back to the summary brings the list back
         await page.click(await page.$('#rv-mine') ? '#rv-mine' : '#rv-start'); await sleep(page, 2000);
@@ -352,7 +353,7 @@ export async function desktop({ url, browser }) {
         await go(page, 'games', 3500); await screen(page, dev, 'Games (list and summary)'); await shot(page, 'desktop-games-3440-he');
         const g = await page.evaluate(() => { const a = document.querySelector('.dsk-list')?.getBoundingClientRect(), b = document.querySelector('#kr-start')?.getBoundingClientRect(); return a && b ? [Math.round(a.left), Math.round(b.left)] : null; });
         check(dev, 'Hebrew: the list on the right of its detail', g && g[0] > g[1], JSON.stringify(g));
-        await page.click('main#view > .topbar .tmb'); await page.click('#krfull'); await sleep(page, 2500);
+        await page.click('main#view > .topbar .tmb'); await page.click('#krfull'); await sleep(page, 2500); await barClick(page, '#rv-sum'); await sleep(page, 2000);
         await page.click(await page.$('#rv-mine') ? '#rv-mine' : '#rv-start'); await sleep(page, 2000);
         const R = await screen(page, dev, 'the review step', { needBoard: true }); await shot(page, 'desktop-review-3440-he');
         check(dev, 'Hebrew: the review board on the left', R.board && R.panelX > R.board.x + R.board.w, JSON.stringify(R.board) + ' ' + R.panelX);

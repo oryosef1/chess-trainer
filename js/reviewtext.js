@@ -13,7 +13,7 @@ export const T = {
   onlyMoves: (k, n) => `Only moves found: ${k} of ${n}`, accQ: 'What these numbers mean',
   chesscom: 'Open on chess.com', lichess: 'Open on Lichess',
   graphHint: 'Tap or drag the graph to jump to a move.',
-  startReview: 'Start review', yourMistakes: 'Your mistakes', backSummary: 'Back to the summary',
+  goThrough: 'Go through the game', gameSummary: 'Game summary', startReview: 'Start review', yourMistakes: 'Your mistakes', backSummary: 'Back to the summary',
   nextKey: 'Next key moment', noMoreKey: 'No more key moments.', showLine: 'Show line', retry: 'Retry', more: 'More',
   stepIntro: 'Tap ▶ to go through the game move by move. Every move gets a label and a short explanation.',
   topLine: 'That was the engine\'s first choice.',
@@ -64,7 +64,7 @@ export const ENDS = ['checkmate', 'he resigned', 'you resigned', 'on time', 'aba
 export function allSamples() {
   const out = [];
   for (const l of Object.keys(LABEL_EN)) { out.push(LABEL_EN[l], T.head(l, 'Nf3'), T.head(l, 'exd4'), T.head(l, 'O-O')); }
-  for (const k of ['you', 'him', 'accuracy', 'accuracyHelp', 'chesscom', 'lichess', 'graphHint', 'startReview', 'yourMistakes', 'backSummary', 'nextKey', 'noMoreKey', 'showLine', 'retry', 'more', 'stepIntro', 'topLine', 'aboutGame',
+  for (const k of ['you', 'him', 'accuracy', 'accuracyHelp', 'chesscom', 'lichess', 'graphHint', 'startReview', 'goThrough', 'gameSummary', 'yourMistakes', 'backSummary', 'nextKey', 'noMoreKey', 'showLine', 'retry', 'more', 'stepIntro', 'topLine', 'aboutGame',
     'mateLine', 'drawLine', 'brilliantLine', 'greatLine', 'bookLine', 'forcedLine', 'found', 'retryRight', 'retryNot', 'retryCloser', 'priceAns', 'deepWait',
     'fixOnce', 'skip', 'nextMistake', 'fixLast', 'fixEnd', 'kmRest', 'accQ', 'retryAny', 'checkingMove', 'retryUnknown',
     'yourMovesH', 'noLabels', 'bothSides', 'winChances', 'timeH', 'avgMove', 'longest', 'leftEnd', 'tipLeft', 'tipSpent', 'tipLong', 'tipTrouble']) out.push(T[k]);

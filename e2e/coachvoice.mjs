@@ -3,7 +3,7 @@
 // picker works in English and Hebrew (four voices, a preview line each, the pick kept over a reload). Shots coachvoice-<voice>-phone-<lang>.
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json CT_E2E=coachvoice node e2e/run.mjs   (CT_ONLY=savage-he runs one session)
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, shot, visibleEnglish, opponentNames, openRvMore } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, shot, visibleEnglish, opponentNames, openRvMore, barClick } from './helpers.mjs';
 import * as V from '../js/voice.js';
 import { T as RT } from '../js/reviewtext.js';
 
@@ -65,7 +65,7 @@ export async function coachvoice({ url, browser }) {
       await page.evaluate(() => { const e = document.querySelector('#rv-coach'); window.scrollTo(0, window.scrollY + e.getBoundingClientRect().top - 590); }); await sleep(page, 400);
       await shot(page, `coachvoice-${voice}-phone-${lang}`);
       // 2. Retry: his own move again is wrong, in the voice
-      await tap(page, '#rv-retry'); await waitFor(page, () => window.__tb.inputOn, 6000);
+      await barClick(page, '#rv-retry', { tap: true }); await waitFor(page, () => window.__tb.inputOn, 6000); // (on his mistake Retry is a row of the menu)
       const gm = await page.evaluate(() => window.__ct.review.g.uci), p0 = await page.evaluate(() => window.__ct.review.retry().p);
       await playUci(page, gm[p0]); const wrong = await waitFor(page, () => window.__ct.review.retry()?.state === 'wrong', 20000); await sleep(page, 800);
       const r = await page.evaluate(() => ({ msg: document.querySelector('#rv-coach .msg.bad')?.textContent || '', why: document.querySelector('#rv-coach .rvwhy')?.textContent || '' }));

@@ -6,7 +6,7 @@
 // (CT_ONLY=phone-en picks one device). The games are picked at run time: nothing of the backup is written here.
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, shot } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, shot, barClick } from './helpers.mjs';
 import { measure, faults } from './uirules.mjs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
@@ -135,9 +135,21 @@ export async function keyrev({ url, browser: given } = {}) {
         const saved = JSON.parse(await rev(x.id));
         check(dev, 'finishing the key moments is a review', !!saved?.done && !!saved.km && x.plies.every(p => saved.kp.includes(p)), JSON.stringify(saved));
 
-        /* Full game, from the end */
-        await page.click('#krall'); await has('#rv-summary'); await sleep(page, 900);
-        check(dev, 'Full game opens the whole review', (await page.evaluate(() => location.hash)) === `#game-${x.rid}-full` && !!(await page.$('#rv-start')) && !!(await page.$('#rv-fix, #rv-mine')));
+        /* Full game, from the end: the board itself, at the move on screen; Back is the end screen; the summary is a row of its menu */
+        const last = x.plies[x.plies.length - 1] + 1;
+        await page.click('#krall'); await has('#rv-panel'); await sleep(page, 1200);
+        check(dev, 'Full game from the end opens the board at the moment just answered', (await page.evaluate(() => location.hash)) === `#game-${x.rid}-${last}` && !(await page.$('#rv-summary')), await page.evaluate(() => location.hash));
+        // the move was asked: its answer is on the board and in words, Show line in the bar, Retry a row of the menu
+        const told = await page.evaluate(async () => ({ best: document.querySelector('#rv-coach')?.textContent || '', arrows: document.querySelectorAll('#b g.arrow').length,
+          line: !!document.querySelector('#gameact #rv-line:not([hidden])'), retry: !!document.querySelector('.topbar .tsheet #rv-retry:not([hidden])') }));
+        check(dev, 'an asked mistake in the full game: the better move is told, Show line in the bar, Retry in the menu', /Best was |Better was |הטוב ביותר היה|עדיף היה/.test(told.best) && told.arrows > 0 && told.line && told.retry, JSON.stringify(told));
+        await state('full-asked', MAX.step, true);
+        await page.goBack(); await has('#krdone'); await sleep(page, 700);
+        check(dev, 'Back from the full game is the end screen again', (await page.evaluate(() => location.hash)) === `#game-${x.rid}` && !!(await page.$('#krall')));
+        await page.click('#krall'); await has('#rv-panel'); await sleep(page, 900);
+        await barClick(page, '#rv-sum'); await has('#rv-summary'); await sleep(page, 900);
+        check(dev, 'its Game summary opens the whole review', (await page.evaluate(() => location.hash)) === `#game-${x.rid}-full` && !!(await page.$('#rv-start')) && !!(await page.$('#rv-fix, #rv-mine')));
+        check(dev, 'after a review the button says what it does', /Go through the game|לעבור על המשחק/.test(await text('#rv-start')), await text('#rv-start'));
         await state('full', MAX.step);
         const bar = await page.evaluate(async id => {
           const R = await import('./js/review.js'), { S, bookNow } = window.__ct, g = S.games.find(x => x.id === id), kp = (S.reviews[id] || {}).kp || [];
@@ -170,8 +182,10 @@ export async function keyrev({ url, browser: given } = {}) {
         await has('#krdone'); await sleep(page, 500); await page.click('#krdone'); await sleep(page, 1200);
         check(dev, 'Done at the end is the screen he came from', (await page.evaluate(() => location.hash)) === '#games', await page.evaluate(() => location.hash));
         await start(x.rid); await startBtn(); await page.click('#krgo'); await ready();
-        await menu('#krfull'); await has('#rv-summary');
-        check(dev, 'Full game is in the menu of a moment', (await page.evaluate(() => location.hash)) === `#game-${x.rid}-full`);
+        await menu('#krfull'); await has('#rv-panel'); await sleep(page, 700);
+        check(dev, 'Full game is in the menu of a moment: the board at that move', (await page.evaluate(() => location.hash)) === `#game-${x.rid}-${x.plies[0]}`, await page.evaluate(() => location.hash));
+        await page.goBack(); await has('#kr-start'); await sleep(page, 500);
+        check(dev, 'and Back is the start of the review', (await page.evaluate(() => location.hash)) === `#game-${x.rid}`);
       }
 
       /* a move the stored lines do not settle: graded by the engine, as the full game's Retry grades it (retrySearch stands in for it) */
@@ -230,8 +244,11 @@ export async function keyrev({ url, browser: given } = {}) {
         await ready(); await tap(x.uci[0]); await has('#retry, #cont');
         check(dev, 'and it cost no try: the wrong move after it is the first', !!(await page.$('#retry')) && !(await page.$('#cont')), await text('.bsay'));
         await moment(); await tap(x.uci[0]); await has('#retry'); await sleep(page, 900);
+        await page.click('#show'); await has('#cont'); await sleep(page, 700);
+        check(dev, 'Show me after a wrong try gives the answer at once, no replay first', !!(await page.$('.bs[data-bs="wrong"]')) && !(await page.$('#shownext, #better')) && /^(Better was|עדיף היה)/.test((await page.$eval('#say', e => e.textContent)).trim()), await text('.bsay'));
+        await state('shown', MAX.after);
         await page.click('#show'); await has('#shownext, #better'); await sleep(page, 600);
-        check(dev, 'after his own move, Show me plays it first', (await text('#bsmall')).includes(x.san[0]), await text('#bsmall'));
+        check(dev, 'the answer\'s Show me plays it first', (await text('#bsmall')).includes(x.san[0]), await text('#bsmall'));
         if (await page.$('#shownext')) { await page.click('#shownext'); await sleep(page, 500); check(dev, 'and then the reply, with a caption', (await text('#say')).length > 5, await text('.bsay')); await state('punish', MAX.after); }
         /* the real engine grades a move the stored lines do not settle */
         await moment(); await tap(await unstored()); await page.waitForFunction(() => /right|wrong/.test(document.querySelector('.bs')?.dataset.bs) || /Couldn't check|לא הצלחתי/.test(document.querySelector('#prompt')?.textContent || ''), null, { timeout: 60000 });
@@ -253,8 +270,8 @@ export async function keyrev({ url, browser: given } = {}) {
         check(dev, 'a clean win says so and offers the full game', !!(await page.$('#kr-none')) && !!(await page.$('#krall')) && !(await page.$('#krgo')), await text('#kr-start'));
         await state('clean', MAX.step);
         check(dev, 'opening it is its review', !!JSON.parse(await rev(g.win.id))?.done);
-        await page.click('#krall'); await has('#rv-summary');
-        check(dev, 'its full game opens', !!(await page.$('#rv-start')));
+        await page.click('#krall'); await has('#rv-panel'); await sleep(page, 700);
+        check(dev, 'its full game opens on the board, at the first move', (await page.evaluate(() => location.hash)) === `#game-${g.win.rid}-1`, await page.evaluate(() => location.hash));
       }
 
       /* a missed win */
@@ -290,7 +307,7 @@ export async function keyrev({ url, browser: given } = {}) {
         if (g.old.plies.length) await startBtn();
         check(dev, 'an old review still reads as reviewed', !!(await page.$('#krall')), await text('#view > .actions'));
         await state('old', MAX.step);
-        await page.click('#krall'); await has('#rv-summary'); await sleep(page, 900);
+        await page.click('#krall'); await has('#rv-panel'); await sleep(page, 900);
         const after = JSON.parse(await rev(g.old.id)), was = JSON.parse(before);
         check(dev, 'and nothing saved in it is lost', after.done === true && Object.keys(was).every(k => JSON.stringify(after[k]) === JSON.stringify(was[k])), `${before} -> ${JSON.stringify(after)}`);
       }

@@ -27,7 +27,7 @@ export const HE_REVIEW = {
   'checkmate': 'מט', 'he resigned': 'הוא נכנע', 'you resigned': 'נכנעת', 'on time': 'על הזמן', 'abandoned': 'נטש', 'stalemate': 'פט', 'repetition': 'חזרה על מסעים', 'agreed': 'בהסכמה', 'not enough material': 'אין מספיק חומר',
   'Open on chess.com': 'פתח ב־chess.com', 'Open on Lichess': 'פתח ב־Lichess',
   'Tap or drag the graph to jump to a move.': 'תלחץ או תגרור על הגרף כדי לקפוץ למסע.',
-  'Start review': 'התחל סקירה', 'Your mistakes': 'הטעויות שלך', 'Back to the summary': 'חזרה לסיכום',
+  'Start review': 'התחל סקירה', 'Go through the game': 'לעבור על המשחק', 'Game summary': 'סיכום המשחק', 'Your mistakes': 'הטעויות שלך', 'Back to the summary': 'חזרה לסיכום',
   'Next key moment': 'הרגע הבא', 'No more key moments.': 'אין עוד רגעים חשובים.',
   'Show line': 'הראה וריאנט', 'Retry': 'נסה שוב', 'More': 'עוד',
   'Tap ▶ to go through the game move by move. Every move gets a label and a short explanation.': 'תלחץ על ▶ כדי לעבור על המשחק מסע אחר מסע. כל מסע מקבל תווית והסבר קצר.',

@@ -53,6 +53,14 @@ export async function retry({ url, browser }) {
         check(dev, 'on his mistake no green arrow before a try (game 8492d411 ply 28: the coach with its hint, "The better move was a ... move")',
           m0.cur === HINT.ply + 1 && m0.plies.includes(HINT.ply) && m0.good === 0 && (en ? /The better move was a .+ move\./.test(m0.coach) && m0.retry === 'Retry' : /המסע הטוב יותר היה/.test(m0.coach) && HE.test(m0.retry)),
           JSON.stringify(m0).slice(0, 300));
+        // ...but it is one tap away: Show line is in the bar (Retry a row of the menu), and after the line the arrow and "Best was X." stay
+        const way = await page.evaluate(() => ({ line: !!document.querySelector('#gameact #rv-line:not([hidden])'), menu: !!document.querySelector('.topbar .tsheet #rv-retry:not([hidden])'), best: document.querySelector('#rv-coach .rvbest')?.textContent || '' }));
+        check(dev, 'on his mistake Show line is in the bar, Retry in the menu, and nothing names the best move yet', way.line && way.menu && !way.best, JSON.stringify(way));
+        await barClick(page, '#rv-line', { tap: phone }); await sleep(page, 1200);
+        await barClick(page, '#rv-lback', { tap: phone }); await sleep(page, 1200);
+        const seen = await page.evaluate(() => ({ good: document.querySelectorAll('#b g.arrow.ar-good').length, coach: document.querySelector('#rv-coach')?.innerText.replace(/\s+/g, ' ').trim() || '' }));
+        check(dev, 'after Show line the move is no secret: its arrow and the words "Best was X."', seen.good === 1 && (en ? /Best was \S+\.|Better was \S+\./.test(seen.coach) : /הטוב ביותר היה|עדיף היה/.test(seen.coach)), JSON.stringify(seen).slice(0, 300));
+        await shot(page, `retry-told-${dev}`);
         await page.evaluate(() => { delete (window.__ct.S.folds || {})['rv-more']; }); // (the rest of this walk has More as he first meets it)
         await go(page, 'today', 800);
       }

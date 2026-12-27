@@ -1546,6 +1546,7 @@ function route(nav) {
   anaShut(); // leaving for another page from the analysis board: the screen under it goes too (its pace counted up to when it was left)
   FLIPPED = false; // a new page: its boards in their own orientation
   inSession = null; paceStop(PACE && PACE.count ? PACE.count() : 0); CAPNOTE = null;
+  if (S.krBack && !`${location.hash}-`.startsWith(`#game-${S.krBack}-`)) S.krBack = null; // (left that game: its end screen is not come back to)
   setNames(S.games.map(g => g.opp));
   cleanup();
   const h = location.hash.replace('#', '') || (S.meta.introDone || !configured() || !S.games.length ? 'today' : 'intro-1');
@@ -2425,9 +2426,12 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   for (const o of rvKeep) o.disconnect(); rvKeep = [];
   let seenT = null, dragging = false;
   let LB = [], WP = [], cur = 0, mode = 'load', tok = 0, retry = null, lineOn = false, lineDraw = null, filt = null, deepMsg = '';
+  let sawSum = false; // the summary was up on this screen
   // his mistakes whose best move may be drawn: Retry is offered there, so the green arrow waits for a try that failed (or was right), Show me,
   // or his stepping on past the move (UX review finding 7: the arrow gave the answer the coach's hint kept back)
   const revealed = new Set();
+  // a move of his that is still a question: a mistake the key review has not asked (rev.kp), not retried or shown, not stepped past
+  const secret = p => { const L = LB[p]; return !!L && L.color === me && RV_RETRY.includes(L.label) && !revealed.has(p) && !((rev && rev.kp) || []).includes(p); };
   let lateDeep = false; // a deep result came while a Retry was open (taken when it ends)
   let fix = null; // Fix my mistakes (a lost game): { list: the plies retried first, k: the one on the board }
   // plies the deeper check has still to look at (content review S5): their quick evals can be wrong, so the coach says nothing about them until it is done
@@ -2487,6 +2491,8 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   }
   // a deep result that came while a Retry was open: its labels now (the screen is drawn right after)
   function flushLate() { if (!lateDeep) return; lateDeep = false; relabel(); checkDone(); quickNow(); }
+  // the summary or the full game opened: counted (a game with no analysed move of his is not reviewed by opening it)
+  function sawGame() { if (track && !rev.sum && !g.pending && LB.some(e => e.color === me && e.label)) { rev.sum = true; checkDone(true); } else checkDone(); }
   function renderSummary() {
     flushLate();
     mode = 'sum'; lineOn = false; retry = null; fix = null; rv.leave();
@@ -2502,6 +2508,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     // a lost game: Fix my mistakes (the mistakes that matter) is the primary button; when the review has just asked all of those positions,
     // stepping through the game is, and the drill is the quiet button beside it
     const fixes = fixMoments(g, LB), nFix = fixes.length, lostFix = c.score === 0 && nFix > 0; // (the button says what the drill asks)
+    const startLbl = esc(rev.km || rev.done ? RT.goThrough : RT.startReview); // after a review it is no start: the button says what it does
     const fixed = lostFix && fixes.every(e => ((rev && rev.kp) || []).includes(e.ply)), fixOn = lostFix && !fixed;
     const kmRow = e => `<button type="button" class="item" data-p="${e.ply}"><span>${lbIcon(e.label, '', e.ply)} <b>${esc(moveLabel(e.ply))}</b> <small>${esc(LABEL_EN[e.label])}</small><br><small>${Math.round(e.wb)}% → ${Math.round(e.wa)}%</small></span></button>`;
     const kmHtml = !km.length ? '<p id="rv-key">No mistakes worth flagging in this game.</p>'
@@ -2546,8 +2553,8 @@ function vGame(rid, plyArg, { preview = false } = {}) {
           ${fold('rv-about', RT.aboutGame, about)}
         </div>
       </section>
-      <div class="actions">${fixOn ? `<button type="button" class="alt" id="rv-start">${esc(RT.startReview)}</button><button type="button" id="rv-fix">${esc(RT.fixMine(nFix))}</button>`
-        : `${fixed ? `<button type="button" class="alt" id="rv-fix">${esc(RT.fixMine(nFix))}</button>` : first ? `<button type="button" class="alt" id="rv-mine">${esc(RT.yourMistakes)}</button>` : ''}<button type="button" id="rv-start">${esc(RT.startReview)}</button>`}</div>`;
+      <div class="actions">${fixOn ? `<button type="button" class="alt" id="rv-start">${startLbl}</button><button type="button" id="rv-fix">${esc(RT.fixMine(nFix))}</button>`
+        : `${fixed ? `<button type="button" class="alt" id="rv-fix">${esc(RT.fixMine(nFix))}</button>` : first ? `<button type="button" class="alt" id="rv-mine">${esc(RT.yourMistakes)}</button>` : ''}<button type="button" id="rv-start">${startLbl}</button>`}</div>`;
     menuAdd(view, [['playhere', 'Play on'], ['analyze', 'Analyze here']]);
     wireFolds();
     setDeep(deepMsg); paintGraph(); hookGraph();
@@ -2560,7 +2567,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     if ($('#turnpt')) $('#turnpt').onclick = () => renderStep(turn.ply).then(playOn);
     $('#playhere').onclick = () => renderStep(N).then(playOn);
     $('#analyze').onclick = () => { openAnalysis(g.startFen || ANA_START, me, `game-${rid}-full`, { moves: g.uci, ply: N, src: rid }); }; // (the whole game is the analysis board's main line)
-    if (track && !rev.sum && !g.pending && LB.some(e => e.color === me && e.label)) { rev.sum = true; checkDone(true); } else checkDone(); // a game with no analysed move of his is not reviewed by opening it
+    sawGame(); sawSum = true;
     window.scrollTo(0, 0);
   }
 
@@ -2614,7 +2621,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     if (!label) return d;
     d.head = RT.head(label, san);
     const b4 = g.ev[p] && g.ev[p].l[0] ? g.ev[p].l[0].pv[0] : null, bestSan = b4 ? uciToSan(fens[p], b4) : null, differs = b4 && !sameMove(b4, g.uci[p]);
-    d.bw = bestSan ? RT.bestWas(bestSan) : '';
+    d.best = bestSan; d.bw = bestSan && differs ? RT.bestWas(bestSan) : '';
     if (label === 'brilliant') d.lines = [RT.brilliantLine];
     else if (label === 'great') d.lines = [RT.greatLine];
     else if (label === 'book') { d.lines = [RT.bookLine]; }
@@ -2687,8 +2694,11 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     if (cur === 0) { el.className = 'helpbox rvcoach'; el.innerHTML = `<p class="rvone">${esc(RT.stepIntro)}</p>${moreFold('')}`; wireMoreFold(el); coachFig(el, 'neutral'); return; }
     const p = cur - 1, L = LB[p], d = coachData(p);
     el.className = `helpbox rvcoach ${d.warn ? 'warn' : ''}`;
-    const vb = voiceBits(L.label, L.color === me, g.san[p], `${g.id}:${p}`), one = oneOf(d.lines, d.bw), rest = [...d.lines.filter(l => l !== one && l !== RT.deepNote), ...d.more];
-    el.innerHTML = oneP(one) + (d.lines.includes(RT.deepNote) ? `<p class="note rvdeep">${esc(RT.deepNote)}</p>` : '')
+    const vb = voiceBits(L.label, L.color === me, g.san[p], `${g.id}:${p}`), one = oneOf(d.lines, d.bw);
+    // his mistake, its answer no secret any more: "Best was X." stands under the sentence, unless that sentence already says so
+    const told = L.color === me && RV_RETRY.includes(L.label) && !secret(p) && !d.lines.includes(RT.deepNote) && ![].concat(one).some(t => t.includes(`Better was ${d.best}.`)) ? d.bw : '';
+    const rest = [...d.lines.filter(l => l !== one && l !== told && l !== RT.deepNote), ...d.more.filter(l => l !== told)];
+    el.innerHTML = oneP(one) + (told && told !== one ? `<p class="rvbest">${esc(told)}</p>` : '') + (d.lines.includes(RT.deepNote) ? `<p class="note rvdeep">${esc(RT.deepNote)}</p>` : '')
       + moreFold(`<div class="rvhead">${L.label ? lbIcon(L.label, '', p) : ''}<b>${esc(d.head)}</b></div>${vb.open}${rest.map(rvLine).join('')}${vb.sign}${d.swap ? `<p><button type="button" class="alt" id="swapprac">${esc(ST.practise)}</button></p>` : ''}${d.pun ? `<p><button type="button" class="alt" id="punprac">${esc(CT.practise)}</button></p>` : ''}${d.bc && d.bc.length ? `<p class="bcfinds">${d.bc.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : ''}${d.prep ? `<p class="thrprep">${esc(d.prep)}</p>` : ''}${d.thr ? `<p class="thrfinds">${esc(TT.revFinds)}</p><p><button type="button" class="alt" id="thrprac">${esc(TT.practise)}</button></p>` : ''}`);
     wireMoreFold(el);
     coachFig(el, PICS.faceOf(L.label, L.color === me)); // the face follows the moment, from his side (his opponent's blunder is his chance)
@@ -2735,7 +2745,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const fn = $('#rv-fnext'); fn.hidden = !tried; fn.textContent = fix && fix.k + 1 < fix.list.length ? RT.nextMistake : RT.fixLast;
     const here = !!(L && L.color === me && RV_RETRY.includes(L.label)), canRetry = normal && (here || stopPlies(g, LB).length > 0); // never a dead button
     const canLine = normal && cur > 0 && !!(g.ev[cur - 1] && g.ev[cur - 1].l.length);
-    const quiet = canRetry && here ? 'rv-retry' : canLine ? 'rv-line' : canRetry ? 'rv-retry' : null;
+    const quiet = canLine ? 'rv-line' : canRetry ? 'rv-retry' : null; // on his mistake too: the better move is one tap away, Retry a row of the menu
     const rb = $('#rv-retry'), lb = $('#rv-line');
     rb.hidden = !canRetry; rb.querySelector('.lbl').textContent = here ? RT.retry : RT.retryAny;
     lb.hidden = !canLine;
@@ -2773,8 +2783,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
       const L = LB[cur - 1], p = cur - 1;
       if (!L || !L.label) board.lastMove(g.uci[p]);
       else if (RV_ARROW.includes(L.label) && g.ev[p] && g.ev[p].l.length && !sameMove(g.ev[p].l[0].pv[0], g.uci[p])) {
-        const asked = L.color === me && RV_RETRY.includes(L.label) && !revealed.has(p); // a retry moment: the answer stays hidden
-        if (!asked) board.arrow(g.ev[p].l[0].pv[0], 'good'); else board.lastMove(g.uci[p]);
+        if (!secret(p)) board.arrow(g.ev[p].l[0].pv[0], 'good'); else board.lastMove(g.uci[p]); // a question: the answer stays hidden
       }
     }
     // the board takes a move for either side at any ply: one that is not the game's opens a line (lineMove); not while a Retry or a shown line has the board
@@ -2799,6 +2808,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     if (rvRO) { rvRO.disconnect(); rvRO = null; }
     for (const o of rvKeep) o.disconnect(); rvKeep = [];
     if (board) { board.destroy(); board = null; }
+    const sumLbl = sawSum || fullGame ? RT.backSummary : RT.gameSummary; // opened at its move: no summary to go "back" to
     view.innerHTML = `${head()}
       <div class="boardwrap rvwrap ${me === 'b' ? 'rvflip' : ''}">
         <div class="rvbd"><div class="evv evbar" role="img" aria-label="White's winning chances"></div><div class="board" id="b"></div></div>
@@ -2813,8 +2823,8 @@ function vGame(rid, plyArg, { preview = false } = {}) {
         <div id="rv-lower"><div id="rv-open"></div>
         <div id="rv-exp" class="explwrap"></div></div>
         <p class="note deepnote" id="deepnote" hidden></p>
-        <div class="actions row" id="gameact"><button type="button" class="alt" id="rv-retry"><i class="ico"></i><em class="lbl">${esc(RT.retry)}</em></button><button type="button" class="alt" id="rv-line"><i class="ico"></i><em class="lbl">${esc(RT.showLine)}</em></button><button type="button" id="rv-next">${esc(RT.nextKey)}</button><button type="button" id="rv-done" hidden>${esc(RT.backSummary)}</button><button type="button" class="alt" id="rv-skip" hidden>${esc(RT.skip)}</button><button type="button" id="rv-fnext" hidden>${esc(RT.nextMistake)}</button><button type="button" id="rv-lback" data-key="enter" data-esc hidden>Back to the game</button></div></section>`;
-    menuAdd(view, [['rv-sum', esc(RT.backSummary)], ['playhere', 'Play on'], ['analyze', 'Analyze here']]);
+        <div class="actions row" id="gameact"><button type="button" class="alt" id="rv-retry"><i class="ico"></i><em class="lbl">${esc(RT.retry)}</em></button><button type="button" class="alt" id="rv-line"><i class="ico"></i><em class="lbl">${esc(RT.showLine)}</em></button><button type="button" id="rv-next">${esc(RT.nextKey)}</button><button type="button" id="rv-done" hidden>${esc(sumLbl)}</button><button type="button" class="alt" id="rv-skip" hidden>${esc(RT.skip)}</button><button type="button" id="rv-fnext" hidden>${esc(RT.nextMistake)}</button><button type="button" id="rv-lback" data-key="enter" data-esc hidden>Back to the game</button></div></section>`;
+    menuAdd(view, [['rv-sum', esc(sumLbl)], ['playhere', 'Play on'], ['analyze', 'Analyze here']]);
     const at0 = fix ? fix.list[fix.k] : cur; // Fix my mistakes opens on the position before his move
     board = new Board($('#b'), { fen: fens[at0], orientation: me, onMove: uci => (retry ? retryMove(uci) : lineMove(uci)) });
     if (window.__ct) window.__ct.review = { g, fens, me, LB, labels: () => LB, lateDeep: () => lateDeep, cur: () => cur, retry: () => retry, plies: () => stopPlies(g, LB), rv }; // dev only: for the e2e
@@ -2840,9 +2850,10 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     };
     $('#rv-next').onclick = () => { const nx = nextKey(); if (nx != null) showPos(nx + 1); };
     $('#rv-filter').onclick = () => { filt = null; renderBar(); };
-    // back to the summary he came from: the step's own history entry goes with it
+    // back to the summary he came from: the step's own history entry goes with it. Opened at its move: the summary's own address (Back: the board)
     const toSummary = () => {
       if (inSession === location.hash) { inSession = null; skipPop = true; try { history.back(); } catch (e) { skipPop = false; } }
+      else if (!sawSum && !fullGame) return go(`game-${rid}-full`);
       renderSummary();
     };
     $('#rv-sum').onclick = toSummary; $('#rv-done').onclick = toSummary;
@@ -2979,7 +2990,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   function showLine() {
     if (cur < 1 || !g.ev[cur - 1] || !g.ev[cur - 1].l.length) return;
     const p = cur - 1, pv = g.ev[p].l[0].pv.slice(0, 8);
-    lineOn = true; retry = null; ++tok;
+    lineOn = true; retry = null; ++tok; revealed.add(p);
     if (board && board.inputOn) board.disable(); // (the shown line is not his to move)
     paintLayer(); renderBar();
     $('#rv-coach').className = 'helpbox rvcoach';
@@ -3166,7 +3177,12 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     dropBoard: () => { if (board) { board.destroy(); board = null; } }, board: () => board, demo: boardDemo,
     anaHere: fn => anaHere(() => { const a = fn(); return a && { ...a, src: rid }; }), // (the game's own moves keep its labels there)
     leftLine: () => (track ? leftOwnLine(g) : null),
-    full: () => go(`game-${rid}-full`), mode: m => { mode = m; }, whyWrong, soon,
+    // Full game: the board at once, at the move on screen (its own address, so Back is the screen he left). Not analysed yet: the summary says so
+    full: (at = 1, end = false) => {
+      if (g.pending) return go(`game-${rid}-full`);
+      sawGame(); if (end) S.krBack = rid;
+      go(`game-${rid}-${clampI(at)}`);
+    }, mode: m => { mode = m; }, whyWrong, soon,
     // a try the stored lines do not settle is graded as Retry grades it (e2e/keyrev.mjs stands in for the engine with retrySearch)
     search: (f, o) => ((window.__ct && window.__ct.retrySearch) || ((a, b) => engine.search(a, b)))(f, o), depth: () => engine.retryDepth(),
     // the key moments are a session on the start's own address: Back from one is the start (or Games, where its preview stands beside the list)
@@ -3181,7 +3197,8 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   loadOpenings().then(() => {
     if (sid !== SID) return;
     relabel();
-    if (resume != null) renderStep(resume); else if (fullGame || g.pending || !LB.some(e => e.color === me && e.label)) renderSummary(); else kr.start();
+    const toEnd = plyArg == null && S.krBack === rid; if (plyArg == null) S.krBack = null; // Back from the full game opened on the end screen
+    if (resume != null) renderStep(resume); else if (fullGame || g.pending || !LB.some(e => e.color === me && e.label)) renderSummary(); else if (toEnd) kr.again(); else kr.start();
   });
   // a Brilliant or Great that waits on the quick search (js/review.js QUICK_DEPTH): searched now, after the deeper check (it may change the
   // lines). Until it answers the move shows as Best; when a label changes, the screen is drawn again in place (the fold, the note and the

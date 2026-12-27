@@ -93,6 +93,7 @@ html[data-look=study] #view :is(.rvsum,.rvwrap,#rv-panel,.moves){--f-num:var(--f
 #view #rv-panel.rvbs{padding-bottom:0}
 #view .rvbs .rvcoach{background:none;border:0;border-radius:0;box-shadow:none;padding:0;margin:0 0 8px}
 #view .rvbs .rvcoach p.rvone{margin:0;line-height:1.4}
+#view .rvbs .rvcoach p.rvbest{margin:4px 0 0;line-height:1.4;font-weight:600}
 #view .rvbs .rvone .rvlt{display:block}
 #view .rvbs .rvcoach .rvmorefold{clear:both;margin:12px 0 0}
 #view .rvbs .rvrest{display:flow-root}
