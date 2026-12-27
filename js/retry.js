@@ -61,11 +61,13 @@ export function repairs({ tried, best }, { uci, played, me, lines = [], next = n
 // A move clearly better than the one of the game (closer) that also KEEPS what the best move keeps is right too, and the stronger one is named
 // ("Good. Nh5 is stronger."). The result by the win % the app counts one with (WON_AT / LOST_AT, repairs' only-move rule): where the best wins,
 // his move still wins (+3.2 where +5.1 was there); where the best is level, his is not lost and under REPAIR_LOSS from it. A win given back to
-// level, or level to lost, is not kept.
+// level, or level to lost, is not kept. Nor is a move KEEP_LOSS or more under the best, winning or not: a forced mate (97) traded for a win of
+// 74 % is not "Good"; a slower mate, or a move still completely winning, is under it.
+export const KEEP_LOSS = 15;
 export function keeps({ tried, best }) {
   if (tried == null || best == null) return false;
   const was = resultOf(best);
-  return was === 2 ? resultOf(tried) === 2 : was === 1 && resultOf(tried) >= 1 && best - tried < REPAIR_LOSS;
+  return was === 2 ? resultOf(tried) === 2 && best - tried < KEEP_LOSS : was === 1 && resultOf(tried) >= 1 && best - tried < REPAIR_LOSS;
 }
 // right although it is not within TOL of the best: it repairs the mistake, or it is clearly better than it and keeps the result
 export const goodEnough = (r, judged) => repairs(r, judged) || (keeps(r) && closer(r, judged));

@@ -9,6 +9,7 @@ import { LiteWorker, haveLite } from '../tools/sfnode.mjs';
 import { readFileSync } from 'node:fs';
 import { after } from 'node:test';
 import { winFor, goodMoves } from '../js/core.js';
+import { Chess } from '../lib/chess.js';
 
 const L = (v, pv, dp = 14) => ({ t: 'cp', v, pv, dp }); // a line in White's view (centipawns), at a depth
 // White to move: the best line +50, then +30, then -150 (one stored search)
@@ -289,6 +290,21 @@ test('a move clearly better than the game\'s that keeps what the best keeps is g
   assert.equal(goodEnough(of(-200, level), judged(level)), false, 'still "level" by the band, but 18 % under the best');
   const edge = [L(-150, ['g3h5']), L(-200, ['g3e2']), L(-600, ['g3f5'])];
   assert.equal(goodEnough(of(-260, edge), judged(edge)), false, 'level to lost');
+});
+
+test('keeping the win is not enough when too much is left behind: 15 % or more under the best, or a forced mate traded for that much less', () => {
+  // r1b1k2r/ppppqppp/2N5/4n3/8/2P5/PP3PPP/RN1QKB1R b: ...Nf3 is mate; ...dxc6 (74 %) was once "Good" after ...Nd3 in the game (25 %)
+  const fen = 'r1b1k2r/ppppqppp/2N5/4n3/8/2P5/PP3PPP/RN1QKB1R b KQkq - 0 9', m = new Chess(fen);
+  m.move('Nf3+'); assert.equal(m.isCheckmate(), true, 'the best move of the position is mate');
+  const mate = { t: 'm', v: -1, pv: ['e5f3'], dp: 16 }, value = w => -Math.round(Math.log(w / (100 - w)) / 0.00368208); // (black's win % as a cp line)
+  const at = w => ({ t: 'cp', v: value(w), pv: ['e5d3'], dp: 16 });
+  const lines = [mate, { ...at(25) }], judged = { uci: 'd7c6', played: 'e5d3', me: 'b', lines };
+  const best = winFor(mate, 'b');
+  assert.equal(goodEnough({ right: false, tried: 74, best }, judged), false, 'mate given up for 74 %');
+  assert.equal(goodEnough({ right: false, tried: 90, best }, judged), true, 'still completely winning');
+  assert.equal(goodEnough({ right: false, tried: best, best }, judged), true, 'a slower mate');
+  assert.equal(keeps({ tried: 71, best: 86 }), false, '15 under the best');
+  assert.equal(keeps({ tried: 71.5, best: 86 }), true);
 });
 
 test('confirmRight asks the same rule of the deeper values: a move that keeps the win stays right', async () => {
