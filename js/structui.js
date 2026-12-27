@@ -160,17 +160,18 @@ export function makeStructUI(env) {
   // His own positions of a practice day (js/ownstruct.js): kept with the day when it starts, so the day's steps stay the same until it
   // ends. Looked for in slices, only when that day is opened.
   async function ownFor(D, day) {
-    const state = ST.stateOf(S.meta, cur), was = OWN.kept(state, day, began);
+    const at = env.at.peek('course:' + location.hash);   // his place in this day's course: has he begun it?
+    const state = ST.stateOf(S.meta, cur), was = OWN.kept(state, day, began, { begun: !!at && (at.step > 0 || !!Object.keys(at.by || {}).length) });
     if (was) return was;
     const used = [...D.day4.map(x => x.fen), ...D.check.map(x => x.fen), ...OWN.otherDay(state, day)];
-    const items = await OWN.ownPositions(env.games(), cur, { sicilian: env.sicilian(), max: OWN.OWN_MAX['d' + day], used, pause: slicer(12) });
+    const items = await OWN.ownPositions(env.games(), cur, { sicilian: env.sicilian(), max: OWN.OWN_MAX['d' + day], used, pause: slicer(30) });
     OWN.keep(S.meta, cur, day, began, items); env.saveMeta();
     await idleWait(100);   // (the scan's last slice and the drawing of the lesson are two tasks)
     return items;
   }
   const ownSrc = x => `From your game against <span data-notr>${esc(oppName(OWN.oppOf(x, env.games())))}</span>`;
   // a find-the-move step of one of his own positions
-  const ownStep = (x, n) => ({ t: 'find', fen: x.fen, last: x.last, title: `${T.pos} ${n}`, src: ownSrc(x), accept: x.accept, why: x.why, once: true, noHint: true, any: true, own: { played: OWN.playedOf(x) } });   // (any: whatever is as good as accept[0] is right, js/played.js)
+  const ownStep = (x, n) => ({ t: 'find', fen: x.fen, last: x.last, title: `${T.pos} ${n}`, src: ownSrc(x), accept: x.accept, why: OWN.whyOf(x), once: true, noHint: true, any: true, own: { played: OWN.playedOf(x) } });   // (any: whatever is as good as accept[0] is right, js/played.js)
 
   function day4(D, own) {
     const steps = [], base = OWN.planned(D.day4, own);
@@ -239,7 +240,7 @@ export function makeStructUI(env) {
   }
 
   /* ---------- day 7: eight new positions; a miss becomes a review ---------- */
-  const checkStep = (x, i, n) => ({ t: 'find', fen: x.fen, last: x.last, title: `${T.pos} ${i + 1}`, src: x.k ? ownSrc(x) : env.srcLine(x), accept: x.accept, why: x.why, once: true, noHint: true, any: true, key: x.key, ...(x.k ? { own: { played: OWN.playedOf(x) } } : {}) });   // (x.k: a position of his own)
+  const checkStep = (x, i, n) => ({ t: 'find', fen: x.fen, last: x.last, title: `${T.pos} ${i + 1}`, src: x.k ? ownSrc(x) : env.srcLine(x), accept: x.accept, why: x.k ? OWN.whyOf(x) : x.why, once: true, noHint: true, any: true, key: x.key, ...(x.k ? { own: { played: OWN.playedOf(x) } } : {}) });   // (x.k: a position of his own)
   function day7(D, own) {
     const base = OWN.planned(D.check, own), mine = new Map(own.map(x => [`own-${x.k.replace(':', '-')}`, x]));
     const steps = [...base.map((x, i) => checkStep(x, i)), ...[...mine].map(([key, x], i) => ({ ...ownStep(x, base.length + i + 1), key }))];
@@ -252,13 +253,15 @@ export function makeStructUI(env) {
           if (!score.by[i]) return;
           if (score.by[i].skip) { skipped++; return; }
           if (score.by[i].f) { right++; return; }
-          const id = ST.reviewId(s.key, cur);
+          const id = ST.reviewId(s.key, cur), pos = mine.get(s.key);
+          if (pos && pos.rv !== ST.OWN_RULE) return;   // (one of an earlier rule, in a day begun before it: it does not come back)
           // (a position of his own is not in the structure's file: the review item carries it)
-          const item = S.deck[id] || { ...ST.newReview(s.key, today, cur), ...(mine.has(s.key) ? { pos: mine.get(s.key) } : {}) };
+          const item = S.deck[id] || ST.newReview(s.key, today, cur);
+          if (pos) item.pos = pos;
           S.deck[id] = item; env.grade(item, false); missed++;
         });
         finished(7, right);
-        result(7, `${right} of ${steps.length - skipped} solved`, missed ? T.missedAdded : skipped ? T.dayDoneBody : T.allRight);
+        result(7, `${right} of ${steps.length - skipped} solved`, missed ? T.missedAdded : skipped || right < steps.length ? T.dayDoneBody : T.allRight);
       },
     });
   }

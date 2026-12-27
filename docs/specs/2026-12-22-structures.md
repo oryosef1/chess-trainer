@@ -135,8 +135,9 @@ listed (checked against a deep search, they were the ones that fell short): any 
 when he plays it.
 
 **The sentence after the answer** says what the plan move does, in the lesson's words ("Rc1 puts a rook on the
-c-file, its open road."), then "In the game you played <move>.". Each sentence is tied to a test of the board, so it
-is true whenever it is shown; a move the lesson has no words for is not asked. Every sentence has its Hebrew.
+c-file, its open road."), and that one sentence is all there is: the move he played in the game is kept with the
+position (it is a wrong answer, see below) and not said. Each sentence is tied to a test of the board, so it is true
+whenever it is shown; a move the lesson has no words for is not asked. Every sentence has its Hebrew.
 
 Limits of the rule: the lines are the ones stored by a quick search, so a deep tactic can slip through, and "good"
 means within 3 points by that search (measured with a deep search, about 1 shown move in 50 is 5 or 6 behind).
@@ -159,8 +160,15 @@ got most wrong), and no position twice in a week (also not one the hand-written 
 
 **The exercise** is the find-the-move step of those days: the same look, "From your game against <name>" above
 the buttons (nothing when the game has no name), and the sentences above with the answer. Day 4 asks only the move
-for his own positions: there is no written plan to choose for them. A day already kept (and a review item) from
-before this rule stays as it was.
+for his own positions: there is no written plan to choose for them.
+
+**Positions an earlier rule picked do not come back.** Each kept position carries the number of the rule that picked it
+(`rv`, `OWN_RULE` in `js/struct.js`; raise it when a change of the rule makes older positions wrong). One without it
+(or with an older one) is left out of a kept day, so the day looks again when nothing is left, and its missed item is
+not due for review (the week page, Today, the review). The stored items are not deleted: an older device that sends
+them again changes nothing. One exception: a day he had begun (his place in it is kept on this device for a day) goes
+on with the same positions to its end, so the count in its header holds; a miss there adds no review. Days done and
+his answers on the set positions are not touched.
 
 **When they are looked for.** Only when day 4 or 7 is opened, in slices of about 12 ms, so Today never waits for
 it. What is found (also nothing) is kept with the date the day started

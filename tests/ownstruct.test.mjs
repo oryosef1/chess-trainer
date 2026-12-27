@@ -39,9 +39,8 @@ const fens = g => { const c = new Chess(), out = [c.fen()]; for (const m of g.sa
 const find = (g, o = {}) => O.candidates(g, 'carlsbad', o);
 
 const ROOK = 'Rc1 puts a rook on the c-file, its open road.';
-const PLAN = (san, plan) => [plan, `In the game you played ${san}.`];
 
-test('a plan move he missed with the structure on the board is an exercise: the position, the move, what it does, the move he played', async () => {
+test('a plan move he missed with the structure on the board is an exercise: the position, the move, what it does; the move he played is kept, not said', async () => {
   const g = err(game(), 14, 'a1c1');
   assert.equal(G.structureOf(g).id, 'carlsbad');
   const [x, ...rest] = await find(g);
@@ -49,7 +48,8 @@ test('a plan move he missed with the structure on the board is an exercise: the 
   assert.equal(x.fen, fens(g)[14]);
   assert.equal(x.last, g.uci[13]);
   assert.deepEqual(x.accept, ['Rc1']);
-  assert.deepEqual(x.why, PLAN('Qc2', ROOK));
+  assert.deepEqual(x.why, [ROOK]);                                            // one sentence: the plan
+  assert.equal(x.rv, ST.OWN_RULE);
   assert.equal(x.played, 'Qc2');
   assert.equal(O.playedOf(x), 'Qc2');
   assert.equal(O.playedOf({ why: 'In the game you played O-O-O+.' }), 'O-O-O+');   // an item kept without the field
@@ -65,7 +65,7 @@ test('a plan move he played is an exercise too', async () => {
   assert.equal(rest.length, 0);
   assert.equal(x.fen, fens(g)[18]);
   assert.deepEqual(x.accept, ['Rc1', 'a3']);      // (every move the stored analysis holds as good)
-  assert.deepEqual(x.why, PLAN('Rc1', ROOK));
+  assert.deepEqual(x.why, [ROOK]);
 });
 
 test('a game whose opponent has no name (a seed game before its name is read) gives its exercise all the same', async () => {
@@ -176,7 +176,7 @@ test('his positions take the place of the last hand-written ones; with none the 
 });
 
 test('a day keeps its positions for the date it started, and finishing it keeps them too', () => {
-  const meta = {}, items = [{ k: 'a:1', fen: 'x' }, { k: 'b:2', fen: 'y' }];
+  const rv = ST.OWN_RULE, meta = {}, items = [{ k: 'a:1', fen: 'x', rv }, { k: 'b:2', fen: 'y', rv }];
   assert.equal(O.kept(ST.stateOf(meta, 'iqp'), 4, '2026-12-20'), null);
   O.keep(meta, 'iqp', 4, '2026-12-20', items);
   assert.deepEqual(O.kept(ST.stateOf(meta, 'iqp'), 4, '2026-12-20'), items);
@@ -190,8 +190,24 @@ test('a day keeps its positions for the date it started, and finishing it keeps 
   ST.finishDay(meta, 4, '2026-12-20', null, 'iqp');
   assert.deepEqual(O.kept(ST.stateOf(meta, 'iqp'), 4, '2026-12-20'), items);
   // two devices' lists merge as a union: cut to the day's size, no position twice
-  const union = { own: { d4: { date: 'd', items: [...items, ...items, { k: 'c:3', fen: 'z' }] } } };
+  const union = { own: { d4: { date: 'd', items: [...items, ...items, { k: 'c:3', fen: 'z', rv }] } } };
   assert.deepEqual(O.kept(union, 4, 'd').map(x => x.k), ['a:1', 'b:2']);
+});
+
+test('a position an earlier rule picked does not come back: not in a day, not in the review', () => {
+  const rv = ST.OWN_RULE, good = { k: 'a:1', fen: 'x', rv }, old = { k: 'b:2', fen: 'y', why: 'In the game you played d4.' };
+  const state = items => ({ own: { d4: { date: 'd', items } } });
+  assert.deepEqual(O.kept(state([old, good]), 4, 'd'), [good]);             // (an old device sends the old one again: still left out)
+  assert.equal(O.kept(state([old]), 4, 'd'), null);                          // nothing left: the day is looked for again
+  assert.deepEqual(O.kept(state([]), 4, 'd'), []);                           // none was found: that stays
+  assert.deepEqual(O.kept(state([old]), 4, 'd', { begun: true }), [old]);    // in the middle of the day nothing changes
+  assert.deepEqual(O.kept(state([good, old]), 4, 'd', { begun: true }), [good]);   // (a day begun under this rule takes no old one)
+  assert.deepEqual(O.whyOf({ why: ['The plan.', 'In the game you played d4.'] }), ['The plan.']);
+  assert.deepEqual(O.whyOf(old), []);
+  assert.equal(O.playedOf(old), 'd4');
+  const item = (key, pos) => ({ ...ST.newReview(key, '2026-12-20', 'iqp'), ...(pos ? { pos } : {}) });
+  const deck = Object.fromEntries([item('own-b-2', old), item('own-a-1', good), item('set-1')].map(x => [x.id, x]));
+  assert.deepEqual(ST.dueReviews(deck, '2026-12-20').map(x => x.key).sort(), ['own-a-1', 'set-1']);
 });
 
 /* ---------- which game to review ---------- */
@@ -230,7 +246,7 @@ test('Today: the preference changes the game and one line, never the steps', () 
 });
 
 test('every new sentence has Hebrew', () => {
-  for (const s of ['In the game you played Nxe4.', 'In the game you played O-O.', "Has this week's structure:", 'From your game against',
+  for (const s of ["Has this week's structure:", 'From your game against',
     ...['also', 'askLesson', 'askPlan', 'lessonMove', 'planMove', 'askMate'].map(k => PLAYED_TEXT[k]('Nf3', 'Bc4')), 'Checking your move…', PLAYED_TEXT.unsure, ...O.planSentences()]) {
     const { t } = mask(s), he = HE[t] || HE_STRUCT[t];
     assert.ok(he && hasHebrew(he), t);

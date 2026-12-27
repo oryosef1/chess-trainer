@@ -55,12 +55,15 @@ export function finishDay(meta, day, date, score = null, id = CURRENT) {
   return st;
 }
 
+// The rule that picks his own positions (js/ownstruct.js): an item carries the number of the rule that picked it. Raise it when the rule changes
+// so that older items are wrong: they are then no longer shown, in a day or in the review.
+export const OWN_RULE = 2;
 // check misses live in the review deck, scheduled like every other item (js/srs.js)
 export const reviewId = (key, id = CURRENT) => `st-${id}-${key}`;
 export const newReview = (key, today, id = CURRENT) => ({ id: reviewId(key, id), kind: 'struct', struct: id, key, due: today, step: -1, reps: 0, lapses: 0 });
 // the check misses due today, of one structure or (id null) of all of them: a finished structure's misses still come up
 export const dueReviews = (deck, today, id = null) => Object.values(deck || {})
-  .filter(x => x && x.kind === 'struct' && ALL.includes(x.struct) && (id == null || x.struct === id) && x.due <= today)
+  .filter(x => x && x.kind === 'struct' && ALL.includes(x.struct) && (id == null || x.struct === id) && x.due <= today && (!x.pos || x.pos.rv === OWN_RULE))
   .sort((a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id));
 
 // What today's structure task is, for the Today screen: reviews first, else the next day of the current structure. One new day per

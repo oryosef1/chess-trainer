@@ -5,8 +5,8 @@
 import { Chess } from '../lib/chess.js';
 import { fensOf, winFor, uciToSan, seeGain, threatOf, VAL } from './core.js';
 import { threatensMate } from './facts.js';
-import { settled } from './struct.js';
-import { boardsOf, shapes, structureOf, structureIdOf, WINDOW_DAYS } from './gamestruct.js';
+import { settled, OWN_RULE } from './struct.js';
+import { at, boardOf, boardsOf, shapes, structureOf, structureIdOf, WINDOW_DAYS } from './gamestruct.js';
 import { ownName } from './oppnames.js';
 // whose game a kept position is from: the name kept with it, else the one its game has now ('' with neither)
 export const oppOf = (x, games) => x.opp || (games.find(g => x.k.startsWith(g.id + ':')) || {}).opp || '';
@@ -44,7 +44,7 @@ export const PLAN_MOVES = {
     [x => x.m.piece === 'b' && takes(x, 'n', 'f6'), s => `${s} takes the knight on f6, a guard of d5.`],
     // the set-up with the king going to the queen side (not once he has castled short)
     [x => !castledShort(x) && ((x.m.from === 'c1' && goes(x, 'b', 'e3')) || (x.m.from === 'd1' && goes(x, 'q', 'd2') && has(x.before, 'e3', 'w', 'b'))), s => `${s} is part of the set-up: your bishop goes to e3 and your queen to d2.`],
-    [x => x.m.san.startsWith('O-O-O') && has(x.before, 'e3', 'w', 'b'), s => `${s} puts your king on the queen side.`],
+    [x => x.m.piece === 'k' && x.m.from === 'e1' && x.m.to === 'c1' && has(x.before, 'e3', 'w', 'b'), s => `${s} puts your king on the queen side.`],
     [x => push(x, 'f2f3') && has(x.before, 'e3', 'w', 'b') && !castledShort(x), s => `${s} holds e4.`],
   ],
   sicblack: [
@@ -110,19 +110,26 @@ export const PLAN_MOVES = {
     [x => (goes(x, 'n', 'g6') || goes(x, 'n', 'h5') || goes(x, 'b', 'd6')) && (has(x.before, 'g1', 'w', 'k') || has(x.before, 'h1', 'w', 'k')), s => `${s} brings a piece over toward his king.`],
   ],
 };
-// the sentence of the plan `uci` follows in `fen`, for structure `id` ('' : it is no move of the plan)
+// the sentence of the plan `uci` follows in `fen`, for structure `id` ('' : it is no move of the plan). The scan of his games asks this of
+// thousands of moves, so the move is read off a plain board and chess.js (slow to set up and to name a move) comes in only when a test asks.
 export function planSay(fen, uci, id) {
-  let x;
-  try {
-    const before = new Chess(fen), after = new Chess(fen), me = before.turn();
-    const m = after.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
-    x = { m, me, before, after };
-  } catch (e) { return ''; }
-  const owner = id === 'iqp' ? shapes(fen).iqp : null;
+  const from = uci.slice(0, 2), to = uci.slice(2, 4), me = fen.split(' ')[1], board = boardOf(fen), p = board[at(from)];
+  if (!p || (p === p.toUpperCase() ? 'w' : 'b') !== me) return '';
+  const owner = id === 'iqp' ? shapes(board).iqp : null;
   if (id === 'iqp' && !owner) return '';
-  const side = id === 'iqp' ? (owner === x.me ? 'iqpMine' : 'iqpHis') : id === 'sicilian' || id === 'sicblack' ? id : id + (x.me === 'w' ? 'W' : 'B');
-  const plan = (PLAN_MOVES[side] || []).find(p => p[0](x));
-  return plan ? plan[1](x.m.san, x) : '';
+  const side = id === 'iqp' ? (owner === me ? 'iqpMine' : 'iqpHis') : id === 'sicilian' || id === 'sicblack' ? id : id + (me === 'w' ? 'W' : 'B');
+  const piece = p.toLowerCase(), taken = board[at(to)] || (piece === 'p' && from[0] !== to[0] ? 'p' : '');
+  let before, after, san;
+  const play = () => { after = new Chess(fen); san = after.move({ from, to, promotion: uci[4] || 'q' }).san; };
+  const x = { me, m: { piece, from, to, captured: taken.toLowerCase() || undefined },
+    get before() { return before || (before = new Chess(fen)); },
+    get after() { if (!after) play(); return after; } };
+  try {
+    const plan = (PLAN_MOVES[side] || []).find(t => t[0](x));
+    if (!plan) return '';
+    if (!after) play();
+    return plan[1](san, x);
+  } catch (e) { return ''; }
 }
 
 /* ---------- a quiet position ---------- */
@@ -162,7 +169,7 @@ export function verdictAt(g, p, id, fens = fensOf(g)) {
   const near = ev.l.slice(1).filter(l => l.pv && wb - winFor(l, color) <= GOOD).map(l => l.pv[0]).filter(usable);
   // (the cheap test first: without a move of the plan nothing else is looked at)
   let plan = '', first = '';
-  for (const u of [...played1, ...best, ...near]) if ((plan = planSay(fen, u, id))) { first = u; break; }
+  for (const u of new Set([...played1, ...best, ...near])) if ((plan = planSay(fen, u, id))) { first = u; break; }
   if (!plan) return null;
   const prev = p ? fens[p - 1] : '', last = p ? g.uci[p - 1] : '';
   if (!quiet(prev, fen, ev.l[0].pv)) return null;
@@ -174,11 +181,13 @@ export function verdictAt(g, p, id, fens = fensOf(g)) {
   if (threat && threat.real) return null;
   const accept = [...new Set([first, ...best, ...played1].map(u => { const san = uciToSan(fen, u); return san === u ? '' : san; }).filter(Boolean))];
   const played = uciToSan(fen, uci);
-  return { k: `${g.id}:${p}`, fen, last, accept, played, why: [plan, `In the game you played ${played}.`], opp: ownName(g), end: g.end, loss: Math.round(Math.max(0, loss)) };
+  return { k: `${g.id}:${p}`, rv: OWN_RULE, fen, last, accept, played, why: [plan], opp: ownName(g), end: g.end, loss: Math.round(Math.max(0, loss)) };
 }
 
 // The move he played there (an item kept before it had the field says it only in its line of text).
-export const playedOf = x => x.played || (/ played (\S+)\.$/.exec(x.why || '') || [])[1] || '';
+export const playedOf = x => x.played || (/ played (\S+)\.$/.exec([].concat(x.why).pop() || '') || [])[1] || '';
+// The one sentence after the answer (an item kept under an earlier rule carries a second line, the move of the game: never shown)
+export const whyOf = x => [].concat(x.why || []).filter(t => !/^In the game you played /.test(t));
 
 // Every exercise one game holds for structure `id`: his moves made while the structure stood on the board, the ones he got most wrong first.
 export async function candidates(g, id, { sicilian = true, pause = () => null } = {}) {
@@ -213,10 +222,14 @@ export async function ownPositions(games, id, { sicilian = true, max = 0, used =
 
 // What a day already holds (S.meta.struct[id].own.d4 / d7 = { date, items }): the same items for the whole of the day it started, also when
 // his games or their analysis change. null: nothing kept for this day yet. (Two devices' lists merge as a union: cut to the day's size.)
-export function kept(state, day, date) {
+// An item picked under an earlier rule (no `rv`, or another: an old device may send it again) is left out, and a list with nothing else is
+// no list: the day is looked for again. `begun`: he is in the middle of this day, so a day that started with such items keeps them to its end.
+export function kept(state, day, date, { begun = false } = {}) {
   const was = state && state.own && state.own['d' + day];
   if (!was || was.date !== date) return null;
-  return [...new Map((was.items || []).map(x => [x.k, x])).values()].slice(0, OWN_MAX['d' + day]);
+  const all = [...new Map((was.items || []).map(x => [x.k, x])).values()], now = all.filter(x => x.rv === OWN_RULE);
+  if (begun && all.length && all[0].rv !== OWN_RULE) return all.slice(0, OWN_MAX['d' + day]);
+  return all.length && !now.length ? null : now.slice(0, OWN_MAX['d' + day]);
 }
 // the positions of the other practice day of this week: not to be shown twice
 export const otherDay = (state, day) => (((state && state.own && state.own['d' + (day === 4 ? 7 : 4)]) || {}).items || []).map(x => x.fen);
