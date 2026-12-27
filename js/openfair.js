@@ -4,14 +4,14 @@
 // 4. How a surprise's answer is called (surVerdict). 5. The trees one Openings row counts (rowTrees).
 // 6. What he already knows of a line he is learning (knownMoves, knownStart, newPlies).
 import { Chess } from '../lib/chess.js';
-import { gradeMove, TOL } from './retry.js';
+import { gradeMove, TOL, LIMIT } from './retry.js';
 import { posKey, walkPiece } from './cards.js';
 import { captureNet, winFor, VAL } from './core.js';
 import { isOld } from './openreset.js';
 
 export const ALSO_TOL = TOL;  // at most this much win chance below the line's move: the app's one "Also good" rule
 export const TRANS_TOL = 7;   // his move order swap (the same position two moves later): anything that is not a mistake (the app's rule)
-export const ALSO_MS = 1500;  // never wait longer than this for the engine
+export const ALSO_MS = 1500;  // how long the engine is given to think about his move (the wait for it is js/retry.js LIMIT, its start apart)
 
 // Does his move lead back into one of his lines? 'now': the position after it is one of theirs. 'later': it is, after the opponent's
 // move and his next one (the same moves in another order; the opponent has to go along). null: neither.
@@ -54,7 +54,7 @@ export function namedFine(pieces, fen, san) {
 
 // The one rule for a move that is not the line's (the guided round, from memory, reviews, sparring and the questions all ask here):
 // -> true only when `san` is fine: a line's question says so (namedFine), or it is known to be as good as the line's move moves[ply];
-// false for a worse move, and whenever it cannot be told in time (engine off, not loaded, too slow), so it is then a miss as before
+// false for a worse move, null when it cannot be told (no engine, it failed, or too slow): that is not a miss, nothing is graded for it
 // Once a move was called good here it stays good for the visit: a second, noisier look never takes it back.
 const saidGood = new Map();
 // A move the engine passes may still let him take something. -> the captures of his, after my move `his`, that come out ahead on the board (the
@@ -86,7 +86,8 @@ async function takenSquare(fen, his, theirs, reply, search, ms) {
 }
 
 // -> false (a miss) | true (as good) | { takes: square } (as good by the engine only, but he can take something there: takenSquare)
-export async function alsoGood({ lines, side, moves, ply, san, pieces = [], search = null, ms = ALSO_MS }) {
+// | null (couldn't check: no engine, a search that failed, or not done within `total`: never a miss). search: js/engine.js grading().
+export async function alsoGood({ lines, side, moves, ply, san, pieces = [], search = null, movetime = ALSO_MS, total = LIMIT }) {
   const c = new Chess();
   let fen, his, theirs, mate;
   try {
@@ -101,15 +102,15 @@ export async function alsoGood({ lines, side, moves, ply, san, pieces = [], sear
   if (t === 'now') return true;
   const seen = `${fen} ${his.lan} ${theirs.lan}`;
   if (saidGood.has(seen)) return saidGood.get(seen);
-  if (!search) return false;
+  if (!search) return null;
   try {
     const g = await gradeMove({ fen, uci: his.lan, me: side, lines: [{ pv: [theirs.lan] }], end: mate ? 'mate' : null, search,
-      depth: 16, floor: 14, movetime: Math.max(200, ms - 400), total: ms, tol: t ? TRANS_TOL : ALSO_TOL });
-    if (g.right !== true) return false;
+      depth: 16, floor: 14, movetime, total, tol: t ? TRANS_TOL : ALSO_TOL });
+    if (g.right !== true) return g.right; // false: a worse move; null: not told
     const takes = await takenSquare(fen, his, theirs, g.after, search, 700), said = takes ? { takes } : true;
     saidGood.set(seen, said);
     return said;
-  } catch (e) { return false; }
+  } catch (e) { return null; }
 }
 
 // After a run from memory. errors: its slips; missed: the plies still wrong at their last try; knew: he said he remembers the line.

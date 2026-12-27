@@ -5708,9 +5708,11 @@ const egDaysLike = due => { const days = CD.daysBetween(localDate(), due); retur
 // warmFair: the engine is loaded when a move is first asked, so the check after a slip can answer in time.
 let fairWarm = false;
 const warmFair = () => { if (fairWarm || engine.crashed() || (window.__ct && window.__ct.retrySearch)) return; fairWarm = true; engine.search(new Chess().fen(), { nodes: 1000 }).catch(() => { fairWarm = false; }); };
+// -> false (a miss) | true or { takes } (fine) | null (couldn't check) | { ok: null, shown: true } ("Show me" while the engine looked). The last
+// two are never a miss: the screen grades nothing for them. Waited for as every typed move is (js/played.js): the engine's start apart.
 const fairMove = (T, P, ply, san) => { if (T.also?.get(CD.walkPiece(P).pos[ply])?.has(san)) return Promise.resolve(true); // (his file's other move there, js/own.js)
-  const pieces = [P, ...allTrees().filter(U => U.side === T.side).flatMap(U => U.P)]; return alsoGood({ lines: pieces.map(x => x.moves), pieces, side: T.side, moves: P.moves.split(' '), ply, san,
-  search: engine.crashed() ? null : (window.__ct && window.__ct.retrySearch) || ((f, o) => engine.search(f, o)) }); };
+  const pieces = [P, ...allTrees().filter(U => U.side === T.side).flatMap(U => U.P)]; return waited(alsoGood({ lines: pieces.map(x => x.moves), pieces, side: T.side, moves: P.moves.split(' '), ply, san, search: gradeSearch() })); };
+const unchecked = x => x === null || !!(x && x.shown);
 const ALSO_SAY = 'Also good. Your line plays another move here.';
 const ALSO_SAY_SHOWN = 'Also good. Now play the move of your line.'; // (when that move is on the screen already)
 const alsoSay = (fine, plain) => (fine && fine.takes ? `Playable, but he can take on ${fine.takes}. Now play the move of your line.` : plain); // (js/openfair.js letsTake)
@@ -5979,7 +5981,7 @@ function pieceRun(run, sess, done) {
   let k = leadMe() && !sess.redo ? 0 : run.start, tries = 0, slipped = false, wrong = [], curNote = null, leadNow = false, leadSlips = 0;
   // A review's first asks count in the day's record: `runs`, and `clean` for a run with no slip on any of his moves, lead-in included
   // (docs/specs/2026-12-24-remembering-openings.md). Only with "I play them" from start to end; no page shows the two numbers.
-  let whole = leadMe(), dirty = false, shownNow = false; // shownNow: the move asked has been shown
+  let whole = leadMe(), dirty = false, shownNow = false, looked = false; // shownNow: the move asked has been shown. looked: by "Show me" after a move that was never judged
   const tally = () => { if (!sess.tally || sess.redo || !whole) return; const d = daily(); d.runs = (d.runs || 0) + 1; d.clean = (d.clean || 0) + (dirty ? 0 : 1); saveMeta(); };
   // one of his own moves before the last card that is not itself a card to ask (the lead-in): he plays it when PREF.leadin is 'me'; a slip there shows the move and counts for its card (leadSlip)
   // In the second look at missed moves the lead-in plays itself, whatever the setting, but for his one move before a missed one.
@@ -6045,10 +6047,10 @@ function pieceRun(run, sess, done) {
     board.enable(T.side);
   };
   // his move was as good as the line's: the same question again, the line's move still unsaid
-  const askAgain = fine => {
+  const askAgain = (fine, said = null) => { // said: another sentence than "Also good" (the move could not be checked)
     if (leadNow) { bsSet(view, 'ask', { say: '', why: '', small: '', act: btns(['hint', 'Show move', 'alt']) }); $('#hint').onclick = () => { board.disable(); leadMiss('Answer'); }; }
     else { askScreen(); if (slipped) board.mark(ucis[k].slice(0, 2), 'hint'); }
-    say(alsoSay(fine, ALSO_SAY), 'ok'); board.enable(T.side);
+    say(said || alsoSay(fine, ALSO_SAY), said ? '' : 'ok'); board.enable(T.side);
   };
   async function step() {
     board.disable(); // no input while his moves and the known start play by themselves: a tap there is not a slip (enabled again below)
@@ -6063,7 +6065,7 @@ function pieceRun(run, sess, done) {
     paint();
     if (k > lastAsk) return done();
     board.clearArrows(); board.clearMarks('hint');
-    shownNow = false;
+    shownNow = false; looked = false;
     if (isLead()) { // a lead-in move of his: he plays it from memory, lightly graded
       leadNow = true; tries = 0; slipped = false; wrong = []; warmFair();
       bsSet(view, 'ask', { msg: `${played()}Your move: you know this part already.`, say: '', why: '', small: '', act: '' }); board.enable(T.side); return;
@@ -6092,12 +6094,25 @@ function pieceRun(run, sess, done) {
     answerShown(word, why, bad, curNote ? notePrompt(curNote) : '', cost);
     board.enable(T.side);
   }
+  // "Show me" after a check that ran long or failed: the line's move. The move he tried was never judged, so nothing is graded for this ask
+  const look = async () => {
+    looked = true; shownNow = true; board.disable(); board.clearMarks('hint');
+    await board.set(fenAt(k), false); if (sidP !== SID) return; if (k > 0) board.lastMove(ucis[k - 1]); board.arrow(ucis[k], 'good');
+    answerShown('Answer', P.why[moves[k]], null); board.enable(T.side);
+  };
+  // couldn't check (or "Show me" was tapped while the engine looked): no miss, no try lost, the card's schedule as it was
+  const notChecked = async got => {
+    if (got && got.shown) return look();
+    await board.set(fenAt(k), false); if (sidP !== SID) return; if (k > 0) board.lastMove(ucis[k - 1]);
+    if (shownNow) { board.arrow(ucis[k], 'good'); say(PLAYED_TEXT.unsure); board.enable(T.side); return; }
+    askAgain(null, PLAYED_TEXT.unsure); offerShow($('#act'), look);
+  };
   async function onMove(uci, san) {
     const id = asks.get(k);
     if (leadNow && uci === ucis[k]) { sfx.move(); board.disable(); bsSet(view, 'ask', { say: '', why: '', act: '' }); $('#msg').className = 'msg'; k++; paint(); board.clearArrows(); board.clearMarks('hint'); return step(); } // quick: no pause, no "Right."
     if (uci === ucis[k]) {
       sfx.move(); board.disable();
-      if (!slipped && !sess.redo && !missed(id)) { grade(T, id, 3); sess.right++; addXP(3, 'opening moves'); }
+      if (!slipped && !looked && !sess.redo && !missed(id)) { grade(T, id, 3); sess.right++; addXP(3, 'opening moves'); }
       if (sess.redo) sess.redoDone++; else sess.answered++;
       { const dn = sess.redo ? sess.redoDone : sess.answered, pb = view.querySelector('.topbar .progress i'); if (pb) pb.style.width = Math.round(dn / total * 100) + '%'; }   // the counter and the bar move with each answer
       k++; paint(); board.clearArrows(); board.clearMarks('hint');
@@ -6125,6 +6140,7 @@ function pieceRun(run, sess, done) {
       if (shownNow) { $('#msg').className = 'msg'; $('#msg').textContent = 'Checking…'; } else bsSet(view, 'checking', { msg: 'Checking…', say: '', why: '', small: '', act: '' }); // (a shown reason stays up)
       const ok = await fairMove(T, P, at, san);
       if (sidP !== SID || k !== at) return; await br.idle(); if (sidP !== SID) return;
+      if (unchecked(ok)) return notChecked(ok);
       if (ok) {
         await board.set(fenAt(k), false); if (sidP !== SID) return; if (k > 0) board.lastMove(ucis[k - 1]);
         if (!shownNow) return askAgain(ok);
@@ -6258,12 +6274,12 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
     $('#act').innerHTML = '';
   };
   // his move was as good as the line's: the same question again, the line's move still unsaid
-  const askAgain = async fine => {
+  const askAgain = async (fine, said = null) => { // said: another sentence than "Also good" (the move could not be checked)
     await board.set(fenAt(k), false); if (sidP !== SID) return; if (k > 0) board.lastMove(ucis[k - 1]);
     const guided = round === 'guided'; // there the line's move and its reason stay on screen
     bsSet(view, 'ask', { say: '', why: '', act: guided ? '' : btns(['hint', hinted ? 'Show move' : 'Hint', 'alt']) });
     if (guided) { board.arrow(ucis[k], 'good'); showWhy(k); phase(); } else $('#hint').onclick = hint;
-    say(alsoSay(fine, ALSO_SAY), 'ok'); if (hinted) board.mark(ucis[k].slice(0, 2), 'hint'); board.enable(T.side); if (NAVP) NAVP();
+    say(said || alsoSay(fine, ALSO_SAY), said ? '' : 'ok'); if (hinted) board.mark(ucis[k].slice(0, 2), 'hint'); board.enable(T.side); if (NAVP) NAVP();
   };
   // A joined lesson says so at its first move: it opens under the longer line's name (joinLesson)
   const joined = also.length ? `<p class="note" id="joined"><span>These lines are learned together:</span> ${[...also, P0].map(L => `<b>${esc(L.name)}</b>`).join('<i data-notr> · </i>')}</p>` : '';
@@ -6313,6 +6329,16 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
     }
     board.enable(T.side); if (NAVP) NAVP();
   }
+  // couldn't check (or "Show me" was tapped while the engine looked): the move he tried was never judged, so it is no miss. After "Show me"
+  // the move still is not one he played without help (it stays in `weak` when it was there, and the run is not called clean)
+  const notChecked = async (got, told) => {
+    const shown = !!(got && got.shown);
+    if (told) { await board.set(fenAt(k), false); if (sidP !== SID) return; if (k > 0) board.lastMove(ucis[k - 1]); board.arrow(ucis[k], 'good'); say(shown ? `The move is ${moves[k]}. Play it.` : PLAYED_TEXT.unsure); board.enable(T.side); if (NAVP) NAVP(); return; }
+    const look = () => { if (round !== 'guided') { missedHere = true; slippedOnce = true; keep(); } showMove(); };
+    await askAgain(null, shown ? `The move is ${moves[k]}. Play it.` : PLAYED_TEXT.unsure); if (sidP !== SID) return;
+    if (shown) return look();
+    offerShow($('#act'), look);
+  };
   async function onMove(uci) {
     if (uci === ucis[k]) {
       sfx.move();
@@ -6342,6 +6368,7 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
         if (told) { $('#msg').className = 'msg'; $('#msg').textContent = 'Checking…'; } else bsSet(view, 'checking', { msg: 'Checking…', say: '', why: '', act: '' }); // (a shown reason stays up)
         const ok = await fairMove(T, P, at, san);
         if (sidP !== SID || k !== at) return; await br.idle(); if (sidP !== SID) return;
+        if (unchecked(ok)) return notChecked(ok, told);
         if (ok && !told) return askAgain(ok);
         if (ok) {
           await board.set(fenAt(k), false); if (sidP !== SID) return; if (k > 0) board.lastMove(ucis[k - 1]);
@@ -6382,6 +6409,14 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
         if (sidP !== SID || k !== at) return; await br.idle(); if (sidP !== SID) return;
         for (const x of all) x.disabled = x.hidden;
       }
+      // couldn't check: the option stays, to be tapped again or left. "Show me": the answer
+      const answer = () => {
+        const r = opts.findIndex(x => x.ok); asking = false; mark(Q.mark || []); show(r);
+        bsSet(view, 'show', { msg: 'Answer', say: trNow(opts[r].why || '').replace(/^(?:Right|נכון)[.!]\s*/, '') || opts[r].t, why: '', prompt: '', act: btns(['qnext', 'Next']) });
+        goOn();
+      };
+      if (fine && fine.shown) return answer();
+      if (fine === null) { bsSet(view, 'ask', { msg: PLAYED_TEXT.unsure }); offerShow($('#act'), answer); return; }
       show(i);
       if (o.ok || fine) mark(Q.mark || []);
       if (o.ok) {
@@ -6953,9 +6988,10 @@ function surStep(list, i, right, after = null) {
       try {
         const c = new Chess(item.fen); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
         if (c.isCheckmate()) verdict = 'right';
-        else { const r = c.isGameOver() ? null : await engine.search(c.fen(), { nodes: 300000, multipv: 1 }); if (r) { if (r.l.length) verdict = surVerdict(winFor(r.l[0], me) - 0.5, best[0].w); else checked = false; } } // (a shallower look than the best one's: half a point more is asked of it)
+        else { const r = c.isGameOver() ? null : await waited(gradeSearch()(c.fen(), { nodes: 300000, multipv: 1 })); if (r && r.shown) verdict = 'shown'; else if (r) { if (r.l.length) verdict = surVerdict(winFor(r.l[0], me) - 0.5, best[0].w); else checked = false; } } // (a shallower look than the best one's: half a point more is asked of it)
       } catch (e) { checked = false; }
       if (sid !== SID || done) return;
+      if (verdict === 'shown') { done = true; shownUci = null; return answer(false, null); } // ("Show me" while the engine looked: the move was never judged, nothing is graded)
       if (!checked) { // a move nobody looked at is not a wrong one: the question again, and it costs nothing
         ask(); bsSet(view, 'ask', { msg: 'The engine did not answer. Try your move again.' });
         await board.set(item.fen, false); if (sid !== SID || done) return;
@@ -7959,6 +7995,7 @@ function sparRound({ T, scope, target, fmt, sess }) {
   async function mine(uci) {
     if (sid !== SID || ply >= moves().length || !CD.isMine(me, ply)) return;
     let mv; try { mv = new Chess(c.fen()).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (er) { return; }
+    clearOffer($('#act')); // ("Show me" of a move that could not be checked: this try replaces it)
     const learnedAlt = SP.altsAt(target.cands || [], P, ply);
     // the move of my other opening from here (a gambit beside my White lines): not a slip, nothing is graded
     const U = mv.san !== moves()[ply] && !learnedAlt.some(x => x.san === mv.san) && otherOpening(activeTrees(), T, c.fen(), mv.san);
@@ -7973,6 +8010,17 @@ function sparRound({ T, scope, target, fmt, sess }) {
     if (!r.ok) {
       board.disable(); $('#msg').className = 'msg'; $('#msg').textContent = 'Checking your move…';
       const fine = await fairMove(T, P, ply, mv.san); if (sid !== SID) return; await anaIdle(); if (sid !== SID) return;
+      if (unchecked(fine)) { // never judged: no slip, nothing graded. "Show me": the line's move, and on from there
+        const look = () => {
+          board.disable(); const rm = new Chess(c.fen()).move(r.right), why = fullWhy(P)[r.right] || ''; board.arrow(rm.from + rm.to, 'good');
+          $('#msg').className = 'msg'; $('#msg').textContent = 'Answer';
+          $('#why').innerHTML = `<div class="helpbox"><p><b>${esc(r.right)}</b>${why ? `: ${esc(why)}` : ''}</p><p class="note"><span>${esc(SPT.fromLine)}</span> <b>${esc(P.name)}</b></p></div>`;
+          goLine(); showBelowBoard($('#msg'));
+        };
+        await board.set(c.fen(), false); if (sid !== SID) return;
+        if (fine) return look();
+        $('#msg').textContent = PLAYED_TEXT.unsure; offerShow($('#act'), look); board.enable(me); return;
+      }
       if (fine) {
         sfx.move(); await board.set(c.fen(), false); if (sid !== SID) return;
         const rm = new Chess(c.fen()).move(r.right); board.arrow(rm.from + rm.to, 'good');

@@ -47,7 +47,7 @@ test('fine without an engine: Grunfeld 7...O-O, Najdorf f3, 3...g6; a bad move i
   assert.equal(await ask('gd-gr-bc4', 'O-O'), true);
   assert.equal(await ask('nj-acc', 'f3'), true);
   assert.equal(await ask('ad-3bc4', 'g6'), true);
-  assert.equal(await ask('gd-gr-bc4', 'b5'), false);
+  assert.equal(await ask('gd-gr-bc4', 'b5'), null); // not named fine, and no engine here to tell
 });
 
 test('the same position in a longer line of the tree, asked at the board', async () => {

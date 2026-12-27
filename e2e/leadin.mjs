@@ -434,6 +434,20 @@ export async function leadin({ url, browser }) {
       const word = await page.evaluate(() => ({ msg: document.querySelector('#msg')?.textContent || '', next: !!document.querySelector('#nx') }));
       check(where, 'a right move after a wrong try says "Right" and has no "Next"', !word.next && /^(Right|נכון)/.test(word.msg), JSON.stringify(word));
       check(where, 'and the run goes on by itself (the missed card once more)', await waitFor(page, () => window.__ct.run.sess.redo && window.__tb.inputOn, 10000));
+
+      /* 6. review with a slow or dead engine: a move that was not judged is no miss, and the card's schedule stays as it was */
+      await go(page, 'today', 600);
+      const p6 = await oneDueCard(page);
+      await go(page, 'caro', 1200); await page.click('#rev');
+      await waitFor(page, () => !!(window.__ct && window.__ct.run && window.__tb.inputOn));
+      await page.evaluate(() => { window.__ct.retrySearch = async () => { throw new Error('no engine'); }; });
+      const u = await runState(page);
+      await playSan(page, wrongSan(u.fen, p6.moves[13]));
+      const offered = await waitFor(page, () => !!document.querySelector('#checkshow'), 8000), said = await page.innerText('#view');
+      check(where, 'review, no engine: it couldn\'t check, and offers "Show me"; no miss', offered && !/Not this|לא זה/.test(said) && (await runState(page)).slips === u.slips && JSON.stringify(await cardNow(page, p6.id)) === JSON.stringify(p6.before), said);
+      await page.click('#checkshow'); await sleep(600);
+      await playSan(page, p6.moves[13]); await sleep(900);
+      check(where, 'after "Show me" the move is played and the card is as it was (still due)', JSON.stringify(await cardNow(page, p6.id)) === JSON.stringify(p6.before), JSON.stringify([await cardNow(page, p6.id), p6.before]));
       check(where, 'no page errors', errs.list.length === 0, errs.list.join(' | '));
     } catch (e) { fails.push(`${where}: ${e.message.split('\n')[0]} @ ${(e.stack || '').split('\n')[1] || ''}`); }
     await close();

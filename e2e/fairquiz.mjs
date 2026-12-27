@@ -3,6 +3,8 @@
 //   2. the plan: asked first, one tap, then the text as the one explanation, and Next
 //   3. a finished line: "Learn the next one" goes on in the same opening; with none left the button names the opening it goes to
 //   4. Play it out: his fine move is said to be fine, is no slip, and the line's move is played
+//   5. a slow or dead engine, in the learning run, the line's question and Play it out: a move that was not judged is never "Not this"; "Show me"
+//      comes after 3 s, the verdict still arrives; with no engine it says it couldn't check, nothing is counted
 // Phone, English and Hebrew.   CT_BACKUP=... CT_E2E=fairquiz node e2e/run.mjs   (CT_ONLY=phone-en picks one)
 import { existsSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
@@ -128,6 +130,69 @@ export async function fairquiz({ url, browser }) {
       const fineWords = lang === 'he' ? /גם/ : /O-O.{0,6}is fine too\. Your line plays .{0,4}c5/;
       check(where, '4. "O-O is fine too", no slip', fineWords.test(said.replace(/[⁦-⁩]/g, '')) && !(await page.$('#b .ar-bad')), said.slice(0, 250));
       await sweep('play it out');
+
+      // 5. a slow engine (his other move is as good, but the answer takes 5 s), and one that fails every time
+      const slow = () => page.evaluate(() => { window.__ct.asked = 0; window.__ct.retrySearch = async (f, o) => { window.__ct.asked++; await new Promise(r => setTimeout(r, 5000)); return { l: (o.only || []).map(u => ({ t: 'cp', v: 0, dp: o.depth, pv: [u] })) }; }; });
+      const dead = () => page.evaluate(() => { window.__ct.asked = 0; window.__ct.retrySearch = async () => { window.__ct.asked++; throw new Error('no engine'); }; });
+      const unsure = lang === 'he' ? /לא הצלחתי|לא ניתן|לבדוק/ : /Couldn't check that move/, miss = /Not this|לא זה/;
+      const msg = () => text(page, '#msg');
+      const learning = async (avoid = null) => { // the first move asked in a line new to him, and another legal move there (a move once called good stays good for the visit, js/openfair.js)
+        await openApp(page, 'today'); await loadBackup(page, backup);
+        await page.evaluate(() => { __ct.startLearn(__ct.TREES.caro.P[0]); });
+        await waitFor(page, () => window.__ct.line && window.__tb?.inputOn);
+        const s = await page.evaluate(() => ({ fen: window.__tb.fen(), san: window.__ct.line.moves[window.__ct.line.k()] }));
+        return { ...s, other: new Chess(s.fen).moves().find(m => m !== s.san && m !== avoid && !/[+#]/.test(m) && !/^O/.test(m)) };
+      };
+      let l = await learning(); await slow(); await play(page, l.fen, l.other);
+      check(where, '5. learning, slow: "Show me" while the engine looks', await waitFor(page, () => !!document.querySelector('#checkshow'), 4500) && !miss.test(await msg()), await msg());
+      check(where, '5. learning, slow: the verdict still comes, no miss', await waitFor(page, () => window.__tb.inputOn && !document.querySelector('#checkshow'), 9000) && !miss.test(await msg()) && await page.evaluate(() => window.__ct.line.errors()) === 0, await msg());
+      l = await learning(l.other); await dead(); await play(page, l.fen, l.other);
+      check(where, '5. learning, no engine: couldn\'t check, "Show me", no miss', await waitFor(page, () => !!document.querySelector('#checkshow'), 8000) && unsure.test(await msg()) && await page.evaluate(() => window.__ct.line.errors()) === 0, await msg());
+      await sweep('learning not checked');
+      await page.click('#checkshow'); await sleep(500);
+      check(where, '5. learning: "Show me" shows the move, still no miss', !!(await page.$('#b .ar-good')) && await page.evaluate(() => window.__ct.line.errors()) === 0, await msg());
+
+      // the line's question: an option that is a move, with no engine to tell
+      let tried = false;
+      const quizzed = await page.evaluate(() => { const out = []; for (const [key, T] of Object.entries(__ct.TREES)) for (const p of T.P) if (p.moves && p.quiz && p.quiz.options.some(o => !o.ok && o.san)) out.push({ key, id: p.id, quiz: p.quiz }); return out.slice(0, 8); });
+      for (const q of quizzed) {
+        await openApp(page, 'today'); await loadBackup(page, backup); await judge(); await start(q.key, q.id);
+        if (await drive(page) !== 'quiz') continue;
+        const texts = await page.$$eval('#qopts button', bs => bs.map(b => b.textContent.replace(/[\u2066-\u2069]/g, '')));
+        const i = lang === 'he' ? -1 : texts.findIndex(t => { const o = q.quiz.options.find(o => o.t === t); return o && !o.ok && o.san; });
+        const tries = i >= 0 ? [i] : texts.map((_, n) => n);
+        for (const n of tries) {
+          await dead(); await page.locator('#qopts button').nth(n).click(); await sleep(900);
+          if (await page.evaluate(() => window.__ct.asked > 0)) { tried = true; break; }
+          if (await page.$('#qnext') || lang === 'en') break;
+        }
+        if (!tried) continue;
+        check(where, '5. question, no engine: couldn\'t check, the option stays', unsure.test(await msg()) && !!(await page.$('#checkshow')) && await page.$$eval('#qopts button', bs => bs.every(b => !b.hidden || b.dataset.was)), await msg());
+        await sweep('question not checked');
+        await page.click('#checkshow'); await sleep(600);
+        check(where, '5. question: "Show me" answers it and gives Next', !!(await page.$('#qnext')) && !miss.test(await msg()), await msg());
+        break;
+      }
+      check(where, '5. a question with a move the engine is asked about was found', tried);
+
+      // Play it out: another move at the same place, with no engine (a new visit: a move once called good stays good for the visit)
+      await page.reload(); await openApp(page, 'today'); await loadBackup(page, backup); await dead();
+      await page.evaluate(([key, id]) => { for (const p of __ct.TREES[key].P) __ct.S.deck['k-' + p.id] ||= { id: 'k-' + p.id, kind: 'caro2', piece: p.id, due: '2099-01-01', step: -1, reps: 0, lapses: 0, learnedAt: Date.now() }; __ct.S.spSeen = id; }, [g.key, g.id]);
+      await page.evaluate(h => { location.hash = h; }, `spar-${g.key}-p-${g.id}`); await sleep(1800);
+      let reached = false;
+      for (let n = 0; n < 300 && !reached; n++) {
+        const s = await page.evaluate(() => ({ cont: !!document.querySelector('#cont'), input: !!window.__tb?.inputOn, fen: window.__tb?.fen(), moves: window.__ct.spar?.target?.moves }));
+        if (s.cont) { await page.click('#cont'); await sleep(400); continue; }
+        if (await page.$('#act #nx')) { await page.click('#act #nx'); await sleep(600); continue; }
+        if (!s.input) { await sleep(200); continue; }
+        const c = new Chess(s.fen), i = (c.moveNumber() - 1) * 2 + (c.turn() === 'w' ? 0 : 1);
+        if (i === ply && s.moves.split(' ')[i] === 'c5') { await play(page, s.fen, 'h6'); reached = true; break; } // (h6, not O-O: only the engine can tell about it)
+        await play(page, s.fen, s.moves.split(' ')[i]); await sleep(250);
+      }
+      check(where, '5. Play it out, no engine: couldn\'t check, "Show me", no slip', reached && await waitFor(page, () => !!document.querySelector('#checkshow'), 8000) && unsure.test(await msg()) && !(await page.$('#b .ar-bad')), await msg());
+      await page.click('#checkshow').catch(() => {}); await sleep(800);
+      check(where, '5. Play it out: "Show me" shows the line\'s move and the way on', !!(await page.$('#b .ar-good')) && !!(await page.$('#act button')), await msg());
+      await sweep('play it out not checked');
       check(where, 'no page errors', !errs.list.length, errs.list.join(' | '));
     } catch (e) { await shot(page, `fairquiz-broke-${lang}`); check(where, 'the run finished', false, e.message); }
     await close();

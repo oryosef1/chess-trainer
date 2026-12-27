@@ -32,21 +32,39 @@ test('without an engine: only a move that is at once a position of his lines; th
   const q = { lines: ['Nf3 d5 g3 Nf6'], side: 'w', moves: ['g3', 'd5', 'Nf3', 'Nf6'], ply: 2 };
   assert.equal(await alsoGood({ ...q, san: 'Nf3' }), false, 'the move asked itself');
   assert.equal(await alsoGood({ ...q, san: 'Ke2' }), false, 'illegal');
-  assert.equal(await alsoGood({ lines, side: 'w', moves: maxLange, ply: 14, san: 'Bg5' }), false);
+  assert.equal(await alsoGood({ lines, side: 'w', moves: maxLange, ply: 14, san: 'Bg5' }), null, 'no engine: not told, so not a miss');
 });
 
-test('an engine that does not answer in time: a miss, as before, and not later than the limit', async () => {
+test('an engine that does not answer in time, or fails: not told (null, never a miss), and not later than the limit', async () => {
   const t0 = Date.now();
-  assert.equal(await alsoGood({ lines: [], side: 'w', moves: maxLange, ply: 14, san: 'Re1+', search: () => new Promise(() => {}), ms: 300 }), false);
+  assert.equal(await alsoGood({ lines: [], side: 'w', moves: maxLange, ply: 14, san: 'Re1+', search: () => new Promise(() => {}), total: 300 }), null);
   assert.ok(Date.now() - t0 < 900, `${Date.now() - t0} ms`);
-  assert.equal(await alsoGood({ lines: [], side: 'w', moves: maxLange, ply: 14, san: 'Re1+', search: async () => { throw new Error('gone'); } }), false);
+  assert.equal(await alsoGood({ lines: [], side: 'w', moves: maxLange, ply: 14, san: 'Re1+', search: async () => { throw new Error('gone'); } }), null);
   assert.equal(ALSO_MS, 1500);
+});
+
+test('a slow engine: its start is no part of the wait, a check of 2 s is waited for, a failed search runs once more on a fresh engine', async () => {
+  const q = { lines: [], side: 'w', moves: ['e4', 'e5', 'Nf3'], ply: 2 };
+  const answer = o => ({ l: o.only.map(u => ({ pv: [u], t: 'c', v: 30, dp: 16 })) });
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const slowStart = async (f, o) => answer(o);
+  slowStart.up = () => wait(400);
+  assert.equal(await alsoGood({ ...q, san: 'Nc3', search: slowStart, total: 200 }), true, 'the start is longer than the whole wait');
+  const slow = async (f, o) => { await wait(2000); return answer(o); };
+  assert.equal(await alsoGood({ ...q, san: 'd3', search: slow }), true, 'slower than the engine\'s thinking time');
+  let n = 0;
+  const once = async (f, o) => { if (!n++) throw new Error('died'); return answer(o); };
+  once.restart = () => {};
+  assert.equal(await alsoGood({ ...q, san: 'Bc4', search: once }), true, 'the second try answers');
+  const dead = async () => { throw new Error('no engine'); };
+  dead.up = async () => { throw new Error('Engine did not start'); };
+  assert.equal(await alsoGood({ ...q, san: 'Be2', search: dead }), null, 'it never starts');
 });
 
 test('the engine: a move as good as the line\'s is not a miss, a worse one is (Max Lange 8.fxg7, Evans 7.O-O)', { skip: !haveLite() && 'no engine' }, async () => {
   const engine = await import('../js/engine.js');
   await engine.search('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', { nodes: 20000 }); // loaded, as on a screen that asks
-  const ask = (moves, ply, san) => alsoGood({ lines, side: 'w', moves, ply, san, search: (f, o) => engine.search(f, o), ms: 30000 });
+  const ask = (moves, ply, san) => alsoGood({ lines, side: 'w', moves, ply, san, search: (f, o) => engine.search(f, o), movetime: 30000, total: 30000 });
   const at = (moves, san) => moves.indexOf(san);
   assert.equal(maxLange[14], 'fxg7'); assert.equal(at(evans, 'O-O'), 12); assert.equal(at(ba5, 'O-O'), 12);
   assert.equal(await ask(maxLange, 14, 'Re1+'), true, '8.Re1+');
