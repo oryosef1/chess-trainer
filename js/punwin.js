@@ -46,16 +46,15 @@ function endGain(fen, pv, credit = '') {
   const t = line.length < SURE ? null : settledTrade(fen, line, fen.split(' ')[1] === 'w' ? 'b' : 'w', line.length, credit);
   return { gain: t ? t.net : 0, words: t ? wonWords(t) : '' };
 }
-const winsLater = (fen, win, pv, credit) => win >= WON_AT && endGain(fen, pv, credit).gain >= REAL;
 
 const creditAt = (g, fens, ply) => (ply > 0 ? takenOf(fens[ply - 1], g.uci[ply - 1]) : '') || '';
 export const creditFor = (g, ply) => creditAt(g, fensOf(g), ply);
 const own = memo((fen, uci, reply, t, v, me, credit) => {
   const value = t ? { t, v } : null, win = value ? winFor(value, me) : 0;
-  const pv = [uci, ...(reply ? reply.split(' ') : [])];
-  return winsClearly(fen, uci, { win, mate: !!value && value.t === 'm', pv, credit }) || winsLater(fen, win, pv, credit);
+  return winsClearly(fen, uci, { win, mate: !!value && value.t === 'm', pv: [uci, ...(reply ? reply.split(' ') : [])], credit });
 });
-// Would the move he played in the game pass the rule itself? Then there is nothing to ask at this moment. From the stored line after it.
+// Would the move he played in the game pass the rule itself? Then there is nothing to ask at this moment. From the stored line after it, and only
+// on what that line shows (not the longer search judgeWin makes): a stored line is too thin to take a question away by.
 export function mineWinsToo(g, ply) {
   const fens = fensOf(g), a = g.ev[ply + 1] && g.ev[ply + 1].l && g.ev[ply + 1].l[0];
   return own(fens[ply], g.uci[ply], a && a.pv ? a.pv.join(' ') : '', a ? a.t : '', a ? a.v : 0, g.color, creditAt(g, fens, ply));
