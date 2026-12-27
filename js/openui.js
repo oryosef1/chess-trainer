@@ -57,7 +57,7 @@ export function openingsHtml(o) {
   return `<div class="t2 op" data-page="openings"><div class="t2head"><h1>Openings</h1>${profileButton(o.profileLabel)}</div>
     <div class="t2one">${o.notices || ''}${askHtml(o.ask)}
     <div class="list" id="oprows">${rowsHtml(o.rows, o.gambits)}</div>
-    <div class="list" id="opopp">${o.preps.map(prepRow).join('')}<a class="item oprow" id="opnext" href="#scout"><span class="optext"><b>Next opponent</b><small>Scout him, or pick a saved one</small></span></a></div>
+    <div class="list" id="opopp">${o.preps.map(prepRow).join('')}<a class="item oprow" id="opnext" href="#scout"><span class="optext"><b>Next opponent</b><small>Scout him, or pick a saved one</small></span></a><button type="button" class="item oprow" id="opfind"><span class="optext"><b>Find a position</b><small>Play the moves to see your move</small></span></button></div>
     ${awayHtml(o.away, o.awayOpen)}
     ${moreHtml(o.more, { open: o.moreOpen })}
     ${act(o.main, o.reason, o.quiet)}</div></div>`;

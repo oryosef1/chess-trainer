@@ -120,6 +120,26 @@ export async function opening({ url, browser }) {
       await play(page, ['g1f3', 'd7d6', 'd2d4']);
       t = await text(page, '#opening-panel');
       check(dev, 'open sicilian: after 3.d4 its link opens its line', /#najline-/.test(await page.evaluate(() => document.querySelector('#opening-panel a.opngo')?.getAttribute('href') || '')) && (en ? /Open Sicilian/.test(t) && !/White with 1\.e4/.test(t) : HE.test(t)), t.replace(/\n/g, ' | '));
+      // Openings, "Find a position": the board from the start position; on a phone what you play there is in sight without scrolling
+      await go(page, 'openings', 1200);
+      await page.click('#opfind'); await sleep(page, 1200);
+      check(dev, 'Find a position opens the analysis board at the start position', await page.evaluate(() => location.hash === '#analysis' && window.__tb.cb.getPosition().startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR')));
+      const boardAt = () => page.evaluate(() => Math.round(document.querySelector('#b').getBoundingClientRect().top));
+      // "your move here": its box, what covers the page from below, and whether the block is above the coach's words
+      const answer = () => page.evaluate(() => { const p = [...document.querySelectorAll('#opening-panel p')].find(x => /Your move here:|המסע שלך כאן:/.test(x.textContent)); if (!p) return null; const r = p.getBoundingClientRect(), a = document.querySelector('#aact').getBoundingClientRect(), c = document.querySelector('#coach').getBoundingClientRect(); return { text: p.textContent, y: window.scrollY, top: Math.round(r.top), bottom: Math.round(r.bottom), floor: Math.round(a.top > r.top ? a.top : innerHeight), coach: Math.round(c.top), h: innerHeight }; });
+      const was = await boardAt();
+      await play(page, ['e2e4', 'c7c5']); await page.waitForSelector('#opening-panel', { timeout: 20000 }); await sleep(page, 900);
+      let an = await answer();
+      check(dev, 'the answer is there after the moves: Nf3', !!an && /Nf3/.test(an.text), JSON.stringify(an));
+      check(dev, 'the board did not move as the moves were played', await boardAt() === was, `${was} ${await boardAt()}`);
+      if (phone) {
+        check(dev, 'phone: "your move here" is seen without scrolling', !!an && an.y === 0 && an.top >= 0 && an.bottom <= an.floor && an.h <= 844, JSON.stringify(an));
+        check(dev, 'phone: it is above the coach', !!an && an.bottom <= an.coach, JSON.stringify(an));
+        await shot(page, `opening-find${en ? '' : '-he'}-phone`);
+        // as Black (Flip): the Dragon's answer to 1.e4, in sight too
+        await fresh(page, 'b'); await play(page, ['e2e4']); await sleep(page, 900); await page.evaluate(() => window.scrollTo(0, 0)); an = await answer();
+        check(dev, 'phone, as Black: after 1.e4 your move is in sight', !!an && /c5/.test(an.text) && an.bottom <= an.floor, JSON.stringify(an));
+      } else await shot(page, `opening-find${en ? '' : '-he'}-computer`);
       check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     } catch (e) { check(dev, 'ran without crashing', false, e.message); }
     await close();

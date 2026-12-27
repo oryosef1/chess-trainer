@@ -57,9 +57,9 @@ export async function pgnshare({ url, browser }) {
     const { page, close } = wide ? await ctx3440(browser, url, lang) : await launch({ phone: true, lang, baseURL: url, browser });
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin }).catch(() => {});
     const errs = errors(page);
-    // the analysis board's Share: the ⚙ in the top bar, then its first row
+    // the analysis board's Share: in the top bar's "..." menu, as on the review
     const openAna = async () => { await barClick(page, '.topbar .aopt'); return waitFor(page, () => !!document.querySelector('#aopts'), 5000); };
-    const openAnaShare = async () => { await openAna(); await page.click('#ashare'); await waitFor(page, () => !!document.querySelector('#shsheet'), 5000); await more(page); await sleep(page, 300); };
+    const openAnaShare = async () => { await openSheet(page); await sleep(page, 300); };
     let popups = 0; page.on('popup', () => { popups++; });
     try {
       await openApp(page, 'today'); await loadBackup(page, backup); errs.clear();
@@ -195,9 +195,8 @@ export async function pgnshare({ url, browser }) {
       // 8. the analysis board: the game in it (Analyze here) shares the same game, with his side lines (the analysis board's own variations)
       await barClick(page, '#rv-sum', { timeout: 5000 }).catch(() => {}); await sleep(page, 800);
       await page.evaluate(() => document.querySelector('#analyze').click()); await sleep(page, 2500);
-      check(dev, 'the analysis board has Share in its ⚙ sheet (the top bar of a phone is full) and none in the bar', await openAna() && await page.evaluate(() => !!document.querySelector('#aopts #ashare') && !document.querySelector('.topbar .shr')));
-      await page.click('#ashare'); await waitFor(page, () => !!document.querySelector('#shsheet'), 5000); await more(page); await sleep(page, 300); s = await sheet(page);
-      check(dev, 'the options sheet gave way to the Share sheet', await page.evaluate(() => !document.querySelector('#aopts')));
+      check(dev, 'the analysis board has Share in the "..." menu, once: not in the options sheet too', await openAna() && await page.evaluate(() => !!document.querySelector('.topbar .tmenu .shr') && !document.querySelector('#aopts .shr, #ashare')));
+      await page.click('#aoptx'); await openSheet(page); await sleep(page, 300); s = await sheet(page);
       let A = parsePgn(s.text);
       check(dev, 'the analysis board\'s sheet: the game\'s PGN (names, headers), the main line is the game', !!A && A.moves.length === info.san.length && A.headers.Link === info.url && s.fen && (en ? /Share this analysis/.test(s.title) : HE.test(s.title)), JSON.stringify(A && A.headers).slice(0, 160));
       await page.click('#sh-copy'); await sleep(page, 300);

@@ -4,6 +4,8 @@ export const HE_OPENINGS = {
   // the tab
   'Next opponent': 'היריב הבא',
   'Scout him, or pick a saved one': 'לסרוק אותו, או לבחור הכנה שמורה',
+  'Find a position': 'מצא עמדה',
+  'Play the moves to see your move': 'לשחק את המסעים ולראות מה המסע שלך',
   'Review ⟦0⟧ moves': 'חזור על ⟦0⟧ מסעים',
   'Review ⟦0⟧ move': 'חזור על מסע אחד',
   'Learn the next line': 'למד את הווריאנט הבא',

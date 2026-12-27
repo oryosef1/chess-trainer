@@ -66,7 +66,6 @@ import * as PGN from './pgn.js'; // PGN export (a game or the analysis board as 
 import { openShare, closeShare } from './pgnshare.js';
 import * as OR from './openreset.js'; // starting an opening over (Openings, More)
 import { gameLink } from './gamelink.js'; // the Share sheet
-import { T as SHT } from './pgntext.js';
 import { idleWait, slicer } from './idle.js';
 import { dcLoad, dcSave, movesSig } from './dcache.js';
 import { anaArgs, lineShown, gameLineTo, prefixTo, START as ANA_START, posOf as anaPos } from './anahere.js';
@@ -4054,6 +4053,7 @@ function vOpenings() {
   if ($('#opreset')) $('#opreset').onclick = () => resetSheet(allTrees().map(T => T.key));
   if ($('#opundo')) $('#opundo').onclick = () => bringBack(S.opJust.keys);
   if ($('#opgo')) $('#opgo').onclick = () => (dueN ? reviewMoves() : startLearn(next));
+  $('#opfind').onclick = () => openAnalysis(ANA_START, 'w', 'openings');
   if ($('#oplearn')) $('#oplearn').onclick = () => startLearn(next);
   for (const b of view.querySelectorAll('[data-ans]')) b.onclick = () => { prepAnswer(asked.id, b.dataset.ans); vOpenings(); };
   for (const b of view.querySelectorAll('[data-back]')) b.onclick = () => { prepAnswer(b.dataset.back, 'keep'); vOpenings(); };
@@ -9732,20 +9732,21 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
   const compact = !DESKQ.matches && (PHONEQ.matches || !!(window.matchMedia && matchMedia('(orientation:landscape) and (max-height:500px)').matches));
   const moveList = compact ? '<div class="moves" id="mv"></div><p class="note" id="mvempty"></p>' : '<div class="moves" id="mv" style="margin-top:10px"></div><p class="note" id="mvempty" style="margin-top:10px"></p>', vHint = `<p class="note rvhint" id="vhint" hidden>${LT.tryVar}</p>`;
   const bestMove = `<h3 id="lh" style="margin:12px 0 6px;font-size:calc(15px*var(--desk-scale,1));color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:40px;padding:0 10px;font-size:calc(13px*var(--desk-scale,1))">${DESKQ.matches ? 'Show one line' : 'Show 3 lines'}</button></h3><div class="list" id="lines"></div>`;
-  root.innerHTML = `${topbar('Analysis board', { sub: 'Move pieces for both sides', close: back })}
+  root.innerHTML = `${topbar('Analysis board', { sub: 'Move pieces for both sides', close: back, share: true })}
     <div class="boardwrap"><div class="board" id="b" style="position:relative"></div></div>
     <section class="panel${compact ? ' ana1' : ''}">
       <div class="evalrow" id="evrow"><div class="evalbar" role="img" aria-label="White's winning chances"><i id="evw"></i></div><b id="evt" style="font-size:calc(14px*var(--desk-scale,1))">…</b></div>
       <div id="engdown" hidden><div style="display:flex;gap:10px;align-items:center;justify-content:space-between"><p class="msg bad">The engine is not running.</p><button type="button" class="alt" id="engretry" style="flex:none;width:auto;min-height:44px">Try again</button></div></div>
-      ${compact ? `${moveList}${bestMove}` : bestMove}${PHONEQ.matches ? '' : compact ? '' : '<div id="opening"></div>'}<div id="coach"></div>
+      ${compact ? `${moveList}${bestMove}` : bestMove}${PHONEQ.matches ? '<div id="atop"><div id="opening"></div><div id="coach"></div></div>' : `${compact ? '' : '<div id="opening"></div>'}<div id="coach"></div>`}
       <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances" hidden></div>
       ${compact ? '' : moveList}${vHint}
       ${PHONEQ.matches ? '' : `${compact ? '<div id="opening"></div>' : ''}<div id="expl" class="explwrap"></div>`}
-      ${PHONEQ.matches ? '<div id="alower"><div id="opening"></div><div id="expl" class="explwrap"></div></div>' : ''}
+      ${PHONEQ.matches ? '<div id="alower"><div id="expl" class="explwrap"></div></div>' : ''}
     </section>
     <div class="actions" id="aact"><button type="button" class="alt" id="aprev" aria-label="Back">◀</button><button type="button" class="alt" id="anext" aria-label="Forward">▶</button><button type="button" id="aback" data-key="enter" data-esc hidden>Back to the game</button><button type="button" class="alt" id="aflip">Flip</button><button type="button" class="alt" id="apos">Set up position</button></div>`;
   setBd(new Board($('#b'), { fen: saved ? line[cur].fen : start, orientation: orient, onMove: uci => moved(uci), noFlip: true }));
-  keepTall($('#alower')); // (the opening panel with the explorer, under everything, only grows while this board is open)
+  // on a phone the opening panel (what he plays here) is above the coach: the two only grow together, and so does the explorer under everything
+  keepTall($('#atop')); keepTall($('#alower'));
   // on a computer the ◀ ▶ Flip Position row sits right under the eval bar, above the boxes that change height with each move, so it never moves while he steps (decided 2026-12-19)
   if (DESKQ.matches) { const act = $('#aact'), ev = $('#evrow'); if (act && ev) { act.classList.add('anatop'); ev.after(act); } }
   const evSide = () => { const e = $('.evalbar'); if (e) e.classList.toggle('bdown', orient === 'b'); }; evSide(); // White's part on White's side of the board
@@ -10027,7 +10028,6 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
   $('#engretry').onclick = () => { tries++; engine.cancelOwner(owner); engine.restart(); for (const k in cache) if (!done[k]) delete cache[k]; startEngine(); };
   const optRows = [['anaEngine', 'optEngine', 'optEngineSub'], ['anaArrow', 'optArrow', 'optArrowSub'], ['anaEval', 'optEval', 'optEvalSub'], ['anaLines', 'optLines', 'optLinesSub'], ['anaFeedback', 'optFeedback', 'optFeedbackSub'], ['anaExplorer', 'optExplorer', 'optExplorerSub']];
   const optHtml = () => `<div class="scrim" data-x="1"></div><div class="sheet" role="group" aria-label="${esc(trNow(LT.options))}"><div class="sh"><b>${esc(LT.options)}</b><button type="button" class="x" id="aoptx" data-esc aria-label="${esc(trNow(LT.optClose))}">×</button></div>
-    <button type="button" class="alt" id="ashare"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8l7.4-4.1M8.3 13.2l7.4 4.1"/></svg><span>${esc(SHT.titleAna)}</span></button>
     <button type="button" class="alt" id="anew">${esc(LT.newBoard)}</button>
     <button type="button" class="alt" id="ahide">${esc(engOn() ? LT.hideEngine : LT.showEngine)}</button>
     <div class="list">${optRows.map(([k, t, sub]) => `<button type="button" class="item nochev sw" data-ao="${k}" role="switch" aria-checked="${PREF[k] !== false}"${k !== 'anaEngine' && k !== 'anaExplorer' && !engOn() ? ' aria-disabled="true"' : ''}><span><b>${esc(LT[t])}</b><br><small>${esc(LT[sub])}</small></span><span class="switch"><i></i></span></button>`).join('')}</div></div>`;
@@ -10040,7 +10040,6 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
     o.onclick = e => {
       if (e.target.closest('#aoptx') || e.target.dataset.x) return closeOpts();
       if (e.target.closest('#anew')) { closeOpts(); reset(ANA_START, orient); return; } // (the board is kept when he leaves: this starts over)
-      if (e.target.closest('#ashare')) { closeOpts(); shareNow(); return; } // (Share is here, not in the top bar: a phone's bar has no room for it beside Flip and the options)
       if (e.target.closest('#ahide')) { // one tap: the engine and everything that comes from it off for thinking alone (or all back on)
         const hide = engOn(); for (const k of ['anaEngine', 'anaArrow', 'anaEval', 'anaLines']) PREF[k] = !hide;
         setPref('anaEngine', !hide); applyOpts(); if (!hide) startEngine(); else show(); return paintOpts();
