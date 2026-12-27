@@ -42,7 +42,7 @@ const META = () => ({
 // five older reviewed games with a mistake in the structure, and two of today's waiting: the older one had it, the newer did not
 function backup({ justPlayed = false, mistakes = true } = {}) {
   const E = x => (mistakes ? x : null);
-  const old = [[14, 'g1f3'], [16, 'g1e2'], [18, 'a1c1'], [12, 'g1f3'], [10, 'a1c1']].map((e, i) => game(i + 1, { ago: (i + 2) * 24 * H, opp: OPPS[i], err: E(e) }));
+  const old = [14, 16, 18, 12, 10].map(p => [p, 'a1c1']).map((e, i) => game(i + 1, { ago: (i + 2) * 24 * H, opp: OPPS[i], err: E(e) }));
   const week = game(11, { ago: 5 * H, opp: 'own_opp_week' }), other = game(12, { san: CARO, ago: justPlayed ? H / 6 : 3 * H, opp: 'own_opp_other' });
   return { meta: META(), games: [...old, week, other], reviews: old.map(g => ({ id: g.id, flags: {}, done: true, at: g.end * 1000 })), deck: [] };
 }
@@ -155,7 +155,8 @@ export async function ownstruct({ url, browser: given } = {}) {
       const src = OPP => L(`From your game against ${OPP}`, `מהמשחק שלך נגד ${OPP}`);
       check(dev, 'each says which game it came from', d4.slice(8).every((s, i) => s.before.includes(src(OPPS[i]))), d4.slice(8).map(s => s.before.slice(0, 80)).join(' | '));
       check(dev, 'the hand-written ones do not', d4.slice(0, 8).every(s => !s.before.includes(src('own_opp'))), '');
-      check(dev, 'after the answer: the move he played', d4[8] && d4[8].after.includes(L('In the game you played Qc2', 'במשחק שיחקת Qc2')), d4[8] && d4[8].after.slice(0, 160));
+      const ROOK = L('Rc1 puts a rook on the c-file, its open road.', 'Rc1 שם צריח בטור c, הדרך הפתוחה שלו.');
+      check(dev, 'after the answer: the plan, and nothing about the move of the game', d4[8] && d4[8].after.includes(ROOK) && !d4[8].after.includes(L('In the game you played', 'במשחק שיחקת')), d4[8] && d4[8].after.slice(0, 200));
 
       /* the same date: the same positions, also when his games change meanwhile */
       await page.evaluate(() => { for (const g of __ct.S.games) g.ev = null; });
@@ -163,8 +164,44 @@ export async function ownstruct({ url, browser: given } = {}) {
       await page.evaluate(() => { __ct.step = null; }); await go('structure-carlsbad-d4', 1500);
       check(dev, 'the day keeps its positions', JSON.stringify(await own(4)) === JSON.stringify(kept4), JSON.stringify(await own(4)));
 
+      /* ---- positions an earlier release picked (no rule number): gone from the day and from the review, unless he is in the middle of it ---- */
+      await open(backup());
+      const OLD = { k: 'old:1', fen: new Chess().fen(), last: '', accept: ['e4'], played: 'd4', why: 'In the game you played d4.', opp: 'own_opp_e', end: DAY / 1000 };
+      await page.evaluate(old => {
+        __ct.S.meta.struct.carlsbad.own = { d4: { date: '2026-12-16', items: [old] } };
+        const id = 'st-carlsbad-own-old-1';
+        __ct.S.deck[id] = { id, kind: 'struct', struct: 'carlsbad', key: 'own-old-1', due: __ct.localDate(), step: -1, reps: 0, lapses: 0, pos: old };
+      }, OLD);
+      await go('structure-carlsbad', 900); await go('structure', 900);
+      const home = await page.evaluate(() => __ct.structHome);
+      check(dev, 'an old miss is not a review', home && home.due === 0, JSON.stringify(home));
+      const fresh = await walk('structure-carlsbad-d4');
+      const kept = await own(4);
+      check(dev, 'an old kept day is looked for again', kept.items.length === 2 && kept.items.every(x => x.rv) && !fresh.some(s => s.fen === OLD.fen), JSON.stringify(kept.items.map(x => x.k)));
+
+      // begun under the old release: the same positions to the end of the day
+      const begin = async day => {
+        await open(backup());
+        await page.evaluate(() => { __ct.step = null; });
+        await go(`structure-carlsbad-d${day}`, 600);
+        await page.waitForFunction(() => __ct.step && document.querySelector('#view #cnext'), null, { timeout: 60000 });
+        await answer(await current()); await next();
+        return page.evaluate(d => { const k = __ct.S.meta.struct.carlsbad.own['d' + d]; k.items = k.items.map(({ rv, ...x }) => ({ ...x, why: [...x.why, 'In the game you played d4.'] })); return JSON.stringify(k); }, day);
+      };
+      const old4 = await begin(4);
+      await go('today', 500);
+      const rest = await walk('structure-carlsbad-d4');
+      check(dev, 'a day he has begun goes on where it was', rest.length === 9 && JSON.stringify(await own(4)) === old4, `${rest.length} ${JSON.stringify(await own(4))}`);
+      check(dev, 'and still says one sentence', !rest.some(s => s.after.includes(L('In the game you played', 'במשחק שיחקת'))), '');
+      const old7 = await begin(7);
+      await go('today', 500);
+      const were = JSON.parse(old7).items;
+      const rest7 = await walk('structure-carlsbad-d7', { move: st => were.find(x => x.fen === st.fen)?.played || '' });   // his own three: the move of the game again, a miss
+      const left = await page.evaluate(() => Object.values(__ct.S.deck).filter(x => x.kind === 'struct').map(x => x.key));
+      check(dev, 'its misses of old positions make no review', rest7.length === 7 && !left.some(k => /^own-/.test(k)) && JSON.stringify(await own(7)) === old7, `${rest7.length} ${left.join()}`);
+
       /* ---- day 7: three other positions of his; a good move the stored analysis does not name counts ---- */
-      // His three, in the order asked (the better move stored; the move he played): Rc1; O-O, Nf3; Bd3, Rc1; e3
+      // His three, in the order asked (the move he played; the better one stored is always Rc1, a move of the Carlsbad plan): O-O; Bd3; e3
       const own7 = () => { let n = -1; const seen = new Set(); return st => { if (!/^own-/.test(st.key || '')) return -1; if (!seen.has(st.key)) { seen.add(st.key); n++; } return n; }; };
       const day7 = async (moves, names) => {
         await page.evaluate(k => { __ct.S.meta.struct.carlsbad.own = { d4: k }; }, kept4);
