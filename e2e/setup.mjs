@@ -82,7 +82,11 @@ export async function setup({ url, browser }) {
 
       // a short FEN: completed, analysed, the page at the top with the evaluation and the engine line in view
       await openSetup();
+      // the empty box reads the way the page does (the Hebrew hint right to left); what is typed in it (a FEN, a PGN) left to right
+      const way = () => page.evaluate(() => getComputedStyle(document.querySelector('#pfen')).direction);
+      const emptyWay = await way();
       await page.fill('#pfen', 'not a position'); st = await su();
+      check(dev, 'the paste box: the hint reads the page\'s way, the content left to right', emptyWay === (en ? 'ltr' : 'rtl') && await way() === 'ltr', `${emptyWay} ${await way()}`);
       check(dev, 'nonsense in the paste field: one sentence, Analyse off', st.off && st.msg.length > 0, JSON.stringify(st));
       await page.fill('#pfen', SHORT); st = await su();
       check(dev, 'a short FEN is completed', st.fen === SHORT + ' KQkq - 0 1' && !st.off, JSON.stringify(st));
