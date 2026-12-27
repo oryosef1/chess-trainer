@@ -1895,7 +1895,10 @@ function bcNewCount() {
 // drill B "Forcing moves first": 5 puzzles a day in the Calculation block (it had no count and paced as a Tactics puzzle, so the plan never gave it)
 const BFORCE_DAY = 5;
 const bforceLeft = () => Math.max(0, BFORCE_DAY - (daily().bforce || 0));
-const bcLessonOpen = () => !!S.games.length && !S.deck['l-bcheck'];
+const bcLessonOpen = spots => !!S.games.length && !S.deck['l-bcheck'] && bcWanted(spots);
+// the blunder check lesson follows the Fundamentals rule (lessonNext): from 1500 it is offered only when his own games show the need (a piece
+// left to be taken is one of the week's weak spots). Once started or finished it stays his.
+const bcWanted = spots => !!(S.deck['l-bcheck'] || (S.meta.lessonAt || {}).bcheck) || (myLevel() || 1500) < 1500 || (spots || focusSpots()).some(x => x.key === 'hung');
 // The newest imported game since he started (or today's), whatever its result, when it is not reviewed yet: the next rated game waits
 // for its review (learning review 2026-12-17, finding 10). Only an imported game can be marked reviewed, and only once it is analysed,
 // so the gate is always one he can clear. A game under 10 moves, or one abandoned or aborted, counts as reviewed by itself.
@@ -1955,7 +1958,7 @@ function dayState() {
   const slowNow = slowStatus(S.meta, localDate());   // the 5 slow puzzles of the day: the first thing of the warm-up (js/slowpz.js)
   const queues = {
     // drill A comes first in the block every day (its due items, its lesson once, its 10 new items), then drill B, then the due calculation puzzles
-    calc: [{ id: 'bc', kind: 'bc', n: bcDueCount(), act: 'bc' }, { id: 'bclesson', kind: 'calc', n: bcLessonOpen() ? 1 : 0, href: '#lesson-bcheck' }, { id: 'bcnew', kind: 'bc', n: bcNewCount(), act: 'bcnew' }, { id: 'thrlesson', kind: 'calc', n: thrLessonOpen() ? 1 : 0, href: '#lesson-histhreats' }, ...(BL.seeState(S.meta).plan ? [{ id: 'see', kind: 'see', n: BL.seeState(S.meta).days.last !== localDate() ? 1 : 0, act: 'see' }] : []), { id: 'thr', kind: 'thr', n: thrQ.due, act: 'thr' }, { id: 'thrnew', kind: 'thr', n: thrQ.new, act: 'thrnew' }, { id: 'rc', kind: 'rc', n: rcQ.due, act: 'rc' }, { id: 'rcnew', kind: 'rc', n: rcQ.new, act: 'rcnew' }, { id: 'bforce', kind: 'bforce', n: bforceLeft(), act: 'bforce' }, { id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'swaplesson', kind: 'calc', n: swapLessonOpen() ? 1 : 0, href: '#lesson-swap' }, { id: 'swap', kind: 'swap', n: swapDueCount(), act: 'swap' }, { id: 'swapnew', kind: 'swap', n: swapNewCount(), act: 'swapnew' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
+    calc: [{ id: 'bc', kind: 'bc', n: bcDueCount(), act: 'bc' }, { id: 'bclesson', kind: 'calc', n: bcLessonOpen(must) ? 1 : 0, href: '#lesson-bcheck' }, { id: 'bcnew', kind: 'bc', n: bcNewCount(), act: 'bcnew' }, { id: 'thrlesson', kind: 'calc', n: thrLessonOpen() ? 1 : 0, href: '#lesson-histhreats' }, ...(BL.seeState(S.meta).plan ? [{ id: 'see', kind: 'see', n: BL.seeState(S.meta).days.last !== localDate() ? 1 : 0, act: 'see' }] : []), { id: 'thr', kind: 'thr', n: thrQ.due, act: 'thr' }, { id: 'thrnew', kind: 'thr', n: thrQ.new, act: 'thrnew' }, { id: 'rc', kind: 'rc', n: rcQ.due, act: 'rc' }, { id: 'rcnew', kind: 'rc', n: rcQ.new, act: 'rcnew' }, { id: 'bforce', kind: 'bforce', n: bforceLeft(), act: 'bforce' }, { id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'swaplesson', kind: 'calc', n: swapLessonOpen() ? 1 : 0, href: '#lesson-swap' }, { id: 'swap', kind: 'swap', n: swapDueCount(), act: 'swap' }, { id: 'swapnew', kind: 'swap', n: swapNewCount(), act: 'swapnew' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
     tactics: [{ id: 'missed', kind: 'missed', n: pd, act: 'rev' }, { id: 'weak', kind: 'puzzle', n: v && !must.some(m => m.key === v.k) ? Math.max(0, 20 - pz) : 0, act: 'vil' }, { id: 'rating', kind: 'puzzle', open: true, act: 'puz' }],
     // the warm-up: his own games' positions (reviews are the games steps' work, js/day.js)
     games: [...(slowNow.waiting ? [{ id: 'slow', kind: 'slow', n: slowNow.left, href: slowNow.href }] : []), { id: 'pun', kind: 'pun', n: punD, act: 'pun' }, { id: 'punnew', kind: 'pun', n: punN, act: 'punnew' },
@@ -10476,8 +10479,9 @@ const PERSON = makePersonUI({ S, view, $, esc, nm, ic, topbar, go, saveMeta, sto
 const lessonItem = L => S.deck['l-' + L.id];
 const lessonTag = L => { const it = lessonItem(L); if (!it) return ''; const d = Math.round((new Date(it.due + 'T12:00') - new Date(localDate() + 'T12:00')) / 864e5); return d <= 0 ? 'Review now' : d === 1 ? 'Review tomorrow' : `Review in ${d} days`; };
 const lessonDue = () => LESSONS.filter(L => lessonItem(L) && !lessonItem(L).retired && lessonItem(L).due <= localDate());
-// the next lesson: at 1500 and above the Fundamentals are skipped (they stay in the list to open any time)
-const lessonNext = () => { const lv = myLevel() || 1500; return LESSONS.find(L => !lessonItem(L) && !L.calc && !(lv >= 1500 && L.track === 'Fundamentals')) || LESSONS.find(L => !lessonItem(L) && !L.calc); };
+// the next lesson: at 1500 and above the Fundamentals are skipped, and the blunder check too unless his games ask for it (they stay in the list to
+// open any time)
+const lessonNext = () => { const lv = myLevel() || 1500; return LESSONS.find(L => !lessonItem(L) && !L.calc && !(lv >= 1500 && L.track === 'Fundamentals') && !(L.id === 'bcheck' && !bcWanted())) || LESSONS.find(L => !lessonItem(L) && !L.calc); };
 // Lessons: the next one first, the ones to do by track, the finished ones folded
 async function vLessons() {
   const tracks = [...new Set(LESSONS.map(L => L.track))];
