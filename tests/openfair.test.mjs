@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Chess } from '../lib/chess.js';
 import { alsoGood, transposes, nextRun, placeState, placeMidway, surVerdict, rowTrees, knownMoves, knownStart, moveKey, newPlies, letsTake, ALSO_MS } from '../js/openfair.js';
 import { buildRegistry, learnPiece, walkPiece } from '../js/cards.js';
-import { isolateMoves, movesName, oneName } from '../js/i18n.js';
+import { isolateMoves, movesName, oneName, heLine, unmaskHe } from '../js/i18n.js';
 import { makeResume, contentId, TTL_MS } from '../js/resume.js';
 import { WPIECES } from '../js/white.js';
 import { EPIECES } from '../js/evans.js';
@@ -218,4 +218,25 @@ test('letsTake: only a capture that comes out ahead, and that the line\'s move d
   assert.deepEqual(take(naj, 'Nc3', 'Bc4'), [], 'the knight guards e4: taking it loses a piece');
   assert.deepEqual(take(naj, 'Bc4', 'Be2'), [], 'the line\'s move lets the same pawn go');
   assert.deepEqual(take('e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6', 'Nxc6', 'Nc3'), [], 'bxc6 only takes back');
+});
+
+test('Hebrew: every built-in line name keeps a run of consecutive moves, with numbers and marks, in one left-to-right unit', async () => {
+  const names = new Set();
+  for (const f of ['caro', 'white', 'dtree', 'dragon', 'grunfeld', 'najdorf', 'evans', 'vienna', 'rep_bini', 'starter-white', 'starter-black']) {
+    for (const v of Object.values(await import(`../js/${f}.js`))) if (Array.isArray(v)) for (const p of v) if (p && typeof p.name === 'string') { names.add(p.name); if (p.group) names.add(p.group); }
+  }
+  assert.ok(names.size > 300, `${names.size} names`);
+  const moves = t => t.match(/(?:\d+\.+|\.\.\.)?(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8]|\b[a-h][1-8])(?:=[QRBN])?[+#]?[?!]{0,2}/g) || [];
+  for (const name of names) {
+    // as the page shows it (from the Hebrew sentence), and as it is when the name stays in English
+    for (const shown of [isolateMoves(heLine(name)), isolateMoves(name)]) {
+      assert.doesNotMatch(shown, /\u2069[?!]*\s*\u2066/, `${name}: two units side by side in ${JSON.stringify(shown)}`);
+      assert.doesNotMatch(shown.replace(/\u2066[^\u2069]*\u2069/g, '|'), /\|[?!]|\d\.\S*[a-h][1-8]/, `${name}: a mark or a move outside its unit in ${JSON.stringify(shown)}`);
+      assert.deepEqual(moves(shown.replace(/[\u2066\u2069]/g, '')), moves(name), `${name}: the moves in order`);
+    }
+  }
+  assert.ok(heLine('Petrov: 3...Nxe4? 4.Qe2').includes('\u20663...Nxe4? 4.Qe2\u2069'));
+  assert.equal(unmaskHe('⟦0⟧?? ⟦1⟧', ['4...Nf6', '5.Nc6+']), '\u20664...Nf6?? 5.Nc6+\u2069', 'marks stay with their move');
+  assert.equal(unmaskHe('⟦0⟧, ⟦1⟧', ['Nf3', 'Nc3']), '\u2066Nf3\u2069, \u2066Nc3\u2069', 'a list of moves stays a list');
+  assert.equal(isolateMoves('\u20663...Bc5\u2069, \u20663...Nf6\u2069'), '\u20663...Bc5\u2069, \u20663...Nf6\u2069');
 });

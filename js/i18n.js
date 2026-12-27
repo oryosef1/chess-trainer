@@ -119,7 +119,7 @@ export const queenFix = (t, keep) => {
 // it on the left, where the sentence ends. Inside the isolate it showed on the right, between the Hebrew and the name.
 // a "?" or "!" right after a move is the move's own mark ("9...Qd5?"): it goes inside the isolate, or right-to-left text puts it on the wrong side.
 // But one "?" that ends a Hebrew sentence is the question's ("האם בטוח לשחק Qg5?"): it stays outside, at the left end, and does not read as "a bad move"
-const fill = (t, keep, show) => { const s = queenFix(t, keep), heb = /[\u05d0-\u05ea]/.test(s); return s.replace(/(\.\.\.|…)?⟦(\d+)⟧([?!]{1,2})?/g, (m, d = '', i, mark = '', at) => { const k = keep[+i]; if (k == null) return d + mark; const mv = /[A-Za-z]/.test(k) && !PIECE_HE[k] && !heDate(k), own = mv && !(heb && mark === '?' && at + m.length === s.length); return (DOTS.test(k) ? '' : d) + show(own ? k + mark : k) + (own ? '' : mark); }); };
+const fill = (t, keep, show) => { const s = queenFix(t, keep), heb = /[\u05d0-\u05ea]/.test(s); return s.replace(/(\.\.\.|…)?⟦(\d+)⟧([?!]{1,2})?/g, (m, d = '', i, mark = '', at) => { const k = keep[+i]; if (k == null) return d + mark; const mv = /[A-Za-z]/.test(k) && !PIECE_HE[k] && !heDate(k), own = mv && !(heb && mark === '?' && at + m.length === s.length); return (DOTS.test(k) ? '' : d) + show(own ? k + mark : k) + (own ? '' : mark); }).replace(RUNS, joinRun); };
 // the Hebrew string with its moves, squares, pieces, names and dates put back (moves isolated left-to-right, pieces and dates in Hebrew)
 export const unmaskHe = (t, keep) => fill(t, keep, heOf);
 const unmask = (t, keep) => fill(t, keep, lang === 'he' ? heOf : k => k);
@@ -130,8 +130,18 @@ const latin = s => /[A-Za-z]{2}/.test(s) && !hebrew(s);
 // and puts the commas of a list of moves on the wrong side. Text that is already isolated (the dictionary path does it) is left alone.
 const MV2 = `${MV}(?:[?!]{1,2})?`;
 const MVRUN = new RegExp(`${MV2}(?:\\s+${MV2})*`, 'g');
+const MOVES_ISOLATE = new RegExp(`^\u2066${MV2}(?:(?:\\s+|[-–→])${MV2})*\u2069$`);
 // Two moves joined by a hyphen or an arrow ("...Nh6-f7", the pawn chain "d4-e5") share one isolate: apart, right to left shows them backwards.
-const joinMoves = v => v.replace(/\u2069([-–→])\u2066/g, '$1');
+const joinMoves = v => v.replace(/\u2069([-–→])\u2066/g, '$1').replace(RUNS, joinRun);
+// Consecutive moves share one isolate too ("3...Nxe4? 4.Qe2": a mark ends a masked run, so they come as two): apart, right to left shows the second
+// one first. Only isolates of moves with nothing but space between them: a list of moves with commas stays a list.
+const RUNS = /\u2066[^\u2066\u2069]*\u2069(?:\s+\u2066[^\u2066\u2069]*\u2069)+/g;
+const joinRun = run => run.split(/(\u2066[^\u2069]*\u2069)/).filter(Boolean).reduce((out, part) => {
+  const last = out[out.length - 2], gap = out[out.length - 1];
+  if (last !== undefined && /^\s+$/.test(gap) && onlyMoves(last) && onlyMoves(part)) out.splice(-2, 2, last.slice(0, -1) + gap + part.slice(1)); else out.push(part);
+  return out;
+}, []).join('');
+const onlyMoves = x => MOVES_ISOLATE.test(x);
 export const isolateMoves = v => joinMoves(v.includes('\u2066') ? v.split(/(\u2066[^\u2069]*\u2069)/).map((p, i) => i % 2 ? p : p.replace(MVRUN, '\u2066$&\u2069')).join('') : v.replace(MVRUN, '\u2066$&\u2069'));
 // A line's name made of moves only ("7...dxc3: 8.Bxf7+") is one left-to-right unit too: as two, right to left shows its halves reversed.
 // Tested without the marks it may already carry: the top bar translates the title again (trNow) when it fits it.
