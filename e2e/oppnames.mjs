@@ -79,7 +79,8 @@ export async function oppnames({ url, browser }) {
       let list = await rowNames(page);
       check(dev, `before: every row of Games says "${word}"`, list.length > 5 && list.every(n => n === word), list.slice(0, 4).join(', '));
       await screens('before', rid, false);
-      const top = await (async () => { await go(page, `game-${rid}`, 1200); return page.evaluate(() => document.querySelector('.topbar')?.textContent || ''); })();
+      // the header with his name is the whole game's: the key-moment questions a game opens on are headed "Game review"
+      const top = await (async () => { await go(page, `game-${rid}-full`, 1200); return page.evaluate(() => document.querySelector('.topbar')?.textContent || ''); })();
       check(dev, `before: the game's header says "${word}"`, top.includes(word), top.slice(0, 80));
       await go(page, 'games', 1200);
 
