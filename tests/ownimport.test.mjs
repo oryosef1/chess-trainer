@@ -179,6 +179,35 @@ test('one Undo takes the whole import back, right after and from the list, and t
   assert.equal(applied(WHITE, mergeOwn(doc, later)), null, 'another device with the import takes the Undo');
 });
 
+test('Undo of an import that turned the starter lines off turns them on again, also when an earlier import had kept them', () => {
+  const merge = (doc, text, more) => plan(text, { docs: { white: doc }, ...more }).writes.white;
+  const kept = plan(game('1. e4 e5 2. Nc3'), { startersOff: false }).writes.white;
+  const off = merge(kept, game('1. e4 c5 2. c3'), { startersOff: true, imp: 'i2', now: 2000 });
+  assert.equal(off.base.on, false);
+  assert.ok(!lines(WHITE, off).includes('e4 c6 d4 d5 e5'));
+  const back = undoChange(off, { t: 'imp', k: 'i2' }, WHITE.P, WHITE, 3000);
+  assert.equal(back.base.on, true, 'the import that turned them off is gone');
+  assert.ok(lines(WHITE, back).includes('e4 c6 d4 d5 e5') && lines(WHITE, back).includes('e4 e5 Nc3'), 'the app\'s lines and the first import');
+  assert.equal(mergeOwn(off, back).base.on, true, 'the other device takes it');
+  // taking the earlier one back instead: the later import still asks for them off
+  assert.equal(undoChange(off, { t: 'imp', k: 'i1' }, WHITE.P, WHITE, 3000).base.on, false);
+
+  // two imports that both asked for them off: off while one is left, whichever goes first
+  const two = merge(off, game('1. e4 e6 2. d4'), { startersOff: true, imp: 'i3', now: 3000 });
+  for (const [a, b] of [['i2', 'i3'], ['i3', 'i2']]) {
+    const one = undoChange(two, { t: 'imp', k: a }, WHITE.P, WHITE, 4000);
+    assert.equal(one.base.on, false, a + ' undone: ' + b + ' still asks');
+    assert.equal(undoChange(one, { t: 'imp', k: b }, WHITE.P, WHITE, 5000).base.on, true, 'then ' + b);
+  }
+  // one device takes the first back while the other, which has not heard of it, brings more with them off
+  const here = undoChange(off, { t: 'imp', k: 'i2' }, WHITE.P, WHITE, 3000), there = merge(off, game('1. e4 e6 2. d4'), { startersOff: true, imp: 'i3', now: 4000 });
+  for (const both of [mergeOwn(here, there), mergeOwn(there, here)]) assert.equal(both.base.on, false, 'the later import stands');
+
+  // his own tap on the switch after the import is his choice: the Undo leaves it
+  const tapped = setBase(setBase(off, true, 2500), false, 2600);
+  assert.equal(undoChange(tapped, { t: 'imp', k: 'i2' }, WHITE.P, WHITE, 3000).base.on, false);
+});
+
 test('starter lines: one tap back on, and off again', () => {
   const doc = plan(game('1. e4 e5 2. Nc3'), { startersOff: true }).writes.white;
   assert.deepEqual(lines(WHITE, setBase(doc, true, 2000)), ['e4 c6 d4 d5 e5', 'e4 e5 Nc3']); // (1.e4, what is left of line a, is in his line)

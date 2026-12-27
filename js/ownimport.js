@@ -278,12 +278,16 @@ export function planImport({ chapters, trees, docs = {}, startersOff = false, no
     for (const [h, L] of map) {
       const old = doc.lines && doc.lines[h];
       if (old && !old.off && old.m === L.m) continue; // (not the same when a later "no" ends it sooner: the file's whole line replaces it)
-      out.lines[h] = { m: L.m, n: L.n, g: L.g, src: 'pgn', at, i: i++, imp };
+      // (so: its import asked for the starter lines to be off; js/own.js undoChange needs to know which imports did)
+      out.lines[h] = { m: L.m, n: L.n, g: L.g, src: 'pgn', at, i: i++, imp, ...(startersOff ? { so: true } : {}) };
       last = Math.max(last, at);
     }
-    if (i && startersOff && !(doc.base && doc.base.on === false)) {
+    // turned off, or stamped anew when another import had done it (so an Undo of that one on another device does not turn them on over
+    // this one). Off by his own switch (no imp): left as he set it
+    const off = doc.base && doc.base.on === false;
+    if (i && startersOff && !(off && !doc.base.imp)) {
       const at = Math.max(now, ((doc.base && doc.base.at) || 0) + 1);
-      out.base = { on: false, at, imp };
+      out.base = { on: false, at, imp: off ? doc.base.imp : imp };
       last = Math.max(last, at);
     }
     out.last = last;

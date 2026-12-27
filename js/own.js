@@ -384,8 +384,10 @@ export function undoChange(doc, ref, base, T, now) {
       const at = stamp(e, now);
       out.acc[pos] = { ...e, too: Object.fromEntries(too), off: !too.length, at }; out.last = Math.max(num(out.last), at);
     }
-    // the built-in lines it turned off come back when no line from a file is left
-    if (out.base && out.base.on === false && !live(out.lines).some(([, e]) => e.src === 'pgn')) { out.base = setBase(out, true, now).base; out.last = Math.max(num(out.last), out.base.at); }
+    // the built-in lines an import turned off come back when no line is left of an import that asked for that (so; base.imp: the one that
+    // turned them off), or no line from a file at all
+    const b = out.base, rest = live(out.lines).map(x => x[1]).filter(e => e.src === 'pgn'), asked = e => e.so || e.imp === b.imp;
+    if (b && b.on === false && (!rest.length || (b.imp && mine.some(x => asked(x[1])) && !rest.some(asked)))) { out.base = setBase(out, true, now).base; out.last = Math.max(num(out.last), out.base.at); }
   } else {
     const e = out.lines[ref.k];
     if (!e) return doc;
