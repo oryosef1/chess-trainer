@@ -142,6 +142,7 @@ export const HE_OWN = {
   'No notes added.': 'לא נוספו הערות.',
   'part ⟦0⟧': 'חלק ⟦0⟧',
   // a move he keeps playing (js/keepmove.js)
+  'You often play ⟦0⟧': 'אתה משחק הרבה ⟦0⟧',
   'You often play ⟦0⟧ (⟦1⟧ games).': 'אתה משחק הרבה ⟦0⟧ (⟦1⟧\u00a0משחקים).',
   'Keep it?': 'לשמור אותו?',
   'After ⟦0⟧. Keep it?': 'אחרי ⟦0⟧. לשמור אותו?',

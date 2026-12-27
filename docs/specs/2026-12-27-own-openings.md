@@ -213,7 +213,7 @@ Tests: order, warning, no sentence without proof.
 Can go wrong: 1,000 lines feel endless. At 25 new moves a day, 4,694 cards take 188 days. Show only the next chapter.
 
 **Step 4. From your games, and export (built).**
-The row, on an opening's page above More, two short lines: "You often play 4.d3 (8 games)." / "After 3...Bc5. Keep it?" On a page already at 12 actions it goes to the top of More. Opening a page writes nothing to his data: the engine's word for the row stays on the device.
+The row, on an opening's page above More, two short lines: "You often play 4.d3 (8 games)." / "After 3...Bc5. Keep it?" On a page already at 12 actions it goes to the top of More, and the closed More line says "You often play 4.d3". Opening a page writes nothing to his data: the engine's word for the row stays on the device.
 - Offered: 5 games or more, by position, and half or more of the last 10 games that reached it. Not offered: a move already answered, changed back, removed, or right there by his file; a change that would end every line of the opening.
 - The engine first. 10 points weaker than its move: never offered to keep. "After ..., your X is better" only when one search of both moves puts X 10 points ahead; else no row.
 - One row per opening; a week after an answer for the next; "No, keep my line" never returns; Undo. A later "no" wins over a change made elsewhere.

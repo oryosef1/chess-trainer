@@ -4890,15 +4890,19 @@ const keepCompare = (side, path, was) => keepSearch(`${path.join(' ')} | ${was}`
   return a && b ? { x: Math.round(winFor(a, side)), y: Math.round(winFor(b, side)) } : null;
 });
 // 12 actions on an opening's page (base: those without the two rows). With no room, the master games' row goes under More, then the
-// lines waiting to be proved; a page full without them (many chapters, two buttons) takes the row of his move under More too
+// lines waiting to be proved; a page full without them (many chapters, two buttons) takes the row of his move under More too, first
+// there, and the closed "More" says it (keep.dataset.hint) on its own line: no action more
 function makeRoom(base) {
   const keep = $('#opkeep'), body = $('#opmore .opmorebody');
-  if (!keep || keep.hidden || keep.closest('#opmore')) return;
+  if (!keep || keep.hidden) return;
+  if (keep.closest('#opmore')) { body.prepend(keep); return; } // (the master games' row came in after it)
   const shown = el => !!el && !el.hidden && !el.closest('#opmore');
   const masters = $('#opmasters'), pend = $('#pend');
   let n = base + 1 + (shown(masters) ? 1 : 0); // (base counts #pend)
   for (const el of [masters, pend]) if (n > 12 && shown(el)) { body.prepend(el); n--; }
-  if (n > 12) body.prepend(keep);
+  if (n <= 12) return;
+  body.prepend(keep);
+  $('#opmore > summary').insertAdjacentHTML('beforeend', `<small class="opmorehint"><span class="vh">, </span>${esc(keep.dataset.hint)}</small>`);
 }
 // the row's engine words, on this device only, so that opening a page writes nothing to his data (what lessons kept in the deck is read too)
 const KEEP_MAX = 200;
@@ -4952,6 +4956,7 @@ async function keepRow(T, trees, base) {
   const after = c.path.length > 1 ? OWN.plyText(p.ply - 1, c.path[p.ply - 1]) : '', better = kind === 'keep' ? '' : OWN.plyText(p.ply, p.was);
   const sub = !better ? (after ? `After ${after}. Keep it?` : 'Keep it?') : after ? `After ${after}, your ${better} is better.` : `Your ${better} is better.`;
   box.innerHTML = `<div class="list"><button type="button" class="item" id="keeprow"><span class="optext"><b>${esc(said)}</b> <small>${esc(sub)}</small></span></button></div>`;
+  box.dataset.hint = `You often play ${OWN.plyText(p.ply, p.san)}`;
   box.hidden = false;
   makeRoom(base);
   $('#keeprow').onclick = () => (kind === 'keep' ? keepAsk(c, p, () => vTree(T)) : keepShow(c, p));

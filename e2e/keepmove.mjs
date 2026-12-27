@@ -54,7 +54,7 @@ export async function keepmove({ url, browser }) {
       await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 90000 });
       await sleep(1200);
       // the engine: 4.Ng5 is weak here (53% falls to 37%), everything else is fine
-      await page.evaluate(async ([before, after]) => {
+      const engine = () => page.evaluate(async ([before, after]) => {
         const { Chess } = await import('/lib/chess.js'), pos = f => f.split(' ').slice(0, 3).join(' ');
         window.__ct.retrySearch = async (f, o) => {
           // the look at his move and the line's together, in that order: his is the worse one
@@ -63,6 +63,7 @@ export async function keepmove({ url, browser }) {
           return { l: [{ t: 'cp', v: pos(f) === pos(after) ? -150 : pos(f) === pos(before) ? 40 : 30, dp: 10, pv: [m.from + m.to] }] };
         };
       }, [fenAfter('e4 e5 Nf3 Nc6 Bc4 Nf6'), fenAfter(KNIGHT)]);
+      await engine();
       errs.clear();
       const route = await page.evaluate(() => window.__ct.TREES.white.route);
 
@@ -78,6 +79,7 @@ export async function keepmove({ url, browser }) {
       check(`${dev} the row takes two lines at most`, lines <= 2, lines);
       check(`${dev} one row, not a pop-up`, (await page.$$('#view #keeprow')).length === 1 && !(await page.$('#ownsheet')));
       await snap('row'); await fine('the opening page with the row');
+      check(`${dev} a row in sight: More says nothing of it`, !(await page.$('#view .opmorehint')));
 
       await tap('#view #keeprow'); await page.waitForSelector('#ownsheet #owngo', { timeout: 30000 }); await sleep(600);
       await snap('sheet'); await fine('the sheet', '#ownsheet');
@@ -161,6 +163,33 @@ export async function keepmove({ url, browser }) {
       check(`${dev} Your changes lists the note that came alone`, !en || first.startsWith('1 note from a PGN file'), await text('#ownrows'));
       await tap('#ownrows [data-u="0"]'); await sleep(600);
       check(`${dev} its Undo takes it`, !(await notes()).includes('A word added later.') && !(await text('#ownsheet')).includes('note from a PGN'), await notes());
+
+      // a page already at 12 actions (the made-up profile with the long White page, a move due): the row goes under More, which says so
+      await page.goto(`${url}/?dev#openings`);
+      await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 90000 });
+      await sleep(1200); await engine();
+      await page.evaluate(() => { const { TREES, regOf, cardsOf } = window.__ct, T = TREES.white, id = [...regOf(T).cards.keys()][0];
+        cardsOf(T)[id] = { S: 3, D: 4, due: '2000-01-01', reps: 1, lapses: 0, learnedAt: 1, last: 1 }; });
+      await play([[BC5, 8]]); await go(route);
+      await page.waitForSelector('#view #opmore #keeprow', { state: 'attached', timeout: 30000 }).catch(() => {}); await sleep(600);
+      const full = () => page.evaluate(() => {
+        const shown = e => e.checkVisibility() && e.getBoundingClientRect().width > 0, s = document.querySelector('#view #opmore > summary'), h = s.querySelector('.opmorehint');
+        return { actions: [...document.querySelectorAll('#view a[href], #view button, #view summary, #view input, #view select, #view textarea')].filter(shown).length, open: s.parentElement.open,
+          says: s.textContent.replace(/[⁦⁩‏]/g, ''), hint: !!h && shown(h), size: h ? getComputedStyle(h).fontSize : '', first: document.querySelector('#view #opmore .opmorebody > :first-child')?.id };
+      });
+      let at = await full();
+      check(`${dev} a full page: the row is under More, first there`, at.first === 'opkeep' && !at.open, JSON.stringify(at));
+      check(`${dev} and still 12 actions`, at.actions === 12, JSON.stringify(at));
+      check(`${dev} the closed More says so`, at.hint && (!en || at.says === 'More, You often play 4.d3'), JSON.stringify(at));
+      if (phone) check(`${dev} in 14px`, at.size === '14px', at.size);
+      await snap('full'); await fine('the full page');
+      await tap('#view #opmore > summary'); await page.evaluate(() => document.querySelector('#keeprow').scrollIntoView({ block: 'center' })); await sleep(300);
+      at = await full();
+      check(`${dev} opened: the row, and no hint over it`, at.open && !at.hint && !!(await page.$('#view #keeprow')), JSON.stringify(at));
+      await snap('full-open'); await fine('the full page with More open');
+      await tap('#view #keeprow'); await tap('#ownno'); await tap('#ownx'); await sleep(1800);
+      at = await full();
+      check(`${dev} answered: no hint and no row`, !(await page.$('#view .opmorehint')) && !(await page.$('#view #keeprow')), JSON.stringify(at));
       check(`${dev} no page or console error`, errs.list.length === 0, errs.list.join(' | '));
     } catch (e) { check(`${dev} the walk ran`, false, e.message.split('\n')[0]); await snap('broke'); }
     await d.close();
