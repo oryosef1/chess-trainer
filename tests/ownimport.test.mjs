@@ -510,3 +510,18 @@ test('every family a line of his can be named by has Hebrew', async () => {
   const families = new Set(Object.values(table).map(n => n.replace(/^[A-E]\d\d /, '').split(/[:,]/)[0].replace(/ (?:Defense|Defence|Game|Opening)$/, '').trim()));
   assert.deepEqual([...families].filter(f => !HE[`${f}: ⟦0⟧`]), []);
 });
+
+test('the Hebrew names of the families are written one way (docs/he-glossary.md)', async () => {
+  const { HE } = await import('../js/i18n-he.js');
+  const table = JSON.parse(readFileSync(new URL('../data/openings.json', import.meta.url))).n;
+  const he = Object.fromEntries([...new Set(Object.values(table).map(n => n.replace(/^[A-E]\d\d /, '').split(/[:,]/)[0].replace(/ (?:Defense|Defence|Game|Opening)$/, '').trim()))]
+    .map(f => [f, HE[`${f}: ⟦0⟧`].replace(': ⟦0⟧', '')]));
+  assert.equal(he['Kádas'], 'קאדאש'); // (Hungarian s is sh; קדש is read "Kadesh")
+  // a compound is joined by a maqaf, as in the glossary
+  assert.deepEqual(Object.values(he).filter(v => /[א-ת]-[א-ת]/.test(v)), []);
+  assert.equal(he['Pseudo Queen\'s Indian'], 'פסאודו־הודית המלכה');
+  // an accepted or declined gambit is definite
+  assert.deepEqual(Object.entries(he).filter(([f, v]) => /Gambit.*(Accepted|Declined)/.test(f) && !/ה(?:מקובל|מסורב)$/.test(v)).map(x => x[1]), []);
+  // a family called by an animal has no article, like every other name
+  for (const f of ['Rat', 'Lion', 'Vulture', 'Fried Fox', 'Hippopotamus', 'Kangaroo', 'Lemming', 'Pterodactyl']) assert.ok(he[f] && !/^ה(?!יפופ)| ה/.test(he[f]), `${f}: ${he[f]}`);
+});
