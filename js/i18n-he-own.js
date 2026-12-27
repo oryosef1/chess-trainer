@@ -10,7 +10,7 @@ export const HE_OWN = {
   'Add this line?': 'להוסיף את הווריאנט הזה?',
   'It replaces ⟦0⟧.': 'זה מחליף את ⟦0⟧.',
   '⟦0⟧ line stops here.': 'וריאנט אחד נעצר כאן.',
-  '⟦0⟧ lines stop here.': '⟦0⟧ וריאנטים נעצרים כאן.',
+  '⟦0⟧ lines stop here.': 'כאן נעצרים ⟦0⟧ וריאנטים.',
   'Its progress is kept.': 'ההתקדמות בו נשמרת.',
   'Their progress is kept.': 'ההתקדמות בהם נשמרת.',
   'The engine prefers ⟦0⟧: ⟦1⟧ against ⟦2⟧.': 'המנוע מעדיף את ⟦0⟧: ⟦1⟧ לעומת ⟦2⟧.',
