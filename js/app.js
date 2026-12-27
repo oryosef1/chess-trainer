@@ -4049,7 +4049,7 @@ function vGroup(k) {
 function treeCost(T) {
   const reg = regOf(T), m = cardsOf(T), total = reg.cards.size; let known = 0; for (const id of reg.cards.keys()) if (m[id]) known++;
   const st = treeStart(T), cap = PL.treeNewCap({ limit: dayLimit(), ageDays: treeAge(T) }), days = cap > 0 ? Math.ceil((total - known) / cap) : 0;
-  return [!st ? `${total} moves` : `${known} of ${total} moves`, days ? (!st ? `about ${days} days to learn` : `about ${days} days left`) : ''].filter(Boolean);
+  return [!st ? `${total} moves` : `${known} of ${total} moves`, days ? (days === 1 ? (!st ? 'about one day to learn' : 'about one day left') : !st ? `about ${days} days to learn` : `about ${days} days left`) : ''].filter(Boolean);
 }
 const sumOf = (list, f) => list.reduce((a, x) => a + f(x), 0);
 // the trees one page shows together: the Open Sicilian is a chapter of White (its key, routes and card ids are unchanged)
@@ -4769,6 +4769,8 @@ function applyRep() {
     if (T.off) continue;
     const r = OWN.applyOwn(T.P, T.order, ownDoc(T), T);
     if (r) Object.assign(T, { base: T.P, baseOrder: T.order, P: r.P, order: r.order, own: r, also: r.also });
+    // none of the app's lines is left in it: it is not the starter repertoire any more
+    if (r && T.starter && r.P.length && r.P.every(P => P.own)) T.name = T.side === 'w' ? `White with 1.${r.P[0].moves.split(' ')[0]}` : T.slot === 'd' ? 'Black against 1.d4 and the rest' : 'Black against 1.e4';
   }
   setOwnTexts(Object.values(TREES).flatMap(T => (T.own ? T.P.filter(P => P.own).flatMap(P => [P.name, P.group]) : [])));
   // White no longer starts 1.e4: what belongs to 1.e4 alone (the Open Sicilian, the Alapin, the gambits, the name) goes, its progress kept
