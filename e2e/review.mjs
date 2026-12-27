@@ -103,7 +103,7 @@ export async function review({ url, browser }) {
       // one line on what the numbers measure, under the table
       {
         const q = await page.evaluate(() => ({ shown: !!document.querySelector('#rv-qn')?.checkVisibility(), text: document.querySelector('#rv-qn')?.textContent.trim() || '' }));
-        check(dev, 'the opened table says what accuracy and only moves measure', q.shown && (en ? /^Accuracy: how close your moves came to the engine's best/.test(q.text) && /clearly better than the rest \(by 10 points or more\)/.test(q.text) : /[֐-׿]/.test(q.text) && /דיוק/.test(q.text)), JSON.stringify(q).slice(0, 110));
+        check(dev, 'the opened table says what accuracy and only moves measure', q.shown && (en ? /^Accuracy: how close your moves came to the engine's best/.test(q.text) && /clearly better than the rest \(by 10 points of winning chance or more\)/.test(q.text) : /[֐-׿]/.test(q.text) && /דיוק/.test(q.text)), JSON.stringify(q).slice(0, 110));
         check(dev, 'only moves found is shown once', (await onlyShown()) === (pick.only.of ? 1 : 0), String(await onlyShown()));
         await noScroll('the opened folds');
         await page.evaluate(() => { const el = document.querySelector('#rv-both'), top = document.querySelector('.topbar'); if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - (top ? top.getBoundingClientRect().height : 0) - 12); });

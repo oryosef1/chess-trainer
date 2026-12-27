@@ -17,8 +17,8 @@ export const HE_REVIEW = {
   '⟦0⟧ is a blunder': '⟦0⟧ הוא טעות גסה',
   'You': 'אתה', 'Him': 'הוא',
   'Accuracy': 'דיוק',
-  "Accuracy: how close your moves came to the engine's best, worked out the way Lichess does it. Only moves: moves where one move was clearly better than the rest (by ⟦0⟧ points or more), and how many of them you found. Great: such a move, by ⟦1⟧ points or more, that is not a check or a capture that wins material.":
-    'דיוק: כמה קרובים היו המסעים שלך למסע הטוב ביותר של המנוע, מחושב כמו ב־Lichess. מסעים יחידים: מסעים שבהם מסע אחד היה טוב בבירור מכל השאר (ב־⟦0⟧ נקודות או יותר), וכמה מהם מצאת. נהדר: מסע כזה, ב־⟦1⟧ נקודות או יותר, שאינו שח ואינו לקיחה שמרוויחה חומר.',
+  "Accuracy: how close your moves came to the engine's best, worked out the way Lichess does it. Only moves: moves where one move was clearly better than the rest (by ⟦0⟧ points of winning chance or more), and how many of them you found. Great: such a move with a wider gap still, that is not a check or a capture that wins material.":
+    'דיוק: כמה קרובים היו המסעים שלך למסע הטוב ביותר של המנוע, מחושב כמו ב־Lichess. מסעים יחידים: מסעים שבהם מסע אחד היה טוב בבירור מכל השאר (ב־⟦0⟧ נקודות של סיכוי לנצח או יותר), וכמה מהם מצאת. נהדר: מסע כזה עם פער גדול עוד יותר, שאינו שח ואינו לקיחה שמרוויחה חומר.',
   'Only moves found: ⟦0⟧ of ⟦1⟧': 'מסעים יחידים שמצאת: ⟦0⟧ מתוך ⟦1⟧', 'What these numbers mean': 'מה המספרים האלה אומרים',
   // the report card of the summary (2026-12-18), the end of a game and the tips of the clocks
   'Your moves': 'המסעים שלך', 'No labelled moves.': 'אין מסעים מסומנים.', 'Both players': 'שני השחקנים', 'Winning chances': 'סיכויי ניצחון',
@@ -34,7 +34,7 @@ export const HE_REVIEW = {
   'That was the engine\'s first choice.': 'זה היה המסע הראשון של המנוע.',
   'About this game': 'על המשחק הזה',
   'It gives something up, and it still comes out well.': 'הוא מוותר על משהו, ובכל זאת יוצא טוב.',
-  'The only good move: the next best was ⟦0⟧ points or more worse.': 'המסע הטוב היחיד: המסע הבא בטיבו היה גרוע ב־⟦0⟧ נקודות או יותר.',
+  'The only good move: any other was clearly worse.': 'המסע הטוב היחיד: כל מסע אחר היה גרוע ממנו בבירור.',
   'A move from the opening book.': 'מסע מהתיאוריה.',
   'It was the only legal move.': 'זה היה המסע החוקי היחיד.',
   'Checkmate.': 'מט.', 'The game is over: a draw.': 'המשחק נגמר: תיקו.',

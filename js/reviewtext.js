@@ -9,7 +9,7 @@ const HEAD = {
 export const T = {
   you: 'You', him: 'Him',
   accuracy: 'Accuracy',
-  accuracyHelp: "Accuracy: how close your moves came to the engine's best, worked out the way Lichess does it. Only moves: moves where one move was clearly better than the rest (by 10 points or more), and how many of them you found. Great: such a move, by 20 points or more, that is not a check or a capture that wins material.",
+  accuracyHelp: "Accuracy: how close your moves came to the engine's best, worked out the way Lichess does it. Only moves: moves where one move was clearly better than the rest (by 10 points of winning chance or more), and how many of them you found. Great: such a move with a wider gap still, that is not a check or a capture that wins material.",
   onlyMoves: (k, n) => `Only moves found: ${k} of ${n}`, accQ: 'What these numbers mean',
   chesscom: 'Open on chess.com', lichess: 'Open on Lichess',
   graphHint: 'Tap or drag the graph to jump to a move.',
@@ -26,7 +26,7 @@ export const T = {
   equalAlt: san => `${san} was just as good.`, slightlyPreferred: san => `The engine slightly preferred ${san}.`,
   altLine: (label, san) => ['best', 'brilliant', 'great'].includes(label) ? T.equalAlt(san) : T.slightlyPreferred(san),
   brilliantLine: 'It gives something up, and it still comes out well.',
-  greatLine: 'The only good move: the next best was 20 points or more worse.',
+  greatLine: 'The only good move: any other was clearly worse.',
   bookLine: 'A move from the opening book.',
   forcedLine: 'It was the only legal move.',
   mateLine: 'Checkmate.', drawLine: 'The game is over: a draw.',

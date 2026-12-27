@@ -7,6 +7,7 @@ import { Chess } from '../lib/chess.js';
 import { classifyGame, winW } from '../js/core.js';
 import { posKey, fnv } from '../js/cards.js';
 import { labelGame, labelCounts, accuracy, makeBook, readableEco, openingName, LABV } from '../js/review.js';
+import { T as RT } from '../js/reviewtext.js';
 
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const BACKUP = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
@@ -273,4 +274,10 @@ test('real data: drops of 15 or more are Mistake, Miss or Blunder; Great and Bri
   console.log(`  ${games.length} games, ${mine} of his moves: Great ${great} (${(great / mine * 100).toFixed(2)}%), Brilliant ${brilliant}, blunder numbers differ from classifyGame in ${differ}`);
   assert.ok(great / mine <= 0.05, 'Great ' + great / mine);
   assert.ok(brilliant / (mine * 2) <= 0.01, 'Brilliant ' + brilliant);
+});
+
+// "points" says nothing without "of what", and an exchange sacrifice is Great at a smaller gap than 20: no number is said on a Great move
+test('the sentences about only moves say what they measure', () => {
+  assert.equal(RT.greatLine, 'The only good move: any other was clearly worse.');
+  assert.ok(!/\bpoints or more\b/.test(RT.accuracyHelp), RT.accuracyHelp);
 });
