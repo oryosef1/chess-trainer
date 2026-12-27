@@ -20,7 +20,7 @@ const pickGames = page => page.evaluate(async () => {
     const L = R.labelGame(g, { book: bookNow() });
     return { g, L, p: K.momentPlies(g, L), fens: C.fensOf(g), mine: S.imported.has(g.id), done: !!(S.reviews[g.id] && S.reviews[g.id].done), score: S.cls[g.id].score };
   }).filter(x => !R.quickPlies(x.L).length);
-  const out = x => x && { id: x.g.id, rid: x.g.rid, me: x.g.color, lesson: (K.rememberPick(x.g, x.L, x.p) || {}).say || '', next: x.p.length ? x.g.san[x.p[0] + 1] : '', plies: x.p, fens: x.p.map(p => x.fens[p]), uci: x.p.map(p => x.g.uci[p]), san: x.p.map(p => x.g.san[p]), best: x.p.map(p => x.g.ev[p].l[0].pv[0]) };
+  const out = x => x && { id: x.g.id, rid: x.g.rid, me: x.g.color, lesson: (K.rememberPick(x.g, x.L, x.p) || {}).say || '', pick: (K.rememberPick(x.g, x.L, x.p) || {}).ply, next: x.p.length ? x.g.san[x.p[0] + 1] : '', plies: x.p, fens: x.p.map(p => x.fens[p]), uci: x.p.map(p => x.g.uci[p]), san: x.p.map(p => x.g.san[p]), best: x.p.map(p => x.g.ev[p].l[0].pv[0]) };
   const alt = x => x.p.length && x.g.ev[x.p[0]].l.some(l => l.pv[0] !== x.g.ev[x.p[0]].l[0].pv[0] && K.accepted(x.g, x.p[0], x.fens[x.p[0]], l.pv[0]));
   const losses = all.filter(x => x.mine && !x.done && x.score === 0 && x.p.length === 3);
   const missed = p => x => x.p.some(q => x.L[q].label === 'miss' && x.L[q].wb >= p);
@@ -136,9 +136,9 @@ export async function keyrev({ url, browser: given } = {}) {
         check(dev, 'finishing the key moments is a review', !!saved?.done && !!saved.km && x.plies.every(p => saved.kp.includes(p)), JSON.stringify(saved));
 
         /* Full game, from the end: the board itself, at the move on screen; Back is the end screen; the summary is a row of its menu */
-        const last = x.plies[x.plies.length - 1] + 1;
+        const last = x.pick + 1; // (the end screen shows his biggest slip)
         await page.click('#krall'); await has('#rv-panel'); await sleep(page, 1200);
-        check(dev, 'Full game from the end opens the board at the moment just answered', (await page.evaluate(() => location.hash)) === `#game-${x.rid}-${last}` && !(await page.$('#rv-summary')), await page.evaluate(() => location.hash));
+        check(dev, 'Full game from the end opens the board at the move on the end screen', (await page.evaluate(() => location.hash)) === `#game-${x.rid}-${last}` && !(await page.$('#rv-summary')), await page.evaluate(() => location.hash));
         // the move was asked: its answer is on the board and in words, Show line in the bar, Retry a row of the menu
         const told = await page.evaluate(async () => ({ best: document.querySelector('#rv-coach')?.textContent || '', arrows: document.querySelectorAll('#b g.arrow').length,
           line: !!document.querySelector('#gameact #rv-line:not([hidden])'), retry: !!document.querySelector('.topbar .tsheet #rv-retry:not([hidden])') }));
