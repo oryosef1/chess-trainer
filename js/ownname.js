@@ -119,7 +119,7 @@ function family(m, to) {
   const { pos } = walkPiece({ moves: m.join(' ') });
   for (let i = Math.min(to + 1, m.length); i > 0; i--) {
     const name = table[fnv(pos[i])];
-    if (name) return name.replace(/^[A-E]\d\d /, '').split(/[:,]/)[0].replace(/ (?:Defense|Defence|Game|Opening)$/, '').trim();
+    if (name) return name.replace(/^[A-E]\d\d /, '').split(/[:,]/)[0].replace(/ (?:Defense|Defence|Game|Opening)$/, '').replace(/'/g, '’').trim(); // (as an imported name is written: own.js cleanName)
   }
   return '';
 }

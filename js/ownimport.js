@@ -273,6 +273,8 @@ export function planImport({ chapters, trees, docs = {}, startersOff = false, no
     }
     // (doc: as it counts. A line a later "no" turned off is not here: brought again by a file, it comes back)
     const raw = docs[T.key] || emptyDoc(T.id), doc = heeded(raw), out = { ...raw, lines: { ...raw.lines }, ans: { ...raw.ans } };
+    // a line of his that another of his openings of this colour shows already (kept from the board there by another move order) is here
+    const elsewhere = new Set(trees.filter(x => x !== T && x.side === T.side && docs[x.key]).flatMap(x => (applyOwn(x.P, x.order, docs[x.key], x)?.P || []).filter(P => P.own).map(P => P.moves)));
     let i = 0, last = out.last || 0;
     // one time for the whole import, after whatever it replaces: among its lines only the place in the file says which is first
     // (and after every line that is here: what was imported before stays asked, also against a device whose clock is behind)
@@ -280,6 +282,7 @@ export function planImport({ chapters, trees, docs = {}, startersOff = false, no
     for (const [h, L] of map) {
       const old = doc.lines && doc.lines[h];
       if (old && !old.off && old.m === L.m) continue; // (not the same when a later "no" ends it sooner: the file's whole line replaces it)
+      if (elsewhere.has(L.m)) continue;
       // (so: its import asked for the starter lines to be off; js/own.js undoChange needs to know which imports did)
       out.lines[h] = { m: L.m, n: L.n, g: L.g, src: 'pgn', at, i: i++, imp, ...(startersOff ? { so: true } : {}) };
       last = Math.max(last, at);
@@ -302,6 +305,7 @@ export function planImport({ chapters, trees, docs = {}, startersOff = false, no
     // where each line of the file ends up
     for (const [h, L] of map) {
       const row = res.rows[L.ch], miss = missing(L.m, seen, T.side, skip), added = taught.has(h);
+      if (elsewhere.has(L.m)) { row.have++; res.have++; continue; }
       if (added) row.add++;
       if (miss >= 0) {
         const { pos } = walkPiece({ moves: L.m }), moves = seen.get(pos[miss]);

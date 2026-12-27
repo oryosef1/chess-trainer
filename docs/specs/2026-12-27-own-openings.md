@@ -62,6 +62,8 @@ Not planned: a tree editor, fetching a study by link, sharing lines.
 - `base`: are the built-in or starter lines on? They are never copied. An imported line says whether its import asked for them to be off (`so`): Undo of an import turns them on when no line of such an import is left. The player's own tap on the switch after an import stays.
 - `ans`: the player's answer in one position.
 - `acc`: a file had more than one move in a position. `san` is asked, the moves in `too` count as right and have no card. It is written at the import, so the order of lines and of devices cannot change which move is asked. A change by the player in that position replaces them all.
+- Where the app's lines themselves have two moves in one position (they meet by another move order) and a file has only those moves there, nothing changes: both stand, no `acc` is written. So a saved opening brought back stops none of the app's lines.
+- A line that another opening of the same colour already shows (kept from the board by another move order) is not added a second time.
 - `off`: removed, but kept for undo.
 - PGN comments go in separate documents, `own-<treeKey>-c1` and so on, up to 300 KB each; words are kept once, with every import that brought them, and a copy merged from several devices stays under 900 KB (the newest notes go first). They are not stored before step 3.
 - The document is written as one text (`__json`), with its id and kind beside it, as the move cards are: field by field, each entry would get index entries of its own, and one document may have 40,000. Both forms are read.

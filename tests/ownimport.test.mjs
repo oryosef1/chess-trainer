@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readPgnSync } from '../js/pgntree.js';
 import { chaptersOf, linesOfChapter, readLines, planImport, bytesOf, MAX_LINES, LINE_CAP } from '../js/ownimport.js';
-import { setOpenings, addedToLearn, applyOwn, changes, undoChange, revert, record, propose, mergeOwn, setBase, emptyDoc, cleanName } from '../js/own.js';
+import { setOpenings, addedToLearn, applyOwn, changes, undoChange, revert, record, propose, mergeOwn, setBase, emptyDoc, cleanName, lineKey } from '../js/own.js';
 import { buildRegistry, ensureCards, gradeGame, posKey, walkPiece } from '../js/cards.js';
 import { openingPgn } from '../js/ownpgn.js';
 import { dress } from '../js/ownname.js';
@@ -508,14 +508,14 @@ test('every family a line of his can be named by has Hebrew', async () => {
   const { HE } = await import('../js/i18n-he.js');
   const table = JSON.parse(readFileSync(new URL('../data/openings.json', import.meta.url))).n;
   const families = new Set(Object.values(table).map(n => n.replace(/^[A-E]\d\d /, '').split(/[:,]/)[0].replace(/ (?:Defense|Defence|Game|Opening)$/, '').trim()));
-  assert.deepEqual([...families].filter(f => !HE[`${f}: ⟦0⟧`]), []);
+  assert.deepEqual([...families].filter(f => !HE[`${f.replace(/'/g, '’')}: ⟦0⟧`]), []); // (’ as a shown name writes it)
 });
 
 test('the Hebrew names of the families are written one way (docs/he-glossary.md)', async () => {
   const { HE } = await import('../js/i18n-he.js');
   const table = JSON.parse(readFileSync(new URL('../data/openings.json', import.meta.url))).n;
   const he = Object.fromEntries([...new Set(Object.values(table).map(n => n.replace(/^[A-E]\d\d /, '').split(/[:,]/)[0].replace(/ (?:Defense|Defence|Game|Opening)$/, '').trim()))]
-    .map(f => [f, HE[`${f}: ⟦0⟧`].replace(': ⟦0⟧', '')]));
+    .map(f => [f, HE[`${f.replace(/'/g, '’')}: ⟦0⟧`].replace(': ⟦0⟧', '')]));
   assert.equal(he['Kádas'], 'קאדאש'); // (Hungarian s is sh; קדש is read "Kadesh")
   // a compound is joined by a maqaf, as in the glossary
   assert.deepEqual(Object.values(he).filter(v => /[א-ת]-[א-ת]/.test(v)), []);
@@ -524,4 +524,37 @@ test('the Hebrew names of the families are written one way (docs/he-glossary.md)
   assert.deepEqual(Object.entries(he).filter(([f, v]) => /Gambit.*(Accepted|Declined)/.test(f) && !/ה(?:מקובל|מסורב)$/.test(v)).map(x => x[1]), []);
   // a family called by an animal has no article, like every other name
   for (const f of ['Rat', 'Lion', 'Vulture', 'Fried Fox', 'Hippopotamus', 'Kangaroo', 'Lemming', 'Pterodactyl']) assert.ok(he[f] && !/^ה(?!יפופ)| ה/.test(he[f]), `${f}: ${he[f]}`);
+});
+
+test('what the app saved, brought back with one line more: the app’s own lines do not stop, though they have two moves in one position', () => {
+  // (two of the app's lines meet by another move order, with another move there: both stay, as in the file, while the app's lines are on)
+  const more = '1. e4 a5 2. d4 h5 3. Nf3';
+  const text = openingPgn([{ name: APP.name, side: 'w', P: WPIECES }]) + game(more, W);
+  const res = planImport({ chapters: chapters(text), trees: [APP], now: 1000, imp: 'i1' });
+  assert.deepEqual([res.lines, res.stops], [1, { n: 0, at: null }]);
+  const now = applyOwn(APP.P, APP.order, res.writes.white, APP);
+  assert.deepEqual([now.cut.length, now.gone.length], [0, 0]);
+  // with the app's lines off, one move is asked there and the other counts too, as for any file
+  const off = planImport({ chapters: chapters(text), trees: [APP], startersOff: true, now: 1000, imp: 'i1' });
+  const alone = applyOwn(APP.P, APP.order, off.writes.white, APP);
+  assert.ok(alone.also && alone.also.size >= 1, 'the other move counts too');
+});
+
+test('a line the Open Sicilian holds by another move order is not added again to White when the saved file comes back', () => {
+  // (kept from the board on the Sicilian's page: its moves start 1.e4 e5, so a file read by its moves would send it to White)
+  const m = 'e4 e5 Nf3 c5 h3', pos = walkPiece({ moves: m }).pos[4];
+  const docs = { najdorf: { ...emptyDoc('own-najdorf-s'), last: 3000, lines: { [lineKey(m)]: { m, src: 'add', at: 3000 } }, ans: { [pos]: { san: 'h3', at: 3000, back: null } } } };
+  // (the app parks its 2.c3 lines while the Open Sicilian is on)
+  const trees = [{ ...APP, P: WPIECES.filter(x => !x.id.startsWith('w-al-')) }, { ...SIC, id: 'own-najdorf-s', name: 'Open Sicilian', skip: 0 }];
+  const page = trees.map(T => { const r = applyOwn(T.P, T.order, docs[T.key] || emptyDoc(T.id), T); return { name: T.name, side: 'w', P: r ? r.P : T.P, ans: r && r.ans, also: r && r.also }; });
+  assert.ok(page[1].P.some(x => x.own && x.moves === m));
+  const res = planImport({ chapters: chapters(openingPgn(page)), trees, docs, now: 5000, imp: 'i2' });
+  assert.deepEqual([res.lines, Object.keys(res.writes), res.stops.n, res.left], [0, [], 0, []]);
+});
+
+test('his change behind a position where the app’s lines have two moves comes back with the saved file', () => {
+  const m = 'e4 e5 Nf3 Nc6 Bc4 Nf6 d4 d6 O-O exd4 Nxd4 Be7 Nc3 O-O h3 Nxd4 Re1', pos = walkPiece({ moves: m }).pos[16];
+  const mine = { ...emptyDoc('own-white-s'), last: 3000, lines: { [lineKey(m)]: { m, src: 'add', at: 3000 } }, ans: { [pos]: { san: 'Re1', at: 3000, back: null } } };
+  const back = plan(exported(APP, mine), { trees: [APP] }).writes.white;
+  assert.ok(applied(APP, back).P.some(x => (x.moves + ' ').startsWith(m + ' ')), 'the line with his move');
 });
