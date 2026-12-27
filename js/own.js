@@ -39,10 +39,10 @@ const liveLines = doc => live(doc.lines).map(([h, e]) => ({ h, e, P: typeof e.m 
   .sort((a, b) => num(a.e.at) - num(b.e.at) || (a.h < b.h ? -1 : a.h > b.h ? 1 : 0));
 
 // how many moves of a line stay: all of them, or those before the first move of his that an answer replaces. It ends on his move.
-function keptLength(P, m, ans, side, skip) {
+function keptLength(P, m, ans, side, skip, cutAt = null) {
   const w = walkPiece(P);
   let n = m.length;
-  for (let i = first(side, skip); i < m.length; i += 2) { const a = ans.get(w.pos[i]); if (a !== undefined && a !== m[i]) { n = i; break; } }
+  for (let i = first(side, skip); i < m.length; i += 2) { const a = ans.get(w.pos[i]); if (a !== undefined && a !== m[i]) { n = i; if (cutAt) cutAt.add(w.pos[i]); break; } }
   if (n === m.length) return n;
   while (n > 0 && !isMine(side, n - 1)) n--;
   return n;
@@ -82,16 +82,33 @@ function lineName(P, known, side, skip) {
   return 'With ' + plyText(at, m[at]);
 }
 // base: the tree's own lines (never changed); order: its learning order or undefined; T: { key, side, skip }.
-// -> null when the document changes nothing, else { P, order, own: [ids of his lines], cut: [ids that end early], gone: [ids with nothing left] }
+// -> null when the document changes nothing, else { P, order, own: [ids of his lines], cut: [ids that end early], gone: [ids with nothing left],
+// ans: the answers in force (position -> move) }
 export function applyOwn(base, order, doc, T) {
   if (isEmpty(doc)) return null;
   const sig = JSON.stringify([T.key, T.side, T.skip || 0, doc.ans, doc.lines, order || null]), hit = memo.get(base);
   if (hit && hit.sig === sig) return hit.res;
   const { side } = T, skip = T.skip || 0, mine = liveLines(doc);
   const ans = answersIn(doc, [...base, ...mine.map(x => x.P)], side, skip);
-  const out = [], cut = [], gone = new Map(), own = [];
+  // an answer that ends lines while no line plays it (the line it came with ends before it) is not in force: worked out again without it
+  let r = build(base, order, mine, ans, T);
+  for (;;) {
+    const have = played(r.P, side, skip), idle = [...ans].filter(([pos, san]) => r.cutAt.has(pos) && !have.has(pos + ' ' + san));
+    if (!idle.length) break;
+    for (const [pos] of idle) ans.delete(pos);
+    r = build(base, order, mine, ans, T);
+  }
+  const { cutAt, ...rest } = r, res = { ...rest, ans };
+  memo.set(base, { sig, res });
+  return res;
+}
+// One position has one move of his. Two writes that never met (two devices, a removal taken back) can leave two of his lines with different moves
+// there: a line of his ends before its first move that differs from a built-in line still in force or from a later line of his.
+function build(base, order, mine, ans, T) {
+  const { side } = T, skip = T.skip || 0;
+  const out = [], cut = [], gone = new Map(), own = [], cutAt = new Set();
   for (const P of base) {
-    const m = movesOf(P), n = keptLength(P, m, ans, side, skip);
+    const m = movesOf(P), n = keptLength(P, m, ans, side, skip, cutAt);
     if (n === m.length) out.push(P);
     else if (!teaches(P.from || 0, n, side, skip)) gone.set(P.id, P.requires);
     else { out.push(cutPiece(P, m.slice(0, n))); cut.push(P.id); }
@@ -103,11 +120,20 @@ export function applyOwn(base, order, doc, T) {
     m.forEach((san, i) => { const t = P.why && P.why[san]; if (t !== undefined && !book.has(w.pos[i] + ' ' + san)) book.set(w.pos[i] + ' ' + san, t); });
   }
   const known = played(builtIn, side, skip);
-  for (const { h, e, P } of mine) {
-    const all = movesOf(P);
-    let n = keptLength(P, all, ans, side, skip);
+  const held = new Map(), hold = (P, n) => { const m = movesOf(P), w = walkPiece(P); for (let i = first(side, skip); i < n; i += 2) (held.get(w.pos[i]) || held.set(w.pos[i], new Set()).get(w.pos[i])).add(m[i]); };
+  for (const P of builtIn) hold(P, movesOf(P).length);
+  const lengths = new Map();
+  for (const { h, P } of mine.slice().reverse()) { // the latest first: it wins
+    const m = movesOf(P), w = walkPiece(P);
+    let n = keptLength(P, m, ans, side, skip);
+    for (let i = first(side, skip); i < n; i += 2) { const s = held.get(w.pos[i]); if (s && !s.has(m[i])) { n = i; break; } }
     while (n > 0 && !isMine(side, n - 1)) n--;
     if (!teaches(0, n, side, skip)) continue;
+    lengths.set(h, n); hold(P, n);
+  }
+  for (const { h, e, P } of mine) {
+    const all = movesOf(P), n = lengths.get(h);
+    if (!n) continue;
     const m = all.slice(0, n), moves = m.join(' ');
     if (builtIn.some(U => U.moves === moves || U.moves.startsWith(moves + ' ')) || out.some(U => U.moves === moves)) continue;
     let from = out.reduce((a, U) => Math.max(a, common(movesOf(U), m)), 0);
@@ -121,9 +147,7 @@ export function applyOwn(base, order, doc, T) {
   const need = (ids, seen = new Set()) => ids.flatMap(r => (!gone.has(r) ? [r] : seen.has(r) ? [] : need(gone.get(r), seen.add(r))));
   const P = out.map(U => (U.requires.some(r => gone.has(r)) ? { ...U, requires: [...new Set(need(U.requires))] } : U));
   const ids = new Set(P.map(U => U.id));
-  const res = { P, order: order && [...order.filter(id => ids.has(id)), ...own], own, cut, gone: [...gone.keys()] };
-  memo.set(base, { sig, res });
-  return res;
+  return { P, order: order && [...order.filter(id => ids.has(id)), ...own], own, cut, gone: [...gone.keys()], cutAt };
 }
 
 /* ---------- a move on the board that is not yet his ---------- */
@@ -137,6 +161,11 @@ function answersOf(T) {
   }
   return map;
 }
+// The first moves of a gambit (T.skip half-moves) are played by the lines of W. leadsTo: his moves among them are still what W's lines play;
+// startsBy: one of them is played at `pos`, and it is not `san`
+const lead = T => { const P = T.P[0], m = movesOf(P), w = walkPiece(P), out = []; for (let i = first(T.side); i < (T.skip || 0); i += 2) out.push([w.pos[i], m[i]]); return out; };
+export const leadsTo = (W, T) => lead(T).every(([pos, san]) => { const s = answersOf(W).get(pos); return !s || s.has(san); });
+export const startsBy = (T, pos, san) => lead(T).some(([p, m]) => p === pos && m !== san);
 // trees: [{ key, side, skip, gambit, P }] of the side he plays, as they are now; path: the SAN moves from the start; pref: the tree a game
 // with these moves belongs to. -> null (the lines play all of it, or it has no move of his), or
 // { kind: 'change' | 'add', key, ply, san, was (the move replaced), pos, m (the line to keep, from move 1), stop (ids of lines that end here) }
@@ -223,7 +252,7 @@ export function undoChange(doc, ref, base, T, now) {
 export function changes(doc, base, order, T) {
   if (!doc) return [];
   const res = applyOwn(base, order, doc, T), shown = new Set(res ? res.P.filter(P => P.own).map(P => P.own) : []), out = [];
-  const lines = liveLines(doc), ans = answersIn(doc, [...base, ...lines.map(x => x.P)], T.side, T.skip || 0);
+  const lines = liveLines(doc), ans = res ? res.ans : new Map();
   for (const [pos, e] of live(doc.ans)) {
     if (ans.get(pos) !== e.san) continue;
     let ply = null;

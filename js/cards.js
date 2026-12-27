@@ -143,6 +143,13 @@ export function pieceCardIds(reg, P) {
 }
 const ply = (card, P) => (card.pieces.find(p => p.P.id === P.id) || { ply: 0 }).ply;
 
+// The marker that a piece is learned, or undefined. A line his own changes had cut short when he learned it carries `n`, the half-moves it had: once
+// it is longer again (the change undone), its marker says nothing, for the moves after were never taught.
+export function learnedMark(deck, P) {
+  const it = deck['k-' + P.id];
+  return it && it.n && P.moves && P.moves.split(' ').length > it.n ? undefined : it;
+}
+
 /* ---- moving old progress over, and making cards for a learned piece ("ensure cards") ---- */
 // trees: [{ key, P, side, reg }]; deck: { 'k-<piece>': item }; cards: { [treeKey]: { [id]: card } } (changed in place).
 // Never overwrites a card. Returns { changed: [treeKey], created, cardsV: 1 }.
@@ -150,7 +157,7 @@ export function ensureCards({ trees, deck, cards, cardsV, today, now }) {
   const changed = new Set(); let created = 0;
   for (const T of trees) {
     const store = (cards[T.key] ||= {});
-    const learned = T.P.filter(P => deck['k-' + P.id]);
+    const learned = T.P.filter(P => learnedMark(deck, P));
     if (!learned.length) continue;
     const want = new Map(); // card id -> candidate states from the pieces that contain it
     for (const P of learned) for (const id of pieceCardIds(T.reg, P)) { if (store[id]) continue; (want.get(id) || want.set(id, []).get(id)).push(deck['k-' + P.id]); }

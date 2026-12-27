@@ -1590,7 +1590,7 @@ function route(nav) {
   const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, weekly: vWeekly, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: vNajdorf, najline: vWhiteLine, evans: vEvans, vienna: vVienna, evansline: vWhiteLine, viennaline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: () => vPuzzles('tactics'), tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => swapTo('#train'), structure: (a, b) => structUI().route(startsStruct(a, b), b), slow: () => SLOW.run() };
   Object.assign(views, PERSON.views);
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'evans', 'evansline', 'vienna', 'viennaline', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
-  else if ((name === 'evans' || name === 'vienna') ? !mayGambit() : (name === 'evansline' || name === 'viennaline') && TREES[name.slice(0, -4)].off) swapTo('#openings'); // (a gambit not started has its own page with the Start button, and no line pages)
+  else if ((name === 'evans' || name === 'vienna') ? !mayGambit() || TREES[name].notHis : (name === 'evansline' || name === 'viennaline') && TREES[name.slice(0, -4)].off) swapTo('#openings'); // (a gambit not started has its own page with the Start button, and no line pages)
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) swapTo('#openings'); // (replace: Back must not land on the address that sends him on again)
   else if (h === 'me-data') (FROM === 'settings-data' ? history.back() : swapTo('#settings-data')); // (Your data lives in Settings since step 6; from that very page: no second copy of it in the history)
   else if (!deskSplit(h, views)) orNoData((views[name] || vToday)(...args), h);
@@ -4064,7 +4064,7 @@ function vOpenings() {
     return { route: T.route, key: T.key, crest: treeCrest(T), name: T.name, role: /^Your answer to /.test(T.sub) ? T.sub : '', due: sumOf(js, t => treeDue(t).length), learned: r.n, more: r.more, total: r.total };
   };
   const rows = allTrees().filter(T => !(white && T === TREES.najdorf) && !T.gambit).map(rowOf);
-  const gambits = mayGambit() ? RC.GAMBITS.filter(k => RC.gambitListed(S.meta.gambits, k)).map(k => TREES[k]).map(T => ({ key: T.key, route: T.route, name: T.name, line: GAMBIT_TEXT[T.key].line, row: T.off ? null : rowOf(T) })) : [];
+  const gambits = mayGambit() ? RC.GAMBITS.filter(k => RC.gambitListed(S.meta.gambits, k) && !TREES[k].notHis).map(k => TREES[k]).map(T => ({ key: T.key, route: T.route, name: T.name, line: GAMBIT_TEXT[T.key].line, row: T.off ? null : rowOf(T) })) : [];
   const coming = prepsToday().map(p => { const R = prepReady(p), d = prepDaysLeft(p); return { id: p.id, name: p.name, head: PT.head(R.n, R.all.pct), when: d === 0 ? PT.gameToday : d === 1 ? PT.gameTomorrow : PT.daysLeft(d) }; });
   const asked = PR.askable(prepsAll(), localDate())[0];   // one question at a time
   const ask = asked ? { id: asked.id, name: asked.name, date: shortDateL(new Date(asked.date + 'T12:00').getTime()) } : null;
@@ -4745,6 +4745,8 @@ function applyRep() {
     for (const k of ['najdorf', ...RC.GAMBITS]) TREES[k].off = true;
     Object.assign(TREES.white, { noE4: true, sub: '' }, TREES.white.starter ? {} : { name: 'White with 1.' + whiteFirst() });
   }
+  // a gambit starts with moves of his own White: when he plays another move there now, it is off, its progress kept
+  for (const k of RC.GAMBITS) { const T = TREES[k], W = TREES.white; T.notHis = !W.off && !!W.own && OWN.leadsTo({ ...W, P: W.base }, T) && !OWN.leadsTo(W, T); if (T.notHis) T.off = true; }
   matchCache.clear(); for (const k of Object.keys(slotBooks)) delete slotBooks[k];
 }
 // one document per tree (the starter repertoire's trees, under the same keys, have their own)
@@ -4771,7 +4773,10 @@ function ownOffer(path, color) {
   const pref = treeForGame({ color, san: path });
   const p = OWN.propose(activeTrees().filter(T => T.side === color), path, pref && pref.key);
   // a first move other than 1.e4 takes the Open Sicilian's lines with it (applyRep): the sheet counts them too
-  if (p && p.kind === 'change' && color === 'w' && p.ply === 0 && p.san !== 'e4' && !TREES.najdorf.off) p.stop = [...p.stop, ...TREES.najdorf.P.map(P => P.id)];
+  // (and every gambit that starts with the replaced move)
+  if (p && p.kind === 'change' && color === 'w') for (const T of [TREES.najdorf, ...RC.GAMBITS.map(k => TREES[k])]) {
+    if (!T.off && T.key !== p.key && (T.gambit ? p.key === 'white' && OWN.leadsTo(TREES.white, T) && OWN.startsBy(T, p.pos, p.san) : p.ply === 0 && p.san !== 'e4')) p.stop = [...p.stop, ...T.P.map(P => P.id)];
+  }
   return p;
 }
 function ownSave(id, doc) { S.deck[id] = doc; store.put('deck', id, doc).catch(() => {}); ownChanged(); }
@@ -4839,7 +4844,10 @@ function ownList(onClose) {
     })),
   });
 }
-const pieceItem = P => S.deck['k-' + P.id]; // the marker that a piece is learned; the schedule lives in the move cards
+const pieceItem = P => CD.learnedMark(S.deck, P); // the marker that a piece is learned; the schedule lives in the move cards
+// a line his changes cut short, learned: how much of it was taught (js/cards.js learnedMark), unless he had learned the whole line before
+const halfMoves = P => P.moves.split(' ').length;
+const fullyLearned = P => { const it = S.deck['k-' + P.id]; return !!it && !it.n; };
 const treeLearned = T => T.P.filter(P => pieceItem(P)); // taught: what is unlocked, due, sparred. What he is shown is rememberedIn
 // What he remembers (docs/specs/2026-12-24-remembering-openings.md, change 4): of the taught lines of these trees, those whose every own move is
 // held today. Worked out once per redraw. lines: other lines of the tree than T.P (the parked Alapin)
@@ -4880,7 +4888,7 @@ function applyResets() {
   for (const T of allTrees()) {
     const r = resetOf(T); if (!r) continue;
     const { lines, ids } = takenBy(T, r);
-    for (const P of lines) if (OR.isOld(pieceItem(P), r.at)) delete S.deck['k-' + P.id];
+    for (const P of lines) if (OR.isOld(S.deck['k-' + P.id], r.at)) delete S.deck['k-' + P.id];
     const m = cardsOf(T); for (const id of Object.keys(OR.splitOld(m, ids, r.at).gone)) delete m[id];
   }
 }
@@ -5002,7 +5010,7 @@ function markKnown() {
       if (!P.own || pieceItem(P)) continue;
       const ids = CD.pieceCardIds(reg, P);
       if (!ids.length || !ids.every(id => m[id])) continue;
-      const at = Math.max(...ids.map(id => m[id].learnedAt || 0)) || Date.now(), item = { id: 'k-' + P.id, kind: 'caro2', piece: P.id, due: addDays(localDate(), 1), step: -1, reps: 0, lapses: 0, learnedAt: at };
+      const at = Math.max(...ids.map(id => m[id].learnedAt || 0)) || Date.now(), item = { id: 'k-' + P.id, kind: 'caro2', piece: P.id, due: addDays(localDate(), 1), step: -1, reps: 0, lapses: 0, learnedAt: at, n: halfMoves(P) };
       S.deck[item.id] = item; store.put('deck', item.id, item).catch(() => {});
     }
   }
@@ -5070,9 +5078,10 @@ function joinLesson(P0) {
     const kids = T.P.filter(N => N.requires.includes(P.id) && N.moves.startsWith(P.moves + ' ') && !pieceItem(N) && N.requires.every(r => r === P.id || pieceItem({ id: r })));
     if (!kids.length) break;
     also.push(P);
+    const were = also.map(L => S.deck['k-' + L.id]);
     for (const L of also) S.deck['k-' + L.id] = { piece: L.id }; // for a moment: which line comes next once these are learned
     const next = treeNextAny(T);
-    for (const L of also) delete S.deck['k-' + L.id];
+    also.forEach((L, i) => { if (were[i]) S.deck['k-' + L.id] = were[i]; else delete S.deck['k-' + L.id]; });
     P = kids.includes(next) ? next : kids[0];
   }
   return { P, also };
@@ -5471,7 +5480,7 @@ function runPieces(queue, { onDone = null } = {}) {
 // opts: treeKeys (only these trees), only (a Set of piece ids), pending (also the new moves waiting for their second look), nothing (the message when nothing is due)
 function reviewMoves({ only = null, treeKeys = null, pending = false, nothing = 'Nothing is due right now.' } = {}) {
   const TS = (treeKeys || only ? allTrees() : planTrees()).filter(T => !treeKeys || treeKeys.includes(T.key)); // one tree or one line: any tree; else the daily plan's
-  const learned = new Set(Object.values(S.deck).filter(x => x.kind === 'caro2').map(x => x.piece));
+  const learned = new Set(TS.flatMap(treeLearned).map(P => P.id));
   const cap = only || treeKeys ? null : planTake('cards'); // from Today's plan: the planned number of cards
   const out = CD.buildRuns({ regs: TS.map(regOf), cards: Object.fromEntries(TS.map(T => [T.key, cardsOf(T)])), learned, ...nowCtx(), pending, only, ...(cap ? { max: cap.n } : {}) });
   if (!out.runs.length) { for (const x of view.querySelectorAll('.lblock')) x.remove(); const p = document.createElement('p'); p.className = 'banner stop lblock'; p.textContent = nothing; view.prepend(p); return; }
@@ -6155,7 +6164,7 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
     paceStop(made.length); const dl = daily(); if (planTrees().includes(T)) { dl.newMoves = (dl.newMoves || 0) + made.length; (dl.newBy ||= {})[T.key] = (dl.newBy[T.key] || 0) + made.length; } saveMeta(); // a prep that is off is outside the budget
     addXP(2 * made.length, 'new moves');
     for (const L of [...also, P0]) {
-      const item = { id: 'k-' + L.id, kind: 'caro2', piece: L.id, due: addDays(ctx.today, 1), step: -1, reps: 0, lapses: 0, learnedAt: ctx.now };
+      const item = { id: 'k-' + L.id, kind: 'caro2', piece: L.id, due: addDays(ctx.today, 1), step: -1, reps: 0, lapses: 0, learnedAt: ctx.now, ...((L.cut || L.own) && !fullyLearned(L) ? { n: halfMoves(L) } : {}) };
       S.deck[item.id] = item; store.put('deck', item.id, item).catch(() => {});
     }
     return made;

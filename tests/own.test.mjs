@@ -2,8 +2,8 @@
 // The lines here are made up for the tests.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyOwn, propose, record, removeLine, revert, undoChange, changes, mergeOwn, emptyDoc, isEmpty, lineKey } from '../js/own.js';
-import { buildRegistry, walkPiece } from '../js/cards.js';
+import { applyOwn, propose, record, removeLine, revert, undoChange, changes, mergeOwn, emptyDoc, isEmpty, lineKey, leadsTo, startsBy } from '../js/own.js';
+import { buildRegistry, walkPiece, learnedMark, ensureCards } from '../js/cards.js';
 import { WPIECES, WORDER } from '../js/white.js';
 
 const L = (id, moves, from, requires = [], more = {}) => ({ id, name: id, group: 'G', requires, moves, from, why: {}, ...more });
@@ -198,4 +198,56 @@ test('a kept move\'s sentence that names a move no longer played goes with it; o
   const s = run(doc, base).P.find(P => P.id === 's');
   assert.equal(s.moves, 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3');
   assert.deepEqual(s.why, { Nf3: 'Hits the pawn on e5.' });
+});
+
+// his moves in each position of these lines
+const twice = P => { const at = new Map(); for (const x of P) { const m = x.moves.split(' '), w = walkPiece(x); for (let i = 0; i < m.length; i += 2) (at.get(w.pos[i]) || at.set(w.pos[i], new Set()).get(w.pos[i])).add(m[i]); } return [...at.values()].filter(s => s.size > 1).map(s => [...s].sort().join('|')); };
+const E0 = emptyDoc('own-white');
+
+test('one position never has two of his moves: a line removed after two changes, two devices, a removal taken back', () => {
+  assert.deepEqual(twice(BASE), []);
+  // changed twice, then the second line removed: the built-in move again, not the first change beside it
+  const two = make(make(E0, 'e4 e5 Nf3 Nc6 d4', 1).doc, 'e4 e5 Nf3 Nc6 Bb5', 2).doc;
+  const gone = removeLine(two, run(two).P.find(x => x.own).own, 3);
+  assert.deepEqual(moves(run(gone).P), moves(BASE));
+  // two devices change the same move; after merging, the later one is undone
+  const a = make(E0, 'e4 e5 Nf3 Nc6 d4', 1).doc, b = make(E0, 'e4 e5 Nf3 Nc6 Bb5', 2).doc, both = mergeOwn(a, b);
+  assert.deepEqual(twice(run(both).P), []);
+  assert.ok(run(both).P.some(x => x.moves === 'e4 e5 Nf3 Nc6 Bb5') && !run(both).P.some(x => x.moves.includes('d4')));
+  const back = undoChange(both, changes(both, BASE, undefined, TREE).find(x => x.t === 'ans'), BASE, TREE, 3);
+  assert.deepEqual(moves(run(back).P), moves(BASE));
+  // two devices add different moves where his lines have none: the later one is in force, on both
+  const c = make(E0, 'e4 e5 Nf3 h5 d4', 1).doc, d = make(E0, 'e4 e5 Nf3 h5 Bc4', 2).doc;
+  for (const doc of [mergeOwn(c, d), mergeOwn(d, c)]) assert.deepEqual(run(doc).P.filter(x => x.own).map(x => x.moves), ['e4 e5 Nf3 h5 Bc4']);
+  // added, removed, another added, the removal taken back: the line taken back is the later word
+  const one = make(E0, 'e4 e5 Nf3 h5 d4', 1).doc, out = removeLine(one, lineKey('e4 e5 Nf3 h5 d4'), 2), other = make(out, 'e4 e5 Nf3 h5 Bc4', 3).doc;
+  const taken = undoChange(other, changes(other, BASE, undefined, TREE).find(x => x.removed), BASE, TREE, 4);
+  assert.deepEqual(run(taken).P.filter(x => x.own).map(x => x.moves), ['e4 e5 Nf3 h5 d4']);
+});
+
+test('changing a move back to the built-in one brings its lines back, and the new line follows them', () => {
+  const there = make(E0, 'e4 e5 Nf3 Nc6 Bb5', 1).doc, back = make(there, 'e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5', 2).doc;
+  assert.deepEqual(moves(run(back).P), moves(BASE));
+});
+
+test('a line learned while a change had cut it short is not learned once it is whole again', () => {
+  const deck = { 'k-b': { id: 'k-b', learnedAt: 1, n: 7 }, 'k-c': { id: 'k-c', learnedAt: 1 } }, b = BASE[1];
+  assert.equal(learnedMark(deck, b), undefined);
+  assert.equal(learnedMark(deck, { ...b, moves: b.moves.split(' ').slice(0, 7).join(' ') }), deck['k-b']);
+  assert.equal(learnedMark(deck, BASE[2]), deck['k-c']);
+  assert.equal(learnedMark(deck, BASE[0]), undefined);
+  const cards = { white: {} };
+  const r = ensureCards({ trees: [{ key: 'white', side: 'w', P: [b], reg: buildRegistry({ key: 'white', side: 'w', P: [b] }) }], deck, cards, cardsV: 1, today: '2026-01-02', now: 5 });
+  assert.deepEqual([r.created, cards.white], [0, {}], 'no card for a move he was never taught');
+});
+
+test('a gambit is his while his lines still play its first moves', () => {
+  const G = { key: 'evans', side: 'w', skip: 6, gambit: true, P: [L('g', 'e4 e5 Nf3 Nc6 Bc4 Bc5 b4', 6)] }, W = { ...TREE, P: BASE };
+  assert.equal(leadsTo(W, G), true);
+  const p = propose([W, G], 'e4 e5 Nf3 Nc6 Bb5'.split(' ')), after = { ...TREE, P: run(record(E0, p, 1)).P };
+  assert.equal(startsBy(G, p.pos, p.san), true);
+  assert.equal(leadsTo(after, G), false);
+  const q = propose([W, G], 'e4 e5 Nf3 Nc6 Bc4 Nf6 O-O'.split(' '));
+  assert.equal(startsBy(G, q.pos, q.san), false);
+  assert.equal(leadsTo({ ...TREE, P: run(record(E0, q, 1)).P }, G), true);
 });
