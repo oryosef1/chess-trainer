@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from '../lib/chess.js';
-import { CLEAR_WIN, realGain, winsClearly, matesNow, mineWinsToo, mayWin, judgeWin, realPunish, proofSays } from '../js/punwin.js';
+import { CLEAR_WIN, realGain, winsClearly, matesNow, mineWinsToo, mayWin, judgeWin, realPunish, proofSays, provenWin } from '../js/punwin.js';
 import { punishItem } from '../js/conv.js';
 import { T } from '../js/convtext.js';
 
@@ -33,7 +33,7 @@ test('clearly winning and material, or mate: both are needed', () => {
 test('a lost cause is not searched; the move of the game is judged like any other', async () => {
   const r = rec(BEST, { uci: 'b1b6', win: 60 });
   assert.equal(mayWin(r, TWO, 'b1b6'), false);                                  // the stored lines say it is not winning
-  assert.equal(mayWin(rec({ ...BEST, win: 70 }), TWO, 'b1b6'), false);          // not even the best move is clearly winning
+  assert.equal(mayWin(rec({ ...BEST, win: 69 }), TWO, 'b1b6'), false);          // not even the best move is winning
   assert.equal(mayWin(r, TWO, 'e1f1'), true);
   assert.equal((await ask('b1b6', { rec: rec(BEST, { uci: 'b1b6', win: 96 }), mine: 'b1b6' })).ok, true);
   assert.equal((await ask('b1b6', { rec: r, mine: 'b1b6' })).ok, false);       // and refused like any other when it throws the win away
@@ -56,12 +56,30 @@ test('a move the lines do not hold is searched with the best one; without an eng
   assert.equal((await ask('b1b6', { search: async () => ({ l: [] }) })).ok, false);
   assert.equal((await ask('b1b6', { search: async () => { throw new Error('off'); } })).ok, false);
   // clearly winning but nothing won: refused
-  assert.equal((await ask('e1e2', { mine: 'e1f1', search: async () => ({ l: [line(900, 'd1d5'), line(700, 'e1e2', 'g8g7')] }) })).ok, false);
+  assert.equal((await ask('e1e2', { mine: 'e1f1', search: async () => ({ l: [line(900, 'd1d5'), line(450, 'e1e2', 'g8g7')] }) })).ok, false);
 });
 
 const game = (uci, san, after) => ({
   id: 'x', color: 'w', startFen: '3r2k1/8/1b6/8/8/8/8/1Q1RK3 b - - 0 1', san: ['Rd5', san], uci: ['d8d5', uci],
   ev: [{ l: [line(0, 'b6c5')] }, { l: [line(900, 'd1d5')] }, { l: [after] }],
+});
+
+// r2qr3/...: fxe8=N is best (97 %); Qf4 and Be7 keep 92-93 % and win nothing at once: still right, never "Not this"
+test('a move within 7 % of the best that stays winning is right, whatever it wins', async () => {
+  const fen = 'r2qr3/pb2nPbk/1p1Q2pp/2n5/2B4B/5N2/P1P2PPP/1R2R1K1 w - - 1 19', cp = w => Math.round(Math.log(w / (100 - w)) / 0.00368208);
+  const best = { uci: 'f7e8n', win: 97, pv: ['f7e8n'] };
+  const judge = (uci, w, top = best) => judgeWin({ rec: rec(top), fen, uci, me: 'w', depth: 16, floor: 14,
+    search: async (f, o) => ({ l: o.only ? [line(cp(top.win), 'f7e8n'), line(cp(w), uci, 'g7f8')] : [line(cp(w), 'g7f8')] }) });
+  for (const [uci, w] of [['d6f4', 92], ['h4e7', 93]]) {
+    const J = await judge(uci, w);
+    assert.equal(J.ok, true, uci); assert.ok(J.gap > 2 && J.gap <= 7, 'gap ' + J.gap);
+  }
+  assert.equal((await judge('d6f4', 88)).ok, false);                       // 9 under: it has to win something
+  const low = { ...best, win: 75 };                                        // winning, but not by 80: a move as good still counts
+  assert.equal(mayWin(rec(low), fen, 'd6f4'), true);
+  assert.equal((await judge('d6f4', 71, low)).ok, true);
+  assert.equal((await judge('d6f4', 66, { ...best, win: 72 })).ok, false); // the win is gone
+  assert.equal((await judgeWin({ rec: rec(low, { uci: 'd6f4', win: 71, pv: ['d6f4'] }), fen, uci: 'd6f4', me: 'w', search: noSearch })).ok, true);
 });
 
 test('a moment where the move of the game wins too is not a question', () => {
@@ -95,7 +113,7 @@ test('and one that throws the point away is wrong: nothing won however far the l
   assert.equal((await bd6(['h7h6', 'e1g1', 'a7a6', 'a2a3'])).ok, false);        // the line goes on and wins nothing
   assert.equal((await bd6(['e8e4', 'c1e3', 'b6d5', 'e1g1'], { stored: 56 })).ok, false);
   // clearly winning already, a quiet move that lets the loose pieces go: refused
-  const search = async (fen, o) => o.only ? { l: [line(900, 'd1d5'), line(700, 'e1e2', 'g8g7')] } : { l: [line(700, 'b1c2', 'g7g8')] };
+  const search = async (fen, o) => o.only ? { l: [line(900, 'd1d5'), line(450, 'e1e2', 'g8g7')] } : { l: [line(450, 'b1c2', 'g7g8')] };
   assert.equal((await ask('e1e2', { search })).ok, false);
 });
 
@@ -116,6 +134,17 @@ test('a count that is not proved against every answer is not claimed', () => {
   const r = realPunish(FEN, pv, 'c', 300);
   assert.ok(r);
   assert.deepEqual(proofSays(T, FEN, r), { right: 'axb5 wins material.', answer: 'The punishment: axb5. It wins material.' });
+});
+
+// The size of the win stands, but which pieces go is the defender's choice: nothing is named. Named stays what every such answer loses.
+test('pieces are named only when every answer that holds the loss to that size loses them', () => {
+  const won = (fen, pv, credit = '') => provenWin(fen, { mate: false, gain: 2, pv: pv.split(' ') }, credit);
+  // Be3: "a knight for a pawn" is one answer of several; Bxc2: "two pawns" is one as well
+  assert.deepEqual(won('r3kb1r/5ppp/p1p1pn2/3pNb2/3q4/P1N3Q1/1PP2PPP/R1B2RK1 w kq - 0 14', 'c1e3 f6h5 e3d4 h5g3 f2g3', 'p'), { words: 'material' });
+  assert.deepEqual(won('rn2kbnr/ppp1pppp/6q1/5b2/8/2N2N2/PPPPBPPP/R1BQK1R1 b Qkq - 7 6', 'f5c2 f3h4 c2d1'), { words: 'material' });
+  assert.deepEqual(provenWin(TWO, realPunish(TWO, 'd1d5', '', 0)), { words: 'a rook', piece: 'r', square: 'd5' });
+  // a fork: the king steps out of the check and the rook goes, whatever he plays
+  assert.equal(won('r3k3/8/8/3N4/8/8/5PPP/6K1 w - - 0 1', 'd5c7 e8d7 c7a8').words, 'a rook');
 });
 
 test('the line of a proof is shown to the end of the exchange, never stopping where the next move takes back', () => {

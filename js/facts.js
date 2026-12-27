@@ -3,7 +3,7 @@
 // wins by the end of its line. Pure (no DOM); no sentence here rests on an evaluation. Hebrew: js/i18n-he-explain.js; tests/reasons.test.mjs; tools/check_reasons.mjs checks every one on real positions.
 import { Chess } from '../lib/chess.js';
 import { PIECE_NAME, attacksFrom, seeGain, nullMoveFen, captureNet, pvToSan, sameMove } from './core.js';
-import { settledTrade, tradeOf, wonWords } from './trade.js';
+import { settledTrade, tradeOf, wonWords, ORDER } from './trade.js';
 
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 const play = (c, u) => { try { return c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { return null; } };
@@ -255,6 +255,72 @@ export function winsSurely(fen, uci, need, line = null, depth = line ? 2 : 1, no
   const budget = { left: nodes, his: new Set((line || []).filter((u, i) => i && i % 2 === 0).slice(0, 3).map(u => u.slice(0, 4))) };
   work = WORK;
   try { return holds(c, need - swing(first), depth, budget) && work >= 0; } finally { work = Infinity; }
+}
+// winsSurely proves how much `uci` wins, not which pieces. Are they `words` (js/trade.js wonWords, `n` pawns net) against every answer that holds
+// the win to `n`? And, with `square`, does the piece standing there go every time? Captures and ways out of check are played, either side free to
+// stop, until the mover has taken what is named; before that he may also check or make a move of `line` (the engine's), twice. An answer that lets
+// him take more is no defence of this size, one not seen to the end is "no".
+export function namedAlways(fen, uci, words, n, credit = '', square = '', line = []) {
+  const c = new Chess(fen), first = legal(c).find(m => ALG(m.from) + ALG(m.to) === uci.slice(0, 4) && (!m.promotion || m.promotion === (uci[4] || 'q')));
+  if (!first || first.promotion) return false;
+  const named = st => {
+    const mine = {}, his = {};
+    let net = 0;
+    for (const t of ORDER) {
+      mine[t] = [...st.won].filter(x => x === t).length; his[t] = [...st.gave + credit].filter(x => x === t).length;
+      net += WORTH[t] * (mine[t] - his[t]);
+    }
+    if (net > n) return true;
+    return net === n && (!square || st.got) && wonWords({ mine, his, net, promo: false }).replace(/^the exchange \(.*\)$/, 'the exchange') === words;
+  };
+  // the mover takes (`st.at`: where the named piece stands), or the other side does
+  const taking = (st, m) => ({ won: st.won + (m.captured || ''), gave: st.gave, at: st.at, got: st.got || (!!m.captured && m.to === st.at) });
+  const losing = (st, m) => ({ won: st.won, gave: st.gave + (m.captured || ''), at: m.from === st.at ? m.to : st.at, got: st.got });
+  const later = new Set(line.filter((u, i) => i && i % 2 === 0).slice(0, 3).map(u => u.slice(0, 4)));
+  function mine(st, depth, more) {
+    const check = c.isCheck();
+    if (!check && named(st)) return true;
+    if (depth >= 8) return false;
+    const moves = legal(c).sort((a, b) => swing(b) - swing(a));
+    for (const m of moves) {
+      if (!check && !m.captured) continue;
+      if (work < 0 || m.promotion) return false;
+      make(c, m); const ok = his(taking(st, m), depth + 1, check && !m.captured, more); undo(c);
+      if (ok) return true;
+    }
+    if (check || !more) return false;
+    for (const m of moves) {
+      if (m.captured || m.promotion) continue;
+      const its = later.has(ALG(m.from) + ALG(m.to));
+      if (!its && look(c, m, true) !== 2) continue;
+      if (work < 0) return false;
+      make(c, m); const ok = his(st, depth + 1, !c.isCheck(), more - 1); undo(c);
+      if (ok) return true;
+    }
+    return false;
+  }
+  // `free`: the mover only stepped out of a check, so every move here is looked at, as after `uci` itself
+  function his(st, depth, free, more) {
+    const check = c.isCheck(), moves = legal(c);
+    if (!moves.length) return check;
+    if (mateInOne(c)) return false; // (not this count's to settle)
+    if (!check && !free && !named(st)) return false;
+    if (depth >= 8) return false;
+    for (const m of moves) {
+      if (!free && !check && !m.captured) continue;
+      if (work < 0) return false;
+      make(c, m); const ok = mateInOne(c) || mine(losing(st, m), depth + 1, more); undo(c);
+      if (!ok) return false;
+    }
+    return true;
+  }
+  const at = square ? 16 * (8 - square[1]) + square.charCodeAt(0) - 97 : -1; // (the board's own numbering)
+  work = WORK;
+  try {
+    make(c, first);
+    const st = taking({ won: '', gave: '', at, got: false }, first);
+    return his(st, 0, true, 2) && work >= 0;
+  } finally { work = Infinity; }
 }
 // my turn: is he still `need` up whatever I play?
 function holds(c, need, depth, budget) {

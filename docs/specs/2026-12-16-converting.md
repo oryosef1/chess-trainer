@@ -209,7 +209,10 @@ The first rule asked only that the evaluation jumped, so many questions had noth
 - **The sentence says what is won** (`proofSays`): "Qc2 wins the bishop on c6.", "Rxe5 wins a bishop for a pawn.", "The
   punishment: axb5. It wins two pawns.", or the mate. A piece he takes back is never called won for nothing. "His last move
   left the knight loose" is used only when that capture is all the proof wins (`looseSaysAll`). The line under Show me ends
-  where the gain is settled.
+  where the gain is settled. A piece or a trade is named only when every answer that holds the win to that size loses it
+  (`namedAlways`, `js/facts.js`); otherwise "wins material".
+- **A move about as good as the best is right.** One that still wins (70 % or more) and is within 7 win points of the best is
+  never "Not this": "Good. Nxe8 is stronger.", with a sentence about material only when every answer gives it up (`ownProof`).
 - **Few left:** puzzles fill the session (below); only without `data/conv-pz.json` does `punNewLeft` offer just the unasked
   punishments and one control.
 - **Size** (a set of 234 games): 21 punish items in the pool, 89 before. Every one was read on the board.

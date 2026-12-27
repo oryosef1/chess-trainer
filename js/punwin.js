@@ -2,15 +2,18 @@
 // to judgeWin). Used by js/conv.js (which moments are questions) and the drill's screen (js/app.js punAsk).
 // The rule: a move outside the accepted set (js/conv.js judgeMove) still counts when he stays clearly winning after it (CLEAR_WIN or more) AND
 // it mates or really wins material on the board; or when he still wins (WON_AT or more) and a longer line ends with REAL material or more won.
+// And a move that still wins and is within NEAR of the best is right whatever it wins: it is never called wrong.
 // The move he played in the game is judged like any other.
 import { Chess } from '../lib/chess.js';
 import { fensOf, winFor, takenOf } from './core.js';
 import { settledTrade, settle, wonWords, ORDER } from './trade.js';
-import { winsSurely, extendLine } from './facts.js';
-import { gradeMove, sameMove, WON_AT } from './retry.js';
+import { winsSurely, extendLine, namedAlways } from './facts.js';
+import { gradeMove, sameMove, WON_AT, TOL, MARGIN } from './retry.js';
 import { memo } from './memo.js';
 
 export const CLEAR_WIN = 80;
+export const NEAR = TOL + MARGIN;
+const near = (top, win) => win >= WON_AT && top - win <= NEAR; // still winning, and about as good as the best
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 const SHOWS = 5;   // the win has to be there after his third move: what only comes later is not this move's doing
 const SURE = 5;    // a line this long can show by itself what is won; a shorter one is proved by playing every answer (js/facts.js winsSurely)
@@ -64,8 +67,8 @@ export function mineWinsToo(g, ply) {
 // winning, or the lines already say this one no longer wins.
 export function mayWin(rec, fen, uci) {
   if (matesNow(fen, uci)) return true;
-  if (!(rec.top >= CLEAR_WIN)) return false;
   const l = rec.lines.find(x => sameMove(x.uci, uci));
+  if (!(rec.top >= CLEAR_WIN)) return rec.top >= WON_AT && (!l || near(rec.top, l.win));
   return !l || l.win >= WON_AT;
 }
 // The rule on a move the player tried. -> { ok, win, gap, pv, gain, words } ; gap: how much his chance is below the best move's, pv: a line from
@@ -77,12 +80,13 @@ export async function judgeWin({ rec, fen, uci, me, credit = '', search, ...dept
   if (matesNow(fen, uci)) return { ok: true, win: 100, gap: 0, pv: [uci] };
   const gained = pv => { const g = realGain(fen, pv, credit); return { gain: g ? g.n : 0, words: g ? wonWords(g.trade) : '' }; };
   const listed = rec.lines.find(x => sameMove(x.uci, uci));
-  if (listed && winsClearly(fen, uci, { win: listed.win, pv: [uci], credit })) return { ok: true, win: listed.win, gap: rec.top - listed.win, pv: [uci], ...gained([uci]) };
+  if (listed && (near(rec.top, listed.win) || winsClearly(fen, uci, { win: listed.win, pv: [uci], credit }))) return { ok: true, win: listed.win, gap: rec.top - listed.win, pv: [uci], ...gained([uci]) };
   const gr = await gradeMove({ fen, uci, me, lines: rec.lines.map(l => ({ pv: l.pv && l.pv.length ? l.pv : [l.uci] })), search, ...depth });
   if (gr.right == null) return { ...no, unchecked: true }; // (not a wrong move: nobody looked)
   if (!gr.after) return no;
   const win = listed ? listed.win : gr.tried, pv = [uci, ...(gr.after.pv || [])]; // (a listed move's stored value was searched far deeper)
   const gap = listed ? rec.top - listed.win : gr.best - gr.tried;
+  if (win >= WON_AT && gap <= NEAR) return { ok: true, win, gap, pv, ...gained(pv) };
   if (winsClearly(fen, uci, { win, mate: gr.after.t === 'm' && win >= CLEAR_WIN, pv, credit })) return { ok: true, win, gap, pv, ...gained(pv) };
   if (!(win >= WON_AT)) return { ok: false, win, gap, pv };
   // still winning with nothing won yet on the board: the line is searched on from its end before the move is called wrong
@@ -161,7 +165,17 @@ export function provenWin(fen, proof, credit = '') {
   const him = fen.split(' ')[1] === 'w' ? 'b' : 'w', t = settledTrade(fen, proof.pv, him, proof.pv.length, credit);
   const words = wonWords(t).replace(/^the exchange \(.*\)$/, 'the exchange');
   const one = ORDER.every(k => !t.his[k]) ? wonFact(fen, proof.pv, credit) : null;
-  return one && one.piece && VAL[one.piece] === proof.gain ? { words, piece: one.piece, square: one.square } : { words };
+  const piece = one && one.piece && VAL[one.piece] === proof.gain ? { piece: one.piece, square: one.square } : null;
+  if (/material/.test(words)) return { words, ...piece }; // (told by its size alone, which is proved)
+  // which pieces go may be his choice: name only what every answer of this size loses (js/facts.js namedAlways)
+  const always = sq => namedAlways(fen, proof.pv[0], words, t.net, credit, sq, proof.pv);
+  if (piece && always(piece.square)) return { words, ...piece };
+  return { words: always('') ? words : 'material' };
+}
+// What a move that passed without being the best wins itself, only when every answer gives that much up (a line is one defence): the proof, or null
+export function ownProof(fen, pv, credit = '') {
+  const p = realPunish(fen, pv.join(' '), '', 0, credit);
+  return p && (p.mate || winsSurely(fen, p.pv[0], p.gain + (VAL[credit] || 0), p.pv)) ? p : null;
 }
 // The sentences of a proof (T: js/convtext.js T): `right` after a right answer, `answer` after a miss
 export function proofSays(T, fen, proof, credit = '') {

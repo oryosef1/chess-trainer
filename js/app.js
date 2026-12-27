@@ -108,7 +108,7 @@ import { swapId, staticId, gameItem, staticItem, itemAt as swapItemAt, swapChips
 import { T as ST, swapSteps, swapExplain } from './swaptext.js';
 import { servedByDrill, punShown, looseSaysAll, punNewLeft, idPly, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, isPzGame, pzPid, pzItemId, pzItem, pzGame, pzRec, pzChoose, legalCount, convNumbers, convRating, pickConv, pickSpare, looseFree, looseOf, holdFloor, holdStep, holdStart, HOLD_MOVES, capturesOfMoved, holdTB, holdFloorAfter, rookNext } from './conv.js';
 import { T as CT } from './convtext.js';
-import { judgeWin, mayWin, realPunish, provenWin, proofSays, creditFor, CLEAR_WIN } from './punwin.js';
+import { judgeWin, mayWin, ownProof, provenWin, proofSays, creditFor, CLEAR_WIN } from './punwin.js';
 import { convLessonSteps } from './convlesson.js';
 import { threatStands, punSay, extendLine, betterWas } from './facts.js';
 import { moveWords, threatWords } from './anacoach.js';
@@ -10152,19 +10152,22 @@ function punAsk(it, g, rec, { header, replay, onGraded, onNext }) {
     const mv = uci ? (() => { try { return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }).san; } catch (e) { return uci; } })() : null;
     const long = await Promise.race([longer, new Promise(r => setTimeout(() => r(stored), 1500))]); if (sid !== SID) return;
     const W = punWhy(it, g, rec, long), bestUci = lines[0].uci, bestSan = W.san, rows = [];
-    let msg, demo = null;
+    let msg, demo = null, good = false;
     if (it.kind === 'punish') {
       const isBest = sameMove(uci, bestUci), cr = creditFor(g, it.ply);
       // the sentence says what is won, right or wrong; a move that passed without being the best says its own win only when it is proved too
-      const own = ok && !isBest ? realPunish(fen, (J && J.pv && sameMove(J.pv[0], uci) ? J.pv : [uci]).join(' '), '', 0, cr) : null;
+      const own = ok && !isBest ? ownProof(fen, J && J.pv && sameMove(J.pv[0], uci) ? J.pv : [uci], cr) : null;
       const fact = !ok ? null : isBest ? (W.free ? W.lead : W.says.right) : own ? proofSays(CT, fen, own, cr).right : null;
       const weaker = ok && !!J && J.gap > 5;          // passed because it wins (js/punwin.js), clearly weaker: name the stronger move
-      // the best move wins material and so does his, further down the line or less: say that much, a piece only when it is one
-      const also = weaker && !!W.words && J.gain >= 2 ? (J.words === 'a piece' ? CT.alsoPiece : CT.alsoMaterial) : null;
+      // the best move wins material and so does his: say that much when his is proved, a piece only when it is one
+      const also = weaker && !!W.words && own && !own.mate ? (provenWin(fen, own, cr).words === 'a piece' ? CT.alsoPiece : CT.alsoMaterial) : null;
+      // a move that is not the best and proves no win of its own: "Good.", and the stronger move; nothing about material
+      const listed = lines.find(l => sameMove(l.uci, uci)), gap = J && J.gap != null ? J.gap : listed ? lines[0].win - listed.win : 0;
+      good = ok && !isBest && !own && gap > 2;
       const again = !ok && sameMove(uci, it.mine);   // the move he played in the game: say so, it may look good
-      msg = again ? (W.words ? CT.fromGameWins(mv, bestSan, W.words) : CT.fromGame(mv, bestSan)) : !ok ? W.lead : also ? also(bestSan) : weaker ? CT.stronger(bestSan) : fact || W.lead;
+      msg = again ? (W.words ? CT.fromGameWins(mv, bestSan, W.words) : CT.fromGame(mv, bestSan)) : !ok ? W.lead : also ? also(bestSan) : good ? RT.evenStronger(bestSan) : weaker ? CT.stronger(bestSan) : fact || W.lead;
       if (weaker && fact) rows.push(fact); else if (ok && !isBest && !weaker && fact) rows.push(CT.bestWas(bestSan));
-      rows.push(...W.rows.filter((r, k) => r !== msg && (k > 0 || (!ok && !(again && W.words)) || weaker))); demo = { start: fen, moves: W.pv }; // ("The punishment: X." once, after a miss)
+      rows.push(...W.rows.filter((r, k) => r !== msg && (k > 0 || (!ok && !(again && W.words)) || weaker || good))); demo = { start: fen, moves: W.pv }; // ("The punishment: X." once, after a miss)
     } else {
       const N = convNumbers(g, it, rec), tempting = !!it.tempt, tSan = tempting ? uciToSan(fen, it.tempt) : null, tookTempt = tempting && sameMove(uci, it.tempt);
       msg = ok ? (saidNothing ? CT.rightNothing : CT.rightSound(mv)) : (tookTempt ? CT.wrongTempt(mv) : CT.wrongWeak(mv));
@@ -10181,7 +10184,7 @@ function punAsk(it, g, rec, { header, replay, onGraded, onNext }) {
     }
     if (!ok && !replay) rows.push(CT.comesBack);
     // where the position came from is said after the answer only: before it, "another player's game" would tell him there is a punishment
-    bsSet(view, ok ? 'right' : 'wrong', { say: msg, small: esc(it.src === 'pz' ? T.pzSrc : 'From your game') });
+    bsSet(view, ok ? 'right' : 'wrong', { msg: good ? RT.retryGood : undefined, say: msg, small: esc(it.src === 'pz' ? T.pzSrc : 'From your game') });
     const more = rows.length || demo;
     $('#why').innerHTML = more ? moreBox(`<div class="helpbox ${ok ? '' : 'warn'}">${demo ? '<div id="sd"></div>' : ''}${rows.map(t => `<p>${esc(t)}</p>`).join('')}</div>`) : '';
     await board.set(fen, false); if (sid !== SID) return; board.lastMove(it.opp);
