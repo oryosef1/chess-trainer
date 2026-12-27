@@ -4076,7 +4076,7 @@ function vOpenings() {
   const X = preps.length ? dayState().X : null, plines = X ? [X.prepNote, X.prepFull].filter(Boolean) : [];
   const mine = ownChanges().length;
   const more = `${repSwitchHtml()}${alapinHtml()}
-    ${mine ? `<div class="list"><button type="button" class="item" id="ownlist"><span class="optext"><b>Your changes</b><small>${changesText(mine)}</small></span></button></div>` : ''}
+    <div class="list"><button type="button" class="item" id="ownimport"><span class="optext"><b>Bring your own lines</b><small>From a PGN file</small></span></button>${mine ? `<button type="button" class="item" id="ownlist"><span class="optext"><b>Your changes</b><small>${changesText(mine)}</small></span></button>` : ''}</div>
     ${resetRow(allTrees())}
     ${preps.length ? `<div class="list" id="prepcards">${preps.map(T => `<div data-prep="${T.key}"><a class="item" href="#${T.route}"><span class="optext"><b>${esc(T.name)}</b></span></a>${planSwitch(prepOn(T), `data-prep="${T.key}"`)}</div>`).join('')}</div>` : ''}
     <div class="list">${trRow({ href: '#spar', icon: 'swords', t: SPT.title, sub: SPT.entrySub }, GC.openings)}${trRow({ href: '#surprise', icon: 'spark', t: 'Opening surprises', sub: 'Moves outside your lines' }, GC.openings)}</div>`;
@@ -4085,6 +4085,7 @@ function vOpenings() {
   if ($('#opreset')) $('#opreset').onclick = () => resetSheet(allTrees().map(T => T.key));
   if ($('#opundo')) $('#opundo').onclick = () => bringBack(S.opJust.keys);
   if ($('#ownlist')) $('#ownlist').onclick = () => ownList(() => { if (location.hash === '#openings') vOpenings(); });
+  $('#ownimport').onclick = () => ownImport(() => { if (location.hash === '#openings') vOpenings(); });
   if ($('#opgo')) $('#opgo').onclick = () => (dueN ? reviewMoves() : startLearn(next));
   $('#opfind').onclick = () => openAnalysis(ANA_START, 'w', 'openings');
   if ($('#oplearn')) $('#oplearn').onclick = () => startLearn(next);
@@ -4840,6 +4841,29 @@ function ownList(onClose) {
     })),
   });
 }
+// "Bring your own lines" (js/ownimportui.js, loaded when first opened). after: the page under the sheet is drawn again
+function ownImport(after) {
+  import('./ownimportui.js').then(M => M.importSheet({
+    tr: trNow, starters: SR.useStarter(S.meta),
+    trees: () => activeTrees().map(T => ({ key: T.key, id: ownDocId(T), side: T.side, slot: T.slot, skip: T.skip, gambit: T.gambit, P: T.base || T.P, order: T.baseOrder || T.order })),
+    docs: () => Object.fromEntries(activeTrees().map(T => [T.key, ownDoc(T)]).filter(x => x[1])),
+    add: (writes, imp) => {
+      const keys = Object.keys(writes);
+      for (const k of keys) ownSave(ownDocId(TREES[k]), writes[k]);
+      after();
+      return () => { for (const k of keys) { const T = TREES[k]; ownWrite(T, d => OWN.undoChange(d, { t: 'imp', k: imp }, T.base || T.P, T, Date.now())); } after(); };
+    },
+    learn: keys => { const nl = nextLine(keys.map(k => TREES[k]).filter(T => !T.off), false); return nl && nl.P ? () => startLearn(nl.P) : null; },
+  })).catch(() => {});
+}
+// an opening with lines from a file, on the starter lines: are the app's own asked too? One switch on its page
+const ownFromFile = T => Object.values((ownDoc(T) || {}).lines || {}).some(e => !e.off && e.src === 'pgn');
+const startersOff = T => !!(ownDoc(T).base && ownDoc(T).base.on === false);
+function starterRow(trees) {
+  if (!trees.length) return '';
+  const on = !trees.some(startersOff);
+  return `<div class="list"><button type="button" class="item nochev sw" id="ownbase" role="switch" aria-checked="${on}"><span class="optext"><b>Starter lines</b><small>${on ? "The app's lines are asked too." : 'Off: only your own lines are asked.'}</small></span><span class="switch"><i></i></span></button></div>`;
+}
 const pieceItem = P => S.deck['k-' + P.id]; // the marker that a piece is learned; the schedule lives in the move cards
 const treeLearned = T => T.P.filter(P => pieceItem(P)); // taught: what is unlocked, due, sparred. What he is shown is rememberedIn
 // What he remembers (docs/specs/2026-12-24-remembering-openings.md, change 4): of the taught lines of these trees, those whose every own move is
@@ -5133,10 +5157,11 @@ function vTree(T, { show = '' } = {}) {
   const pendHtml = pendN ? `<p class="oppend" id="pend">${pendN} new move${pendN > 1 ? 's come' : ' comes'} back at ${hhmm(pendAt)} · <a href="#${T.route}" id="pendrev"><b>Review now</b></a></p>` : '';
   // at most 12 actions before a chapter is opened: back, the chapters, More, the buttons, and Review now where it fits
   const pendInline = 2 + chapters.length + (main ? 1 : 0) + (quiet ? 1 : 0) + 1 <= 12;
+  const fromFile = SR.useStarter(S.meta) ? trees.filter(ownFromFile) : [];
   const parked = T.parked && !T.noE4 ? `<details class="tgroup" id="parked"><summary><b>The Alapin (2.c3)</b><span class="tag">Off</span></summary><p class="note" style="margin:8px 0">Nothing from these lines comes up. Your progress is saved. To switch them back on: <a href="#openings">Openings</a>.</p><div class="list">${T.parked.map(P => `<a class="item" href="#${T.line}-${P.id}"><span><b>${esc(P.name)}</b></span>${pieceItem(P) ? '<span class="tag win">Learned</span>' : ''}</a>`).join('')}</div></details>` : '';
   const facts = trees.map(t => `<p class="opfacts">${trees.length > 1 ? `<b>${esc(t.name)}</b>` : ''}<span>you play ${t.you}</span>${treeCost(t).map(x => `<span>${esc(x)}</span>`).join('')}</p>`).join('');
   view.innerHTML = openingHtml({ key: T.key, title: T.name, backLabel: trNow('Back'), done: kept.n, prove: kept.more, total: kept.total, due: dueN, pend: resetNotice(trees) + (pendInline ? pendHtml : ''), chapters, main, quiet, reason,
-    more: `${pendInline ? '' : pendHtml}${facts}${parked}${resetRow(trees)}${trees.map(treeReport).join('')}${T.gambit ? gambitAwayHtml(GAMBIT_TEXT[T.key].about) : ''}`, moreOpen: opOpen().has(`${T.key}:more`) });
+    more: `${pendInline ? '' : pendHtml}${facts}${parked}${starterRow(fromFile)}${resetRow(trees)}${trees.map(treeReport).join('')}${T.gambit ? gambitAwayHtml(GAMBIT_TEXT[T.key].about) : ''}`, moreOpen: opOpen().has(`${T.key}:more`) });
   keepOpen(T.key);
   mastersRow(T, trees, 2 + chapters.length + (main ? 1 : 0) + (quiet ? 1 : 0) + (pendN && pendInline ? 1 : 0) + 1 <= 12);
   // the chapter the address names, when it is far down the page (chapters above it left open): in view, after route()'s scroll to the top
@@ -5146,6 +5171,11 @@ function vTree(T, { show = '' } = {}) {
   if ($('#opreset')) $('#opreset').onclick = () => resetSheet(keys);
   if ($('#opundo')) $('#opundo').onclick = () => bringBack(S.opJust.keys);
   if ($('#rev')) $('#rev').onclick = () => reviewMoves({ treeKeys: keys });
+  if ($('#ownbase')) $('#ownbase').onclick = () => {
+    const on = fromFile.some(startersOff);
+    for (const t of fromFile) ownWrite(t, d => OWN.setBase(d, on, Date.now()));
+    vTree(T);
+  };
   if ($('#pendrev')) $('#pendrev').onclick = ev => { ev.preventDefault(); reviewMoves({ treeKeys: keys, pending: true }); };
   if ($('#learn')) $('#learn').onclick = () => startLearn(next);
   if ($('#gaway')) $('#gaway').onclick = () => { switchGambit(T.key, false); go('openings'); };

@@ -6,7 +6,7 @@ let OPEN = null;
 export const closeOwnSheet = () => { if (OPEN) OPEN(); };
 
 // one sheet; paint(title, html) fills it (again). onClose: whenever it goes, however it goes
-function sheet({ tr, onClose = null }) {
+export function sheet({ tr, onClose = null }) {
   closeOwnSheet();
   const opener = document.activeElement, el = document.createElement('div');
   el.className = 'aopts shsheet orsheet'; el.id = 'ownsheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
@@ -19,7 +19,7 @@ function sheet({ tr, onClose = null }) {
   const onKey = e => {
     if (e.key === 'Escape' && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); return close(); }
     if (e.key !== 'Tab') { e.stopImmediatePropagation(); return; } // (the page under the sheet takes no keys)
-    const f = [...el.querySelectorAll('button')].filter(x => !x.disabled), i = f.indexOf(document.activeElement); if (!f.length) return;
+    const f = [...el.querySelectorAll('button, textarea, input, summary')].filter(x => !x.disabled && x.offsetParent), i = f.indexOf(document.activeElement); if (!f.length) return;
     if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
   };
   const paint = (title, html) => {

@@ -123,3 +123,16 @@ main:has(> .t2.opp){padding:8px 16px env(safe-area-inset-bottom)}
 .orsheet .orgone>span{flex:1;min-width:0}
 .orsheet .orgone button{flex:none;min-height:44px}
 .orsheet h3{margin:16px 0 8px}
+/* "Bring your own lines" (js/ownimportui.js) */
+.orsheet .oilabel{display:block;margin:8px 0 6px;color:var(--soft);font-size:calc(14px*var(--desk-scale,1))}
+.orsheet .oirow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.orsheet .chips button{min-height:44px;padding:0 16px}
+.orsheet .oinote{margin:0 0 8px;color:var(--soft);font-size:calc(14px*var(--desk-scale,1))}
+.orsheet summary{display:flex;align-items:center;min-height:44px;cursor:pointer}
+.orsheet details[hidden],.orsheet .oirow[hidden]{display:none}
+.orsheet .oich{gap:12px;min-height:56px}
+.orsheet .oich label{flex:1;min-width:0;display:flex;align-items:center;gap:10px;cursor:pointer}
+.orsheet .oich input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--acc)}
+.orsheet .oich label>span{min-width:0;overflow-wrap:anywhere}
+.orsheet .oich small{display:block}
+.orsheet .oich button{flex:none;min-height:44px}
