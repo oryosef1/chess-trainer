@@ -328,7 +328,9 @@ export async function calc({ url, browser }) {
         if (await startBlock(page, 'calc')) { await sleep(1500); check(await waitFor(page, () => /bcdrill/.test(location.hash) && !!document.body.dataset.bc, 8000), tag('starting the Calculation block opens drill A with the due items (drill A is first in the block)')); }
         else failures.push(tag('no Calculation block on Today'));
         /* with nothing due: the lesson row first (once), then one new drill A session a day, in that order */
-        await page.evaluate(() => { const t = __ct.addDays(__ct.localDate(), 5); for (const d of Object.values(__ct.S.deck)) if (d.kind === 'bc') d.due = t; delete __ct.S.deck['l-bcheck']; __ct.daily().bcNew = false; });
+        await page.evaluate(() => { const t = __ct.addDays(__ct.localDate(), 5); for (const d of Object.values(__ct.S.deck)) if (d.kind === 'bc') d.due = t; delete __ct.S.deck['l-bcheck']; __ct.daily().bcNew = false;
+          // (the lesson is put before a player who needs it or has started it, js/app.js bcWanted: here it is marked as started)
+          __ct.S.meta.lessonAt = { ...__ct.S.meta.lessonAt, bcheck: { step: 1, by: {} } }; });
         await go(page, 'train', 600); await go(page, 'today', 1800);
         const e2 = await calcIds();
         if (full) check(e2.bclesson?.n === 1 && e2.bcnew?.n > 0 && !e2.bc?.n, tag('the Calculation block holds the lesson and the new drill A items: ' + JSON.stringify([e2.bc, e2.bclesson, e2.bcnew])));
