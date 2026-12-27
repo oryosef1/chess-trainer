@@ -38,6 +38,17 @@ test('White with the Alapin back: its group stays, the Open Sicilian comes befor
   assert.ok(ch.some(c => c.title.startsWith('Against the Sicilian')));
 });
 
+test('a group that holds a line of his own is not the one put into "Other lines", however small it is', () => {
+  const line = (group, i, own) => ({ id: `${group}-${i}`, group, moves: 'e4', ...(own ? { own: 'board' } : {}) });
+  const sizes = { Start: 9, A: 1, B: 2, C: 3, D: 4, E: 5, F: 6, G: 7, H: 8 };
+  const P = Object.entries(sizes).flatMap(([g, n]) => Array.from({ length: n }, (_, i) => line(g, i, g === 'A')));
+  const ch = chaptersOf([{ key: 'white', name: 'White', P }]), titles = ch.map(c => c.title);
+  assert.equal(ch.length, MAX_CHAPTERS);
+  assert.ok(titles.includes('A'), titles.join());
+  assert.deepEqual(ch.at(-1).subs.map(s => s.title), ['B', 'C']);
+  assert.deepEqual(ids(ch), P.map(x => x.id).sort());
+});
+
 test('every other opening: at most 8 chapters, every line once, and each group keeps its sparring number', () => {
   for (const [key, P] of Object.entries({ caro: PIECES, dragon: DRPIECES, d: DPIECES, gr: GPIECES, najdorf: NPIECES, sw: SW_PIECES, sbd: SB_DPIECES, sbe: SB_E4PIECES })) {
     const parts = [{ key, name: key, P }], ch = chaptersOf(parts);

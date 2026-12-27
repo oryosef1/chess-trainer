@@ -187,6 +187,15 @@ Undo at once / later | 1 / 4
 Add a line, from the board | 2 after the moves
 Import a file | 5 and the phone's file picker
 
+**Where own lines are shown** (display only, `js/ownname.js`; the document is not changed, so an older version still reads it)
+- A new or imported line goes under the group its moves belong to (3.exd5 in the French under "Against the French"), not under "Other lines", unless it fits no group. A group that holds a line of his own is the last to be folded into "Other lines".
+- A title or chapter name of the file that says something stays. Else the line is named by its opening and its distinguishing moves.
+- A line cut short by a change is not listed or counted under its old name for moves it no longer has. Lines cut at the same place are shown once. Cards and progress are kept; "due" counts only moves still asked. Undo brings lines and names back.
+
+**After an import**
+- When the import ends lines early, one sentence shows above "Add", not folded: "12 of your lines stop at 4.c3. Their progress is kept." The number is what really stops. No sentence when nothing stops.
+- "Learn the next line" opens the first line just added that has something to learn. If all are known: "You know these lines already." and "Open the opening".
+
 ## 6. Copyright and privacy
 
 - Imported lines, chapter names and comments are stored only in the player's own data, devices and backup file.
