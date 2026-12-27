@@ -381,11 +381,13 @@ export function mergeOwn(a, b) {
   if (!b) return a;
   const top = num(a.last) !== num(b.last) ? (num(a.last) > num(b.last) ? a : b) : said(a) >= said(b) ? a : b;
   const out = { ...(top === a ? b : a), ...top, last: Math.max(num(a.last), num(b.last)) };
-  for (const f of top.kind === 'ownnote' ? ['notes'] : top.kind === 'ownseen' ? ['checks'] : ['lines', 'ans', 'acc']) {
-    if (f === 'acc' && !a.acc && !b.acc) continue;
+  for (const f of top.kind === 'ownnote' ? ['notes', 'gone'] : top.kind === 'ownseen' ? ['checks'] : ['lines', 'ans', 'acc']) {
+    if ((f === 'acc' || f === 'gone') && !a[f] && !b[f]) continue;
     out[f] = {};
     for (const k of new Set([...Object.keys(a[f] || {}), ...Object.keys(b[f] || {})])) out[f][k] = later((a[f] || {})[k], (b[f] || {})[k]);
   }
+  // (the notes of an import that was undone go, whichever copy still had them: js/learnown.js)
+  if (out.gone) out.notes = Object.fromEntries(Object.entries(out.notes || {}).filter(([, e]) => !(e && out.gone[e.imp])));
   if (a.base || b.base) out.base = later(a.base, b.base);
   const all = said(out);
   return all === said(a) ? a : all === said(b) ? b : out;

@@ -6,6 +6,7 @@
 //   planImport({ chapters, trees, docs, startersOff, now, imp }) -> what "Add" would write, and what the report says
 import { applyOwn, cleanName, emptyDoc, leadsTo, lineKey, plyText } from './own.js';
 import { walkPiece } from './cards.js';
+import { NOTE_LEN } from './learnown.js';
 
 export const MAX_LINES = 1000;          // own lines a tree: the cards of 2,000 would not fit in their document
 export const LINE_CAP = 2 * MAX_LINES;  // a chapter is not read past this: it is over the limit even shared between two openings
@@ -21,7 +22,8 @@ function merge(into, from, title = '') {
     if (!d) into.kids.push(d = { san: k.san, kids: [], note: k.note, q: k.q, ...(title ? { title } : {}) });
     else {
       if (!d.q) d.q = k.q;
-      if (k.note && !d.note.includes(k.note)) d.note = d.note ? `${d.note} ${k.note}` : k.note; // (a course with one line a game)
+      // (a course with one line a game; no longer than a note that is kept, or thousands of lines take seconds)
+      if (k.note && d.note.length < NOTE_LEN && !d.note.includes(k.note)) d.note = d.note ? `${d.note} ${k.note}` : k.note;
     }
     merge(d, k, title);
   }

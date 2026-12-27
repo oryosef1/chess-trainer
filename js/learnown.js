@@ -39,11 +39,16 @@ export function playedUpTo(games, side, moves, n) {
 }
 
 /* ---------- his notes ---------- */
-// documents `<id of the opening's changes>-c1`, -c2 ...: { id, kind: 'ownnote', v, last, notes: { <move>.<import>: { t, imp, at, off } } }
+// documents `<id of the opening's changes>-c1`, -c2 ...: { id, kind: 'ownnote', v, last, notes: { <move>.<import>: { t, imp, at } },
+// gone: { <import>: { at } } }. Each import keeps its own entry, also for words another one has: undoing that one leaves them. gone: the
+// imports that were undone; their entries are deleted, and the mark keeps another device's older copy from bringing them back
 export const NOTE_DOC = 300 * 1024, NOTES_MAX = 900 * 1024;
-const NOTE_LEN = 2000;
-// plain text: no control characters, none that turn the writing direction round
-export const plainNote = s => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]+/g, ' ').replace(/ {2,}/g, ' ').trim().slice(0, NOTE_LEN);
+export const NOTE_LEN = 2000;
+// plain text: no control characters, none that turn the writing direction round, no half of an emoji where it was cut
+export const plainNote = s => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f؜​‎‏‪-‮⁦-⁩﻿]+/g, ' ').replace(/ {2,}/g, ' ').trim()
+  .slice(0, NOTE_LEN).replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '');
+// words added to a move's note, up to the length that is kept
+const joined = (had, t) => (!had ? t : had.length >= NOTE_LEN || had.includes(t) ? had : plainNote(`${had} ${t}`));
 
 // the notes of the chosen chapters that stand on a move these lines play: Map(move -> text)
 export function notesFor(chapters, pieces) {
@@ -59,8 +64,8 @@ export function notesFor(chapters, pieces) {
       for (const k of node.kids) {
         const to = next.get(`${pos} ${k.san}`);
         if (to === undefined) continue;
-        const t = plainNote(k.note), key = moveKey(pos, k.san), had = out.get(key);
-        if (t && !had) out.set(key, t); else if (t && !had.includes(t)) out.set(key, plainNote(`${had} ${t}`));
+        const key = moveKey(pos, k.san), had = out.get(key), t = had && had.length >= NOTE_LEN ? '' : plainNote(k.note);
+        if (t) out.set(key, joined(had, t));
         stack.push([k, to]);
       }
     }
@@ -68,17 +73,26 @@ export function notesFor(chapters, pieces) {
   return out;
 }
 const size = v => new TextEncoder().encode(JSON.stringify(v)).length;
+const goneIn = docs => new Set(docs.flatMap(d => Object.keys(d.gone || {})));
+// the entries that count: [`<move>.<import>`, entry], without those of an import that was undone
+const liveNotes = docs => { const gone = goneIn(docs); return docs.flatMap(d => Object.entries(d.notes || {})).filter(([, e]) => e && typeof e.t === 'string' && !gone.has(e.imp)); };
+const moveOf = k => k.slice(0, k.lastIndexOf('.'));
+// of these notes, those whose words no document has on that move
+export function freshNotes(docs, notes) {
+  const said = new Map();
+  for (const [k, e] of liveNotes(docs)) (said.get(moveOf(k)) || said.set(moveOf(k), []).get(moveOf(k))).push(e.t);
+  return new Map([...notes].filter(([key, t]) => !(said.get(key) || []).some(x => x.includes(t))));
+}
 // puts them into the opening's note documents (docs: those it has; id: the opening's changes) -> { writes: the changed ones, left: how many
-// do not fit }
+// moves' notes do not fit and are nowhere here }
 export function addNotes(docs, id, notes, imp, now) {
   const out = docs.map(d => ({ ...d, notes: { ...d.notes } })).sort((a, b) => docNo(a.id) - docNo(b.id));
-  const sizes = out.map(d => size(d)), changed = new Set();
-  const said = new Set(out.flatMap(d => Object.entries(d.notes).filter(([, e]) => e && !e.off).map(([k, e]) => `${k.slice(0, k.lastIndexOf('.'))} ${e.t}`)));
+  const sizes = out.map(d => size(d)), changed = new Set(), missing = freshNotes(docs, notes);
   let total = sizes.reduce((a, b) => a + b, 0), left = 0;
   for (const [key, t] of notes) {
-    if (said.has(`${key} ${t}`)) continue; // (the same words on the same move are here already)
     const k = `${key}.${imp}`, e = { t, imp, at: now }, n = size({ [k]: e });
-    if (total + n > NOTES_MAX) { left++; continue; }
+    if (out.some(d => d.notes[k] && d.notes[k].t === t)) continue;
+    if (total + n > NOTES_MAX) { if (missing.has(key)) left++; continue; }
     let i = sizes.findIndex(s => s + n <= NOTE_DOC);
     if (i < 0) {
       const no = out.reduce((a, d) => Math.max(a, docNo(d.id)), 0) + 1;
@@ -90,23 +104,17 @@ export function addNotes(docs, id, notes, imp, now) {
 }
 const docNo = id => +(/-c(\d+)$/.exec(id) || [0, 0])[1];
 export const isNoteDocOf = id => d => !!d && d.kind === 'ownnote' && d.id.startsWith(`${id}-c`) && /^\d+$/.test(d.id.slice(id.length + 2));
-// an import undone: its notes go, without their text -> the changed documents
+// an import undone: its notes are deleted and every document says so (another device's copy of any of them may hold some) -> the changed ones
 export function dropNotes(docs, imp, now) {
-  const out = [];
-  for (const d of docs) {
-    const notes = { ...d.notes };
-    let hit = false;
-    for (const [k, e] of Object.entries(notes)) if (e && !e.off && e.imp === imp) { notes[k] = { off: true, imp, at: Math.max(now, (e.at || 0) + 1) }; hit = true; }
-    if (hit) out.push({ ...d, notes, last: Math.max(now, (d.last || 0) + 1) });
-  }
-  return out;
+  return docs.filter(d => !(d.gone || {})[imp]).map(d => ({ ...d, notes: Object.fromEntries(Object.entries(d.notes || {}).filter(([, e]) => e && e.imp !== imp)),
+    gone: { ...d.gone, [imp]: { at: now } }, last: Math.max(now, (d.last || 0) + 1) }));
 }
 // what these documents say: Map(move -> text), the notes of several imports one after the other
 export function noteMap(docs) {
-  const all = docs.flatMap(d => Object.entries(d.notes || {})).filter(([, e]) => e && !e.off && typeof e.t === 'string').sort((a, b) => (a[1].at || 0) - (b[1].at || 0) || (a[0] < b[0] ? -1 : 1));
+  const all = liveNotes(docs).sort((a, b) => (a[1].at || 0) - (b[1].at || 0) || (a[0] < b[0] ? -1 : 1));
   const out = new Map();
   for (const [k, e] of all) {
-    const key = k.slice(0, k.lastIndexOf('.')), t = plainNote(e.t), had = out.get(key);
+    const key = moveOf(k), t = plainNote(e.t), had = out.get(key);
     if (t && !had) out.set(key, t); else if (t && !had.includes(t)) out.set(key, `${had} ${t}`);
   }
   return out;

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { moveKey, byMeet, chapterGoal, playedUpTo, plainNote, notesFor, addNotes, isNoteDocOf, dropNotes, noteMap, seenId, checkMove, toCheck,
-  movesOfLines, lateWarn, checkEach, NOTE_DOC, NOTES_MAX } from '../js/learnown.js';
+  movesOfLines, lateWarn, checkEach, freshNotes, NOTE_DOC, NOTES_MAX } from '../js/learnown.js';
 import { readPgnSync } from '../js/pgntree.js';
 import { chaptersOf } from '../js/ownimport.js';
 import { mergeOwn, isOwnDoc } from '../js/own.js';
@@ -167,4 +167,58 @@ test('the check of a line: left and opened again at once, every move ends up che
   assert.equal(checking.size, 0);
   await run(() => true);
   assert.deepEqual(Object.keys(done).sort(), ['a', 'b', 'c', 'd']);
+});
+
+test('a note belongs to every import that brought it: undoing one leaves it for the other, whichever came first', () => {
+  const N = new Map([['a.b', 'same words']]);
+  const one = addNotes([], 'own-white', N, 'i1', 100).writes;
+  const two = addNotes(one, 'own-white', N, 'i2', 200).writes;
+  assert.equal(noteMap(two).get('a.b'), 'same words', 'said once');
+  for (const imp of ['i1', 'i2']) assert.equal(noteMap(dropNotes(two, imp, 300)).get('a.b'), 'same words', imp);
+  assert.equal(noteMap(dropNotes(dropNotes(two, 'i1', 300), 'i2', 400)).size, 0);
+  assert.deepEqual(addNotes(two, 'own-white', N, 'i2', 500).writes, [], 'the same import twice adds nothing');
+});
+
+test('notes of an undone import take no room: import and Undo again and again', () => {
+  let docs = [];
+  const put = list => { for (const w of list) docs = [...docs.filter(d => d.id !== w.id), w]; };
+  const notes = new Map(Array.from({ length: 1000 }, (_, i) => [`key${i}.z`, `${i} `.padEnd(150, 'x')]));
+  for (let c = 0; c < 40; c++) {
+    const r = addNotes(docs, 'own-white', notes, 'i' + c, c * 2 + 1);
+    assert.equal(r.left, 0, `import ${c}`);
+    put(r.writes); put(dropNotes(docs, 'i' + c, c * 2 + 2));
+  }
+  assert.ok(Buffer.byteLength(JSON.stringify(docs)) < 5000, `${JSON.stringify(docs).length}`);
+  assert.equal(noteMap(docs).size, 0);
+  // the Undo on one device, an older copy with the notes on the other: they stay gone, also in a document with another number
+  const before = addNotes([], 'own-white', new Map([['a.b', 'here']]), 'i1', 1).writes[0];
+  const after = dropNotes([before], 'i1', 2)[0];
+  for (const m of [mergeOwn(before, after), mergeOwn(after, before)]) assert.deepEqual([Object.keys(m.notes), Object.keys(m.gone)], [[], ['i1']]);
+  assert.equal(noteMap([after, { ...before, id: 'own-white-c2' }]).size, 0);
+  // two imports with no Undo between them: a merge adds no mark of its own, so nothing is written back
+  const x = addNotes([], 'own-white', new Map([['a.b', 'x']]), 'i1', 1).writes[0];
+  assert.equal(mergeOwn(x, structuredClone(x)).gone, undefined);
+});
+
+test('the notes not here yet: words no note on that move has', () => {
+  const docs = addNotes([], 'own-white', new Map([['a.b', 'one two']]), 'i1', 1).writes;
+  assert.deepEqual([...freshNotes(docs, new Map([['a.b', 'two'], ['c.d', 'two']]))], [['c.d', 'two']]);
+  assert.deepEqual([...freshNotes(docs, new Map([['a.b', 'three']]))], [['a.b', 'three']]);
+  assert.deepEqual([...freshNotes(dropNotes(docs, 'i1', 2), new Map([['a.b', 'two']]))], [['a.b', 'two']], 'an undone note is not here');
+});
+
+test('a note cut at the kept length never ends in half an emoji; the Arabic letter mark goes too', () => {
+  const t = plainNote('x'.repeat(1999) + '\u{1F600} more');
+  assert.equal(t, 'x'.repeat(1999));
+  assert.equal(plainNote('ok \u{1F600}'), 'ok \u{1F600}', 'a whole one stays');
+  assert.equal(plainNote('a؜b'), 'a b');
+});
+
+test('a course with one line a game and long comments on one move is read at once, and keeps a note of the usual length', () => {
+  const txt = Array.from({ length: 1500 }, (_, i) => `[Event "Course"]\n[White "Chapter 1"]\n[Black "Line ${i}"]\n[Result "*"]\n\n1. e4 {Line ${i} ${'abcde '.repeat(300)}} ${['e5', 'c5', 'c6', 'e6'][i % 4]} 2. Nf3 *\n\n`).join('');
+  const games = readPgnSync(txt).games, t0 = performance.now();
+  const ch = chaptersOf(games);
+  assert.ok(performance.now() - t0 < 1500, `${performance.now() - t0} ms`);
+  assert.ok(ch[0].root.kids[0].note.length < 4100, String(ch[0].root.kids[0].note.length));
+  assert.equal(notesFor(ch.map(c => ({ ...c, on: true })), [L('x', 'e4 e5 Nf3')]).values().next().value.length, 2000);
 });
