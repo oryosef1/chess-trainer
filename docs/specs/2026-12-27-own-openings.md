@@ -217,7 +217,7 @@ The row, on an opening's page above More: "After 3...Bc5 you often play 4.d3 (8 
 - Offered: 5 games or more, by position, and half or more of the last 10 games that reached it. Not offered: a move already answered, changed back, removed, or right there by his file; a change that would end every line of the opening.
 - The engine first. 10 points weaker than its move: never offered to keep. "Your line plays X, which is better" only when one search of both moves puts X 10 points ahead; else no row.
 - One row per opening; a week after an answer for the next; "No, keep my line" never returns; Undo. A later "no" wins over a change made elsewhere.
-- Save as PGN: one chapter per group, lines as variations, notes as comments, colour in `Orientation`, no names, games or links.
+- Save as PGN: one chapter per group, lines as variations, notes as comments, colour in `Orientation`, no names of people added, no games or links.
 Tests: counts by position, share and age, never asked twice, both merge orders, export then import.
 Can go wrong: keeping a bad habit. The engine warning comes first.
 

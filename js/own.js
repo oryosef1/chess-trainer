@@ -44,7 +44,7 @@ function played(pieces, side, skip) {
 }
 // A "No, keep my line" later than a change wins over it, also over one made on another device: the answer and the change are different
 // entries, so a merge keeps both, whatever the order. What he changes from the board after the no is later, and stands. Lines from a file
-// are not touched. -> the document as it counts (the same one when no answer is a no)
+// are not touched; a line he added ends before the refused move. -> the document as it counts (the same one when no answer is a no)
 export function heeded(doc) {
   const no = new Map(entries(doc && doc.keep).filter(([, k]) => !k.off && k.yes === false).map(([key, k]) => [key, num(k.at)]));
   if (!no.size) return doc;
@@ -53,7 +53,12 @@ export function heeded(doc) {
   for (const [pos, e] of live(doc.ans)) if (beaten(pos, e.san, e.at)) ans[pos] = e.back ? { ...e.back, back: null, at: e.at } : { ...e, off: true };
   for (const [h, e] of live(doc.lines)) {
     const P = e.src === 'add' && typeof e.m === 'string' && pieceOfMoves(e.m);
-    if (P && movesOf(P).some((san, i) => beaten(walkPiece(P).pos[i], san, e.at))) lines[h] = { ...e, off: true };
+    if (!P) continue;
+    const m = movesOf(P), at = m.findIndex((san, i) => beaten(walkPiece(P).pos[i], san, e.at));
+    if (at < 0) continue;
+    // (it ends on a move of his, two before the refused one; with no move of his left there is no line)
+    if (at >= 2) lines[h] = { ...e, m: m.slice(0, at - 1).join(' ') };
+    else lines[h] = { ...e, off: true };
   }
   return { ...doc, ans, lines };
 }
@@ -296,17 +301,18 @@ export function removeLine(doc, h, now) {
   const out = next(doc), e = out.lines[h];
   if (!e) return doc;
   const at = stamp(e, now);
-  out.lines[h] = { ...e, off: true, rm: true, at }; out.last = Math.max(num(out.last), at);
+  out.lines[h] = { ...e, m: heeded(doc).lines[h].m, off: true, rm: true, at }; out.last = Math.max(num(out.last), at);
   return out;
 }
-// Undo right after a write: what differs from `before` goes back to it (stamped now, so it wins everywhere)
+// Undo right after a write: what differs from `before` goes back to what was in force there (stamped now, so it wins everywhere: a move
+// a later "no" had turned off must not come back by being written again)
 export function revert(doc, before, now) {
-  const out = next(doc);
+  const out = next(doc), held = before && heeded(before);
   for (const f of ['lines', 'ans', 'acc', 'keep']) for (const [k, e] of Object.entries(doc[f] || {})) {
     const old = before && before[f] && before[f][k];
     if (old && canon(old) === canon(e)) continue;
     const at = stamp(e, now);
-    out[f][k] = old ? { ...old, at } : { ...e, off: true, at };
+    out[f][k] = old ? { ...held[f][k], at } : { ...e, off: true, at };
     out.last = Math.max(num(out.last), at);
   }
   const was = before && before.base;
@@ -352,7 +358,8 @@ export function undoChange(doc, ref, base, T, now) {
     const e = out.lines[ref.k];
     if (!e) return doc;
     const at = stamp(e, now);
-    out.lines[ref.k] = e.off ? { ...e, off: false, rm: false, at } : { ...e, off: true, at };
+    const m = heeded(doc).lines[ref.k].m; // (as it counts: a refused move does not come back with it)
+    out.lines[ref.k] = e.off ? { ...e, m, off: false, rm: false, at } : { ...e, m, off: true, at };
     out.last = Math.max(num(out.last), at);
   }
   return out;

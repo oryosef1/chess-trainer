@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { repeated, decided, waiting, answer, pickRow, MIN_GAMES, RECENT, WAIT } from '../js/keepmove.js';
 import { openingPgn } from '../js/ownpgn.js';
 import { moveKey, addNotes, notesFor, noteMap, noteImports, dropNotes, playedUpTo } from '../js/learnown.js';
-import { propose, record, revert, mergeOwn, emptyDoc, applyOwn, changes, undoChange, ownId } from '../js/own.js';
+import { propose, record, revert, removeLine, mergeOwn, emptyDoc, applyOwn, changes, undoChange, ownId } from '../js/own.js';
 import { readPgnSync } from '../js/pgntree.js';
 import { chaptersOf, linesOfChapter, planImport } from '../js/ownimport.js';
 import { walkPiece, isMine } from '../js/cards.js';
@@ -170,6 +170,54 @@ test('"No, keep my line" later than a yes on another device wins, in either orde
   }
 });
 
+test('Undo right after a write goes back to what was in force, not to a move a later no had turned off', async () => {
+  const c = (await pick(MANY, hands())).c, empty = emptyDoc('own-white'), p = propose([WHITE], c.path, 'white');
+  const lines = doc => (applyOwn(WHITE.P, [], doc, WHITE)?.P || WHITE.P).map(P => P.moves), book = WHITE.P.map(P => P.moves);
+  const elsewhere = record(empty, p, 1000), no = answer(empty, c, { yes: false }, 2000), both = mergeOwn(elsewhere, no);
+  assert.deepEqual(lines(both), book);
+  const again = record(both, p, 3000);
+  assert.ok(lines(again).includes(D3));
+  const back = revert(again, both, 4000);
+  for (const d of [back, mergeOwn(again, back), mergeOwn(back, elsewhere), mergeOwn(elsewhere, back)]) {
+    assert.deepEqual(lines(d), book, 'c3 is back');
+    assert.deepEqual(changes(d, WHITE.P, [], WHITE), []);
+  }
+  // a change over an earlier change goes back to the earlier one
+  const now = { ...WHITE, P: applyOwn(WHITE.P, [], elsewhere, WHITE).P }, castle = 'e4 e5 Nf3 Nc6 Bc4 Bc5 O-O';
+  const second = record(elsewhere, propose([now], castle.split(' '), 'white'), 2000);
+  assert.ok(lines(second).includes(castle) && !lines(second).includes(D3));
+  const undone = revert(second, elsewhere, 3000);
+  for (const d of [undone, mergeOwn(second, undone), mergeOwn(undone, second)]) {
+    assert.ok(lines(d).includes(D3) && !lines(d).includes(castle));
+    assert.deepEqual(changes(d, WHITE.P, [], WHITE).map(x => [x.t, x.san]), [['ans', 'd3']]);
+  }
+});
+
+test('a no to a move deep in a line he added ends the line before it; with no new move left the line goes', () => {
+  const long = 'e4 e5 Nf3 Nc6 Bc4 Nf6 d3 Be7 O-O', short = 'e4 e5 Nf3 Nc6 Bc4 Nf6 d3', empty = emptyDoc('own-white');
+  const lines = doc => (applyOwn(WHITE.P, [], doc, WHITE)?.P || WHITE.P).map(P => P.moves), book = WHITE.P.map(P => P.moves);
+  const listed = doc => changes(doc, WHITE.P, [], WHITE).filter(x => x.t === 'line').map(x => [x.m, x.removed]);
+  const made = record(empty, propose([WHITE], long.split(' '), 'white'), 1000);
+  assert.deepEqual(listed(made), [[long, false]]);
+  const cut = mergeOwn(made, answer(empty, { pos: posAt(long, 8), san: 'O-O' }, { yes: false }, 2000));
+  assert.deepEqual(lines(cut), [...book, short]);
+  assert.deepEqual(listed(cut), [[short, false]], '"Your changes" shows the line as it is');
+  // removed and brought back, it stays the short one
+  const [row] = changes(cut, WHITE.P, [], WHITE), out = removeLine(cut, row.k, 3000);
+  assert.deepEqual(lines(out), book);
+  assert.deepEqual(listed(out), [[short, true]]);
+  const [gone] = changes(out, WHITE.P, [], WHITE);
+  assert.deepEqual(lines(undoChange(out, gone, WHITE.P, WHITE, 4000)), [...book, short]);
+  // a file that has the whole line brings the whole line
+  const T = { ...WHITE, id: 'own-white' };
+  const file = planImport({ chapters: read(`[Orientation "white"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. d3 Be7 5. O-O *`), trees: [T], docs: { white: cut }, now: 2500, imp: 'i9' });
+  assert.ok(lines(file.writes.white).includes(long));
+  // the refused move is the first new one: nothing of the line is left
+  const none = mergeOwn(made, answer(empty, { pos: posAt(long, 6), san: 'd3' }, { yes: false }, 2000));
+  assert.deepEqual(lines(none), book);
+  assert.deepEqual(changes(none, WHITE.P, [], WHITE), []);
+});
+
 test('Undo of an answer brings the row back; opening the better line starts no week', async () => {
   const c = (await pick(MANY, hands())).c, before = emptyDoc('own-white');
   const no = answer(before, c, { yes: false }, 1000), undone = revert(no, before, 2000);
@@ -318,6 +366,26 @@ test('a file of games between people gives no name to a group or a line, and non
     for (const n of names) assert.ok(!said.includes(n), `${what}: ${n}`);
     assert.ok(P.every(x => x.group === 'Live Chess'), `${what}: ${P[0].group}`);
   }
+});
+
+test('a played model game in a course takes no chapter its name, and gives no player name', () => {
+  const game = (tags, moves) => Object.entries({ Result: '*', Orientation: 'white', ...tags }).map(([k, v]) => `[${k} "${v}"]`).join('\n') + `\n\n${moves} ${tags.Result || '*'}\n\n`;
+  const model = more => game({ White: 'Zed Quill', Black: 'Ona Brisk', Result: '1-0', ...more }, '1. e4 e5 2. Nf3 Nc6 3. d4');
+  const line = (ch, title, moves) => game({ Event: 'My course', White: ch, Black: title }, moves);
+  const files = {
+    // one line a game: Event the course, White the chapter, Black the line
+    lines: [line('1. Italian', 'Main', '1. e4 e5 2. Nf3 Nc6 3. Bc4'), line('1. Italian', 'Knight', '1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. d3'),
+      line('2. Sicilian', 'Closed', '1. e4 c5 2. Nc3'), line('2. Sicilian', 'Grand Prix', '1. e4 c5 2. Nc3 Nc6 3. f4')],
+    // one game a chapter
+    chapters: [game({ Event: 'My course', White: '1. Italian' }, '1. e4 e5 2. Nf3 Nc6 3. Bc4'), game({ Event: 'My course', White: '2. Sicilian' }, '1. e4 c5 2. Nc3')],
+  };
+  for (const [what, course] of Object.entries(files)) for (const [event, named] of [['Some Open', 'Some Open'], ['My course', 'My course'], ['?', `Chapter ${course.length + 1}`]]) {
+    const names = read(course.join('') + model({ Event: event })).map(c => c.name);
+    assert.deepEqual(names, ['1. Italian', '2. Sicilian', named], `${what}, ${event}`);
+  }
+  // a line titled like a chapter costs that chapter its name (it reads as a name on both sides), not the others
+  const cross = read(files.lines.join('') + line('1. Italian', '2. Sicilian', '1. e4 e5 2. Bc4')).map(c => c.name);
+  assert.ok(cross.includes('1. Italian') && !cross.includes('2. Sicilian'), cross.join(' | '));
 });
 
 test('the opening\'s name is put before a group once, however often the file goes round', () => {

@@ -37,36 +37,46 @@ function eventPrefix(games) {
   const head = events[0].slice(0, at + 2);
   return events.every(e => e.startsWith(head) && e.length > head.length) ? head : '';
 }
-// what only games between people carry (a course has none of it): a result, a rating, a clock, how a game ended, or a name on both sides
+// Which games of a file may be between people, judged game by game, so that a model game in a course costs the chapters nothing.
+// What only such games carry: a result, a rating, a clock, how the game ended. A name in one of them, or one that is White here and Black
+// against someone else there, is a player's: every game with that name counts too. -> game -> true
 const decidedGame = g => /^(?:1-0|0-1|1\/2)/.test(g.tags.Result || '') || ['WhiteElo', 'BlackElo', 'TimeControl', 'Termination'].some(t => real(g.tags[t]));
-function betweenPeople(games) {
-  const white = new Set(games.map(g => real(g.tags.White)).filter(Boolean));
-  return games.some(g => decidedGame(g) || white.has(real(g.tags.Black)));
+function playedIn(games) {
+  const white = new Set(games.map(g => real(g.tags.White)).filter(Boolean)), person = new Set();
+  const names = g => [real(g.tags.White), real(g.tags.Black)];
+  for (const g of games) {
+    const [w, b] = names(g);
+    if (decidedGame(g)) for (const n of [w, b]) n && person.add(n);
+    else if (b !== w && white.has(b)) person.add(b);
+  }
+  return g => decidedGame(g) || names(g).some(n => person.has(n));
 }
 
-// A chapter's name. Never a player's: White names one only where nothing says these are games between people.
-function chapterNames(games) {
-  const people = betweenPeople(games), head = eventPrefix(games), same = games.length > 1 && games.every(g => (g.tags.Event || '') === (games[0].tags.Event || ''));
+// A chapter's name. Never a player's: White names one only in a game nothing says is between people.
+function chapterNames(games, played) {
+  // (what the others share is looked for among themselves: a model game's own Event must not change their names)
+  const quiet = games.filter(g => !played(g)), of = quiet.length > 1 ? quiet : games;
+  const head = eventPrefix(of), same = of.length > 1 && of.every(g => (g.tags.Event || '') === (of[0].tags.Event || ''));
   return games.map((g, i) => real(g.tags.ChapterName)
-    || (!same && real((g.tags.Event || '').slice(head.length)))
-    || (!people && real(g.tags.White)) // (course exports: one Event for all, the chapter's name where White stands)
+    || (!same && (g.tags.Event || '').startsWith(head) && real((g.tags.Event || '').slice(head.length)))
+    || (!played(g) && real(g.tags.White)) // (course exports: one Event for all, the chapter's name where White stands)
     || real(g.tags.Event)
     || `Chapter ${i + 1}`);
 }
 
-// A course export with one line a game: Event is the course, White the chapter, Black the line's title. Only when nothing says these are
-// games between people (above), and a chapter holds several lines.
+// A course export with one line a game: Event is the course, White the chapter, Black the line's title. games: those of one Event that
+// nothing says are between people; a chapter holds several lines.
 function isCourse(games) {
   if (games.length < 3) return false;
-  if (!games.every(g => real(g.tags.White) && real(g.tags.Black) && !g.tags.ChapterName) || betweenPeople(games)) return false;
+  if (!games.every(g => real(g.tags.White) && real(g.tags.Black) && !g.tags.ChapterName)) return false;
   return new Set(games.map(g => real(g.tags.White))).size * 2 <= games.length;
 }
 // the chapters of a file: one a game, but the lines of one chapter of a course together. course: the course's name, for those
 function unitsOf(games) {
-  const events = new Map(), course = new Map();
-  for (const g of games) { const e = real(g.tags.Event); if (e) (events.get(e) || events.set(e, []).get(e)).push(g); }
+  const events = new Map(), course = new Map(), played = playedIn(games);
+  for (const g of games) { const e = real(g.tags.Event); if (e && !played(g)) (events.get(e) || events.set(e, []).get(e)).push(g); }
   for (const [e, list] of events) if (isCourse(list)) for (const g of list) course.set(g, e);
-  const names = chapterNames(games), units = [], chapters = new Map();
+  const names = chapterNames(games, played), units = [], chapters = new Map();
   games.forEach((g, i) => {
     const event = course.get(g);
     if (event === undefined || g.skip) { units.push({ name: names[i], tags: g.tags, course: '', skip: g.skip, root: g.root, bad: g.bad }); return; }
@@ -258,7 +268,7 @@ export function planImport({ chapters, trees, docs = {}, startersOff = false, no
     const at = Object.values(out.lines).reduce((a, e) => Math.max(a, ((e && e.at) || 0) + 1), now);
     for (const [h, L] of map) {
       const old = doc.lines && doc.lines[h];
-      if (old && !old.off) continue;
+      if (old && !old.off && old.m === L.m) continue; // (not the same when a later "no" ends it sooner: the file's whole line replaces it)
       out.lines[h] = { m: L.m, n: L.n, g: L.g, src: 'pgn', at, i: i++, imp };
       last = Math.max(last, at);
     }
