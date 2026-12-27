@@ -5981,6 +5981,7 @@ function pieceRun(run, sess, done) {
   // (docs/specs/2026-12-24-remembering-openings.md). Only with "I play them" from start to end; no page shows the two numbers.
   let whole = leadMe(), dirty = false, shownNow = false, looked = false; // shownNow: the move asked has been shown. looked: by "Show me" after a move that was never judged
   let unjudged = false; // a move of this run was shown and never judged: with no slip elsewhere the run is counted neither way
+  let turn = 0; // the lead-in switch starts the step again: a check still under way is for a turn that is over
   const tally = () => { if (!sess.tally || sess.redo || !whole || (unjudged && !dirty)) return; const d = daily(); d.runs = (d.runs || 0) + 1; d.clean = (d.clean || 0) + (dirty ? 0 : 1); saveMeta(); };
   // one of his own moves before the last card that is not itself a card to ask (the lead-in): he plays it when PREF.leadin is 'me'; a slip there shows the move and counts for its card (leadSlip)
   // In the second look at missed moves the lead-in plays itself, whatever the setting, but for his one move before a missed one.
@@ -6138,8 +6139,8 @@ function pieceRun(run, sess, done) {
     if (!other && !U && !wrong.includes(san)) { // as good as the line's move: not a miss either (the same move again is not looked at twice)
       const at = k;
       if (shownNow) { $('#msg').className = 'msg'; $('#msg').textContent = 'Checking…'; } else bsSet(view, 'checking', { msg: 'Checking…', say: '', why: '', small: '', act: '' }); // (a shown reason stays up)
-      const ok = await fairMove(T, P, at, san);
-      if (sidP !== SID || k !== at) return; await br.idle(); if (sidP !== SID) return;
+      const t = turn, ok = await fairMove(T, P, at, san);
+      if (sidP !== SID || k !== at || t !== turn) return; await br.idle(); if (sidP !== SID || t !== turn) return;
       if (unchecked(ok)) return notChecked(ok);
       if (ok) {
         await board.set(fenAt(k), false); if (sidP !== SID) return; if (k > 0) board.lastMove(ucis[k - 1]);
@@ -6175,7 +6176,14 @@ function pieceRun(run, sess, done) {
     board.mark(ucis[k].slice(0, 2), 'hint'); board.enable(T.side);
     reason.then(t => { if (t && sidP === SID && k === at && tries === 1 && $('#retry')) $('#why').insertAdjacentHTML('afterbegin', `<p class="lead">${esc(t)}</p>`); });
   }
-  wireLead(() => { whole &&= leadMe(); if (leadNow && !leadMe() && !sess.redo) { board.disable(); board.clearArrows(); step(); } }); // switched to "Played for me" at a lead-in move: it plays itself
+  // switched to "Played for me" at a lead-in move: it plays itself, from the position before any move of his still on the board
+  wireLead(async () => {
+    whole &&= leadMe(); if (!leadNow || leadMe() || sess.redo) return;
+    leadNow = false; turn++; engine.dropGrades(); clearOffer($('#act')); board.disable(); bsSet(view, 'ask', { msg: '', say: '', why: '', small: '', act: '' });
+    await br.idle(); if (sidP !== SID) return;
+    await board.set(fenAt(k), false); if (sidP !== SID) return; if (k > 0) board.lastMove(ucis[k - 1]);
+    step();
+  });
   paint(); step();
 }
 

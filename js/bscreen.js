@@ -154,13 +154,15 @@ export function offerShow(row, onShow) {
   row.offShow = () => { row.offShow = null; b.remove(); quiet.forEach(x => { x.style.display = ''; }); };
   b.onclick = () => { clearOffer(row); onShow(); };
 }
-export const clearOffer = row => { if (row && row.offShow) row.offShow(); };
+// (a check still waiting to offer it on this row offers it no more)
+export const clearOffer = row => { if (!row) return; clearTimeout(row.offTimer); if (row.offShow) row.offShow(); };
 // work: the check under way; drop: lets it go. -> its value, or { ok: null, shown: true } when "Show me" was tapped first
 export function slowCheck(work, { row, drop, delay = SLOW_AFTER }) {
   clearOffer(row);
   return new Promise((done, fail) => {
     let mine = null; // its own offer: a check that answers late takes no later one away
     const t = setTimeout(() => { offerShow(row, () => { done({ ok: null, shown: true }); drop(); }); mine = row && row.offShow; }, delay);
+    if (row) row.offTimer = t;
     const end = () => { clearTimeout(t); if (mine && row.offShow === mine) mine(); };
     work.then(v => { end(); done(v); }, e => { end(); fail(e); });
   });
