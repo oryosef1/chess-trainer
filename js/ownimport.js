@@ -4,7 +4,7 @@
 //   linesOfChapter(chapter, color)   -> { lines: [{ m: 'e4 e5 Nf3', name }], marked, more }   more: it stopped at LINE_CAP lines
 //   readLines(chapters)              -> the same for every chapter, in slices, so the page stays alive
 //   planImport({ chapters, trees, docs, startersOff, now, imp }) -> what "Add" would write, and what the report says
-import { applyOwn, cleanName, emptyDoc, heeded, leadsTo, lineKey, plyText, NAME_LEN } from './own.js';
+import { applyOwn, cleanName, cleanLineName, emptyDoc, heeded, leadsTo, lineKey, plyText } from './own.js';
 import { walkPiece } from './cards.js';
 import { NOTE_LEN } from './learnown.js';
 
@@ -157,7 +157,7 @@ function* walk(root, color) {
       // the name a file of this app gives it; else its title in a course; else "Main line" for the first, and another is named by the move where it leaves the one before it
       let k = 0;
       while (k < last.length && last[k] === path[k]) k++;
-      const named = f.node.line ? cleanName(f.node.line.replace(/%([0-9a-f]{2})/g, (x, c) => String.fromCharCode(parseInt(c, 16))), NAME_LEN) : '';
+      const named = f.node.line ? cleanLineName(f.node.line.replace(/%([0-9a-f]{2})/g, (x, c) => String.fromCharCode(parseInt(c, 16)))) : '';
       const title = !named && f.node.title && !used.has(f.node.title) ? f.node.title : '';
       if (title) used.add(title);
       lines.push({ m: path.join(' '), name: named || title || (!lines.length ? 'Main line' : `${mineAt(color, k) ? 'With' : 'Against'} ${plyText(k, path[k])}`) });

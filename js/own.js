@@ -27,7 +27,10 @@ export const isEmpty = doc => !doc || (!live(doc.lines).length && !live(doc.ans)
 // a name from a file is someone else's text: nothing in it can be read as HTML, whatever draws it
 const SWAP = { '<': '‹', '>': '›', '"': '”', "'": '’', '`': '’', '&': '+', '\\': '/' };
 export const NAME_LEN = 140; // a line's name: a chapter's (60) and the moves that tell it apart
-export const cleanName = (s, max = 60) => Array.from(String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, ' ').replace(/[<>"'`&\\]/g, c => SWAP[c]).replace(/\s+/g, ' ').trim()).slice(0, max).join('');
+const clean = (s, max) => Array.from(String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, ' ').replace(/[<>"'`&\\]/g, c => SWAP[c]).replace(/\s+/g, ' ').trim()).slice(0, max).join('');
+export const cleanName = s => clean(s, 60);
+// (a second name, so that list.map(cleanName) never cuts by the index)
+export const cleanLineName = s => clean(s, NAME_LEN);
 // "8.h3", "7...Nf6"
 export const plyText = (i, san) => `${Math.floor(i / 2) + 1}${i % 2 ? '...' : '.'}${san}`;
 
@@ -186,7 +189,7 @@ export function applyOwn(base, order, written, T) {
     r = build(base, order, mine, ans, T, off, agreed);
   }
   const { cutAt, merged, ...rest } = r, have = played(rest.P, side, skip);
-  const of = new Map(mine.map(x => [x.h, { title: x.e.n && cleanName(x.e.n, NAME_LEN), chapter: x.e.g && cleanName(x.e.g) }]));
+  const of = new Map(mine.map(x => [x.h, { title: x.e.n && cleanLineName(x.e.n), chapter: x.e.g && cleanName(x.e.g) }]));
   rest.P = dress(rest.P, { base, T, of, merged });
   for (const [pos, set] of file.also) { const a = ans.get(pos); if (a === undefined || !have.has(pos + ' ' + a)) file.also.delete(pos); else set.delete(a); }
   const res = { ...rest, ans, also: file.also.size ? file.also : null, kept: file.kept };
@@ -448,7 +451,7 @@ export function changes(written, base, order, T) {
     if (e.off ? !e.rm : !shown.has(h) || withChange(h, e)) continue;
     const P = pieceOfMoves(e.m); if (!P) continue;
     const there = res && res.P.find(x => x.own === h); // (the name its page has, when it is there)
-    out.push({ t: 'line', k: h, m: e.m, name: there ? there.name : (e.n && cleanName(e.n, NAME_LEN)) || lineName(P, known, T.side, T.skip || 0), at: num(e.at), removed: !!e.off });
+    out.push({ t: 'line', k: h, m: e.m, name: there ? there.name : (e.n && cleanLineName(e.n)) || lineName(P, known, T.side, T.skip || 0), at: num(e.at), removed: !!e.off });
   }
   out.push(...imports.values());
   return out.sort((a, b) => b.at - a.at || (a.k < b.k ? -1 : 1));
