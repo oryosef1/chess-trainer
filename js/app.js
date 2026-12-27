@@ -5949,7 +5949,8 @@ function lineBrowser({ board, fenAt, ucis, heLabel, getK, repaint }) {
   lm.addEventListener('click', e => { const sp = e.target.closest('span[data-n]'); if (sp && +sp.dataset.n < getK()) api.go(+sp.dataset.n + 1); });
   lm.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { const sp = e.target.closest('span[data-n]'); if (sp && +sp.dataset.n < getK()) { e.preventDefault(); api.go(+sp.dataset.n + 1); } } });
   // while viewing, a tap anywhere else in the panel only brings the live position back
-  panel.addEventListener('click', e => { if (at == null || e.target.closest('#lm, #rp')) return; e.stopPropagation(); e.preventDefault(); api.live(); }, true);
+  // ("Show me" of a check is the exception: one tap comes back and shows)
+  panel.addEventListener('click', e => { if (at == null || e.target.closest('#lm, #rp')) return; if (e.target.closest('#checkshow')) { api.live(); return; } e.stopPropagation(); e.preventDefault(); api.live(); }, true);
   const rp = $('#rp'); if (rp) rp.onclick = () => api.replay();
   const key = e => {
     if (!lm.isConnected) { document.removeEventListener('keydown', key); return; }

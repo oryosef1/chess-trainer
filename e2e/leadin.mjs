@@ -10,6 +10,8 @@
 //      at the same step and move, "Start again" begins it anew; in the guided step too a move as good as the line's is "Also good"
 //      (the engine is stood in for with window.__ct.retrySearch)
 //   5. review: a right move goes on by itself after a wrong try too (no "Next")
+//   6. review with a dead engine: no miss, "Show me", the card as it was
+//   7. review with a slow one: the lead-in switch, "Show me" after looking back, and a shown move counted neither way
 // Phone, English and Hebrew.   CT_BACKUP=... CT_E2E=leadin node e2e/run.mjs   (CT_ONLY=phone-en picks one)
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
@@ -448,6 +450,42 @@ export async function leadin({ url, browser }) {
       await page.click('#checkshow'); await sleep(600);
       await playSan(page, p6.moves[13]); await sleep(900);
       check(where, 'after "Show me" the move is played and the card is as it was (still due)', JSON.stringify(await cardNow(page, p6.id)) === JSON.stringify(p6.before), JSON.stringify([await cardNow(page, p6.id), p6.before]));
+
+      /* 7. a slow check: the lead-in switch takes the unjudged move back, "Show me" answers one tap after he looked back, and a move
+         shown that way counts neither way (not for the card, not for the day's clean runs, not as "first time") */
+      await go(page, 'today', 600);
+      const p7 = await oneDueCard(page);
+      await ct(page, () => { __ct.PREF.leadin = 'me'; });
+      await go(page, 'caro', 1200); await page.click('#rev');
+      await waitFor(page, () => !!(window.__ct && window.__ct.run && window.__tb.inputOn));
+      const placed = n => { const g = new Chess(); for (const m of p7.moves.slice(0, n)) g.move(m); return g.fen().split(' ')[0]; };
+      const hang = () => page.evaluate(() => { window.__ct.retrySearch = () => new Promise(() => {}); });
+      await hang();
+      const day0 = await ct(page, () => { const d = __ct.daily(); return [d.runs || 0, d.clean || 0]; });
+      const l1 = await runState(page);
+      await playSan(page, wrongSan(l1.fen, p7.moves[1])); await sleep(500);
+      await barClick(page, '#leadtog', { tap: true });
+      const moved = await waitFor(page, () => window.__ct.run.k() === 13 && !window.__ct.run.lead() && window.__tb.inputOn, 15000);
+      const l2 = await runState(page);
+      check(where, '"Played for me" while a lead-in move is checked: that move is taken back, then the line plays itself', moved && l2.fen.split(' ')[0] === placed(13) && l2.slips === 0, JSON.stringify(l2 && { k: l2.k, fen: l2.fen, slips: l2.slips }));
+      await sleep(5000); // (past the time a check waits before it offers "Show me")
+      check(where, 'and the check that was dropped offers nothing on the next question', !(await page.$('#checkshow')) && !!(await page.$('#hint')), await page.innerText('#view'));
+      await playSan(page, wrongSan(l2.fen, p7.moves[13]));
+      await sleep(400);
+      await page.click('#nprev');
+      check(where, 'looked back during a slow check', await waitFor(page, () => !!document.querySelector('#checkshow') && !document.querySelector('#nnow').hidden, 9000), await page.innerText('#view'));
+      await page.click('#checkshow');
+      check(where, 'one tap on "Show me" comes back and shows the move', await waitFor(page, () => !document.querySelector('#checkshow') && document.querySelector('#nnow').hidden && !!document.querySelector('.ar-good') && window.__tb.inputOn, 8000), await page.innerText('#view'));
+      await judge(page, 500);
+      await playSan(page, wrongSan((await runState(page)).fen, p7.moves[13])); await sleep(900);
+      check(where, 'after "Show me" a wrong move, judged by now, is graded nowhere', (await ct(page, () => __ct.run.sess.slips.length)) === 0 && JSON.stringify(await cardNow(page, p7.id)) === JSON.stringify(p7.before), JSON.stringify([await cardNow(page, p7.id), p7.before]));
+      await playSan(page, p7.moves[13]);
+      check(where, 'the run with the shown move ends', await waitFor(page, () => !!document.querySelector('#hub'), 10000), await page.innerText('#view'));
+      const end7 = await page.innerText('#view');
+      check(where, 'its end claims nothing "first time", and says the move counts neither way', !/first time|בפעם הראשונה/i.test(end7) && /counts neither way|לא נספר לכאן/.test(end7), end7);
+      check(where, 'and the day counts no run for it, clean or not', JSON.stringify(await ct(page, () => { const d = __ct.daily(); return [d.runs || 0, d.clean || 0]; })) === JSON.stringify(day0), JSON.stringify(day0));
+      await shot(page, `leadin-shown-end-${where}`);
+      await sweep('end with a shown move');
       check(where, 'no page errors', errs.list.length === 0, errs.list.join(' | '));
     } catch (e) { fails.push(`${where}: ${e.message.split('\n')[0]} @ ${(e.stack || '').split('\n')[1] || ''}`); }
     await close();
