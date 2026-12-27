@@ -70,6 +70,13 @@ function whyFor(m, w, book) {
 }
 
 const memo = new WeakMap(); // by the base list: { sig, res }
+// "With 8.h3": the first of his moves in a line that the lines in `known` do not have
+function lineName(P, known, side, skip) {
+  const m = movesOf(P), w = walkPiece(P);
+  let at = m.findIndex((san, i) => i >= first(side, skip) && isMine(side, i) && !known.has(w.pos[i] + ' ' + san));
+  if (at < 0) at = m.length - 1;
+  return 'With ' + plyText(at, m[at]);
+}
 // base: the tree's own lines (never changed); order: its learning order or undefined; T: { key, side, skip }.
 // -> null when the document changes nothing, else { P, order, own: [ids of his lines], cut: [ids that end early], gone: [ids with nothing left] }
 export function applyOwn(base, order, doc, T) {
@@ -102,10 +109,8 @@ export function applyOwn(base, order, doc, T) {
     let from = out.reduce((a, U) => Math.max(a, common(movesOf(U), m)), 0);
     if (from >= n) from = n - 1;
     const w = walkPiece(P);
-    let at = m.findIndex((san, i) => i >= first(side, skip) && isMine(side, i) && !known.has(w.pos[i] + ' ' + san));
-    if (at < 0) at = n - 1;
     const id = `own-${T.key}-${h}`;
-    out.push({ id, own: h, name: e.n || 'With ' + plyText(at, m[at]), group: e.g || 'Your lines', requires: [], moves, from, why: whyFor(m, w, book) });
+    out.push({ id, own: h, name: e.n || lineName({ moves }, known, side, skip), group: e.g || 'Your lines', requires: [], moves, from, why: whyFor(m, w, book) });
     own.push(id);
   }
   // a line that needed one that is gone needs what that one needed
@@ -210,7 +215,7 @@ export function undoChange(doc, ref, base, T, now) {
   return out;
 }
 // What the list "Your changes" shows, the latest first: moves changed, lines added by themselves, lines removed.
-// -> [{ t: 'ans', k, san, was, ply, at } | { t: 'line', k, m, at, removed }]
+// -> [{ t: 'ans', k, san, was, ply, at } | { t: 'line', k, m, name, at, removed }]
 export function changes(doc, base, order, T) {
   if (!doc) return [];
   const res = applyOwn(base, order, doc, T), shown = new Set(res ? res.P.filter(P => P.own).map(P => P.own) : []), out = [];
@@ -221,11 +226,14 @@ export function changes(doc, base, order, T) {
     for (const P of [...lines.map(x => x.P), ...base]) { const m = movesOf(P), w = walkPiece(P); const i = w.pos.findIndex((p, j) => p === pos && m[j] === e.san); if (i >= 0) { ply = i; break; } }
     out.push({ t: 'ans', k: pos, san: e.san, was: e.was, ply, at: num(e.at) });
   }
+  const known = played(base, T.side, T.skip || 0);
   // (a line that came with a change still in force is that change, not one of its own)
   const withChange = (h, e) => e.by !== undefined && ans.has(e.by) && lines.some(x => x.h === h && played([x.P], T.side, T.skip || 0).has(e.by + ' ' + ans.get(e.by)));
   for (const [h, e] of entries(doc.lines)) {
     if (e.off ? !e.rm : !shown.has(h) || withChange(h, e)) continue;
-    out.push({ t: 'line', k: h, m: e.m, at: num(e.at), removed: !!e.off });
+    const P = pieceOfMoves(e.m); if (!P) continue;
+    const there = res && res.P.find(x => x.own === h); // (the name its page has, when it is there)
+    out.push({ t: 'line', k: h, m: e.m, name: there ? there.name : e.n || lineName(P, known, T.side, T.skip || 0), at: num(e.at), removed: !!e.off });
   }
   return out.sort((a, b) => b.at - a.at || (a.k < b.k ? -1 : 1));
 }

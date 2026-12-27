@@ -83,7 +83,15 @@ export function keyReview(ctx) {
   }
 
   // where he left his own opening line, a tap to that line (only when he did: ctx.leftLine)
-  const leftLine = () => { const l = ctx.leftLine(); return l ? `<p class="bsmall" id="krleft"><a href="#${esc(l.hash)}">${esc(l.say)}</a></p>` : ''; };
+  // (and, when the move he played can be kept as his: "Play 8.h3 from now on", js/own.js)
+  let left = null;
+  const leftBody = () => (left ? `<p class="bsmall" id="krleft"><a href="#${esc(left.hash)}">${esc(left.say)}</a></p>${left.own ? `<p class="bsmall"><button type="button" class="tag opngo" id="ownoffer">${esc(left.own.label)}</button></p>` : ''}` : '');
+  const leftLine = () => { left = ctx.leftLine(); return left ? `<div id="krleftbox">${leftBody()}</div>` : ''; };
+  const wireLeft = () => {
+    const b = $('#ownoffer'); if (!b) return;
+    const { path, color } = left.own;
+    b.onclick = () => ctx.ownAsk(path, color, () => { const box = $('#krleftbox'); if (!box) return; left = ctx.leftLine(); box.innerHTML = leftBody(); wireLeft(); });
+  };
 
   /* ----- the start: the first question, or (see above) the result, what decided it, one button ----- */
   function start(progress = false) {
@@ -110,7 +118,7 @@ export function keyReview(ctx) {
       ${say ? `<p class="krsay">${esc(say)}</p>` : ''}${none ? `<p class="krsay" id="kr-none">${esc(none)}</p>` : ''}${plies.length || busy ? '' : leftLine()}
       <p class="deepnote" id="deepnote" hidden></p></section>
       <div class="actions">${btns(quiet, main)}</div>`;
-    menuAdd(view, menuRows([])); wireMenu();
+    menuAdd(view, menuRows([])); wireMenu(); wireLeft();
     if ($('#krall')) $('#krall').onclick = () => { ctx.engage(); markNone(); ctx.full(); };
     if ($('#krdone')) $('#krdone').onclick = () => { ctx.engage(); markNone(); ctx.leave(); };
     if ($('#krgo')) $('#krgo').onclick = () => {
@@ -292,7 +300,7 @@ export function keyReview(ctx) {
     $('.bs').classList.add('krend');
     bsSet(view, 'show', { msg: 'Remember this', prompt: '', say, why: (ex ? `<p class="bsmall">${esc(ex)}</p>` : '') + leftLine(), small: `Move ${moveNo(fens, ply)}`, act: btns(['krall', 'Full game', 'alt'], ['krdone', 'Done']) });
     structLine(`${say} ${ex}`);
-    menuAdd(view, menuRows([])); wireMenu();
+    menuAdd(view, menuRows([])); wireMenu(); wireLeft();
     $('#krall').onclick = full;
     $('#krdone').onclick = ctx.leave;
     window.scrollTo(0, 0);

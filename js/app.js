@@ -66,6 +66,7 @@ import * as PGN from './pgn.js'; // PGN export (a game or the analysis board as 
 import { openShare, closeShare } from './pgnshare.js';
 import * as OR from './openreset.js'; // starting an opening over (Openings, More)
 import * as OWN from './own.js'; // his own openings: changes and lines of his own, laid over a tree's lines
+import { askSheet, doneSheet, changesSheet } from './ownui.js'; // and their sheets
 import { gameLink } from './gamelink.js'; // the Share sheet
 import { idleWait, slicer } from './idle.js';
 import { dcLoad, dcSave, movesSig } from './dcache.js';
@@ -1858,7 +1859,7 @@ function anaOpen(line = null) {
   navSync();
   window.scrollTo(0, 0);
   let src = null; try { src = ANA.fn().src || null; } catch (e) { /* a screen that names no game */ } // (his game's rid: its moves keep the review's labels)
-  ANA.done = anaBoard(ov, { start: a.fen, color: FLIPPED ? (a.color === 'w' ? 'b' : 'w') : a.color, side: a.color, moves: a.moves, ply: a.ply, src, back: here(), alive: () => !!ANA && ANA.id === id, own: true });
+  ANA.done = anaBoard(ov, { start: a.fen, color: FLIPPED ? (a.color === 'w' ? 'b' : 'w') : a.color, side: a.color, moves: a.moves, ply: a.ply, src, back: here(), alive: () => !!ANA && ANA.id === id, own: true, changeHint: !!(line && line.hint) });
   { const z = view.querySelector('.bsz span'), oz = ov.querySelector('.bsz span'); if (z && oz) oz.textContent = z.textContent; }
   barPaint();
   if (window.__ct) window.__ct.anaOpenAt = Date.now();
@@ -3204,7 +3205,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     header: head, badge: () => fpHead(), bar: topbar, newBoard: (el, o) => { if (board) board.destroy(); board = new Board(el, o); return board; },
     dropBoard: () => { if (board) { board.destroy(); board = null; } }, board: () => board, demo: boardDemo,
     anaHere: fn => anaHere(() => { const a = fn(); return a && { ...a, src: rid }; }), // (the game's own moves keep its labels there)
-    leftLine: () => (track ? leftOwnLine(g) : null),
+    leftLine: () => (track ? leftOwnLine(g) : null), ownAsk,
     // Full game: the board at once, at the move on screen (its own address, so Back is the screen he left). Not analysed yet: the summary says so
     full: (at = 1, end = false) => {
       if (g.pending) return go(`game-${rid}-full`);
@@ -4073,7 +4074,9 @@ function vOpenings() {
   const quiet = dueN && next ? { id: 'oplearn', label: 'Learn the next line' } : null;
   const reason = dueN ? '' : next ? nextReason(next.name, nl.T.name) : textReason('Nothing to review today.'); // (with moves due the footer is the two buttons alone)
   const X = preps.length ? dayState().X : null, plines = X ? [X.prepNote, X.prepFull].filter(Boolean) : [];
+  const mine = ownChanges().length;
   const more = `${repSwitchHtml()}${alapinHtml()}
+    ${mine ? `<div class="list"><button type="button" class="item" id="ownlist"><span class="optext"><b>Your changes</b><small>${changesText(mine)}</small></span></button></div>` : ''}
     ${resetRow(allTrees())}
     ${preps.length ? `<div class="list" id="prepcards">${preps.map(T => `<div data-prep="${T.key}"><a class="item" href="#${T.route}"><span class="optext"><b>${esc(T.name)}</b></span></a>${planSwitch(prepOn(T), `data-prep="${T.key}"`)}</div>`).join('')}</div>` : ''}
     <div class="list">${trRow({ href: '#spar', icon: 'swords', t: SPT.title, sub: SPT.entrySub }, GC.openings)}${trRow({ href: '#surprise', icon: 'spark', t: 'Opening surprises', sub: 'Moves outside your lines' }, GC.openings)}</div>`;
@@ -4081,6 +4084,7 @@ function vOpenings() {
   keepOpen('tab');
   if ($('#opreset')) $('#opreset').onclick = () => resetSheet(allTrees().map(T => T.key));
   if ($('#opundo')) $('#opundo').onclick = () => bringBack(S.opJust.keys);
+  if ($('#ownlist')) $('#ownlist').onclick = () => ownList(() => { if (location.hash === '#openings') vOpenings(); });
   if ($('#opgo')) $('#opgo').onclick = () => (dueN ? reviewMoves() : startLearn(next));
   $('#opfind').onclick = () => openAnalysis(ANA_START, 'w', 'openings');
   if ($('#oplearn')) $('#oplearn').onclick = () => startLearn(next);
@@ -4753,6 +4757,78 @@ function allLinesOf(T) {
   const base = [...(T.base || T.P), ...(T.parked || [])], have = new Set(base.map(P => P.id));
   return [...base, ...Object.entries(doc.lines || {}).filter(([, e]) => e && e.m).map(([h, e]) => ({ id: `own-${T.key}-${h}`, moves: e.m })).filter(P => !have.has(P.id))];
 }
+/* ---- changing his own lines (js/own.js, js/ownui.js) ---- */
+// what keeping the moves `path` (SAN from the start), looked at from `color`, would change in his lines: OWN.propose, or null
+function ownOffer(path, color) {
+  if (!hasRep() || !path.length) return null;
+  const pref = treeForGame({ color, san: path });
+  return OWN.propose(activeTrees().filter(T => T.side === color), path, pref && pref.key);
+}
+function ownSave(id, doc) { S.deck[id] = doc; store.put('deck', id, doc).catch(() => {}); ownChanged(); }
+// writes one tree's changes; -> undo, which takes back what this write changed and nothing that came from another device meanwhile
+function ownWrite(T, change) {
+  const id = ownDocId(T), before = S.deck[id] ? jcopy(S.deck[id]) : OWN.emptyDoc(id), doc = change(before);
+  ownSave(id, doc);
+  return () => ownSave(id, OWN.mergeOwn(S.deck[id], OWN.revert(doc, before, Date.now())));
+}
+// The sentence on a weak new move: 10 points of winning chances or more under the engine's own move in that position. No answer from the
+// engine, no sentence.
+async function ownWeak(p, T, alive) {
+  const search = (window.__ct && window.__ct.retrySearch) || (engine.crashed() ? null : (f, o) => engine.search(f, o));
+  if (!search) return null;
+  const c = new Chess(), moves = p.m.split(' '), fens = [c.fen()];
+  for (const san of moves) { c.move(san); fens.push(c.fen()); }
+  const o = { nodes: engine.budget('quick'), multipv: 1, front: true };
+  // a change: its own move, then those after it; a new line: its new moves (never more than six, so the answer comes while the sheet is up)
+  for (let i = p.ply, n = 0; i < moves.length && n < 6 && alive(); i += 2, n++) {
+    const best = (await search(fens[i], o)).l[0]; if (!best || !best.pv || !best.pv[0]) continue;
+    const bestSan = uciToSan(fens[i], best.pv[0]); if (!bestSan || bestSan === moves[i]) continue;
+    const after = (await search(fens[i + 1], o)).l[0]; if (!after) continue;
+    const x = Math.round(winFor(best, T.side)), y = Math.round(winFor(after, T.side));
+    if (x - y >= 10) return `The engine prefers ${OWN.plyText(i, bestSan)}: ${x}% against ${y}%.`;
+  }
+  return null;
+}
+// what the sheet says about p (ownOffer)
+function ownSays(p, T) {
+  if (p.kind === 'change') {
+    const n = p.stop.length;
+    return [`It replaces ${OWN.plyText(p.ply, p.was)}.`, ...(n ? [`${n} ${n === 1 ? 'line stops here.' : 'lines stop here.'}`, n === 1 ? 'Its progress is kept.' : 'Their progress is kept.'] : [])];
+  }
+  const ids = [...CD.buildRegistry({ key: T.key, side: T.side, skip: T.skip, P: [{ id: 'own-new', moves: p.m }] }).cards.keys()];
+  const m = cardsOf(T), n = ids.length, fresh = ids.filter(id => !m[id]).length;
+  if (n === 1) return [fresh ? `${n} move, new to you.` : `${n} move. You know it.`];
+  return [fresh === 0 ? `${n} moves. You know all of them.` : fresh === 1 ? `${n} moves, one of them new to you.` : `${n} moves, ${fresh} of them new to you.`];
+}
+// "Play 8.h3 from now on" / "Add this line": ask, write, say so. after: the page under the sheet is drawn again
+function ownAsk(path, color, after) {
+  const p = ownOffer(path, color); if (!p) return;
+  const T = TREES[p.key], move = OWN.plyText(p.ply, p.san), change = p.kind === 'change';
+  askSheet({
+    tr: trNow, title: change ? `Play ${move} from now on?` : 'Add this line?', say: ownSays(p, T), weak: alive => ownWeak(p, T, alive),
+    main: change ? `Play ${move}` : 'Add',
+    run: () => {
+      const undo = ownWrite(T, d => OWN.record(d, p, Date.now())); after();
+      return { done: change ? `${move} is your move now.` : 'Line added.', undo: () => { undo(); after(); } };
+    },
+  });
+}
+const ownLabel = p => (p.kind === 'change' ? `Play ${OWN.plyText(p.ply, p.san)} from now on` : 'Add this line');
+// "Your changes": every change in force, of every opening, the latest first
+function ownChanges() {
+  return activeTrees().flatMap(T => OWN.changes(ownDoc(T), T.base || T.P, T.baseOrder || T.order, T).map(c => ({ ...c, T }))).sort((a, b) => b.at - a.at);
+}
+const changesText = n => `${n} ${n === 1 ? 'change' : 'changes'}`;
+function ownList(onClose) {
+  changesSheet({
+    tr: trNow, onClose,
+    rows: () => ownChanges().map(c => ({
+      lines: c.t === 'ans' ? [`${OWN.plyText(c.ply, c.san)} instead of ${OWN.plyText(c.ply, c.was)}`] : [c.name, c.removed ? 'Line removed' : 'Line added'],
+      sub: c.T.name,
+      undo: () => { ownWrite(c.T, d => OWN.undoChange(d, { t: c.t, k: c.k }, c.T.base || c.T.P, c.T, Date.now())); },
+    })),
+  });
+}
 const pieceItem = P => S.deck['k-' + P.id]; // the marker that a piece is learned; the schedule lives in the move cards
 const treeLearned = T => T.P.filter(P => pieceItem(P)); // taught: what is unlocked, due, sparred. What he is shown is rememberedIn
 // What he remembers (docs/specs/2026-12-24-remembering-openings.md, change 4): of the taught lines of these trees, those whose every own move is
@@ -5106,14 +5182,17 @@ function leftOwnLine(g) {
   const r = g.startFen ? null : caroMatch(g);
   if (!r || r.who !== 'me' || r.L < 2 || !r.P) return null;
   const book = r.book.split(' or '), mv = r.P.moves.split(' ')[r.L];
-  return { say: `You left your line at ${plyLabel(r.L, r.played)} (your line: ${plyLabel(r.L, book.includes(mv) ? mv : book[0])}).`, hash: `${r.T.line}-${r.P.id}` };
+  // "Play 8.h3 from now on": the game's move there, when it can be kept as his
+  const path = (g.san || []).slice(0, r.L + 1), p = path.length === r.L + 1 ? ownOffer(path, g.color) : null;
+  return { say: `You left your line at ${plyLabel(r.L, r.played)} (your line: ${plyLabel(r.L, book.includes(mv) ? mv : book[0])}).`, hash: `${r.T.line}-${r.P.id}`,
+    own: p && p.kind === 'change' && p.ply === r.L ? { label: ownLabel(p), path, color: g.color } : null };
 }
 
 /* ---- the opening panel (docs/specs/2026-12-18-opening-panel.md): the name, your repertoire, where you left it, your games ---- */
 // Fills `el` for the position after `moves` (SAN from the start, or from startFen). color = the side he looks from; exclude = a game id left out of "your games".
 // In the opening it is a block (name, repertoire, out of book, games); after it only the name is left.
 let seenWarm = { n: -1, run: false }, seenWaiter = null;
-function openingPanel(el, { moves, startFen, color, exclude = null, fen, leftColor }) {
+function openingPanel(el, { moves, startFen, color, exclude = null, fen, leftColor, own = null }) {
   if (!el) return;
   const cur = moves.length, O = S.openings, trees = hasRep() ? activeTrees() : [];
   // a prep tree (of the side he looks from) is asked apart: where it answers a position his repertoire answers too, both are shown, the prep one labelled
@@ -5125,7 +5204,11 @@ function openingPanel(el, { moves, startFen, color, exclude = null, fen, leftCol
   const leftNow = left && cur === left.ply + 1 ? left : null; // "here" is true only on the move that leaves it
   const full = cur > 0 && (cur <= onm.bookPly + 2 || rep || prepRep || near);
   const name = onm.name ? `<p class="opnname"><b data-notr>${esc(onm.name)}</b>${onm.eco ? ` <small data-notr>${esc(onm.eco)}</small>` : ''}</p>` : '';
-  if (!full) { el.innerHTML = name ? `<div class="opn opn1" id="opening-panel">${name}</div>` : ''; return; }
+  // (the analysis board: "Play 8.h3 from now on" / "Add this line", also past the known openings; an opening line ends by move 30)
+  const offer = own && !startFen && cur <= 60 ? ownOffer(moves, color) : null;
+  const ownRow = offer ? `<p class="opnown"><button type="button" class="tag opngo" id="ownoffer">${esc(ownLabel(offer))}</button></p>` : own && own.hint ? '<p class="opnown"><small class="soft">Play another move to change it.</small></p>' : '';
+  const wireOwn = () => { const b = el.querySelector('#ownoffer'); if (b) b.onclick = () => ownAsk(moves, color, own.redraw); };
+  if (!full) { el.innerHTML = name || ownRow ? `<div class="opn opn1" id="opening-panel">${name}${ownRow}</div>` : ''; wireOwn(); return; }
   const sans = l => l.map(x => `<bdi data-notr>${esc(x)}</bdi>`).join(', ');
   let h = `<small class="opnk">Opening</small>${name}`;
   const repHtml = (r, prep) => {
@@ -5139,6 +5222,7 @@ function openingPanel(el, { moves, startFen, color, exclude = null, fen, leftCol
   };
   if (rep) h += repHtml(rep, false);
   if (prepRep) h += repHtml(prepRep, true);
+  h += ownRow;
   if (leftNow) {
     const T = leftNow.tree;
     h += leftNow.mine
@@ -5147,7 +5231,7 @@ function openingPanel(el, { moves, startFen, color, exclude = null, fen, leftCol
   }
   // "your games": the games' positions are worked out in idle slices first, so the first paint is never held up; the block is repainted when they are ready
   if (seenWarm.n !== S.games.length) {
-    seenWaiter = () => { if (el.isConnected) openingPanel(el, { moves, startFen, color, exclude, fen, leftColor }); };
+    seenWaiter = () => { if (el.isConnected) openingPanel(el, { moves, startFen, color, exclude, fen, leftColor, own }); };
     if (!seenWarm.run) { seenWarm.run = true; const n = S.games.length; warmSeen(S.games, () => { seenWarm = { n, run: false }; const w = seenWaiter; seenWaiter = null; if (w) w(); }); }
   }
   const gs = exclude ? S.games.filter(g => g.id !== exclude) : S.games;
@@ -5161,7 +5245,8 @@ function openingPanel(el, { moves, startFen, color, exclude = null, fen, leftCol
     if (open) h += `<div class="list opnlist">${seen.ids.slice(0, 20).map(id => { const g = S.byId[id]; return `<a class="item" href="#game-${g.rid}"><span class="${resCls(g, sc(g))}">${wld(sc(g))}</span><span><b data-notr>${nm(oppName(g.opp))}</b> <small data-notr>${esc(shortDateL(g.end * 1000))}</small>${fpBadge(g) ? `<br>${fpBadge(g)}` : ''}</span></a>`; }).join('')}</div>`;
   }
   el.innerHTML = `<div class="opn helpbox" id="opening-panel">${h}</div>`;
-  const b = el.querySelector('#opn-seen'); if (b) b.onclick = () => { el._seen = el._seen === fen ? null : fen; openingPanel(el, { moves, startFen, color, exclude, fen, leftColor }); };
+  wireOwn();
+  const b = el.querySelector('#opn-seen'); if (b) b.onclick = () => { el._seen = el._seen === fen ? null : fen; openingPanel(el, { moves, startFen, color, exclude, fen, leftColor, own }); };
 }
 // A game walked through its tree: the moves of yours that were cards count as practice (a due card played right is Good;
 // leaving a learned line makes that card due today). Cards made after the game was played are never touched.
@@ -5258,7 +5343,7 @@ function vCaroLine(...parts) {
       ${it && P0.from >= 2 ? leadRow() : ''}
       ${wrong.length ? `<h3>Natural moves that are wrong</h3><div class="list">${wrong.map((o, i) => `<button type="button" class="item" data-w="${i}"><span><b>${esc(o.t)}</b></span></button>`).join('')}</div><div id="wwhy"></div>` : ''}
       ${trap ? `<h3>A trap to know</h3><div class="helpbox warn"><p>${esc(trap.text)}</p><div id="trap"></div></div>` : ''}
-      ${parked ? '' : '<button type="button" class="alt" id="play">Play on from here</button>'}`, { id: 'lmore', cls: 'lmore' })}`;
+      ${parked ? '' : `<button type="button" class="alt" id="play">Play on from here</button><button type="button" class="alt" id="ownchange">Change a move</button>${P0.own ? '<button type="button" class="alt" id="ownremove">Remove this line</button>' : ''}`}`, { id: 'lmore', cls: 'lmore' })}`;
   // one main button, the thing to do next: Learn it, Review it while moves are due, else Practise (the line from memory)
   $('#act').innerHTML = parked ? btns(['play', 'Play on from here'])
     : !it ? btns(['sparit', 'Play it out', 'alt'], ['rev', 'Learn it'])
@@ -5292,6 +5377,14 @@ function vCaroLine(...parts) {
     // (◀ ▶ keep the page where it is: the board above is sticky, so it is in view; a jump to the top on each tap lost the reader's place, 2026-12-18)
   }
   wireLead();
+  // "Change a move": the analysis board on this line, where "Play 8.h3 from now on" comes with the first other move of his
+  if ($('#ownchange')) $('#ownchange').onclick = () => anaOpen({ moves: end.u, color: T.side, hint: true });
+  if ($('#ownremove')) $('#ownremove').onclick = () => {
+    const h = P0.own; let gone = true;
+    const undo = ownWrite(T, d => OWN.removeLine(d, h, Date.now()));
+    doneSheet({ tr: trNow, done: 'Line removed.', undo: () => { gone = false; undo(); if (location.hash === `#${T.line}-${P0.id}`) vCaroLine(...parts); },
+      onClose: () => { if (gone && location.hash === `#${T.line}-${P0.id}`) swapTo('#' + T.route); } });
+  };
   if ($('#rev')) $('#rev').onclick = () => (it ? reviewMoves({ only: new Set([P0.id]), nothing: 'Nothing from this line is due.' }) : startLearn(P0));
   if ($('#sparit')) $('#sparit').onclick = () => (it ? go(`spar-${T.key}-p-${P0.id}`) : learnThenSpar(T, P0));
   // Practise: sparring's Recall on this line only (a learned line that goes on is played to its end), once each; leaving comes back here
@@ -9769,7 +9862,7 @@ function vAnalysis() {
 }
 // The analysis board in root: the #analysis page (root = #view, its board the app's `board`), or over a screen ("Analyze from here": root = #anaview,
 // own: its own board and badge observer, so the screen's board stays as it is). alive(): it is still on screen. -> a function that takes it down (own).
-function anaBoard(root, { start, startLast = null, color = 'w', side = null, back = 'train', moves: am = null, ply: ap = null, src = null, saved = null, his = false, alive, own = false }) {
+function anaBoard(root, { start, startLast = null, color = 'w', side = null, back = 'train', moves: am = null, ply: ap = null, src = null, saved = null, his = false, alive, own = false, changeHint = false }) {
   const $ = q => root.querySelector(q);
   let bd = null, ro = null; const setBd = b => { bd = b; b.free = true; if (!own) board = b; }; // (free: the board takes a move any time, so Enter is Back to the game from a variation)
   // The moves are a tree (js/rvlines.js, as the review's lines): the main line (the game handed over, else the first line he plays) and the variations
@@ -9859,7 +9952,8 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
   function paintOpening() {
     const el = $('#opening'); if (!el) return;
     const init = line[0].fen.startsWith(new Chess().fen().split(' ').slice(0, 3).join(' '));
-    openingPanel(el, { moves: line.slice(1, cur + 1).map(x => x.san), startFen: init ? undefined : line[0].fen, color: orient, leftColor: orient, fen: line[cur].fen }); // out of book only for the side he looks from, and only where a tree of that side has the position
+    openingPanel(el, { moves: line.slice(1, cur + 1).map(x => x.san), startFen: init ? undefined : line[0].fen, color: orient, leftColor: orient, fen: line[cur].fen, // out of book only for the side he looks from, and only where a tree of that side has the position
+      own: { redraw: () => { if (alive()) paintOpening(); }, hint: changeHint } });
   }
   loadOpenings().then(() => { if (alive()) paintOpening(); });
   // what people play here: tapping a move plays it on this board

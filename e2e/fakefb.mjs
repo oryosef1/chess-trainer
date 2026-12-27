@@ -58,8 +58,9 @@ export const setDoc = async (ref, body) => { refuse(body, ref.path); await authR
 export const deleteDoc = async ref => { await authReady(); const n = pend(ref.path, null); cput(ref.path, null); await send(ref.path, null, n); };
 // (writes an earlier page left: sent once the sign-in is known and the stream is open, so a read of the copy at the start still finds them unsent)
 if (CACHE) { const left = Object.entries(pget()); if (left.length) authReady().then(() => sleep(300)).then(() => { for (const [path, w] of left) if ((pget()[path] || {}).n === w.n) send(path, w.body, w.n); }); }
-export const runTransaction = async (fs, fn) => { await authReady(); await away(); const r = await fn({ get: async ref => { window.__fsCalls.push('tget ' + ref.path); const d = await lookup(ref.path.split('/')); return snap(d); }, set: (ref, body) => { tx.push([ref, body]); } }); for (const [ref, body] of tx.splice(0)) await setDoc(ref, body); return r; }; // (one transaction at a time in a test)
-const tx = [];
+// (a transaction reads the server, as the real one does: what another device wrote since this page loaded is seen)
+const server = async p => { if (p.length !== 6) return lookup(p); try { const r = await fetch(FSURL + '/' + p[4] + '/' + encodeURIComponent(p[5]) + '.json'); return r.ok ? r.json() : null; } catch (e) { return lookup(p); } };
+export const runTransaction = async (fs, fn) => { await authReady(); await away(); const tx = []; const r = await fn({ get: async ref => { window.__fsCalls.push('tget ' + ref.path); const d = await server(ref.path.split('/')); return snap(d); }, set: (ref, body) => { tx.push([ref, body]); } }); for (const [ref, body] of tx) await setDoc(ref, body); return r; };
 export const writeBatch = () => { const ops = []; return { set: (r, b) => ops.push([r, b]), commit: async () => { for (const [r, b] of ops) await setDoc(r, b); } }; };
 `;
 const APP = `export const initializeApp = () => ({});`;
