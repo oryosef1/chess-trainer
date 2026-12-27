@@ -42,7 +42,7 @@ export function openingPgn(parts, now = Date.now()) {
   const games = [];
   parts.forEach((part, n) => {
     const groups = new Map();
-    for (const P of part.P) { const g = P.group || ''; (groups.get(g) || groups.set(g, []).get(g)).push(P); }
+    for (const P of part.P) { const g = P.ch || P.group || ''; (groups.get(g) || groups.set(g, []).get(g)).push(P); } // (ch: the chapter name of the file it came from)
     for (const [group, lines] of groups) {
       // (a group that came from such a file has the opening's name already: not added again on every round)
       const chapter = n && group && !`: ${group}: `.includes(`: ${part.name}: `) ? `${part.name}: ${group}` : group || part.name;

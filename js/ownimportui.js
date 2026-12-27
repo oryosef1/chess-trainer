@@ -29,11 +29,17 @@ function things(plan) {
   say(plan.bad.length - Math.min(plan.bad.length, 5), n => `And ${n} more place like these.`, n => `And ${n} more places like these.`);
   say(plan.also, n => `In ${n} position you have two moves. The first is asked, the other counts too.`, n => `In ${n} positions you have two moves. The first is asked, the other counts too.`);
   say(plan.marked, n => `${n} of your moves is marked as a mistake. It is left out.`, n => `${n} of your moves are marked as mistakes. They are left out.`);
-  say(plan.replaced, n => `${n} line of the app stops where yours goes another way.`, n => `${n} lines of the app stop where yours go another way.`);
-  say(plan.lost, n => `${n} line you already had goes out of use.`, n => `${n} lines you already had go out of use.`);
   say(plan.noPlace, n => `${n} line has no opening to go into and is left out.`, n => `${n} lines have no opening to go into and are left out.`);
   say(plan.have, n => `${n} line is here already.`, n => `${n} lines are here already.`);
   return out;
+}
+
+// what adding also stops, said openly above the button ('' when nothing stops). stops: { n, at: the first move gone, or null }
+function stopsHtml({ n, at }) {
+  if (!n) return '';
+  const where = at ? (n === 1 ? `${num(n)} of your lines stops at ${at}.` : `${num(n)} of your lines stop at ${at}.`)
+    : n === 1 ? `${num(n)} of your lines stops early.` : `${num(n)} of your lines stop early.`;
+  return `<span>${esc(where)}</span> <span>${n === 1 ? 'Its progress is kept.' : 'Their progress is kept.'}</span>`;
 }
 
 // Lines of the file that are not (or not whole) in his lines, because his move in a position is another: { list, notes }
@@ -58,7 +64,7 @@ function leftOut(plan) {
 
 // o: { tr, starters (the app's starter lines are in use), trees() -> planImport's trees, docs() -> { tree: its document },
 //      add(writes, imp, note documents) -> undo(), notes() -> { tree: its note documents }, noteId(tree), pieces(tree, its new document),
-//      learn(trees) -> start | null }
+//      learn(trees, this import) -> start (its first line with something to learn) | 'known' | null, open(tree) (its opening's page) }
 export function importSheet(o) {
   const s = sheet(o);
   let run = 0, text = '';
@@ -131,6 +137,7 @@ export function importSheet(o) {
         <div class="list" id="oichlist">${open.map((c, i) => `<div class="item nochev oich"><label><input type="checkbox" data-c="${i}"${c.on ? ' checked' : ''}>
           <span><b${/^Chapter \d+$/.test(c.name) ? '' : ' data-notr'}>${esc(c.name)}</b><small></small></span></label><button type="button" class="alt" data-k="${i}">${colorName(c.color)}</button></div>`).join('')}</div></details>
       <details id="oithings" hidden><summary><span id="oithsum"></span></summary><div id="oithlist"></div></details>
+      <p class="oinote" id="oistops" hidden></p>
       <div class="shacts"><button type="button" id="oiadd" hidden></button></div>`);
 
     const set = (el, t) => { if (el.textContent !== t) el.textContent = t; };
@@ -179,6 +186,9 @@ export function importSheet(o) {
       $('oithings').hidden = !list.length;
       set($('oithsum'), list.length === 1 ? '1 thing to know' : `${list.length} things to know`);
       $('oithlist').innerHTML = list.map(t => `<p>${esc(t)}</p>`).join('');
+      const stops = p.lines ? stopsHtml(p.stops) : '';
+      $('oistops').hidden = !stops;
+      html($('oistops'), stops);
       $('oiadd').hidden = !p.lines && !alone;
       if (p.lines) set($('oiadd'), p.lines === 1 ? `Add ${n} line` : `Add ${n} lines`);
       else if (alone) set($('oiadd'), alone === 1 ? `Add ${num(alone)} note` : `Add ${num(alone)} notes`);
@@ -204,17 +214,18 @@ export function importSheet(o) {
         const n = addNotes(have[k] || [], o.noteId(k), notes, imp, Date.now());
         noted.push(...n.writes); left += n.left; n.added.forEach(k => added.add(k));
       }
-      done(p, o.add(p.writes, imp, noted), left, added.size);
+      done(p, o.add(p.writes, imp, noted), left, added.size, imp);
     };
     update();
   };
 
   // notes: how many new notes were written; beside new lines they are said under them
-  const done = (p, undo, left, notes) => {
-    const go = p.lines ? o.learn(Object.keys(p.writes)) : null;
+  const done = (p, undo, left, notes, imp) => {
+    const keys = Object.keys(p.writes), next = p.lines ? o.learn(keys, imp) : null, known = next === 'known';
+    const go = known ? () => o.open(keys[0]) : next;
     const said = !notes ? '' : notes === 1 ? `${num(notes)} note added.` : `${num(notes)} notes added.`;
     const head = p.lines ? (p.lines === 1 ? `${num(p.lines)} line added.` : `${num(p.lines)} lines added.`) : said || 'No notes added.';
-    s.paint(head, `${p.lines && said ? `<p class="oinote">${said}</p>` : ''}${left ? `<p class="oinote">${left === 1 ? '1 note does not fit and is left out.' : `${num(left)} notes do not fit and are left out.`}</p>` : ''}<div class="shacts">${go ? '<button type="button" id="oilearn">Learn the next line</button>' : ''}<button type="button" class="alt" id="ownundo">Undo</button></div>`);
+    s.paint(head, `${p.lines && said ? `<p class="oinote">${said}</p>` : ''}${left ? `<p class="oinote">${left === 1 ? '1 note does not fit and is left out.' : `${num(left)} notes do not fit and are left out.`}</p>` : ''}${known ? `<p class="oinote">${p.lines === 1 ? 'You know this line already.' : 'You know these lines already.'}</p>` : ''}<div class="shacts">${go ? `<button type="button" id="oilearn">${known ? 'Open the opening' : 'Learn the next line'}</button>` : ''}<button type="button" class="alt" id="ownundo">Undo</button></div>`);
     if (go) $('oilearn').onclick = () => { s.close(); go(); };
     $('ownundo').onclick = () => { undo(); s.close(); };
   };

@@ -440,6 +440,7 @@ async function decideUser(boot = false) {
   USER = (m.ccUser || (inferred || m.liUser || m.noSite ? '' : mode !== 'db' ? devUser() : '')).toLowerCase(); // (a profile with only a Lichess name is nobody's on Chess.com)
   S.inferred = USER ? '' : inferred;
   if (USER && uidNow()) try { localStorage.setItem(devKey('ccUser'), USER); } catch (e) { /* no storage */ }
+  if (hasOwnDocs()) await Promise.race([loadOpenings(), new Promise(r => setTimeout(r, bootLeft(2200)))]); // (a slow link: named when it is in, applyRep)
   applyConfig();
   if (seedUrl() && !S.seedCount) seedFetch(seedUrl()).catch(() => {}); // downloads while the move cards are made
   if (boot) await store.turn(); // (the start is three tasks, not one: the stored games read in, the move cards, the first screen)
@@ -1220,7 +1221,7 @@ function clsLater(list) {
 // The one blunder number (Blunder plus Miss with a loss of 20 or more) for the games list, the week, the streak, the XP and the import message.
 const nBl = g => SX.blundersOf(g, S.labels);
 // The book (his active trees and data/openings.json), for the labels in the review.
-async function loadOpenings() { if (!S.openings) try { S.openings = await (await fetch('./data/openings.json')).json(); } catch (e) { S.openings = { h: '', n: {} }; } return S.openings; }
+async function loadOpenings() { if (!S.openings) try { S.openings = await (await fetch('./data/openings.json')).json(); } catch (e) { S.openings = { h: '', n: {} }; } OWN.setOpenings(S.openings); return S.openings; }
 const bookNow = () => makeBook({ openings: S.openings, regs: hasRep() ? allTrees().map(regOf) : [] });
 // The pill on Today and Games (lane S): "Analysing your game vs X · 40%", then "Your game vs X is ready". Its slot is always there (empty when
 // there is nothing to say), so a game that starts or ends while the page is open fills it without drawing the page again.
@@ -4777,7 +4778,7 @@ function applyRep() {
     // none of the app's lines is left in it: it is not the starter repertoire any more
     if (r && T.starter && r.P.length && r.P.every(P => P.own)) T.name = T.side === 'w' ? `White with 1.${r.P[0].moves.split(' ')[0]}` : T.slot === 'd' ? 'Black against 1.d4 and the rest' : 'Black against 1.e4';
   }
-  setOwnTexts(Object.values(TREES).flatMap(T => (T.own ? T.P.filter(P => P.own).flatMap(P => [P.name, P.group]) : [])));
+  setOwnTexts(Object.values(TREES).flatMap(T => (T.own ? T.P.filter(P => P.own).flatMap(P => P.file || [P.name, P.group]) : [])));
   // White no longer starts 1.e4: what belongs to 1.e4 alone (the Open Sicilian, the Alapin, the gambits, the name) goes, its progress kept
   if (!TREES.white.off && whiteFirst() !== 'e4') {
     for (const k of ['najdorf', ...RC.GAMBITS]) { TREES[k].shut ||= !TREES[k].off; TREES[k].off = true; } // shut: it was on, and may hold changes of his
@@ -4786,7 +4787,10 @@ function applyRep() {
   // a gambit starts with moves of his own White: when he plays another move there now, it is off, its progress kept
   for (const k of RC.GAMBITS) { const T = TREES[k], W = TREES.white; T.notHis = !W.off && !!W.own && OWN.leadsTo({ ...W, P: W.base }, T) && !OWN.leadsTo(W, T); if (T.notHis) { T.shut ||= !T.off; T.off = true; } }
   matchCache.clear(); for (const k of Object.keys(slotBooks)) delete slotBooks[k];
+  // his lines are named from the openings table (js/ownname.js): read when there is a change of his, and the trees made again with it
+  if (!S.openings && hasOwnDocs()) loadOpenings().then(() => { ownChanged(); routeIdle(); });
 }
+const hasOwnDocs = () => Object.values(S.deck).some(d => d && d.kind === 'own');
 // one document per tree (the starter repertoire's trees, under the same keys, have their own)
 const ownDocId = T => OWN.ownId(resetKey(T));
 const ownDoc = T => S.deck[ownDocId(T)];
@@ -5019,7 +5023,7 @@ function ownList(onClose) {
 }
 // "Bring your own lines" (js/ownimportui.js, loaded when first opened). after: the page under the sheet is drawn again
 function ownImport(after) {
-  import('./ownimportui.js').then(M => M.importSheet({
+  Promise.all([import('./ownimportui.js'), loadOpenings()]).then(([M]) => M.importSheet({
     tr: trNow, starters: SR.useStarter(S.meta),
     trees: () => activeTrees().map(T => ({ key: T.key, id: ownDocId(T), side: T.side, slot: T.slot, skip: T.skip, gambit: T.gambit, P: T.base || T.P, order: T.baseOrder || T.order })),
     docs: () => Object.fromEntries(activeTrees().map(T => [T.key, ownDoc(T)]).filter(x => x[1])),
@@ -5038,7 +5042,11 @@ function ownImport(after) {
         after();
       };
     },
-    learn: keys => { const nl = nextLine(keys.map(k => TREES[k]).filter(T => !T.off), false); return nl && nl.P ? () => startLearn(nl.P) : null; },
+    learn: (keys, imp) => { // the first of the lines just added that has something to learn
+      const P = OWN.addedToLearn(keys.map(k => TREES[k]).filter(T => !T.off).map(T => ({ P: T.P, doc: ownDoc(T) })), imp, pieceItem);
+      return P ? () => startLearn(P) : P === null ? 'known' : null;
+    },
+    open: k => go(TREES[k].route),
   })).catch(() => {});
 }
 // an opening with lines from a file, on the starter lines: are the app's own asked too? One switch on its page

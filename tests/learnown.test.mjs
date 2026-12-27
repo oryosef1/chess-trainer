@@ -34,6 +34,18 @@ test('the goal is the chapter: how many of its lines are learned, never the whol
   assert.deepEqual(chapterGoal(lines[1], lines, learned, P => (P.id === 'c' ? 'i2' : 'i1')), { name: 'Chapter 1', n: 1, total: 2 });
 });
 
+test('the goal goes by the chapter of the file, or by the group of the app the line is listed in', () => {
+  // the file's chapter, though its lines stand in two groups of the app
+  const app = { group: 'Against the French', appGroup: true };
+  const ch = [L('a', 'e4 e6', { ...app, ch: 'The exchange' }), L('b', 'e4 c6', { group: 'Against the Caro-Kann', appGroup: true, ch: 'The exchange' }), L('c', 'e4 d5', app)];
+  assert.deepEqual(chapterGoal(ch[0], ch, P => P.id === 'b'), { name: 'The exchange', n: 1, total: 2 });
+  // no chapter: the group of the app, counted as the page lists it (the app's lines of it too)
+  const list = [L('x', 'e4 e6 d4', app), L('y', 'e4 e6 d3', { ...app, own: undefined }), L('z', 'e4 e6 c4', { ...app, own: undefined })];
+  assert.deepEqual(chapterGoal(list[0], list, P => P.id === 'y'), { name: 'Against the French', app: true, n: 1, total: 3 });
+  assert.match(goalHtml({ name: 'Against the French', app: true, n: 1, total: 3 }), /^<span>Against/, "the app's words are translated");
+  assert.match(goalHtml({ name: 'My study', n: 1, total: 3 }), /^<span data-notr/, "the file's are not");
+});
+
 test('"You played this in N games": his games of that colour that reached the position and made the move', () => {
   const games = [{ color: 'w', san: ['e4', 'e5', 'Nf3'] }, { color: 'w', san: ['e4', 'c5'] }, { color: 'b', san: ['e4', 'e5', 'Nf3'] }, { color: 'w', san: ['e4'] }, { color: 'w' }];
   const moves = ['e4', 'e5', 'Nf3'];

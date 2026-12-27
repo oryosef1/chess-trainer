@@ -3,9 +3,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readPgnSync } from '../js/pgntree.js';
 import { chaptersOf, linesOfChapter, readLines, planImport, bytesOf, MAX_LINES, LINE_CAP } from '../js/ownimport.js';
-import { applyOwn, changes, undoChange, revert, record, propose, mergeOwn, setBase, emptyDoc, cleanName } from '../js/own.js';
+import { setOpenings, addedToLearn, applyOwn, changes, undoChange, revert, record, propose, mergeOwn, setBase, emptyDoc, cleanName } from '../js/own.js';
 import { buildRegistry, ensureCards, gradeGame, posKey, walkPiece } from '../js/cards.js';
+import { openingPgn } from '../js/ownpgn.js';
 import { Chess } from '../lib/chess.js';
+import { readFileSync } from 'node:fs';
+import { WPIECES, WORDER } from '../js/white.js';
+
+const OPENINGS = JSON.parse(readFileSync(new URL('../data/openings.json', import.meta.url), 'utf8'));
+const APP = { key: 'white', id: 'own-white-s', name: 'White with 1.e4', side: 'w', slot: 'w', skip: 0, P: WPIECES, order: WORDER };
+// a file into the app's White lines -> { r (the plan), doc, P (all lines after it), mine (his own, in the order of their moves) }
+const intoWhite = (text, docs = {}) => {
+  const r = plan(text, { trees: [APP], docs }), doc = r.writes.white, P = applyOwn(APP.P, APP.order, doc, APP).P;
+  return { r, doc, P, mine: P.filter(x => x.own).sort((a, b) => a.moves.localeCompare(b.moves)) };
+};
+const named = async fn => { setOpenings(OPENINGS); try { await fn(); } finally { setOpenings(null); } };
 
 const L = (id, moves, from = 0) => ({ id, name: id, group: 'G', requires: [], moves, from, why: {} });
 const WHITE = { key: 'white', id: 'own-white-s', side: 'w', slot: 'w', skip: 0, P: [L('a', 'e4 e5 Nf3 Nc6 Bc4'), L('b', 'e4 c6 d4 d5 e5', 1)] };
@@ -63,14 +75,15 @@ test('with starter lines off, only the file is taught; other trees stay as they 
   assert.deepEqual(lines(WHITE, r.writes.white), ['e4 e5 Nc3 Nc6 Bc4', 'e4 e5 Nc3 Nf6 f4']);
   assert.deepEqual(lines(D4, r.writes.d), ['d4 Nf6 c4 g6 Nc3 d5']);
   const res = applied(WHITE, r.writes.white);
-  assert.deepEqual(res.P.map(P => [P.group, P.name, P.from, P.requires]), [['Vienna', 'Main line', 0, []], ['Vienna', 'Against 2...Nf6', 3, []]]);
+  assert.deepEqual(res.P.map(P => [P.group, P.name, P.from, P.requires]), [['G', 'Vienna: 2...Nc6 3.Bc4', 0, []], ['G', 'Vienna: 2...Nf6 3.f4', 3, []]]);
   assert.deepEqual([res.gone, res.cut], [['a', 'b'], []]);
 });
 
 test('with starter lines kept, the file replaces the app’s move where they differ, and says how many lines that stops', () => {
   const r = plan(game('1. e4 e5 2. Nc3 Nc6 3. Bc4'));
-  assert.equal(r.replaced, 1, 'line a stops at 1.e4 e5: 2.Nc3 is not 2.Nf3');
-  assert.deepEqual(lines(WHITE, r.writes.white), ['e4', 'e4 c6 d4 d5 e5', 'e4 e5 Nc3 Nc6 Bc4']);
+  assert.deepEqual(r.stops, { n: 1, at: '2.Nf3' }, 'line a stops at 1.e4 e5: 2.Nc3 is not 2.Nf3');
+  // (what is left of it, 1.e4, is played by his line: not listed on its own)
+  assert.deepEqual(lines(WHITE, r.writes.white), ['e4 c6 d4 d5 e5', 'e4 e5 Nc3 Nc6 Bc4']);
   assert.ok(!r.writes.white.base);
 });
 
@@ -165,7 +178,7 @@ test('one Undo takes the whole import back, right after and from the list, and t
 
 test('starter lines: one tap back on, and off again', () => {
   const doc = plan(game('1. e4 e5 2. Nc3'), { startersOff: true }).writes.white;
-  assert.deepEqual(lines(WHITE, setBase(doc, true, 2000)), ['e4', 'e4 c6 d4 d5 e5', 'e4 e5 Nc3']);
+  assert.deepEqual(lines(WHITE, setBase(doc, true, 2000)), ['e4 c6 d4 d5 e5', 'e4 e5 Nc3']); // (1.e4, what is left of line a, is in his line)
   assert.deepEqual(lines(WHITE, setBase(setBase(doc, true, 2000), false, 3000)), ['e4 e5 Nc3']);
 });
 
@@ -191,11 +204,11 @@ test('set-up chapters, moves that cannot be played and marked moves are reported
 test('names from a file cannot be read as HTML', () => {
   const r = plan(game('1. e4 e5 2. Nc3', { ChapterName: '<img src=x onerror=alert(1)> \\"a\\" & b‮' }), { startersOff: true });
   const [P] = applied(WHITE, r.writes.white).P;
-  assert.ok(!/[<>"'`&‮]/.test(P.group + P.name), P.group);
+  assert.ok(!/[<>"'`&‮]/.test(P.group + P.name + P.ch), P.group);
   assert.equal(cleanName('a'.repeat(100)).length, 60);
   // (also a name written into the document by anything else)
   const doc = { ...r.writes.white, lines: { x: { ...Object.values(r.writes.white.lines)[0], g: '<b>', n: '"' } } };
-  assert.deepEqual([applied(WHITE, doc).P[0].group, applied(WHITE, doc).P[0].name], ['‹b›', '”']);
+  assert.deepEqual([applied(WHITE, doc).P[0].ch, applied(WHITE, doc).P[0].name], ['‹b›', '”']);
 });
 
 // Lines that each differ: White's moves are one per position, Black's replies branch.
@@ -329,17 +342,63 @@ test('learned cards survive an import, the starter lines off, then on again', ()
   assert.ok(caro.length > 1 && caro.every(id => back.cards.has(id)));
 });
 
-test('another first move as White: his earlier lines that go out of use with it are counted', () => {
+test('another first move as White: the lines that go out of use with it are counted', () => {
   const sic = game('1. e4 c5 2. Nc3 Nc6 3. f4'), queen = game('1. d4 d5 2. c4 e6 3. Nc3');
   const trees = [WHITE, NAJ];
   const one = planImport({ chapters: chapters(sic), trees, now: 5, imp: 'a' });
-  assert.equal(one.lost, 0);
-  const docs = one.writes;
+  const docs = one.writes, open = applyOwn(NAJ.P, undefined, docs.najdorf, NAJ);
+  assert.equal(one.stops.n, 1, 'the Open Sicilian line of the app stops at 2.Nc3');
   const two = planImport({ chapters: chapters(queen), trees, docs, now: 9, imp: 'b' });
-  assert.equal(two.lost, Object.keys(docs.najdorf.lines).length, 'the Open Sicilian is off now, with his line in it');
-  assert.ok(two.lost >= 1);
-  // the same first move: nothing of his goes
-  assert.equal(planImport({ chapters: chapters(game('1. e4 e5 2. Nf3')), trees, docs, now: 9, imp: 'b' }).lost, 0);
-  // and with nothing of his own there, nothing is said
-  assert.equal(planImport({ chapters: chapters(queen), trees, now: 9, imp: 'b' }).lost, 0);
+  assert.deepEqual(two.stops, { n: WHITE.P.length + open.P.length, at: '1.e4' }, 'every White line, and the Open Sicilian is off now, with his line in it');
+  // the same first move: nothing goes
+  assert.equal(planImport({ chapters: chapters(game('1. e4 e5 2. Nf3')), trees, docs, now: 9, imp: 'b' }).stops.n, 0);
+  assert.equal(planImport({ chapters: chapters(queen), trees, now: 9, imp: 'b' }).stops.n, WHITE.P.length + NAJ.P.length);
+});
+
+test('a line goes to the group its moves belong to, and without a name in the file it is named by its opening', () => named(() => {
+  const { mine } = intoWhite(game('1. e4 e6 2. d4 d5 3. exd5 exd5 4. Nf3') + game('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. b4'));
+  assert.deepEqual(mine.map(x => [x.group, x.name]), [['Against 3...Bc5', 'Italian: 3...Bc5 4.b4'], ['Against the French (1...e6)', 'French: 2...d5 3.exd5']]);
+  // fits none: it stays where it was
+  const other = intoWhite(game('1. d4 d5 2. c4'));
+  assert.deepEqual(other.mine.map(x => x.group), ['Chapter 1']);
+}));
+
+test('a chapter name that says something stays, told apart by the moves where lines share it; a title of the file stays too', () => named(() => {
+  const one = intoWhite(game('1. e4 e6 2. d4 d5 3. exd5', { Event: 'My study: The exchange', ChapterName: 'The exchange' }));
+  assert.deepEqual(one.mine.map(x => [x.group, x.name]), [['Against the French (1...e6)', 'The exchange']]);
+  const two = intoWhite(game('1. e4 e6 2. d4 d5 3. exd5 exd5 (3... Qxd5 4. Nc3) 4. Nf3', { Event: 'My study: The exchange', ChapterName: 'The exchange' }));
+  assert.deepEqual(two.mine.map(x => x.name), ['The exchange: 3...exd5 4.Nf3', 'The exchange: 3...Qxd5 4.Nc3']);
+  const tags = t => ({ Event: 'A course', White: 'Chapter 2', Black: t, Orientation: 'white' }); // (a course export: one line a game, its title under Black)
+  const course = intoWhite(game('1. e4 e6 2. d4 d5 3. exd5 exd5 4. Nf3', tags('My title')) + game('1. e4 e6 2. d4 d5 3. exd5 Qxd5 4. Nc3', tags('Another title')) + game('1. e4 e6 2. d4 b5 3. Bd3', tags('A third')));
+  assert.deepEqual(course.mine.map(x => x.name).sort(), ['A third', 'Another title', 'My title']);
+}));
+
+test('saved as PGN and read back: the same lines, names and groups', () => named(() => {
+  const first = intoWhite(game('1. e4 e6 2. d4 d5 3. exd5 exd5 (3... Qxd5 4. Nc3) 4. Nf3', { Event: 'My study: The exchange', ChapterName: 'The exchange' }) + game('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. b4'));
+  const res = applyOwn(APP.P, APP.order, first.doc, APP);
+  const again = intoWhite(openingPgn([{ name: APP.name, side: 'w', P: res.P, ans: res.ans, also: res.also }]));
+  const said = list => list.map(x => [x.moves, x.name, x.group]);
+  assert.deepEqual(said(again.mine), said(first.mine));
+}));
+
+test('how many lines an import stops is exact, and where', () => {
+  const french = WPIECES.filter(x => x.moves.startsWith('e4 e6 d4 d5 e5 ')).length;
+  const { r } = intoWhite(game('1. e4 e6 2. d4 d5 3. exd5 exd5 4. Nf3'));
+  assert.ok(french > 1);
+  assert.deepEqual(r.stops, { n: french, at: '3.e5' });
+  // nothing stops: a move further on than any line
+  assert.equal(intoWhite(game('1. e4 b6 2. d4 Bb7 3. Bd3 e6 4. Nf3 c5 5. c3 Nf6 6. Qe2 Be7 7. e5 Nd5 8. O-O')).r.stops.n, 0);
+  // for different moves: no one place to name
+  assert.equal(intoWhite(game('1. e4 e6 2. d4 d5 3. exd5') + game('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. b4')).r.stops.at, null);
+});
+
+test('after an import the line to learn is the first of those just added that is not learned', () => {
+  const { r, doc, P } = intoWhite(game('1. e4 e6 2. d4 d5 3. exd5 exd5 4. Nf3') + game('1. e4 c6 2. d4 d5 3. exd5'));
+  assert.equal(r.lines, 2);
+  const next = learned => addedToLearn([{ P, doc }], 'i1', x => learned.includes(x.moves))?.moves;
+  assert.equal(next([]), 'e4 e6 d4 d5 exd5 exd5 Nf3');
+  assert.equal(next(['e4 e6 d4 d5 exd5 exd5 Nf3']), 'e4 c6 d4 d5 exd5');
+  // every one of them is learned: null, and no other line stands in for them; an import with no line of its own here: undefined
+  assert.equal(addedToLearn([{ P, doc }], 'i1', () => true), null);
+  assert.equal(addedToLearn([{ P, doc }], 'other', () => false), undefined);
 });

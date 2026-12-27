@@ -11,6 +11,8 @@
 // An entry that is taken back stays, with `off`, so the later of two devices' writes can tell (mergeOwn).
 import { walkPiece, isMine, fnv } from './cards.js';
 import { mergeNotes, moveKey } from './learnown.js';
+import { dress, namesVersion } from './ownname.js';
+export { setOpenings } from './ownname.js';
 
 export const ownId = key => 'own-' + key;
 // the documents of his own openings: the changes and lines, the notes of his files and the moves the engine has looked at (js/learnown.js).
@@ -152,7 +154,7 @@ function lineName(P, known, side, skip) {
 export function applyOwn(base, order, written, T) {
   const doc = heeded(written);
   if (isEmpty(doc)) return null;
-  const sig = JSON.stringify([T.key, T.side, T.skip || 0, doc.ans, doc.lines, order || null, doc.base || null, doc.acc || null]), hit = memo.get(base);
+  const sig = JSON.stringify([T.key, T.side, T.skip || 0, doc.ans, doc.lines, order || null, doc.base || null, doc.acc || null, T.name || '', namesVersion()]), hit = memo.get(base);
   if (hit && hit.sig === sig) return hit.res;
   const { side } = T, skip = T.skip || 0, mine = liveLines(doc);
   const said = answersIn(doc, [...base, ...mine.map(x => x.P)], side, skip), file = fileAnswers(doc, base, mine, said, side, skip);
@@ -168,7 +170,9 @@ export function applyOwn(base, order, written, T) {
     for (const [pos] of idle) ans.delete(pos);
     r = build(base, order, mine, ans, T, off);
   }
-  const { cutAt, ...rest } = r, have = played(rest.P, side, skip);
+  const { cutAt, merged, ...rest } = r, have = played(rest.P, side, skip);
+  const of = new Map(mine.map(x => [x.h, { title: x.e.n && cleanName(x.e.n), chapter: x.e.g && cleanName(x.e.g) }]));
+  rest.P = dress(rest.P, { base, T, of, merged });
   for (const [pos, set] of file.also) { const a = ans.get(pos); if (a === undefined || !have.has(pos + ' ' + a)) file.also.delete(pos); else set.delete(a); }
   const res = { ...rest, ans, also: file.also.size ? file.also : null, kept: file.kept };
   memo.set(base, { sig, res });
@@ -206,6 +210,21 @@ function build(base, order, mine, ans, T, off = false) {
     if (!teaches(0, n, side, skip)) continue;
     lengths.set(h, n); hold(P, n);
   }
+  // a line cut short is listed only for what no other line plays: not when a line of the app or of his goes through all of it, and lines
+  // cut at the same place are one. (Cards are by position, so none is lost, and Undo brings the line back.)
+  const merged = new Set();
+  if (!off && cut.length) {
+    const uncut = out.filter(U => !U.cut).map(U => U.moves);
+    const his = mine.filter(x => lengths.has(x.h)).map(x => movesOf(x.P).slice(0, lengths.get(x.h)).join(' '));
+    const shown = [];
+    for (const C of out.filter(U => U.cut).sort((a, b) => movesOf(b).length - movesOf(a).length)) {
+      const goesOn = m => m.startsWith(C.moves + ' '), stands = shown.find(K => K.moves === C.moves || goesOn(K.moves));
+      if (stands) merged.add(stands.id);
+      else if (!uncut.some(m => m === C.moves || goesOn(m)) && !his.some(goesOn)) { shown.push(C); continue; }
+      gone.set(C.id, C.requires); cut.splice(cut.indexOf(C.id), 1);
+    }
+    out = out.filter(U => !gone.has(U.id));
+  }
   // (sets of starts of lines, not a search through all of them: a file brings up to 1,000)
   const heads = new Set(), full = new Set(), shorter = new Set(); // every start of a line in `out`; whole lines; starts that go on
   const starts = m => m.map((s, i) => m.slice(0, i + 1).join(' '));
@@ -216,15 +235,15 @@ function build(base, order, mine, ans, T, off = false) {
     const all = movesOf(P), n = lengths.get(h);
     if (!n) continue;
     const m = all.slice(0, n), moves = m.join(' ');
-    // (a line from a file that another line of his only continues is that line)
-    if (builtHeads.has(moves) || full.has(moves) || (e.src === 'pgn' && shorter.has(moves))) continue;
+    // (a line from a file, or one a change cut short, that another line of his only continues is that line)
+    if (builtHeads.has(moves) || full.has(moves) || ((e.src === 'pgn' || n < all.length) && shorter.has(moves))) continue;
     const run = starts(m);
     let from = 0;
     while (from < n && heads.has(run[from])) from++;
     if (from >= n) from = n - 1;
     const w = walkPiece(P);
     const id = `own-${T.key}-${h}`;
-    out.push({ id, own: h, name: (e.n && cleanName(e.n)) || lineName({ moves }, known, side, skip), group: (e.g && cleanName(e.g)) || 'Your lines', requires: [], moves, from, why: whyFor(m, w, book) });
+    out.push({ id, own: h, name: lineName({ moves }, known, side, skip), group: 'Your lines', requires: [], moves, from, why: whyFor(m, w, book) }); // (name and group as shown: js/ownname.js)
     for (const s of run) heads.add(s);
     full.add(moves);
     own.push(id);
@@ -234,7 +253,20 @@ function build(base, order, mine, ans, T, off = false) {
   const need = (ids, seen = new Set()) => ids.flatMap(r => (!gone.has(r) ? [r] : seen.has(r) ? [] : need(gone.get(r), seen.add(r))));
   const P = out.map(U => (U.requires.some(r => gone.has(r)) ? { ...U, requires: [...new Set(need(U.requires))] } : U));
   const ids = new Set(P.map(U => U.id));
-  return { P, order: order && [...order.filter(id => ids.has(id)), ...own], own, cut: off ? [] : cut, gone: [...gone.keys()], cutAt };
+  return { P, order: order && [...order.filter(id => ids.has(id)), ...own], own, cut: off ? [] : cut, gone: [...gone.keys()], cutAt, merged };
+}
+
+// The first of the lines an import added that is not learned yet, in the file's order. trees: [{ P (its lines now), doc }]; learned(line)
+export function addedToLearn(trees, imp, learned) {
+  let none; // null: lines of it are there and every one is learned; undefined: none of it shows as a line of its own
+  for (const { P, doc } of trees) {
+    const entry = h => ((doc && doc.lines) || {})[h] || {};
+    const added = P.filter(x => x.own && entry(x.own).imp === imp);
+    const first = added.filter(x => !learned(x)).sort((a, b) => entry(a.own).i - entry(b.own).i)[0];
+    if (first) return first;
+    if (added.length) none = null;
+  }
+  return none;
 }
 
 /* ---------- a move on the board that is not yet his ---------- */

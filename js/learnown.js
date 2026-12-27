@@ -28,13 +28,15 @@ export function byMeet(lines, side, skip, reach) {
 // A line left over alone joins the part before it (11 lines): a count is never "of 1"
 const PART_OVER = 20, PART = 10;
 export function chapterGoal(P, lines, learned, from = () => '') {
-  if (!P || !P.own || !P.group) return null;
-  const all = lines.filter(x => x.own && x.group === P.group && from(x) === from(P));
+  // the chapter of the file (P.ch), else the group the line is listed in: one of the app's is counted whole, as the page shows it
+  const app = !!(P && !P.ch && P.appGroup), name = P && (P.ch || P.group);
+  if (!P || !P.own || !name) return null;
+  const all = lines.filter(app ? x => x.group === name : x => x.own && (x.ch || x.group) === name && from(x) === from(P));
   if (all.length < 2) return null;
-  const n = all.filter(learned).length;
-  if (all.length <= PART_OVER) return { name: P.group, n, total: all.length };
+  const n = all.filter(learned).length, goal = app ? { name, app } : { name };
+  if (all.length <= PART_OVER) return { ...goal, n, total: all.length };
   const parts = Math.floor(all.length / PART) + (all.length % PART > 1 ? 1 : 0), i = Math.min(Math.floor(n / PART), parts - 1);
-  return { name: P.group, part: i + 1, n: n - i * PART, total: i < parts - 1 ? PART : all.length - i * PART };
+  return { ...goal, part: i + 1, n: n - i * PART, total: i < parts - 1 ? PART : all.length - i * PART };
 }
 /* ---------- his games, by position ---------- */
 export const START4 = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -'; // (four FEN fields: en passant is needed to go on)

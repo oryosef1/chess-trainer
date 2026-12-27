@@ -219,7 +219,7 @@ function missing(m, at, side, skip) {
 //   left:  [{ ply, san, his, path, n, cut, file }]   n lines play `san` where his move is `his` (after the moves `path`); cut: a part of
 //          each is still added; file: `his` comes from this file
 export function planImport({ chapters, trees, docs = {}, startersOff = false, now = Date.now(), imp = 'i' + now.toString(36) }) {
-  const res = { lines: 0, chapters: 0, writes: {}, placed: [], over: null, had: 0, more: false, rows: {}, left: [], also: 0, kept: 0, replaced: 0, lost: 0, marked: 0, have: 0, noPlace: 0, setup: 0, variant: 0, bad: [], colors: new Set() };
+  const res = { lines: 0, chapters: 0, writes: {}, placed: [], over: null, had: 0, more: false, rows: {}, left: [], also: 0, kept: 0, stops: { n: 0, at: null }, marked: 0, have: 0, noPlace: 0, setup: 0, variant: 0, bad: [], colors: new Set() };
   const by = new Map(), groups = new Map(); // tree -> Map(hash -> line)
   for (const ch of chapters) {
     if (ch.skip) { res[ch.skip]++; continue; }
@@ -255,6 +255,15 @@ export function planImport({ chapters, trees, docs = {}, startersOff = false, no
   const white = trees.find(t => t.key === 'white'), here = white && applyOwn(white.P, white.order, docs.white || emptyDoc(white.id), white);
   let first = here && here.P.length ? here.P[0].moves.split(' ')[0] : 'e4';
   const was = first;
+  // lines he has now that stop when this is added: [the first move of each that is not played afterwards]
+  const stopped = [];
+  const stop = (before, after, T, appOff) => {
+    const at = movesAt(after, T.side, T.skip || 0);
+    for (const P of before) {
+      const i = appOff && !P.own ? -1 : missing(P.moves, at, T.side, T.skip || 0); // (the app's lines turned off are said by themselves)
+      if (i >= 0) stopped.push(plyText(i, P.moves.split(' ')[i]));
+    }
+  };
   for (const [T, map] of [...by].sort((a, b) => (b[0].key === 'white') - (a[0].key === 'white'))) {
     if (T.key === 'najdorf' && first !== 'e4') {
       for (const L of map.values()) { res.rows[L.ch].left++; leave(L, 0, first, false, true); }
@@ -315,25 +324,22 @@ export function planImport({ chapters, trees, docs = {}, startersOff = false, no
       out.last = Math.max(out.last, when);
     }
     res.colors.add(T.side);
+    stop(before ? before.P : T.P, after.P, T, !!out.base && out.base.on === false);
     // positions, not moves: "In 3 positions you have two moves"
     res.also += Math.max(0, (after.also ? after.also.size : 0) - (before && before.also ? before.also.size : 0));
-    const starters = !(out.base && out.base.on === false);
-    if (starters) res.replaced += Math.max(0, after.cut.length + after.gone.length - (before ? before.cut.length + before.gone.length : 0));
-    if (T.key === 'white') {
-      first = after.P[0].moves.split(' ')[0];
-      const sicilian = trees.find(t => t.key === 'najdorf');
-      if (first !== 'e4' && sicilian && starters) res.replaced += sicilian.P.length;
-    }
+    if (T.key === 'white') first = after.P[0].moves.split(' ')[0];
   }
-  // lines he already had that no screen shows afterwards: with another first move than 1.e4 the Open Sicilian and the gambits are off,
+  // lines that no screen shows afterwards: with another first move than 1.e4 the Open Sicilian and the gambits are off,
   // and a gambit is off too when his White no longer leads to it (applyRep, js/app.js)
   const now1 = res.writes.white && applyOwn(white.P, white.order, res.writes.white, white);
   if (now1) for (const T of trees) {
     if (T.key !== 'najdorf' && !T.gambit) continue;
     const off = (was === 'e4' && first !== 'e4') || (T.gambit && leadsTo(here ? { ...white, P: here.P } : white, T) && !leadsTo({ ...white, P: now1.P }, T));
-    const r = off && applyOwn(T.P, T.order, docs[T.key] || emptyDoc(T.id), T);
-    if (r) res.lost += r.P.filter(P => P.own).length;
+    if (!off) continue;
+    const r = applyOwn(T.P, T.order, docs[T.key] || emptyDoc(T.id), T), base = res.writes.white.base;
+    stop(r ? r.P : T.P, [], T, !!base && base.on === false);
   }
+  res.stops = { n: stopped.length, at: stopped.length && stopped.every(x => x === stopped[0]) ? stopped[0] : null };
   res.left = [...groups.values()].sort((a, b) => b.n - a.n || a.ply - b.ply);
   res.chapters = Object.values(res.rows).filter(r => r.add).length;
   return res;
