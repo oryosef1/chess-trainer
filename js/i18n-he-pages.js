@@ -4,6 +4,7 @@ export const HE_PAGES = {
   'is not reviewed yet.': 'עדיין לא נסקר.',
   'Import your games': 'ייבא את המשחקים שלך',
   'Import a game': 'ייבוא משחק',
+  'Set up a position, paste a FEN or PGN': 'להגדיר עמדה, להדביק FEN או PGN',
   'Filter and search': 'סינון וחיפוש',
   'Opponent or opening': 'יריב או פתיחה',
   'Show more': 'הראה עוד',
