@@ -4,7 +4,7 @@ import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
 import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies, s2Of, QUICK_DEPTH, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, stopsAt, stopPlies, fixMoments, lostMiss, mistakePlies } from './review.js';
-import { monthUrls, olderUrls, splitPgn, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, EVERY as SYNC_EVERY, RETRY_AT, RECENT_GAME, BACK as SYNC_BACK, SITE_NAME, checkedText, failInfo, failText, relabelInChunks, splitSaved, playable, exportable, seedQueued, queuedOwn, savePendingGame, deepAuto, newestFirst, etaMs, etaText, giveName } from './sync.js';
+import { quickBatch, monthUrls, olderUrls, splitPgn, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, EVERY as SYNC_EVERY, RETRY_AT, RECENT_GAME, BACK as SYNC_BACK, SITE_NAME, checkedText, failInfo, failText, relabelInChunks, splitSaved, playable, exportable, seedQueued, queuedOwn, savePendingGame, deepAuto, newestFirst, etaMs, etaText, giveName } from './sync.js';
 import { lookUp, nameAll, ownName, asStored } from './oppnames.js';
 import * as LI from './sites.js'; // games from Lichess (docs/specs/2026-12-19-new-users.md D2)
 import { T as RT, LABEL_EN } from './reviewtext.js';
@@ -532,7 +532,7 @@ async function loadSeed2() {
       // only on the positions, so a copy whose ev was replaced keeps them too)
       let took = false;
       if (g.thr && g.thr.p) { const P = (have.thr ||= { v: THR_V, p: {} }).p; for (const [k, v] of Object.entries(g.thr.p)) if (!P[k]) { P[k] = v; took = true; } }
-      if (g.deep && !have.deep) { have.ev = g.ev; have.deep = g.deep; delete have.half; if (g.anav) have.anav = g.anav; S.cls[have.id] = classifyGame(have); setLabels(have); store.put('games', have.id, gameDoc(have)).catch(() => {}); }
+      if (g.deep && !have.deep) { have.ev = g.ev; have.deep = g.deep; delete have.half; if (g.anav) have.anav = g.anav; if (have.early) earlyDone(have); S.cls[have.id] = classifyGame(have); setLabels(have); store.put('games', have.id, gameDoc(have)).catch(() => {}); }
       else if (took) later.push(have); // classified again (and stored) in idle slices after the first screen
       continue;
     }
@@ -989,6 +989,7 @@ async function deepCheck(g, onStep = null, sid = null, { save = null, stale = nu
     }
   }
   delete g.half;
+  if (g.early) earlyDone(g);
   const rule = !g.deep ? RECHECK_RULE : g.deep.r >= 2 ? g.deep.r : null; // a game first checked with an older rule stays on it (recheckPlies), so opening it never starts a new round of deep work
   g.deep = { engine: engine.kind(), at: Date.now(), ...(rule ? { r: rule } : {}) }; // r: 2 = checked with the rule that also looks at his losing moves of 10; 3 = his moves by the same rule as yours
   const dv = S.meta.devices && S.meta.devices[engine.isPhone() ? 'phone' : 'pc'];
@@ -1200,7 +1201,10 @@ function liWaitShow(ms) {
 }
 const syncPill = () => `<div id="syncslot" class="syncslot">${pillInner().html}</div>`;
 // the time left (js/sync.js etaText), once a game has been timed on this device; '' before
-const etaHtml = cls => { const t = etaText(anaEta()); return t ? `<span class="${cls}">${t}</span>` : ''; };
+// (a long wait shows none: in steps of 5 minutes it barely moves, and nothing waits on the whole run. The Import screen keeps the total.)
+const PILL_ETA_MAX = 10 * 60000;
+const pillEta = () => { const ms = anaEta(); return ms != null && ms < PILL_ETA_MAX ? etaText(ms) : ''; };
+const etaHtml = cls => { const t = pillEta(); return t ? `<span class="${cls}">${t}</span>` : ''; };
 function pillInner() {
   const Y = S.sync;
   if (Y.cur) return { key: 'busy' + Y.cur.id, html: `<div class="syncpill busy" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Analysing your game vs</span> <b data-notr>${nm(oppName(Y.cur.opp))}</b>${etaHtml('eta')}</span><span class="pct" data-notr>${Y.pct}%</span></div>` };
@@ -1215,7 +1219,7 @@ function refreshPill() {
     const n = pillInner();
     if (n.key && n.key === pillKey && Y.cur) {
       const pc = el.querySelector('.pct'); if (pc) pc.textContent = Y.pct + '%';
-      const t = etaText(anaEta()), ee = el.querySelector('.eta'); if (ee && t && ee.dataset.t !== t) { ee.dataset.t = t; ee.textContent = t; } else if (!ee && t) el.querySelector('.pt').insertAdjacentHTML('beforeend', etaHtml('eta'));
+      const t = pillEta(), ee = el.querySelector('.eta'); if (ee && !t) ee.remove(); else if (ee && ee.dataset.t !== t) { ee.dataset.t = t; ee.textContent = t; } else if (!ee && t) el.querySelector('.pt').insertAdjacentHTML('beforeend', etaHtml('eta'));
     }
     else { el.innerHTML = n.html; pillKey = n.key; }
   } else pillKey = null;
@@ -1469,7 +1473,7 @@ const dayHours = () => (PL.HOURS.includes(S.meta.dayHours) ? S.meta.dayHours : 5
 async function ensureNewPositions() {
   const dl = daily();
   const want = 5 - dl.newPos; if (want <= 0) return;
-  const cands = positionCandidates().slice(0, want);
+  const cands = positionCandidates().filter(c => !c.g.early).slice(0, want);
   for (const c of cands) {
     const item = { id: c.id, kind: 'pos', gameId: c.g.id, ply: c.e.ply, due: dl.date, step: -1, reps: 0, lapses: 0 };
     S.deck[c.id] = item; store.put('deck', c.id, item).catch(() => {});
@@ -2250,7 +2254,7 @@ function villainRow(x) {
 
 /* ---- first run ---- */
 // the tour of his games is offered from 10 analysed ones: fewer say nothing about him
-function introReady() { return S.games.length >= 10; } // hoisted: setScreen asks at load
+function introReady() { return S.games.filter(g => !g.early).length >= 10; } // hoisted: setScreen asks at load
 // its steps with something to say: mistakes seen more than once, and a game he was clearly winning (70%+) and did not win
 const introVillains = () => villainStats().filter(x => x.total >= 2);
 function introPainful() {
@@ -5107,11 +5111,11 @@ function caroCheckGames() {
   // once: notes for his games of the last 14 days that were already imported (nothing is graded again, the flag is ignored)
   let noted = new Set();
   if (S.meta.devsV !== 1 && S.games.length) {
-    noted = CD.backfillNotes({ games: S.games, pick: g => { const T = treeForGame(g); return T ? { reg: regOf(T), cards: cardsOf(T) } : null; }, devs: (S.meta.devs ||= {}), ...nowCtx() });
+    noted = CD.backfillNotes({ games: S.games.filter(g => !g.early), pick: g => { const T = treeForGame(g); return T ? { reg: regOf(T), cards: cardsOf(T) } : null; }, devs: (S.meta.devs ||= {}), ...nowCtx() });
     S.meta.devsV = 1; changed = true;
   }
   for (const g of S.games.slice(0, 60)) {
-    if (flagged.has(g.id)) continue;
+    if (flagged.has(g.id) || g.early) continue;
     const r = caroMatch(g), recent = Date.now() - g.end * 1000 < 14 * DAY;
     if (r && r.who === 'me' && !pieceItem(r.P) && recent) { S.meta.learnFirst = [...new Set([r.P.id, ...(S.meta.learnFirst || [])])].slice(0, 20); changed = true; }
     if (r && recent && g.san) { const T = treeForGame(g); if (T) gradeGameCards(g, T, { note: !noted.has(g.id) }); }
@@ -6242,7 +6246,7 @@ function surpriseScan() {
   if (!hasRep()) return 0;
   for (const g of S.games.slice(0, 150)) {
     if (Date.now() - g.end * 1000 > 30 * DAY || added >= 12) break;
-    const r = caroMatch(g); if (!r || r.who !== 'him') continue;
+    const r = caroMatch(g); if (g.early || !r || r.who !== 'him') continue;
     let c;
     if (g.startFen) { c = new Chess(); for (let i = 0; i <= r.L; i++) c.move(g.san[i]); } else c = new Chess(fensOf(g)[r.L + 1]);
     const id = 'sur-' + strHash(posKey(c));
@@ -8953,7 +8957,7 @@ const idleSlice = () => new Promise(r => (typeof requestIdleCallback === 'functi
 function thrCatchUp() {
   if (thrBusy || S.loadError) return thrBusy || Promise.resolve();
   return thrBusy = (async () => {
-    try { for (const g of S.games.slice(0, 40)) { if (!g.ev || g.pending || (g.thr && g.thr.done)) continue; await idleSlice(); await thrSearch(g); } }
+    try { for (const g of S.games.slice(0, 40)) { if (!g.ev || g.pending || g.early || (g.thr && g.thr.done)) continue; await idleSlice(); await thrSearch(g); } }
     catch (e) { /* the engine stopped: the next start goes on */ }
     finally { thrBusy = null; }
   })();
@@ -11213,7 +11217,7 @@ function roastCheck() {
   const prev = weekAt(weekOf(Date.now()).key, -1);
   if ((S.meta.roastSeen || []).includes(prev.key)) { R.popped = true; return; }
   if (weekGames(S.games, prev.key).filter(g => g.ev && !g.pending).length < MIN_GAMES) return;
-  if (S.queue.some(g => g.end * 1000 >= prev.start && g.end * 1000 < prev.end)) return; // a game of that week is still being analysed: not yet
+  if (unfinished().some(g => g.end * 1000 >= prev.start && g.end * 1000 < prev.end)) return; // a game of that week is still being analysed: not yet
   R.popped = true; go('roast-' + argOfKey(prev.key)); // marked as seen when its cover is shown
 }
 function roastSeen(key) { const a = (S.meta.roastSeen ||= []); if (!a.includes(key)) { a.push(key); while (a.length > 20) a.shift(); saveMeta(); } }
@@ -11489,7 +11493,7 @@ function skillWeekCheck() {
   const W = weekOf(Date.now()), had = S.meta.skillWeek;
   if (had && had.week === W.key) return;
   const prev = weekAt(W.key, -1);
-  if (S.queue.some(g => g.end * 1000 >= prev.start && g.end * 1000 < prev.end)) return;
+  if (unfinished().some(g => g.end * 1000 >= prev.start && g.end * 1000 < prev.end)) return;
   const save = saveOf(), sw = SX.skillWeek(save, had, { book: skillBook });
   S.meta.skillWeek = sw;
   const H = Array.isArray(S.meta.skillWeeks) && S.meta.skillWeeks.length ? S.meta.skillWeeks : SX.skillHistory(save);
@@ -12235,12 +12239,25 @@ async function runImport(text, li = null, own = false) {
 // `scan: false` leaves the two scans to the caller (an import of several games scans once at the end).
 function finishGame(g, { scan = true } = {}) {
   addGame(g); S.imported.add(g.id); S.games.sort((a, b) => b.end - a.end);
-  delete g.pending; delete g.lev; // (Lichess's evaluations were a first look: the app's own analysis replaces them)
+  delete g.pending; if (!g.early) delete g.lev; // (Lichess's evaluations were a first look: the app's own analysis replaces them)
   if (!S.skf[g.id]) setSkill(g); // its skill facts: addGame asked while it was still pending, and setSkill leaves a pending game alone
-  if (!beforeProfile(g)) addXP(nBl(g) ? 10 : 50, nBl(g) ? 'game imported' : 'blunder-free game');
+  if (!g.early) finishXP(g);
   store.put('games', g.id, gameDoc(g)).catch(() => {});
   if (scan) { caroCheckGames(); surpriseScan(); }
 }
+const finishXP = g => { if (!beforeProfile(g)) addXP(nBl(g) ? 10 : 50, nBl(g) ? 'game imported' : 'blunder-free game'); };
+// A game that joined the games on its quick pass (g.early, js/sync.js quickBatch): once its deeper check is in, what was made from the quick
+// evaluations is made again, and it gets what waited for it: XP, threat searches, and what is stored from a game without being asked (card
+// grades, surprise items, a day's new positions).
+function earlyDone(g) {
+  delete g.early; delete g.lev;
+  if (S.byId[g.id] !== g) return;
+  S.cls[g.id] = classifyGame(g); setLabels(g); delete S.skf[g.id]; setSkill(g); finishXP(g); keepGame(g);
+  caroCheckGames(); surpriseScan();
+  if (thrAuto()) thrCatchUp();
+}
+// games whose analysis is not all in yet: the queue's, and the ones that joined on their quick pass
+const unfinished = () => S.queue.concat(S.games.filter(g => g.early));
 
 /* ---- games that arrive by themselves (lane S) ---- */
 // The one queue: S.queue holds the games waiting or half analysed (a saved game with pending: true). Chess.com's month file (on start and when the
@@ -12353,9 +12370,9 @@ function retryArm(why) {
   Y.retry = { t0: Date.now(), i: 0 }; (Y.retryLog ||= []).push(why);
 }
 // Chess.com's month files as one text: this month (and last month in a month's first days), every request giving up after 20 seconds.
-// A profile with no game yet that finds none of its speed there (a casual player, a month just begun) gets the newest FIRST_CC games of the
-// nearest of the two months before, so a new account does not open empty.
-const FIRST_CC = 30;
+// A profile with no game yet and under FIRST_CC games of its speed there (a casual player, a month just begun) goes back a month at a time until
+// it has FIRST_CC, so a new account does not open empty. The first error ends the walk with what came.
+const FIRST_CC = 30, FIRST_BACK = 6;
 async function ccText(now = new Date()) {
   const get = async u => {
     const ac = new AbortController(), t = setTimeout(() => ac.abort(), S.fetchMs || 20000);
@@ -12364,11 +12381,17 @@ async function ccText(now = new Date()) {
   };
   let text = '';
   for (const u of monthUrls(USER, now)) text += (await get(u)) + '\n\n';
-  if (S.games.length || S.queue.length || pickNew(text, parsePgn, [], []).fresh.length) return text;
-  for (const u of olderUrls(USER, now)) {
-    const mine = splitPgn(await get(u)).filter(p => parsePgn(p)).slice(-FIRST_CC);
-    if (mine.length) return mine.join('\n\n');
-  }
+  if (S.games.length || S.queue.length) return text;
+  let n = pickNew(text, parsePgn, [], []).fresh.length;
+  try {
+    // (a name with nothing at all in FIRST_BACK months is asked for two of them from then on: it is asked again every few minutes)
+    for (const u of olderUrls(USER, now, S.sync.noPast === USER ? 2 : FIRST_BACK)) {
+      if (n >= FIRST_CC) break;
+      const mine = splitPgn(await get(u)).filter(p => parsePgn(p)).slice(-(FIRST_CC - n));
+      text = mine.join('\n\n') + '\n\n' + text; n += mine.length;
+    }
+    if (!n) S.sync.noPast = USER;
+  } catch (e) { if (!n) throw e; }
   return text;
 }
 // -> the games not seen yet
@@ -12416,25 +12439,44 @@ function anaTimes() {
 }
 const anaKind = g => (deepAuto(g, S.games, S.queue) ? 'deep' : 'quick');
 // the time left for the game on screen and the ones waiting (ms, or null before a game has been timed on this device)
-const anaEta = () => { const Y = S.sync; return Y.cur ? etaMs(anaTimes(), Y.curKind || 'deep', Y.pct / 100, Y.restKinds || []) : null; };
+// (a deeper check on its own starts at 60% of the bar)
+const anaEta = () => { const Y = S.sync; return Y.cur ? etaMs(anaTimes(), Y.curKind || 'deep', Y.curKind === 'check' ? (Y.pct - 60) / 40 : Y.pct / 100, Y.restKinds || []) : null; };
+// what is still to do after the game on screen (`g`), by kind
+function anaRest(g) {
+  const Y = S.sync, early = x => !!Y.batch && Y.batch.has(x.id);
+  return [...S.queue.filter(x => x !== g).flatMap(x => (early(x) ? ['quick', 'check'] : [anaKind(x)])), ...(Y.owed || []).filter(id => id !== g.id).map(() => 'check'), ...(early(g) && !g.early ? ['check'] : [])];
+}
 async function analyseGame(g) {
   const stale = () => S.sync.skip.has(g.id);
-  const Y = S.sync, t0 = Date.now(), kind = anaKind(g), auto = kind === 'deep';
-  Y.curKind = kind; Y.restKinds = S.queue.filter(x => x !== g).map(anaKind); anaTimes();
-  const w = auto ? 0.6 : 1; // the quick pass is about 60% of a game's time, the deep check of its key moments the rest (a game that is not checked deep: all of it)
+  const Y = S.sync, t0 = Date.now(), early = !!Y.batch && Y.batch.has(g.id), kind = early ? 'quick' : anaKind(g);
+  let auto = anaKind(g) === 'deep';
+  Y.curKind = kind; Y.restKinds = anaRest(g); anaTimes();
+  const w = kind === 'deep' ? 0.6 : 1; // the quick pass is about 60% of a game's time, the deep check of its key moments the rest (a quick pass alone: all of it)
   const ok = await analyseQuick(g, { stale, search: engine.search, budget: engine.budget, save: savePending, progress: (k, n) => setProg(g, w * k / n, { move: Math.ceil(k / 2), of: Math.ceil((n - 1) / 2) }) });
   if (!ok) return false;
-  let early = false;
+  // of the newest batch (quickBatch): it joins the games now, and its deeper check comes once the whole batch has had its quick pass
+  if (early && recheckPlies(g).length) { g.half = 1; g.early = 1; auto = false; }
+  let first = false;
   if (auto) {
     // the game he brought himself and is waiting for: ready as soon as its first key moment is checked (the rest behind it: restCheck)
-    const enough = Y.hand === g.id ? () => (early = sureMoments(g, labelGame(g), new Set(recheckPlies(g))).length > 0) : null;
+    const enough = Y.hand === g.id ? () => (first = sureMoments(g, labelGame(g), new Set(recheckPlies(g))).length > 0) : null;
     const r = await deepCheck(g, (k, n) => setProg(g, 0.6 + 0.4 * (n ? k / n : 0), n ? { key: k, of: n } : { tb: 1 }), null, { save: savePending, stale, enough });
     if (r < 0) return false;
   }
-  await quickCheck(g, { stale }); // a label that still waits (stopped here, or a failed search) is done by quickKick later
-  const T = anaTimes()[kind]; if (!early) T.push(Date.now() - t0); if (T.length > 5) T.shift();
+  if (!g.early) await quickCheck(g, { stale }); // a label that still waits (stopped here, or a failed search) is done by quickKick later
+  const T = anaTimes()[kind]; if (!first) T.push(Date.now() - t0); if (T.length > 5) T.shift();
   try { localStorage.setItem(ANA_KEY, JSON.stringify(Y.times)); } catch (e) { /* none */ }
   return true;
+}
+// The deeper check of a game that joined on its quick pass. Cut short: restCheck finishes it (g.half stays).
+async function checkEarly(id) {
+  const g = S.byId[id]; if (!g || !g.early) return;
+  const Y = S.sync, stale = () => S.byId[id] !== g;
+  Y.curKind = 'check'; Y.restKinds = anaRest(g); setProg(g, 0.6, null);
+  const r = await deepCheck(g, (k, n) => setProg(g, 0.6 + 0.4 * (n ? k / n : 0), n ? { key: k, of: n } : { tb: 1 }), null, { save: keepGame, stale });
+  if (r < 0) { if (!stale()) REST.q.add(id); return; }
+  await quickCheck(g, { stale });
+  if (!stale()) { setLabels(g); keepGame(g); }
 }
 // Games whose deeper check is half done (g.half): finished at their first checked moment (analyseGame), left in the middle of their review, or
 // cut by a reload or a closed tab (restResume). One background queue, one game at a time, the newest first. It waits while he waits for
@@ -12443,7 +12485,7 @@ const REST = { q: new Set(), running: null, cut: 0, fails: new Map() };
 const restBusy = () => !!S.sync.running || location.hash.startsWith('#game-');
 const keepGame = g => store.put('games', g.id, gameDoc(g)).catch(() => {});
 function restCheck(g) { REST.q.add(g.id); restKick(); }
-function restResume() { for (const g of S.games) if (g.half && recheckPlies(g).length) REST.q.add(g.id); restKick(); }
+function restResume() { for (const g of S.games) if (g.early || (g.half && recheckPlies(g).length)) REST.q.add(g.id); restKick(); }
 // its search gives way at once to what he waits for
 function restStop() { REST.cut++; engine.cancelOwner('rest'); }
 function restKick() {
@@ -12454,7 +12496,7 @@ function restKick() {
       while (!restBusy()) {
         const g = [...REST.q].map(id => S.byId[id]).filter(Boolean).sort((a, b) => b.end - a.end)[0];
         if (!g) { REST.q.clear(); break; }
-        if (!recheckPlies(g).length) { REST.q.delete(g.id); continue; }
+        if (!recheckPlies(g).length && !g.early) { REST.q.delete(g.id); continue; }
         const before = (S.cls[g.id]?.events || []).map(e => e.ply + e.sev).join(), cut = REST.cut;
         const stale = () => S.byId[g.id] !== g || restBusy();
         const n = await deepCheck(g, null, null, { stale, save: keepGame, owner: 'rest' }).catch(() => -1);
@@ -12482,9 +12524,14 @@ function pumpQueue() {
     let any = false;
     try {
       await engine.startBackground(); // (once background work may start the engine: js/engine.js allowBackground)
-      while (S.queue.length) {
+      // Y.batch: the newest games of a long queue, quick pass first; Y.owed: those still to be checked deeper (left from an earlier run too)
+      Y.batch = null; Y.owed = S.games.filter(g => g.early).sort((a, b) => b.end - a.end).map(g => g.id);
+      while (S.queue.length || Y.owed.length) {
         newestFirst(S.queue, Y.cur); // (a game saved as pending by an earlier start comes back in any order)
+        Y.batch ||= quickBatch(S.queue, S.games, Y.hand); // (once made it stays for the run)
         const g = S.queue[0];
+        // the deeper checks the batch waits for: once all of it has had its quick pass, and before any older game (a newer arrival still goes first)
+        if (Y.owed.length && !(g && (Y.batch?.has(g.id) || g.end > (S.byId[Y.owed[0]]?.end || 0)))) { await checkEarly(Y.owed.shift()); continue; }
         if (S.byId[g.id] || !playable(g)) { dropFromQueue(g); continue; }
         setProg(g, 0, null);
         const ok = await analyseGame(g);
@@ -12496,13 +12543,15 @@ function pumpQueue() {
         if (Y.skip.has(g.id)) { adoptStored(Y.skip.get(g.id)); Y.skip.delete(g.id); continue; }
         const first = !S.games.length;
         finishGame(g, { scan: false }); any = true; if (thrAuto()) thrCatchUp(); // its threat searches, in the background
+        if (g.early) { Y.owed.push(g.id); if (!S.queue.some(x => Y.batch?.has(x.id)) && listPage(['today', 'games'])) routeIdle(); } // (the batch is in: shown before its checks)
         if (Y.hand === g.id) { Y.hand = null; if (anaKind(g) === 'deep' && recheckPlies(g).length) restCheck(g); } // (its check: once this queue is done)
         if (first && listPage(['today', 'games'])) routeIdle(); // the very first game shows at once, not when the whole run ends
         if (g.end >= (Y.doneEnd || 0)) { Y.doneEnd = g.end; Y.ready = { rid: g.rid, opp: g.opp }; } // ("ready" names the newest game of the run: they come newest first, an older one finishing later does not take its place)
       }
     } catch (e) { Y.err = e.message || String(e); Y.errAt = Date.now(); }
     finally {
-      Y.running = null; Y.cur = null; Y.line = null;
+      for (const id of Y.owed || []) REST.q.add(id); // (the run stopped: restCheck has them)
+      Y.running = null; Y.cur = null; Y.line = null; Y.batch = null; Y.owed = [];
       if (any) { caroCheckGames(); surpriseScan(); quickKick(); fpKick(); } // (fpKick: the new games' opponents)
       refreshPill();
       if (any && listPage(['today', 'games', 'dayplay'])) routeIdle(); // the list and Today show the new game
@@ -12575,7 +12624,7 @@ setInterval(chkTick, 20000);
 // The Import screen's own view of the queue: the games waiting, a bar, and what the engine is doing.
 function tickImport() {
   const prog = document.getElementById('qprog'); if (!prog) return;
-  const Y = S.sync, n = S.queue.length;
+  const Y = S.sync, n = S.queue.length + (Y.owed || []).length + (Y.cur && Y.curKind === 'check' ? 1 : 0);
   if (!Y.cur || !n) { if (!Y.cur) prog.innerHTML = ''; return; }
   const line = Y.line, txt = !line ? '' : line.move ? `Move ${line.move} of ${line.of}` : line.key ? `Double-checking key moment ${line.key} of ${line.of}` : 'Checking the endgame with the tablebase';
   if (prog.dataset.k !== Y.cur.id + ':' + n) {

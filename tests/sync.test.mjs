@@ -33,6 +33,7 @@ test('months to fetch and when', () => {
   const months = d => olderUrls('me', d).map(u => u.split('/games/')[1]);
   assert.deepEqual(months(new Date(2026, 11, 16)), ['2026/11/pgn', '2026/10/pgn']);
   assert.deepEqual(months(new Date(2026, 0, 2)), ['2025/11/pgn', '2025/10/pgn']);
+  assert.deepEqual(olderUrls('me', new Date(2026, 1, 16), 4).map(u => u.split('/games/')[1]), ['2026/01/pgn', '2025/12/pgn', '2025/11/pgn', '2025/10/pgn']);
 });
 
 /* ---------- analysis that saves itself and resumes ---------- */
@@ -240,7 +241,7 @@ test('G1: the same moves against the same opponent hours apart are two games (a 
 });
 
 /* ---------- many games at once: newest first, the deep check for the newest N, the time left ---------- */
-import { newestFirst, deepAuto, DEEP_AUTO, perGame, etaMs, etaText } from '../js/sync.js';
+import { newestFirst, deepAuto, DEEP_AUTO, perGame, etaMs, etaText, quickBatch, QUICK_FIRST, QUICK_SHARE } from '../js/sync.js';
 test('the queue is analysed newest first, the game on screen stays first', () => {
   const q = [{ id: 'a', end: 10 }, { id: 'b', end: 30 }, { id: 'c', end: 20 }, { id: 'd', end: 40 }];
   assert.deepEqual(newestFirst(q.slice()).map(g => g.id), ['d', 'b', 'c', 'a']);
@@ -270,6 +271,22 @@ test('the time left comes from the games timed here', () => {
   assert.equal(etaText(5 * 3600000), 'about 5 h left');
   assert.equal(etaText(100 * 60000), 'about 1.5 h left');
   assert.equal(etaText(null), '');
+});
+test('many games waiting: the newest 10 that get the deep check take their quick pass first', () => {
+  const mk = n => Array.from({ length: n }, (_, i) => ({ id: 'g' + i, end: 1000 - i })); // newest first
+  assert.equal(QUICK_FIRST, 10);
+  assert.equal(quickBatch(mk(10), []), null, 'ten or fewer: each game goes through whole, as before');
+  assert.equal(quickBatch(mk(1), []), null);
+  const q = mk(40), b = quickBatch(q, []);
+  assert.deepEqual([...b], q.slice(0, 10).map(g => g.id));
+  assert.ok(!quickBatch(q, [], 'g2').has('g2') && quickBatch(q, [], 'g2').size === 9, 'a game he brought himself goes its own way');
+  const newer = mk(40).map((g, i) => ({ id: 'h' + i, end: 5000 - i }));
+  assert.equal(quickBatch(q, newer).size, 0, 'older than the newest 30: no deep check, so no first round');
+});
+test('the deep check alone is timed as its share of a whole game', () => {
+  assert.equal(perGame({ deep: [100000], quick: [] }, 'check'), 100000 * (1 - QUICK_SHARE));
+  assert.equal(perGame({ deep: [], quick: [] }, 'check'), null);
+  assert.equal(etaMs({ deep: [100000], quick: [] }, 'quick', 0, ['check']), 100000);
 });
 test('the app wires them: the queue sorts newest first, a game outside the newest N skips the deep check, the pill and the Import screen show the time left', () => {
   // (a source check: app.js needs a browser)

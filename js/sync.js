@@ -40,7 +40,7 @@ const ym = d => `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}
 export const monthUrls = (user, now = new Date()) => (now.getDate() <= 3 ? [new Date(now.getFullYear(), now.getMonth() - 1, 15), now] : [now])
   .map(d => `https://api.chess.com/pub/player/${user}/games/${ym(d)}/pgn`);
 // the two months before the ones monthUrls reads, the newer first (a first import that found nothing in those looks here)
-export const olderUrls = (user, now = new Date()) => (now.getDate() <= 3 ? [2, 3] : [1, 2])
+export const olderUrls = (user, now = new Date(), count = 2) => Array.from({ length: count }, (_, i) => i + (now.getDate() <= 3 ? 2 : 1))
   .map(n => `https://api.chess.com/pub/player/${user}/games/${ym(new Date(now.getFullYear(), now.getMonth() - n, 15))}/pgn`);
 export const splitPgn = text => String(text || '').replace(/\r/g, '').split(/\n(?=\[Event )/).map(s => s.trim()).filter(Boolean);
 
@@ -119,12 +119,18 @@ export function deepAuto(g, games, queue, n = DEEP_AUTO) {
   for (const list of [games, queue]) for (const x of list) if (x !== g && x.id !== g.id && x.end > g.end && ++k >= n) return false;
   return true;
 }
+// Many games waiting (a new profile, weeks away): the newest QUICK_FIRST of those that get the deep check get their quick pass first and join the
+// games, so Today and the reviews have something soon; their deep checks follow before any older game (js/app.js pumpQueue). The games end the same.
+// `queue` is newest first; `hand` (a game he brought alone and waits for) goes its own way. -> the ids, or null when not that many wait
+export const QUICK_FIRST = 10;
+export const quickBatch = (queue, games, hand = null, n = QUICK_FIRST) => (queue.length > n ? new Set(queue.slice(0, n).filter(g => g.id !== hand && deepAuto(g, games, queue)).map(g => g.id)) : null);
 // the queue newest first, the game being analysed (`cur`) stays where it is (first); stable
 export function newestFirst(queue, cur = null) { return queue.sort((a, b) => (a === cur ? -1 : b === cur ? 1 : 0) || b.end - a.end); }
 // A game's time (ms), by kind ('deep': quick pass and deep check; 'quick': the quick pass alone): the mean of the last 5 of this session; a kind
 // not seen yet is guessed from the other (a quick-only game takes about 0.4 of a deep one), and none seen is null.
 export const QUICK_SHARE = 0.4;
 export function perGame(times, kind) {
+  if (kind === 'check') { const d = perGame(times, 'deep'); return d == null ? null : d * (1 - QUICK_SHARE); } // (the deep check alone: quickBatch)
   const mean = a => (a && a.length ? a.slice(-5).reduce((x, y) => x + y, 0) / Math.min(5, a.length) : null);
   const m = mean(times && times[kind]);
   if (m != null) return m;
