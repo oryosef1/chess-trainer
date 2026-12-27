@@ -59,7 +59,7 @@ Not planned: a tree editor, fetching a study by link, sharing lines.
   acc:   { <position>: { san: 'Nc3', too: { Bc4: <import> }, at, off } } }
 ```
 
-- `base`: are the built-in or starter lines on? They are never copied.
+- `base`: are the built-in or starter lines on? They are never copied. An imported line says whether its import asked for them to be off (`so`): Undo of an import turns them on when no line of such an import is left. The player's own tap on the switch after an import stays.
 - `ans`: the player's answer in one position.
 - `acc`: a file had more than one move in a position. `san` is asked, the moves in `too` count as right and have no card. It is written at the import, so the order of lines and of devices cannot change which move is asked. A change by the player in that position replaces them all.
 - `off`: removed, but kept for undo.
@@ -88,7 +88,7 @@ Own lines | Moves | Cards | Cards when all learned
 
 A Firestore document holds 1 MiB (general knowledge, not tested), so 2,000 lines would break the cards document.
 
-**Export.** "Save as PGN" uses `js/pgn.js`, one chapter per group.
+**Export.** "Save as PGN" uses `js/pgn.js`, one chapter per group. The last move of a line of his carries the name it is shown with (`[%ctline ...]` in its comment), so bringing the file back gives the same name whatever other lines are there. Another program may show that mark in the comment.
 
 ## 3. Checks at import
 

@@ -421,6 +421,30 @@ test('saved as PGN and read back: the same lines, names and groups', () => named
   assert.deepEqual(said(again.mine), said(first.mine));
 }));
 
+// every line of his: its moves and the name it is shown with
+const names = (T, doc) => applied(T, doc).P.filter(x => x.own).map(x => [x.moves, x.name]).sort();
+const exported = (T, doc) => { const r = applied(T, doc); return openingPgn([{ name: T.name, side: T.side, P: r.P, ans: r.ans, also: r.also }]); };
+
+test('Save as PGN carries the name a line of his is shown with, and bringing the file back keeps it', () => named(() => {
+  // titles from a course, a chapter of one line and one of several, and lines with no name but their moves
+  const course = ['1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. b4', '1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5', '1. e4 e5 2. Nf3 d6 3. d4', '1. e4 e5 2. Nf3 d6 3. Bc4']
+    .map((m, i) => game(m, { Event: 'A course', White: i < 2 ? 'Italian ideas' : 'Philidor', Black: ['The gambit [main] {one} 100% sharp', 'The knight jumps', 'Simple centre', 'The bishop'][i], Orientation: 'white' })).join('');
+  for (const [text, more] of [[course, {}], [game('1. e4 e6 2. d4 d5 3. exd5'), {}], [game('1. e4 e5 2. Nc3 Nf6 (2... Nc6 3. f4) 3. g3'), { ChapterName: 'x' }],
+    [game('1. e4 a6 2. d4 b5 3. Bd3 Bb7 4. Nf3', { ChapterName: 'A very long chapter name that goes on and on to the very limit here', Orientation: 'white' }) + game('1. e4 a6 2. d4 b5 3. Bd3 e6 4. c3'), {}]]) {
+    const first = intoWhite(text), file = exported(APP, first.doc);
+    assert.deepEqual(names(APP, intoWhite(file).doc), names(APP, first.doc), file);
+    // the same with the app's lines off where it is brought back: other neighbours, the same names
+    const off = plan(file, { trees: [APP], startersOff: true }).writes.white;
+    const got = new Map(names(APP, off));
+    for (const [m, name] of names(APP, first.doc)) assert.equal(got.get(m), name, m);
+    // and once more round
+    assert.deepEqual(names(APP, intoWhite(exported(APP, off)).doc), names(APP, first.doc));
+  }
+  // the mark is not a note
+  const r = plan(exported(APP, intoWhite(course).doc), { trees: [APP] });
+  assert.ok(!JSON.stringify(r.writes).includes('ctline'));
+}));
+
 test('how many lines an import stops is exact, and where', () => {
   const french = WPIECES.filter(x => x.moves.startsWith('e4 e6 d4 d5 e5 ')).length;
   const { r } = intoWhite(game('1. e4 e6 2. d4 d5 3. exd5 exd5 4. Nf3'));

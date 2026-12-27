@@ -4,7 +4,7 @@
 //   linesOfChapter(chapter, color)   -> { lines: [{ m: 'e4 e5 Nf3', name }], marked, more }   more: it stopped at LINE_CAP lines
 //   readLines(chapters)              -> the same for every chapter, in slices, so the page stays alive
 //   planImport({ chapters, trees, docs, startersOff, now, imp }) -> what "Add" would write, and what the report says
-import { applyOwn, cleanName, emptyDoc, heeded, leadsTo, lineKey, plyText } from './own.js';
+import { applyOwn, cleanName, emptyDoc, heeded, leadsTo, lineKey, plyText, NAME_LEN } from './own.js';
 import { walkPiece } from './cards.js';
 import { NOTE_LEN } from './learnown.js';
 
@@ -25,6 +25,7 @@ function merge(into, from, title = '') {
       // (a course with one line a game; no longer than a note that is kept, or thousands of lines take seconds)
       if (k.note && d.note.length < NOTE_LEN && !d.note.includes(k.note)) d.note = d.note ? `${d.note} ${k.note}` : k.note;
     }
+    if (k.line && !d.line) d.line = k.line;
     merge(d, k, title);
   }
 }
@@ -153,12 +154,13 @@ function* walk(root, color) {
     const mine = mineAt(color, path.length - 1);
     if (mine && !f.on) {
       if (lines.length >= LINE_CAP) return { lines, marked, more: true };
-      // its title in a course; else "Main line" for the first, and another is named by the move where it leaves the one before it
+      // the name a file of this app gives it; else its title in a course; else "Main line" for the first, and another is named by the move where it leaves the one before it
       let k = 0;
       while (k < last.length && last[k] === path[k]) k++;
-      const title = f.node.title && !used.has(f.node.title) ? f.node.title : '';
+      const named = f.node.line ? cleanName(f.node.line.replace(/%([0-9a-f]{2})/g, (x, c) => String.fromCharCode(parseInt(c, 16))), NAME_LEN) : '';
+      const title = !named && f.node.title && !used.has(f.node.title) ? f.node.title : '';
       if (title) used.add(title);
-      lines.push({ m: path.join(' '), name: title || (!lines.length ? 'Main line' : `${mineAt(color, k) ? 'With' : 'Against'} ${plyText(k, path[k])}`) });
+      lines.push({ m: path.join(' '), name: named || title || (!lines.length ? 'Main line' : `${mineAt(color, k) ? 'With' : 'Against'} ${plyText(k, path[k])}`) });
       last = path.slice();
     }
     if (mine || f.on) stack[stack.length - 1].on = true;
