@@ -58,6 +58,9 @@ const reviewRow = D => (!loose(D) ? '' : `<li class="t2step now t2review" data-s
 
 /* ---------- Today ---------- */
 const streakLine = o => (o.learned > 0 ? `<p class="t2streak"><span>${esc(o.learned === 1 ? (o.alone ? 'Trained: 1 day' : 'Learned first: 1 day') : o.alone ? `Trained: ${o.learned} days` : `Learned first: ${o.learned} days`)}</span></p>` : '');
+// what he did yesterday (js/day.js, dayParts), each part its own text so it is translated on its own. It stands where the streak line does (one
+// quiet line, and Today's 45 words), and gives way to the day's rule note.
+const yesterdayHtml = o => (o.yesterday && o.yesterday.length ? `<p class="t2yest"><span>Yesterday:</span> ${o.yesterday.map(t => `<span>${esc(t)}</span>`).join(', ')}.</p>` : '');
 const focusLine = focus => `<p class="t2focus"><span>This week:</span> <b>${esc(focus)}</b></p>`;
 const head = label => `<div class="t2head"><h1>Today</h1>${profileButton(label)}</div>`;
 
@@ -68,18 +71,18 @@ export function todayWaitHtml(o) {
   const step = w => `<li class="t2step"><span class="t2n" data-notr></span><div class="t2b"><div class="t2t">${bar(w, 22)}</div></div></li>`;
   const line = o.focus ? focusLine(o.focus) : o.line ? '<p class="t2focus" aria-hidden="true">&nbsp;</p>' : '';
   return `<div class="t2" data-page="today" data-pending="1">${head(o.profileLabel)}
-    <div class="t2cols"><div class="t2info">${o.notices || ''}${streakLine(o)}${line}</div>
+    <div class="t2cols"><div class="t2info">${o.notices || ''}${yesterdayHtml(o) || streakLine(o)}${line}</div>
     <div class="t2day" aria-busy="true"><ol class="t2steps">${['45%', '30%', '40%', '30%'].map(step).join('')}</ol></div>
     <div class="t2act" aria-hidden="true">${bar('100%', 52)}</div></div></div>`;
 }
-// o: { alone (he plays no games online), notices (HTML), learned (days), focus (the week's focus, or ''), stopped, until ('14:20' while a break after a loss runs), tc, week, profileLabel }
+// o: { alone (he plays no games online), notices (HTML), learned (days), yesterday (the parts of its line), focus (the week's focus, or ''), stopped, until ('14:20' while a break after a loss runs), tc, week, profileLabel }
 export function todayHtml(D, o) {
   const five = D.five, next = D.next;
-  const streak = streakLine(o);
   // one calm line: two losses end the rated games; a break says when it ends (not over a waiting review's line)
   const held = o.until && (next.kind === 'learn' || next.kind === 'break');
   const note = o.stopped ? 'Two losses today. No more rated games.' : held ? `Break after your loss: next rated game after ${o.until}.` : D.note;
   const line = note ? `<p class="t2note">${esc(note)}</p>` : o.focus ? focusLine(o.focus) : '';
+  const quietLine = (!note && yesterdayHtml(o)) || streakLine(o);
   const steps = five.on
     ? stepBox({ id: 'five', n: 1, title: esc('5 minutes'), done: five.done, now: !loose(D), body: row('Two slow positions.', five.done) })
     : stepsHtml(D, o);
@@ -87,7 +90,7 @@ export function todayHtml(D, o) {
     : next.week ? `<p class="why t2week"><span>${esc("Has this week's structure:")}</span> <span>${esc(next.week)}</span></p>` : why(next.why);
   const quiet = five.on ? (five.done ? quietBtn('See your day', 'daysee') : quietBtn('Full day', 'dayfull')) : five.offer ? quietBtn('Only 5 minutes today', 'dayfive') : next.later ? quietBtn('Learn first', 'daylater') : '';
   return `<div class="t2" data-page="today" data-next="${next.kind}">${head(o.profileLabel)}
-    <div class="t2cols"><div class="t2info">${o.notices || ''}${streak}${line}</div>
+    <div class="t2cols"><div class="t2info">${o.notices || ''}${quietLine}${line}</div>
     <div class="t2day"><ol class="t2steps">${reviewRow(D)}${steps}</ol>${quiet}</div>
     ${act(mainBtn(next.label), reason)}</div></div>`;
 }

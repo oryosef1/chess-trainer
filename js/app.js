@@ -76,7 +76,7 @@ window.__appStarted = true;
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'histhreats', track: TT.lessonTrack, name: TT.lesson, kind: 'course', idea: [TT.lessonIdea], steps: [], practice: 'thrdrill', build: true, calc: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
 import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, resolveSet, classicBoard, LOOK_SET, skinOf, skinFontHref, skinBg } from './looks.js';
 import { initI18n, setLang, getLang, setNames, trNow, heHours, setName, oppName } from './i18n.js';
-import { day as planDay, followOn, shapeOf, weekFocus, learnedFirst, gameStart, wantsReview, FIVE_ITEMS } from './day.js';
+import { day as planDay, followOn, shapeOf, weekFocus, learnedFirst, gameStart, wantsReview, FIVE_ITEMS, dayFacts, dayParts, keepDays } from './day.js';
 import { todayHtml, todayWaitHtml, playHtml, doneHtml, profileButton, backButton } from './todayui.js';
 import { poolSteps } from './todaywork.js';
 import * as GU from './gamesui.js';
@@ -765,7 +765,7 @@ function applyJournal(all, prior) {
       const newer = j.sid && Object.entries(acks).some(([s, n]) => s !== j.sid && n > j.n); // another page wrote since: of two settings its are the later
       // (ours and theirs are apart, unless both took over the same third page's writes since the base: then equal counts may be the same work)
       const apart = !!j.sid && !Object.entries(ours.acks || {}).some(([s, n]) => s !== j.sid && n > (((base || {}).acks || {})[s] || 0) && (acks[s] || 0) >= n);
-      const merged = newer ? MG.mergeMeta(base, theirs, ours, apart) : MG.mergeMeta(base, ours, theirs, apart);
+      const merged = keepDays(newer ? MG.mergeMeta(base, theirs, ours, apart) : MG.mergeMeta(base, ours, theirs, apart), [ours, theirs]);
       if (!MG.same(merged, theirs)) { all.meta = merged; rewrite.push(j); }
     } else if (j.coll === 'deck') {
       const theirs = deck.get(j.id), at = (theirs && theirs.wt) || 0;
@@ -889,7 +889,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function mergeServer(srv) {
   const theirsMeta = srv.meta || {}, spack = body => store.pack(jcopy({ ...body, v: store.SCHEMA }));
   // settings: three ways (the copy the start began from, ours, the server's)
-  const mergedMeta = MG.mergeMeta(S.metaBase, S.meta, theirsMeta), metaChanged = !MG.same(mergedMeta, S.meta);
+  const mergedMeta = keepDays(MG.mergeMeta(S.metaBase, S.meta, theirsMeta), [S.meta, theirsMeta]), metaChanged = !MG.same(mergedMeta, S.meta);
   if (metaChanged) replaceInPlace(S.meta, mergedMeta);
   // games: the ones this device lacks (and a game still being analysed that is not in our queue)
   const gone = d => store.wasRemoved('games', d.id);
@@ -1932,6 +1932,13 @@ const reviewedGame = g => !!(S.reviews[g.id] && S.reviews[g.id].done);
 const asksReview = (g, wait) => wantsReview({ reviewed: reviewedGame(g), self: PL.reviewsItself(g), loss: !!S.cls[g.id] && S.cls[g.id].score === 0, gate: !!wait && wait.id === g.id, today: isRated(g) && localDate(g.end * 1000) === localDate() });
 const dayGame = g => ({ id: g.id, rid: g.rid, start: gameStart(g), end: g.end * 1000, pending: !!g.pending, reviewed: !g.pending && !asksReview(g) });
 const itemsToday = dl => Object.values(dl.blockItems || {}).reduce((a, n) => a + n, 0);
+// Today's line about yesterday (js/day.js, dayFacts): there until something is done today
+function yesterdayLine() {
+  const of = date => dayFacts({ meta: S.meta, deck: S.deck, reviews: S.reviews, date, dayOf: localDate });
+  const today = localDate(), dl = S.meta.daily;
+  if ((dl && dl.date === today && itemsToday(dl)) || of(today).length) return [];
+  return dayParts(of(addDays(today, -1)));
+}
 function dayState() {
   if (todayJob) todayStep(Infinity); // (Today's slices are part way, and another screen asks: finished here, so their work is used)
   const dl = daily(), v = topVillain();
@@ -2148,7 +2155,7 @@ function vToday() {
   if (!todayReady() && !todayStep(performance.now() + todayBudget)) {
     if (!view.querySelector('.t2[data-page=today]:not([data-pending])')) { // (a Today already there stays until the new one is ready)
       const wk = weekNow();
-      view.innerHTML = todayWaitHtml({ notices: todayNotices(), alone: noOnline(), learned: learnedDays(), focus: wk ? wk.title : '', line: S.games.length >= 8, profileLabel: trNow('Profile') });
+      view.innerHTML = todayWaitHtml({ notices: todayNotices(), alone: noOnline(), learned: learnedDays(), focus: wk ? wk.title : '', line: S.games.length >= 8, yesterday: yesterdayLine(), profileLabel: trNow('Profile') });
       wireNotices();
     }
     todaySlices(run, SID);
@@ -2159,7 +2166,7 @@ function vToday() {
   if (!needsPicker(PREF) && firstDay() && (D.five.done || D.steps.some(s => s.done))) rankCheck(true);
   const notices = todayNotices();
   const wk = weekNow();
-  view.innerHTML = todayHtml(D, { notices, alone: noOnline(), learned: learnedDays(), week: wk, focus: wk ? wk.title : X.must[0] ? X.must[0].title : '', stopped: X.gate.why === 'stop', until: X.gate.why === 'break' ? new Date(X.breakUntil).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }) : '', tc: fmtTc(myTc()), profileLabel: trNow('Profile') });
+  view.innerHTML = todayHtml(D, { notices, alone: noOnline(), learned: learnedDays(), yesterday: yesterdayLine(), week: wk, focus: wk ? wk.title : X.must[0] ? X.must[0].title : '', stopped: X.gate.why === 'stop', until: X.gate.why === 'break' ? new Date(X.breakUntil).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }) : '', tc: fmtTc(myTc()), profileLabel: trNow('Profile') });
   wireNotices();
   // "Learn first" is kept for the day, across a reload (two stamps: daily counters merge by max); the main button, the game, ends it
   $('#daygo').onclick = () => { if (D.next.later && daily().learnFirst) { daily().playFirst = Date.now(); saveMeta(); } dayAct(D.next, X); };
