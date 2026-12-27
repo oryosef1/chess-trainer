@@ -4,7 +4,7 @@
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, barClick, twiceIds } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, barClick, twiceIds, watchMsg, msgsSaid } from './helpers.mjs';
 
 const posOf = fen => fen.split(' ').slice(0, 3).join(' ');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -784,10 +784,10 @@ export async function cards({ url, browser }) {
         check(unsaid.test(t), `${where} ${label}: ${t}`);
         return at();
       };
-      let done = false, ending = '';
+      let done = false;
+      await watchMsg(page); // (how the run from memory went is said under its last move)
       for (let i = 0; i < 200; i++) {
         if (await page.$('#nx')) break;
-        if (!ending && await page.$('#qopts[data-plan]')) ending = await msg(); // the plan's line says how the run from memory went
         if (await page.$('#qopts')) { for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext, #nx')) break; await b.click().catch(() => {}); await sleep(150); } if (await page.$('#qnext')) await page.click('#qnext'); await sleep(300); continue; }
         const a = await at();
         if (!a || !a.on || a.k >= a.moves.length) { await sleep(150); continue; }
@@ -807,7 +807,8 @@ export async function cards({ url, browser }) {
       }
       check(done, `${where}: the other line's move was tried in the memory round`);
       if (lang === 'en') {
-        check(/Clean from memory!/.test(ending), `${where}: nothing was missed: ${ending}`);
+        const ending = await msgsSaid(page, /Clean from memory!|You got it/);
+        check(ending.some(m => m[0].includes('Clean from memory!')) && !ending.some(m => m[1]), `${where}: nothing was missed, and no praise under a question: ${JSON.stringify(ending)}`);
         // the same move in a review
         const lapses = () => ct(page, () => Object.values(__ct.S.cards.caro).reduce((n, c) => n + (c.lapses || 0), 0));
         await ct(page, () => { const t = __ct.nowCtx().today; for (const c of Object.values(__ct.S.cards.caro)) { c.due = t; delete c.at; } });

@@ -14,7 +14,7 @@
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, barClick } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, barClick, watchMsg, msgsSaid } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ct = (page, fn, arg) => page.evaluate(fn, arg);
@@ -267,12 +267,14 @@ export async function leadin({ url, browser }) {
         check(where, 'a lesson has no lead-in switch', !(await page.$('.topbar #leadtog')));
         await shot(page, `leadin-memory-${where}`); await sweep('memory round');
         const at = [];
+        await watchMsg(page);
         for (let g = 0; g < 200 && !(await page.$('#qopts[data-plan]')); g++) {
           const L = await lineState(page);
           if (L && L.on && L.k < L.moves.length) { const k0 = L.k; at.push(k0); await playSan(page, L.moves[k0]); await waitFor(page, k => window.__ct.line.k() !== k || !!document.querySelector('#qopts[data-plan]'), 8000, k0); continue; }
           await sleep(150);
         }
-        check(where, 'one clean run: each new move once, then the plan, "Clean from memory!"', JSON.stringify(at) === JSON.stringify(taught.asked) && !!(await page.$('#qopts[data-plan]')) && /Clean from memory|נקי מהזיכרון/.test(await page.innerText('#msg')), JSON.stringify({ at, plies: taught.asked, msg: await page.innerText('#msg') }));
+        const praise = await msgsSaid(page, /Clean from memory|נקי מהזיכרון|You got it|הצלחת/), atPlan = (await page.innerText('#msg')).trim();
+        check(where, 'one clean run: each new move once, "Clean from memory!" under the last one, then the plan with no praise under it', JSON.stringify(at) === JSON.stringify(taught.asked) && !!(await page.$('#qopts[data-plan]')) && praise.some(m => /Clean|נקי/.test(m[0])) && !praise.some(m => m[1]) && atPlan === '', JSON.stringify({ at, plies: taught.asked, praise, atPlan }));
       }
 
       /* 4. two slips from memory: the missed moves alone, until each is right once without help */
@@ -300,6 +302,7 @@ export async function leadin({ url, browser }) {
           }
           return { at, end: 'stuck' };
         };
+        await watchMsg(page);
         const r1 = await run(A, B);
         check(where, 'run 1 goes on to the end after the slips, then only the missed moves start by themselves', r1.end === 'again' && JSON.stringify(r1.at) === JSON.stringify(plies) && /only the 2 moves you missed|המסעים שפספסת/.test(r1.msg) && !(await page.$('#go2')), JSON.stringify(r1));
         await shot(page, `leadin-missed-${where}`); await sweep('after a slip from memory');
@@ -310,8 +313,8 @@ export async function leadin({ url, browser }) {
         await shot(page, `leadin-redo-${where}`);
         const r3 = await run();
         check(where, 'right once without help: the plan', r3.end === 'plan' && JSON.stringify(r3.at) === JSON.stringify([B]), JSON.stringify(r3));
-        const said = await page.innerText('#msg');
-        check(where, 'it says "You got it", not "clean"', /You got it|הצלחת/.test(said) && !/Clean from memory|נקי מהזיכרון/.test(said), said);
+        const said = await msgsSaid(page, /You got it|הצלחת/), clean = await msgsSaid(page, /Clean from memory|נקי מהזיכרון/);
+        check(where, 'it says "You got it", not "clean", and not under the plan\'s question', said.length > 0 && !said.some(m => m[1]) && !clean.length && (await page.innerText('#msg')).trim() === '', JSON.stringify({ said, clean, msg: await page.innerText('#msg') }));
         await shot(page, `leadin-plan-after-slip-${where}`); await sweep('the plan after a slip');
         console.log(`      ${where} moves played: ${played} (${plies.length} new moves, two slips in the first run and one in the second)`);
         check(where, 'the moves played: the new moves guided, once from memory, then the missed ones', played === 2 * plies.length + 3, `${played}`);
@@ -399,10 +402,12 @@ export async function leadin({ url, browser }) {
           await playOn(() => false);
           await waitFor(p, () => window.__tb.inputOn, 10000);
           check(where, 'the run ends and goes on with only the missed move', JSON.stringify((await line()).redo) === JSON.stringify([slipPly]) && /only the move you missed|רק המסע שפספסת/.test(await p.innerText('#msg')), await p.innerText('#view'));
+          await watchMsg(p);
           const again = await playOn(() => false);
           await waitFor(p, () => !!document.querySelector('#qopts[data-plan]'), 8000);
           check(where, 'ONE slip: only that move again, then straight to the plan', JSON.stringify(again) === JSON.stringify([slipPly]) && !!(await p.$('#qopts[data-plan]')), JSON.stringify({ again, slipPly }));
-          check(where, 'it says so, not "clean"', /You got it|הצלחת/.test(await p.innerText('#msg')), await p.innerText('#msg'));
+          const got = await msgsSaid(p, /You got it|הצלחת/);
+          check(where, 'it says so, not "clean", and the words are gone when the plan is asked', got.length > 0 && !got.some(m => m[1]) && (await p.innerText('#msg')).trim() === '', JSON.stringify(got));
           await sleep(600);
           const pe = await onBoard();
           check(where, 'the plan is asked over the end of the line, not over the missed move', pe.atEnd && pe.k === pe.len, JSON.stringify(pe));

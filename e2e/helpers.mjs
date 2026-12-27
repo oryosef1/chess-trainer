@@ -199,6 +199,13 @@ export const clickLine = async page => {
   return clickBand(page, '#lines [data-l="0"]');
 };
 
+// every text #msg showed from here on, and whether a question's options stood under it (a run's praise never may: e2e/leadin.mjs, cards.mjs)
+export const watchMsg = page => page.evaluate(() => {
+  window.__mo?.disconnect(); window.__msgs = [];
+  window.__mo = new MutationObserver(() => { const t = document.querySelector('#msg')?.textContent || ''; if (t) window.__msgs.push([t, !!document.querySelector('#qopts')]); });
+  window.__mo.observe(document.body, { subtree: true, childList: true, characterData: true });
+});
+export const msgsSaid = (page, re) => page.evaluate(s => (window.__msgs || []).filter(([t]) => new RegExp(s).test(t)), re.source);
 // a top-bar button, wherever it is now: one that sits in the "..." menu gets the menu opened first
 export async function barClick(page, sel, { tap = false, ...opt } = {}) {
   const h = await page.evaluateHandle(s => { const b = document.querySelector(s), m = b && b.closest('.tmenu[hidden]'); return m ? m.closest('.topbar').querySelector('.tmb') : null; }, sel);

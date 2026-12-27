@@ -5954,6 +5954,13 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
     }
     redo = null;
     if (!errors) sfx.good();
+    // what the run earned is said under its last move, for a beat, and is gone before the next question (planStep, or the line's own)
+    // (weak is empty here unless a place kept by an older version still has moves in it)
+    board.disable(); asking = true; if (NAVP) NAVP();
+    bsSet(view, 'ask', { say: '', why: '', act: '' });
+    say(weak.size > 1 ? 'The moves you missed will be asked more often.' : weak.size ? 'The move you missed will be asked more often.' : slippedOnce ? 'You got it.' : 'Clean from memory!', weak.size ? '' : 'ok');
+    await new Promise(r => setTimeout(r, moveWait() + 700)); if (sidP !== SID) return; await br.idle(); if (sidP !== SID) return;
+    say('');
     if (!ask(planStep)) planStep();
   }
   // the shorter lines of a joined lesson have their own question and plan: not asked, shown under "Show me" at the end
@@ -5972,9 +5979,6 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
     const opts = shuffle(P.plan.options.map((t, i) => ({ t, ok: i === P.plan.answer })));
     bsSet(view, 'ask', { prompt: P.plan.q, msg: '', say: '', act: '', why: `<div class="list" id="qopts" data-plan="1">${opts.map((o, i) => `<button type="button" class="alt" data-i="${i}">${esc(o.t)}</button>`).join('')}</div>` }); bare(true);
     keep(true);
-    // (the plan comes only when no move is still missed, so weak is empty here; only a place kept by an older version at its plan still has moves in it)
-    if (weak.size) say(weak.size > 1 ? 'The moves you missed will be asked more often.' : 'The move you missed will be asked more often.');
-    else say(slippedOnce ? 'You got it.' : 'Clean from memory!', 'ok');
     for (const bt of $('#qopts').querySelectorAll('button')) bt.onclick = () => {
       const o = opts[+bt.dataset.i]; asking = false; o.ok ? sfx.good() : sfx.bad();
       // the marker says the piece is learned; the moves of its whole line that are not cards yet become cards (a second look in 30 minutes)
