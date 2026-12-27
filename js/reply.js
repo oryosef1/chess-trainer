@@ -7,7 +7,7 @@
 import { Chess } from '../lib/chess.js';
 import { fensOf, cpFor, winFor, uciToSan, pvLoss, VAL, tacticOf, captureNet, sameMove } from './core.js';
 import { passFen } from './see.js';
-import { amountWords } from './trade.js';
+import { tradeOf, wonWords } from './trade.js';
 import { temptingReply } from './bc.js';
 
 export const RC_V = 2;                // the rules of an item: the pool size kept in the profile is counted again when they change
@@ -155,7 +155,8 @@ export function replyThreat(fenAfter, pv) {
 // type: 'mate' | 'mateThreat' | 'fork' | 'pin' | 'discovered' | 'hanging' | 'capture' | 'check' | 'threat'. `win` is what the line wins him in words ('' when it is not clear).
 export function replyMotif(fenAfter, pv, me, credit = '') {
   const T = tacticOf(fenAfter, pv[0], me), san = uciToSan(fenAfter, pv[0]);
-  const loss = pvLoss(fenAfter, pv, me, 6, VAL[credit] || 0).loss, win = loss >= 1 ? amountWords(loss) : '';
+  const loss = pvLoss(fenAfter, pv, me, 6, VAL[credit] || 0).loss;
+  const win = loss >= 1 ? wonWords(tradeOf(fenAfter, pv, me, 6, credit)) || 'material' : ''; // (the pieces, js/trade.js; never the count told as pawns)
   if (T.type === 'mate' || T.type === 'back-rank mate') return { type: 'mate', san, back: T.type === 'back-rank mate' };
   if (T.type === 'knight fork' || T.type === 'pawn fork' || T.type === 'double attack') {
     const t = T.targets.slice(0, 2); if (t.length === 2) return { type: 'fork', san, p1: t[0].p.type, s1: t[0].sq, p2: t[1].p.type, s2: t[1].sq, win };

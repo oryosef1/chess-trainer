@@ -34,7 +34,8 @@ export function makeSlowUI(d) {
       missed: waiting.map(x => ({ themes: (PZ.byId(x.pid) || {}).themes || [], lapses: x.lapses })),
       villains: villains(), skill: S.meta.skillWeek && S.meta.skillWeek.pick,
     });
-    const set = SL.chooseSet({ date, round, puzzles: PZ.allPuzzles(), level: SL.levelOf(P, myLevel()), weights, skip, own: ownWanted() });
+    const level = SL.levelOf(P, myLevel()), beginner = !!S.meta.unrated && level < SL.BEGINNER_UNDER;
+    const set = SL.chooseSet({ date, round, puzzles: PZ.allPuzzles(), level, weights, skip, own: ownWanted(), beginner });
     const day = SL.setDay(S.meta, date, set);
     saveMeta();
     return day;

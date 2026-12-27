@@ -37,6 +37,7 @@ export const HE_STATS = {
   'Blunders a game, by week': 'טעויות גסות למשחק, לפי שבוע', 'Lower is better. The newest week is yellow.': 'נמוך יותר זה טוב יותר. השבוע האחרון בצהוב.',
   'From your last ⟦0⟧ games': 'מ־⟦0⟧ המשחקים האחרונים שלך',
   'Costly moves (⟦0⟧ or more), by kind. The meter compares this week with your usual rate.': "מסעים יקרים (⟦0⟧ או יותר), לפי סוג. המד משווה את השבוע לקצב הרגיל שלך.",
+  'This needs ⟦0⟧ analyzed games; you have ⟦1⟧.': 'בשביל זה צריך ⟦0⟧ משחקים מנותחים; יש לך ⟦1⟧.',
   'rapid game': 'משחק ראפיד', 'rapid or blitz game': 'משחק ראפיד או בליץ',
   '⟦0⟧ rapid game, ⟦1⟧ score': "משחק ראפיד אחד, תוצאה ⟦1⟧", '⟦0⟧ rapid or blitz game, ⟦1⟧ score': "משחק ראפיד או בליץ אחד, תוצאה ⟦1⟧", '⟦0⟧ rapid and blitz games, ⟦1⟧ score': '⟦0⟧ משחקי ראפיד ובליץ, תוצאה ⟦1⟧',
   '⟦0⟧ rapid game': "משחק ראפיד אחד", '⟦0⟧ rapid games': '⟦0⟧ משחקי ראפיד', '⟦0⟧ rapid or blitz game': "משחק ראפיד או בליץ אחד", '⟦0⟧ rapid and blitz games': '⟦0⟧ משחקי ראפיד ובליץ',

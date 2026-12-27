@@ -137,6 +137,23 @@ test('an empty account: 5 from the files', () => {
   assert.ok(set.some(calm));
 });
 
+test('a beginner who gave no rating: from about 600, mate in 1 allowed, no mate in 3', () => {
+  const low = JSON.parse(readFileSync(new URL('../data/puzzles-low.json', import.meta.url), 'utf8')).map(r => ({ id: r[0], fen: r[1], moves: r[2].split(' '), rating: r[3], themes: r[4].split(' ') }));
+  const all = [...PUZZLES, ...low], at = new Map(all.map(p => [p.id, p]));
+  let ones = 0;
+  for (let d = 0; d < 30; d++) {
+    const set = SL.chooseSet({ date: new Date(Date.UTC(2026, 9, 1 + d)).toISOString().slice(0, 10), puzzles: all, level: SL.NEW_LEVEL, weights, beginner: true });
+    assert.equal(set.length, 5);
+    for (const e of set) {
+      const p = at.get(e.id);
+      assert.ok(p.rating >= 500 && p.rating <= 900, `${p.id} ${p.rating}`);
+      assert.ok(!p.themes.includes('mateIn3') && !p.themes.includes('veryLong'));
+      if (p.themes.includes('mateIn1')) ones++;
+    }
+  }
+  assert.ok(ones > 0, 'mate in 1 comes');
+});
+
 test('few puzzles left: what there is, any rating, short lines too', () => {
   const three = PUZZLES.filter(p => p.rating > 2000 && p.moves.length <= 6 && !p.themes.includes('mateIn1') && !p.themes.includes('veryLong')).slice(0, 2)
     .concat({ id: 'short', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', moves: ['e2e4', 'e7e5'], rating: 1000, themes: ['opening'] });

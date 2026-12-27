@@ -1,0 +1,226 @@
+# Your own openings
+
+2026-12-27, from app version 80. The advice in section 8 is accepted. Step 1 is being built. "Read" = seen in the code. "Measured" = run with node on a busy Mac.
+
+## The problem
+
+Two built-in profiles have their own trees. Everybody else gets starter lines for 800 to 1400 players. A stronger player cannot train other openings. Nobody can change one move without a builder.
+
+**The answer:** a small list of the player's own lines and changes, laid over the present trees. Learning, cards, sparring and reviews use them like any other line.
+
+## Present numbers (measured)
+
+Tree | Lines | Move cards | Cards per line
+---|---|---|---
+White, 1.e4 | 139 | 614 | 4.4
+Open Sicilian | 35 | 119 | 3.4
+Evans / Vienna | 31 / 12 | 103 / 28 | 3.3 / 2.3
+Caro-Kann | 71 | 260 | 3.7
+Accelerated Dragon | 65 | 294 | 4.5
+Slav and the rest | 47 | 162 | 3.4
+Grünfeld | 71 | 350 | 4.9
+Starter, all three | 38 | 235 | 6.2
+
+- A line has about 9 moves of the player. Many are shared, so it adds only 2 to 6 cards.
+- The largest tree is 10 KB of moves, or 187 KB with explanations and quizzes.
+- A learned card takes about 130 bytes.
+
+**A 5 MB PGN** (made up: 24 half-moves a chapter)
+
+Reader | Time | Result
+---|---|---
+`loadPgn`, with variations and comments, 4,743 chapters | 3.4 s | main lines only
+`loadPgn`, moves only, 21,119 chapters | 13.7 s | main lines only
+Trial reader that keeps variations, 5,164 chapters | 4.0 s | 46,457 lines
+
+The app's reader cannot be used for this:
+- It drops every variation.
+- It refuses a chapter with two comments in a row, a comment after a variation, or an empty move (`--`).
+
+So a new reader is needed. A phone will be slower.
+
+## 1. Where lines come from, in order
+
+1. **Change one move, or add one line,** from the analysis board or a game review. It is small, helps every player, and proves saving, syncing and undo on a few lines.
+2. **A PGN file or pasted text.** This is what a stronger player needs most.
+3. **The player's own games.** "You played this in 14 games. Keep it as yours?" It uses 1's button and 2's lines.
+
+Not planned: a tree editor, fetching a study by link, sharing lines.
+
+## 2. Data
+
+**Where.** One document per tree, next to the move cards: `users/<uid>/data/app/deck/own-<treeKey>`. The starter version ends in `-s`, as opening resets do now. Both modes in `firestore.rules` let a player read and write everything under their own id (read), so **no rule change is needed**. Deck documents already get the offline copy, backup and "Delete my data".
+
+```
+{ id: 'own-white-s', kind: 'own', last,
+  base:  { on: true, at },
+  lines: { <hash of moves>: { m: 'd4 d5 c4', n: 'Main line', g: 'Chapter 3', src: 'pgn', at, off } },
+  ans:   { <position>: { san: 'h3', at, off } } }
+```
+
+- `base`: are the built-in or starter lines on? They are never copied.
+- `ans`: the player's answer in one position.
+- `off`: removed, but kept for undo.
+- PGN comments go in separate documents, `own-<treeKey>-c1` and so on, up to 300 KB each.
+
+**How it is applied.** A new pure file, `js/own.js`, takes a tree's lines and this document and returns new lines. `applyRep` calls it. `applyRep` now runs before the deck is loaded (read), so it must run once more after.
+
+**Cards keep their history.** A card's id is made from the tree, the position and the move (read), not the line.
+- An unchanged move keeps its card, also after an import.
+- A replaced move's card is kept and no longer asked. Undo brings it back with its history.
+- A line whose cards are all known counts as learned.
+
+**Changing an answer.** Lines with the old move stop just before it. The new line is the path, the new move, and any moves after it on the board.
+
+**Two devices.** Today the later copy of a deck document wins whole (read), so one device's change could vanish. `own` documents must merge entry by entry, later `at` wins. This also applies where held changes are replayed.
+
+**Old app versions.** They ignore the new documents and ask the old moves until that device updates. Cards and changes stay safe.
+
+**Limits.** 1,000 own lines a tree, 5 MB a file, 900 KB of comments. Measured, on random lines:
+
+Own lines | Moves | Cards | Cards when all learned
+---|---|---|---
+1,000 | 138 KB | 4,694 | 596 KB
+2,000 | 279 KB | 8,258 | 1,048 KB
+
+A Firestore document holds 1 MiB (general knowledge, not tested), so 2,000 lines would break the cards document.
+
+**Export.** "Save as PGN" uses `js/pgn.js`, one chapter per group.
+
+## 3. Checks at import
+
+Found | What happens
+---|---
+A move that is illegal or ambiguous | The line stops before it. The report names the chapter and move.
+A chapter from a set-up position | Left out, and counted.
+An empty move (`--`) | The line stops there.
+Colour not known | Guess: the side that mostly has one move per position. Always shown, one tap to change.
+Both colours in one file | Guessed and changed per chapter.
+Two answers for the player | The first is asked. The other also counts as right.
+The player's move marked `?` or `??` | Left out.
+A line that ends on the opponent's move | That move is cut.
+Over 1,000 lines | The player picks chapters.
+
+**Weak moves: warn, never forbid.** A changed move is checked right away, an imported line just before it is learned. It warns when the move costs 10 or more points of winning chances.
+
+**Speed.** Read in small pieces, with Cancel. Nothing is saved before "Add".
+
+## 4. Teaching without explanations
+
+The lesson shows the move, then asks for it from memory. It says only what is certain:
+
+- "Your line plays 6.Be2."
+- "You played this in 14 games." (counted)
+- "Your note:" and the PGN comment, as plain text. The app does not vouch for it.
+
+No plan, quiz or trap is made up. Another good move gets today's sentence, "Also good. Your line plays another move here."
+
+**Must be fixed first:** about ten places in `js/app.js` expect every line to have a quiz and a plan (read). A line without them would crash the line page.
+
+## 5. Screens
+
+No new tab. One main button a page at most. Every string also needs Hebrew. Moves and numbers are examples.
+
+**Analysis board, opening panel.** One new row, one of:
+- "Play 8.h3 from now on" (the player's line has another move)
+- "Add this line" (the lines have no answer here)
+
+**The sheet after it**
+> **Play 8.h3 from now on?**
+> It replaces 8.Nc3. 4 lines stop here. Their progress is kept.
+> [Play 8.h3] [Cancel]
+
+If weak, one more sentence: "The engine prefers 8.Nc3: 54% against 41%."
+Then: "8.h3 is your move now." [Undo]
+
+For a new line: "**Add this line?** 9 moves, 3 of them new to you." [Add] [Cancel]. Then: "Line added." [Undo]
+
+**Game review, last page.** Under "You left your line at 8.h3 (your line: 8.Nc3)." one row: "Play 8.h3 from now on". Same sheet.
+
+**Line page, More.** "Change a move" opens the analysis board on this line. Own lines also have "Remove this line", then "Line removed." [Undo]
+
+**Openings, More.** Two rows:
+- "Bring your own lines" / "From a PGN file"
+- "Your changes" / "3 changes" (a list; each has "Undo")
+
+**Bring your own lines**
+> Use a PGN file from a study or a course. Only you can see it.
+> [Choose a file]
+> Or paste it here
+> [Check the lines] (appears once there is text)
+
+While reading: "Reading… 40%" [Cancel]
+
+**The report**
+> **164 lines in 12 chapters**
+> You play: [White] [Black]
+> Starter lines: [Turn off] [Keep]
+> Chapters: 12 of 12 (closed)
+> 3 things to know (closed)
+> [Add 164 lines]
+
+The "things to know":
+- "2 chapters start from a set-up position and are left out."
+- "Chapter 4: 12.Nf3 cannot be played there. The line stops before it."
+- "In 3 positions you have two moves. The first is asked, the other counts too."
+
+Too many: "3,200 lines. Choose chapters, up to 1,000."
+Nothing usable: "No lines found in this text."
+File too large: "This file is over 5 MB. Split it and try again."
+After: "164 lines added." [Learn the next line]
+
+**An opening's page, More.** "Starter lines", an on/off row, and "Save as PGN".
+
+Task | Taps
+---|---
+Change a move, from the board | 2 after the move
+Change a move, from a review | 2
+Undo at once / later | 1 / 4
+Add a line, from the board | 2 after the moves
+Import a file | 5 and the phone's file picker
+
+## 6. Copyright and privacy
+
+- Imported lines, chapter names and comments are stored only in the player's own data, devices and backup file.
+- A game link holds names, ratings, date, opening name, moves and labels (read). The opening name comes from the app's own table. A test must prove that no imported text enters a link or shared PGN.
+- No imported line may be used in the app's own content or tests. We write our own test files.
+- `docs/legal/privacy.md` needs one sentence: "Opening lines and notes you import are stored only in your account and on your devices."
+
+## 7. Steps
+
+**Step 1. Change a move, add a line.**
+Files: new `js/own.js`; `js/app.js`, `js/merge.js`, `js/keyrevui.js`, `js/openui.js`, Hebrew, `sw.js`, `index.html`.
+Also: make quiz and plan optional; let White games without 1.e4 belong to a tree (today they belong to none).
+Tests: change, undo and cards; two devices changing different moves; an old version leaves the document alone; e2e from board and review.
+Can go wrong: a lost change at sync; a slower start; gambits and other 1.e4 extras shown to a 1.d4 player.
+
+**Step 2. Import a PGN.**
+Files: new `js/pgntree.js` (reader, no DOM) and `js/ownui.js`; `js/openui.js`, the privacy page.
+Tests: variations inside variations, several comments, every row of section 3, 5 MB on a real phone, a comment with HTML in it.
+Can go wrong: a wrong colour guess; a frozen phone; exports written in ways we have not seen.
+
+**Step 3. Learn a large import well.**
+Lines met most in the player's games come first. Engine warnings and notes appear in the lesson.
+Tests: order, warning, no sentence without proof.
+Can go wrong: 1,000 lines feel endless. At 25 new moves a day, 4,694 cards take 188 days. Show only the next chapter.
+
+**Step 4. From your games, and export.**
+"You played this in 14 games. Keep it as yours?" at 5 games or more, at most one question a week.
+Tests: counts by position, never asked twice, export then import gives the same lines.
+Can go wrong: keeping a bad habit. The engine warning comes first.
+
+## 8. Decisions
+
+Question | My advice
+---|---
+Which step first? | Step 1.
+After an import, are the starter lines on? | Off for that colour. One tap keeps them.
+Two answers in one position? | Ask the first, accept both.
+Largest import? | 1,000 lines a tree, until the cards document is split.
+Weak moves? | Warn at 10 points, never forbid.
+Show PGN comments? | Yes, as "Your note", only to that player.
+Is import paid? | Free while the app is invite only.
+
+## Not checked
+
+Phone speed, real study and course files, the 10-point warning level, and how large notes affect the start.

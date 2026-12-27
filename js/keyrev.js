@@ -5,7 +5,7 @@
 // Sentences are English templates; js/i18n-he-keyrev.js holds the Hebrew of every one of them (tests/keyrev.test.mjs).
 import { Chess } from '../lib/chess.js';
 import { fensOf, winFor, takenOf, material, goodMoves, resultScore, seeGain, tacticOf, PIECE_NAME, VAL } from './core.js';
-import { tradeOf, settledTrade, settle, amountWords } from './trade.js';
+import { tradeOf, settledTrade, settle, wonWords, inLine } from './trade.js';
 import { stands } from './explain.js';
 import { winsSurely, threatLine, shapeLine } from './facts.js';
 import { gradeTry, gradeMove, sameMove, repairs, doubtful, confirmRight, TOL } from './retry.js';
@@ -127,7 +127,9 @@ function endOf(fen, uci) {
 // `credit`: the piece letter the other side took with the move just before (not won twice). `open`: a reply that is itself a capture leaves the
 // exchange open there, and it is played out: without that a pawn won four moves ago reads as nothing because the line happens to stop between
 // his capture and my recapture (used only by missedWin).
-// -> { n: points won, words: 'a rook' | 'two pawns' | 'the exchange' | 'a piece' | ... } ({ n: 0 } when nothing is won)
+// -> { n: points won, words, at: the plies they are counted after } ({ n: 0 } when nothing is won). `words` name the pieces that are captured
+// ('a rook' | 'two pawns' | 'a knight for a pawn' | 'a rook for a bishop' | ...), 'material' while a capture that changes them is still open,
+// '' when they cannot be named.
 export function winsAlong(fen, pv, credit = '', open = false) {
   const side = fen.split(' ')[1], other = side === 'w' ? 'b' : 'w', c = new Chess(fen);
   let n = 0, mate = false;
@@ -136,28 +138,30 @@ export function winsAlong(fen, pv, credit = '', open = false) {
     try { took.push(!!c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }).captured); } catch (e) { break; }
     n++; if (c.isCheckmate()) { mate = true; break; }
   }
-  let t = null;
+  // the pieces counted after `i` plies can be named: playing out what is still on the board leaves the same pieces gone, or the last ply took
+  // nothing (no exchange is cut in half) and the side ahead can only get more
+  const done = (x, i) => { const s = settledTrade(fen, pv, other, i, credit); return piecesKey(x) === piecesKey(s) || !took[i - 1] && s.net >= x.net; };
+  let t = null, at = 0;
   for (let k = 2; k <= n + 1; k += 2) {
     if (k > n && !(mate && n % 2)) break; // (a mate ends the line after his own move: that position is settled too)
-    const i = Math.min(k, n), at = (open && took[i - 1] ? settledTrade : tradeOf)(fen, pv, other, i, credit);
-    if (t ? at.net < t.net : at.net >= 1 && k <= 6) t = at;
+    const i = Math.min(k, n), x = (open && took[i - 1] ? settledTrade : tradeOf)(fen, pv, other, i, credit);
+    if (t ? x.net < t.net || x.net === t.net && !done(t, at) && done(x, i) : x.net >= 1 && k <= 6) { t = x; at = i; }
   }
   if (!t || t.net < 1) return { n: 0, words: '' };
-  return { n: t.net, words: wonPhrase(t) };
+  const words = wonPhrase(t);
+  return { n: t.net, words: words && (!done(t, at) || open && !inLine(t, fen, pv, other, credit)) ? 'material' : words, at };
 }
+const piecesKey = t => JSON.stringify(settle(t));
+// the pieces themselves (js/trade.js wonWords), never a value put as a name ("two pawns" for a knight for a pawn): '' when they are too mixed
+// to name, or a promotion on the way
 function wonPhrase(t) {
-  if (t.promo) return ''; // (a promotion on the way: its worth says nothing plain)
-  {
-    const { m, h } = settle(t), list = s => Object.entries(s).filter(([, v]) => v > 0), won = list(m), lost = list(h);
-    if (!lost.length && won.length === 1 && won[0][1] === 1) return `a ${PIECE_NAME[won[0][0]]}`;
-    if (!lost.length && won.length === 1 && won[0][0] === 'p' && won[0][1] === 2) return 'two pawns';
-    if (won.length === 1 && won[0][0] === 'r' && won[0][1] === 1 && lost.length === 1 && lost[0][1] === 1 && 'nb'.includes(lost[0][0])) return 'the exchange';
-    // several pieces for nothing but pawns: said by their worth; a mixed trade (a queen for a rook and a bishop) has no plain words
-    if (lost.some(([k]) => k !== 'p') || won.every(([k]) => k === 'p') && t.net < 2) return '';
-  }
-  return amountWords(t.net);
+  const w = t.promo ? '' : wonWords(t);
+  if (w.includes('worth')) return '';
+  if (w === 'a piece') return `a ${PIECE_NAME[settle(t).m.n ? 'n' : 'b']}`;
+  return w.replace(/^the exchange \((.*)\)$/, '$1');
 }
-export const WON_PHRASES = ['a queen', 'a rook', 'a bishop', 'a knight', 'a pawn', 'two pawns', 'the exchange', 'a piece', 'a rook\'s worth of material', 'a queen\'s worth of material'];
+// phrases of one side's pieces (a trade joins two of them with " for "): what tests and the Hebrew go by
+export const WON_PHRASES = ['a queen', 'a rook', 'a bishop', 'a knight', 'a pawn', 'two pawns', 'material'];
 
 /* ---------- what a line proves ---------- */
 // The position at the end of `pv` (the plies winsAlong looks at).
@@ -201,8 +205,10 @@ export function punishOf(g, ply) {
   if (c.isCheckmate()) return out('mate', `${rs} is checkmate.`, `${rs} is checkmate.`);
   const credit = takenOf(fen, g.uci[ply]), won = provenWin(after, line.pv, credit);
   if (won) {
-    // the moves that show it: through the last capture of the first stretch that already holds the whole gain
-    let k = 2; while (k < 6 && k < line.pv.length && tradeOf(after, line.pv, me, k, credit).net < won.n) k += 2;
+    // the moves that show it: through the last capture of the first stretch that already holds the pieces the words name
+    const goal = piecesKey(tradeOf(after, line.pv, me, won.at, credit));
+    let k = 2; while (k < won.at && piecesKey(tradeOf(after, line.pv, me, k, credit)) !== goal) k += 2;
+    k = Math.min(k, won.at);
     const d = new Chess(after); let plies = 1;
     for (let i = 0; i < Math.min(k, line.pv.length); i++) { let m; try { m = d.move({ from: line.pv[i].slice(0, 2), to: line.pv[i].slice(2, 4), promotion: line.pv[i][4] || 'q' }); } catch (e) { break; } if (m.captured) plies = i + 1; }
     const extra = { n: won.n, words: won.words, plies }, next = line.pv[2] && line.pv[2].slice(2, 4); // (what he takes after my answer)
@@ -332,7 +338,7 @@ export function reason(g, ply, uci, searched = null) {
       const gap = reply ? winFor(line, me) - winFor(reply, me) : 0;
       // a small gain is not the reason for a big gap: then another sentence says it
       if (won.n - got >= 1 && (won.n >= 3 || gap < 30)) {
-        const back = balance(fen, me) < 0; // he was behind: he gets material back
+        const back = balance(fen, me) < 0 && !won.words.includes(' for '); // he was behind: he gets material back
         return done(back ? 'back' : 'wins', back ? `${m} wins back ${won.words}.` : `${m} wins ${won.words}.`, { words: won.words });
       }
     }
@@ -344,7 +350,8 @@ export function reason(g, ply, uci, searched = null) {
     if (!line || winsAlong(afterOf(fen, uci), rest, mine).n < pun.n) {
       if (pun.kind !== 'wins') return done(pun.kind, pun.say, { words: pun.words });
       // "after the better move he does not" needs a line long enough to show it
-      return done('loses', line && winsNothing(afterOf(fen, uci), rest, mine) ? `After ${played} he wins ${pun.words}; after ${m} he does not.` : pun.say, { words: pun.words });
+      const both = `After ${played} he wins ${pun.words}; after ${m} he does not.`; // (said only while it stays a short sentence)
+      return done('loses', line && both.split(' ').length <= 16 && winsNothing(afterOf(fen, uci), rest, mine) ? both : pun.say, { words: pun.words });
     }
   }
   // nothing of mine is taken after the move he played, and it wins nothing: what the move cost is the material the better one wins. That is the
@@ -377,9 +384,10 @@ function missedWin(g, ply, uci, line) {
   if (!reply || winFor(line, me) < 45) return null;
   const credit = ply ? takenOf(fens[ply - 1], g.uci[ply - 1]) : '';
   const won = winsAlong(fen, line.pv, credit, true);
-  if (!won.n || !won.words || (won.n < 3 && winFor(line, me) - winFor(reply, me) >= 30)) return null;
+  // (a line that stops right after the capture shows no answer to it: the count with the captures played out proves too little on its own)
+  if (!won.n || !won.words || line.pv.length < won.at + 2 || (won.n < 3 && winFor(line, me) - winFor(reply, me) >= 30)) return null;
   if (!winsSurely(fen, line.pv[0], won.n + (VAL[credit] || 0), line.pv) || winsAlong(fen, [g.uci[ply], ...reply.pv], '', true).n) return null;
-  return { words: won.words, back: balance(fen, me) < 0 };
+  return { words: won.words, back: balance(fen, me) < 0 && !won.words.includes(' for ') };
 }
 
 // The answer's one sentence names the better move first ("After e5 he answers dxe5" alone never said what to play instead).

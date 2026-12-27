@@ -105,13 +105,23 @@ function listWords(s, your = false) {
 // pawns"): never the value words of a clean win. '' when the line wins nothing.
 export function wonWords(t) {
   if (!t || t.net < 1) return '';
-  if (t.promo) return amountWords(t.net);
+  if (t.promo) return worthWords(t.net); // (a promotion on the way: no piece names, and no value word that sounds like one)
   const { m, h } = settle(t), gh = groups(h), gm = groups(m);
-  if (!gh.length) return gm.length === 1 && gm[0][1] === 1 && 'nb'.includes(gm[0][0]) ? amountWords(t.net) : listWords(m) || amountWords(t.net);
+  // (pieces too many to list keep the words of their value; under a rook those would name pieces that were not taken)
+  if (!gh.length) return gm.length === 1 && gm[0][1] === 1 && 'nb'.includes(gm[0][0]) ? amountWords(t.net) : listWords(m) || (t.net >= 5 ? amountWords(t.net) : worthWords(t.net));
   if (gm.length === 1 && gm[0][0] === 'r' && gm[0][1] === 1 && gh.length === 1 && gh[0][1] === 1 && 'nb'.includes(gh[0][0])) return `the exchange (a rook for a ${NAME[gh[0][0]]})`;
   const a = listWords(m), b = listWords(h);
   return a && b ? `${a} for ${b}` : worthWords(t.net);
 }
+// Do the pieces of `t` stand captured after some move of the line itself? A count with the captures played out beyond it may name pieces no one
+// sees taken there: then the sentence says "material".
+export function inLine(t, fen, pv, me, credit = '') {
+  const key = JSON.stringify(settle(t));
+  for (let k = 1; k <= (pv || []).length; k++) if (JSON.stringify(settle(tradeOf(fen, pv, me, k, credit))) === key) return true;
+  return false;
+}
+// wonWords for a sentence about that line
+export const lineWords = (t, fen, pv, me, credit = '') => { const w = wonWords(t); return w && (t.promo || inLine(t, fen, pv, me, credit) ? w : 'material'); };
 export const worthWords = n => n === 1 ? 'material worth a pawn' : `material worth ${n} pawns`;
 // Material came out level (something was traded and nothing is won).
 export const isEven = t => !!t && !t.promo && t.net === 0 && ORDER.some(k => t.mine[k] || t.his[k]);

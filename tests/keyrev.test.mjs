@@ -140,16 +140,21 @@ test('accepted: the stored lines close to the best, and any mate', () => {
 });
 
 /* ---------- the words are true ---------- */
-const VALUE = { 'a queen': 8, 'a rook': 4, 'a bishop': 2, 'a knight': 2, 'a pawn': 1, 'two pawns': 2, 'the exchange': 1, 'a piece': 2, "a rook's worth of material": 4, "a queen's worth of material": 8 };
+const VALUE = { 'a queen': 8, 'a rook': 4, 'a bishop': 2, 'a knight': 2, 'a pawn': 1, 'two pawns': 2, material: 1 };
+// what a phrase is worth at least: its pieces, and for a trade ("a knight for a pawn") what was won less what was given
+const sideValue = s => s.split(/, | and /).reduce((n, x) => n + (VALUE[x] ?? NaN), 0);
+const valueOf = w => { const [a, b] = w.split(' for '); return Math.max(1, sideValue(a) - (b ? sideValue(b) : 0)); };
+// every phrase is made of one side's pieces (js/keyrev.js WON_PHRASES, and two or three of them)
+const known = w => w.split(' for ').every(s => s.split(/, | and /).every(x => K.WON_PHRASES.includes(x) || /^(two|three|four) (pawns|knights|bishops|rooks)$/.test(x)));
 
 // the gains of `side` after each of the other side's replies, from the first one where it is ahead
 // (`open`: after a reply that is itself a capture, the best capture still on the board is counted: the line stops inside an exchange)
-const gains = (fen, moves, side, open = false) => {
+const gains = (fen, moves, side, open = false, owed = 0) => { // (`owed`: what was taken from `side` by the move just before `fen`)
   const c = new Chess(fen), other = side === 'w' ? 'b' : 'w', bal = () => material(c, side) - material(c, other), start = bal(), out = [];
   let n = 0;
   for (const u of moves.slice(0, 10)) {
     let m; try { m = c.move(uci(u)); } catch (e) { break; }
-    if (++n % 2 === 0 || c.isCheckmate()) out.push(bal() - start + (open && m.captured ? Math.max(0, ...c.moves({ verbose: true }).filter(x => x.captured).map(x => seeGain(c.fen(), x.to))) : 0));
+    if (++n % 2 === 0 || c.isCheckmate()) out.push(bal() - start - owed + (open && m.captured ? Math.max(0, ...c.moves({ verbose: true }).filter(x => x.captured).map(x => seeGain(c.fen(), x.to))) : 0));
   }
   const i = out.findIndex(v => v > 0);
   return i < 0 ? [] : out.slice(i);
@@ -160,14 +165,23 @@ test('wins: the smallest gain from the first settled point on, not what the line
   const c = new Chess(); for (const m of ['e4', 'c5', 'Nf3', 'e5']) c.move(m);
   const pv = ['f3e5', 'g8f6', 'f1c4', 'd7d5', 'e4d5', 'f8d6'];
   assert.equal(gains(c.fen(), pv, 'w').at(-1), 2, 'the line does end two pawns up');
-  assert.deepEqual(K.winsAlong(c.fen(), pv), { n: 1, words: 'a pawn' });
+  assert.deepEqual(K.winsAlong(c.fen(), pv), { n: 1, words: 'a pawn', at: 2 });
   // a pawn taken and given back is not won; two taken at once are two
   assert.deepEqual(K.winsAlong(c.fen(), ['f3e5', 'g8f6', 'e5f7', 'e8f7', 'b1c3', 'd7d6']), { n: 0, words: '' });
-  assert.deepEqual(K.winsAlong('4k3/8/8/3p4/8/2pp4/1PP5/3QK3 w - - 0 1', ['b2c3', 'e8e7']), { n: 1, words: 'a pawn' });
+  assert.deepEqual(K.winsAlong('4k3/8/8/3p4/8/2pp4/1PP5/3QK3 w - - 0 1', ['b2c3', 'e8e7']), { n: 1, words: 'a pawn', at: 2 });
   // and one that only falls on the fourth move of the line is not the first move's doing
   const wait = ['d1d2', 'e8e7', 'd2d1', 'e7e8'], quiet = '4k3/8/8/3p4/8/8/8/3QK3 w - - 0 1';
   assert.equal(K.winsAlong(quiet, [...wait, 'd1d5', 'e8e7']).words, 'a pawn');
   assert.equal(K.winsAlong(quiet, [...wait, 'd1d2', 'e8e7', 'd2d5', 'e7e8']).words, '');
+});
+
+test('material is named by the pieces captured, never by what they are worth', () => {
+  const won = (fen, pv) => K.winsAlong(fen, pv).words;
+  // a knight taken for a pawn is said as that, not as "two pawns"
+  assert.equal(won('4k3/8/4p3/3n4/4P3/8/8/4K3 w - - 0 1', ['e4d5', 'e6d5', 'e1e2', 'e8e7']), 'a knight for a pawn');
+  assert.equal(won('4k3/8/4p3/3r4/8/1B6/8/4K3 w - - 0 1', ['b3d5', 'e6d5', 'e1e2', 'e8e7']), 'a rook for a bishop');
+  assert.equal(won('4k3/8/8/3n4/4P3/8/8/4K3 w - - 0 1', ['e4d5', 'e8e7']), 'a knight');
+  assert.equal(won('4k3/8/8/3b4/4P3/8/8/4K3 w - - 0 1', ['e4d5', 'e8e7']), 'a bishop');
 });
 
 test('mates: none longer than 5 is named, and only a check gets the advice about checks', () => {
@@ -230,14 +244,17 @@ test('reasons: every sentence is true on its board', () => {
       assert.equal(-mateFor(reply), r.n, at);
       assert.ok(mateFor(line) >= 0, `${at}: the better move is mated too`);
     } else if (r.kind === 'wins' || r.kind === 'back') {
-      assert.ok(K.WON_PHRASES.includes(r.words), `${at}: ${r.words}`);
+      assert.ok(known(r.words), `${at}: ${r.words}`);
       // a line that stops inside an exchange is read with it played out, and then the win must hold against every answer too
-      assert.ok(Math.min(...gains(fen, line.pv, me)) >= VALUE[r.words] || Math.min(...gains(fen, line.pv, me, true)) >= VALUE[r.words] && winsSurely(fen, u, VALUE[r.words], line.pv), `${at}: ${r.say}`);
+      const v = valueOf(r.words);
+      assert.ok(Math.min(...gains(fen, line.pv, me)) >= v || Math.min(...gains(fen, line.pv, me, true)) >= v && winsSurely(fen, u, v, line.pv), `${at}: ${r.say}`);
       const c = new Chess(fen), behind = material(c, me) < material(c, me === 'w' ? 'b' : 'w');
-      assert.equal(r.kind === 'back', behind, at);
+      assert.equal(r.kind === 'back', behind && !r.words.includes(' for '), at); // ("wins back a knight for a pawn" is not said)
     } else if (r.kind === 'loses') {
-      assert.ok(K.WON_PHRASES.includes(r.words), `${at}: ${r.words}`);
-      assert.ok(Math.min(...gains(fens[p + 1], reply.pv, me === 'w' ? 'b' : 'w')) >= VALUE[r.words], `${at}: ${r.say}`);
+      assert.ok(known(r.words), `${at}: ${r.words}`);
+      // (a trade counts the piece my move of the game took: "he wins a queen for a knight" after I took a knight)
+      const took = r.words.includes(' for ') ? { p: 1, n: 3, b: 3, r: 5, q: 9 }[new Chess(fen).move(uci(g.uci[p])).captured] || 0 : 0;
+      assert.ok(Math.min(...gains(fens[p + 1], reply.pv, me === 'w' ? 'b' : 'w', false, took)) >= valueOf(r.words), `${at}: ${r.say}`);
       if (/does not/.test(r.say)) assert.ok(line.pv.length >= 5, `${at}: "he does not" from a line of ${line.pv.length}: ${r.say}`);
     } else if (['fork', 'defender', 'threat'].includes(r.kind)) {
       const c = new Chess(fens[p + 1]), his = c.move(uci(reply.pv[0]));
@@ -411,10 +428,11 @@ test('every sentence the review can say has Hebrew', () => {
   for (const s of ['After g5, Nf3 forks your king and rook.', 'Nf3 forks your king and rook.', 'After g5, Nf3 takes the only defender of your bishop.', 'Nf3 takes the only defender of your bishop.',
     'After g5 he answers Nf3, threatening mate.', 'After g5 he answers Nf3, attacking your knight on e7.', 'After g5 he answers Nf3, pinning your knight on e7 to your queen.',
     'After g5 he answers Nf3, and his pawn is one step from queening.']) said.add(s);
-  for (const w of K.WON_PHRASES) said.add(`After h3 he wins ${w}.`);
+  const phrases = [...K.WON_PHRASES, 'a knight for a pawn', 'a rook for a bishop', 'a rook and a pawn', 'a bishop and two pawns', 'two knights'];
+  for (const w of phrases) said.add(`After h3 he wins ${w}.`);
   // the variants the games at hand may not reach
   for (const a of K.BANDS) for (const b of K.BANDS) if (a !== b) { said.add(`The game turned on move 9: from ${a} to ${b}.`); said.add(`Nf3 keeps you ${a}; after h3 you were ${b}.`); said.add(`With Nf3 you are ${a}; after h3 you were ${b}.`); }
-  for (const w of K.WON_PHRASES) for (const s of [`Nf3 wins ${w}.`, `Nf3 wins back ${w}.`, `After h3 he wins ${w}; after Nf3 he does not.`, `Look at captures and threats first: on move 9, Nf3 would have won ${w}.`,
+  for (const w of phrases) for (const s of [`Nf3 wins ${w}.`, `Nf3 wins back ${w}.`, `After h3 he wins ${w}; after Nf3 he does not.`, `Look at captures and threats first: on move 9, Nf3 would have won ${w}.`,
     `Look at captures and threats first: on move 9, Nf3 would have won back ${w}.`, `Before you move, ask what he can take: h3 gave him ${w}.`]) said.add(s);
   for (const s of ['Qh7# is checkmate.', 'h3 was stalemate; Nf3 keeps the game going.', 'Nf3 starts a forced mate in 4.', 'h3 allows mate in one; Nf3 does not.', 'h3 allows a forced mate in 3; Nf3 does not.',
     'Nf3 was about a pawn better than h3.', 'Nf3 was about 1.5 pawns better than h3.', 'Nf3 was stronger than h3.', 'Look at every check first: on move 9, Qh7# would have led to mate.',
@@ -422,7 +440,7 @@ test('every sentence the review can say has Hebrew', () => {
     'Look at captures and threats first.', 'Look at every check first.', 'Before you move, ask what he threatens.', 'Before you move, look for a forced mate.', 'Before you move, check what he can answer.']) said.add(s);
   // the answer's form, for every kind of reason
   for (const s of ['Better was Nf3.', 'Better was Nf3: it is checkmate.', 'Better was Nf3: it starts a forced mate in 4.', 'Better was Nf3: h3 was stalemate; Nf3 keeps the game going.',
-    'Better was Nf3: h3 allows mate in one; Nf3 does not.', 'Better was Nf3: it wins a pawn.', 'Better was Nf3: it wins back the exchange.', 'Better was Nf3: after h3 he wins a pawn; after Nf3 he does not.',
+    'Better was Nf3: h3 allows mate in one; Nf3 does not.', 'Better was Nf3: it wins a pawn.', 'Better was Nf3: it wins back a rook.', 'Better was Nf3: after h3 he wins a pawn; after Nf3 he does not.',
     'Better was Nf3: after h3 he answers Bxe4, threatening mate.', 'Better was Nf3: with Nf3 you are clearly worse; after h3 you were losing.', 'Better was Nf3: it keeps you about equal; after h3 you were losing.',
     'Better was Nf3: it was about a pawn better than h3.']) said.add(s);
   const missing = [...said].filter(s => !hasHebrew(s));

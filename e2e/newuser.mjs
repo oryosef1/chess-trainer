@@ -79,6 +79,33 @@ export async function newuser({ url, browser }) {
     await d.close();
   });
 
+  // many games waiting: the newest 10 join on their quick pass, the deeper checks follow, and in the end every game is stored like any other
+  await run('many games', async () => {
+    const day = new Date(), ym = `${day.getFullYear()}.${String(day.getMonth() + 1).padStart(2, '0')}`;
+    const one = i => `[Event "Live Chess"]\n[Site "Chess.com"]\n[Date "${ym}.01"]\n[White "newfriend_demo"]\n[Black "demo_opp_${i}"]\n[Result "0-1"]\n[WhiteElo "1000"]\n[BlackElo "1010"]\n[TimeControl "600"]\n[EndDate "${ym}.01"]\n[EndTime "10:${String(10 + i)}:00"]\n[Termination "demo_opp_${i} won by checkmate"]\n[Link "https://www.chess.com/game/live/${9100 + i}"]\n\n1. f3 e5 2. g4 Qh4# 0-1`;
+    const pgn = Array.from({ length: 13 }, (_, i) => one(i)).join('\n\n');
+    const d = await device(u => (u.endsWith(`/games/${ym.replace('.', '/')}/pgn`) ? { status: 200, body: pgn } : /\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync');
+    await d.page.evaluate(async () => {
+      const E = await import('/js/engine.js'); // (the deeper checks on a small budget: the order is what is looked at here)
+      window.__ct.deepSearch = (f, o) => E.search(f, { ...o, nodes: 60000 });
+      window.__seen = [];
+      window.__rec = setInterval(() => { const S = window.__ct.S; window.__seen.push({ n: S.games.length, early: S.games.filter(g => g.early).length, deep: S.games.filter(g => g.deep).length, ids: S.games.map(g => g.id).join() }); }, 50);
+    });
+    await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo');
+    await d.page.waitForFunction(() => window.__ct.S.games.length === 13 && !window.__ct.S.sync.running && window.__ct.S.games.every(g => g.deep && !g.early && !g.half), null, { timeout: 240000 }).catch(() => {});
+    await d.page.waitForTimeout(1500);
+    const r = await d.page.evaluate(() => {
+      clearInterval(window.__rec);
+      const S = window.__ct.S, seen = window.__seen, first = seen.find(x => x.n >= 10);
+      return { first, n: S.games.length, deep: S.games.filter(g => g.deep).length, early: S.games.filter(g => g.early || g.half).length,
+        saved: S.games.map(g => window.__ct.peekSaved('games', g.id)).filter(s => s && s.deep && !s.early && !s.half && !s.pending && s.cls && s.cls.events.length).length };
+    });
+    check('many games: the newest ten are in before any deeper check', !!r.first && r.first.n === 10 && r.first.deep === 0 && r.first.early === 10 && ['9112', '9103'].every(x => r.first.ids.includes(x)) && !r.first.ids.includes('9102'), JSON.stringify(r.first));
+    check('many games: all end checked, stored like any other', r.n === 13 && r.deep === 13 && r.early === 0 && r.saved === 13, JSON.stringify({ n: r.n, deep: r.deep, early: r.early, saved: r.saved }));
+    check('many games: no errors', d.errs.list.filter(e => !/Failed to load resource/.test(e)).length === 0, d.errs.list.join(' | '));
+    await d.close();
+  });
+
   // the first-run pages with nothing to tell: no crash, no "0 of 0"
   await run('intro', async () => {
     const d = await device();
@@ -150,7 +177,7 @@ export async function newuser({ url, browser }) {
   await run('old games', async () => {
     const end = new Date(Date.now() - 60e3), day = end.toISOString().slice(0, 10).replace(/-/g, '.'), at = end.toISOString().slice(11, 19), ym = day.slice(0, 7).replace('.', '/');
     const pgn = `[Event "Live Chess"]\n[Site "Chess.com"]\n[Date "${day}"]\n[White "newfriend_demo"]\n[Black "demo_opp_a"]\n[Result "1-0"]\n[UTCDate "${day}"]\n[UTCTime "${at}"]\n[WhiteElo "1000"]\n[BlackElo "1010"]\n[TimeControl "600"]\n[EndTime "${at}"]\n[Termination "newfriend_demo won by resignation"]\n[Link "https://www.chess.com/game/live/9002"]\n\n1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 Nbd7 7. Rc1 c6 8. Bd3 dxc4 9. Bxc4 Nd5 10. Bxe7 Qxe7 11. O-O Nxc3 12. Rxc3 e5 1-0`;
-    const d = await device(u => (u.endsWith(`/games/${ym}/pgn`) ? { status: 200, body: pgn } : /\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync');
+    const d = await device(u => (u.endsWith(`/games/${ym}/pgn`) ? { status: 200, body: pgn } : /\/games\/\d+\/\d+\/pgn$/.test(u) ? { status: 200, body: '' } : /\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync');
     await d.page.evaluate(() => { for (const k of ['lite', 'full']) localStorage.setItem('enps2:' + k, '2000'); });
     await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo');
     await d.page.waitForFunction(() => window.__ct.S.games.length === 1, null, { timeout: 90000 });
@@ -205,7 +232,7 @@ export async function newuser({ url, browser }) {
     const d = await device();
     await d.page.click('#ccno'); await d.page.waitForTimeout(1500);
     const meta = await d.page.evaluate(() => ({ noSite: window.__ct.S.meta.noSite, rating: window.__ct.S.meta.selfRating, hours: window.__ct.S.meta.dayHours }));
-    check('no online: in at 1000 with no name', meta.noSite === true && meta.rating === 1000 && meta.hours === 1, JSON.stringify(meta));
+    check('no online: in at a beginner\'s 600 with no name', meta.noSite === true && meta.rating === 600 && meta.hours === 1, JSON.stringify(meta));
     const today = await d.page.innerText('#view');
     check('no online: Today has two learning steps and no game', /Learn 1/.test(today) && /Learn 2/.test(today) && !/game/i.test(today), today.replace(/\n+/g, ' | '));
     await d.go('games', 900);
