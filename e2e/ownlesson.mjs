@@ -171,6 +171,19 @@ export async function ownlesson({ url, browser }) {
       await snap('linepage'); await fine('the line page');
       check(`${dev} the line's page says it too`, !!(await page.$('#view #why [data-chg]')) && (!en || (await why()).includes('The engine prefers 4.c3 to your 4.a3')), await why());
 
+      // the same moves again with one new comment: the note can be added on its own, and undone on its own
+      const noteDocs = () => page.evaluate(() => JSON.stringify(Object.values(window.__ct.S.deck).filter(x => x.kind === 'ownnote')));
+      await go('openings'); await openFold(page, 'opmore'); await tapMore(page, '#ownimport'); await page.waitForSelector('#ownsheet #oitext', { timeout: 30000 });
+      await page.fill('#oitext', STUDY.replace('4. a3 *', '4. a3 {A quiet move, said later.} *')); await tap('#oicheck');
+      await page.waitForSelector('#ownsheet #oiadd', { state: 'attached', timeout: 90000 }); await sleep(700); await snap('again'); await fine('the same lines again', '#ownsheet');
+      const offer = await page.evaluate(() => [document.querySelector('#ownsheet .sh b').textContent, document.querySelector('#ownsheet #oiadd').hidden ? '' : document.querySelector('#ownsheet #oiadd').textContent]);
+      check(`${dev} lines that are his already: the note alone is offered`, !en || offer.join('|') === 'These lines are already yours.|Add 1 note', JSON.stringify(offer));
+      await tap('#oiadd'); await sleep(600); await snap('noteadded'); await fine('a note added', '#ownsheet');
+      check(`${dev} and added`, (await noteDocs()).includes('A quiet move, said later.'), await noteDocs());
+      await tap('#ownundo'); await sleep(900);
+      const rest = await noteDocs();
+      check(`${dev} its Undo takes that note alone`, !rest.includes('A quiet move') && rest.includes('Take the centre.'), rest.slice(0, 300));
+
       // Undo of the import takes the notes with it
       await go('openings'); await openFold(page, 'opmore'); await tapMore(page, '#ownlist'); await sleep(900);
       for (let i = 0; i < 6 && await page.$('#ownrows [data-u="0"]'); i++) await tap('#ownrows [data-u="0"]');
