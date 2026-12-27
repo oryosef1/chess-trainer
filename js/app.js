@@ -11101,12 +11101,19 @@ function egDone(L, results) {
 
 /* ---- villains, trophies, progress ---- */
 // Weak spots (Me › Details, also #villains): every weak spot of your last 40 games, the mistakes you repeat (this week against usually), your clock
+// the mistakes by kind: under 5 analysed games there is nothing to repeat yet, and a kind never seen has no row
+function villainCard() {
+  const few = S.games.length < 5, rows = few ? [] : villainStats().filter(x => x.total);
+  if (!few && !rows.length) return '';
+  return `<section class="card" id="villains"><h2>Mistakes you repeat</h2>${few ? `<p class="note" style="margin:0">This needs 5 analyzed games; you have ${S.games.length}.</p>`
+    : `<p class="note" style="margin:0 0 8px">Costly moves (15% or more), by kind. The meter compares this week with your usual rate.</p>
+    <div class="list">${rows.map(villainRow).join('')}</div>`}</section>`;
+}
 function vSpots() {
   const all = weakSpots(), fk = new Set(focusSpots().map(x => x.key)), n = Math.min(FOCUS_GAMES, S.games.length);
   view.innerHTML = `${topbar('Weak spots', { sub: 'Your repeated mistakes', close: 'me' })}
     ${all.length ? `<section class="card" id="spots-all" style="margin-top:12px"><h2>From your last ${n} games</h2><div class="list">${all.map(x => `<button type="button" class="item fzrow" data-fz="${esc(x.key)}"><span><b>${esc(x.title)}</b><br><small>${esc(x.why)}</small></span><span class="tag">${fk.has(x.key) ? 'Focus' : 'Drill'}</span></button>`).join('')}</div></section>` : ''}
-    <section class="card" id="villains"><h2>Mistakes you repeat</h2><p class="note" style="margin:0 0 8px">Costly moves (15% or more), by kind. The meter compares this week with your usual rate.</p>
-    <div class="list">${villainStats().map(villainRow).join('')}</div></section>
+    ${villainCard()}
     ${clockCard()}`;
   wireFocus(all);
 }
