@@ -6,9 +6,12 @@ import { chaptersOf, linesOfChapter, readLines, planImport, bytesOf, MAX_LINES, 
 import { setOpenings, addedToLearn, applyOwn, changes, undoChange, revert, record, propose, mergeOwn, setBase, emptyDoc, cleanName } from '../js/own.js';
 import { buildRegistry, ensureCards, gradeGame, posKey, walkPiece } from '../js/cards.js';
 import { openingPgn } from '../js/ownpgn.js';
+import { dress } from '../js/ownname.js';
 import { Chess } from '../lib/chess.js';
 import { readFileSync } from 'node:fs';
 import { WPIECES, WORDER } from '../js/white.js';
+import { NPIECES } from '../js/najdorf.js';
+import { SB_DPIECES, SB_E4PIECES } from '../js/starter-black.js';
 
 const OPENINGS = JSON.parse(readFileSync(new URL('../data/openings.json', import.meta.url), 'utf8'));
 const APP = { key: 'white', id: 'own-white-s', name: 'White with 1.e4', side: 'w', slot: 'w', skip: 0, P: WPIECES, order: WORDER };
@@ -410,6 +413,43 @@ test('after an import the line to learn is the first of those just added that is
   assert.equal(addedToLearn([{ P, doc }], 'i1', () => true), null);
   assert.equal(addedToLearn([{ P, doc }], 'other', () => false), undefined);
 });
+
+// the group a line of his is listed under, imported into one of the app's trees
+const groupInto = (T, moves, side) => {
+  const tree = { id: `own-${T.key}-t`, skip: 0, ...T }, text = moves.split(' ').map((m, i) => (i % 2 ? m : `${i / 2 + 1}. ${m}`)).join(' ');
+  const r = plan(game(text, { Orientation: side }), { trees: [tree] });
+  return applied(tree, r.writes[T.key]).P.filter(x => x.own).map(x => x.group).join();
+};
+const SD = { key: 'd', side: 'b', slot: 'd', P: SB_DPIECES }, SE4 = { key: 'caro', side: 'b', slot: 'e4', P: SB_E4PIECES };
+const SIC = { key: 'najdorf', side: 'w', slot: 'w', P: NPIECES }, WP = { key: 'white', side: 'w', slot: 'w', P: WPIECES };
+
+test('no group whose opening the moves or the table contradict: then "Other lines"', () => {
+  // by the moves alone, the table not read yet
+  const check = () => {
+    for (const m of ['d4 d5 c4 c6 Nc3 Nf6', 'd4 d5 c4 dxc4 e3 e5', 'd4 d5 c4 e5 dxe5 d4']) assert.notEqual(groupInto(SD, m, 'black'), "The Queen's Gambit Declined (2.c4)", m);
+    for (const m of ['e4 c5 c3 d5 exd5', 'e4 c5 Nc3 Nc6 f4']) assert.doesNotMatch(groupInto(SIC, m, 'white'), /Najdorf|Dragon|Sveshnikov|2\.\.\.e6/, m);
+    for (const m of ['e4 e5 Nf3 Nc6 Bb5 a6 Ba4', 'e4 e5 Nf3 Nc6 Bb5']) assert.doesNotMatch(groupInto(WP, m, 'white'), /Other replies/, m);
+    assert.doesNotMatch(groupInto(SE4, 'e4 e5 Nf3 Nc6 Nc3 Nf6', 'black'), /other second moves/);
+    // and what is theirs stays theirs
+    assert.equal(groupInto(SD, 'd4 d5 c4 e6 Nc3 Nf6 cxd5 exd5', 'black'), "The Queen's Gambit Declined (2.c4)");
+    assert.equal(groupInto(SE4, 'e4 e5 f4 exf4 Nf3 g5', 'black'), 'Against other second moves');
+  };
+  check();
+  return named(() => {
+    check();
+    // the table calls these another opening
+    assert.equal(groupInto(WP, 'e4 e6 d4 c5 d5 d6 Nc3', 'white'), 'Against the French (1...e6)', 'his French line has these moves');
+    assert.doesNotMatch(groupInto(WP, 'e4 c6 d4 d5 c4 dxc4 Bxc4', 'white'), /Caro/);
+  });
+});
+
+test('every line of the app, taken as one of his own, is listed in its own group', () => named(() => {
+  for (const T of [WP, SIC, SD, SE4]) {
+    const probe = T.P.map((P, i) => ({ id: `z${i}`, own: `h${i}`, name: '', group: '', moves: P.moves }));
+    const shown = dress(probe, { base: T.P, T: { ...T, name: '' }, of: new Map(), merged: new Set() });
+    assert.deepEqual(shown.map(x => x.group), T.P.map(P => P.group), T.key);
+  }
+}));
 
 test('every family a line of his can be named by has Hebrew', async () => {
   const { HE } = await import('../js/i18n-he.js');

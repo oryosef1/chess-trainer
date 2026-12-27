@@ -289,6 +289,57 @@ export async function ownimport({ url, browser }) {
       for (const d of [A, B]) if (d) await d.close();
       await db.close();
     }
+
+    /* ---- the openings table (data/openings.json) is slow or does not come: nothing waits for it, the names fill in after ---- */
+    {
+      const db = await dbServer(0, { meta: { v: 1, ccUser: 'own_fixture', games: 'rapid', cfg: 1, rules: false, xp: { total: 10 }, startedAt: Date.now() - 20 * 864e5, introDone: true }, games: {}, reviews: {}, deck: {} });
+      let mode = 'ok', asks = 0, C = null;
+      const held = [];
+      try {
+        C = await device();
+        const { page, go, tap, more, open, paste, errs } = C;
+        await installFake(C.ctx);
+        await page.route('https://api.chess.com/**', r => r.fulfill({ status: 200, contentType: 'application/x-chess-pgn', headers: { 'access-control-allow-origin': '*' }, body: '' }));
+        await page.route('**/data/openings.json', r => { asks++; if (mode === 'stall') return held.push(r); if (mode === '404') return r.fulfill({ status: 404, body: 'no' }); return r.continue(); });
+        const address = `${url}/?fscache=1&fsurl=${encodeURIComponent(db.url)}&dev=1#today`;
+        const drawn = async () => { await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0 && !document.querySelector('#view .skel'), null, { timeout: 120000, polling: 20 }); return page.evaluate(() => performance.now()); };
+        const names = () => page.evaluate(() => Object.values(window.__ct.TREES).flatMap(T => (T.off ? [] : T.P.filter(P => P.own).map(P => P.name))).join(' / '));
+        const named = () => page.waitForFunction(() => window.__ct.TREES.white.P.some(P => P.own && /Italian/.test(P.name)), null, { timeout: 15000 }).then(() => true, () => false);
+        const buttons = () => page.evaluate(() => [...document.querySelectorAll('#view button')].filter(b => b.checkVisibility()).map(b => { const r = b.getBoundingClientRect(); return `${b.id} ${Math.round(r.x)},${Math.round(r.y)}`; }).join(' | '));
+        await page.goto(address, { waitUntil: 'commit' }); await drawn();
+        await open(); await paste('[Orientation "white"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 (3... Nf6 4. Ng5) 4. b4 *'); await tap('#oiadd'); await tap('#ownx');
+        await sleep(2000);
+        check(`${dev} with the table: the line is named by its opening`, /Italian/.test(await names()), await names());
+
+        await page.reload({ waitUntil: 'commit' }); const usual = await drawn();
+        mode = 'stall'; await page.reload({ waitUntil: 'commit' }); const slow = await drawn();
+        check(`${dev} a stalled table does not hold up the first screen`, slow < usual + 700, `${Math.round(slow)} ms, usually ${Math.round(usual)}`);
+        await sleep(1200);
+        const at = await buttons();
+        check(`${dev} until it is in, no opening is named`, !/Italian/.test(await names()), await names());
+        mode = 'ok'; for (const r of held.splice(0)) await r.continue();
+        check(`${dev} the names fill in when it comes`, await named(), await names());
+        await sleep(800);
+        check(`${dev} and no button on the page moved`, (await buttons()) === at, `${at}  ->  ${await buttons()}`);
+
+        mode = 'stall'; await page.reload({ waitUntil: 'commit' }); await drawn(); await sleep(600);
+        await go('openings'); await more('#ownimport', 'opmore');
+        check(`${dev} a stalled table does not hold up the import sheet`, await page.waitForSelector('#ownsheet #oitext', { timeout: 4000 }).then(() => true, () => false));
+        await tap('#ownx');
+        for (const r of held.splice(0)) await r.abort();
+
+        mode = '404'; await page.reload({ waitUntil: 'commit' }); await drawn(); await sleep(1500);
+        const asked1 = asks;
+        await sleep(3000);
+        check(`${dev} a failed table is not asked for again and again`, asks === asked1, `${asked1} -> ${asks}`);
+        mode = 'ok'; await go('openings');
+        check(`${dev} a failed table is asked for again on a later page`, await named(), `${asks} asks; ${await names()}`);
+        errs.list = errs.list.filter(x => !/404|Failed to load resource|ERR_FAILED/.test(x));
+        check(`${dev} no page or console error (slow table)`, !errs.list.length, errs.list.join(' | '));
+      } catch (e) { check(`${dev} the walk with a slow table ran`, false, e.message.split('\n')[0]); if (C) await C.snap('broke-slow'); }
+      if (C) await C.close();
+      await db.close();
+    }
   }
   return fails;
 }

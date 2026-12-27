@@ -440,7 +440,6 @@ async function decideUser(boot = false) {
   USER = (m.ccUser || (inferred || m.liUser || m.noSite ? '' : mode !== 'db' ? devUser() : '')).toLowerCase(); // (a profile with only a Lichess name is nobody's on Chess.com)
   S.inferred = USER ? '' : inferred;
   if (USER && uidNow()) try { localStorage.setItem(devKey('ccUser'), USER); } catch (e) { /* no storage */ }
-  if (hasOwnDocs()) await Promise.race([loadOpenings(), new Promise(r => setTimeout(r, bootLeft(2200)))]); // (a slow link: named when it is in, applyRep)
   applyConfig();
   if (seedUrl() && !S.seedCount) seedFetch(seedUrl()).catch(() => {}); // downloads while the move cards are made
   if (boot) await store.turn(); // (the start is three tasks, not one: the stored games read in, the move cards, the first screen)
@@ -1221,7 +1220,19 @@ function clsLater(list) {
 // The one blunder number (Blunder plus Miss with a loss of 20 or more) for the games list, the week, the streak, the XP and the import message.
 const nBl = g => SX.blundersOf(g, S.labels);
 // The book (his active trees and data/openings.json), for the labels in the review.
-async function loadOpenings() { if (!S.openings) try { S.openings = await (await fetch('./data/openings.json')).json(); } catch (e) { S.openings = { h: '', n: {} }; } OWN.setOpenings(S.openings); return S.openings; }
+// Nothing waits for it to draw a page. His own lines are named from it (js/ownname.js), so they are made again when it comes. A load that
+// fails is not kept: the next one who wants it asks again (no loop).
+let openingsAsk = null;
+function loadOpenings() {
+  if (S.openings) { OWN.setOpenings(S.openings); return Promise.resolve(S.openings); }
+  return openingsAsk || (openingsAsk = fetch('./data/openings.json').then(r => (r.ok ? r.json() : null)).catch(() => null).then(t => {
+    openingsAsk = null;
+    if (!t) return { h: '', n: {} };
+    S.openings = t; OWN.setOpenings(t);
+    if (hasOwnDocs()) { ownChanged(); routeIdle(); }
+    return t;
+  }));
+}
 const bookNow = () => makeBook({ openings: S.openings, regs: hasRep() ? allTrees().map(regOf) : [] });
 // The pill on Today and Games (lane S): "Analysing your game vs X · 40%", then "Your game vs X is ready". Its slot is always there (empty when
 // there is nothing to say), so a game that starts or ends while the page is open fills it without drawing the page again.
@@ -1588,6 +1599,7 @@ function route(nav) {
   if (S.krBack && !`${location.hash}-`.startsWith(`#game-${S.krBack}-`)) S.krBack = null; // (left that game: its end screen is not come back to)
   setNames(S.games.map(g => g.opp));
   cleanup();
+  if (nav) wantNames(); // (a page he went to, not a redraw)
   const h = location.hash.replace('#', '') || (S.meta.introDone || !configured() || !introReady() ? 'today' : 'intro-1');
   const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', rcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', weekly: 'today', rush: 'train', roast: 'me', rookend: 'train', rookc: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', evans: 'openings', evansline: 'openings', vienna: 'openings', viennaline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today', dayplay: 'today', daydone: 'today', extras: 'me', puzzles: 'train', learn: 'train', structure: 'train', slow: 'train' };
   Object.assign(TAB, PERS_TABS);
@@ -4787,9 +4799,10 @@ function applyRep() {
   // a gambit starts with moves of his own White: when he plays another move there now, it is off, its progress kept
   for (const k of RC.GAMBITS) { const T = TREES[k], W = TREES.white; T.notHis = !W.off && !!W.own && OWN.leadsTo({ ...W, P: W.base }, T) && !OWN.leadsTo(W, T); if (T.notHis) { T.shut ||= !T.off; T.off = true; } }
   matchCache.clear(); for (const k of Object.keys(slotBooks)) delete slotBooks[k];
-  // his lines are named from the openings table (js/ownname.js): read when there is a change of his, and the trees made again with it
-  if (!S.openings && hasOwnDocs()) loadOpenings().then(() => { ownChanged(); routeIdle(); });
+  wantNames();
 }
+// his lines are named from the openings table: asked for while there is a change of his and the table is not in (here and on each page)
+const wantNames = () => { if (!S.openings && hasOwnDocs()) loadOpenings(); };
 const hasOwnDocs = () => Object.values(S.deck).some(d => d && d.kind === 'own');
 // one document per tree (the starter repertoire's trees, under the same keys, have their own)
 const ownDocId = T => OWN.ownId(resetKey(T));
@@ -5023,7 +5036,8 @@ function ownList(onClose) {
 }
 // "Bring your own lines" (js/ownimportui.js, loaded when first opened). after: the page under the sheet is drawn again
 function ownImport(after) {
-  Promise.all([import('./ownimportui.js'), loadOpenings()]).then(([M]) => M.importSheet({
+  loadOpenings(); // (not waited for: the sheet opens at once)
+  import('./ownimportui.js').then(M => M.importSheet({
     tr: trNow, starters: SR.useStarter(S.meta),
     trees: () => activeTrees().map(T => ({ key: T.key, id: ownDocId(T), side: T.side, slot: T.slot, skip: T.skip, gambit: T.gambit, P: T.base || T.P, order: T.baseOrder || T.order })),
     docs: () => Object.fromEntries(activeTrees().map(T => [T.key, ownDoc(T)]).filter(x => x[1])),
