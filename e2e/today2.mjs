@@ -80,7 +80,7 @@ export async function today2({ url, browser }) {
       const vis = e => e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden';
       const text = e => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       return { page: t.dataset.page, main: [...t.querySelectorAll('.t2main')].filter(vis).map(text), reason: text(t.querySelector('.why')),
-        note: text(t.querySelector('.t2note')), streak: text(t.querySelector('.t2streak')), head: text(t.querySelector('h1')),
+        note: text(t.querySelector('.t2note')), yest: text(t.querySelector('.t2yest')), streak: text(t.querySelector('.t2streak')), head: text(t.querySelector('h1')),
         steps: [...t.querySelectorAll('.t2step')].map(s => s.dataset.step), now: [...t.querySelectorAll('.t2step.now')].map(s => s.dataset.step),
         rows: [...t.querySelectorAll('.t2step.now .t2parts li')].map(text), mins: text(t.querySelector('.t2step.now .t2side')),
         quiet: [...t.querySelectorAll('.t2quiet')].filter(vis).map(text), card: text(t.querySelector('.t2card h2')),
@@ -215,6 +215,26 @@ export async function today2({ url, browser }) {
       await reload();
       v = await look();
       check(v.note === L('Day done. Good work.', 'סיימת את היום. כל הכבוד.'), `a reload still shows the day done (${v.note})`);
+
+      /* ---- the next morning: one quiet line about yesterday ---- */
+      check(!v.yest, `the day itself has no line about yesterday (${v.yest})`);
+      await page.evaluate(() => {   // yesterday's puzzles (the slow 5, 4 right) and one new line, stored as the sessions store them
+        __ct.daily().puzzles = 5;
+        __ct.S.meta.slow = { days: { '2026-12-16': { round: 0, set: Object.fromEntries([1, 1, 0, 1, 1].map((r, i) => [i, { k: 'z', id: `t2${i}`, r, done: true }])), used: {} } } };
+        __ct.S.deck['k-t2line'] = { id: 'k-t2line', kind: 'caro2', piece: 't2line', step: 0, due: '2026-12-30', reps: 1, lapses: 0, learnedAt: Date.now() };
+      });
+      await page.clock.setSystemTime(DAY + 864e5); await redraw();
+      v = await screen('16b-next-morning');
+      check(v.yest === L('Yesterday: 4 of 5 puzzles, 1 new line.', 'אתמול: 4 מתוך 5 חידות, וריאנט חדש אחד.'), `next morning: what the stored day shows (${v.yest})`);
+      await reload();
+      v = await look();
+      check(/4\D+5/.test(v.yest), `the line survives a reload (${v.yest})`);
+      await page.evaluate(() => { const dl = __ct.daily(); dl.blockItems = { games: 1 }; dl.blockSecs = { games: 30 }; }); await redraw();
+      v = await screen('16c-first-task-done');
+      check(!v.yest && v.streak, `gone once something is done today, the streak line is back (${v.yest} / ${v.streak})`);
+      await page.clock.setSystemTime(DAY + 3 * 864e5); await redraw();
+      v = await look();
+      check(v && v.page === 'today' && !v.yest, `a day after an empty one: no line (${v && v.yest})`);
 
       /* ---- the hours: 1 h and 5 h, set in Settings ---- */
       await fresh();

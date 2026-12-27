@@ -1,7 +1,8 @@
 // js/day.js: the day in four steps (docs/specs/2026-12-22-ui-plan.md)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SHAPE, ENOUGH, shapeOf, day, followOn, learnedFirst, gameStart, wantsReview } from '../js/day.js';
+import { SHAPE, ENOUGH, shapeOf, day, followOn, learnedFirst, gameStart, wantsReview, dayFacts, dayParts, keepDays } from '../js/day.js';
+import { mergeMeta } from '../js/merge.js';
 import { todayHtml, playHtml } from '../js/todayui.js';
 import * as PL from '../js/plan.js';
 
@@ -315,4 +316,57 @@ test('the game page: the check ends with a button to tap, and its review says th
   assert.doesNotMatch(page({ state: 'review', why: 'do it while you remember it.' }), /play on/);
   assert.match(page({ n: 1, state: 'review', why: 'review it, then play on.' }), /review it, then play on\./);
   assert.doesNotMatch(page({ state: 'review' }), /play on/);   // no reason given (a structure's week): nothing is promised
+});
+
+const dayOf = t => new Date(t).toISOString().slice(0, 10);
+const noon = d => Date.parse(d + 'T12:00:00Z');
+const slowSet = (rs, k = 'z', round = 0) => ({ days: { '2026-12-21': { round, set: Object.fromEntries(rs.map((r, i) => [i, { k, id: `p${i}`, r, done: r != null }])) } } });
+const said = o => dayParts(dayFacts({ date: '2026-12-21', dayOf, ...o }));
+
+test('yesterday: only what the stored records prove, two parts at most', () => {
+  const meta = { hist: { '2026-12-21': { puzzles: 5, lesson: 1, bc: 3, pun: 2 } }, slow: slowSet([1, 1, 0, 1, 1]) };
+  const deck = { a: { id: 'k-a', learnedAt: noon('2026-12-21') }, b: { id: 'k-b', learnedAt: noon('2026-12-20') }, c: { id: 'k-c' }, d: { id: 'z-d', learnedAt: noon('2026-12-21') } };
+  const reviews = { g: { done: true, at: noon('2026-12-21') }, h: { done: false, at: noon('2026-12-21') } };
+  assert.deepEqual(said({ meta, deck, reviews }), ['4 of 5 puzzles', '1 new line']);
+  assert.deepEqual(said({ reviews, deck: {} }), ['1 game reviewed']);
+  assert.deepEqual(said({ meta }), ['4 of 5 puzzles', '5 positions']);
+  // the record not yet moved to the history reads the same
+  assert.deepEqual(said({ meta: { daily: { date: '2026-12-21', puzzles: 2 } } }), ['2 puzzles']);
+  assert.deepEqual(said({ meta: { daily: { date: '2026-12-22', puzzles: 2 } } }), []);
+});
+
+test('yesterday: a score only when right or wrong is known for all of the puzzles', () => {
+  const rec = puzzles => ({ '2026-12-21': { puzzles } });
+  assert.deepEqual(said({ meta: { hist: rec(12), slow: slowSet([1, 1, 1, 1, 1]) } }), ['12 puzzles']); // drill puzzles too
+  assert.deepEqual(said({ meta: { hist: rec(5), slow: slowSet([1, 1, 1, 1, 1], 'z', 1) } }), ['5 puzzles']); // an earlier set was replaced
+  assert.deepEqual(said({ meta: { hist: rec(5), slow: slowSet([0, 0, 0, 0, 0]) } }), ['5 puzzles']); // none right: no "0 of"
+  assert.deepEqual(said({ meta: { slow: slowSet([1, 0, null], 'p') } }), ['1 of 2 puzzles']); // positions of his games are counted only here
+  assert.deepEqual(said({ meta: { hist: rec(1), slow: slowSet([1]) } }), ['1 puzzle']);
+});
+
+test('yesterday: nothing stored, nothing said', () => {
+  assert.deepEqual(said({}), []);
+  assert.deepEqual(said({ meta: { hist: { '2026-12-21': { newPos: 2, rt: {}, blockSecs: { games: 9 } } } } }), []);
+});
+
+test('a merge that takes the later day keeps the earlier one in the history', () => {
+  const phone = { daily: { date: '2026-12-22', puzzles: 1 }, hist: { '2026-12-20': { puzzles: 3 } } };
+  const server = { daily: { date: '2026-12-21', puzzles: 4, boss: { n: 1 }, newMoves: 2 }, hist: {} };
+  const out = keepDays(mergeMeta({}, phone, server), [phone, server]);
+  assert.equal(out.daily.date, '2026-12-22');
+  assert.deepEqual(out.hist, { '2026-12-20': { puzzles: 3 }, '2026-12-21': { date: '2026-12-21', puzzles: 4 } });
+  // again with what was written: nothing changes, and 60 days stay 60
+  assert.deepEqual(keepDays(mergeMeta(server, out, server), [out, server]).hist, out.hist);
+  const full = { daily: { date: '2026-12-22' }, hist: Object.fromEntries(Array.from({ length: 60 }, (_, i) => [dayOf(noon('2026-10-01') + i * 864e5), { puzzles: 1 }])) };
+  const kept = keepDays(mergeMeta({}, full, server), [full, server]).hist;
+  assert.equal(Object.keys(kept).length, 60);
+  assert.ok(kept['2026-12-21'] && !kept['2026-10-01']);
+});
+
+test('yesterday: on Today it stands where the streak line does, and a rule note keeps the streak line instead', () => {
+  const o = { alone: false, notices: '', learned: 3, focus: '', tc: '15+10', yesterday: ['2 puzzles'] };
+  const page = (more = {}) => todayHtml(run(), { ...o, ...more });
+  assert.ok(page().includes('<span>Yesterday:</span> <span>2 puzzles</span>.') && !page().includes('t2streak'));
+  assert.ok(page({ yesterday: [] }).includes('t2streak') && !page({ yesterday: [] }).includes('t2yest'));
+  assert.ok(page({ stopped: true }).includes('t2streak') && !page({ stopped: true }).includes('t2yest'));
 });

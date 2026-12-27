@@ -4,7 +4,9 @@
 //   ans:   { <position>: { san, was, at, back, off } }        his move in one position, whatever move order reaches it
 //   lines: { <hash of the moves>: { m, n, g, src, by, at, off, rm, i, imp } } a line of his own (moves from move 1; by: the position of the change it
 //     came with; src 'pgn': from a file, i its place in the file, imp the import it came with, js/ownimport.js)
-//   base:  { on, at, imp }  false: the built-in lines are off in this tree while a line from a file teaches (they are never deleted)
+//   acc:   { <position>: { san, too: { <move>: imp }, at, off } }  a file gave more than one move there: san is asked, those in `too` count as
+//     right too and have no card. Written by the import, so that no order of lines or of devices changes which one is asked
+//   base:  { on, at, imp }  false: the built-in lines are off in this tree while it has a line from a file (they are never deleted)
 // An entry that is taken back stays, with `off`, so the later of two devices' writes can tell (mergeOwn).
 import { walkPiece, isMine, fnv } from './cards.js';
 
@@ -43,35 +45,50 @@ function answersIn(doc, lines, side, skip) {
 const liveLines = doc => live(doc.lines).map(([h, e]) => ({ h, e, P: typeof e.m === 'string' ? pieceOfMoves(e.m) : null })).filter(x => x.P)
   .sort((a, b) => num(a.e.at) - num(b.e.at) || num(a.e.i) - num(b.e.i) || (a.h < b.h ? -1 : a.h > b.h ? 1 : 0));
 
-// What lines from a file answer: in a position without an answer of his, the first line's move is asked (also against the built-in move), and
-// another line's move there counts as right (`also`: position -> Set of moves). kept: positions where an answer of his stays against the file's.
-function fileAnswers(mine, said, side, skip) {
-  const held = new Map(said), file = new Map(), also = new Map(), kept = new Set();
-  if (mine.some(x => x.e.src === 'pgn')) for (const { e, P } of mine) {
-    const m = movesOf(P), w = walkPiece(P), pgn = e.src === 'pgn';
-    for (let i = first(side, skip); i < m.length; i += 2) {
-      const pos = w.pos[i], a = held.get(pos);
-      if (a === undefined) { held.set(pos, m[i]); if (pgn) file.set(pos, m[i]); continue; }
-      if (a === m[i]) continue;
-      if (pgn && said.has(pos)) kept.add(pos);
-      else if (pgn) { file.set(pos, a); (also.get(pos) || also.set(pos, new Set()).get(pos)).add(m[i]); }
-      break; // what comes after is not reached by this line
-    }
+// What lines from a file answer, in the positions where he has changed nothing himself (`said`): a line he added by hand keeps its move, else
+// the document's `acc` entry names it, else the first line's (in the file's order). That move is asked, also against the built-in one; another
+// move the file has there counts as right. kept: positions where a change of his stays against the file.
+// -> { file: position -> the move asked, also: position -> Set of moves, kept }
+function fileAnswers(doc, base, mine, said, side, skip) {
+  const file = new Map(), also = new Map(), kept = new Set(), theirs = mine.filter(x => x.e.src === 'pgn');
+  if (!theirs.length) return { file, also, kept: 0 };
+  const held = new Map(said), count = (pos, san) => (also.get(pos) || also.set(pos, new Set()).get(pos)).add(san);
+  const walk = (P, at) => { const m = movesOf(P), w = walkPiece(P); for (let i = first(side, skip); i < m.length; i += 2) if (!at(w.pos[i], m[i])) break; };
+  // lines added by hand first, the latest first (as in build), as far as they agree with the built-in lines
+  const book = played(base, side, skip), inBook = new Set([...book].map(k => k.slice(0, k.lastIndexOf(' '))));
+  for (const { P } of mine.filter(x => x.e.src !== 'pgn').reverse()) walk(P, (pos, san) => {
+    const a = held.get(pos);
+    if (a !== undefined) return a === san;
+    if (inBook.has(pos) && !book.has(pos + ' ' + san)) return false;
+    held.set(pos, san); return true;
+  });
+  const inFile = played(theirs.map(x => x.P), side, skip);
+  for (const [pos, e] of live(doc.acc)) {
+    if (said.has(pos) || !inFile.has(pos + ' ' + e.san)) continue; // (a change of his replaces both)
+    const a = held.get(pos) ?? e.san;
+    held.set(pos, a); file.set(pos, a);
+    for (const san of [e.san, ...Object.keys(e.too || {})]) if (san !== a) count(pos, san);
   }
+  for (const { P } of theirs) walk(P, (pos, san) => {
+    const a = held.get(pos);
+    if (a === undefined) { held.set(pos, san); file.set(pos, san); return true; }
+    if (a === san) return true;
+    if (said.has(pos)) kept.add(pos); else { file.set(pos, a); count(pos, san); }
+    return false; // what comes after is not reached by this line
+  });
   return { file, also, kept: kept.size };
 }
 
 // how many moves of a line stay: all of them, or those before the first move of his that an answer replaces. It ends on his move.
-function keptLength(P, m, ans, side, skip) {
+function keptLength(P, m, ans, side, skip, cutAt = null) {
   const w = walkPiece(P);
   let n = m.length;
-  for (let i = first(side, skip); i < m.length; i += 2) { const a = ans.get(w.pos[i]); if (a !== undefined && a !== m[i]) { n = i; break; } }
+  for (let i = first(side, skip); i < m.length; i += 2) { const a = ans.get(w.pos[i]); if (a !== undefined && a !== m[i]) { n = i; if (cutAt) cutAt.add(w.pos[i]); break; } }
   if (n === m.length) return n;
   while (n > 0 && !isMine(side, n - 1)) n--;
   return n;
 }
 const teaches = (from, n, side, skip) => { for (let i = Math.max(from, first(side, skip)); i < n; i++) if (isMine(side, i)) return true; return false; };
-const common = (a, b) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; };
 
 // A built-in line that now ends early keeps the sentences of the moves it still plays, and nothing else written for it: its quiz, plan and trap
 // were written with the replaced move in mind.
@@ -105,18 +122,41 @@ function lineName(P, known, side, skip) {
   return 'With ' + plyText(at, m[at]);
 }
 // base: the tree's own lines (never changed); order: its learning order or undefined; T: { key, side, skip }.
-// -> null when the document changes nothing, else { P, order, own: [ids of his lines], cut: [ids that end early], gone: [ids with nothing left] }
+// -> null when the document changes nothing, else { P, order, own: [ids of his lines], cut: [ids that end early], gone: [ids with nothing left],
+// ans: the answers in force (position -> move), also: position -> moves that count as right there too (or null), kept }
 export function applyOwn(base, order, doc, T) {
   if (isEmpty(doc)) return null;
-  const sig = JSON.stringify([T.key, T.side, T.skip || 0, doc.ans, doc.lines, order || null, doc.base || null]), hit = memo.get(base);
+  const sig = JSON.stringify([T.key, T.side, T.skip || 0, doc.ans, doc.lines, order || null, doc.base || null, doc.acc || null]), hit = memo.get(base);
   if (hit && hit.sig === sig) return hit.res;
   const { side } = T, skip = T.skip || 0, mine = liveLines(doc);
-  const said = answersIn(doc, [...base, ...mine.map(x => x.P)], side, skip), file = fileAnswers(mine, said, side, skip);
+  const said = answersIn(doc, [...base, ...mine.map(x => x.P)], side, skip), file = fileAnswers(doc, base, mine, said, side, skip);
   const ans = new Map([...file.file, ...said]);
+  // the built-in lines off: while the document has a line from a file, and only if a line of his teaches, so a tree is never empty
+  let off = !!doc.base && doc.base.on === false && mine.some(x => x.e.src === 'pgn');
+  // an answer that ends lines while no line plays it (the line it came with ends before it) is not in force: worked out again without it
+  let r = build(base, order, mine, ans, T, off);
+  if (off && !r.own.length) r = build(base, order, mine, ans, T, (off = false));
+  for (;;) {
+    const have = played(r.P, side, skip), idle = [...ans].filter(([pos, san]) => r.cutAt.has(pos) && !have.has(pos + ' ' + san));
+    if (!idle.length) break;
+    for (const [pos] of idle) ans.delete(pos);
+    r = build(base, order, mine, ans, T, off);
+  }
+  const { cutAt, ...rest } = r, have = played(rest.P, side, skip);
+  for (const [pos, set] of file.also) { const a = ans.get(pos); if (a === undefined || !have.has(pos + ' ' + a)) file.also.delete(pos); else set.delete(a); }
+  const res = { ...rest, ans, also: file.also.size ? file.also : null, kept: file.kept };
+  memo.set(base, { sig, res });
+  return res;
+}
+// One position has one move of his. Two writes that never met (two devices, a removal taken back) can leave two of his lines with different moves
+// there: a line of his ends before its first move that differs from a built-in line still in force or from a later line of his.
+// off: without the built-in lines
+function build(base, order, mine, ans, T, off = false) {
+  const { side } = T, skip = T.skip || 0;
   let out = [];
-  const cut = [], gone = new Map(), own = [];
+  const cut = [], gone = new Map(), own = [], cutAt = new Set();
   for (const P of base) {
-    const m = movesOf(P), n = keptLength(P, m, ans, side, skip);
+    const m = movesOf(P), n = keptLength(P, m, ans, side, skip, cutAt);
     if (n === m.length) out.push(P);
     else if (!teaches(P.from || 0, n, side, skip)) gone.set(P.id, P.requires);
     else { out.push(cutPiece(P, m.slice(0, n))); cut.push(P.id); }
@@ -128,24 +168,29 @@ export function applyOwn(base, order, doc, T) {
     m.forEach((san, i) => { const t = P.why && P.why[san]; if (t !== undefined && !book.has(w.pos[i] + ' ' + san)) book.set(w.pos[i] + ' ' + san, t); });
   }
   const known = played(builtIn, side, skip);
-  const theirs = [];
-  for (const { h, e, P } of mine) {
-    const all = movesOf(P);
-    let n = keptLength(P, all, ans, side, skip);
+  if (off) out = [];
+  const held = new Map(), hold = (P, n) => { const m = movesOf(P), w = walkPiece(P); for (let i = first(side, skip); i < n; i += 2) (held.get(w.pos[i]) || held.set(w.pos[i], new Set()).get(w.pos[i])).add(m[i]); };
+  if (!off) for (const P of builtIn) hold(P, movesOf(P).length);
+  const lengths = new Map();
+  for (const { h, P } of mine.slice().reverse()) { // the latest first: it wins
+    const m = movesOf(P), w = walkPiece(P);
+    let n = keptLength(P, m, ans, side, skip);
+    for (let i = first(side, skip); i < n; i += 2) { const s = held.get(w.pos[i]); if (s && !s.has(m[i])) { n = i; break; } }
     while (n > 0 && !isMine(side, n - 1)) n--;
     if (!teaches(0, n, side, skip)) continue;
-    const m = all.slice(0, n);
-    theirs.push({ h, e, P, m, n, moves: m.join(' ') });
+    lengths.set(h, n); hold(P, n);
   }
-  // the built-in lines off: only while a line from a file teaches, so a tree is never empty
-  const off = !!doc.base && doc.base.on === false && theirs.some(x => x.e.src === 'pgn');
-  if (off) out = [];
+  // (sets of starts of lines, not a search through all of them: a file brings up to 1,000)
   const heads = new Set(), full = new Set(), shorter = new Set(); // every start of a line in `out`; whole lines; starts that go on
   const starts = m => m.map((s, i) => m.slice(0, i + 1).join(' '));
   for (const U of out) { for (const s of starts(movesOf(U))) heads.add(s); full.add(U.moves); }
   const builtHeads = new Set(heads);
-  for (const x of theirs) for (const s of starts(x.m).slice(0, -1)) shorter.add(s);
-  for (const { h, e, P, m, n, moves } of theirs) {
+  for (const { h, P } of mine) if (lengths.has(h)) for (const s of starts(movesOf(P).slice(0, lengths.get(h))).slice(0, -1)) shorter.add(s);
+  for (const { h, e, P } of mine) {
+    const all = movesOf(P), n = lengths.get(h);
+    if (!n) continue;
+    const m = all.slice(0, n), moves = m.join(' ');
+    // (a line from a file that another line of his only continues is that line)
     if (builtHeads.has(moves) || full.has(moves) || (e.src === 'pgn' && shorter.has(moves))) continue;
     const run = starts(m);
     let from = 0;
@@ -163,9 +208,7 @@ export function applyOwn(base, order, doc, T) {
   const need = (ids, seen = new Set()) => ids.flatMap(r => (!gone.has(r) ? [r] : seen.has(r) ? [] : need(gone.get(r), seen.add(r))));
   const P = out.map(U => (U.requires.some(r => gone.has(r)) ? { ...U, requires: [...new Set(need(U.requires))] } : U));
   const ids = new Set(P.map(U => U.id));
-  const res = { P, order: order && [...order.filter(id => ids.has(id)), ...own], own, cut: off ? [] : cut, gone: [...gone.keys()], also: file.also.size ? file.also : null, kept: file.kept };
-  memo.set(base, { sig, res });
-  return res;
+  return { P, order: order && [...order.filter(id => ids.has(id)), ...own], own, cut: off ? [] : cut, gone: [...gone.keys()], cutAt };
 }
 
 /* ---------- a move on the board that is not yet his ---------- */
@@ -179,6 +222,11 @@ function answersOf(T) {
   }
   return map;
 }
+// The first moves of a gambit (T.skip half-moves) are played by the lines of W. leadsTo: his moves among them are still what W's lines play;
+// startsBy: one of them is played at `pos`, and it is not `san`
+const lead = T => { const P = T.P[0], m = movesOf(P), w = walkPiece(P), out = []; for (let i = first(T.side); i < (T.skip || 0); i += 2) out.push([w.pos[i], m[i]]); return out; };
+export const leadsTo = (W, T) => lead(T).every(([pos, san]) => { const s = answersOf(W).get(pos); return !s || s.has(san); });
+export const startsBy = (T, pos, san) => lead(T).some(([p, m]) => p === pos && m !== san);
 // trees: [{ key, side, skip, gambit, P }] of the side he plays, as they are now; path: the SAN moves from the start; pref: the tree a game
 // with these moves belongs to. -> null (the lines play all of it, or it has no move of his), or
 // { kind: 'change' | 'add', key, ply, san, was (the move replaced), pos, m (the line to keep, from move 1), stop (ids of lines that end here) }
@@ -211,7 +259,7 @@ export function propose(trees, path, pref = null) {
 
 /* ---------- writing the document ---------- */
 const stamp = (old, now) => Math.max(num(now), num(old && old.at) + 1); // (the entry it replaces must lose on every device, whatever its clock said)
-const next = doc => ({ ...doc, lines: { ...doc.lines }, ans: { ...doc.ans } });
+const next = doc => ({ ...doc, lines: { ...doc.lines }, ans: { ...doc.ans }, ...(doc.acc ? { acc: { ...doc.acc } } : {}) });
 // the change or the new line of `p` (propose)
 export function record(doc, p, now) {
   const out = next(doc), h = lineKey(p.m), was = out.ans[p.pos], at = Math.max(stamp(was, now), stamp(out.lines[h], now));
@@ -230,7 +278,7 @@ export function removeLine(doc, h, now) {
 // Undo right after a write: what differs from `before` goes back to it (stamped now, so it wins everywhere)
 export function revert(doc, before, now) {
   const out = next(doc);
-  for (const f of ['lines', 'ans']) for (const [k, e] of Object.entries(doc[f] || {})) {
+  for (const f of ['lines', 'ans', 'acc']) for (const [k, e] of Object.entries(doc[f] || {})) {
     const old = before && before[f] && before[f][k];
     if (old && canon(old) === canon(e)) continue;
     const at = stamp(e, now);
@@ -267,6 +315,13 @@ export function undoChange(doc, ref, base, T, now) {
     const mine = live(out.lines).filter(([, e]) => e.imp === ref.k);
     if (!mine.length) return doc;
     for (const [h, e] of mine) { const at = stamp(e, now); out.lines[h] = { ...e, off: true, at }; out.last = Math.max(num(out.last), at); }
+    // the moves it added as also right
+    for (const [pos, e] of live(out.acc)) {
+      const all = Object.entries(e.too || {}), too = all.filter(([, k]) => k !== ref.k);
+      if (too.length === all.length) continue;
+      const at = stamp(e, now);
+      out.acc[pos] = { ...e, too: Object.fromEntries(too), off: !too.length, at }; out.last = Math.max(num(out.last), at);
+    }
     // the built-in lines it turned off come back when no line from a file is left
     if (out.base && out.base.on === false && !live(out.lines).some(([, e]) => e.src === 'pgn')) { out.base = setBase(out, true, now).base; out.last = Math.max(num(out.last), out.base.at); }
   } else {
@@ -283,7 +338,7 @@ export function undoChange(doc, ref, base, T, now) {
 export function changes(doc, base, order, T) {
   if (!doc) return [];
   const res = applyOwn(base, order, doc, T), shown = new Set(res ? res.P.filter(P => P.own).map(P => P.own) : []), out = [];
-  const lines = liveLines(doc), ans = answersIn(doc, [...base, ...lines.map(x => x.P)], T.side, T.skip || 0);
+  const lines = liveLines(doc), ans = res ? res.ans : new Map();
   for (const [pos, e] of live(doc.ans)) {
     if (ans.get(pos) !== e.san) continue;
     let ply = null;
@@ -323,7 +378,8 @@ export function mergeOwn(a, b) {
   if (!b) return a;
   const top = num(a.last) !== num(b.last) ? (num(a.last) > num(b.last) ? a : b) : said(a) >= said(b) ? a : b;
   const out = { ...(top === a ? b : a), ...top, last: Math.max(num(a.last), num(b.last)) };
-  for (const f of ['lines', 'ans']) {
+  for (const f of ['lines', 'ans', 'acc']) {
+    if (f === 'acc' && !a.acc && !b.acc) continue;
     out[f] = {};
     for (const k of new Set([...Object.keys(a[f] || {}), ...Object.keys(b[f] || {})])) out[f][k] = later((a[f] || {})[k], (b[f] || {})[k]);
   }

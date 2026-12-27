@@ -84,6 +84,55 @@ test('two answers in a position: the first is asked, the other is not a miss and
   assert.equal(gradeGame({ reg, cards, san: ['e4', 'e5', 'd4'], end: 2e12, today: '2030-01-01', now: 2e12 }).left.played, 'd4', 'a move in neither is still left');
 });
 
+test('the first move in the file is asked, whatever the hashes, and it is written down in the document', () => {
+  const W = { Orientation: 'white' };
+  // the same two moves in both orders: in one of them the order of the hashes is against the file's
+  for (const [first, second] of [['Nc3', 'Bc4'], ['Bc4', 'Nc3']]) {
+    const r = plan(game(`1. e4 e5 2. ${first} (2. ${second} Nc6 3. d3) 2... Nc6`, W), { startersOff: true });
+    const doc = r.writes.white, pos = posKey((c => (c.move('e4'), c.move('e5'), c))(new Chess()));
+    assert.deepEqual(lines(WHITE, doc), [`e4 e5 ${first}`]);
+    assert.deepEqual([doc.acc[pos].san, doc.acc[pos].too], [first, { [second]: 'i1' }]);
+    assert.deepEqual([...applied(WHITE, doc).also.get(pos)], [second]);
+    // the entry decides, not the lines: the other line looking older on some device changes nothing
+    const old = { ...doc, lines: Object.fromEntries(Object.entries(doc.lines).map(([h, e]) => [h, e.m.includes(second) ? { ...e, at: 1, i: 0 } : e])) };
+    assert.deepEqual(lines(WHITE, old), [`e4 e5 ${first}`]);
+    assert.equal(applied(WHITE, mergeOwn(old, doc)).ans.get(pos), first);
+  }
+});
+
+test('a second file with another move in a position: the first import’s move stays asked, and its Undo takes only that away', () => {
+  const W = { Orientation: 'white' }, pos = posKey((c => (c.move('e4'), c.move('e5'), c))(new Chess()));
+  const a = plan(game('1. e4 e5 2. Nc3', W), { startersOff: true }).writes;
+  const b = plan(game('1. e4 e5 2. Bc4 Nc6 3. d3', W) + game('1. e4 e6 2. d4', W), { docs: a, startersOff: true, imp: 'i2', now: 500 }); // (a clock behind the first device's)
+  assert.deepEqual([b.lines, b.also], [1, 1]);
+  const doc = b.writes.white;
+  assert.deepEqual(lines(WHITE, doc), ['e4 e5 Nc3', 'e4 e6 d4']);
+  assert.deepEqual([doc.acc[pos].san, doc.acc[pos].too], ['Nc3', { Bc4: 'i2' }]);
+  const back = undoChange(doc, { t: 'imp', k: 'i2' }, WHITE.P, WHITE, 3000);
+  assert.deepEqual([lines(WHITE, back), applied(WHITE, back).also], [['e4 e5 Nc3'], null]);
+  assert.equal(applied(WHITE, mergeOwn(doc, back)).also, null, 'the other device takes the Undo');
+  // right after adding, the same
+  assert.equal(applied(WHITE, mergeOwn(doc, revert(doc, a.white, 3000))).also, null);
+});
+
+test('an import on top of a move he changed by hand: his stays, also when the change is older than the import', () => {
+  const W = { Orientation: 'white' }, pos = posKey((c => (c.move('e4'), c.move('e5'), c))(new Chess()));
+  const own = record(emptyDoc(WHITE.id), propose([{ ...WHITE }], 'e4 e5 d4'.split(' ')), 10);
+  const r = plan(game('1. e4 e5 2. Nc3 (2. Bc4 Nc6 3. d3) 2... Nc6', W) + game('1. e4 e6 2. d4', W), { docs: { white: own }, startersOff: true });
+  assert.deepEqual([r.kept, r.also, r.lines], [1, 0, 1]);
+  const doc = r.writes.white;
+  assert.deepEqual(lines(WHITE, doc), ['e4 e5 d4', 'e4 e6 d4']);
+  assert.equal(applied(WHITE, doc).also, null, 'neither of the file’s moves counts there');
+  // he takes his change back: the file's first move is asked, its second counts
+  const back = undoChange(doc, changes(doc, WHITE.P, undefined, WHITE).find(x => x.t === 'ans'), WHITE.P, WHITE, 2000);
+  assert.ok(lines(WHITE, back).includes('e4 e5 Nc3'));
+  assert.deepEqual([...applied(WHITE, back).also.get(pos)], ['Bc4']);
+  // and a change made after an import replaces both of its moves
+  const two = plan(game('1. e4 e5 2. Nc3 (2. Bc4) 2... Nc6', W), { startersOff: true }).writes.white;
+  const T = treeWith(WHITE, two), after = record(two, propose([T], 'e4 e5 Bc4 Nc6 Qf3'.split(' ')), 5000);
+  assert.deepEqual([lines(WHITE, after), applied(WHITE, after).also], [['e4 e5 Bc4 Nc6 Qf3'], null]);
+});
+
 test('a move he chose before stays; the file’s move there is not added as right', () => {
   const p = propose([{ ...WHITE }], 'e4 e5 Bc4'.split(' '));
   const docs = { white: record(emptyDoc(WHITE.id), p, 10) };

@@ -124,7 +124,7 @@ export async function flow({ url, browser }) {
   // D6: every live check times out: no "0 of 0 right", and the waiting is not counted as training time
   if (on('D6') && backup) {
     await go(page, 'tr-mine', 900);
-    const n = await page.evaluate(async () => { const P = __ct.convPoolNow(); window.__live = P.punish.filter(x => !__ct.convRecSync(x)); const ok = await __ct.ensureConvOk(); for (const k of Object.keys(ok.items)) delete ok.items[k]; __ct.S.meta.convOk = {}; /* no ready position to take a place */ __ct.convSearchFn = () => new Promise(() => {}); __ct.convTimeout = 800; return window.__live.length; });
+    const n = await page.evaluate(async () => { const P = __ct.convPoolNow(); const ok = await __ct.ensureConvOk(); for (const k of Object.keys(ok.items)) delete ok.items[k]; __ct.S.meta.convOk = {}; const pz = await (await fetch('data/conv-pz.json')).json(); __ct.puzState().seen.push(...pz.items.map(r => r[0])); /* no ready position to take a place: not his games', and not a puzzle's (he has had them all) */ window.__live = P.punish.filter(x => !__ct.convRecSync(x)); /* (counted without the records: the file covers every one of his) */ __ct.convSearchFn = () => new Promise(() => {}); __ct.convTimeout = 800; return window.__live.length; });
     if (n < 2) check('D6: the backup has positions that need a live check', false, String(n));
     else {
       const secs0 = await page.evaluate(() => (__ct.daily().blockSecs || {}).games || 0);

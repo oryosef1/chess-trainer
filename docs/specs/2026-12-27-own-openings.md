@@ -55,11 +55,13 @@ Not planned: a tree editor, fetching a study by link, sharing lines.
 { id: 'own-white-s', kind: 'own', last,
   base:  { on: true, at },
   lines: { <hash of moves>: { m: 'd4 d5 c4', n: 'Main line', g: 'Chapter 3', src: 'pgn', at, off } },
-  ans:   { <position>: { san: 'h3', at, off } } }
+  ans:   { <position>: { san: 'h3', at, off } },
+  acc:   { <position>: { san: 'Nc3', too: { Bc4: <import> }, at, off } } }
 ```
 
 - `base`: are the built-in or starter lines on? They are never copied.
 - `ans`: the player's answer in one position.
+- `acc`: a file had more than one move in a position. `san` is asked, the moves in `too` count as right and have no card. It is written at the import, so the order of lines and of devices cannot change which move is asked. A change by the player in that position replaces them all.
 - `off`: removed, but kept for undo.
 - PGN comments go in separate documents, `own-<treeKey>-c1` and so on, up to 300 KB each.
 

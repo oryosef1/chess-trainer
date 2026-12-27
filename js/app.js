@@ -78,7 +78,7 @@ window.__appStarted = true;
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'histhreats', track: TT.lessonTrack, name: TT.lesson, kind: 'course', idea: [TT.lessonIdea], steps: [], practice: 'thrdrill', build: true, calc: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
 import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, resolveSet, classicBoard, LOOK_SET, skinOf, skinFontHref, skinBg } from './looks.js';
 import { initI18n, setLang, getLang, setNames, trNow, heHours, setName, oppName } from './i18n.js';
-import { day as planDay, followOn, shapeOf, weekFocus, learnedFirst, gameStart, wantsReview, FIVE_ITEMS } from './day.js';
+import { day as planDay, followOn, shapeOf, weekFocus, learnedFirst, gameStart, wantsReview, FIVE_ITEMS, dayFacts, dayParts, keepDays } from './day.js';
 import { todayHtml, todayWaitHtml, playHtml, doneHtml, profileButton, backButton } from './todayui.js';
 import { poolSteps } from './todaywork.js';
 import * as GU from './gamesui.js';
@@ -113,7 +113,7 @@ import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, stop
 import { T as TT } from './thrtext.js';
 import { makeReplyUI } from './replyui.js';
 import { makeSlowUI } from './slowpzui.js'; // Slow puzzles (#slow): 5 a day, no clock (docs/specs/2026-12-22-slow-puzzles.md)
-import { slowStatus } from './slowpz.js';
+import { slowStatus, siteRating, NEW_LEVEL } from './slowpz.js';
 import { T as RCT } from './replytext.js';
 import { makeStructUI } from './structui.js';
 import { judgePlayed, provenWhy, uciOf, PLAYED_TEXT } from './played.js';
@@ -636,7 +636,7 @@ function vWelcome() {
       <div class="chips" id="wsite" role="group" aria-label="Where do you play?"><button type="button" data-site="chesscom" class="on" aria-pressed="true" data-notr>Chess.com</button><button type="button" data-site="lichess" aria-pressed="false" data-notr>Lichess</button></div>
       <label for="ccu"><b id="ccul">Your Chess.com username</b></label>
       <input id="ccu" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(USER || ask || '')}">
-      <p class="soft">Your rapid games come in by themselves.</p>
+      <p class="soft">Your rapid games come in by themselves, or your blitz games if you have no rapid ones.</p>
       <label for="ccr"><b>Your rapid rating, roughly</b></label>
       <input id="ccr" inputmode="numeric" placeholder="${esc(trNow('for example 1200'))}" autocomplete="off" class="field" value="${S.meta.selfRating || ''}">
       <p class="soft">Puzzles and the engine start at your level. If you don't know, leave it empty.</p>
@@ -662,6 +662,8 @@ function vWelcome() {
     const rr = +($('#ccr').value || '').replace(/\D/g, ''); if (rr >= 300 && rr <= 3200) S.meta.selfRating = rr;
     if (fresh) S.meta.dayHours ??= hours;
   };
+  // no rating from him or from a site: 1000, and a new person gets a beginner's start (js/slowpz.js NEW_LEVEL)
+  const noRating = () => { if (!S.meta.selfRating) { S.meta.selfRating = fresh ? NEW_LEVEL : 1000; if (fresh) S.meta.unrated = true; } };
   const go1 = async () => {
     const li = site === 'lichess', u = (li ? $('#ccu').value.trim() : LI.ccName($('#ccu').value)).toLowerCase(); // (a pasted profile link is the name in it)
     if (!(li ? LI.LI_NAME : /^[a-z0-9_-]{3,25}$/).test(u)) return say(li ? 'Type your username as it shows on Lichess.' : 'Type your username as it shows on Chess.com.');
@@ -673,12 +675,17 @@ function vWelcome() {
       if (no === 'closed') return say('That Lichess account is closed.');
       const m = $('#ccmsg'); m.className = 'msg bad'; m.innerHTML = li ? noLiHtml(u) : noCcHtml(u); return;
     }
-    keep(); await (li ? setLiName(u) : setUsername(u)); done();
+    keep();
+    if (!S.meta.selfRating && syncOn()) { // he typed none: the site's own, else none given (no answer: nothing is stored, his games will say)
+      const r = await askRating(li, u);
+      if (!$('#ccgo')) return;
+      if (r) S.meta.selfRating = r; else if (r === 0) noRating();
+    }
+    await (li ? setLiName(u) : setUsername(u)); done();
   };
   // no name at all: the profile is made from his rating (1000 when he gives none), and nothing asks him for games (noOnline)
   $('#ccno').onclick = () => {
-    keep(); S.meta.noSite = true;
-    if (!S.meta.selfRating) { S.meta.selfRating = fresh ? 600 : 1000; if (fresh) S.meta.unrated = true; } // (no rating given by a new person: a beginner's start, js/slowpz.js NEW_LEVEL)
+    keep(); S.meta.noSite = true; noRating();
     if (!S.loadError) saveMeta();
     applyConfig(); ensureCards(); done();
   };
@@ -694,6 +701,16 @@ async function noCcPlayer(u, why = null) { // why(sentence): the name could not 
   const not = e => { const k = failKind(e, navigator.onLine); if (why && (k === 'offline' || k === 'busy')) why(k === 'offline' ? NO_NET : busyText('chesscom')); };
   try { const { status } = await fetch(FP.playerUrl(u), { signal: ac.signal }); if (status !== 404 && status >= 400) not({ status }); return status === 404; }
   catch (e) { not(e); return false; }
+  finally { clearTimeout(t); }
+}
+// the site's own rating of a name just given -> a number | 0 (the site has none) | null (it did not answer)
+async function askRating(li, u) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 6000);
+  const json = r => (r.ok ? r.json() : null);
+  try {
+    const d = li ? await LI.LIQ.run(LI.userUrl(u), { headers: { Accept: 'application/json' }, signal: ac.signal }, json) : await fetch(`${FP.playerUrl(u)}/stats`, { signal: ac.signal }).then(json);
+    return d ? siteRating(d, li) : null;
+  } catch (e) { return null; }
   finally { clearTimeout(t); }
 }
 const noCcHtml = u => `<span>No Chess.com player called</span> <b data-notr>${esc(u)}</b>.`;
@@ -767,7 +784,7 @@ function applyJournal(all, prior) {
       const newer = j.sid && Object.entries(acks).some(([s, n]) => s !== j.sid && n > j.n); // another page wrote since: of two settings its are the later
       // (ours and theirs are apart, unless both took over the same third page's writes since the base: then equal counts may be the same work)
       const apart = !!j.sid && !Object.entries(ours.acks || {}).some(([s, n]) => s !== j.sid && n > (((base || {}).acks || {})[s] || 0) && (acks[s] || 0) >= n);
-      const merged = newer ? MG.mergeMeta(base, theirs, ours, apart) : MG.mergeMeta(base, ours, theirs, apart);
+      const merged = keepDays(newer ? MG.mergeMeta(base, theirs, ours, apart) : MG.mergeMeta(base, ours, theirs, apart), [ours, theirs]);
       if (!MG.same(merged, theirs)) { all.meta = merged; rewrite.push(j); }
     } else if (j.coll === 'deck') {
       const theirs = deck.get(j.id), at = (theirs && theirs.wt) || 0;
@@ -896,7 +913,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function mergeServer(srv) {
   const theirsMeta = srv.meta || {}, spack = body => store.pack(jcopy({ ...body, v: store.SCHEMA }));
   // settings: three ways (the copy the start began from, ours, the server's)
-  const mergedMeta = MG.mergeMeta(S.metaBase, S.meta, theirsMeta), metaChanged = !MG.same(mergedMeta, S.meta);
+  const mergedMeta = keepDays(MG.mergeMeta(S.metaBase, S.meta, theirsMeta), [S.meta, theirsMeta]), metaChanged = !MG.same(mergedMeta, S.meta);
   if (metaChanged) replaceInPlace(S.meta, mergedMeta);
   // games: the ones this device lacks (and a game still being analysed that is not in our queue)
   const gone = d => store.wasRemoved('games', d.id);
@@ -1590,7 +1607,7 @@ function route(nav) {
   const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, weekly: vWeekly, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: vNajdorf, najline: vWhiteLine, evans: vEvans, vienna: vVienna, evansline: vWhiteLine, viennaline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: () => vPuzzles('tactics'), tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => swapTo('#train'), structure: (a, b) => structUI().route(startsStruct(a, b), b), slow: () => SLOW.run() };
   Object.assign(views, PERSON.views);
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'evans', 'evansline', 'vienna', 'viennaline', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
-  else if ((name === 'evans' || name === 'vienna') ? !mayGambit() : (name === 'evansline' || name === 'viennaline') && TREES[name.slice(0, -4)].off) swapTo('#openings'); // (a gambit not started has its own page with the Start button, and no line pages)
+  else if ((name === 'evans' || name === 'vienna') ? !mayGambit() || TREES[name].notHis : (name === 'evansline' || name === 'viennaline') && TREES[name.slice(0, -4)].off) swapTo('#openings'); // (a gambit not started has its own page with the Start button, and no line pages)
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) swapTo('#openings'); // (replace: Back must not land on the address that sends him on again)
   else if (h === 'me-data') (FROM === 'settings-data' ? history.back() : swapTo('#settings-data')); // (Your data lives in Settings since step 6; from that very page: no second copy of it in the history)
   else if (!deskSplit(h, views)) orNoData((views[name] || vToday)(...args), h);
@@ -1946,6 +1963,13 @@ const reviewedGame = g => !!(S.reviews[g.id] && S.reviews[g.id].done);
 const asksReview = (g, wait) => wantsReview({ reviewed: reviewedGame(g), self: PL.reviewsItself(g), loss: !!S.cls[g.id] && S.cls[g.id].score === 0, gate: !!wait && wait.id === g.id, today: isRated(g) && localDate(g.end * 1000) === localDate() });
 const dayGame = g => ({ id: g.id, rid: g.rid, start: gameStart(g), end: g.end * 1000, pending: !!g.pending, reviewed: !g.pending && !asksReview(g) });
 const itemsToday = dl => Object.values(dl.blockItems || {}).reduce((a, n) => a + n, 0);
+// Today's line about yesterday (js/day.js, dayFacts): there until something is done today
+function yesterdayLine() {
+  const of = date => dayFacts({ meta: S.meta, deck: S.deck, reviews: S.reviews, date, dayOf: localDate });
+  const today = localDate(), dl = S.meta.daily;
+  if ((dl && dl.date === today && itemsToday(dl)) || of(today).length) return [];
+  return dayParts(of(addDays(today, -1)));
+}
 function dayState() {
   if (todayJob) todayStep(Infinity); // (Today's slices are part way, and another screen asks: finished here, so their work is used)
   const dl = daily(), v = topVillain();
@@ -2162,7 +2186,7 @@ function vToday() {
   if (!todayReady() && !todayStep(performance.now() + todayBudget)) {
     if (!view.querySelector('.t2[data-page=today]:not([data-pending])')) { // (a Today already there stays until the new one is ready)
       const wk = weekNow();
-      view.innerHTML = todayWaitHtml({ notices: todayNotices(), alone: noOnline(), learned: learnedDays(), focus: wk ? wk.title : '', line: S.games.length >= 8, profileLabel: trNow('Profile') });
+      view.innerHTML = todayWaitHtml({ notices: todayNotices(), alone: noOnline(), learned: learnedDays(), focus: wk ? wk.title : '', line: S.games.length >= 8, yesterday: yesterdayLine(), profileLabel: trNow('Profile') });
       wireNotices();
     }
     todaySlices(run, SID);
@@ -2173,7 +2197,7 @@ function vToday() {
   if (!needsPicker(PREF) && firstDay() && (D.five.done || D.steps.some(s => s.done))) rankCheck(true);
   const notices = todayNotices();
   const wk = weekNow();
-  view.innerHTML = todayHtml(D, { notices, alone: noOnline(), learned: learnedDays(), week: wk, focus: wk ? wk.title : X.must[0] ? X.must[0].title : '', stopped: X.gate.why === 'stop', until: X.gate.why === 'break' ? new Date(X.breakUntil).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }) : '', tc: fmtTc(myTc()), profileLabel: trNow('Profile') });
+  view.innerHTML = todayHtml(D, { notices, alone: noOnline(), learned: learnedDays(), yesterday: yesterdayLine(), week: wk, focus: wk ? wk.title : X.must[0] ? X.must[0].title : '', stopped: X.gate.why === 'stop', until: X.gate.why === 'break' ? new Date(X.breakUntil).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }) : '', tc: fmtTc(myTc()), profileLabel: trNow('Profile') });
   wireNotices();
   // "Learn first" is kept for the day, across a reload (two stamps: daily counters merge by max); the main button, the game, ends it
   $('#daygo').onclick = () => { if (D.next.later && daily().learnFirst) { daily().playFirst = Date.now(); saveMeta(); } dayAct(D.next, X); };
@@ -2345,14 +2369,19 @@ function endWord(g, score) {
 // Games: the newest first, by day, GU.PAGE at a time; one main button only when a game waits for review (js/gamesui.js)
 // said where a new account finds nothing: a blitz player's games do not come in unless he asks for them
 const rapidOnlyHtml = () => '<p class="note" id="rapidonly"><span>Only games of 10 minutes or more come in.</span> <a href="#settings-games">Bring in blitz too</a></p>';
+// the same where the sites bring them: until he picks in Settings, blitz games come in by themselves when there are no rapid ones (blitzInstead)
+const speedsHtml = () => (S.meta.gamesPick ? rapidOnlyHtml() : '<p class="note" id="rapidonly">Games of 10 minutes or more come in, or blitz games when there are none. Bullet games are not used.</p>');
+// said on Games while it holds: blitz came in because no rapid games were found, and none is in the list
+const rapidGame = g => (LI.isLi(g) ? ['rapid', 'classical'].includes(LI.speedOf(...String(g.tc).split('+'))) : wantGame(g.tc));
+const blitzUsedHtml = () => (S.meta.autoBlitz && isBlitz() && (S.games.length || S.queue.length) && ![...S.games, ...S.queue].some(rapidGame) ? '<p class="note" id="blitzused">No recent rapid games found, so your blitz games are used.</p>' : '');
 function vGames() {
   const F = S.gameFilter || 'all', q = S.gameQ || '', panel = !!S.gamePanel || F !== 'all' || !!q;
   const wait = lastGameUnreviewed() || oldGameToReview();
   const keep = g => { const f = S.gameFilter || 'all', score = S.cls[g.id].score; return f === 'all' || (f === 'loss' && score === 0) || (f === 'unrev' && score === 0 && S.imported.has(g.id) && asksReview(g, wait)) || (f === 'bl' && nBl(g) > 0); };
   const opening = g => openingName(g, S.openings);
   const list = () => gameList(GU.searchGames(S.games.filter(keep), S.gameQ, opening), S.gameShown || GU.PAGE, wait);
-  view.innerHTML = GU.gamesHtml({ notices: `${syncPill()}${chkLine()}${fpTodayHtml()}`, review: wait && { rid: wait.rid, opp: oppName(wait.opp) }, f: F, q, qLabel: trNow('Opponent or opening'), panel, list: list(), empty: !S.games.length, alone: noOnline(), analysing: !!S.queue.length && !S.sync.err,
-    hint: !isBlitz() && LI.sitesOf(S.meta).some(k => (k === 'lichess' ? liUser() : USER)) ? rapidOnlyHtml() : '', profileLabel: trNow('Profile') });
+  view.innerHTML = GU.gamesHtml({ notices: `${syncPill()}${chkLine()}${blitzUsedHtml()}${fpTodayHtml()}`, review: wait && { rid: wait.rid, opp: oppName(wait.opp) }, f: F, q, qLabel: trNow('Opponent or opening'), panel, list: list(), empty: !S.games.length, alone: noOnline(), analysing: !!S.queue.length && !S.sync.err,
+    hint: !isBlitz() && LI.sitesOf(S.meta).some(k => (k === 'lichess' ? liUser() : USER)) ? speedsHtml() : '', profileLabel: trNow('Profile') });
   // (the handlers hold the page's own element: on a computer the list is moved beside a game)
   const root = view.querySelector('[data-page="games"]'), $r = sel => root.querySelector(sel);
   const redraw = () => { $r('#glist').innerHTML = list(); wireMore(); if (SPLIT && SPLIT.aside.contains(root)) deskMark(SPLIT.aside); };
@@ -3202,7 +3231,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   // the start, the key moments and the end. A game with no analysed move of his has no start: its summary says where the analysis stands.
   const kr = keyReview({ view, g, rev, sfx, esc, resultKind: c.score === 1 ? 'win' : c.score === 0 ? 'loss' : 'draw', startFen: g.startFen || ANA_START,
     labels: () => LB, alive: () => sid === SID, preview: () => preview, tracked: () => track, pending: () => deepPend, wait: () => window.__ct && window.__ct.krWait, engage, save: () => checkDone(true),
-    header: head, badge: () => fpHead(), bar: topbar, newBoard: (el, o) => { if (board) board.destroy(); board = new Board(el, o); return board; },
+    header: head, badge: () => fpHead(), bar: (title, o) => topbar(title, { ...o, share: true }), newBoard: (el, o) => { if (board) board.destroy(); board = new Board(el, o); return board; },
     dropBoard: () => { if (board) { board.destroy(); board = null; } }, board: () => board, demo: boardDemo,
     anaHere: fn => anaHere(() => { const a = fn(); return a && { ...a, src: rid }; }), // (the game's own moves keep its labels there)
     leftLine: () => (track ? leftOwnLine(g) : null), ownAsk,
@@ -4064,7 +4093,7 @@ function vOpenings() {
     return { route: T.route, key: T.key, crest: treeCrest(T), name: T.name, role: /^Your answer to /.test(T.sub) ? T.sub : '', due: sumOf(js, t => treeDue(t).length), learned: r.n, more: r.more, total: r.total };
   };
   const rows = allTrees().filter(T => !(white && T === TREES.najdorf) && !T.gambit).map(rowOf);
-  const gambits = mayGambit() ? RC.GAMBITS.filter(k => RC.gambitListed(S.meta.gambits, k)).map(k => TREES[k]).map(T => ({ key: T.key, route: T.route, name: T.name, line: GAMBIT_TEXT[T.key].line, row: T.off ? null : rowOf(T) })) : [];
+  const gambits = mayGambit() ? RC.GAMBITS.filter(k => RC.gambitListed(S.meta.gambits, k) && !TREES[k].notHis).map(k => TREES[k]).map(T => ({ key: T.key, route: T.route, name: T.name, line: GAMBIT_TEXT[T.key].line, row: T.off ? null : rowOf(T) })) : [];
   const coming = prepsToday().map(p => { const R = prepReady(p), d = prepDaysLeft(p); return { id: p.id, name: p.name, head: PT.head(R.n, R.all.pct), when: d === 0 ? PT.gameToday : d === 1 ? PT.gameTomorrow : PT.daysLeft(d) }; });
   const asked = PR.askable(prepsAll(), localDate())[0];   // one question at a time
   const ask = asked ? { id: asked.id, name: asked.name, date: shortDateL(new Date(asked.date + 'T12:00').getTime()) } : null;
@@ -4746,6 +4775,8 @@ function applyRep() {
     for (const k of ['najdorf', ...RC.GAMBITS]) TREES[k].off = true;
     Object.assign(TREES.white, { noE4: true, sub: '' }, TREES.white.starter ? {} : { name: 'White with 1.' + whiteFirst() });
   }
+  // a gambit starts with moves of his own White: when he plays another move there now, it is off, its progress kept
+  for (const k of RC.GAMBITS) { const T = TREES[k], W = TREES.white; T.notHis = !W.off && !!W.own && OWN.leadsTo({ ...W, P: W.base }, T) && !OWN.leadsTo(W, T); if (T.notHis) T.off = true; }
   matchCache.clear(); for (const k of Object.keys(slotBooks)) delete slotBooks[k];
 }
 // one document per tree (the starter repertoire's trees, under the same keys, have their own)
@@ -4772,7 +4803,10 @@ function ownOffer(path, color) {
   const pref = treeForGame({ color, san: path });
   const p = OWN.propose(activeTrees().filter(T => T.side === color), path, pref && pref.key);
   // a first move other than 1.e4 takes the Open Sicilian's lines with it (applyRep): the sheet counts them too
-  if (p && p.kind === 'change' && color === 'w' && p.ply === 0 && p.san !== 'e4' && !TREES.najdorf.off) p.stop = [...p.stop, ...TREES.najdorf.P.map(P => P.id)];
+  // (and every gambit that starts with the replaced move)
+  if (p && p.kind === 'change' && color === 'w') for (const T of [TREES.najdorf, ...RC.GAMBITS.map(k => TREES[k])]) {
+    if (!T.off && T.key !== p.key && (T.gambit ? p.key === 'white' && OWN.leadsTo(TREES.white, T) && OWN.startsBy(T, p.pos, p.san) : p.ply === 0 && p.san !== 'e4')) p.stop = [...p.stop, ...T.P.map(P => P.id)];
+  }
   return p;
 }
 function ownSave(id, doc) { S.deck[id] = doc; store.put('deck', id, doc).catch(() => {}); ownChanged(); }
@@ -4864,7 +4898,10 @@ function starterRow(trees) {
   const on = !trees.some(startersOff);
   return `<div class="list"><button type="button" class="item nochev sw" id="ownbase" role="switch" aria-checked="${on}"><span class="optext"><b>Starter lines</b><small>${on ? "The app's lines are asked too." : 'Off: only your own lines are asked.'}</small></span><span class="switch"><i></i></span></button></div>`;
 }
-const pieceItem = P => S.deck['k-' + P.id]; // the marker that a piece is learned; the schedule lives in the move cards
+const pieceItem = P => CD.learnedMark(S.deck, P); // the marker that a piece is learned; the schedule lives in the move cards
+// a line his changes cut short, learned: how much of it was taught (js/cards.js learnedMark), unless he had learned the whole line before
+const halfMoves = P => P.moves.split(' ').length;
+const fullyLearned = P => { const it = S.deck['k-' + P.id]; return !!it && !it.n; };
 const treeLearned = T => T.P.filter(P => pieceItem(P)); // taught: what is unlocked, due, sparred. What he is shown is rememberedIn
 // What he remembers (docs/specs/2026-12-24-remembering-openings.md, change 4): of the taught lines of these trees, those whose every own move is
 // held today. Worked out once per redraw. lines: other lines of the tree than T.P (the parked Alapin)
@@ -4905,7 +4942,7 @@ function applyResets() {
   for (const T of allTrees()) {
     const r = resetOf(T); if (!r) continue;
     const { lines, ids } = takenBy(T, r);
-    for (const P of lines) if (OR.isOld(pieceItem(P), r.at)) delete S.deck['k-' + P.id];
+    for (const P of lines) if (OR.isOld(S.deck['k-' + P.id], r.at)) delete S.deck['k-' + P.id];
     const m = cardsOf(T); for (const id of Object.keys(OR.splitOld(m, ids, r.at).gone)) delete m[id];
   }
 }
@@ -5027,7 +5064,7 @@ function markKnown() {
       if (!P.own || pieceItem(P)) continue;
       const ids = CD.pieceCardIds(reg, P);
       if (!ids.length || !ids.every(id => m[id])) continue;
-      const at = Math.max(...ids.map(id => m[id].learnedAt || 0)) || Date.now(), item = { id: 'k-' + P.id, kind: 'caro2', piece: P.id, due: addDays(localDate(), 1), step: -1, reps: 0, lapses: 0, learnedAt: at };
+      const at = Math.max(...ids.map(id => m[id].learnedAt || 0)) || Date.now(), item = { id: 'k-' + P.id, kind: 'caro2', piece: P.id, due: addDays(localDate(), 1), step: -1, reps: 0, lapses: 0, learnedAt: at, n: halfMoves(P) };
       S.deck[item.id] = item; store.put('deck', item.id, item).catch(() => {});
     }
   }
@@ -5095,9 +5132,10 @@ function joinLesson(P0) {
     const kids = T.P.filter(N => N.requires.includes(P.id) && N.moves.startsWith(P.moves + ' ') && !pieceItem(N) && N.requires.every(r => r === P.id || pieceItem({ id: r })));
     if (!kids.length) break;
     also.push(P);
+    const were = also.map(L => S.deck['k-' + L.id]);
     for (const L of also) S.deck['k-' + L.id] = { piece: L.id }; // for a moment: which line comes next once these are learned
     const next = treeNextAny(T);
-    for (const L of also) delete S.deck['k-' + L.id];
+    also.forEach((L, i) => { if (were[i]) S.deck['k-' + L.id] = were[i]; else delete S.deck['k-' + L.id]; });
     P = kids.includes(next) ? next : kids[0];
   }
   return { P, also };
@@ -5503,7 +5541,7 @@ function runPieces(queue, { onDone = null } = {}) {
 // opts: treeKeys (only these trees), only (a Set of piece ids), pending (also the new moves waiting for their second look), nothing (the message when nothing is due)
 function reviewMoves({ only = null, treeKeys = null, pending = false, nothing = 'Nothing is due right now.' } = {}) {
   const TS = (treeKeys || only ? allTrees() : planTrees()).filter(T => !treeKeys || treeKeys.includes(T.key)); // one tree or one line: any tree; else the daily plan's
-  const learned = new Set(Object.values(S.deck).filter(x => x.kind === 'caro2').map(x => x.piece));
+  const learned = new Set(TS.flatMap(treeLearned).map(P => P.id));
   const cap = only || treeKeys ? null : planTake('cards'); // from Today's plan: the planned number of cards
   const out = CD.buildRuns({ regs: TS.map(regOf), cards: Object.fromEntries(TS.map(T => [T.key, cardsOf(T)])), learned, ...nowCtx(), pending, only, ...(cap ? { max: cap.n } : {}) });
   if (!out.runs.length) { for (const x of view.querySelectorAll('.lblock')) x.remove(); const p = document.createElement('p'); p.className = 'banner stop lblock'; p.textContent = nothing; view.prepend(p); return; }
@@ -6187,7 +6225,7 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
     paceStop(made.length); const dl = daily(); if (planTrees().includes(T)) { dl.newMoves = (dl.newMoves || 0) + made.length; (dl.newBy ||= {})[T.key] = (dl.newBy[T.key] || 0) + made.length; } saveMeta(); // a prep that is off is outside the budget
     addXP(2 * made.length, 'new moves');
     for (const L of [...also, P0]) {
-      const item = { id: 'k-' + L.id, kind: 'caro2', piece: L.id, due: addDays(ctx.today, 1), step: -1, reps: 0, lapses: 0, learnedAt: ctx.now };
+      const item = { id: 'k-' + L.id, kind: 'caro2', piece: L.id, due: addDays(ctx.today, 1), step: -1, reps: 0, lapses: 0, learnedAt: ctx.now, ...((L.cut || L.own) && !fullyLearned(L) ? { n: halfMoves(L) } : {}) };
       S.deck[item.id] = item; store.put('deck', item.id, item).catch(() => {});
     }
     return made;
@@ -8000,11 +8038,11 @@ function clockCard() {
 /* ---- tactics and calculation ---- */
 function puzState() {
   // a new player starts near his game rating, not at 1600
-  const start = () => { const m = myLevel(); return m ? Math.max(S.meta.unrated ? 600 : 700, Math.min(2700, Math.round(m / 50) * 50)) : 1500; };
+  const start = () => { const m = myLevel(); return m ? Math.max(S.meta.unrated ? NEW_LEVEL : 700, Math.min(2700, Math.round(m / 50) * 50)) : NEW_LEVEL; };
   S.meta.puz ||= { rating: start(), games: 0, solved: 0, seen: [] };
   S.meta.calc ||= { rating: start(), games: 0, solved: 0 };
-  // a rating no answer has moved yet follows his games: the first visit may come before they are in, and it must not stay at 1500
-  for (const r of [S.meta.puz, S.meta.calc]) if (!r.games && myLevel()) r.rating = start();
+  // a rating no answer has moved yet follows his games: the first visit may come before they are in; with nothing to go on, a beginner's
+  for (const r of [S.meta.puz, S.meta.calc]) if (!r.games) r.rating = start();
   return S.meta.puz;
 }
 function markSeen(id) { const P = puzState(); P.seen.push(id); if (P.seen.length > 3000) P.seen.splice(0, P.seen.length - 3000); }
@@ -12322,7 +12360,7 @@ function vSettings(arg) {
   if (view.querySelector('#srcsave')) srcAgain = srcWire();
   all('[data-gm]', b => {
     if (S.meta.games !== b.dataset.gm && fromSite('lichess')) { S.meta.liCur = { u: liUser(), t: null }; chkSet({ tried: 0 }); } // Lichess is asked again from the start (the speeds it left out)
-    S.meta.games = b.dataset.gm; saveMeta(); mark('[data-gm]', b);
+    S.meta.games = b.dataset.gm; S.meta.gamesPick = true; delete S.meta.autoBlitz; saveMeta(); mark('[data-gm]', b);
   });
   all('[data-eng]', b => { engine.choose(b.dataset.eng); mark('[data-eng]', b); engStat(); });
   one('engtest', async bt => {
@@ -12402,13 +12440,16 @@ function vImport() {
       const r = await fetchLichess(n => { const p = $('#prog'); if (p) p.innerHTML = `<p class="msg" id="liread">Reading Lichess: ${n} games</p>`; });
       liGames = r.games;
     } catch (e) { if (failKind(e, navigator.onLine) === 'offline' && errs.some(x => x.includes(NO_NET))) once++; else errs.push(`<p class="msg bad" id="lierr">${liErrHtml(e)}</p>`); }
+    if (!errs.length && !(liGames && liGames.length) && !pickNew(text, parsePgn, [], []).fresh.length) try {
+      const b = await blitzInstead(now); if (b && b.text) text = b.text; if (b && b.games) liGames = b.games;
+    } catch (e) { errs.push(`<p class="msg bad" id="lierr">${liErrHtml(e)}</p>`); }
     bt.textContent = 'Check for new games'; bt.disabled = false;
     if (errs.length + once < (cc ? 1 : 0) + (li ? 1 : 0)) { chkSet({ at: Date.now(), tried: Date.now() }); refreshChk(); }
     const pr = $('#prog'); if (!pr) return;
     if (!text.trim() && !(liGames && liGames.length)) {
       // nothing from Chess.com may also be a name that is not there (kept unchecked: offline or busy when it was given)
       if (cc && !li && !text.trim() && !errs.length && await noCcPlayer(USER)) { pr.innerHTML = `<p class="msg bad" id="ccerr">${noCcHtml(USER)} <span>Check your username in Settings.</span></p>`; return; }
-      pr.innerHTML = errs.join('') + (errs.length + once === (cc ? 1 : 0) + (li ? 1 : 0) ? '' : [cc && !text.trim() ? `<p class="msg">${isBlitz() ? 'No rapid or blitz games this month yet.' : 'No rapid games this month yet.'}</p>` : '', li ? '<p class="msg" id="linone">No new games on Lichess.</p>' : '', !isBlitz() && !S.games.length ? rapidOnlyHtml() : ''].join(''));
+      pr.innerHTML = errs.join('') + (errs.length + once === (cc ? 1 : 0) + (li ? 1 : 0) ? '' : [cc && !text.trim() ? `<p class="msg">${isBlitz() ? 'No rapid or blitz games this month yet.' : 'No rapid games this month yet.'}</p>` : '', li ? '<p class="msg" id="linone">No new games on Lichess.</p>' : '', !isBlitz() && !S.games.length ? speedsHtml() : ''].join(''));
       return;
     }
     runImport(text, liGames);
@@ -12530,6 +12571,7 @@ async function fetchNew({ force = false, why = 'open' } = {}) {
     let n = 0, err = null, ok = false;
     if (cc) try { const fresh = await takeStored(await fetchChessCom()); enqueue(fresh); n += fresh.length; ok = true; } catch (e) { err = failInfo('Chess.com', e); }
     if (li) try { const r = await fetchLichess(), fresh = await takeStored(r.fresh); enqueue(LI.queueOrder(fresh)); n += fresh.length; ok = true; } catch (e) { err = err || failInfo('Lichess', e); }
+    if (!n && !err) try { const b = await blitzInstead(), fresh = b ? await takeStored([...b.cc, ...b.li]) : []; enqueue(LI.queueOrder(fresh)); n += fresh.length; } catch (e) { err = failInfo('Lichess', e); }
     if (ok) chkSet({ at: Date.now() });
     Y.lastN = n; if (n) Y.retry = null; // (a game came in: no more asking again)
     if (err) { Y.fetchErr = err; throw new Error(failText(err)); }
@@ -12567,7 +12609,8 @@ function firstInner() {
   if (S.games.length || S.queue.length || S.loadError || !(cc || li)) return '';
   if (Y.fetching) return `<span>Getting your games from ${SITE_NAME[chkSite()]}…</span>`;
   if (Y.fetchErr || !chkGet().at) return ''; // (no answer yet; a failed check says so on its own line)
-  return `<span>${isBlitz() ? 'No recent rapid or blitz games found under this name:' : 'No recent rapid games found under this name:'}</span> <b data-notr dir="ltr">${esc([cc && USER, li && liUser()].filter(Boolean).join(', '))}</b>`;
+  const both = isBlitz() || !S.meta.gamesPick; // (blitz was looked for too: blitzInstead)
+  return `<span>${both ? 'No recent rapid or blitz games found under this name:' : 'No recent rapid games found under this name:'}</span> <b data-notr dir="ltr">${esc([cc && USER, li && liUser()].filter(Boolean).join(', '))}</b>${both ? '<br><span>Bullet games are not used.</span>' : ''}`;
 }
 const firstGetLine = () => (syncOn() && !S.games.length && !S.queue.length && !noOnline() ? `<p class="note" id="firstget" role="status">${firstInner()}</p>` : '');
 function refreshChk() {
@@ -12592,21 +12635,23 @@ function retryArm(why) {
 // A profile with no game yet and under FIRST_CC games of its speed there (a casual player, a month just begun) goes back a month at a time until
 // it has FIRST_CC, so a new account does not open empty. The first error ends the walk with what came.
 const FIRST_CC = 30, FIRST_BACK = 6;
-async function ccText(now = new Date()) {
+async function ccText(now = new Date(), kept = null) { // kept: the month files of the look just made, read again from memory
+  const months = kept || (S.sync.months = new Map());
+  const read = async u => { if (!months.has(u)) months.set(u, await get(u)); return months.get(u); };
   const get = async u => {
     const ac = new AbortController(), t = setTimeout(() => ac.abort(), S.fetchMs || 20000);
     try { const r = await fetch(u, { signal: ac.signal }); if (r.ok) return await r.text(); if (r.status !== 404) throw Object.assign(new Error('Chess.com answered ' + r.status), { status: r.status }); return ''; }
     finally { clearTimeout(t); }
   };
   let text = '';
-  for (const u of monthUrls(USER, now)) text += (await get(u)) + '\n\n';
+  for (const u of monthUrls(USER, now)) text += (await read(u)) + '\n\n';
   if (S.games.length || S.queue.length) return text;
   let n = pickNew(text, parsePgn, [], []).fresh.length;
   try {
     // (a name with nothing at all in FIRST_BACK months is asked for two of them from then on: it is asked again every few minutes)
-    for (const u of olderUrls(USER, now, S.sync.noPast === USER ? 2 : FIRST_BACK)) {
-      if (n >= FIRST_CC) break;
-      const mine = splitPgn(await get(u)).filter(p => parsePgn(p)).slice(-(FIRST_CC - n));
+    for (const u of olderUrls(USER, now, !kept && S.sync.noPast === USER ? 2 : FIRST_BACK)) {
+      if (n >= FIRST_CC || (kept && !kept.has(u))) break;
+      const mine = splitPgn(await read(u)).filter(p => parsePgn(p)).slice(-(FIRST_CC - n));
       text = mine.join('\n\n') + '\n\n' + text; n += mine.length;
     }
     if (!n) S.sync.noPast = USER;
@@ -12616,6 +12661,21 @@ async function ccText(now = new Date()) {
 // -> the games not seen yet
 async function fetchChessCom() {
   return pickNew(await ccText(), parsePgn, S.games, S.queue).fresh;
+}
+// Nothing came from a rapid look, nothing is here yet and he never picked which games come in: his blitz games come in instead, and Games
+// says so (blitzUsedHtml). Nothing there either: the profile stays on rapid. null: not tried. -> { text, cc, games, li }
+async function blitzInstead(now = new Date()) {
+  if (S.games.length || S.queue.length || gamesMode() !== 'rapid' || S.meta.gamesPick) return null;
+  const out = { text: '', cc: [], games: null, li: [] };
+  S.meta.games = 'blitz';
+  try {
+    if (fromSite('chesscom') && S.sync.months) { out.text = await ccText(now, S.sync.months); out.cc = pickNew(out.text, parsePgn, S.games, S.queue).fresh; }
+    if (fromSite('lichess')) { S.meta.liCur = { u: liUser(), t: null }; const r = await fetchLichess(); out.games = r.games; out.li = r.fresh; }
+  } finally {
+    if (out.cc.length || out.li.length) S.meta.autoBlitz = true; else S.meta.games = 'rapid';
+    saveMeta();
+  }
+  return out;
 }
 // What went wrong with Lichess, in words that have their Hebrew (the name stays as it is)
 function liErrHtml(e) {

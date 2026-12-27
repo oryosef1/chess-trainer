@@ -137,10 +137,12 @@ export function planImport({ chapters, trees, docs = {}, startersOff = false, no
   for (const [T, map] of by) {
     const doc = docs[T.key] || emptyDoc(T.id), out = { ...doc, lines: { ...doc.lines }, ans: { ...doc.ans } };
     let i = 0, last = out.last || 0;
+    // one time for the whole import, after whatever it replaces: among its lines only the place in the file says which is first
+    // (and after every line that is here: what was imported before stays asked, also against a device whose clock is behind)
+    const at = Object.values(out.lines).reduce((a, e) => Math.max(a, ((e && e.at) || 0) + 1), now);
     for (const [h, L] of map) {
       const old = out.lines[h];
       if (old && !old.off) { res.have++; continue; }
-      const at = Math.max(now, ((old && old.at) || 0) + 1);
       out.lines[h] = { m: L.m, n: L.n, g: L.g, src: 'pgn', at, i: i++, imp };
       last = Math.max(last, at);
     }
@@ -162,6 +164,17 @@ export function planImport({ chapters, trees, docs = {}, startersOff = false, no
     if (!taught) continue; // nothing of the file would be seen here: nothing is written
     res.lines += taught;
     res.writes[T.key] = out;
+    // two moves in one position: written down, so that no later order of lines changes which one is asked
+    for (const [pos, set] of after.also || []) {
+      const old = out.acc && out.acc[pos], too = { ...(old && !old.off ? old.too : null) };
+      const san = old && !old.off ? old.san : after.ans.get(pos);
+      const more = [...set].filter(m => m !== san && !too[m]);
+      if (!more.length) continue;
+      for (const m of more) too[m] = imp;
+      const when = Math.max(now, ((old && old.at) || 0) + 1);
+      out.acc = { ...out.acc, [pos]: { san, too, at: when } };
+      out.last = Math.max(out.last, when);
+    }
     res.colors.add(T.side);
     // positions, not moves: "In 3 positions you have two moves"
     res.also += Math.max(0, (after.also ? after.also.size : 0) - (before && before.also ? before.also.size : 0));
