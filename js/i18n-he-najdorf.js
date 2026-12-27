@@ -298,7 +298,7 @@ export const HE_NAJDORF = {
  "⟦0⟧, the usual set-up at once": "⟦0⟧, המערך הרגיל מיד",
  "Not yet: ...⟦0⟧ and then ...⟦1⟧ open the centre at once and he is equal (engine: about equal). ⟦2⟧ watches ⟦3⟧ first.": "עדיין לא: ...⟦0⟧ ואז ...⟦1⟧ פותחים את המרכז מיד והוא משתווה (המנוע: שוויון בערך). ⟦2⟧ שומר קודם על ⟦3⟧.",
  "...⟦0⟧ gives his ⟦1⟧ the b-file, and his ⟦2⟧ ⟦3⟧ helps him play ...⟦4⟧ (engine: about equal).": "...⟦0⟧ נותן ל⟦1⟧ שלו את הטור b, וה⟦3⟧ שלו ב־⟦2⟧ עוזר לו לשחק ...⟦4⟧ (המנוע: שוויון בערך).",
- "Then ⟦0⟧ and long castling. Your attack is ⟦1⟧ and ⟦2⟧ against his ⟦3⟧, with ⟦4⟧ to trade his ⟦5⟧ ⟦6⟧. Against ⟦7⟧ and against ⟦8⟧ there is a line of its own.": "אחר כך ⟦0⟧ והצרחה ארוכה. ההתקפה שלך היא ⟦1⟧ ו־⟦2⟧ נגד ה⟦3⟧ שלו, עם ⟦4⟧ כדי להחליף את ה⟦6⟧ שלו ב־⟦5⟧. נגד ⟦7⟧ ונגד ⟦8⟧ יש וריאנט נפרד.",
+ "Then ⟦0⟧ and long castling. Your attack is ⟦1⟧ and ⟦2⟧ against his ⟦3⟧, with ⟦4⟧ to trade his ⟦5⟧ ⟦6⟧. After ⟦7⟧ the line with ⟦8⟧ goes on from here. Against ⟦9⟧ there is a line of its own.": "אחר כך ⟦0⟧ והצרחה ארוכה. ההתקפה שלך היא ⟦1⟧ ו־⟦2⟧ נגד ה⟦3⟧ שלו, עם ⟦4⟧ כדי להחליף את ה⟦6⟧ שלו ב־⟦5⟧. אחרי ⟦7⟧ הווריאנט עם ⟦8⟧ ממשיך מכאן. נגד ⟦9⟧ יש וריאנט נפרד.",
  "What do you do about his ⟦0⟧ ⟦1⟧?": "מה אתה עושה עם ה⟦1⟧ שלו ב־⟦0⟧?",
  "⟦0⟧ and ⟦1⟧, to trade it": "⟦0⟧ ו־⟦1⟧, כדי להחליף אותו",
  "Leave it and push ⟦0⟧ and ⟦1⟧ at once": "להשאיר אותו ולדחוף ⟦0⟧ ו־⟦1⟧ מיד",

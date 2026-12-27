@@ -47,7 +47,7 @@ export const NPIECES = [
         { san: 'f3', t: 'f3, the usual set-up at once', why: 'Not yet: ...O-O and then ...d5 open the centre at once and he is equal (engine: about equal). Bc4 watches d5 first.' },
         { san: 'Nxc6', t: 'Nxc6, trading', why: '...bxc6 gives his rook the b-file, and his c6 pawn helps him play ...d5 (engine: about equal).' },
       ], answer: 0 },
-    plan: { text: 'Then Qd2 and long castling. Your attack is h4 and h5 against his king, with Bh6 to trade his g7 bishop. Against 8...d6 and against 8...a5 there is a line of its own.',
+    plan: { text: 'Then Qd2 and long castling. Your attack is h4 and h5 against his king, with Bh6 to trade his g7 bishop. After 8...d6 the line with 9...Bd7 goes on from here. Against 8...a5 there is a line of its own.',
       q: 'What do you do about his g7 bishop?', options: ['Qd2 and Bh6, to trade it', 'Leave it and push f4 and e5 at once', 'Castle short and push the queenside pawns'], answer: 0 },
     trap: { start: line(ACC_G, 'e5 Nd7 f4 f6'), moves: 'Ne6 Qa5 Nxf8',
       text: 'After 7.f3 O-O 8.g4 d5, 9.g5 keeps the pawn storm going; 9.e5 is too early (engine: Black about +1.6 after ...Nd7). If 10.f4 f6? comes next, 11.Ne6! is far stronger than 11.e6: it forks his queen, rook and bishop (engine: about +5). Also know that 8.g4 itself allows 8...Qb6! (engine: Black about +1.1), so this line starts with 7.Bc4.' },
