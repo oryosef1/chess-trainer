@@ -3,7 +3,7 @@
 // the store, its engine) come in as `ctx`. A moment names the move he played and asks for a better one, as Retry does.
 import { Chess } from '../lib/chess.js';
 import { fensOf } from './core.js';
-import { bsHtml, bsSet, btns, showLine, menuAdd, hintNext, moveSay } from './bscreen.js';
+import { bsHtml, bsSet, btns, showLine, menuAdd, hintNext, moveSay, slowCheck, offerShow } from './bscreen.js';
 import { momentPlies, sureMoments, checkedMoments, unchecked, isMoment, MOMENTS, keyState, nextMoment, markAnswered, accepted, gradeStored, settled, gradeKey, moveNo, resultWord, startLines, reason, punishOf, rememberPick, betterSay, captionSay } from './keyrev.js';
 import { reviewStructure, fitWords } from './gamestruct.js';
 import { closer } from './retry.js';
@@ -206,7 +206,8 @@ export function keyReview(ctx) {
       if (s.right != null && settled(g, ply, uci, s)) return s;
       checking = true; ctx.board().disable();
       bsSet(view, 'checking', { prompt: 'Checking…', msg: '', say: '', act: btns(['hint', hinted ? 'Show move' : 'Hint', 'alt', ' disabled']) });
-      const gr = await gradeKey(g, ply, before, uci, { search: ctx.search, ...ctx.depth(), start: Date.now() });
+      ctx.drop();
+      const gr = await slowCheck(gradeKey(g, ply, before, uci, { search: ctx.grading(), ...ctx.depth(), start: Date.now() }), { row: $('#act'), drop: ctx.drop });
       checking = false;
       return gr;
     };
@@ -215,8 +216,10 @@ export function keyReview(ctx) {
       if ($('#retry')) ask();
       const gr = await grade(uci);
       if (!here() || finished) return;
+      if (gr.shown) return giveUp(); // "Show me" while the check ran long: the answer, his move not judged
       if (gr.right == null) { // not a try: nothing is called wrong
         ask(); bsSet(view, 'ask', { prompt: "Couldn't check that move. Try again." });
+        offerShow($('#act'), () => giveUp());
         return again();
       }
       // better than the game's move, not good enough (retry.js closer): no try and nothing called wrong, he looks on

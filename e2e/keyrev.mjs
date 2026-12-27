@@ -205,9 +205,30 @@ export async function keyrev({ url, browser: given } = {}) {
         const u = await unstored();
         await page.evaluate(() => { window.__ct.retrySearch = async () => { throw new Error('no engine'); }; });
         await tap(u); await page.waitForFunction(() => /Couldn't check|לא הצלחתי/.test(document.querySelector('#prompt')?.textContent || ''), null, { timeout: 30000 });
-        await ready(); await sleep(page, 500);
-        check(dev, 'a check that fails says so, never wrong, and he may move again', !!(await page.$('.bs[data-bs="ask"]')) && !!(await page.$('#hint:not([disabled])')) && (await text('#msg')) === '', await text('.bsay'));
+        await page.waitForFunction(() => window.__tb.inputOn, null, { timeout: 30000 }); await sleep(page, 500); // (Show me stands where Hint did)
+        check(dev, 'a check that fails says so, never wrong, and he may move again', !!(await page.$('.bs[data-bs="ask"]')) && (await text('#msg')) === '', await text('.bsay'));
         await state('couldnt', MAX.ask);
+        check(dev, 'and Show me stands beside trying again', !!(await page.$('#checkshow')) && !!(await page.$('.bs[data-bs="ask"]')), await text('.bsay'));
+        await page.click('#checkshow'); await has('#cont'); await sleep(page, 500);
+        check(dev, 'it shows the answer: "Answer", Next', (await page.$eval('#msg', e => e.textContent)) !== '' && !!(await page.$('#cont')) && !(await page.$('#checkshow')), await text('.bsay'));
+        /* a slow engine is no error: past 4 s it still checks, Show me is there, and the verdict comes */
+        await moment(); await stand(0, 8000); await tap(u); await has('.bs[data-bs="checking"]');
+        check(dev, 'a check just begun offers nothing', !(await page.$('#checkshow')));
+        await sleep(page, 4500);
+        check(dev, 'after 4.5 s: still Checking…, his move on the board, Show me at hand', !!(await page.$('.bs[data-bs="checking"]')) && !!(await page.$('#checkshow')) && await page.evaluate(([f, t]) => !window.__tb.inputOn && !!document.querySelector(`#b [data-square="${t}"][data-piece]`), [u.slice(0, 2), u.slice(2, 4)]), await text('.bsay'));
+        await state('slow', MAX.ask);
+        await has('#cont'); await sleep(page, 500);
+        check(dev, 'and the search that takes 8 s ends in a verdict', !!(await page.$('.bs[data-bs="right"]')) && !(await page.$('#checkshow')), await text('.bsay'));
+        /* Show me while it checks works at once, and the late result changes nothing */
+        await moment(); await stand(400, 7000); await tap(u); await has('#checkshow');
+        await page.click('#checkshow'); await has('#cont'); const given = await text('.bsay'); await sleep(page, 5000);
+        check(dev, 'Show me during a long check: the answer at once, and the late result changes nothing', (await text('.bsay')) === given && !(await page.$('#retry')), `${given} -> ${await text('.bsay')}`);
+        /* an engine that fails once: the same move is checked again by itself */
+        await moment();
+        await page.evaluate(me => { let n = 0; window.__ct.retrySearch = async (f, o) => { if (!n++) throw new Error('died'); return { l: (o.only || []).map(x => ({ t: 'cp', v: me === 'w' ? 300 : -300, dp: o.depth, pv: [x] })) }; }; }, x.me);
+        await tap(u); await has('#cont'); await sleep(page, 500);
+        check(dev, 'a search that dies once ends in a verdict', !!(await page.$('.bs[data-bs="right"]')), await text('.bsay'));
+        await moment();
         await stand(0, 2500);
         await tap(u); await has('.bs[data-bs="checking"]');
         check(dev, 'while it checks: Checking…, the board locked, Hint off', await page.evaluate(() => !window.__tb.inputOn && !!document.querySelector('#hint[disabled]')) && /Checking…|בודק/.test(await text('#prompt')), await text('.bsay'));

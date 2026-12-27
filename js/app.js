@@ -16,7 +16,7 @@ import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goo
 import { drawHeld } from './kpk.js';
 import { checkNext, sureMoments } from './keyrev.js';
 import { keyReview } from './keyrevui.js'; // the game review's start, key moments and end (js/keyrevui.js)
-import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, onMore, oneLine, words, puzzleWhy, barGuard, hintNext } from './bscreen.js';
+import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, onMore, oneLine, words, puzzleWhy, barGuard, hintNext, SLOW_AFTER, slowCheck, offerShow, clearOffer } from './bscreen.js';
 import { dropLine, dangerOf, refuteOk, stillAGame, warmList, replyLine, gameMoveFine, surpriseFine, quizPly, otherLineWith, otherOpening, askMarks } from './truth.js';
 import { ANAV, repairGame } from './pv.js';
 import { narrate, explain, explainBetter, lessBest, whyNotText, evalWords, moveWhy, wrongWhy } from './explain.js';
@@ -2804,7 +2804,8 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const bn = $('#rv-next'); bn.hidden = !normal || nx == null; bn.textContent = RT.nextKey;
     const dn = $('#rv-done'); dn.hidden = s !== 'over' && (!normal || nx != null); // the last key moment (or Fix my mistakes) is behind him: the main button leads back
     const stuck = fx && !!retry.had && !tried && s !== 'over'; // after a "Closer" try in Fix my mistakes, Skip gives way to "Show me": no leaving without the move
-    $('#rv-skip').hidden = !fx || tried || s === 'over' || stuck;
+    const unjudged = !!retry && (s === 'check' && !!retry.slow || s === 'unknown') && !!(g.ev[retry.p] && g.ev[retry.p].l.length);
+    $('#rv-skip').hidden = !fx || tried || s === 'over' || stuck || unjudged;
     const fn = $('#rv-fnext'); fn.hidden = !tried; fn.textContent = fix && fix.k + 1 < fix.list.length ? RT.nextMistake : RT.fixLast;
     const here = !!(L && L.color === me && RV_RETRY.includes(L.label)), canRetry = normal && (here || stopPlies(g, LB).length > 0); // never a dead button
     const canLine = normal && cur > 0 && !!(g.ev[cur - 1] && g.ev[cur - 1].l.length);
@@ -2816,9 +2817,9 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     $('#rv-lback').hidden = !off;
     const plain = !!retry && !fx, done = s === 'right' || s === 'shown', after = plain && done && nextPly(stopPlies(g, LB), retry.p) != null;
     stateBtn('rv-again', s === 'wrong' && !fx || s === 'unknown', 'Try again', retryAgain, { main: true });
-    stateBtn('rv-showme', (plain && (s === 'wrong' || s === 'ask' && !!retry.closer)) || stuck, 'Show me', stuck ? fixGiveUp : retryShowMe);
+    stateBtn('rv-showme', (plain && (s === 'wrong' || s === 'ask' && !!retry.closer)) || stuck || unjudged, 'Show me', unjudged ? checkGiveUp : stuck ? fixGiveUp : retryShowMe);
     stateBtn('rv-rnext', after, RT.nextMistake, nextRetry, { main: true, key: !!(window.matchMedia && matchMedia('(pointer: fine)').matches) });
-    stateBtn('rv-rback', plain, 'Back to the game', () => showPos(cur), { main: done && !after, inBar: s !== 'wrong' });
+    stateBtn('rv-rback', plain, 'Back to the game', () => showPos(cur), { main: done && !after, inBar: s !== 'wrong' && !unjudged });
     for (const [id, show] of [['rv-sum', !off && dn.hidden], ['playhere', !off], ['analyze', !off]]) { const b = $('#' + id); if (b) b.hidden = !show; }
     for (const k of ['first', 'prev', 'nextm', 'last']) { const b = $('#' + k); if (b) b.disabled = !!retry && s !== 'over'; }
     const fc = $('#rv-filter'); if (fc) { fc.hidden = !filt || off; if (filt) { const k = filt.plies.indexOf(cur - 1); fc.innerHTML = `${getLang() === 'he' ? '<span>מסנן:</span> ' : ''}<span>${esc(LABEL_EN[filt.label])}</span> <span>${k >= 0 ? esc(RT.of(k + 1, filt.plies.length)) : ''}</span> <span aria-hidden="true">×</span>`; } }
@@ -3105,6 +3106,14 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     board.set(fens[p], false).then(() => { if (retry && retry.p === p) { if (p > 0) board.lastMove(g.uci[p - 1]); board.enable(me); } });
     renderCoach(); renderBar();
   }
+  // "Show me" while a check runs long, or after one that failed: the best move. His own is neither judged nor counted
+  function checkGiveUp() {
+    const e = retry && g.ev[retry.p];
+    if (!e || !e.l.length || (retry.state !== 'check' && retry.state !== 'unknown')) return;
+    engine.dropGrades(); retry.closer = false; retry.why = ''; retry.best = e.l[0].pv[0];
+    if (!retry.fix) return retryShowMe();
+    retry.state = 'shown'; revealed.add(retry.p); board.disable(); fixShow(null);
+  }
   function retryShowMe() {
     if (!retry || !retry.best) return;
     const p = retry.p; retry.state = 'shown'; revealed.add(p);
@@ -3135,17 +3144,19 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   }
   async function retryMove(uci) {
     if (!retry || retry.state !== 'ask') return;
-    const p = retry.p, t0 = Date.now(); retry.n = (retry.n || 0) + 1; board.disable(); retry.closer = false; retry.state = 'check'; renderCoach(); renderBar();
+    const p = retry.p, t0 = Date.now(), n = retry.n = (retry.n || 0) + 1; board.disable(); retry.closer = false; retry.slow = false; retry.state = 'check'; renderCoach(); renderBar();
     let end = null; { const c = new Chess(fens[p]); try { c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); end = c.isCheckmate() ? 'mate' : c.isDraw() ? 'draw' : null; } catch (e) { /* not a move */ } }
     const ev = g.ev[p];
     // his move and the best one, from one search at one depth (js/retry.js gradeMove, js/engine.js retryDepth); a failed search: "couldn't check"
     // (?dev: window.__ct.retrySearch stands in for the engine, so the e2e can make a search fail)
-    const search = (window.__ct && window.__ct.retrySearch) || ((f, o) => engine.search(f, o));
+    engine.dropGrades(); const search = gradeSearch();
+    const waiting = () => sid === SID && retry && retry.p === p && retry.n === n && retry.state === 'check';
+    const slow = setTimeout(() => { if (waiting()) { retry.slow = true; renderBar(); } }, SLOW_AFTER); // then "Show me" is offered
     let gr = await gradeMove({ fen: fens[p], uci, me, lines: ev && ev.l ? ev.l : [], end, search, ...engine.retryDepth(), start: t0, played: g.uci[p] });
     // a narrow yes is looked at once more, deeper (js/retry.js confirmRight)
     if (sid === SID) gr = await confirmRight(gr, { fen: fens[p], search, end, uci, played: g.uci[p], me, lines: ev && ev.l ? ev.l : [], next: g.ev[p + 1] && g.ev[p + 1].l && g.ev[p + 1].l[0] });
-    if (sid !== SID) return;
-    if (!retry || retry.p !== p || retry.state !== 'check') return; // (skipped while the engine looked)
+    clearTimeout(slow);
+    if (!waiting()) return; // (skipped, left, or shown while the engine looked)
     if (gr.right == null) { retry.state = 'unknown'; retry.tried = uci; if (window.__ct) window.__ct.retry = { right: null, ms: Date.now() - t0, uci, error: gr.error || 'no lines' }; renderCoach(); renderBar(); return; }
     const judged = { uci, played: g.uci[p], me, lines: ev && ev.l ? ev.l : [], next: g.ev[p + 1] && g.ev[p + 1].l && g.ev[p + 1].l[0] };
     // a move good enough (it repairs the mistake, or keeps the result) is right too, and the sentence names the stronger one (js/retry.js)
@@ -3252,7 +3263,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
       go(`game-${rid}-${clampI(at)}`);
     }, mode: m => { mode = m; }, whyWrong, soon,
     // a try the stored lines do not settle is graded as Retry grades it (e2e/keyrev.mjs stands in for the engine with retrySearch)
-    search: (f, o) => ((window.__ct && window.__ct.retrySearch) || ((a, b) => engine.search(a, b)))(f, o), depth: () => engine.retryDepth(),
+    grading: gradeSearch, drop: engine.dropGrades, depth: () => engine.retryDepth(),
     // the key moments are a session on the start's own address: Back from one is the start (or Games, where its preview stands beside the list)
     enter: enterSession, sicilian: hasSicilian, go,
     leave: () => {
@@ -3357,6 +3368,13 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
     answer(false, null);
     if (onGraded) onGraded(false);
   };
+  // "Show me" when a check runs long or fails: the answer. An earlier wrong try still counts; this move does not
+  const peek = () => {
+    if (finished) return;
+    finished = true; board.disable(); board.clearMarks();
+    answer(false, null);
+    if (tries && onGraded) onGraded(false);
+  };
   mount(); board.enable(g.color); ask();
   // his move again from the start position (after a wrong or an unchecked try)
   const reset = async sidF => { if (sidF !== SID || finished) return; await board.set(before, false); if (sidF !== SID || finished) return; if (e.ply > 0) board.lastMove(g.uci[e.ply - 1]); if (hinted) board.mark(e.best.slice(0, 2), 'hint'); board.enable(g.color); };
@@ -3369,9 +3387,10 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
     if (!accepted.includes(uci) && !game) {
       board.disable(); await board.play(uci, false); if (sidA !== SID || finished) return;
       const slow = setTimeout(() => { if (sidA === SID && !finished) bsSet(view, 'checking', { msg: 'Checking your move…', prompt: '', say: '', act: '' }); }, 300);
-      j = await judgeNow(before, uci, [e.best || accepted[0]], { played: g.uci[e.ply] });
+      j = await waited(judgeNow(before, uci, [e.best || accepted[0]], { played: g.uci[e.ply] }));
       clearTimeout(slow); if (sidA !== SID || finished) return;
-      if (j.ok == null) { ask(); bsSet(view, 'ask', { prompt: '', msg: PLAYED_TEXT.unsure }); return reset(sidA); } // (no try lost)
+      if (j.shown) return peek();
+      if (j.ok == null) { ask(); bsSet(view, 'ask', { prompt: '', msg: PLAYED_TEXT.unsure }); offerShow($('#act'), peek); return reset(sidA); } // (no try lost)
     }
     tries++;
     // the same question as the review's Retry: a move good enough is right too (js/retry.js goodEnough)
@@ -6529,22 +6548,25 @@ function refuteSession(list, i, right) {
   ask();
   board.enable(him);
   let finished = false;
-  const finish = async (ok, uci) => {
+  // peeked: "Show me" while a check ran long or failed. That move is not judged: with no earlier try or hint nothing is graded
+  const finish = async (ok, uci, peeked = false) => {
     if (finished) return; finished = true;
     done = true; board.disable(); board.clearMarks();
     ok = ok && !hints;
-    const rec = refuteRec(list[i]) || { id, kind: 'fhr', gameId: g.id, ply: e.ply, due: localDate(), step: -1, reps: 0, lapses: 0 };
-    S.deck[rec.id] = rec; grade(rec, ok); // at once: leaving while the engine still thinks keeps the answer
-    let res = await best; if (sid !== SID) return;
+    if (!peeked || tries || hints) {
+      const rec = refuteRec(list[i]) || { id, kind: 'fhr', gameId: g.id, ply: e.ply, due: localDate(), step: -1, reps: 0, lapses: 0 };
+      S.deck[rec.id] = rec; grade(rec, ok); // at once: leaving while the engine still thinks keeps the answer
+    }
+    let res = peeked ? stored : await best; if (sid !== SID) return;
     if (!res || !res.l || !res.l.length) res = stored;
     const line = res.l[0], pv = line.pv.slice(0, 5);
     daily().ref = (daily().ref || 0) + 1; saveMeta();
-    if (ok) { right++; sfx.good(); addXP(6, 'found his reply'); } else sfx.bad();
+    if (ok) { right++; sfx.good(); addXP(6, 'found his reply'); } else if (!peeked) sfx.bad();
     const bestSan = uciToSan(fen, line.pv[0]), mine = ex => `In the game you needed ${ex.bestSan}, not ${e.san}.`;
     const say = ok && uci && uci !== line.pv[0] ? PLAYED_TEXT.also(uciToSan(fen, uci), bestSan) : moveSay(fen, line.pv[0], false) || `His best reply is ${bestSan}.`;
     const small = esc(mine(explain(g, e)));
     const paint = async () => {
-      bsSet(view, ok ? 'right' : 'wrong', { say, small, why: '', act: btns(['show', 'Show me', 'alt'], ['nx', 'Next']) });
+      bsSet(view, ok ? 'right' : 'wrong', { ...(peeked ? { msg: 'Answer' } : {}), say, small, why: '', act: btns(['show', 'Show me', 'alt'], ['nx', 'Next']) });
       $('#nx').onclick = () => refuteSession(list, i + 1, right);
       $('#show').onclick = () => showLine(view, { demo: boardDemo, start: fen, moves: pv, me, onDone: () => refuteSession(list, i + 1, right), onBack: paint });
       await board.set(fen, false); board.lastMove(e.uci); board.arrow(line.pv[0].slice(0, 4), 'good');
@@ -6555,13 +6577,16 @@ function refuteSession(list, i, right) {
     if (done) return;
     board.disable(); board.clearMarks(); sfx.move();
     bsSet(view, 'checking', { msg: 'Checking…', prompt: '', act: '' });
-    let res = await best; if (sid !== SID) return;
-    if (!res || !res.l || !res.l.length) res = stored;
-    const bestW = winFor(res.l[0], him);
-    // the deep search's own good moves; any other is searched against its first one (js/played.js)
-    const j = await judgeNow(fen, uci, res.l.filter((l, k) => !k || bestW - winFor(l, him) <= TOL).map(l => l.pv[0]));
+    const j = await waited((async () => {
+      let res = await best; if (sid !== SID || done) return { ok: null };
+      if (!res || !res.l || !res.l.length) res = stored;
+      const bestW = winFor(res.l[0], him);
+      // the deep search's own good moves; any other is searched against its first one (js/played.js)
+      return judgeNow(fen, uci, res.l.filter((l, k) => !k || bestW - winFor(l, him) <= TOL).map(l => l.pv[0]));
+    })());
     if (sid !== SID) return;
-    if (j.ok == null) { await board.set(fen, false); if (sid !== SID || done) return; board.lastMove(e.uci); ask(); $('#msg').textContent = PLAYED_TEXT.unsure; board.enable(him); return; }
+    if (j.shown) return finish(false, null, true);
+    if (j.ok == null) { await board.set(fen, false); if (sid !== SID || done) return; board.lastMove(e.uci); ask(); $('#msg').textContent = PLAYED_TEXT.unsure; offerShow($('#act'), () => finish(false, null, true)); board.enable(him); return; }
     const ok = j.ok;
     if (!ok) {
       await board.set(fen, false); board.lastMove(e.uci);
@@ -7261,15 +7286,25 @@ function modelScreen(m, K, { close, onFinish, extra = '', credit = '', bar = `${
     (async () => { if (ok === true) await board.set(fens[k], false); await show(k + 1, true); })();   // an accepted move other than the master's is on the board: show the game's own move
     showBelowBoard($('#msg'));
   };
+  // "Show me" when a check runs long or fails: the game's move. With no earlier try the question is not counted
+  const peek = async () => {
+    const x = asking; if (!x) return;
+    asking = null; board.disable(); if (!tries) asked--; keep();
+    $('#msg').className = 'msg'; $('#msg').textContent = `${winName} played ${x.san}.`;
+    $('#why').innerHTML = `<div class="helpbox"><p>${esc(x.note)}</p></div>`;
+    await board.set(fens[k], false); await show(k + 1, true);
+    if (sid === SID) showBelowBoard($('#msg'));
+  };
   async function guess(uci) {
     if (!asking) return;
-    const x = asking;
+    const x = asking, row = view.querySelector('.actions'); clearOffer(row);
     if (uci === x.uci) return reveal('exact');
     if (x.accept.includes(uci)) return reveal(true);
     board.disable();
     $('#msg').className = 'msg'; $('#msg').textContent = 'Checking…';
-    const j = await judgeNow(fens[k], uci, [x.accept[0] || x.uci]);   // any other move is searched before it is called anything (js/played.js)
+    const j = await waited(judgeNow(fens[k], uci, [x.accept[0] || x.uci]), row);   // any other move is searched before it is called anything (js/played.js)
     if (sid !== SID || asking !== x) return;
+    if (j.shown) return peek();
     if (j.ok) return reveal(true);
     const why = provenWhy(j);
     if (j.ok === false) { tries++; keep(); }
@@ -7277,6 +7312,7 @@ function modelScreen(m, K, { close, onFinish, extra = '', credit = '', bar = `${
     await board.set(fens[k], false); if (k > 0) board.lastMove(ucis[k - 1]);
     $('#msg').className = j.ok == null ? 'msg' : 'msg bad';
     $('#msg').textContent = j.ok == null ? PLAYED_TEXT.unsure : why ? `${why} One more try.` : 'Not what the master played, and not as strong. One more try.';
+    if (j.ok == null) offerShow(row, peek);
     board.enable(m.winner);
   }
   const finish = () => {
@@ -7457,7 +7493,7 @@ async function rushRun(mode) {
       // another move that is just as good counts (as in normal puzzles, js/played.js); the clock runs, so a shorter search
       busy = true; board.disable();
       const b0 = new Chess(p.fen); b0.move({ from: setup.slice(0, 2), to: setup.slice(2, 4), promotion: setup[4] || 'q' }); for (let j = 0; j < k; j++) b0.move({ from: sol[j].slice(0, 2), to: sol[j].slice(2, 4), promotion: sol[j][4] || 'q' });
-      const jd = await judgeNow(b0.fen(), uci, [sol[k]], { depth: 14, floor: 12, movetime: 800, total: 1500 });
+      const jd = await judgeNow(b0.fen(), uci, [sol[k]], { depth: 14, floor: 12, movetime: 800, total: 1500, search: engine.search }); // (short on purpose: the clock runs. No answer in time: "couldn't check", no strike)
       if (sid !== SID || over) return;
       if (jd.ok) { score++; sfx.good(); $('#msg').className = 'msg ok'; $('#msg').textContent = jd.tried >= CLEAR_WIN ? '✓ Another winning move' : '✓ Another good move'; head(); setTimeout(next, 600); return; }
       if (jd.ok == null) { await board.set(b0.fen(), false); if (sid !== SID || over) return; $('#msg').className = 'msg'; $('#msg').textContent = PLAYED_TEXT.unsure; busy = false; board.enable(me); return; }
@@ -7607,7 +7643,7 @@ const SEE = makeSeeUI({ S, view, $, esc, topbar, go, enterSession, cleanup, sfx,
 
 /* ---- Check his reply (docs/specs/2026-12-21-check-his-reply.md): js/reply.js (items, motifs), js/replyui.js (the screens), js/replytext.js (the words) ---- */
 const RCD = makeReplyUI({ S, deckHas, view, $, esc, topbar, emptyScreen, go, enterSession, cleanup, sfx, saveMeta, addXP, resultScreen, Board, puzzleLayout, boardDemo, showBelowBoard, paceStart, paceStop, paceCount, planTake, daily, grade, dueItems, localDate, setTab,
-  engine, judge: (fen, uci, accept, o) => judgeNow(fen, uci, accept, o), anaHere, anaStart: ANA_START, sid: () => SID, skeleton: () => motion.skeleton('lesson'), makeBoard: (el, o) => (board = new Board(el, o)) });
+  engine, judge: (fen, uci, accept, o) => judgeNow(fen, uci, accept, o), peek: (fen, uci, onNext) => peekAnswer(fen, uci, onNext), anaHere, anaStart: ANA_START, sid: () => SID, skeleton: () => motion.skeleton('lesson'), makeBoard: (el, o) => (board = new Board(el, o)) });
 
 /* ---- blindfold calculation: picture moves without seeing them, then find the next move ---- */
 async function vBlind(levelArg) {
@@ -7648,13 +7684,13 @@ function blindStep(level, list, i, right) {
     off(); board.clearMarks('hint');
     let uci = from + sq; const pc = endPos.get(from); if (pc && pc.type === 'p' && (sq[1] === '8' || sq[1] === '1')) uci += 'q';
     // the puzzle's move, or a legal one as good as it (js/played.js); a tap that is no move at all is simply wrong
-    let ok = uci === answerU, known = true, other = '';
+    let ok = uci === answerU, known = true, other = '', shown = false;
     if (!ok) {
       let san = ''; try { san = new Chess(endPos.fen()).move({ from, to: sq, promotion: 'q' }).san; } catch (e) { /* no such move */ }
       if (san) {
         $('#msg').className = 'msg'; $('#msg').textContent = 'Checking your move…';
-        const j = await judgeNow(endPos.fen(), uci, [answerU]); if (sid !== SID) return;
-        ok = j.ok === true; known = j.ok != null; if (ok) other = san;
+        const j = await waited(judgeNow(endPos.fen(), uci, [answerU])); if (sid !== SID) return;
+        shown = !!j.shown; ok = j.ok === true; known = j.ok != null; if (ok) other = san;
       }
     }
     if (ok) { right++; sfx.good(); } else if (known) sfx.bad();
@@ -7662,7 +7698,7 @@ function blindStep(level, list, i, right) {
     board.arrow(answerU, 'good');
     const ans = uciToSan(endPos.fen(), answerU);
     $('#msg').className = 'msg ' + (ok ? 'ok' : known ? 'bad' : '');
-    $('#msg').textContent = other ? PLAYED_TEXT.also(other, ans) : ok ? `Yes: ${ans}. You saw it.` : !known ? PLAYED_TEXT.unsure : `You tapped ${from}→${sq}. The move is ${ans}. Here is the position after those moves.`;
+    $('#msg').textContent = other ? PLAYED_TEXT.also(other, ans) : ok ? `Yes: ${ans}. You saw it.` : shown ? `The best move was ${ans}.` : !known ? PLAYED_TEXT.unsure : `You tapped ${from}→${sq}. The move is ${ans}. Here is the position after those moves.`;
     $('#why').innerHTML = '<div class="helpbox"><p><b>The rest of the line</b></p><div id="sd"></div></div>';
     boardDemo($('#sd'), { start: endPos.fen(), moves: sol.slice(2 * level), me })(0);
     $('#act').innerHTML = '<button type="button" id="nx">Next</button>'; $('#nx').onclick = () => blindStep(level, list, i + 1, right);
@@ -8382,8 +8418,17 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext, task = '', auto =
       show(posFen, sol.slice(k), smallOf ? smallOf(delta) : `<span>Rating ${delta >= 0 ? '+' : ''}${delta}</span>`);
     };
   };
+  // "Show me" when a check runs long or fails: the solution. A miss only if he had missed already
+  const peek = async () => {
+    if (finished) return;
+    finished = true; busy = false; wrong.u = null; board.disable(); board.clearArrows();
+    const delta = failed ? onResult(false) : null;
+    await board.set(posFen, false); board.lastMove(lastUci);
+    show(posFen, sol.slice(k), delta == null ? '' : smallOf ? smallOf(delta) : `<span>Rating ${delta >= 0 ? '+' : ''}${delta}</span>`);
+  };
   async function onMove(uci) {
     if (finished || busy) return;
+    clearOffer($('#act'));
     if ($('#retry')) ask();
     const expected = sol[k];
     const mate = new Chess(board.fen()).isCheckmate();
@@ -8408,11 +8453,12 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext, task = '', auto =
     moveSound(mv);
     bsSet(view, 'checking', { msg: 'Checking your move…', prompt: '', say: '', act: '' });
     const sid = SID;
-    const j = await judgeNow(posFen, uci, [expected], { played: k ? null : own });
+    const j = await waited(judgeNow(posFen, uci, [expected], { played: k ? null : own }));
     if (sid !== SID) return;
+    if (j.shown) return peek();
     const restore = async () => { wrong.u = null; board.clearArrows(); await board.set(posFen, false); board.lastMove(lastUci); board.enable(me); };
     const san = mv.san, theirs = uciToSan(posFen, expected);
-    if (j.ok == null) { busy = false; await restore(); return ask(PLAYED_TEXT.unsure); }
+    if (j.ok == null) { busy = false; await restore(); ask(PLAYED_TEXT.unsure); return offerShow($('#act'), peek); }
     const best = j.bestLine, line = j.after, mateWas = !!best && best.t === 'm' && winFor(best, me) > 50;
     if (j.ok) {
       const stillMate = !!line && line.t === 'm' && winFor(line, me) > 50 && Math.abs(line.v) <= Math.abs(best.v);
@@ -8652,8 +8698,14 @@ function calcPuzzle(p, { header, onResult, onNext }) {
     if (!r.l.length) throw new Error('no lines');
     return winFor(r.l[0], me);
   };
+  // "Show me" when a check runs long or fails: the solution; his line is not judged and nothing is counted
+  const peekLine = () => {
+    if (done) return;
+    done = true; checking = false; accepting = false; engine.dropGrades(); unpick(); board.clearArrows(); menuAdd(view, []);
+    showLine(view, { demo: boardDemo, start: startFen, moves: sol, me, done: ['nx', 'Next'], onDone: onNext });
+  };
   async function check() {
-    if (checking || peeking || !accepting || !entered.length) return;
+    if (done || checking || peeking || !accepting || !entered.length) return;
     // once per puzzle: before the line is checked, look at the final position from his side (not needed after mate)
     const endsInMate = (() => { try { const c = new Chess(startFen); for (const u of entered) uMove(c, u); return c.isCheckmate(); } catch (e) { return false; } })();
     if (!blunderCheck && entered.length >= sol.length && !endsInMate) {
@@ -8665,6 +8717,7 @@ function calcPuzzle(p, { header, onResult, onNext }) {
       return;
     }
     const sid0 = SID;
+    let slow = null;
     // Walk his line. While it follows the solution, nothing to ask. Once it leaves it,
     // the engine judges each move: his own must keep the win, and the replies he expects
     // from the opponent must be about as good as the opponent's best defence.
@@ -8675,17 +8728,20 @@ function calcPuzzle(p, { header, onResult, onNext }) {
       const c = new Chess(pos); uMove(c, u);
       if (!diverged && u === sol[j]) { pos = c.fen(); continue; }
       if (mine && c.isCheckmate()) { pos = c.fen(); continue; }
-      if (!checking) { checking = true; accepting = false; unpick(); bsSet(view, 'checking', { msg: 'Checking your line…', say: '', act: '' }); }
+      if (!checking) {
+        checking = true; accepting = false; unpick(); bsSet(view, 'checking', { msg: 'Checking your line…', say: '', act: '' });
+        slow = setTimeout(() => { if (sid0 === SID && checking) offerShow($('#act'), peekLine); }, SLOW_AFTER);
+      }
       // no engine answer is no verdict: his line stays as it is and Check works again
-      const unsure = () => { checking = false; accepting = true; ask(PLAYED_TEXT.unsure); };
+      const unsure = () => { if (done) return; clearTimeout(slow); checking = false; accepting = true; ask(PLAYED_TEXT.unsure); offerShow($('#act'), peekLine); };
       let bestW = null, w = null, jd = null;
       if (mine) {
         jd = await judgeNow(pos, u, diverged ? [] : [sol[j]]);   // the one rule (js/played.js)
-        if (sid0 !== SID) return;
+        if (sid0 !== SID || done) return;
         if (jd.ok == null) return unsure();
       } else {
         try { bestW = await chancesAfterBest(pos); w = await chances(c.fen()); } catch (e) { bestW = null; }
-        if (sid0 !== SID) return;
+        if (sid0 !== SID || done) return;
         if (bestW == null) return unsure();
       }
       if (mine) {
@@ -8732,8 +8788,9 @@ function calcPuzzle(p, { header, onResult, onNext }) {
       diverged = diverged || u !== sol[j];
       pos = c.fen();
     }
+    clearTimeout(slow);
+    if (sid0 !== SID || done) return;
     checking = false;
-    if (sid0 !== SID) return;
     const finished = entered.length >= need || new Chess(pos).isCheckmate();
     if (bad < 0 && !finished) {
       accepting = true;
@@ -8914,13 +8971,17 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
   $('#safe').onclick = () => finish(it.kind === 'safe', true, null);
   // a reply that is not one of the stored ones is searched before it is called wrong (js/played.js)
   let judging = false;
+  const peek = () => { if (done) return; done = true; peekAnswer(fenAfter, pz ? it.answer : pv[0], onNext); };
   const answer = async uci => {
     if (done || judging) return;
+    clearOffer($('#act'));
     if (it.kind !== 'blunder' || right(uci)) return finish(it.kind === 'blunder', false, uci);
     judging = true; board.disable(); $('#msg').className = 'msg'; $('#msg').textContent = T.checking;
-    const j = await judgeNow(fenAfter, uci, [pz ? it.answer : pv[0]]);
+    const j = await waited(judgeNow(fenAfter, uci, [pz ? it.answer : pv[0]]));
     judging = false; if (sid !== SID || done) return;
+    if (j.shown) return peek();
     if (j.ok != null) return finish(j.ok, false, uci);
+    offerShow($('#act'), peek);
     $('#msg').textContent = PLAYED_TEXT.unsure;
     await board.set(fenAfter, false); if (sid !== SID || done) return; board.lastMove(it.mine); board.arrow(it.mine, 'warning'); board.enable(him);
   };
@@ -9112,6 +9173,7 @@ const thrState = () => {
 };
 // the engine for the threat searches (the e2e tests stub it on ?dev with fixture lines)
 const thrEngine = (fen, o) => (window.__ct && window.__ct.thrEngine ? Promise.resolve(window.__ct.thrEngine(fen, o)) : engine.search(fen, o));
+const thrAskSearch = () => engine.grading(window.__ct && (window.__ct.thrEngine || window.__ct.retrySearch)); // a grade of his move (see gradeSearch)
 let thrCache = null;
 function thrPoolNow() {
   const key = S.games.length + ':' + (S.games[0] ? S.games[0].id : '') + ':' + S.games.reduce((a, g) => a + ((S.cls[g.id] || {}).events || []).length, 0) + ':' + (S.thrVer || 0);
@@ -9267,15 +9329,17 @@ function thrAsk(it, g, { header, replay, half = 0, first = null, onHalf = null, 
   board.enable(him);
   let done = false;
   $('#nothr').onclick = () => finish(it.kind === 'none' ? 'right' : 'wrong', null, 1.5);
+  const peek = () => { if (done) return; done = true; peekAnswer(T0.nm, T0.move, onNext); };
   async function answer(uci) {
-    if (done) return; board.disable();
+    if (done) return; board.disable(); clearOffer($('#act'));
     if (it.kind === 'none') return finish('wrong', uci, 1);
     if (T0.accepted.some(a => sameMove(a, uci))) return finish('right', uci, 1);
     done = true; $('#msg').className = 'msg'; $('#msg').textContent = TT.checking; // another move: searched against his strongest (js/played.js)
-    const j = await judgeNow(T0.nm, uci, [T0.move], { search: thrEngine }); if (sid !== SID) return;
+    const j = await waited(judgeNow(T0.nm, uci, [T0.move], { search: thrAskSearch() })); if (sid !== SID) return;
     done = false;
+    if (j.shown) return peek();
     if (j.ok) return finish('right', uci, 1);
-    if (j.ok == null) { $('#msg').textContent = PLAYED_TEXT.unsure; await board.set(T0.nm, false); if (sid !== SID || done) return; board.lastMove(last); board.enable(him); return; }
+    if (j.ok == null) { $('#msg').textContent = PLAYED_TEXT.unsure; offerShow($('#act'), peek); await board.set(T0.nm, false); if (sid !== SID || done) return; board.lastMove(last); board.enable(him); return; }
     const w = j.after ? winFor(j.after, me) : null;
     if (w != null && wb - w >= 10 && smallerThreat(T0.nm, uci, j.after, me)) return finish('half', uci, 0.5); // a smaller real threat: wrong for the ladder, half for the rating
     return finish('wrong', uci, 1);
@@ -9310,20 +9374,30 @@ function thrStop(it, g, { T0, F, deep, ok1, mult, secs, replay, onGraded, onNext
   let done = false;
   board.onMove = uci => answer(uci);
   board.set(fen, false).then(() => { if (sid !== SID) return; board.lastMove(last); board.arrow(T0.move, 'bad'); board.enable(me); });
+  // "Show me" when a check runs long or fails: the stored best move. A step 1 miss still counts; this move is not judged
+  const peek = () => {
+    done = true; if (!ok1) onGraded(false, mult, { s1: false, s2: false, secs });
+    const R = (g.thr.p[it.ply] || {}).r;
+    peekAnswer(fen, found || (Array.isArray(R) && R.length ? R : g.ev[it.ply].l)[0].pv[0], onNext);
+  };
+  let found = null; // the deep search's best, once it is there
   async function answer(uci) {
-    if (done) return; done = true; board.disable();
+    if (done) return; done = true; board.disable(); clearOffer($('#act'));
     $('#msg').className = 'msg'; $('#msg').textContent = TT.checking;
-    const r1 = deep ? await deep : null; if (sid !== SID) return;
+    const r1 = deep ? await waited(deep) : null; if (sid !== SID) return;
+    if (r1 && r1.shown) return peek();
     const R = (g.thr.p[it.ply] || {}).r, sets = [r1 && r1.l && r1.l.length ? r1.l : null, Array.isArray(R) && R.length ? R : null].filter(Boolean);
     let best = null, bestUci = null, top = null; for (const ls of sets) { const w = winFor(ls[0], me); if (best == null || w > best) { best = w; bestUci = ls[0].pv[0]; top = ls; } }
+    found = bestUci;
     const c = new Chess(fen); let m = null; try { m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { m = null; }
     if (!m) { done = false; board.enable(me); return; }
     let w = null, line = null, reply = null; // reply: his best answer to the move, as a line of the position after it
     for (const ls of sets) { const hit = ls.find(l => sameMove(l.pv[0], uci)); if (hit && (w == null || winFor(hit, me) > w)) { w = winFor(hit, me); line = hit.pv; reply = { ...hit, pv: hit.pv.slice(1) }; } }
     let ok2 = w != null && w >= best - TOL - MARGIN;
     if (!ok2) { // not clearly good in the stored lines: searched against the best one before anything is said (js/played.js)
-      const j = await judgeNow(fen, uci, bestUci ? [bestUci] : [], { played: g.uci[it.ply], search: thrEngine }); if (sid !== SID) return; // (the game's own move: no margin)
-      if (j.ok == null) { $('#msg').textContent = PLAYED_TEXT.unsure; await board.set(fen, false); if (sid !== SID) return; board.lastMove(last); board.arrow(T0.move, 'bad'); done = false; board.enable(me); return; }
+      const j = await waited(judgeNow(fen, uci, bestUci ? [bestUci] : [], { played: g.uci[it.ply], search: thrAskSearch() })); if (sid !== SID) return; // (the game's own move: no margin)
+      if (j.shown) return peek();
+      if (j.ok == null) { $('#msg').textContent = PLAYED_TEXT.unsure; offerShow($('#act'), peek); await board.set(fen, false); if (sid !== SID) return; board.lastMove(last); board.arrow(T0.move, 'bad'); done = false; board.enable(me); return; }
       ok2 = j.ok;
       if (j.tried != null) w = j.tried; if (j.best != null) best = j.best;
       if (j.after) { reply = j.after; line = [uci, ...(j.after.pv || [])]; } else if (!line) line = [uci];
@@ -10053,17 +10127,20 @@ function punAsk(it, g, rec, { header, replay, onGraded, onNext }) {
   const longer = it.kind === 'punish' ? Promise.resolve(stored) : extendLine(fen, stored, f => engine.search(f, { nodes: 200000 })).catch(() => stored); // (a punishment's line ends where its win is)
   $('#nothing').onclick = () => finish(it.kind === 'control', true, null);
   let judging = false;
+  const peek = () => { if (done) return; done = true; peekAnswer(fen, lines[0].uci, onNext); };
   const answer = async uci => {
     if (done || judging) return;
+    clearOffer($('#act'));
     if (it.kind !== 'punish') return finish(!sameMove(uci, it.tempt) && judgeMove(lines, uci), false, uci);
     if (judgeMove(lines, uci)) return finish(true, false, uci);
     if (!mayWin(rec, fen, uci)) return finish(false, false, uci);
     // not one of the accepted moves, but it may win as well, and a winning move is not refused (js/punwin.js): a quick look
     judging = true; board.disable(); $('#nothing').disabled = true; $('#msg').textContent = CT.checking;
-    const search = (window.__ct && window.__ct.retrySearch) || ((f, o) => engine.search(f, o));
-    const J = await judgeWin({ rec, fen, uci, me, credit: creditFor(g, it.ply), search, ...engine.retryDepth() }).catch(() => ({ ok: false, unchecked: true }));
+    const J = await waited(judgeWin({ rec, fen, uci, me, credit: creditFor(g, it.ply), search: gradeSearch(), ...engine.retryDepth() }).catch(() => ({ ok: false, unchecked: true })));
     if (sid !== SID) return;
+    if (J.shown) return peek();
     if (J.unchecked) { // the engine could not look: nothing is called wrong, the move goes back and he goes on
+      offerShow($('#act'), peek);
       await board.set(fen, false); if (sid !== SID || done) return;
       judging = false; board.enable(me); $('#nothing').disabled = false; $('#msg').textContent = PLAYED_TEXT.unsure; return;
     }
@@ -11082,7 +11159,10 @@ function vCourse(L, i, score) {
   async function onMove(uci) {
     const c = new Chess(st.fen); let mv;
     try { mv = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return; }
+    const row = view.querySelector('.actions'); clearOffer(row);
     board.disable();
+    // "Show me" when a check runs long or fails: the step's move. This move is neither judged nor scored
+    const peek = () => { if (!score.by[i]) { score.by[i] = { f: 0, skip: true }; keep(); } return shownAfter(uci, mv.san, 'shown'); };
     let verdict = st.accept.includes(mv.san) ? 'right' : 'wrong', also = false, why = '';
     // any other move is searched before anything is said or kept (js/played.js, one rule for every exercise). Not the move he played in the
     // game, and not a position the tablebase settles (st.exact). In a step about one move (not st.any) a good move is not called wrong.
@@ -11090,8 +11170,9 @@ function vCourse(L, i, score) {
     if (verdict === 'wrong' && !st.exact && !game) {
       await board.play(uci, false); if (left()) return;
       const slow = setTimeout(() => { if (!left()) $('#msg').textContent = 'Checking your move…'; }, 300);
-      const j = await judgeNow(st.fen, uci, [uciOf(st.fen, st.accept[0])], st.own ? { played: uciOf(st.fen, st.own.played) } : {});
+      const j = await waited(judgeNow(st.fen, uci, [uciOf(st.fen, st.accept[0])], st.own ? { played: uciOf(st.fen, st.own.played) } : {}), row);
       clearTimeout(slow); if (left()) return;
+      if (j.shown) return peek();
       verdict = j.ok == null ? 'unknown' : j.ok ? (st.any || j.tried === 100 ? 'right' : 'good') : 'wrong';
       also = verdict === 'right' && j.tried !== 100; why = provenWhy(j);
     }
@@ -11101,6 +11182,7 @@ function vCourse(L, i, score) {
         return shownAfter(uci, mv.san, 'unsure');
       }
       $('#msg').className = 'msg'; $('#msg').textContent = PLAYED_TEXT.unsure;
+      offerShow(row, peek);
       return again();
     }
     if (verdict === 'good') {   // no try lost: say so and ask for the move the step is about; the second time it is shown
@@ -11145,7 +11227,7 @@ function vCourse(L, i, score) {
     open = false; const sid = SID;
     if (how === 'good' && !score.by[i]) { score.by[i] = { f: 0, skip: true }; keep(); }
     $('#msg').className = how === 'wrong' ? 'msg bad' : how === 'good' ? 'msg ok' : 'msg';
-    $('#msg').textContent = how === 'unsure' ? PLAYED_TEXT.unsure : how === 'good' ? (st.plan ? PLAYED_TEXT.planMove(san, st.accept[0]) : PLAYED_TEXT.lessonMove(san, st.accept[0])) : `${san} is not it.`;
+    $('#msg').textContent = how === 'shown' ? 'Answer' : how === 'unsure' ? PLAYED_TEXT.unsure : how === 'good' ? (st.plan ? PLAYED_TEXT.planMove(san, st.accept[0]) : PLAYED_TEXT.lessonMove(san, st.accept[0])) : `${san} is not it.`;
     await board.set(st.fen, false); if (left()) return; paint();
     const a = new Chess(st.fen).move(st.accept[0]); board.arrow(a.from + a.to, 'good');
     $('#why').innerHTML = `<div class="helpbox"><p><b><span>The move:</span> <span data-notr>${esc(st.accept[0])}</span></b></p>${[].concat(st.why).map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
@@ -11220,7 +11302,19 @@ async function whyWrong(before, uci, me, mine = null) {
 }
 
 // Is the move he played in an exercise good enough (js/played.js)? accept: the stored answers as UCI, the best first. The answer comes in 3 s.
-const judgeNow = (fen, uci, accept, o = {}) => judgePlayed({ fen, uci, accept, search: engine.search, ...engine.retryDepth(), ...o });
+const judgeNow = (fen, uci, accept, o = {}) => judgePlayed({ fen, uci, accept, search: gradeSearch(), ...engine.retryDepth(), ...o });
+// The searches of one grade, dropped when "Show me" lets the check go or the screen is left (js/engine.js grading). ?dev:
+// window.__ct.retrySearch stands in for the engine, so the e2e can make a check slow or fail.
+const gradeSearch = () => engine.grading(window.__ct && window.__ct.retrySearch);
+// a check under way: "Show me" once it runs long (js/bscreen.js slowCheck) -> its value, or { ok: null, shown: true }
+const waited = (work, row = $('#act')) => slowCheck(work, { row, drop: engine.dropGrades });
+// "Show me" where there is no verdict: the best move on the position. His own move is not judged and nothing is counted
+function peekAnswer(fen, uci, onNext) {
+  const b = board; b.disable();
+  bsSet(view, 'wrong', { msg: 'Answer', say: `The best move was ${uciToSan(fen, uci)}.`, prompt: '', why: '', small: '', act: btns(['nx', 'Next']) });
+  $('#nx').onclick = onNext;
+  b.set(fen, false).then(() => { if (b === board) b.arrow(uci, 'good'); });
+}
 
 /* ---- is it safe to take? ---- */
 let L2 = null;
@@ -11295,9 +11389,9 @@ function threatStep(L, list, i, right) {
     $('#show').onclick = () => { giveUp(); $('#show').click(); };
   };
   // the end of a step: one word, one sentence; "Show me" plays the line
-  const answer = ({ ok, uci, say, small = '', from, moves, next }) => {
+  const answer = ({ ok, uci, say, small = '', from, moves, next, quiet = false }) => {
     board.disable(); board.clearMarks();
-    if (ok) sfx.good(); else sfx.bad();
+    if (ok) sfx.good(); else if (!quiet) sfx.bad();
     const [id, label, fn] = next;
     const paint = () => {
       bsSet(view, ok ? 'right' : 'wrong', { msg: ok ? 'Right' : uci ? 'Not this' : 'Answer', say, why: '', small, act: btns(['show', 'Show me', 'alt'], [id, label]) });
@@ -11322,16 +11416,27 @@ function threatStep(L, list, i, right) {
     answer({ ok, uci, say: ok ? said || 'That deals with it.' : short ? why : best, small: ok ? (hinted ? 'With a hint it counts as a miss.' : '') : short ? esc(best) : why ? esc(why) : '',
       from: x.fen, moves: x.defendPv, next: ['nx', 'Next', () => threatStep(L, list, i + 1, right)] });
   };
+  // "Show me" when a check runs long or fails: the step's answer. His move is not judged; the position goes back with the move on it
+  const peek = async () => {
+    if (stage === 3) return;
+    const one = stage === 1, fen = one ? x.nullFen : x.fen, line = one ? x.threatPv : x.defendPv;
+    okAll = false; if (!one) stage = 3; // (not found, so not counted as found)
+    answer({ ok: false, quiet: true, uci: null, say: one ? `His threat is ${x.threatSan}.` : `The best answer is ${x.defendSan}.`, from: fen, moves: line,
+      next: one ? ['s2', 'Now stop it', () => { stage = 2; ask(); position(); }] : ['nx', 'Next', () => threatStep(L, list, i + 1, right)] });
+    await board.set(fen, false); if (sid === SID && $('.bs').dataset.bs !== 'show') board.arrow(line[0], 'good');
+  };
   async function move(uci) {
     if (stage === 3) return;
+    clearOffer($('#act'));
     if ($('#retry')) ask();
     const at = stage, fen = at === 1 ? x.nullFen : x.fen, stored = at === 1 ? x.threat : x.defend;
     if (stored.includes(uci)) return at === 1 ? finish1(true, uci) : finish2(true, uci);
     // another move: searched against the stored one before anything is said (js/played.js)
     board.disable(); bsSet(view, 'checking', { msg: 'Checking…', act: '' });
-    const j = await judgeNow(fen, uci, stored);
+    const j = await waited(judgeNow(fen, uci, stored));
     if (sid !== SID || stage !== at) return;
-    if (j.ok == null) { ask(); $('#msg').textContent = PLAYED_TEXT.unsure; await position(); return; }
+    if (j.shown) return peek();
+    if (j.ok == null) { ask(); $('#msg').textContent = PLAYED_TEXT.unsure; offerShow($('#act'), peek); await position(); return; }
     if (j.ok) return at === 1 ? finish1(true, uci, PLAYED_TEXT.also(uciToSan(fen, uci), x.threatSan)) : finish2(true, uci, '', PLAYED_TEXT.also(uciToSan(fen, uci), x.defendSan));
     if (at === 1) {
       tries++;
@@ -11396,16 +11501,25 @@ function gameLessonSession(L, list, i, right) {
     showBelowBoard($('#msg'));
   };
   const reset = async () => { await board.set(x.fen, false); if (x.last) board.lastMove(x.last); };
+  // "Show me" when a check runs long or fails: the lesson's move; this one is not judged
+  const peek = async () => {
+    if (done) return;
+    $('#msg').className = 'msg'; $('#msg').textContent = `The move was ${x.bestSan}.`;
+    finish(false);
+    await reset(); board.arrow(x.best, 'good');
+  };
   async function attempt(uci) {
     if (done) return;
+    clearOffer($('#act'));
     let j = null;
     if (!x.accept.includes(uci)) {   // searched before anything is said (js/played.js): a good move is never called wrong
       board.disable();
       $('#msg').className = 'msg'; $('#msg').textContent = 'Checking…';
       const sidA = SID;
-      j = await judgeNow(x.fen, uci, x.accept);
+      j = await waited(judgeNow(x.fen, uci, x.accept));
       if (done || sidA !== SID || !$('#msg')) return;
-      if (j.ok == null) { $('#msg').textContent = PLAYED_TEXT.unsure; await reset(); board.enable(x.color); return; }
+      if (j.shown) return peek();
+      if (j.ok == null) { $('#msg').textContent = PLAYED_TEXT.unsure; offerShow($('#act'), peek); await reset(); board.enable(x.color); return; }
       if (j.ok && j.tried !== 100) {
         const san = uciToSan(x.fen, uci);
         $('#msg').className = 'msg ok';
@@ -11433,7 +11547,7 @@ function gameLessonSession(L, list, i, right) {
 
 /* ---- endgames ---- */
 // the rook-endgame course (js/rookcui.js; its lessons js/rookcdata.js, its cache data/rookc-tb.json): progress in S.meta.rookc
-const ROOKC = makeRookCUI({ judge: (fen, uci, accept) => judgeNow(fen, uci, accept), S, view, $, esc, topbar, go, at: AT, fresh: () => !FROM, enterSession, cleanup, sfx, saveMeta, addXP, resultScreen, paceStart, moveSound, uciToSan, winFor, daily,
+const ROOKC = makeRookCUI({ judge: (fen, uci, accept) => judgeNow(fen, uci, accept), drop: engine.dropGrades, S, view, $, esc, topbar, go, at: AT, fresh: () => !FROM, enterSession, cleanup, sfx, saveMeta, addXP, resultScreen, paceStart, moveSound, uciToSan, winFor, daily,
   sid: () => SID, board: () => board, makeBoard: (el, o) => (board = new Board(el, o)), demo: (el, o) => boardDemo(el, o), search: (f, o) => engine.search(f, o), whyWrong });
 const SLOW = makeSlowUI({ S, view, $, esc, topbar, go, cleanup, sfx, saveMeta, addXP, resultScreen, skeleton: () => motion.skeleton('drill'), ensurePuzzles, solvePuzzle, puzState, markSeen, grade, store, daily,
   dueItems, positionCandidates, myLevel, villains: () => villainStats(), localDate, addDays, engine, sid: () => SID, setTab, paceStart, paceCount, paceStop });

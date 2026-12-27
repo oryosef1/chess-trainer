@@ -5,7 +5,7 @@ import { Chess } from '../lib/chess.js';
 import { fensOf, winFor, takenOf, PIECE_NAME, sameMove } from './core.js';
 import * as R from './reply.js';
 import { T } from './replytext.js';
-import { bsSet, btns, showLine, menuAdd } from './bscreen.js';
+import { bsSet, btns, showLine, menuAdd, slowCheck, offerShow } from './bscreen.js';
 import { bcId } from './bc.js';
 import { threatLine } from './facts.js';
 import { PLAYED_TEXT } from './played.js';
@@ -132,12 +132,11 @@ export function makeReplyUI(env) {
     if (M.win && M.type !== 'mate' && M.type !== 'mateThreat') rows.push(T.wins(M.win));
     return rows;
   }
-  const engineFor = (fen, o) => (window.__ct && window.__ct.rcEngine ? Promise.resolve(window.__ct.rcEngine(fen, o)) : env.engine.search(fen, o));
   // is the move he played an answer as good as the engine's? A stored answer is; any other move, quiet ones too, is searched against the
   // stored reply (js/played.js). -> true | false | null (couldn't check)
   async function judge(g, it, uci) {
     if (R.rcAccepts(g, it, uci) === true) return true;
-    return (await env.judge(fensOf(g)[it.ply + 1], uci, [it.reply], { search: engineFor })).ok;
+    return (await env.judge(fensOf(g)[it.ply + 1], uci, [it.reply], { search: env.engine.grading(window.__ct && (window.__ct.rcEngine || window.__ct.retrySearch)) })).ok;
   }
   function ask(it, g, x, { header, onGraded, onNext }) {
     env.puzzleLayout(header);
@@ -175,11 +174,15 @@ export function makeReplyUI(env) {
     async function answer(uci) {
       if (finished || busy) return; busy = true; board.disable(); delete document.body.dataset.rcReady;
       bsSet(view, 'checking', { msg: T.checking });
-      const ok = await judge(g, it, uci); if (!alive(sid)) return;
+      const ok = await slowCheck(judge(g, it, uci), { row: $('#act'), drop: env.engine.dropGrades }); if (!alive(sid)) return;
+      if (ok && ok.shown) return peek();
       if (ok != null) return finish(ok, uci);
       await board.set(fen1, false); if (!alive(sid)) return;
       board.arrow(it.uci, 'warning'); bsSet(view, 'ask', { msg: PLAYED_TEXT.unsure }); busy = false; board.enable(him); document.body.dataset.rcReady = '1';
+      offerShow($('#act'), peek);
     }
+    // "Show me" where the check ran long or failed: the reply, nothing graded
+    function peek() { if (finished) return; finished = true; env.peek(fen1, it.reply, onNext); }
     async function finish(ok, uci, saidSafeOnBlunder = false) {
       if (finished) return; finished = true; board.disable();
       ok ? env.sfx.good() : env.sfx.bad(); onGraded(ok);

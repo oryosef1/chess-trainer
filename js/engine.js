@@ -1,5 +1,6 @@
 // Stockfish in a worker, with a one-at-a-time queue.
 import { pickLines, fillLines, exactFirst } from './pv.js';
+import { LIMIT } from './retry.js';
 // Two engines: 'lite' (2 MB, small evaluation net) and 'full' (100 MB, the strong net, downloaded once).
 // Searches are node-limited; how many nodes each kind of search gets depends on this device's measured speed.
 let worker = null, listeners = [], ready = null, kindNow = null;
@@ -215,8 +216,8 @@ export function budget(job) {
 // the lite engine depth 12 in 38 / 89 ms, depth 14 in 103 / 212 ms, depth 16 in 349 / 737 ms. So: full 16 (floor 14), lite 14 (floor 12),
 // within 1.5 s; a recent phone (full, several threads) is faster than that one thread. Since 2026-12-24 lite searches to 16 too (floor 14):
 // at 14 it took many good moves for wrong (the numbers: js/retry.js MARGIN). A slow phone that does not reach 16 in time is graded at 14+.
-// total: every search of one grading ends this long after his tap (3 s full, 4 s lite: a slow phone's lite engine); past it, "couldn't check".
-export const retryDepth = () => ({ depth: 16, floor: 14, movetime: 1500, total: kind() === 'full' ? 3000 : 4000 });
+// total: every search of one grading ends this long after the engine is up (js/retry.js LIMIT); past it, "couldn't check".
+export const retryDepth = () => ({ depth: 16, floor: 14, movetime: 1500, total: LIMIT });
 export const label = () => (kind() === 'full' ? 'Stockfish 19 (full)' : 'Stockfish 19 lite') + (threads() > 1 ? `, ${threads()} cores` : '');
 
 // Lines come back in White's point of view, like the stored analysis.
@@ -225,7 +226,23 @@ export const label = () => (kind() === 'full' ? 'Stockfish 19 (full)' : 'Stockfi
 // are skipped (they answer with no lines), so they don't slow the next screen; background searches ignore cancelAll.
 let gen = 0, held = 0, running = null;
 const fgQ = [], bgQ = [];
-export function cancelAll() { gen++; standOff(); }
+export function cancelAll() { gen++; dropGrades(); standOff(); }
+// The search a grade of his move asks (js/retry.js gradeMove), one for each move graded. up(): an engine runs (its start is no part of the
+// grade's time). restart(): after a failed check, the engines afresh, unless background work has one. dropGrades() ends the grades under way
+// (he asked to be shown the move, or left the screen): their searches answer { gone: true }. stub: a stand-in for search() (?dev).
+let grades = 0;
+export function dropGrades() { grades++; cancelOwner('grade'); }
+export function grading(stub = null) {
+  const born = grades, gone = () => born !== grades, GONE = () => ({ b: null, l: [], gone: true });
+  const ask = async (fen, o) => {
+    if (gone()) return GONE();
+    try { const r = await (stub ? stub(fen, o) : search(fen, { ...o, owner: 'grade' })); return gone() ? GONE() : r; }
+    catch (e) { if (gone()) return GONE(); throw e; }
+  };
+  ask.up = async () => { if (!stub) await start(); };
+  ask.restart = () => { if (!stub && !running) restart(); };
+  return ask;
+}
 // The searches of one owner only (the analysis board opened over a screen, when it closes): the queued ones answer with no lines at once,
 // the running one is stopped and answers with no lines; everyone else's searches go on.
 export function cancelOwner(owner) {

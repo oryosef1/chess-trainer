@@ -3,7 +3,7 @@
 // two moves of his own the engine must reject; the retry moments and Next mistake. (The deep check going on through a Retry: resumesearch.test.mjs.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gradeTry, gradeMove, closer, repairs, keeps, goodEnough, confirmRight, sameMove, nextPly, nearestPly, TOL, MARGIN, CONFIRM } from '../js/retry.js';
+import { gradeTry, gradeMove, closer, repairs, keeps, goodEnough, confirmRight, sameMove, nextPly, nearestPly, TOL, MARGIN, CONFIRM, LIMIT } from '../js/retry.js';
 import { gradeKey } from '../js/keyrev.js';
 import { LiteWorker, haveLite } from '../tools/sfnode.mjs';
 import { readFileSync } from 'node:fs';
@@ -95,6 +95,40 @@ test('gradeMove: a result still below the floor after the second search is no gr
   assert.equal((await gradeMove({ fen: 'x', uci: 'g1f3', me: 'w', lines, search: low, total: 3000, start: Date.now() - 5000 })).right, null);
 });
 
+// A slow engine is not an error: the limit is long, it counts from when the engine is up, and only a real failure is "couldn't check"
+const fine = { l: [L(40, ['e2e4'], 16), L(38, ['g1f3'], 16)] }, asked = { fen: 'x', uci: 'g1f3', me: 'w', lines, depth: 16, floor: 14, movetime: 1500 };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+test('gradeMove: a search that takes 8 s ends in a verdict', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const p = gradeMove({ ...asked, search: () => new Promise(r => setTimeout(() => r(fine), 8000)) });
+  t.mock.timers.tick(8000);
+  assert.equal((await p).right, true);
+});
+test('gradeMove: the time counts from when the engine is up, not from his tap', async () => {
+  const search = async () => { await sleep(60); return fine; };
+  search.up = () => sleep(250);
+  assert.equal((await gradeMove({ ...asked, search, total: 200, start: Date.now() })).right, true);
+});
+test('gradeMove: an engine that failed is started afresh and the same move checked once more, only then "couldn\'t check"', async () => {
+  let calls = 0, restarts = 0;
+  const made = f => { const s = async (...a) => { calls++; return f(...a); }; s.restart = () => { restarts++; }; calls = 0; restarts = 0; return s; };
+  for (const bad of [() => { throw new Error('engine gone'); }, () => ({ b: null, l: [] })]) {
+    const once = made(() => (calls === 1 ? bad() : fine));
+    assert.equal((await gradeMove({ ...asked, search: once })).right, true); assert.equal(restarts, 1);
+    const never = made(bad), x = await gradeMove({ ...asked, search: never });
+    assert.equal(x.right, null); assert.deepEqual([calls, restarts], [2, 1]);
+  }
+  let ups = 0; const late = made(() => fine); late.up = async () => { if (!ups++) throw new Error('Engine did not start'); };
+  assert.equal((await gradeMove({ ...asked, search: late })).right, true); assert.deepEqual([ups, restarts], [2, 1]);
+  // a silent engine was already run again on a fresh one by js/engine.js: not a third and fourth time here
+  const mute = made(() => { throw Object.assign(new Error('The engine stopped answering'), { silent: true }); });
+  assert.equal((await gradeMove({ ...asked, search: mute })).right, null); assert.deepEqual([calls, restarts], [1, 0]);
+  // a check dropped on purpose (Show me, or the screen left) and a result too shallow are not failures: nothing is started again
+  for (const r of [{ b: null, l: [], gone: true }, { l: [L(40, ['e2e4'], 9), L(38, ['g1f3'], 9)] }]) {
+    const s = made(() => r); assert.equal((await gradeMove({ ...asked, search: s })).right, null); assert.equal(restarts, 0);
+  }
+});
+
 test('a grade from a search has a margin over the rule; the stored lines and the move he played in the game do not', async () => {
   assert.equal(MARGIN, 2);
   const at = v => winFor(L(50, []), 'w') - winFor(L(v, []), 'w'); // how far a line at v centipawns is below the best (+50), in win %
@@ -122,7 +156,8 @@ after(() => LiteWorker.killAll());
 test('the lite engine at its Retry depth rejects a move that hangs a piece and one that loses to a 6-ply tactic (two real games)', { skip: !haveLite() && 'no engine' }, async () => {
   const engine = await import('../js/engine.js');
   const D = engine.retryDepth();
-  assert.deepEqual(D, { depth: 16, floor: 14, movetime: 1500, total: 4000 });
+  assert.deepEqual(D, { depth: 16, floor: 14, movetime: 1500, total: LIMIT });
+  assert.equal(LIMIT, 15000);
   for (const k of ['hang', 'tactic']) {
     const x = RJ[k];
     const r = await gradeMove({ fen: x.fen, uci: x.uci, me: x.me, lines: [], search: (f, o) => engine.search(f, o), ...D });
@@ -130,6 +165,16 @@ test('the lite engine at its Retry depth rejects a move that hangs a piece and o
     const ok = await gradeMove({ fen: x.fen, uci: x.best, me: x.me, lines: [], search: (f, o) => engine.search(f, o), ...D });
     assert.equal(ok.right, true, `${k}: the best move ${x.best} is right`);
   }
+});
+
+test('a grade under way is dropped at once (Show me, or the screen left): its search ends and answers "gone"', { skip: !haveLite() && 'no engine' }, async () => {
+  const engine = await import('../js/engine.js'), x = RJ.hang;
+  const ask = engine.grading(); await ask.up();
+  const t0 = Date.now(), p = ask(x.fen, { multipv: 2, only: [x.uci, x.best], depth: 40, movetime: 20000 });
+  setTimeout(engine.dropGrades, 300);
+  assert.deepEqual(await p, { b: null, l: [], gone: true }); assert.ok(Date.now() - t0 < 3000, `ended at once: ${Date.now() - t0} ms`);
+  assert.equal((await ask(x.fen, { depth: 8 })).gone, true, 'and nothing more is searched for it');
+  assert.ok((await engine.grading()(x.fen, { depth: 8 })).l.length, 'the next grade is its own');
 });
 
 test('deeper(): of two runs of one search, the one whose exact first line went deeper', async () => {

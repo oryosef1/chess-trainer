@@ -53,15 +53,27 @@ test('a real mistake is wrong, and its sentence comes from the line that judged 
   assert.match(provenWhy(j), /^Bxf7\+\??.*Kxf7/);
 });
 
-test('a search that fails or does not finish is never "wrong"', async () => {
+test('a search that fails or does not finish is never "wrong"', async t => {
   const fail = async () => { throw new Error('no engine'); };
   const j = await judgePlayed({ fen: OPENING, uci: 'f2f3', accept: ['c1g5'], search: fail });
   assert.equal(j.ok, null);
   assert.equal(provenWhy(j), '');
-  const t0 = Date.now();
-  const slow = await judgePlayed({ fen: OPENING, uci: 'f2f3', accept: ['c1g5'], total: 60000, search: () => new Promise(() => {}) });
-  assert.equal(slow.ok, null);
-  assert.ok(Date.now() - t0 < WAIT + 500, 'the wait is capped whatever the caller asks');
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  let slow;
+  judgePlayed({ fen: OPENING, uci: 'f2f3', accept: ['c1g5'], total: 60000, search: () => new Promise(() => {}) }).then(r => { slow = r; });
+  t.mock.timers.tick(WAIT + 500);
+  await new Promise(r => setImmediate(r));
+  assert.ok(slow && slow.ok === null, 'the wait is capped whatever the caller asks');
+});
+
+test('a slow or once-failed engine still says its verdict: WAIT is long, and the engine is started afresh once', async () => {
+  assert.equal(WAIT, 15000);
+  let calls = 0, restarts = 0;
+  const table = engine({ f2f3: { v: 30, reply: ['g8f6'] }, c1g5: { v: 30, reply: ['g8f6'] } });
+  const search = async (f, o) => { if (!calls++) throw new Error('engine gone'); return table(f, o); };
+  search.restart = () => { restarts++; }; search.up = async () => {};
+  assert.equal((await judgePlayed({ fen: OPENING, uci: 'f2f3', accept: ['c1g5'], search })).ok, true);
+  assert.equal(restarts, 1);
 });
 
 test('a move short of a much bigger win still counts when it wins material and stays clearly winning', async () => {

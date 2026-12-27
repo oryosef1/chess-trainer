@@ -2,14 +2,14 @@
 // Right when the move is a stored answer or mates; else it is searched together with the stored best, to one depth, as the game review's
 // Retry grades it (js/retry.js gradeMove: within TOL + MARGIN); a move under that still counts when he stays clearly winning after it
 // (js/punwin.js winsClearly). Wrong is said only by such a search, and only its own line may say why. A search that fails or is not done
-// within WAIT is "couldn't check", never wrong.
+// within WAIT (the engine's start apart) is "couldn't check", never wrong.
 import { Chess } from '../lib/chess.js';
 import { winFor } from './core.js';
-import { gradeMove, sameMove } from './retry.js';
+import { gradeMove, sameMove, LIMIT } from './retry.js';
 import { winsClearly, matesNow, CLEAR_WIN } from './punwin.js';
 import { wrongWhy } from './explain.js';
 
-export const WAIT = 3000; // ms from his move to the verdict, at most
+export const WAIT = LIMIT; // ms a check may take once the engine is up, at most
 
 const moveOf = (fen, u) => { try { return new Chess(fen).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { return null; } };
 export const uciOf = (fen, san) => { try { const m = new Chess(fen).move(san); return m.from + m.to + (m.promotion || ''); } catch (e) { return ''; } };
@@ -25,6 +25,7 @@ export async function judgePlayed({ fen, uci, accept = [], played = null, credit
   if (matesNow(fen, uci)) return out(true, { tried: 100, best: 100 });
   let lines = [];
   const seen = async (f, o) => { const r = await search(f, o); if (r && r.l) lines = r.l; return r; };
+  seen.up = search && search.up; seen.restart = search && search.restart;
   const opt = { total: Math.min(total, WAIT) };
   if (depth) opt.depth = depth; if (floor) opt.floor = floor; if (movetime) opt.movetime = movetime;
   const g = await gradeMove({ fen, uci, me, lines: accept.length ? [{ pv: [accept[0]] }] : [], played, search: seen, ...opt });

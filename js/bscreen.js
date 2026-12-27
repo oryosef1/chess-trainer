@@ -141,6 +141,30 @@ export function barGuard(root) {
 // After the first Hint the same button shows the answer, and it says so before it is pressed (keep the label in the screen's ask() too)
 export const hintNext = (label = 'Show move') => { const b = document.querySelector('#hintb, #hint'); if (b) b.textContent = label; };
 
+/* ---------------- a check that takes long ---------------- */
+// A slow engine is no error: after a few seconds "Show me" takes the quiet buttons' place and works at once; after a check that
+// failed it stands there beside trying again. Using it is never a miss (the screen grades nothing for it).
+export const SLOW_AFTER = 3000;
+export function offerShow(row, onShow) {
+  if (!row) return;
+  clearOffer(row);
+  const quiet = [...row.querySelectorAll('button.alt')]; quiet.forEach(b => { b.style.display = 'none'; });
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'alt'; b.id = 'checkshow'; b.textContent = 'Show me';
+  row.insertBefore(b, row.firstChild);
+  row.offShow = () => { row.offShow = null; b.remove(); quiet.forEach(x => { x.style.display = ''; }); };
+  b.onclick = () => { clearOffer(row); onShow(); };
+}
+export const clearOffer = row => { if (row && row.offShow) row.offShow(); };
+// work: the check under way; drop: lets it go. -> its value, or { ok: null, shown: true } when "Show me" was tapped first
+export function slowCheck(work, { row, drop, delay = SLOW_AFTER }) {
+  clearOffer(row);
+  return new Promise((done, fail) => {
+    const t = setTimeout(() => offerShow(row, () => { done({ ok: null, shown: true }); drop(); }), delay);
+    const end = () => { clearTimeout(t); clearOffer(row); };
+    work.then(v => { end(); done(v); }, e => { end(); fail(e); });
+  });
+}
+
 /* ---------------- the screen ---------------- */
 // header: the top bar; the question (#prompt) stands above the instruction or note (#msg); before: what stands above the board on every state; nav: the step buttons under it; extra: above the task
 export const bsHtml = (header, { before = '', nav = '', extra = '', small = '' } = {}) => `${header}<div class="boardwrap">${before}<div class="board" id="b"></div>${nav}</div>

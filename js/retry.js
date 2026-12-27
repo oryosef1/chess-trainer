@@ -6,6 +6,9 @@
 import { winFor, sameMove } from './core.js';
 
 export const TOL = 5;
+// Every search of one grading ends this long after it began, with the engine up. A slow engine is not an error: a shorter limit (3 and 4 s until
+// 2026-12-27) refused good tries on a busy computer. Past a few seconds the screen offers to show the move (js/bscreen.js slowCheck).
+export const LIMIT = 15000;
 // A grade from a search here gets 2 more (stored lines, searched far deeper, do not): a wrong "Not this" on a good move is worse than letting a
 // slightly weak one pass. Measured 2026-12-24 on every legal move of 47 review moments (30 games of the backup; 834 searched moves: 98 good,
 // within 5 of the best by native Stockfish depth 18, 590 real mistakes, 10 or more below), good moves refused / real mistakes accepted:
@@ -92,14 +95,18 @@ export function gradeTry({ uci, me, lines = [], pair = null, end = null, floor =
 // `depth` within `movetime` ms, and again to `floor` when that came back shallower. A result still shallower than `floor` is no grade.
 // Every search ends by `total` ms after `start` (his tap): past it, "couldn't check". search(fen, opts) is the engine's (js/engine.js
 // search). A search that fails, comes back empty or too shallow, or not in time gives right: null ("couldn't check"), never "wrong".
-export async function gradeMove({ fen, uci, me, lines = [], end = null, search, depth = 14, floor = 12, movetime = 1500, total = 4000, start = null, played = null, tol: rule = null }) {
+// The app's own search (js/engine.js grading) has up() and restart(): with up() the time counts from when the engine is up (its start is not
+// part of the check), and a search that failed (threw, or answered with no lines) is checked once more on an engine started afresh.
+export async function gradeMove({ fen, uci, me, lines = [], end = null, search, depth = 14, floor = 12, movetime = 1500, total = LIMIT, start = null, played = null, tol: rule = null }) {
   // a grade from this search allows MARGIN on top of the rule; never for the move he played in the game (it is asked about because it was weak).
   // rule: the caller's own tolerance, taken as it is (an opening move from memory, js/openfair.js)
   const tol = rule != null ? rule : TOL + (played && sameMove(uci, played) ? 0 : MARGIN);
   const g0 = gradeTry({ uci, me, lines, end, floor });
   if (g0.right != null) return { ...g0, depth: Math.min(...[lines[0], ...lines.filter(l => l.pv && sameMove(l.pv[0], uci))].filter(Boolean).map(l => l.dp || 0)) };
-  const deadline = (start == null ? Date.now() : start) + total, left = () => deadline - Date.now();
+  let deadline = 0; const left = () => deadline - Date.now();
   const no = (why, d = 0) => ({ right: null, tried: null, best: null, after: null, from: null, depth: d, error: why });
+  let failed = false; // the engine itself: worth one more try (a slow or shallow search is not)
+  const lost = r => { failed = !r.gone; return r.gone ? 'dropped' : 'no lines'; }; // (gone: the screen dropped the check)
   const dOf = x => (x && x.l && x.l.length ? Math.min(...x.l.map(l => l.dp || 0)) : 0);
   // one search, answered by the deadline (null when not): the engine's own search may go on, within the movetime it was given
   const timed = p => new Promise((res, rej) => { const t = setTimeout(() => res(null), Math.max(0, left())); p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); }); });
@@ -107,16 +114,16 @@ export async function gradeMove({ fen, uci, me, lines = [], end = null, search, 
   const deepRun = async (o, n) => {
     if (left() < 50) return 'no time left';
     let r = await timed(search(fen, { ...o, depth, movetime: Math.round(Math.min(movetime, left())) }));
-    if (!r) return 'no time left'; if (!r.l || r.l.length < n) return 'no lines';
+    if (!r) return 'no time left'; if (!r.l || r.l.length < n) return lost(r);
     if (dOf(r) < floor) {
       if (left() < 50) return `depth ${dOf(r)} below ${floor}, no time left`;
       r = await timed(search(fen, { ...o, depth: floor, movetime: Math.round(left()) }));
-      if (!r) return 'no time left'; if (!r.l || r.l.length < n) return 'no lines';
+      if (!r) return 'no time left'; if (!r.l || r.l.length < n) return lost(r);
       if (dOf(r) < floor) return `depth ${dOf(r)} below ${floor}`;
     }
     return r;
   };
-  try {
+  const look = async () => {
     let best = lines.length && lines[0].pv && lines[0].pv[0] ? lines[0].pv[0] : null;
     if (!best || sameMove(best, uci)) { // the best move first (nothing stored, or his move is the stored best, too shallow), then his move against it
       const r0 = await deepRun({ multipv: 3 }, 1);
@@ -129,7 +136,19 @@ export async function gradeMove({ fen, uci, me, lines = [], end = null, search, 
     if (typeof r === 'string') return no(r);
     const gr = gradeTry({ uci, me, pair: r.l, tol });
     return gr.right == null ? no('his move not in the search', dOf(r)) : { ...gr, depth: dOf(r) };
-  } catch (e) { return no(String(e && e.message || e)); }
+  };
+  const once = async () => {
+    failed = false;
+    try {
+      if (search.up) await search.up();
+      deadline = (search.up || start == null ? Date.now() : start) + total;
+      return await look();
+    } catch (e) { failed = !(e && (e.gone || e.silent)); return no(String(e && e.message || e)); } // (silent: js/engine.js has run it again on a fresh engine already)
+  };
+  const out = await once();
+  if (out.right != null || !failed || !search.restart) return out;
+  search.restart();
+  return once();
 }
 
 // A move about to be called right although it is not the best and loses nearly as much as the rule allows is looked at once more, deeper:

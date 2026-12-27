@@ -10,7 +10,7 @@ import { Chess } from '../lib/chess.js';
 import * as R from './rookc.js';
 import { LESSONS, CARDS_LESSON, CARD_WHY } from './rookcdata.js';
 import { T } from './rookctext.js';
-import { bsHtml, bsSet, btns, showLine, menuAdd, moveSay, hintNext } from './bscreen.js';
+import { bsHtml, bsSet, btns, showLine, menuAdd, moveSay, hintNext, slowCheck, offerShow } from './bscreen.js';
 import { contentId } from './resume.js';
 import { provenWhy, PLAYED_TEXT } from './played.js';
 
@@ -320,9 +320,10 @@ export function makeRookCUI(env) {
       let j = null;
       if (C.src !== 'tb') {
         bsSet(view, 'checking', { msg: 'Checking your move…', act: '' });
-        j = await env.judge(C.fen, uci, C.ok); if (gone()) return;
+        j = await slowCheck(env.judge(C.fen, uci, C.ok), { row: view.querySelector('#act'), drop: env.drop }); if (gone()) return;
+        if (j.shown) { busy = false; return show(best); }
         if (j.ok) { env.sfx.good(); end(true); verdict(true, PLAYED_TEXT.also(env.uciToSan(C.fen, uci), env.uciToSan(C.fen, best)), best); busy = false; return; }
-        if (j.ok == null) { await board.set(C.fen, false); if (gone()) return; ask(); $('#msg').textContent = PLAYED_TEXT.unsure; busy = false; board.enable(C.me); return; }
+        if (j.ok == null) { await board.set(C.fen, false); if (gone()) return; ask(); $('#msg').textContent = PLAYED_TEXT.unsure; offerShow(view.querySelector('#act'), () => show(best)); busy = false; board.enable(C.me); return; }
       }
       tries++; keep(); env.sfx.bad();
       await board.set(C.fen, false); if (gone()) return;
