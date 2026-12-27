@@ -248,9 +248,14 @@ export async function noends({ url, browser }) {
         await ctx.route(/data\/conv-ok\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"games":[],"items":{}}' }));
         await openApp(page, 'today'); await loadBackup(page, backup);
         await page.evaluate(() => { window.__ct.S.meta.convOk = {}; location.hash = 'pundrill'; });
-        const said = await told(() => !!document.querySelector('#again') && !!document.querySelector('#hub'));
-        check(dev, 'punish drill with nothing checkable: says so, with a way on', said && /Could not check these now/.test(await view()), await view());
+        // (no engine and an empty check file: the positions still prove themselves on the board, so this is an ordinary question)
+        const asked = await told(() => !!document.querySelector('#nothing') && !!window.__tb && !!window.__tb.inputOn);
+        check(dev, 'punish drill with no engine and an empty check file: a question on screen', asked && /Is there a punishment\?/.test(await view()), await view());
         await shot(page, `noends-punishlive-${how}`);
+        if (!asked) return;
+        await page.click('#nothing');
+        const on = await told(() => !!document.querySelector('#nx'));
+        check(dev, 'punish drill with no engine: an answer is judged, and Next goes on', on, await view());
       });
     }
   }

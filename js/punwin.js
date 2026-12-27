@@ -68,7 +68,8 @@ export function mineWinsToo(g, ply) {
 export function mayWin(rec, fen, uci) {
   if (matesNow(fen, uci)) return true;
   const l = rec.lines.find(x => sameMove(x.uci, uci));
-  if (!(rec.top >= CLEAR_WIN)) return rec.top >= WON_AT && (!l || near(rec.top, l.win));
+  // (the record's lines are the engine's best ones: a move it does not hold is no better than the last of them)
+  if (!(rec.top >= CLEAR_WIN)) return rec.top >= WON_AT && near(rec.top, l ? l.win : Math.min(...rec.lines.map(x => x.win)));
   return !l || l.win >= WON_AT;
 }
 // The rule on a move the player tried. -> { ok, win, gap, pv, gain, words } ; gap: how much his chance is below the best move's, pv: a line from

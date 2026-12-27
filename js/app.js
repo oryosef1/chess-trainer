@@ -10140,7 +10140,7 @@ function punAsk(it, g, rec, { header, replay, onGraded, onNext }) {
     if (sid !== SID) return;
     if (J.shown) return peek();
     if (J.unchecked) { // the engine could not look: nothing is called wrong, the move goes back and he goes on
-      offerShow($('#act'), peek);
+      offerShow($('#act'), peek); $('#nothing').style.display = ''; // (an answer that needs no check: it stays beside "Show me")
       await board.set(fen, false); if (sid !== SID || done) return;
       judging = false; board.enable(me); $('#nothing').disabled = false; $('#msg').textContent = PLAYED_TEXT.unsure; return;
     }

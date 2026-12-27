@@ -77,6 +77,8 @@ test('a move within 7 % of the best that stays winning is right, whatever it win
   assert.equal((await judge('d6f4', 88)).ok, false);                       // 9 under: it has to win something
   const low = { ...best, win: 75 };                                        // winning, but not by 80: a move as good still counts
   assert.equal(mayWin(rec(low), fen, 'd6f4'), true);
+  // a move the record does not hold is no better than its last line: under that bar, nothing to search
+  assert.equal(mayWin(rec(low, { uci: 'h4e7', win: 60, pv: ['h4e7'] }), fen, 'd6f4'), false);
   assert.equal((await judge('d6f4', 71, low)).ok, true);
   assert.equal((await judge('d6f4', 66, { ...best, win: 72 })).ok, false); // the win is gone
   assert.equal((await judgeWin({ rec: rec(low, { uci: 'd6f4', win: 71, pv: ['d6f4'] }), fen, uci: 'd6f4', me: 'w', search: noSearch })).ok, true);
