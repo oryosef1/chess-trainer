@@ -5510,7 +5510,7 @@ function openingPanel(el, { moves, startFen, color, exclude = null, fen, leftCol
   const repHtml = (r, prep) => {
     const T = r.tree, P = r.piece;
     const cr = PICS.crestOf(T);
-    let x = `<p class="opnrep${prep ? ' opnprep' : ''}">${prep ? '<span class="tag acc">Prep</span> ' : ''}<span>In your</span> ${cr ? PICS.img('crest', cr, { size: 26, lang: getLang(), cls: 'crest' }) : ''}<b>${esc(T.name)}</b> · <span>${esc(P.name)}</span></p>`;
+    let x = `<p class="opnrep${prep ? ' opnprep' : ''}">${prep ? '<span class="tag acc">Prep</span> ' : ''}<span>In your</span> ${cr ? PICS.img('crest', cr, { size: 26, lang: getLang(), cls: 'crest' }) : ''}<b>${esc(T.name)}</b> · <bdi>${esc(P.name)}</bdi></p>`;
     if (r.ourMove) x += `<p><span>Your move here:</span> ${sans([r.ourMove])}${r.why ? `<br><small class="soft">${esc(r.why)}</small>` : ''}</p>`;
     else if (r.replies.length) x += `<p><span>He usually plays</span> ${sans(r.replies)}</p>`;
     for (const a of r.also || []) x += `<p class="opnalso"><span>Also yours, in the</span> <b>${esc(a.tree.name)}</b><span>:</span> ${sans([a.ourMove])}</p>`;
