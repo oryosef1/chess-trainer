@@ -132,7 +132,7 @@ export function buildRegistry(T) {
       }
     }
   }
-  return { key: T.key, side: T.side, skip: T.skip || 0, cards, byPos, known, startPos };
+  return { key: T.key, side: T.side, skip: T.skip || 0, cards, byPos, known, startPos, also: T.also || null }; // also: moves that count as right without a card (js/own.js)
 }
 export const cardIdAt = (reg, pos, san) => { for (const id of reg.byPos.get(pos) || []) if (reg.cards.get(id).san === san) return id; return null; };
 // the ids of one piece's cards, in move order
@@ -232,6 +232,7 @@ export function gradeGame({ reg, cards, san, end, today, now }) {
       if (!ids.length) break;
       const hit = ids.find(id => reg.cards.get(id).san === san[i]);
       if (hit) { const k = cards[hit]; if (k && isDue(k, today, now) && (k.learnedAt || 0) < end) grades.push({ id: hit, G: 3 }); }
+      else if (reg.also && reg.also.get(pos)?.has(san[i])) { /* his file's other move here: not a miss, and nothing to grade */ }
       else if (reg.skip && i === reg.skip) break; // (a gambit is a choice: another move where it begins is not a miss of its card)
       else {
         const line = ids.find(id => cards[id] && (cards[id].learnedAt || 0) < end);

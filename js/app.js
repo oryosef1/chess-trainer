@@ -4738,7 +4738,7 @@ function applyRep() {
   for (const T of Object.values(TREES)) {
     if (T.off) continue;
     const r = OWN.applyOwn(T.P, T.order, ownDoc(T), T);
-    if (r) Object.assign(T, { base: T.P, baseOrder: T.order, P: r.P, order: r.order, own: r });
+    if (r) Object.assign(T, { base: T.P, baseOrder: T.order, P: r.P, order: r.order, own: r, also: r.also });
   }
   // White no longer starts 1.e4: what belongs to 1.e4 alone (the Open Sicilian, the Alapin, the gambits, the name) goes, its progress kept
   if (!TREES.white.off && whiteFirst() !== 'e4') {
@@ -4833,7 +4833,8 @@ function ownList(onClose) {
   changesSheet({
     tr: trNow, onClose,
     rows: () => ownChanges().map(c => ({
-      lines: c.t === 'ans' ? [`${OWN.plyText(c.ply, c.san)} instead of ${OWN.plyText(c.ply, c.was)}`] : [c.name, c.removed ? 'Line removed' : 'Line added'],
+      lines: c.t === 'ans' ? [`${OWN.plyText(c.ply, c.san)} instead of ${OWN.plyText(c.ply, c.was)}`]
+        : c.t === 'imp' ? [`${c.n} ${c.n === 1 ? 'line' : 'lines'} from a PGN file`] : [c.name, c.removed ? 'Line removed' : 'Line added'],
       sub: c.T.name,
       undo: () => { ownWrite(c.T, d => OWN.undoChange(d, { t: c.t, k: c.k }, c.T.base || c.T.P, c.T, Date.now())); },
     })),
@@ -5414,7 +5415,8 @@ const egDaysLike = due => { const days = CD.daysBetween(localDate(), due); retur
 // warmFair: the engine is loaded when a move is first asked, so the check after a slip can answer in time.
 let fairWarm = false;
 const warmFair = () => { if (fairWarm || engine.crashed() || (window.__ct && window.__ct.retrySearch)) return; fairWarm = true; engine.search(new Chess().fen(), { nodes: 1000 }).catch(() => { fairWarm = false; }); };
-const fairMove = (T, P, ply, san) => { const pieces = [P, ...allTrees().filter(U => U.side === T.side).flatMap(U => U.P)]; return alsoGood({ lines: pieces.map(x => x.moves), pieces, side: T.side, moves: P.moves.split(' '), ply, san,
+const fairMove = (T, P, ply, san) => { if (T.also?.get(CD.walkPiece(P).pos[ply])?.has(san)) return Promise.resolve(true); // (his file's other move there, js/own.js)
+  const pieces = [P, ...allTrees().filter(U => U.side === T.side).flatMap(U => U.P)]; return alsoGood({ lines: pieces.map(x => x.moves), pieces, side: T.side, moves: P.moves.split(' '), ply, san,
   search: engine.crashed() ? null : (window.__ct && window.__ct.retrySearch) || ((f, o) => engine.search(f, o)) }); };
 const ALSO_SAY = 'Also good. Your line plays another move here.';
 const ALSO_SAY_SHOWN = 'Also good. Now play the move of your line.'; // (when that move is on the screen already)
@@ -7315,7 +7317,7 @@ async function visionRun(kind) {
 const seeLines = learned => planTrees().flatMap(T => (learned ? treeLearned(T) : T.P).filter(P => P.moves.split(' ').length >= 6).map(P => ({ tree: T.key, side: T.side, id: P.id, name: P.name, moves: P.moves, T, P, opening: sharesMoves(T) ? T.name : '' })));
 const seeOther = (l, fen, san) => { const U = otherOpening(activeTrees(), l.T, fen, san); return U ? U.name : null; };
 // his moves in a position that any line of the tree plays there (a transposing line may differ from the one asked)
-const seeAccept = (l, fen) => { const reg = regOf(l.T), ids = reg.byPos.get(CD.posKey(fen)) || []; return ids.map(id => reg.cards.get(id).san); };
+const seeAccept = (l, fen) => { const reg = regOf(l.T), at = CD.posKey(fen), ids = reg.byPos.get(at) || []; return [...ids.map(id => reg.cards.get(id).san), ...(reg.also?.get(at) || [])]; };
 // a line said with no board and no slip counts as a review of the cards of the moves he said: Good, once a day per card (as sparring grades)
 function seeGrade(l, nMine) {
   const reg = regOf(l.T), w = CD.walkPiece(l.P), m = l.moves.split(' '), today = localDate(); let k = 0;
