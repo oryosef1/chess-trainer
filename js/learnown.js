@@ -141,6 +141,23 @@ export function toCheck(P, side, skip, book, seen) {
   }
   return out;
 }
+// the warning to say at a lesson's end (the engine answered after its move was taught): the first of the moves this lesson asked that has one
+// and has not said it, or -1. A move he already knew was warned when it was taught: said again, it would hide this lesson's own
+export const lateWarn = (asked, warned, warn) => [...asked].sort((a, b) => a - b).find(i => !warned.has(i) && warn(i)) ?? -1;
+// looks at these moves (toCheck) one after the other. checking: Map(move -> the look going on now), shared by every run: no move is claimed
+// ahead, so a lesson left and opened again waits for the one being looked at and goes on with the rest; a look with no answer leaves it free
+export async function checkEach(list, checking, { alive, seen, check, keep }) {
+  for (const x of list) {
+    while (checking.has(x.key)) await checking.get(x.key);
+    if (!alive()) return;
+    if (seen(x.key)) continue;
+    const job = check(x).catch(() => null);
+    checking.set(x.key, job);
+    const r = await job;
+    checking.delete(x.key);
+    if (r) keep(x.key, r);
+  }
+}
 export function movesOfLines(pieces) {
   const out = new Set();
   for (const P of pieces) { const m = P.moves.split(' '), { pos } = walkPiece(P); m.forEach((san, i) => out.add(moveKey(pos[i], san))); }

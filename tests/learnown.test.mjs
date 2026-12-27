@@ -3,11 +3,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { moveKey, byMeet, chapterGoal, playedUpTo, plainNote, notesFor, addNotes, isNoteDocOf, dropNotes, noteMap, seenId, checkMove, toCheck,
-  movesOfLines, NOTE_DOC, NOTES_MAX } from '../js/learnown.js';
+  movesOfLines, lateWarn, checkEach, NOTE_DOC, NOTES_MAX } from '../js/learnown.js';
 import { readPgnSync } from '../js/pgntree.js';
 import { chaptersOf } from '../js/ownimport.js';
 import { mergeOwn, isOwnDoc } from '../js/own.js';
-import { walkPiece } from '../js/cards.js';
+import { walkPiece, buildRegistry } from '../js/cards.js';
+import { knownMoves, newPlies } from '../js/openfair.js';
 import { uciToSan } from '../js/core.js';
 
 const L = (id, moves, more = {}) => ({ id, name: id, group: 'Chapter 1', requires: [], moves, from: 0, why: {}, own: id, ...more });
@@ -132,4 +133,38 @@ test('the new sentences with a number are found in Hebrew, for one and for sever
     assert.ok(HE[t], 'no Hebrew: ' + s);
     assert.ok(!/[A-Za-z]/.test(unmaskHe(HE[t], keep)), s);
   }
+});
+
+test("a lesson's late warning is about a move it taught: a weak move four lines share is said once, and hides no newer one", () => {
+  const lines = ['e4 e5 f4 exf4 Nf3 g5 d4', 'e4 e5 f4 exf4 Nf3 d6 d4', 'e4 e5 f4 exf4 Nf3 Nc6 d4', 'e4 e5 f4 exf4 Nf3 Be7 Nc3'].map((m, i) => L('l' + i, m));
+  const reg = buildRegistry({ key: 'w', side: 'w', skip: 0, P: lines }), pos = walkPiece(lines[0]).pos;
+  const weak = new Set([moveKey(pos[2], 'f4'), moveKey(walkPiece(lines[3]).pos[6], 'Nc3')]); // f4: all four lines; Nc3: the last one alone
+  const said = lines.map((P, n) => {
+    const m = P.moves.split(' '), p = walkPiece(P).pos, learned = lines.slice(0, n);
+    const asked = newPlies(P, 0, knownMoves([{ reg, cards: {}, lines: learned, learnedAt: () => 1 }], 0));
+    const i = lateWarn(new Set(asked), new Set(), k => weak.has(moveKey(p[k], m[k])));
+    return i < 0 ? null : m[i];
+  });
+  assert.deepEqual(said, ['f4', null, null, 'Nc3']);
+  assert.equal(lateWarn(new Set([4, 2, 6]), new Set([2]), () => true), 4, 'the first one not said yet, in the order of the moves');
+});
+
+test('the check of a line: left and opened again at once, every move ends up checked, and none twice', async () => {
+  const keys = ['a', 'b', 'c', 'd'].map(key => ({ key })), checking = new Map(), done = {}, searched = [];
+  const run = (alive, answer = k => ({ k })) => checkEach(keys.filter(x => !done[x.key]), checking, { alive, seen: k => !!done[k], keep: (k, r) => { done[k] = r; },
+    check: async x => { searched.push(x.key); await new Promise(r => setTimeout(r, 5)); return answer(x.key); } });
+  let first = true;
+  const one = run(() => first); // the lesson is opened, left while the first move is looked at, and opened again
+  first = false;
+  const two = run(() => true);
+  await Promise.all([one, two]);
+  assert.deepEqual(Object.keys(done).sort(), ['a', 'b', 'c', 'd']);
+  assert.deepEqual(searched, ['a', 'b', 'c', 'd'], 'the move being looked at is waited for, not looked at again');
+  // no answer (the search was dropped), or a search that fails: the move stays free for the next time
+  for (const k of Object.keys(done)) delete done[k];
+  await run(() => true, k => { if (k === 'b') throw new Error('engine'); return k === 'a' ? null : { k }; });
+  assert.deepEqual(Object.keys(done).sort(), ['c', 'd']);
+  assert.equal(checking.size, 0);
+  await run(() => true);
+  assert.deepEqual(Object.keys(done).sort(), ['a', 'b', 'c', 'd']);
 });

@@ -4846,21 +4846,15 @@ function keepChecks(T, found) {
   store.put('deck', id, S.deck[id]).catch(() => {});
 }
 // the moves of his line, looked at while the lesson goes on; the lesson never waits for it
-const checking = new Set();
+const checking = new Map(); // a move being looked at now -> its answer to come
 async function ownCheck(T, P, alive) {
   const search = (window.__ct && window.__ct.retrySearch) || (engine.crashed() ? null : (f, o) => engine.search(f, o));
   if (!search) return;
   const moves = P.moves.split(' '), { fen } = CD.walkPiece(P), book = LO.movesOfLines(T.base || T.P.filter(x => !x.own));
-  const list = LO.toCheck(P, T.side, T.skip, book, (S.deck[LO.seenId(ownDocId(T))] || {}).checks || {}).filter(x => !checking.has(x.key));
-  for (const x of list) checking.add(x.key);
-  const o = { nodes: engine.budget('quick'), multipv: 1 };
-  try {
-    for (const { ply, key } of list) {
-      if (!alive()) break;
-      const r = await LO.checkMove({ search, uciToSan, winFor }, fen, moves, ply, T.side, o);
-      if (r) keepChecks(T, { [key]: r });
-    }
-  } finally { for (const x of list) checking.delete(x.key); }
+  const seen = () => (S.deck[LO.seenId(ownDocId(T))] || {}).checks || {};
+  const h = { search, uciToSan, winFor }, o = { nodes: engine.budget('quick'), multipv: 1 };
+  await LO.checkEach(LO.toCheck(P, T.side, T.skip, book, seen()), checking, { alive, seen: k => !!seen()[k],
+    check: x => LO.checkMove(h, fen, moves, x.ply, T.side, o), keep: (key, r) => keepChecks(T, { [key]: r }) });
 }
 // a line in a lesson or on its page: his notes, the engine's word on a move of his line, in how many of his games he got this far
 function ownLesson(T, P) {
@@ -6016,7 +6010,7 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
   const P = { ...P0, why: fullWhy(P0), qFrom: P0.from, from: knownStart(P0, mine, known) };
   const sidP = SID; if (mode === 'learn' && !fromMemory && !redrawn) paceStart('newmove', 1); // (drawn again: the same session, its time runs on)
   // his own line: its moves are looked at by the engine while the lesson goes on (nothing waits for it); his notes and what is counted
-  if (mode === 'learn' && !fromMemory && [P0, ...also].some(x => x.own)) ownCheck(T, P0, () => sidP === SID).catch(() => {});
+  if (mode === 'learn' && [P0, ...also].some(x => x.own)) ownCheck(T, P0, () => sidP === SID).catch(() => {});
   const his = ownLesson(T, P0), warned = new Set();
   const moves = P.moves.split(' ');
   const ucis = []; { const c = new Chess(); for (const m of moves) ucis.push(c.move(m).lan); }
@@ -6307,7 +6301,7 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false, also = []) {
   // the end of a lesson: what was learned, and Next
   const ended = (made, state, why) => {
     const rest = earlier();
-    const late = moves.findIndex((m, i) => !warned.has(i) && his.warn(i)); // (the engine answered after the move was taught)
+    const late = LO.lateWarn(asked, warned, his.warn); // (the engine answered after the move was taught)
     bsSet(view, state, { prompt: '', say: '', why: `${why}${late < 0 ? '' : warnAt(late)}${moreBox(rest && `<div class="helpbox">${rest}</div>`)}`, act: btns(rest && ['more', 'Show me', 'alt'], ['nx', 'Next']) });
     wireMore(view, true); wireWarn();
     bare(false); if (NAVP) NAVP(); // the line's moves and the small line again
