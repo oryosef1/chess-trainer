@@ -93,7 +93,9 @@ export const canSave = () => ready;
 // is undefined. Such a document is kept as one JSON text; the settings have no id, and an `id: undefined` beside the text is refused too, which kept
 // every settings save of one phone from the server (S.meta.convOk, 2026-12-23).
 const nested = x => Array.isArray(x) ? x.some(y => Array.isArray(y) || nested(y)) : (x && typeof x === 'object' ? Object.entries(x).some(([k, y]) => !k || /^__.*__$/.test(k) || nested(y)) : false);
-export const pack = b => nested(b) ? { ...(b.id === undefined ? {} : { id: b.id }), v: b.v, __json: JSON.stringify(b) } : b;
+// A player's own opening changes (js/own.js) are many small entries in one document: kept as one text too, as the move cards are. Field by field each
+// would get index entries of its own, of which one document may have 40,000. Both forms are read (adopt).
+export const pack = b => (b.kind === 'own' && !b.__json) || nested(b) ? { ...(b.id === undefined ? {} : { id: b.id }), ...(b.kind === 'own' ? { kind: 'own' } : {}), v: b.v, __json: JSON.stringify(b) } : b;
 export const unpackDoc = doc => migrate(doc);
 // a new object from data(), made for this call and held by nobody else
 function adopt(doc) {
@@ -295,7 +297,9 @@ const listeners = new Set();
 let lastError = null;
 export function onSaveState(f) { listeners.add(f); }
 const pendingCount = () => [...queue.entries()].filter(([k, q]) => (q.body || q.running) && !(holding && heldKey(k))).length;
-function emit() { for (const f of listeners) f(pendingCount(), lastError); }
+// (his own lines refused stays said: the stamp that goes after them succeeds, and would leave "Saving" on the screen for a write that never lands)
+const stuckOwn = () => { for (const q of queue.values()) if (q.err && q.ref.own) return q.err; return null; };
+function emit() { for (const f of listeners) f(pendingCount(), lastError || stuckOwn()); }
 const fatal = e => e && ['invalid_argument', 'quota_exceeded', 'revoked', 'not_granted', 'permission-denied', 'invalid-argument', 'resource-exhausted'].includes(e.code);
 // ---- held writes and the device's journal ----
 // While the start runs from this device's copy (loadAll's fromCache) the documents a stale copy could overwrite on the server (the settings, every deck
@@ -432,7 +436,7 @@ async function pump(key) {
   if (key === 'meta') for (const h of hist) if (h.raw === body) h.sent = true;
   try {
     if (body.__delete) await q.ref.delete(); else await q.ref.set(body);
-    q.tries = 0; lastError = null;
+    q.tries = 0; q.err = null; lastError = null;
     const j = journal.get(key); if (j && j.body === body) { journal.delete(key); persistSoon(); }
     if (key === 'meta' && !body.__delete) {
       const sent = unpackDoc(body), n = (sent.acks || {})[SESSION] || 0;
@@ -440,7 +444,7 @@ async function pump(key) {
       hist = hist.filter(h => h.n > n); persistSoon();
     }
   } catch (e) {
-    lastError = e;
+    lastError = q.err = e;
     if (!q.body) q.body = body; // keep it, unless a newer body already replaced it
     q.tries++;
     if (!fatal(e)) q.timer = setTimeout(() => pump(key), Math.min(60000, 2000 * 2 ** q.tries));
@@ -492,6 +496,7 @@ export function saveMeta(meta) {
 let ownMerged = () => {};
 export const onOwnMerged = f => { ownMerged = f; }; // f(id, doc): the server held changes the app does not have yet
 const ownRef = (ref, id, quiet = false) => ({ // (quiet: a restore, which writes the settings itself and reloads)
+  own: true,
   delete: () => ref.delete(),
   async set(body) {
     const mine = unpackDoc(body);
@@ -643,7 +648,7 @@ export async function importBackup(data, onStep) {
   const clean = o => pack(JSON.parse(JSON.stringify({ ...o, v: SCHEMA })));
   const games = (data.games || []).map(g => [g.id, clean(g)]);
   const reviews = Object.values(data.reviews || {}).map(r => [r.id, clean(r)]);
-  const own = Object.values(data.deck || {}).filter(d => d.kind === 'own');
+  const own = Object.values(data.deck || {}).filter(d => d.kind === 'own').map(unpackDoc);
   const deck = [...Object.values(data.deck || {}).filter(d => d.kind !== 'cards' && d.kind !== 'own'), ...backupCardDocs(data)].map(d => [d.id, clean(unproven(d))]);
   const total = games.length + reviews.length + deck.length + own.length; let done = 0;
   const step = n => { if (onStep) onStep(done + n, total); };
@@ -662,7 +667,7 @@ export function importBackupMemory(data) {
   mem = { meta: clean({ ...unproven(data.meta || {}), movedIn: Date.now() }), games: {}, reviews: {}, deck: {} };
   for (const g of data.games || []) mem.games[g.id] = clean(g);
   for (const r of Object.values(data.reviews || {})) mem.reviews[r.id] = clean(r);
-  for (const d of Object.values(data.deck || {})) if (d.kind !== 'cards') mem.deck[d.id] = clean(unproven(d));
+  for (const d of Object.values(data.deck || {})) if (d.kind !== 'cards') mem.deck[d.id] = clean(unproven(d.kind === 'own' ? unpackDoc(d) : d));
   for (const d of backupCardDocs(data)) mem.deck[d.id] = clean(d);
   for (const d of had) mem.deck[d.id] = clean(mergeOwn(mem.deck[d.id], d));
   ready = true;

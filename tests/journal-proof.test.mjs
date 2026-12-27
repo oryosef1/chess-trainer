@@ -13,6 +13,7 @@ const ROOT = process.env.CT_JOURNAL_TREE ? pathToFileURL(resolve(process.env.CT_
 const read = f => readFileSync(new URL(f, ROOT), 'utf8');
 const MG = await import(new URL('js/merge.js', ROOT));
 const PS = await import(new URL('js/pagesize.js', ROOT));
+const { mergeOwn } = await import(new URL('js/own.js', ROOT)).catch(() => ({})); // (store.js merges an own document in its transaction)
 const { keepDays } = await import(new URL('js/day.js', ROOT)); // (applyJournal keeps an earlier day's record; an older tree has none and asks none)
 
 // js/store.js as a function of its surroundings, so that every page of every history is a fresh one (an import each would be far too slow)
@@ -24,7 +25,7 @@ const makeStore = (() => {
     .replace(/^export (async function|function|const|let) ([A-Za-z0-9_]+)/gm, (m, kind, name) => { names.push(name); return `${kind} ${name}`; });
   assert.ok(!/^(import|export) /m.test(code));
   const f = new Function('__deps', 'fb', 'setTimeout', 'clearTimeout', 'Date', 'indexedDB', 'localStorage', 'window', 'document', `${code}\nreturn { ${names.join(', ')} };`);
-  return env => f({ ...MG, ...PS }, env.fb, env.setTimeout, env.clearTimeout, env.Date, env.indexedDB, env.localStorage, undefined, undefined);
+  return env => f({ ...MG, ...PS, mergeOwn }, env.fb, env.setTimeout, env.clearTimeout, env.Date, env.indexedDB, env.localStorage, undefined, undefined);
 })();
 // app.js's own two functions that put the kept changes back
 const appJournal = (() => {
@@ -106,6 +107,11 @@ function page(W, db) {
     set: b => write(path, b),
     delete: () => write(path, null),
     collection: c => ({ doc: id => ref(`${path}/${c}/${id}`) }),
+    // (his own opening changes are written in a server transaction: not kept by the SDK's queue, so a page gone before it loses the write)
+    transact: decide => new Promise(done => {
+      if (p.db === 'on' && W.rnd() < (W.pLost ?? 0.15)) { W.log.push(`lost transaction of p${p.id}`); return; }
+      setTimeout(() => { const data = clone(W.server.get(path)) ?? null, body = decide(data); if (body) W.server.set(path, clone(body)); done({ data, wrote: !!body }); });
+    }),
   });
   const localStorage = { getItem: k => (W.local.has(k) ? W.local.get(k) : null), setItem: (k, v) => W.local.set(k, String(v)), removeItem: k => W.local.delete(k) };
   const fb = { currentUser: async () => ({ uid: 'u1' }), db: { doc: ref } };
@@ -137,18 +143,18 @@ async function open(W, db) {
   await W.run(1000);
   return p;
 }
-function start(seed) {
+function start(seed, own = false) {
   const W = world(seed);
-  W.nAct = 0;
+  W.nAct = 0; W.own = own;
   W.server.set(APP, { xp: { total: 100, day: 'd1', today: 0 }, puz: { games: 0, rating: 1500 }, theme: 'first', v: 1 });
   // what he did: the number every history must end with
-  W.did = { xp: 100, games: 0, rating: 1500, theme: 'first', cards: {}, items: {} };
+  W.did = { xp: 100, games: 0, rating: 1500, theme: 'first', cards: {}, items: {}, own: {} };
   return W;
 }
 const seen = d => `${d.last}/${d.due}${d.off ? '/off' : ''}`;
 // one thing he does in the tab in use
 async function act(W, p, kind) {
-  const { S, store } = p, k = kind || W.pick(['solve', 'solve', 'solve', 'review', 'review', 'grade', 'grade', 'theme', 'aside', 'delete']), n = ++W.nAct;
+  const { S, store } = p, k = kind || W.pick(['solve', 'solve', 'solve', 'review', 'review', 'grade', 'grade', 'theme', 'aside', 'delete', ...(W.own ? ['own', 'own', 'own', 'own'] : [])]), n = ++W.nAct;
   W.now += 5;
   if (k === 'solve') {
     const add = 1 + Math.floor(W.rnd() * 9);
@@ -162,6 +168,11 @@ async function act(W, p, kind) {
     const card = map[id] = { learnedAt: had ? had.learnedAt : W.now, last: W.now, reps: (had ? had.reps : 0) + 1, lapses: had ? had.lapses : 0 };
     W.did.cards[tree + '.' + id] = card.last;
     store.putCards(tree, map);
+  } else if (k === 'own') { // (a line of his own added)
+    const had = S.deck['own-white'], h = 'h' + n;
+    const doc = S.deck['own-white'] = { id: 'own-white', kind: 'own', v: 1, last: n, lines: { ...(had && had.lines), [h]: { m: 'e4', src: 'add', at: n } }, ans: {} };
+    W.did.own[h] = true;
+    store.put('deck', 'own-white', doc);
   } else if (k === 'grade') {
     const id = W.pick(['x', 'y']), had = S.deck[id];
     const item = S.deck[id] = { id, kind: 'puz', learnedAt: had ? had.learnedAt : W.now, last: W.now, due: n, step: had ? had.step + 1 : 0 };
@@ -184,13 +195,19 @@ async function act(W, p, kind) {
 // another device, between two sessions here (nothing of this one's on its way): it reads what the server has, does something and writes, proofs and all
 function otherDevice(W) {
   for (const p of W.pages) close(W, p);
-  const n = W.now += 5, k = W.pick(['solve', 'theme', 'grade', 'delete', 'review']), meta = clone(W.server.get(APP)), at = id => `${APP}/deck/${id}`;
+  const n = W.now += 5, k = W.pick(['solve', 'theme', 'grade', 'delete', 'review', ...(W.own ? ['own', 'own'] : [])]), meta = clone(W.server.get(APP)), at = id => `${APP}/deck/${id}`;
   meta.acks = { ...meta.acks, ['other.' + n]: n };
   if (k === 'solve') {
     const add = 1 + Math.floor(W.rnd() * 9);
     meta.xp = { ...meta.xp, total: meta.xp.total + add, today: (meta.xp.today || 0) + add }; meta.puz = { ...meta.puz, games: meta.puz.games + 1, rating: 2000 + n % 1000 };
     W.did.xp += add; W.did.games += 1; W.did.rating = 2000 + n % 1000;
   } else if (k === 'theme') meta.theme = W.did.theme = 'other' + n;
+  else if (k === 'own') { // (in either form: fields, as before, or one text)
+    const cur = W.server.get(at('own-white')), had = cur && (cur.__json ? JSON.parse(cur.__json) : cur), h = 'o' + n;
+    const doc = { id: 'own-white', kind: 'own', v: 1, wt: n, last: n, lines: { ...(had && had.lines), [h]: { m: 'd4', src: 'add', at: n } }, ans: {} };
+    W.server.set(at('own-white'), W.rnd() < 0.5 ? doc : { id: 'own-white', kind: 'own', v: 1, __json: JSON.stringify(doc) });
+    W.did.own[h] = true;
+  }
   else if (k === 'grade') {
     const id = W.pick(['x', 'y']), had = W.server.get(at(id));
     const item = { id, kind: 'puz', learnedAt: had ? had.learnedAt : n, last: n, due: n % 1000, step: had ? had.step + 1 : 0, v: 1, wt: n };
@@ -216,14 +233,14 @@ async function settle(W) {
   close(W, p);
   const at = W.read(), meta = p.store.unpackDoc(clone(at.get(APP)));
   const deck = [...at].filter(([k]) => k.startsWith(APP + '/deck/')).map(([, d]) => p.store.unpackDoc(clone(d)));
-  const sp = p.store.splitCards(deck), got = { xp: meta.xp.total, games: meta.puz.games, rating: meta.puz.rating, theme: meta.theme, cards: {}, items: {} };
+  const sp = p.store.splitCards(deck), got = { xp: meta.xp.total, games: meta.puz.games, rating: meta.puz.rating, theme: meta.theme, cards: {}, items: {}, own: {} };
   for (const [tree, map] of Object.entries(sp.cards)) for (const [id, c] of Object.entries(map)) got.cards[tree + '.' + id] = c.last;
-  for (const d of sp.deck) got.items[d.id] = seen(d);
+  for (const d of sp.deck) if (d.kind === 'own') { for (const h of Object.keys(d.lines)) got.own[h] = true; } else got.items[d.id] = seen(d);
   return got;
 }
-const sorted = o => ({ ...o, cards: Object.fromEntries(Object.entries(o.cards).sort()), items: Object.fromEntries(Object.entries(o.items).sort()) });
-async function history(seed) {
-  const W = start(seed);
+const sorted = o => ({ ...o, cards: Object.fromEntries(Object.entries(o.cards).sort()), items: Object.fromEntries(Object.entries(o.items).sort()), own: Object.fromEntries(Object.entries(o.own).sort()) });
+async function history(seed, own) {
+  const W = start(seed, own);
   let p = await open(W, 'on');
   const steps = 8 + Math.floor(W.rnd() * 18);
   for (let i = 0; i < steps; i++) {
@@ -257,6 +274,23 @@ test('random histories: every change he made is there once, and nothing went bac
     if (!process.env.CT_RUNS && performance.now() - t0 > 9000) break; // (a loaded machine: fewer histories rather than a slow suite)
   }
   assert.ok(done >= 500, `only ${done} histories in the time`);
+  if (bad.length) { first.message = `${bad.length} of ${done} histories failed (seeds ${bad.slice(0, 12).join(', ')}); the first: ${first.message}`; throw first; }
+});
+
+// his own opening changes are one document, packed, written in a transaction and merged entry by entry (js/own.js)
+test('random histories with his own lines: every line added on either device is there, packed or not', async () => {
+  const runs = Number(process.env.CT_RUNS || 800), t0 = performance.now(), bad = [];
+  let done = 0, first = null, added = 0;
+  for (let seed = 1; seed <= runs; seed++) {
+    try {
+      const { W, got, want } = await history(seed, true);
+      added += Object.keys(want.own).length;
+      assert.deepEqual(got, want, `seed ${seed} (with own lines)\n${W.log.join('\n')}`);
+    } catch (e) { bad.push(seed); first ||= e; }
+    done++;
+    if (!process.env.CT_RUNS && performance.now() - t0 > 2500) break;
+  }
+  assert.ok(done >= 100 && added > done / 2, `only ${done} histories, ${added} lines`);
   if (bad.length) { first.message = `${bad.length} of ${done} histories failed (seeds ${bad.slice(0, 12).join(', ')}); the first: ${first.message}`; throw first; }
 });
 
