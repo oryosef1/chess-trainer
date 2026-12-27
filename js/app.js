@@ -4829,14 +4829,10 @@ function allLinesOf(T) {
 function ownOffer(path, color) {
   if (!hasRep() || !path.length) return null;
   const pref = treeForGame({ color, san: path });
-  const p = OWN.propose(activeTrees().filter(T => T.side === color), path, pref && pref.key);
-  // a first move other than 1.e4 takes the Open Sicilian's lines with it (applyRep): the sheet counts them too
-  // (and every gambit that starts with the replaced move)
-  if (p && p.kind === 'change' && color === 'w') for (const T of [TREES.najdorf, ...RC.GAMBITS.map(k => TREES[k])]) {
-    if (!T.off && T.key !== p.key && (T.gambit ? p.key === 'white' && OWN.leadsTo(TREES.white, T) && OWN.startsBy(T, p.pos, p.san) : p.ply === 0 && p.san !== 'e4')) p.stop = [...p.stop, ...T.P.map(P => P.id)];
-  }
-  return p;
+  return OWN.propose(activeTrees().filter(T => T.side === color), path, pref && pref.key);
 }
+// how many lines stop when p is written (also those of an opening it turns off)
+const ownStops = p => OWN.stops(activeTrees().map(T => ({ ...T, P: T.base || T.P, order: T.baseOrder || T.order })), Object.fromEntries(activeTrees().map(T => [T.key, ownDoc(T)])), p, Date.now()).length;
 function ownSave(id, doc) { S.deck[id] = doc; store.put('deck', id, doc).catch(() => {}); ownChanged(); }
 // writes one tree's changes; -> undo, which takes back what this write changed and nothing that came from another device meanwhile
 function ownWrite(T, change) {
@@ -4989,14 +4985,12 @@ function dropImportNotes(T, imp) {
 }
 // what the sheet says about p (ownOffer)
 function ownSays(p, T) {
-  if (p.kind === 'change') {
-    const n = p.stop.length;
-    return [`It replaces ${OWN.plyText(p.ply, p.was)}.`, ...(n ? [`${n} ${n === 1 ? 'line stops here.' : 'lines stop here.'}`, n === 1 ? 'Its progress is kept.' : 'Their progress is kept.'] : [])];
-  }
+  const n = ownStops(p), stops = n ? [`${n} ${n === 1 ? 'line stops here.' : 'lines stop here.'}`, n === 1 ? 'Its progress is kept.' : 'Their progress is kept.'] : [];
+  if (p.kind === 'change') return [`It replaces ${OWN.plyText(p.ply, p.was)}.`, ...stops];
   const ids = [...CD.buildRegistry({ key: T.key, side: T.side, skip: T.skip, P: [{ id: 'own-new', moves: p.m }] }).cards.keys()];
-  const m = cardsOf(T), n = ids.length, fresh = ids.filter(id => !m[id]).length;
-  if (n === 1) return [fresh ? `${n} move, new to you.` : `${n} move. You know it.`];
-  return [fresh === 0 ? `${n} moves. You know all of them.` : fresh === 1 ? `${n} moves, one of them new to you.` : `${n} moves, ${fresh} of them new to you.`];
+  const m = cardsOf(T), k = ids.length, fresh = ids.filter(id => !m[id]).length;
+  if (k === 1) return [fresh ? `${k} move, new to you.` : `${k} move. You know it.`, ...stops];
+  return [fresh === 0 ? `${k} moves. You know all of them.` : fresh === 1 ? `${k} moves, one of them new to you.` : `${k} moves, ${fresh} of them new to you.`, ...stops];
 }
 // "Play 8.h3 from now on" / "Add this line": ask, write, say so. after: the page under the sheet is drawn again
 function ownAsk(path, color, after) {
