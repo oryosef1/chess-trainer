@@ -191,3 +191,11 @@ test('on the real White tree: one changed move leaves every other card as it was
   assert.ok(r.order.every(id => ids.has(id)));
   assert.equal(applyOwn(P0, WORDER, doc, TREE), r, 'the same lines and document give the same list');
 });
+
+test('a kept move\'s sentence that names a move no longer played goes with it; one about moves still there stays', () => {
+  const base = [L('s', 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O', 0, [], { why: { Nf3: 'Hits the pawn on e5.', Bc4: 'It makes room for O-O.', c3: 'Then d3 holds e4.' } })];
+  const { doc } = make(emptyDoc('own-white'), 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4', 10, base);
+  const s = run(doc, base).P.find(P => P.id === 's');
+  assert.equal(s.moves, 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3');
+  assert.deepEqual(s.why, { Nf3: 'Hits the pawn on e5.' });
+});

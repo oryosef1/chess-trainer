@@ -52,9 +52,13 @@ const common = (a, b) => { let i = 0; while (i < a.length && i < b.length && a[i
 
 // A built-in line that now ends early keeps the sentences of the moves it still plays, and nothing else written for it: its quiz, plan and trap
 // were written with the replaced move in mind.
+// A kept move's sentence that names a move the line no longer plays goes too ("It makes room for Bf4").
+const SAN = /(?:O-O(?:-O)?|[KQRBN][a-h1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8]|\b[a-h][1-8]\b)(?:=[QRBN])?/g;
 function cutPiece(P, kept) {
-  const { quiz, plan, trap, wrong, why, ...rest } = P, has = new Set(kept);
-  return { ...rest, moves: kept.join(' '), why: Object.fromEntries(Object.entries(why || {}).filter(([s]) => has.has(s))), cut: true };
+  const { quiz, plan, trap, wrong, why, ...rest } = P, has = new Set(kept), bare = m => m.replace(/[+#]/g, '');
+  const still = new Set(kept.map(bare)), lost = new Set(movesOf(P).slice(kept.length).map(bare).filter(m => !still.has(m)));
+  const fine = t => !(String(t).match(SAN) || []).some(m => lost.has(m));
+  return { ...rest, moves: kept.join(' '), why: Object.fromEntries(Object.entries(why || {}).filter(([s, t]) => has.has(s) && fine(t))), cut: true };
 }
 
 // The built-in sentences for his own line: a move keeps one only when a built-in line says it for the same move in the same position (they are
