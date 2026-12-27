@@ -111,7 +111,7 @@ import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, stop
 import { T as TT } from './thrtext.js';
 import { makeReplyUI } from './replyui.js';
 import { makeSlowUI } from './slowpzui.js'; // Slow puzzles (#slow): 5 a day, no clock (docs/specs/2026-12-22-slow-puzzles.md)
-import { slowStatus } from './slowpz.js';
+import { slowStatus, siteRating, NEW_LEVEL } from './slowpz.js';
 import { T as RCT } from './replytext.js';
 import { makeStructUI } from './structui.js';
 import { judgePlayed, provenWhy, uciOf, PLAYED_TEXT } from './played.js';
@@ -660,6 +660,8 @@ function vWelcome() {
     const rr = +($('#ccr').value || '').replace(/\D/g, ''); if (rr >= 300 && rr <= 3200) S.meta.selfRating = rr;
     if (fresh) S.meta.dayHours ??= hours;
   };
+  // no rating from him or from a site: 1000, and a new person gets a beginner's start (js/slowpz.js NEW_LEVEL)
+  const noRating = () => { if (!S.meta.selfRating) { S.meta.selfRating = fresh ? NEW_LEVEL : 1000; if (fresh) S.meta.unrated = true; } };
   const go1 = async () => {
     const li = site === 'lichess', u = (li ? $('#ccu').value.trim() : LI.ccName($('#ccu').value)).toLowerCase(); // (a pasted profile link is the name in it)
     if (!(li ? LI.LI_NAME : /^[a-z0-9_-]{3,25}$/).test(u)) return say(li ? 'Type your username as it shows on Lichess.' : 'Type your username as it shows on Chess.com.');
@@ -671,12 +673,17 @@ function vWelcome() {
       if (no === 'closed') return say('That Lichess account is closed.');
       const m = $('#ccmsg'); m.className = 'msg bad'; m.innerHTML = li ? noLiHtml(u) : noCcHtml(u); return;
     }
-    keep(); await (li ? setLiName(u) : setUsername(u)); done();
+    keep();
+    if (!S.meta.selfRating && syncOn()) { // he typed none: the site's own, else none given (no answer: nothing is stored, his games will say)
+      const r = await askRating(li, u);
+      if (!$('#ccgo')) return;
+      if (r) S.meta.selfRating = r; else if (r === 0) noRating();
+    }
+    await (li ? setLiName(u) : setUsername(u)); done();
   };
   // no name at all: the profile is made from his rating (1000 when he gives none), and nothing asks him for games (noOnline)
   $('#ccno').onclick = () => {
-    keep(); S.meta.noSite = true;
-    if (!S.meta.selfRating) { S.meta.selfRating = fresh ? 600 : 1000; if (fresh) S.meta.unrated = true; } // (no rating given by a new person: a beginner's start, js/slowpz.js NEW_LEVEL)
+    keep(); S.meta.noSite = true; noRating();
     if (!S.loadError) saveMeta();
     applyConfig(); ensureCards(); done();
   };
@@ -692,6 +699,16 @@ async function noCcPlayer(u, why = null) { // why(sentence): the name could not 
   const not = e => { const k = failKind(e, navigator.onLine); if (why && (k === 'offline' || k === 'busy')) why(k === 'offline' ? NO_NET : busyText('chesscom')); };
   try { const { status } = await fetch(FP.playerUrl(u), { signal: ac.signal }); if (status !== 404 && status >= 400) not({ status }); return status === 404; }
   catch (e) { not(e); return false; }
+  finally { clearTimeout(t); }
+}
+// the site's own rating of a name just given -> a number | 0 (the site has none) | null (it did not answer)
+async function askRating(li, u) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 6000);
+  const json = r => (r.ok ? r.json() : null);
+  try {
+    const d = li ? await LI.LIQ.run(LI.userUrl(u), { headers: { Accept: 'application/json' }, signal: ac.signal }, json) : await fetch(`${FP.playerUrl(u)}/stats`, { signal: ac.signal }).then(json);
+    return d ? siteRating(d, li) : null;
+  } catch (e) { return null; }
   finally { clearTimeout(t); }
 }
 const noCcHtml = u => `<span>No Chess.com player called</span> <b data-notr>${esc(u)}</b>.`;
@@ -7809,11 +7826,11 @@ function clockCard() {
 /* ---- tactics and calculation ---- */
 function puzState() {
   // a new player starts near his game rating, not at 1600
-  const start = () => { const m = myLevel(); return m ? Math.max(S.meta.unrated ? 600 : 700, Math.min(2700, Math.round(m / 50) * 50)) : 1500; };
+  const start = () => { const m = myLevel(); return m ? Math.max(S.meta.unrated ? NEW_LEVEL : 700, Math.min(2700, Math.round(m / 50) * 50)) : NEW_LEVEL; };
   S.meta.puz ||= { rating: start(), games: 0, solved: 0, seen: [] };
   S.meta.calc ||= { rating: start(), games: 0, solved: 0 };
-  // a rating no answer has moved yet follows his games: the first visit may come before they are in, and it must not stay at 1500
-  for (const r of [S.meta.puz, S.meta.calc]) if (!r.games && myLevel()) r.rating = start();
+  // a rating no answer has moved yet follows his games: the first visit may come before they are in; with nothing to go on, a beginner's
+  for (const r of [S.meta.puz, S.meta.calc]) if (!r.games) r.rating = start();
   return S.meta.puz;
 }
 function markSeen(id) { const P = puzState(); P.seen.push(id); if (P.seen.length > 3000) P.seen.splice(0, P.seen.length - 3000); }

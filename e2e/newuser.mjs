@@ -35,11 +35,26 @@ export async function newuser({ url, browser }) {
     const before = await read();
     await d.page.evaluate(() => { window.__ct.S.meta.selfRating = 1000; });
     const after = await read();
-    check('rating: 1500 with nothing to go on, then his level', /1500\D*puzzles/.test(before) && /1000\D*puzzles\D*1000\D*calculation/.test(after), JSON.stringify({ before, after }));
+    check('rating: a beginner\'s 600 with nothing to go on, then his level', /600\D*puzzles/.test(before) && /1000\D*puzzles\D*1000\D*calculation/.test(after), JSON.stringify({ before, after }));
     await d.page.evaluate(() => { window.__ct.S.meta.puz.games = 3; window.__ct.S.meta.selfRating = 1200; });
     check('rating: a puzzle rating he has played for stays', /1000\D*puzzles\D*1200\D*calculation/.test(await read()), await read());
     check('rating: no errors', d.errs.list.length === 0, d.errs.list.join(' | '));
     await d.close();
+  });
+
+  // a name with no games and no rating typed: the site's own rating (blitz when there is no rapid), and with none a beginner's start
+  await run('site rating', async () => {
+    for (const [stats, rating, unrated] of [['{"chess_blitz":{"last":{"rating":1350}}}', 1350, false], ['{}', 600, true]]) {
+      const d = await device(u => (u.endsWith('/stats') ? { status: 200, body: stats } : /\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync');
+      await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo'); await d.page.waitForTimeout(2000);
+      const kept = await d.page.evaluate(() => [window.__ct.S.meta.selfRating, !!window.__ct.S.meta.unrated]);
+      await d.go('today', 500); await d.go('me-ratings');
+      const shown = await d.page.textContent('#me-ratings');
+      check(`site rating ${rating}: kept, and the puzzles start there`, kept[0] === rating && kept[1] === unrated && new RegExp(`${rating}\\D*puzzles\\D*${rating}\\D*calculation`).test(shown), `${kept} / ${shown}`);
+      const other = d.errs.list.filter(e => !/Failed to load resource/.test(e));
+      check(`site rating ${rating}: no errors`, other.length === 0, other.join(' | '));
+      await d.close();
+    }
   });
 
   // a mistyped Chess.com name is said at once, on the welcome and in Settings; a site that does not answer keeps the name
@@ -177,7 +192,7 @@ export async function newuser({ url, browser }) {
   await run('old games', async () => {
     const end = new Date(Date.now() - 60e3), day = end.toISOString().slice(0, 10).replace(/-/g, '.'), at = end.toISOString().slice(11, 19), ym = day.slice(0, 7).replace('.', '/');
     const pgn = `[Event "Live Chess"]\n[Site "Chess.com"]\n[Date "${day}"]\n[White "newfriend_demo"]\n[Black "demo_opp_a"]\n[Result "1-0"]\n[UTCDate "${day}"]\n[UTCTime "${at}"]\n[WhiteElo "1000"]\n[BlackElo "1010"]\n[TimeControl "600"]\n[EndTime "${at}"]\n[Termination "newfriend_demo won by resignation"]\n[Link "https://www.chess.com/game/live/9002"]\n\n1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 Nbd7 7. Rc1 c6 8. Bd3 dxc4 9. Bxc4 Nd5 10. Bxe7 Qxe7 11. O-O Nxc3 12. Rxc3 e5 1-0`;
-    const d = await device(u => (u.endsWith(`/games/${ym}/pgn`) ? { status: 200, body: pgn } : /\/games\/\d+\/\d+\/pgn$/.test(u) ? { status: 200, body: '' } : /\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync');
+    const d = await device(u => (u.endsWith(`/games/${ym}/pgn`) ? { status: 200, body: pgn } : /\/games\/\d+\/\d+\/pgn$/.test(u) ? { status: 200, body: '' } : u.endsWith('/stats') ? { status: 200, body: '{"chess_rapid":{"last":{"rating":1000}}}' } : /\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync');
     await d.page.evaluate(() => { for (const k of ['lite', 'full']) localStorage.setItem('enps2:' + k, '2000'); });
     await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo');
     await d.page.waitForFunction(() => window.__ct.S.games.length === 1, null, { timeout: 90000 });
