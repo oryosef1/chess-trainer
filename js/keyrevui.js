@@ -85,7 +85,7 @@ export function keyReview(ctx) {
   // where he left his own opening line, a tap to that line (only when he did: ctx.leftLine)
   // (and, when the move he played can be kept as his: "Play 8.h3 from now on", js/own.js)
   let left = null;
-  const leftBody = () => (left ? `<p class="bsmall" id="krleft"><a href="#${esc(left.hash)}">${esc(left.say)}</a></p>${left.own ? `<p class="bsmall"><button type="button" class="tag opngo" id="ownoffer">${esc(left.own.label)}</button></p>` : ''}` : '');
+  const leftBody = () => (left ? `<p class="bsmall" id="krleft"><a href="#${esc(left.hash)}">${esc(left.say)}</a></p>${left.own ? `<p class="bsmall"><button type="button" class="alt" id="ownoffer">${esc(left.own.label)}</button></p>` : ''}` : '');
   const leftLine = () => { left = ctx.leftLine(); return left ? `<div id="krleftbox">${leftBody()}</div>` : ''; };
   const wireLeft = () => {
     const b = $('#ownoffer'); if (!b) return;
