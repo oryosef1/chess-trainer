@@ -107,7 +107,7 @@ const migrate = doc => adopt(doc && !doc.__json ? JSON.parse(JSON.stringify(doc)
 // The documents of one answer, unpacked in slices: after SLICE_MS of work the page gets a turn (a tap, a frame). A message, not a timer: a
 // hidden tab's timers run once a second.
 export const SLICE_MS = 30;
-const turn = () => new Promise(res => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); res(); }; c.port2.postMessage(0); });
+export const turn = () => new Promise(res => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); res(); }; c.port2.postMessage(0); });
 async function unpackAll(snaps) {
   const out = []; let t0 = performance.now();
   for (const s of snaps) {

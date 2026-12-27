@@ -438,6 +438,7 @@ async function decideUser(boot = false) {
   if (USER && uidNow()) try { localStorage.setItem(devKey('ccUser'), USER); } catch (e) { /* no storage */ }
   applyConfig();
   if (seedUrl() && !S.seedCount) seedFetch(seedUrl()).catch(() => {}); // downloads while the move cards are made
+  if (boot) await store.turn(); // (the start is three tasks, not one: the stored games read in, the move cards, the first screen)
   ensureCards();
   if (seedUrl() && !S.seedCount) {
     const w = loadSeed();
@@ -12707,6 +12708,7 @@ async function bootWarm(rep, url) {
   // (Hebrew: a dictionary that is slow to come holds the first screen 3 s, then the screen is drawn again when it is in)
   if (!(await Promise.race([langReady.then(() => 1), new Promise(r => setTimeout(r, bootLeft(3000)))]))) langReady.then(() => routeIdle());
   await Promise.race([dcReady, new Promise(r => setTimeout(r, bootLeft(2700)))]); // the kept positions, unless the browser's storage is slow
+  await store.turn(); // the first screen is drawn in a task of its own: a tap or a frame does not wait for the start to end
   // a newer version that is waiting is taken between two pages (index.html __applyUpdate): from a tab's first page to a tab's first page, so never
   // into or out of an exercise, a game, a review or the analysis board
   // (an event without its addresses is no tab page: the update waits, the page still opens)
