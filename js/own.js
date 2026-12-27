@@ -306,11 +306,9 @@ function answersOf(T) {
   }
   return map;
 }
-// The first moves of a gambit (T.skip half-moves) are played by the lines of W. leadsTo: his moves among them are still what W's lines play;
-// startsBy: one of them is played at `pos`, and it is not `san`
+// The first moves of a gambit (T.skip half-moves) are played by the lines of W. leadsTo: his moves among them are still what W's lines play
 const lead = T => { const P = T.P[0], m = movesOf(P), w = walkPiece(P), out = []; for (let i = first(T.side); i < (T.skip || 0); i += 2) out.push([w.pos[i], m[i]]); return out; };
 export const leadsTo = (W, T) => lead(T).every(([pos, san]) => { const s = answersOf(W).get(pos); return !s || s.has(san); });
-export const startsBy = (T, pos, san) => lead(T).some(([p, m]) => p === pos && m !== san);
 // trees: [{ key, side, skip, gambit, P }] of the side he plays, as they are now; path: the SAN moves from the start; pref: the tree a game
 // with these moves belongs to. -> null (the lines play all of it, or it has no move of his), or
 // { kind: 'change' | 'add', key, ply, san, was (the move replaced), pos, m (the line to keep, from move 1), stop (ids of lines that end here) }
@@ -339,6 +337,23 @@ export function propose(trees, path, pref = null) {
   while (n > 0 && !isMine(side, n - 1)) n--;
   if (n <= ply) return null;
   return { kind, key: target.key, ply, san, was, pos: pos[ply], m: path.slice(0, n).join(' '), stop: stop.map(P => P.id) };
+}
+
+// The lines that really stop when p (propose) is written: in its opening, those with a move of his that no line of it plays any more (not only
+// those through the replaced move: the new line also wins over an older line of his); and every line of an opening it turns off (applyRep,
+// js/app.js: another first move than 1.e4, or a gambit White no longer leads to). trees: his openings that are on, with their lines as they are
+// without his changes; docs: by tree key; now: the time it would be written at. -> ids
+export function stops(trees, docs, p, now) {
+  const T = trees.find(t => t.key === p.key), doc = t => docs[t.key] || emptyDoc(t.id);
+  const lines = (t, d) => applyOwn(t.P, t.order, d, t)?.P || t.P;
+  const before = lines(T, doc(T)), after = lines(T, record(doc(T), p, now));
+  const have = played(after, T.side, T.skip);
+  const out = before.filter(P => { const m = movesOf(P), w = walkPiece(P); for (let i = first(T.side, T.skip); i < m.length; i += 2) if (!have.has(w.pos[i] + ' ' + m[i])) return true; return false; });
+  if (T.key === 'white') {
+    const e4 = !after.length || movesOf(after[0])[0] === 'e4';
+    for (const G of trees) if ((G.key === 'najdorf' || G.gambit) && (!e4 || (G.gambit && leadsTo(T, G) && !leadsTo({ ...T, P: after }, G)))) out.push(...lines(G, doc(G)));
+  }
+  return out.map(P => P.id);
 }
 
 /* ---------- writing the document ---------- */

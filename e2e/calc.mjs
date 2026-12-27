@@ -155,7 +155,9 @@ export async function calc({ url, browser }) {
         else { await playUci(page, info.answer); done.rightBlunder++; }
         check(await settled(page), tag(`drill A: no answer shown for ${info.kind} (${how})`));
         const said = await page.evaluate(() => document.querySelector('#say')?.textContent || '');
-        if (info.kind === 'blunder' && how !== 'right') { first.misses = (first.misses || 0) + 1; if (await page.$('#why > .lead')) first.leads = (first.leads || 0) + 1; }
+        // (the "wrong" move is only one the stored lines do not hold: the engine may find it as good as the best. Then the next one is asked for a wrong answer)
+        if (how === 'wrong' && / is good too\. Another good move here is /.test(said)) { how = 'other'; done.wrongBlunder--; used.blunder--; first.others = (first.others || 0) + 1; }
+        if (info.kind === 'blunder' && how !== 'right' && how !== 'other') { first.misses = (first.misses || 0) + 1; if (await page.$('#why > .lead')) first.leads = (first.leads || 0) + 1; }
         // after a right "safe" no arrow lies on the board until "Show me" draws it with the story that explains it
         const arrows = () => page.evaluate(() => document.querySelectorAll('#b g.arrow').length);
         const quietSafe = info.kind === 'safe' && how !== 'tap' && !!(await page.$('#more'));
@@ -171,16 +173,17 @@ export async function calc({ url, browser }) {
         const msg = said;
         if (full) {
           // (playUci always takes a queen: when the stored reply promotes to something else, the queen is the other good reply)
-          const want = info.kind === 'blunder' ? (how === 'safe' ? /It was not safe/ : how === 'wrong' ? /Not his best reply/ : /[rbn]$/.test(info.answer.slice(4)) ? / is good too\. Another good move here is / : /^His best reply is/) : (how === 'safe' ? /^It is safe/ : /It was safe/);
+          const want = info.kind === 'blunder' ? (how === 'safe' ? /It was not safe/ : how === 'wrong' ? /Not his best reply/ : how === 'other' ? / is good too\. Another good move here is / : /[rbn]$/.test(info.answer.slice(4)) ? / is good too\. Another good move here is / : /^His best reply is/) : (how === 'safe' ? /^It is safe/ : /It was safe/);
           if (!first[info.id + 'seen']) { first[info.id + 'seen'] = true; check(want.test(msg), tag(`drill A ${info.kind} ${how}: message "${msg}"`)); }
         }
         if (!wrongShot && (how === 'wrong' || how === 'safe') && info.kind === 'blunder') { wrongShot = true; await he('drill A wrong'); await scroll('drill A wrong'); if (full) await shot(page, `drill-a-wrong-${sfx}`); }
-        if (how !== 'right' && info.kind === 'blunder' && !first.comes) { first.comes = true; if (full) check(/comes back at the end/.test(await text(page)), tag('a miss says it comes back')); }
+        if (how !== 'right' && how !== 'other' && info.kind === 'blunder' && !first.comes) { first.comes = true; if (full) check(/comes back at the end/.test(await text(page)), tag('a miss says it comes back')); }
         if (info.kind === 'safe' && !first.safeShot) { first.safeShot = true; await sleep(300); if (full) await shot(page, `drill-a-safe-reveal-${sfx}`); }
         await page.click('#nx'); await sleep(450);
       }
       check(first.quiet > 0 && !first.loud && first.drawn === first.quiet, tag(`drill A, a right "safe": no arrow before "Show me", one after (${first.quiet || 0} answers, ${first.loud || 0} with an arrow before, ${first.drawn || 0} after)`));
       row.asked = asked; row.pz = pzAsked;
+      check((first.others || 0) <= 1, tag(`drill A: a move the stored lines do not hold is wrong but for a rare one (${first.others || 0} were as good)`));
       check(!first.misses || first.leads > 0, tag(`drill A: what his reply does is said without "Show me" (${first.leads || 0} of ${first.misses || 0} misses)`));
       check(asked > 10, tag(`the misses came back at the end (asked ${asked}, counter ${lastCnt})`));
       // learning review 2026-12-17: the unsafe half is mostly from Lichess puzzles (at most 2 of his own blunders), the safe half from his games

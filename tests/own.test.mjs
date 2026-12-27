@@ -2,7 +2,7 @@
 // The lines here are made up for the tests.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setOpenings, addedToLearn, applyOwn, propose, record, removeLine, revert, undoChange, changes, mergeOwn, emptyDoc, isEmpty, lineKey, leadsTo, startsBy } from '../js/own.js';
+import { setOpenings, addedToLearn, applyOwn, propose, record, removeLine, revert, undoChange, changes, mergeOwn, emptyDoc, isEmpty, lineKey, leadsTo, stops } from '../js/own.js';
 import { buildRegistry, walkPiece, learnedMark, ensureCards } from '../js/cards.js';
 import { WPIECES, WORDER } from '../js/white.js';
 import { readFileSync } from 'node:fs';
@@ -281,9 +281,35 @@ test('a gambit is his while his lines still play its first moves', () => {
   const G = { key: 'evans', side: 'w', skip: 6, gambit: true, P: [L('g', 'e4 e5 Nf3 Nc6 Bc4 Bc5 b4', 6)] }, W = { ...TREE, P: BASE };
   assert.equal(leadsTo(W, G), true);
   const p = propose([W, G], 'e4 e5 Nf3 Nc6 Bb5'.split(' ')), after = { ...TREE, P: run(record(E0, p, 1)).P };
-  assert.equal(startsBy(G, p.pos, p.san), true);
   assert.equal(leadsTo(after, G), false);
   const q = propose([W, G], 'e4 e5 Nf3 Nc6 Bc4 Nf6 O-O'.split(' '));
-  assert.equal(startsBy(G, q.pos, q.san), false);
   assert.equal(leadsTo({ ...TREE, P: run(record(E0, q, 1)).P }, G), true);
+});
+
+// What the sheet announces (stops) against what really goes: every line with a move of his that no line plays afterwards.
+const GAMBIT = { key: 'evans', side: 'w', skip: 6, gambit: true, P: [L('g', 'e4 e5 Nf3 Nc6 Bc4 Bc5 b4', 6)] };
+const onTrees = (white, docs, other = GAMBIT) => [{ ...TREE, P: white }, other].map(T => ({ ...T, P: (docs[T.key] && applyOwn(T.P, T.order, docs[T.key], T)?.P) || T.P }));
+
+test('a change also stops a line of his own that the new line takes the place of', () => {
+  const white = [L('w', 'e4 Nc6 Bc4 e5 Nf3 Bc5 c3', 0)];
+  const other = { key: 'najdorf', side: 'w', skip: 0, P: [L('n', 'e4 e5 Nf3 Nc6 Bc4 Bc5 b4', 0)] };
+  const first = propose([{ ...TREE, P: white }], 'e4 e5 Nf3 Nc6 d3'.split(' '));
+  const docs = { white: record(E0, first, 1) };
+  const p = propose(onTrees(white, docs, other), 'e4 e5 Nf3 Nc6 Bc4 Bc5 O-O'.split(' '), 'white');
+  assert.deepEqual([p.kind, p.was, p.stop], ['change', 'c3', ['w']]);
+  assert.deepEqual(stops([{ ...TREE, P: white }, other], docs, p, 2).sort(), [`own-white-${lineKey(first.m)}`, 'w']);
+});
+
+test('a line added where White had none ends a gambit, and that is announced too', () => {
+  const white = [L('w', 'e4 c6 d4', 0)];
+  const p = propose(onTrees(white, {}), 'e4 e5 Nf3 Nc6 d4'.split(' '), 'white');
+  assert.deepEqual([p.kind, p.stop], ['add', []]);
+  assert.deepEqual(stops([{ ...TREE, P: white }, GAMBIT], {}, p, 1), ['g']);
+});
+
+test('nothing is announced for a line that stops no other', () => {
+  const p = propose([{ ...TREE, P: BASE }, GAMBIT], 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Qe7 d4'.split(' '), 'white');
+  assert.deepEqual([p.kind, stops([{ ...TREE, P: BASE }, GAMBIT], {}, p, 1)], ['add', []]);
+  const q = propose([{ ...TREE, P: BASE }, GAMBIT], 'e4 e5 Nf3 Nc6 Bc4 Bc5 O-O'.split(' '), 'white');
+  assert.deepEqual(stops([{ ...TREE, P: BASE }, GAMBIT], {}, q, 1).sort(), [...q.stop].sort());
 });

@@ -177,9 +177,12 @@ export async function own({ url, browser }) {
         await go('analysis', 1800); await toStart();
         for (const m of ['d4', 'd5', 'c4']) await mv(m);
         await page.waitForSelector('#view #ownoffer', { timeout: 15000 });
+        // every line of White's and of the openings that go with 1.e4
+        const lost = await page.evaluate(() => ['white', 'najdorf', 'evans', 'vienna'].reduce((n, k) => { const T = window.__ct.TREES[k]; return n + (T.off ? 0 : T.P.length); }, 0));
         await tap('#view #ownoffer'); await sleep(2000);
         const s4 = await sheet();
         check(`${dev} a new first move says what it replaces`, s4 && (!en || (s4.title.includes('1.d4') && s4.text.includes('It replaces 1.e4.'))), text(s4));
+        check(`${dev} and how many lines stop, those of the openings it turns off too`, lost > 0 && s4 && (!en || s4.text.includes(`${lost} lines stop here.`)), text([lost, s4 && s4.text]));
         await tap('#owngo'); await tap('#ownx');
         const T4 = await tree('white'), g1 = await games();
         check(`${dev} every White line starts 1.d4`, T4.lines.length > 0 && T4.lines.every(x => x.moves.startsWith('d4')), text(T4.lines.map(x => x.moves)));
