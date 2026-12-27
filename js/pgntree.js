@@ -1,14 +1,16 @@
 // Reading a PGN from a study or a course into trees of moves (docs/specs/2026-12-27-own-openings.md, step 2). Pure: no DOM, no store.
 // The text is untrusted: nothing here throws on any text, and what is read is plain data (the screens escape it).
-//   readPgn(text, { cancelled, onProgress }) -> { games } | null (cancelled), read in slices so the page never freezes
-//   game: { tags, root, plies, bad: [{ ply, san, kind: 'bad' | 'null' }], skip: null | 'setup' | 'variant' }
+//   readPgn(text, { cancelled, onProgress }) -> { games, cut } | null (cancelled), read in slices so the page never freezes
+//   cut: the text holds more than MAX_GAMES games and only those first ones were read
+//   game: { tags, root, plies, bad: [{ ply, san, kind: 'bad' | 'null' | 'open' }], skip: null | 'setup' | 'variant' }   'open': a comment never closed
 //   node: { san, kids: [node], note, q }   q: the move's mark, 1 !  2 ?  3 !!  4 ??  5 !?  6 ?!  (0: none); root.san is null
 // A move that cannot be played (or written so two pieces fit) ends its line there, with everything below it.
 import { Chess } from '../lib/chess.js';
 
 export const MAX_BYTES = 5 * 1024 * 1024;
 export const MAX_PLIES = 200;         // the longest line kept
-const MAX_GAMES = 5000, MAX_NOTE = 2000, MAX_TAGS = 40, MAX_BAD = 20;
+export const MAX_GAMES = 5000;
+const MAX_NOTE = 2000, MAX_TAGS = 40, MAX_BAD = 20;
 const STD = new Chess().fen().split(' ').slice(0, 4).join(' ');
 
 // the bytes of a file as text: UTF-8 (or UTF-16 by its mark), else the Windows letters that old chess programs write
@@ -23,6 +25,11 @@ export function decodePgn(bytes) {
 const TAG = /\[[ \t]*([A-Za-z0-9_]{1,40})[ \t]*"((?:\\.|[^\\\n])*?)"[ \t]*\]/y;
 const NUM = /(\d{1,4})[ \t]*([.…](?:[ \t]*[.…])*)/y;
 const WORD = /[^\s{}()[\];$<>*]+/y;
+// an engine's number outside a comment ("+0.35", "1.00", "0.35/12"): no move and no move number
+const EVAL = /[+\-−±]?\d{1,3}\.\d{1,2}(?:\/\d{1,3})?(?![\w.\-–—])/y;
+const PROMO = /\([ \t]*([QRBN])[ \t]*\)/y; // "bxa8(Q)"
+// a blank line and then a header line: the next game, whatever is still open
+const NEXT = /(?:\r\n|\n|\r(?!\n))[ \t]*(?:\r\n|\n|\r(?!\n))\s*(?=\[[A-Za-z0-9_]{1,40}[ \t]+")/;
 const RESULT = /^(?:1[-–—]0|0[-–—]1|1\/2(?:[-–—]1\/2)?|½[-–—]½)$/;
 const SHAPE = /^(?:O-O(?:-O)?|[KQRBN]?[a-h]?[1-8]?[x-]?[a-h][1-8](?:=?[QRBN])?|[KQRBN]?[a-h][1-8][x-]?[a-h][1-8](?:=?[QRBNqrbn])?)(?:\+{1,2}|#)?$/;
 const NULL_MOVE = /^(?:--|Z0|0000)$/i;
@@ -86,7 +93,7 @@ function* reader(source) {
     const mark = /[!?]{1,6}/.exec(w);
     if (mark) { q = MARKS[mark[0]] || 0; w = w.slice(0, mark.index) + w.slice(mark.index + mark[0].length); }
     w = w.replace(/[♔-♟]/g, c => FIGURES[c]).replace(/[±∓⩲⩱∞□⇆→↑⌓⊕∆△▲†‡]+$/, '').replace(/e\.p\.$/, '').replace(/:/g, 'x').replace(/(?<=[2-7][+#]?)T?N$/, ''); // a novelty mark ("h5N"; "e8N" is a promotion)
-    w = w.replace(/^[0o]-[0o](-[0o])?/i, (m, long) => (long ? 'O-O-O' : 'O-O'));
+    w = w.replace(/^[0o]([-–—−][0o]){1,2}/i, m => (m.length === 5 ? 'O-O-O' : 'O-O')).replace(/\+{2,}$/, '+');
     if (NULL_MOVE.test(w)) return bad(f, '--', 'null');
     if (f.ply >= MAX_PLIES) { f.dead = true; f.justBad = false; return; }
     const done = SHAPE.test(w) && play(chess, w);
@@ -126,6 +133,24 @@ function* reader(source) {
     if (!g.skip && !f.dead && f.last && q >= 1 && q <= 6 && !f.cur.q) f.cur.q = q;
   };
 
+  // the comment opened at `at` -> where it ends (its closing brace), or -1 and where the next game begins
+  let close1 = -1; // (the last "}" found: one search serves all the text before it)
+  const commentEnd = at => {
+    if (close1 <= at) { close1 = text.indexOf('}', at + 1); if (close1 < 0) close1 = n; }
+    const inner = text.slice(at + 1, close1), brk = inner.search(NEXT);
+    if (brk >= 0) return { end: -1, to: at + 1 + brk };
+    if (close1 >= n) return { end: -1, to: n };
+    // a comment inside a comment: a "}" with no "{" of its own since the last one belongs to this comment
+    let end = close1;
+    for (let inside = inner.split('{').length - 1; inside > 0; inside--) {
+      const next = text.indexOf('}', end + 1); if (next < 0) break;
+      const between = text.slice(end + 1, next);
+      if (between.includes('{') || NEXT.test(between)) break;
+      end = next;
+    }
+    return { end, to: end + 1 };
+  };
+
   fresh();
   let i = 0, count = 0;
   while (i < n && games.length < MAX_GAMES) {
@@ -134,9 +159,11 @@ function* reader(source) {
     if (c === ' ' || c === '\n' || c === '\r' || c === '\t') { i++; continue; }
     if (c === '%' && (i === 0 || text[i - 1] === '\n' || text[i - 1] === '\r')) { while (i < n && text[i] !== '\n') i++; continue; }
     if (c === '{') {
-      let end = text.indexOf('}', i + 1);
-      if (end < 0) { end = text.indexOf('\n[Event ', i + 1); if (end < 0) end = n; comment(text.slice(i + 1, end)); i = end; continue; }
-      comment(text.slice(i + 1, end)); i = end + 1; continue;
+      const { end, to } = commentEnd(i);
+      // never closed: what follows in this chapter is lost to it, so its lines stop here, and that is said
+      if (end < 0) { moved = true; const f = stack[stack.length - 1]; if (!g.skip && g.bad.length < MAX_BAD) g.bad.push({ ply: f.ply, san: '', kind: 'open' }); }
+      else comment(text.slice(i + 1, end));
+      i = to; continue;
     }
     if (c === ';') { let end = text.indexOf('\n', i); if (end < 0) end = n; comment(text.slice(i + 1, end)); i = end; continue; }
     if (c === '(') { open(); i++; continue; }
@@ -158,6 +185,8 @@ function* reader(source) {
       if (text[i + 1] === '>') { move('--'); i += 2; continue; }
       i++; continue;
     }
+    EVAL.lastIndex = i;
+    if (EVAL.test(text)) { i = EVAL.lastIndex; continue; }
     NUM.lastIndex = i;
     const num = NUM.exec(text);
     if (num) {
@@ -171,14 +200,20 @@ function* reader(source) {
     const m = WORD.exec(text);
     if (!m) { i++; continue; }
     i = WORD.lastIndex;
-    const word = m[0];
+    let word = m[0];
+    if (text[i] === '(' && /^(?:[a-h]x?)?[a-h][18]$/.test(word)) {
+      PROMO.lastIndex = i;
+      const p = PROMO.exec(text);
+      if (p) { word += '=' + p[1]; i = PROMO.lastIndex; }
+    }
     if (RESULT.test(word)) { moved = true; continue; }
     if (/^\d+$/.test(word) && word !== '0000') continue; // a number without its dot
     if (word.length <= 8 && !NULL_MOVE.test(word) && GLYPHS.test(word)) { nag(MARKS[word] || 0); continue; }
     move(word);
   }
-  finish();
-  return { games };
+  const cut = i < n && !!text.slice(i).trim();
+  if (!cut) finish(); // (else: the game begun past the limit is left)
+  return { games, cut };
 }
 
 export function readPgnSync(text) {

@@ -1,7 +1,7 @@
 // The PGN reader (js/pgntree.js). Every text here is made up for the test.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readPgn, readPgnSync, decodePgn, MAX_PLIES } from '../js/pgntree.js';
+import { readPgn, readPgnSync, decodePgn, MAX_PLIES, MAX_GAMES } from '../js/pgntree.js';
 
 // every root-to-leaf line of a game, as movetext
 const lines = node => (node.kids.length ? node.kids.flatMap(k => lines(k).map(l => [k.san, ...l])) : [[]]);
@@ -190,4 +190,39 @@ test('read in slices: the same result, progress, and it can be cancelled', async
   let pauses = 0;
   assert.equal(await readPgn(s, { slice: 0, cancelled: () => pauses > 1, pause: async () => { pauses++; } }), null);
   assert.equal(pauses, 2);
+});
+
+test('an unclosed comment ends at the next game, and that chapter is marked', () => {
+  const { games } = readPgnSync('[Event "A"]\n\n1. e4 {oops e5 2. Nf3 *\n\n[Event "B"]\n\n1. d4 {fine} d5 *\n\n[Event "C"]\r\n\r\n1. c4 {also open\r\n\r\n[Site "s"]\r\n[Event "D"]\r\n\r\n1. b3 *');
+  assert.deepEqual(games.map(text), [['e4'], ['d4 d5'], ['c4'], ['b3']]);
+  assert.deepEqual(games.map(g => g.bad.map(b => b.kind)), [['open'], [], ['open'], []]);
+  assert.deepEqual(one('1. e4 e5 {never closed').bad.map(b => b.kind), ['open']);
+  // a blank line inside a comment is not the end of it, and neither is a bracket
+  const long = one('1. e4 { first\n\nsecond [sic] } e5 *');
+  assert.deepEqual([text(long), long.bad], [['e4 e5'], []]);
+});
+
+test('braces inside a comment stay in it', () => {
+  for (const s of ['1. e4 { a {b} c } e5 2. Nf3 *', '1. e4 { {b} } e5 2. Nf3 *', '1. e4 { a {b {c} d} e } e5 2. Nf3 *']) {
+    const g = one(s);
+    assert.deepEqual([text(g), g.bad], [['e4 e5 Nf3'], []], s);
+  }
+  // one stray "{" inside a comment takes nothing with it
+  const g = one('1. e4 { a smile :{ } e5 2. Nf3 { x } Nc6 *');
+  assert.deepEqual([text(g), g.bad], [['e4 e5 Nf3 Nc6'], []]);
+});
+
+test('other ways of writing a move, and engine numbers outside comments', () => {
+  assert.deepEqual(text(one('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O–O Nf6 *')), ['e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6']);
+  assert.deepEqual(text(one('1. f3 e5 2. g4 Qh4++ 0-1')), ['f3 e5 g4 Qh4#']);
+  assert.deepEqual(text(one('1. e4 d5 2. exd5 c6 3. dxc6 Nf6 4. cxb7 Nfd7 5. bxa8(Q) Nb6 *')), ['e4 d5 exd5 c6 dxc6 Nf6 cxb7 Nfd7 bxa8=Q Nb6']);
+  const g = one('1. e4 +0.35 e5 0.35/12 2. Nf3 -1.20/24 Nc6 (+0.10) 3. Bb5 1.00 a6 *');
+  assert.deepEqual([text(g), g.bad], [['e4 e5 Nf3 Nc6 Bb5 a6'], []]);
+  assert.deepEqual(text(one('1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.0-0 Nf6 *')), ['e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6']);
+});
+
+test('more games than are read: said', () => {
+  const s = '[Event "x"]\n\n1. e4 *\n\n';
+  const all = readPgnSync(s.repeat(MAX_GAMES)), more = readPgnSync(s.repeat(MAX_GAMES + 3));
+  assert.deepEqual([all.games.length, all.cut, more.games.length, more.cut], [MAX_GAMES, false, MAX_GAMES, true]);
 });
