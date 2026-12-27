@@ -5,7 +5,7 @@ import { sheet } from './ownui.js';
 import { readPgn, decodePgn, MAX_BYTES, MAX_GAMES } from './pgntree.js';
 import { chaptersOf, linesOfChapter, readLines, planImport, MAX_LINES, LINE_CAP } from './ownimport.js';
 import { plyText } from './own.js';
-import { notesFor, addNotes } from './learnown.js';
+import { notesFor, freshNotes, addNotes } from './learnown.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = n => String(n); // (no thousands comma: it would split a number in two for the Hebrew)
@@ -138,12 +138,25 @@ export function importSheet(o) {
     const html = (el, t) => { if (el.oiHtml !== t) el.innerHTML = el.oiHtml = t; };
     let told = false;
     const press = (id, v) => { for (const b of $(id).children) { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } };
+    // the file's notes this adds, by opening. One that gets lines takes all of them on its moves (each import keeps its own); one that only has
+    // these lines already takes the ones not there yet -> { by: [[tree, Map(move -> text)]], count: the moves they are on }
+    const notesOf = p => {
+      const docs = o.docs(), have = o.notes(), by = [], moves = new Set();
+      for (const k of p.over ? [] : p.placed) {
+        const all = notesFor(chapters, o.pieces(k, p.writes[k] || docs[k])), n = p.writes[k] ? all : freshNotes(have[k] || [], all);
+        if (!n.size) continue;
+        by.push([k, n]);
+        for (const key of n.keys()) moves.add(key);
+      }
+      return { by, count: moves.size };
+    };
     const update = () => {
-      const p = plan(), on = open.filter(c => c.on).length;
+      const p = plan(), on = open.filter(c => c.on).length, alone = p.lines || p.over ? 0 : notesOf(p).count; // notes with no new line
       const n = num(p.lines), ch = p.chapters;
       set(s.el.querySelector('.sh b'), p.over ? TITLE
         : p.lines ? (p.lines === 1 ? `${n} line in ${ch} chapter` : ch === 1 ? `${n} lines in ${ch} chapter` : `${n} lines in ${ch} chapters`)
-          : open.length && !on ? 'No lines chosen.' : p.left.length || p.noPlace ? 'Nothing new to add.' : p.have ? 'You have these lines already.'
+          : open.length && !on ? 'No lines chosen.' : alone ? (p.have && !p.left.length && !p.noPlace ? 'These lines are already yours.' : 'No new lines to add.')
+            : p.left.length || p.noPlace ? 'Nothing new to add.' : p.have ? 'You have these lines already.'
             : open.every(c => !found(c).lines.length) && !p.marked && !p.setup && !p.variant && !p.bad.length ? 'No lines found in this text.' : 'Nothing new to add.');
       $('oiwarn').hidden = !p.over;
       if (p.over) set($('oiwarn'), p.more ? (open.length > 1 ? `Over ${num(LINE_CAP)} lines. Choose chapters, up to ${num(MAX_LINES)}.` : `Over ${num(LINE_CAP)} lines. An opening holds up to ${num(MAX_LINES)}. Split the chapter and try again.`)
@@ -166,8 +179,9 @@ export function importSheet(o) {
       $('oithings').hidden = !list.length;
       set($('oithsum'), list.length === 1 ? '1 thing to know' : `${list.length} things to know`);
       $('oithlist').innerHTML = list.map(t => `<p>${esc(t)}</p>`).join('');
-      $('oiadd').hidden = !p.lines;
+      $('oiadd').hidden = !p.lines && !alone;
       if (p.lines) set($('oiadd'), p.lines === 1 ? `Add ${n} line` : `Add ${n} lines`);
+      else if (alone) set($('oiadd'), alone === 1 ? `Add ${num(alone)} note` : `Add ${num(alone)} notes`);
     };
     const row = i => {
       const c = open[i], el = $('oichlist').children[i];
@@ -182,24 +196,25 @@ export function importSheet(o) {
     $('oiall').onclick = () => every(true);
     $('oinone').onclick = () => every(false);
     $('oiadd').onclick = () => {
-      const p = plan();            // (again: his changes may have arrived from another device meanwhile)
-      if (!p.lines) return update();
-      // the file's notes, on the moves of the lines as they are with these changes
-      const docs = o.notes(), noted = [];
+      const p = plan(), add = notesOf(p); // (again: his changes may have arrived from another device meanwhile)
+      if (!p.lines && !add.count) return update();
+      const have = o.notes(), noted = [];
       let left = 0;
-      for (const [k, d] of Object.entries(p.writes)) {
-        const n = addNotes(docs[k] || [], o.noteId(k), notesFor(chapters, o.pieces(k, d)), imp, Date.now());
+      for (const [k, notes] of add.by) {
+        const n = addNotes(have[k] || [], o.noteId(k), notes, imp, Date.now());
         noted.push(...n.writes); left += n.left;
       }
-      done(p, o.add(p.writes, imp, noted), left);
+      done(p, o.add(p.writes, imp, noted), left, add.count - left);
     };
     update();
   };
 
-  const done = (p, undo, left = 0) => {
-    const go = o.learn(Object.keys(p.writes));
-    s.paint(p.lines === 1 ? `${num(p.lines)} line added.` : `${num(p.lines)} lines added.`,
-      `${left ? `<p class="oinote">${left === 1 ? '1 note does not fit and is left out.' : `${num(left)} notes do not fit and are left out.`}</p>` : ''}<div class="shacts">${go ? '<button type="button" id="oilearn">Learn the next line</button>' : ''}<button type="button" class="alt" id="ownundo">Undo</button></div>`);
+  // notes: the moves a note was added on (said only when no line was)
+  const done = (p, undo, left, notes) => {
+    const go = p.lines ? o.learn(Object.keys(p.writes)) : null;
+    const head = p.lines ? (p.lines === 1 ? `${num(p.lines)} line added.` : `${num(p.lines)} lines added.`)
+      : !notes ? 'No notes added.' : notes === 1 ? `${num(notes)} note added.` : `${num(notes)} notes added.`;
+    s.paint(head, `${left ? `<p class="oinote">${left === 1 ? '1 note does not fit and is left out.' : `${num(left)} notes do not fit and are left out.`}</p>` : ''}<div class="shacts">${go ? '<button type="button" id="oilearn">Learn the next line</button>' : ''}<button type="button" class="alt" id="ownundo">Undo</button></div>`);
     if (go) $('oilearn').onclick = () => { s.close(); go(); };
     $('ownundo').onclick = () => { undo(); s.close(); };
   };

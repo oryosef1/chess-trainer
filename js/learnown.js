@@ -21,11 +21,17 @@ export function byMeet(lines, side, skip, reach) {
     return 0;
   });
 }
-// the chapter of his line P among `lines`: -> { name, n (learned), total }, or null (not his, or a chapter of one line)
+// the chapter of his line P among `lines`: -> { name, n (learned), total }, or null (not his, or a chapter of one line). A chapter of more
+// than PART_OVER lines is counted in parts of PART, by how many he has learned (not a limit: after the 10th the next part is there): part
+const PART_OVER = 20, PART = 10;
 export function chapterGoal(P, lines, learned, from = () => '') {
   if (!P || !P.own || !P.group) return null;
   const all = lines.filter(x => x.own && x.group === P.group && from(x) === from(P));
-  return all.length > 1 ? { name: P.group, n: all.filter(learned).length, total: all.length } : null;
+  if (all.length < 2) return null;
+  const n = all.filter(learned).length;
+  if (all.length <= PART_OVER) return { name: P.group, n, total: all.length };
+  const i = Math.min(Math.floor(n / PART), Math.ceil(all.length / PART) - 1);
+  return { name: P.group, part: i + 1, n: n - i * PART, total: Math.min(PART, all.length - i * PART) };
 }
 // how many of his games went through the first `n` moves of `moves`, in this order (games: of the colour he plays in the line)
 export function playedUpTo(games, side, moves, n) {

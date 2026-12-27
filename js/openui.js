@@ -22,8 +22,8 @@ export const moreHtml = (body, { open = false, id = 'opmore', cls = 'opmore', su
 // the sentence belongs to the main button, so it stands between it and the quiet one
 const act = (main, reason, quiet) => (main || reason ? `<div class="t2act">${main ? `<button type="button" class="t2main" id="${main.id}" data-key="enter">${esc(main.label)}</button>` : ''}
   ${reason ? `<p class="why">${reason}</p>` : ''}${quiet ? `<button type="button" class="alt t2quiet" id="${quiet.id}">${esc(quiet.label)}</button>` : ''}</div>` : '');
-// the chapter of his own lines, as the goal (never the whole import, never a number a day). g: { name, n, total } or null
-export const goalHtml = g => (g ? `<span${/^(Chapter \d+|Your lines)$/.test(g.name) ? '' : ' data-notr dir="auto"'}>${esc(g.name)}</span><span>: </span><span>${g.n} of ${g.total} lines learned</span>` : '');
+// the chapter of his own lines, as the goal (never the whole import, never a number a day). g: { name, part?, n, total } or null
+export const goalHtml = g => (g ? `<span${/^(Chapter \d+|Your lines)$/.test(g.name) ? '' : ' data-notr dir="auto"'}>${esc(g.name)}</span>${g.part ? `<span>, </span><span>part ${g.part}</span>` : ''}<span>: </span><span>${g.n} of ${g.total} ${g.total === 1 ? 'line' : 'lines'} learned</span>` : '');
 export const nextReason = (name, opening = '', goal = null) => `<span>Next:</span> <span>${esc(name)}</span>${opening ? `<br><span>${esc(opening)}</span>` : ''}${goal ? `<br>${goalHtml(goal)}` : ''}`;
 export const textReason = text => `<span>${esc(text)}</span>`;
 

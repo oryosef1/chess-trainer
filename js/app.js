@@ -4924,7 +4924,12 @@ function ownImport(after) {
       for (const d of noteDocs) { S.deck[d.id] = d; store.put('deck', d.id, d).catch(() => {}); }
       for (const k of keys) ownSave(ownDocId(TREES[k]), writes[k]);
       after();
-      return () => { for (const k of keys) { const T = TREES[k]; ownWrite(T, d => OWN.undoChange(d, { t: 'imp', k: imp }, T.base || T.P, T, Date.now())); dropImportNotes(T, imp); } after(); };
+      const noted = Object.keys(TREES).filter(k => noteDocs.some(LO.isNoteDocOf(ownDocId(TREES[k])))); // (notes can come with no line)
+      return () => {
+        for (const k of keys) { const T = TREES[k]; ownWrite(T, d => OWN.undoChange(d, { t: 'imp', k: imp }, T.base || T.P, T, Date.now())); }
+        for (const k of new Set([...keys, ...noted])) dropImportNotes(TREES[k], imp);
+        after();
+      };
     },
     learn: keys => { const nl = nextLine(keys.map(k => TREES[k]).filter(T => !T.off), false); return nl && nl.P ? () => startLearn(nl.P) : null; },
   })).catch(() => {});

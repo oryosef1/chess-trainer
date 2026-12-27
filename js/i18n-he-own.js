@@ -133,4 +133,13 @@ export const HE_OWN = {
   'The engine prefers ⟦0⟧ to your ⟦1⟧: ⟦2⟧ against ⟦3⟧.': 'המנוע מעדיף את ⟦0⟧ על פני ⟦1⟧ שלך: ⟦2⟧ לעומת ⟦3⟧.',
   '⟦0⟧ note does not fit and is left out.': 'הערה אחת לא נכנסת ולא תישמר.',
   '⟦0⟧ notes do not fit and are left out.': '⟦0⟧ הערות לא נכנסות ולא יישמרו.',
+  'These lines are already yours.': 'הווריאנטים האלה כבר שלך.',
+  'No new lines to add.': 'אין וריאנטים חדשים להוסיף.',
+  'Add ⟦0⟧ note': 'הוסף הערה אחת',
+  'Add ⟦0⟧ notes': 'הוסף ⟦0⟧ הערות',
+  '⟦0⟧ note added.': 'נוספה הערה אחת.',
+  '⟦0⟧ notes added.': 'נוספו ⟦0⟧ הערות.',
+  'No notes added.': 'לא נוספו הערות.',
+  'part ⟦0⟧': 'חלק ⟦0⟧',
+  '⟦0⟧ of ⟦1⟧ line learned': '⟦0⟧ מתוך ⟦1⟧ וריאנט נלמד',
 };
