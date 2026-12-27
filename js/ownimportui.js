@@ -144,7 +144,7 @@ export function importSheet(o) {
             : open.every(c => !found(c).lines.length) && !p.marked && !p.setup && !p.variant && !p.bad.length ? 'No lines found in this text.' : 'Nothing new to add.');
       $('oiwarn').hidden = !p.over;
       if (p.over) set($('oiwarn'), p.more ? (open.length > 1 ? `Over ${num(LINE_CAP)} lines. Choose chapters, up to ${num(MAX_LINES)}.` : `Over ${num(LINE_CAP)} lines. An opening holds up to ${num(MAX_LINES)}. Split the chapter and try again.`)
-        : p.over > MAX_LINES ? `${num(p.over)} lines. Choose chapters, up to ${num(MAX_LINES)}.` : 'Too much for one opening. Choose fewer chapters.');
+        : p.over > MAX_LINES ? `${num(p.over)} lines${p.had ? ' with the ones you have' : ''}. Choose chapters, up to ${num(MAX_LINES)}.` : 'Too much for one opening. Choose fewer chapters.');
       if (p.over && !shown) { shown = true; $('oichs').open = true; }
       const colors = new Set(open.filter(c => c.on).map(c => c.color));
       press('oicolor', colors.size === 1 ? [...colors][0] : '');

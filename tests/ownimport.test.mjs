@@ -229,6 +229,11 @@ test('1,000 lines: the document stays well inside its 1 MiB; over 1,000 nothing 
   assert.ok(size < 500 * 1024, String(size));
   const over = plan(chapter(all, 2), { startersOff: true });
   assert.deepEqual([over.over, over.writes, over.lines], [MAX_LINES + 1, {}, 0]);
+  // with lines here already, the number says so
+  assert.equal(over.had, 0);
+  const mine = plan(game('1. e4 e5 2. Nc3', W), { startersOff: true }).writes;
+  const both = plan(chapter(all, 3), { docs: mine, startersOff: true });
+  assert.deepEqual([both.had, both.over], [1, over.over + 1]);
 });
 
 test('two devices importing different files keep both', () => {

@@ -197,7 +197,7 @@ function missing(m, at, side, skip) {
 //   left:  [{ ply, san, his, path, n, cut, file }]   n lines play `san` where his move is `his` (after the moves `path`); cut: a part of
 //          each is still added; file: `his` comes from this file
 export function planImport({ chapters, trees, docs = {}, startersOff = false, now = Date.now(), imp = 'i' + now.toString(36) }) {
-  const res = { lines: 0, chapters: 0, writes: {}, over: null, more: false, rows: {}, left: [], also: 0, kept: 0, replaced: 0, marked: 0, have: 0, noPlace: 0, setup: 0, variant: 0, bad: [], colors: new Set() };
+  const res = { lines: 0, chapters: 0, writes: {}, over: null, had: 0, more: false, rows: {}, left: [], also: 0, kept: 0, replaced: 0, marked: 0, have: 0, noPlace: 0, setup: 0, variant: 0, bad: [], colors: new Set() };
   const by = new Map(), groups = new Map(); // tree -> Map(hash -> line)
   for (const ch of chapters) {
     if (ch.skip) { res[ch.skip]++; continue; }
@@ -220,7 +220,7 @@ export function planImport({ chapters, trees, docs = {}, startersOff = false, no
   for (const [T, map] of by) {
     const old = (docs[T.key] || {}).lines || {};
     const n = liveCount(old) + [...map.keys()].filter(h => !old[h] || old[h].off).length;
-    if (n > MAX_LINES && (!res.over || n > res.over)) res.over = n;
+    if (n > MAX_LINES && (!res.over || n > res.over)) Object.assign(res, { over: n, had: liveCount(old) });
   }
   if (res.over) return res;
   const leave = (L, ply, his, cut, file) => {

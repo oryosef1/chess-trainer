@@ -58,6 +58,7 @@ export const HE_OWN = {
   'Nothing new to add.': 'אין כאן וריאנטים חדשים להוסיף.',
   'No lines found in this text.': 'לא נמצאו וריאנטים בטקסט הזה.',
   '⟦0⟧ lines. Choose chapters, up to ⟦1⟧.': '⟦0⟧ וריאנטים. תבחר פרקים, עד ⟦1⟧.',
+  '⟦0⟧ lines with the ones you have. Choose chapters, up to ⟦1⟧.': '⟦0⟧ וריאנטים יחד עם אלה שכבר יש לך. תבחר פרקים, עד ⟦1⟧.',
   'Too much for one opening. Choose fewer chapters.': 'זה יותר מדי לפתיחה אחת. תבחר פחות פרקים.',
   'You play:': 'אתה משחק:',
   'Starter lines:': 'וריאנטים למתחילים:',

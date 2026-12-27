@@ -241,7 +241,7 @@ export async function ownimport({ url, browser }) {
         // 8. too many lines: told, and fewer chapters chosen
         await open(); await file(big);
         s = await sheet();
-        check(`${dev} more than 1,000 lines: told, and no Add`, !(await addLabel()) && (!en || /\b1[0-9]{3} lines\. Choose chapters, up to 1000\./.test(s.text)), s.text.slice(0, 300));
+        check(`${dev} more than 1,000 lines: told, and no Add`, !(await addLabel()) && (!en || /\b1[0-9]{3} lines with the ones you have\. Choose chapters, up to 1000\./.test(s.text)), s.text.slice(0, 300));
         await snap('toomany'); await fine('too many lines');
         await tap('#oichlist .oich:nth-child(2) input'); await sleep(1500);
         check(`${dev} with one chapter of them it can be added`, !en || /^Add [5-7]\d\d lines$/.test(await addLabel()), await addLabel());
