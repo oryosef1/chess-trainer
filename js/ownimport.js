@@ -1,17 +1,29 @@
 // From a read PGN (js/pgntree.js) to lines of your own (docs/specs/2026-12-27-own-openings.md, step 2). Pure: no DOM, no store.
 // The names and moves come from someone else's file: names are cleaned (own.js cleanName), moves were played on a board by the reader.
 //   chaptersOf(games)                -> [{ i, n, name, color: 'w'|'b', skip, root, bad, on }]
-//   linesOfChapter(chapter, color)   -> { lines: [{ m: 'e4 e5 Nf3', name }], marked }
+//   linesOfChapter(chapter, color)   -> { lines: [{ m: 'e4 e5 Nf3', name }], marked, more }   more: it stopped at LINE_CAP lines
+//   readLines(chapters)              -> the same for every chapter, in slices, so the page stays alive
 //   planImport({ chapters, trees, docs, startersOff, now, imp }) -> what "Add" would write, and what the report says
 import { applyOwn, cleanName, emptyDoc, lineKey, plyText } from './own.js';
+import { walkPiece } from './cards.js';
 
 export const MAX_LINES = 1000;          // own lines a tree: the cards of 2,000 would not fit in their document
+export const LINE_CAP = 2 * MAX_LINES;  // a chapter is not read past this: it is over the limit even shared between two openings
 export const MAX_DOC = 900 * 1024;      // of the 1 MiB a document holds
 
 const mineAt = (color, i) => (color === 'w' ? i % 2 === 0 : i % 2 === 1);
 const real = s => { const t = cleanName(s); return t && !/^[?.\s*-]*$/.test(t) ? t : ''; };
+const newRoot = () => ({ san: null, kids: [], note: '', q: 0 });
+// the moves of `from` added into the tree `into`; title: the name of the line each new move came with
+function merge(into, from, title = '') {
+  for (const k of from.kids) {
+    let d = into.kids.find(x => x.san === k.san);
+    if (!d) into.kids.push(d = { san: k.san, kids: [], note: k.note, q: k.q, ...(title ? { title } : {}) });
+    else if (!d.q) d.q = k.q;
+    merge(d, k, title);
+  }
+}
 
-/* ---------- chapters ---------- */
 // the study's name in front of every chapter's ("Study name: Chapter name") says nothing
 function eventPrefix(games) {
   const events = games.map(g => g.tags.Event || '');
@@ -29,6 +41,32 @@ function chapterNames(games) {
     || `Chapter ${i + 1}`);
 }
 
+// A course export with one line a game: Event is the course, White the chapter, Black the line's title. Only when nothing says these are
+// games between people: no result, no rating, a chapter holds several lines, and no name is on both sides.
+function isCourse(games) {
+  if (games.length < 3) return false;
+  if (!games.every(g => real(g.tags.White) && real(g.tags.Black) && !g.tags.ChapterName && !/^(?:1-0|0-1|1\/2)/.test(g.tags.Result || '') && !real(g.tags.WhiteElo) && !real(g.tags.BlackElo))) return false;
+  const white = new Set(games.map(g => real(g.tags.White)));
+  return white.size * 2 <= games.length && !games.some(g => white.has(real(g.tags.Black)));
+}
+// the chapters of a file: one a game, but the lines of one chapter of a course together. course: the course's name, for those
+function unitsOf(games) {
+  const events = new Map(), course = new Map();
+  for (const g of games) { const e = real(g.tags.Event); if (e) (events.get(e) || events.set(e, []).get(e)).push(g); }
+  for (const [e, list] of events) if (isCourse(list)) for (const g of list) course.set(g, e);
+  const names = chapterNames(games), units = [], chapters = new Map();
+  games.forEach((g, i) => {
+    const event = course.get(g);
+    if (event === undefined || g.skip) { units.push({ name: names[i], tags: g.tags, course: '', skip: g.skip, root: g.root, bad: g.bad }); return; }
+    const name = real(g.tags.White), key = event + '\n' + name;
+    let u = chapters.get(key);
+    if (!u) { chapters.set(key, u = { name, tags: g.tags, course: event, skip: null, root: newRoot(), bad: [] }); units.push(u); }
+    merge(u.root, g.root, real(g.tags.Black));
+    u.bad.push(...g.bad);
+  });
+  return units;
+}
+
 // the player's side has one move per position: the other side is where a chapter branches
 function branches(node, ply, out) {
   if (node.kids.length > 1) out[ply % 2 ? 'b' : 'w']++;
@@ -36,14 +74,27 @@ function branches(node, ply, out) {
   for (const k of node.kids) branches(k, ply + 1, out);
   return out;
 }
-function guessColors(games) {
-  const counts = games.map(g => branches(g.root, 0, { w: 0, b: 0, ends: { w: 0, b: 0 } }));
-  const sure = games.map((g, i) => {
-    const o = String(g.tags.Orientation || '').toLowerCase();
+const branchesOf = root => branches(root, 0, { w: 0, b: 0, ends: { w: 0, b: 0 } });
+const fewer = c => (c.w < c.b ? 'w' : c.b < c.w ? 'b' : null);
+function guessColors(units) {
+  const counts = units.map(u => branchesOf(u.root));
+  const sure = units.map((u, i) => {
+    const o = String(u.tags.Orientation || '').toLowerCase();
     if (o === 'white' || o === 'black') return o[0];
-    const c = counts[i];
-    return c.w < c.b ? 'w' : c.b < c.w ? 'b' : null;
+    return u.course ? null : fewer(counts[i]);
   });
+  // a single line says nothing by itself: the single lines of a file are looked at together, as one tree; a course is one colour
+  const groups = new Map();
+  units.forEach((u, i) => {
+    const key = u.course || (!counts[i].w && !counts[i].b ? '' : null);
+    if (!sure[i] && key !== null) (groups.get(key) || groups.set(key, []).get(key)).push(i);
+  });
+  for (const list of groups.values()) {
+    const all = newRoot();
+    for (const i of list) merge(all, units[i].root);
+    const color = fewer(branchesOf(all));
+    if (color) for (const i of list) sure[i] = color;
+  }
   // chapters that do not say: as most of the file, else by who moves last
   const tally = { w: 0, b: 0 };
   for (const c of sure) if (c) tally[c]++;
@@ -53,51 +104,66 @@ function guessColors(games) {
 }
 
 export function chaptersOf(games) {
-  const names = chapterNames(games), colors = guessColors(games);
-  return games.map((g, i) => ({ i, n: i + 1, name: names[i], color: colors[i], skip: g.skip, root: g.root, bad: g.bad, on: !g.skip }))
+  const units = unitsOf(games), colors = guessColors(units);
+  return units.map((u, i) => ({ i, n: i + 1, name: u.name, color: colors[i], skip: u.skip, root: u.root, bad: u.bad, on: !u.skip }))
     .filter(c => c.skip || c.root.kids.length || c.bad.length);
 }
 
 /* ---------- lines ---------- */
 const cache = new WeakMap(); // by chapter root: { w, b }
-// Every way from the start to an end, for the side `color`: your moves marked ? or ?? are left out, and a line ends on your move.
-export function linesOfChapter(chapter, color) {
-  let both = cache.get(chapter.root);
-  if (!both) cache.set(chapter.root, both = {});
-  if (both[color]) return both[color];
-  const paths = [], path = [];
-  let marked = 0;
-  const walk = node => {
-    let went = false;
-    for (const kid of node.kids) {
+const cached = root => cache.get(root) || cache.set(root, {}).get(root);
+// Every way from the start to an end, for the side `color`: your moves marked ? or ?? are left out, and a line ends on your move (so one
+// that another goes through and further is not a line of its own). Yields now and then, so a huge chapter can be read in slices.
+function* walk(root, color) {
+  const lines = [], path = [], used = new Set(), stack = [{ node: root, k: 0, on: false }]; // on: a move of yours comes below
+  let marked = 0, steps = 0, last = [];
+  for (;;) {
+    const f = stack[stack.length - 1];
+    if (f.k < f.node.kids.length) {
+      const kid = f.node.kids[f.k++];
       if (mineAt(color, path.length) && (kid.q === 2 || kid.q === 4)) { marked++; continue; }
-      went = true;
-      path.push(kid.san); walk(kid); path.pop();
+      path.push(kid.san); stack.push({ node: kid, k: 0, on: false });
+      if (!(++steps & 511)) yield;
+      continue;
     }
-    if (!went) {
-      let n = path.length;
-      while (n > 0 && !mineAt(color, n - 1)) n--;
-      if (n) paths.push(path.slice(0, n));
+    stack.pop();
+    if (!stack.length) return { lines, marked, more: false };
+    const mine = mineAt(color, path.length - 1);
+    if (mine && !f.on) {
+      if (lines.length >= LINE_CAP) return { lines, marked, more: true };
+      // its title in a course; else "Main line" for the first, and another is named by the move where it leaves the one before it
+      let k = 0;
+      while (k < last.length && last[k] === path[k]) k++;
+      const title = f.node.title && !used.has(f.node.title) ? f.node.title : '';
+      if (title) used.add(title);
+      lines.push({ m: path.join(' '), name: title || (!lines.length ? 'Main line' : `${mineAt(color, k) ? 'With' : 'Against'} ${plyText(k, path[k])}`) });
+      last = path.slice();
     }
-  };
-  walk(chapter.root);
-  // one line is enough where another goes the same way and further
-  const longer = new Set(), seen = new Set();
-  for (const p of paths) { let s = ''; for (let i = 0; i < p.length - 1; i++) { s = i ? s + ' ' + p[i] : p[i]; longer.add(s); } }
-  const lines = [], heads = new Set();
-  for (const p of paths) {
-    const m = p.join(' ');
-    if (longer.has(m) || seen.has(m)) continue;
-    seen.add(m);
-    // "Main line" for the first; another is named by the move where it leaves those before it
-    let s = '', k = 0;
-    for (; k < p.length; k++) { s = k ? s + ' ' + p[k] : p[k]; if (!heads.has(s)) break; }
-    const name = !lines.length ? 'Main line' : `${mineAt(color, k) ? 'With' : 'Against'} ${plyText(k, p[k])}`;
-    s = '';
-    for (let i = 0; i < p.length; i++) { s = i ? s + ' ' + p[i] : p[i]; heads.add(s); }
-    lines.push({ m, name });
+    if (mine || f.on) stack[stack.length - 1].on = true;
+    path.pop();
   }
-  return both[color] = { lines, marked };
+}
+export function linesOfChapter(chapter, color) {
+  const both = cached(chapter.root);
+  if (!both[color]) { const it = walk(chapter.root, color); let s; do s = it.next(); while (!s.done); both[color] = s.value; }
+  return both[color];
+}
+// -> false when cancelled
+export async function readLines(chapters, { cancelled = () => false, pause = () => new Promise(r => setTimeout(r, 0)), slice = 40 } = {}) {
+  let since = Date.now();
+  for (const c of chapters) {
+    if (c.skip || cached(c.root)[c.color]) continue;
+    const it = walk(c.root, c.color);
+    for (let done = false; !done;) {
+      const s = it.next();
+      if ((done = s.done)) cached(c.root)[c.color] = s.value;
+      if (Date.now() - since < slice) continue;
+      await pause();
+      if (cancelled()) return false;
+      since = Date.now();
+    }
+  }
+  return true;
 }
 
 /* ---------- where they go ---------- */
@@ -110,22 +176,46 @@ function treeFor(trees, color, m) {
 const liveCount = lines => Object.values(lines || {}).reduce((n, e) => n + (e && !e.off ? 1 : 0), 0);
 export const bytesOf = doc => new TextEncoder().encode(JSON.stringify(doc)).length;
 
+// position -> his moves there, in these lines
+function movesAt(pieces, side, skip) {
+  const out = new Map();
+  for (const P of pieces) {
+    const m = P.moves.split(' '), w = walkPiece(P);
+    for (let i = side === 'w' ? 0 : 1; i < m.length; i += 2) if (i >= skip) (out.get(w.pos[i]) || out.set(w.pos[i], new Set()).get(w.pos[i])).add(m[i]);
+  }
+  return out;
+}
+// the first of his moves in the line `m` that the lines of `at` do not play -> its index, or -1
+function missing(m, at, side, skip) {
+  const moves = m.split(' '), { pos } = walkPiece({ moves: m });
+  for (let i = side === 'w' ? 0 : 1; i < moves.length; i += 2) if (i >= skip && !(at.get(pos[i]) && at.get(pos[i]).has(moves[i]))) return i;
+  return -1;
+}
+
+// What the report says, besides the counts:
+//   rows:  { chapter index: { add, left, have, twin } }   add sums to `lines`; left: not in his lines; twin: a part of another chapter's line
+//   left:  [{ ply, san, his, path, n, cut, file }]   n lines play `san` where his move is `his` (after the moves `path`); cut: a part of
+//          each is still added; file: `his` comes from this file
 export function planImport({ chapters, trees, docs = {}, startersOff = false, now = Date.now(), imp = 'i' + now.toString(36) }) {
-  const res = { lines: 0, chapters: 0, writes: {}, over: null, also: 0, kept: 0, replaced: 0, marked: 0, have: 0, noPlace: 0, setup: 0, variant: 0, bad: [], colors: new Set() };
-  const by = new Map(); // tree -> Map(hash -> line)
+  const res = { lines: 0, chapters: 0, writes: {}, over: null, more: false, rows: {}, left: [], also: 0, kept: 0, replaced: 0, marked: 0, have: 0, noPlace: 0, setup: 0, variant: 0, bad: [], colors: new Set() };
+  const by = new Map(), groups = new Map(); // tree -> Map(hash -> line)
   for (const ch of chapters) {
     if (ch.skip) { res[ch.skip]++; continue; }
     if (!ch.on) continue;
     for (const b of ch.bad) res.bad.push({ n: ch.n, ply: b.ply, san: b.san, kind: b.kind });
-    const { lines, marked } = linesOfChapter(ch, ch.color);
+    const { lines, marked, more } = linesOfChapter(ch, ch.color), row = res.rows[ch.i] = { add: 0, left: 0, have: 0, twin: 0 };
     res.marked += marked;
+    if (more) res.more = true;
+    if (res.more) continue;
     for (const L of lines) {
       const T = treeFor(trees, ch.color, L.m + ' ');
-      if (!T) { res.noPlace++; continue; }
+      if (!T) { res.noPlace++; row.left++; continue; }
       const map = by.get(T) || by.set(T, new Map()).get(T), h = lineKey(L.m);
-      if (!map.has(h)) map.set(h, { m: L.m, n: L.name, g: ch.name, ch: ch.i });
+      if (!map.has(h)) { map.set(h, { m: L.m, n: L.name, g: ch.name, ch: ch.i }); if (map.size > LINE_CAP) res.more = true; }
+      else row.twin++;
     }
   }
+  if (res.more) { res.over = LINE_CAP; return res; }
   // the limit first: what is over it is not worked out
   for (const [T, map] of by) {
     const old = (docs[T.key] || {}).lines || {};
@@ -133,8 +223,19 @@ export function planImport({ chapters, trees, docs = {}, startersOff = false, no
     if (n > MAX_LINES && (!res.over || n > res.over)) res.over = n;
   }
   if (res.over) return res;
-  const used = new Set();
-  for (const [T, map] of by) {
+  const leave = (L, ply, his, cut, file) => {
+    const m = L.m.split(' '), path = m.slice(0, ply).join(' '), k = [path, m[ply], his, cut].join('|');
+    const g = groups.get(k) || groups.set(k, { ply, san: m[ply], his, path, n: 0, cut, file }).get(k);
+    g.n++;
+  };
+  // White first: with another first move than 1.e4 the Open Sicilian is off (applyRep, js/app.js), and its lines would not be seen
+  const white = trees.find(t => t.key === 'white'), here = white && applyOwn(white.P, white.order, docs.white || emptyDoc(white.id), white);
+  let first = here && here.P.length ? here.P[0].moves.split(' ')[0] : 'e4';
+  for (const [T, map] of [...by].sort((a, b) => (b[0].key === 'white') - (a[0].key === 'white'))) {
+    if (T.key === 'najdorf' && first !== 'e4') {
+      for (const L of map.values()) { res.rows[L.ch].left++; leave(L, 0, first, false, true); }
+      continue;
+    }
     const doc = docs[T.key] || emptyDoc(T.id), out = { ...doc, lines: { ...doc.lines }, ans: { ...doc.ans } };
     let i = 0, last = out.last || 0;
     // one time for the whole import, after whatever it replaces: among its lines only the place in the file says which is first
@@ -142,28 +243,40 @@ export function planImport({ chapters, trees, docs = {}, startersOff = false, no
     const at = Object.values(out.lines).reduce((a, e) => Math.max(a, ((e && e.at) || 0) + 1), now);
     for (const [h, L] of map) {
       const old = out.lines[h];
-      if (old && !old.off) { res.have++; continue; }
+      if (old && !old.off) continue;
       out.lines[h] = { m: L.m, n: L.n, g: L.g, src: 'pgn', at, i: i++, imp };
       last = Math.max(last, at);
     }
-    if (!i) continue;
-    if (startersOff && !(doc.base && doc.base.on === false)) {
+    if (i && startersOff && !(doc.base && doc.base.on === false)) {
       const at = Math.max(now, ((doc.base && doc.base.at) || 0) + 1);
       out.base = { on: false, at, imp };
       last = Math.max(last, at);
     }
     out.last = last;
-    if (bytesOf(out) > MAX_DOC) { res.over = liveCount(out.lines); res.writes = {}; res.lines = 0; return res; }
-    const after = applyOwn(T.P, T.order, out, T), before = applyOwn(T.P, T.order, doc, T);
-    let taught = 0;
-    for (const P of after ? after.P : []) {
-      const e = P.own && out.lines[P.own];
-      if (!e || e.imp !== imp) continue;
-      taught++; used.add(map.get(P.own).ch);
+    if (bytesOf(out) > MAX_DOC) { Object.assign(res, { over: liveCount(out.lines), writes: {}, lines: 0 }); return res; }
+    const after = applyOwn(T.P, T.order, out, T), before = applyOwn(T.P, T.order, doc, T), skip = T.skip || 0;
+    const taught = new Set((after ? after.P : []).map(P => P.own).filter(h => h && out.lines[h].imp === imp));
+    // (when nothing of the file would be seen here, nothing is written, so what is here now is what counts)
+    const then = taught.size ? after : before;
+    const seen = movesAt(then ? then.P : T.P, T.side, skip), had = movesAt(before ? before.P : T.P, T.side, skip);
+    // where each line of the file ends up
+    for (const [h, L] of map) {
+      const row = res.rows[L.ch], miss = missing(L.m, seen, T.side, skip), added = taught.has(h);
+      if (added) row.add++;
+      if (miss >= 0) {
+        const { pos } = walkPiece({ moves: L.m }), moves = seen.get(pos[miss]);
+        if (!added) row.left++;
+        if (!moves) continue;
+        const his = (then && then.ans.get(pos[miss])) || [...moves][0];
+        leave(L, miss, his, added, !(had.get(pos[miss]) && had.get(pos[miss]).has(his)));
+      } else if (!added) {
+        const old = doc.lines && doc.lines[h];
+        if ((old && !old.off) || missing(L.m, had, T.side, skip) < 0) { row.have++; res.have++; } else row.twin++;
+      }
     }
-    res.kept += Math.max(0, after.kept - (before ? before.kept : 0));
-    if (!taught) continue; // nothing of the file would be seen here: nothing is written
-    res.lines += taught;
+    res.kept += Math.max(0, ((after && after.kept) || 0) - (before ? before.kept : 0));
+    if (!taught.size) continue; // nothing of the file would be seen here: nothing is written
+    res.lines += taught.size;
     res.writes[T.key] = out;
     // two moves in one position: written down, so that no later order of lines changes which one is asked
     for (const [pos, set] of after.also || []) {
@@ -179,8 +292,15 @@ export function planImport({ chapters, trees, docs = {}, startersOff = false, no
     res.colors.add(T.side);
     // positions, not moves: "In 3 positions you have two moves"
     res.also += Math.max(0, (after.also ? after.also.size : 0) - (before && before.also ? before.also.size : 0));
-    if (!(out.base && out.base.on === false)) res.replaced += Math.max(0, after.cut.length + after.gone.length - (before ? before.cut.length + before.gone.length : 0));
+    const starters = !(out.base && out.base.on === false);
+    if (starters) res.replaced += Math.max(0, after.cut.length + after.gone.length - (before ? before.cut.length + before.gone.length : 0));
+    if (T.key === 'white') {
+      first = after.P[0].moves.split(' ')[0];
+      const sicilian = trees.find(t => t.key === 'najdorf');
+      if (first !== 'e4' && sicilian && starters) res.replaced += sicilian.P.length;
+    }
   }
-  res.chapters = used.size;
+  res.left = [...groups.values()].sort((a, b) => b.n - a.n || a.ply - b.ply);
+  res.chapters = Object.values(res.rows).filter(r => r.add).length;
   return res;
 }

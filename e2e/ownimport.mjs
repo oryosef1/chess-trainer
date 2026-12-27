@@ -2,6 +2,7 @@
 // nothing in it, a chapter named with HTML (plain text), Add, Undo, the starter lines off and on, nothing of the file in a shared game or
 // in an address, and on a fake database: a reload and two devices. Every study here is made up.
 //   CT_E2E=ownimport node e2e/run.mjs   (CT_ONLY=phone-en picks devices; CT_SHOTS=<dir> saves the screens)
+import { readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { read } from '../js/gamelink.js';
 import { cleanName } from '../js/own.js';
@@ -21,6 +22,7 @@ const STUDY = [
   tags(NAMES[2], '[Orientation "black"]\n') + '1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 *',
   tags(`${MARK} ending`, '[SetUp "1"]\n[FEN "8/8/8/8/8/8/4k3/4K2R w - - 0 1"]\n') + '1. Rh2+ *',
 ].join('\n\n');
+const D4 = tags(`${MARK} other first move`, '[Orientation "white"]\n') + '1. d4 d5 2. c4 *';
 const SECOND = tags(`${MARK} second`, '[Orientation "white"]\n') + '1. e4 e5 2. Bc4 Nc6 3. Qf3 *';
 
 // two chapters of some 600 lines each, more than 1000 together: Black's answers branch (10, then every one, then three), White plays one move
@@ -143,6 +145,11 @@ export async function ownimport({ url, browser }) {
         check(`${dev} no comment of the file is shown`, !s.text.includes('bold'), s.text.slice(0, 300));
         check(`${dev} the things to know: the set-up chapter and the two moves`, !en || (s.text.includes('1 chapter starts from a set-up position and is left out.') && s.text.includes('In 2 positions you have two moves.')), s.text);
         await plain('the report'); await snap('report-open'); await fine('the report with everything open');
+        // the rows count what will be added, and what is left out for another move is said, with the move
+        const rowText = () => page.$$eval('#oichlist small', a => a.map(x => [...x.children].map(c => c.textContent).join(', ')));
+        check(`${dev} the rows add up to the title`, !en || (await rowText()).join(' | ') === '1 line, 2 left out | 2 lines | 1 line', JSON.stringify(await rowText()));
+        const out = await page.evaluate(() => document.querySelector('#oileft')?.innerText || '');
+        check(`${dev} the left out lines are said, with his move there and how to change it`, !en || (out.includes('1 line plays 2.Nc3 and is left out: your move there is 2.Nf3.') && out.includes('1 line plays 4.d3 and is left out: your move there is 4.c3.') && out.includes('tap Change a move')), out);
         // White or Black, chapter by chapter and all at once
         const colors = () => page.$$eval('#oichlist button[data-k]', a => a.map(b => b.textContent));
         const c0 = await colors();
@@ -162,6 +169,7 @@ export async function ownimport({ url, browser }) {
         s = await sheet();
         check(`${dev} added: one main button, and Undo`, s.main.join() === 'oilearn' && !!(await page.$('#ownundo')) && (!en || s.title === '4 lines added.'), JSON.stringify(s));
         await snap('added'); await fine('added');
+        check(`${dev} no "My own: None yet" beside his lines`, !(await page.$('#view #repmode')));
         const after = await lines(), mine = Object.values(after).flat().filter(x => x.own);
         check(`${dev} the four lines are in the openings, with their chapters`, mine.length === 4 && mine.every(x => x.group.startsWith(MARK)), JSON.stringify(mine));
         const names = await page.evaluate(() => Object.values(window.__ct.TREES).filter(T => !T.off && T.own).map(T => T.name));
@@ -169,6 +177,7 @@ export async function ownimport({ url, browser }) {
         check(`${dev} White and Black both`, after.white.length === 1 && after.white[0].own && Object.entries(after).filter(([k]) => k !== 'white').flatMap(([, v]) => v).filter(x => x.own).length === 3, JSON.stringify(after.white));
         await tap('#ownundo');
         check(`${dev} Undo takes the whole import away and gives the starter lines back`, JSON.stringify(await lines()) === JSON.stringify(before));
+        check(`${dev} and the repertoire choice is back`, !!(await page.$('#view #repmode')));
 
         // 4. the same from a file; the opening's page, its switch for the starter lines
         await open(); await file(STUDY);
@@ -203,6 +212,10 @@ export async function ownimport({ url, browser }) {
         const g = read((copied.split('#g=')[1] || '').split(/\s/)[0]);
         check(`${dev} the shared game link holds the moves`, !!g && g.san.join(' ') === 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3', JSON.stringify([copied.slice(0, 200), g]));
         check(`${dev} no name or note from the file in the shared link or PGN`, shared.pgn.includes('Bc4') && ![shared.all, shared.pgn, decodeURIComponent(shared.href), copied, JSON.stringify(g)].some(x => x.includes(MARK) || x.includes('onerror')), JSON.stringify([shared.pgn, shared.href.slice(0, 200)]));
+        const dl = page.waitForEvent('download', { timeout: 30000 }).catch(() => null);
+        await tap('#sh-dl');
+        const got = await dl, saved = got ? readFileSync(await got.path(), 'utf8') : '';
+        check(`${dev} the saved PGN file has the moves and nothing from the file`, saved.includes('Bc4') && !saved.includes(MARK) && !saved.includes('onerror'), saved.slice(0, 300));
         await page.keyboard.press('Escape'); await sleep(300);
         check(`${dev} no name or note from the file in any address asked for`, !asked.concat(page.url()).some(u => /quillon|onerror/i.test(u)), asked.filter(u => /quillon|onerror/i.test(u)).join(' '));
         await plain('the analysis board');
@@ -217,7 +230,15 @@ export async function ownimport({ url, browser }) {
         await tap('#ownx');
         check(`${dev} after their Undo the lines are as before`, JSON.stringify(await lines()) === JSON.stringify(before), JSON.stringify((await lines()).white.slice(0, 3)));
 
-        // 7. too many lines: told, and fewer chapters chosen
+        // 7. a file that another move of his blocks altogether: the true reason, never "no lines found"
+        await open(); await paste(SECOND); await tap('#oiadd'); await tap('#ownx');
+        await open(); await paste(D4);
+        s = await sheet();
+        check(`${dev} all blocked: said why, and no Add`, !(await addLabel()) && !s.main.length && (!en || (s.title === 'Nothing new to add.' && s.text.includes('1 line starts with 1.d4 and is left out: your first move is 1.e4.'))), JSON.stringify(s));
+        await snap('blocked'); await fine('all blocked');
+        await tap('#ownx');
+
+        // 8. too many lines: told, and fewer chapters chosen
         await open(); await file(big);
         s = await sheet();
         check(`${dev} more than 1,000 lines: told, and no Add`, !(await addLabel()) && (!en || /\b1[0-9]{3} lines\. Choose chapters, up to 1000\./.test(s.text)), s.text.slice(0, 300));

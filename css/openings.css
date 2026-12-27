@@ -135,4 +135,8 @@ main:has(> .t2.opp){padding:8px 16px env(safe-area-inset-bottom)}
 .orsheet .oich input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--acc)}
 .orsheet .oich label>span{min-width:0;overflow-wrap:anywhere}
 .orsheet .oich small{display:block}
+.orsheet .oich small span+span::before{content:" · "}
+.orsheet #oileft{margin:8px 0}
+.orsheet .oiout{margin:0 0 6px}
+.orsheet .oiout small{display:block;text-align:start;color:var(--soft);font-size:calc(13px*var(--desk-scale,1));overflow-wrap:anywhere}
 .orsheet .oich button{flex:none;min-height:44px}

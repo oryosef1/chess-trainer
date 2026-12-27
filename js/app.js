@@ -911,7 +911,7 @@ window.addEventListener('offline', () => catchUp(true));
 window.addEventListener('online', () => { if (S.refreshNow) S.refreshNow(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.refreshNow) S.refreshNow(); });
 function mergeServer(srv) {
-  const theirsMeta = srv.meta || {}, spack = body => store.pack(jcopy({ ...body, v: store.SCHEMA }));
+  const theirsMeta = srv.meta || {}, spack = body => store.packDoc(jcopy({ ...body, v: store.SCHEMA }));
   // settings: three ways (the copy the start began from, ours, the server's)
   const mergedMeta = keepDays(MG.mergeMeta(S.metaBase, S.meta, theirsMeta), [S.meta, theirsMeta]), metaChanged = !MG.same(mergedMeta, S.meta);
   if (metaChanged) replaceInPlace(S.meta, mergedMeta);
@@ -4074,6 +4074,8 @@ function keepOpen(key) {
 }
 const repSwitchHtml = () => {
   const rm = SR.useStarter(S.meta), own = SR.hasOwn(S.meta);
+  // with lines from a file and no trees made for him, "My own: None yet" would not be true, and there is nothing else to choose
+  if (!own && Object.values(TREES).some(ownFromFile)) return '';
   return `<section id="repmode"><h3>Your repertoire</h3><div class="opts two">${[['starter', 'Starter', 'Simple, solid lines for 800 to 1400'], ['own', 'My own', own ? 'The trees made for you' : 'None yet']].map(([k, t, sub]) => `<button type="button" class="opt ${(k === 'starter') === rm ? 'on' : ''}" data-rm="${k}" aria-pressed="${(k === 'starter') === rm}" ${k === 'own' && !own ? 'disabled' : ''}><b>${t}</b><span>${sub}</span></button>`).join('')}</div>
     <p class="note" style="margin-top:8px">${rm ? 'The starter repertoire: a few simple openings, every move checked by the engine. Your own trees and their progress are kept when you switch.' : 'Your own trees. Switch to the starter repertoire any time: your progress stays.'}</p></section>`;
 };
@@ -4775,11 +4777,11 @@ function applyRep() {
   setOwnTexts(Object.values(TREES).flatMap(T => (T.own ? T.P.filter(P => P.own).flatMap(P => [P.name, P.group]) : [])));
   // White no longer starts 1.e4: what belongs to 1.e4 alone (the Open Sicilian, the Alapin, the gambits, the name) goes, its progress kept
   if (!TREES.white.off && whiteFirst() !== 'e4') {
-    for (const k of ['najdorf', ...RC.GAMBITS]) TREES[k].off = true;
+    for (const k of ['najdorf', ...RC.GAMBITS]) { TREES[k].shut ||= !TREES[k].off; TREES[k].off = true; } // shut: it was on, and may hold changes of his
     Object.assign(TREES.white, { noE4: true, sub: '' }, TREES.white.starter ? {} : { name: 'White with 1.' + whiteFirst() });
   }
   // a gambit starts with moves of his own White: when he plays another move there now, it is off, its progress kept
-  for (const k of RC.GAMBITS) { const T = TREES[k], W = TREES.white; T.notHis = !W.off && !!W.own && OWN.leadsTo({ ...W, P: W.base }, T) && !OWN.leadsTo(W, T); if (T.notHis) T.off = true; }
+  for (const k of RC.GAMBITS) { const T = TREES[k], W = TREES.white; T.notHis = !W.off && !!W.own && OWN.leadsTo({ ...W, P: W.base }, T) && !OWN.leadsTo(W, T); if (T.notHis) { T.shut ||= !T.off; T.off = true; } }
   matchCache.clear(); for (const k of Object.keys(slotBooks)) delete slotBooks[k];
 }
 // one document per tree (the starter repertoire's trees, under the same keys, have their own)
@@ -4862,9 +4864,9 @@ function ownAsk(path, color, after) {
   });
 }
 const ownLabel = p => (p.kind === 'change' ? `Play ${OWN.plyText(p.ply, p.san)} from now on` : 'Add this line');
-// "Your changes": every change in force, of every opening, the latest first
+// "Your changes": every change in force, of every opening, the latest first; also of an opening that his other changes turned off
 function ownChanges() {
-  return activeTrees().flatMap(T => OWN.changes(ownDoc(T), T.base || T.P, T.baseOrder || T.order, T).map(c => ({ ...c, T }))).sort((a, b) => b.at - a.at);
+  return [...activeTrees(), ...Object.values(TREES).filter(T => T.shut)].flatMap(T => OWN.changes(ownDoc(T), T.base || T.P, T.baseOrder || T.order, T).map(c => ({ ...c, T }))).sort((a, b) => b.at - a.at);
 }
 const changesText = n => `${n} ${n === 1 ? 'change' : 'changes'}`;
 function ownList(onClose) {

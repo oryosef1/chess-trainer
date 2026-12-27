@@ -2,9 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readPgnSync } from '../js/pgntree.js';
-import { chaptersOf, linesOfChapter, planImport, bytesOf, MAX_LINES } from '../js/ownimport.js';
+import { chaptersOf, linesOfChapter, readLines, planImport, bytesOf, MAX_LINES, LINE_CAP } from '../js/ownimport.js';
 import { applyOwn, changes, undoChange, revert, record, propose, mergeOwn, setBase, emptyDoc, cleanName } from '../js/own.js';
-import { buildRegistry, gradeGame, posKey, walkPiece } from '../js/cards.js';
+import { buildRegistry, ensureCards, gradeGame, posKey, walkPiece } from '../js/cards.js';
 import { Chess } from '../lib/chess.js';
 
 const L = (id, moves, from = 0) => ({ id, name: id, group: 'G', requires: [], moves, from, why: {} });
@@ -35,8 +35,13 @@ test('colour: the file says, else the side with one move a position, else as the
   assert.equal(chapters(game('1. e4 (1. d4 d5) (1. c4 e5) 1... c6'))[0].color, 'b');
   assert.equal(chapters(game('1. e4 e5 2. Nf3'))[0].color, 'w', 'it ends on White');
   assert.equal(chapters(game('1. e4 c6'))[0].color, 'b', 'it ends on Black');
-  const mixed = chapters(game('1. e4 c6 (1. d4 d5) (1. c4 e5) 2. d4 d5') + game('1. e4 e5 2. Nf3 Nc6'));
+  // (the variations stand right after 1.e4: written after 1...c6 they would be moves Black cannot play, and the chapter one bare line)
+  const mixed = chapters(game('1. e4 (1. d4 d5) (1. c4 e5) 1... c6 2. d4 d5') + game('1. e4 e5 2. Nf3 Nc6'));
   assert.deepEqual(mixed.map(c => c.color), ['b', 'b'], 'the second says nothing: as the first');
+  // single lines are looked at together: your side is the one with one move, though each of them ends on Black
+  assert.deepEqual(chapters(game('1. e4 c6 2. d4 d5') + game('1. e4 e5 2. Nf3 Nc6')).map(c => c.color), ['w', 'w']);
+  const black = ['1. e4 c5 2. Nf3', '1. d4 Nf6 2. c4', '1. c4 c5 2. Nc3'].map(m => game(m)).join(''); // each ends on White
+  assert.deepEqual(chapters(black).map(c => c.color), ['b', 'b', 'b']);
 });
 
 test('lines: every branch to its end, on your move; marked moves of yours are left out', () => {
@@ -231,4 +236,90 @@ test('two devices importing different files keep both', () => {
   const b = plan(game('1. e4 c6 2. c4'), { startersOff: true, imp: 'b', now: 200 }).writes.white;
   assert.deepEqual(lines(WHITE, mergeOwn(a, b)).sort(), ['e4 c6 c4', 'e4 e5 Nc3']);
   assert.deepEqual(lines(WHITE, mergeOwn(b, a)).sort(), ['e4 c6 c4', 'e4 e5 Nc3']);
+});
+
+/* ---- what is left out is said, and the counts agree ---- */
+const W = { Orientation: 'white' };
+const added = r => Object.values(r.rows).reduce((a, x) => a + x.add, 0);
+const said = r => r.left.map(g => [g.n, g.ply, g.san, g.his, g.cut, g.file]);
+
+test('a file with another first move than the lines here: nothing is added, and the reason names both moves', () => {
+  const e4 = plan(game('1. e4 e5 2. Nc3', W), { startersOff: true }).writes;
+  const r = plan(game('1. d4 d5 2. c4', W), { docs: e4, startersOff: true, imp: 'i2', now: 2000 });
+  assert.deepEqual([r.lines, r.writes, said(r)], [0, {}, [[1, 0, 'd4', 'e4', false, false]]]);
+});
+
+test('several first moves in one file: one is asked, the rest is counted, and the rows add up to the total', () => {
+  const r = plan(game('1. d4 d5 2. c4', W) + game('1. e4 e5 2. Nf3 (2. Nc3) 2... Nc6 3. Bc4', W) + game('1. e4 c6 2. d4 (2. Nc3) 2... d5 3. e5', W), { startersOff: true });
+  assert.equal(r.lines, 1);
+  assert.equal(added(r), r.lines);
+  assert.equal(r.chapters, 1);
+  assert.deepEqual(r.rows[1].add, 0);
+  assert.ok(r.rows[1].left && r.rows[2].left, 'whole chapters left out are marked on their rows');
+  assert.equal(r.left.reduce((a, g) => a + g.n, 0), Object.values(r.rows).reduce((a, x) => a + x.left, 0));
+  assert.deepEqual(said(r)[0].slice(1), [0, 'e4', 'd4', false, true], 'the move that comes first in the file');
+});
+
+test('with another first move than 1.e4 the Open Sicilian is off: its lines are left out, not counted and then lost, also a second time', () => {
+  const trees = [WHITE, NAJ], text = game('1. d4 d5 2. c4', W) + game('1. e4 c5 2. Nc3 Nc6 3. f4', W);
+  const r = plan(text, { trees, startersOff: true });
+  assert.deepEqual([r.lines, added(r), Object.keys(r.writes)], [1, 1, ['white']]);
+  assert.deepEqual(said(r), [[1, 0, 'e4', 'd4', false, true]]);
+  const again = plan(text, { trees, docs: r.writes, startersOff: true, imp: 'i2', now: 2000 });
+  assert.deepEqual([again.lines, again.writes], [0, {}]);
+});
+
+/* ---- a huge chapter ---- */
+// 50 answers, then 50 more: 2,500 lines (the reading does not play the moves, so any names do)
+function huge() {
+  const node = (san, kids = []) => ({ san, kids, note: '', q: 0 });
+  const second = () => Array.from({ length: 50 }, (_, j) => node('b' + j, [node('z')]));
+  return { i: 0, n: 1, name: 'Huge', color: 'w', on: true, bad: [], root: node(null, [node('e4', Array.from({ length: 50 }, (_, i) => node('a' + i, [node('x' + i, second())])))]) };
+}
+
+test('a chapter far over the limit is read only so far, said so, and reading it can be cancelled', async () => {
+  const c = huge(), r = linesOfChapter(c, 'w');
+  assert.deepEqual([r.lines.length, r.more], [LINE_CAP, true]);
+  const p = planImport({ chapters: [c], trees: TREES, now: 1, imp: 'x' });
+  assert.deepEqual([p.more, p.over, p.lines, p.writes], [true, LINE_CAP, 0, {}]);
+  let pauses = 0;
+  assert.equal(await readLines([huge()], { slice: 0, pause: async () => { pauses++; }, cancelled: () => pauses > 1 }), false);
+  assert.equal(pauses, 2);
+  assert.equal(await readLines([huge()], { slice: 0, pause: async () => {} }), true);
+});
+
+/* ---- course exports, one line a game ---- */
+test('a course with one line a game: the chapter is White, the line is Black; games between people stay games', () => {
+  const line = (ch, title, m, more = {}) => game(m, { Event: 'A course', White: ch, Black: title, ...more });
+  const course = line('Vienna', 'The main road', '1. e4 e5 2. Nc3 Nc6 3. Bc4') + line('Vienna', 'The knight', '1. e4 e5 2. Nc3 Nf6 3. f4') + line('Caro', 'Advance', '1. e4 c6 2. d4 d5 3. e5') + line('Caro', 'Two knights', '1. e4 c6 2. Nc3 d5 3. Nf3');
+  const cs = chapters(course);
+  assert.deepEqual(cs.map(c => [c.name, c.color]), [['Vienna', 'w'], ['Caro', 'w']]);
+  assert.deepEqual(linesOfChapter(cs[0], 'w').lines.map(x => x.name), ['The main road', 'The knight']);
+  const games = line('Ann', 'Ben', '1. e4 e5', { Result: '1-0' }) + line('Ann', 'Cid', '1. d4 d5', { Result: '0-1' }) + line('Ann', 'Dov', '1. c4 e5', { Result: '1-0' });
+  assert.equal(chapters(games).length, 3);
+});
+
+/* ---- what of the file is kept, and what of his progress ---- */
+test('a comment of the file is written nowhere', () => {
+  const r = plan(game('{Quillon before} 1. e4 {Quillon after} e5 2. Nc3 {Quillon end}', W), { startersOff: true });
+  assert.equal(r.lines, 1);
+  assert.ok(!JSON.stringify(r.writes).includes('Quillon'));
+});
+
+test('learned cards survive an import, the starter lines off, then on again', () => {
+  const registry = T => buildRegistry(T), cards = {}, trees = T => [{ ...T, reg: registry(T) }];
+  const first = registry(WHITE);
+  cards.white = Object.fromEntries([...first.cards.keys()].map((id, i) => [id, { S: 3 + i, D: 5, due: '2030-01-01', reps: 4, lapses: 1, learnedAt: 1 }]));
+  const had = structuredClone(cards.white), deck = { 'k-a': { step: 2 }, 'k-b': { step: 2 } };
+  const doc = plan(game('1. e4 e5 2. Nc3', W), { startersOff: true }).writes.white;
+  for (const d of [doc, setBase(doc, true, 2000), setBase(setBase(doc, true, 2000), false, 3000)]) {
+    ensureCards({ trees: trees(treeWith(WHITE, d)), deck, cards, cardsV: 1, today: '2030-01-01', now: 5 });
+    for (const [id, c] of Object.entries(had)) assert.deepEqual(cards.white[id], c, id);
+  }
+  // on again, the app's lines ask the cards they had (where his move is not another one)
+  const back = registry(treeWith(WHITE, setBase(doc, true, 2000)));
+  const e4 = [...first.cards.values()].find(c => c.san === 'e4').id;
+  assert.ok(back.cards.has(e4) && registry(treeWith(WHITE, doc)).cards.has(e4));
+  const caro = [...first.cards.values()].filter(c => c.pieces.some(p => p.P.id === 'b')).map(c => c.id);
+  assert.ok(caro.length > 1 && caro.every(id => back.cards.has(id)));
 });

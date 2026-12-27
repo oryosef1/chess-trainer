@@ -61,7 +61,7 @@ test('written as one text, with its id and kind beside it, and read back the sam
 test('two devices: what the server holds is kept, whichever form it is in', async () => {
   for (const form of ['fields', 'text']) {
     const S = await start(), theirs = own(['other', line(5, 'd4 d5')]);
-    server.set(DOC, form === 'text' ? S.pack(theirs) : theirs);
+    server.set(DOC, form === 'text' ? S.packDoc(theirs) : theirs);
     let said = null; S.onOwnMerged((id, doc) => { said = [id, Object.keys(doc.lines).sort()]; });
     await S.put('deck', 'own-white', own(['mine', line(6, 'e4 e5')])); await tick();
     assert.deepEqual(hashes(S), ['mine', 'other'], form);
@@ -73,8 +73,8 @@ test('two devices: what the server holds is kept, whichever form it is in', asyn
 test('a backup of either form restores onto a server of either form, merged', async () => {
   for (const [there, inFile] of [['fields', 'fields'], ['text', 'fields'], ['fields', 'text'], ['text', 'text']]) {
     const S = await start(), theirs = own(['server', line(5, 'd4 d5')]), file = own(['file', line(4, 'e4 e5')]);
-    server.set(DOC, there === 'text' ? S.pack(theirs) : theirs);
-    await S.importBackup({ meta: { v: 1 }, deck: { 'own-white': inFile === 'text' ? S.pack(file) : file } }); await tick();
+    server.set(DOC, there === 'text' ? S.packDoc(theirs) : theirs);
+    await S.importBackup({ meta: { v: 1 }, deck: { 'own-white': inFile === 'text' ? S.packDoc(file) : file } }); await tick();
     assert.deepEqual(hashes(S), ['file', 'server'], `${there} / ${inFile}`);
     assert.deepEqual(Object.keys(server.get(DOC)).sort(), ['__json', 'id', 'kind', 'v'], `${there} / ${inFile}`);
   }
@@ -83,7 +83,7 @@ test('a backup of either form restores onto a server of either form, merged', as
 test('in memory mode a packed own document in a backup is read, and lines already here stay', async () => {
   const S = await import(pathToFileURL(join(dir, 'store.mjs')).href + '?n=' + ++n);
   S.importBackupMemory({ deck: { 'own-white': own(['here', line(1, 'e4 e5')]) } });
-  const got = S.importBackupMemory({ deck: { 'own-white': S.pack(own(['file', line(2, 'e4 c5')])) } });
+  const got = S.importBackupMemory({ deck: { 'own-white': S.packDoc(own(['file', line(2, 'e4 c5')])) } });
   const d = got.deck.find(x => x.id === 'own-white');
   assert.ok(!d.__json);
   assert.deepEqual(Object.keys(d.lines).sort(), ['file', 'here']);

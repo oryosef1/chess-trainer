@@ -93,9 +93,10 @@ export const canSave = () => ready;
 // is undefined. Such a document is kept as one JSON text; the settings have no id, and an `id: undefined` beside the text is refused too, which kept
 // every settings save of one phone from the server (S.meta.convOk, 2026-12-23).
 const nested = x => Array.isArray(x) ? x.some(y => Array.isArray(y) || nested(y)) : (x && typeof x === 'object' ? Object.entries(x).some(([k, y]) => !k || /^__.*__$/.test(k) || nested(y)) : false);
-// A player's own opening changes (js/own.js) are many small entries in one document: kept as one text too, as the move cards are. Field by field each
+export const pack = b => nested(b) ? { ...(b.id === undefined ? {} : { id: b.id }), v: b.v, __json: JSON.stringify(b) } : b;
+// A player's own opening changes (js/own.js) are many small entries in one document: written as one text too, as the move cards are. Field by field each
 // would get index entries of its own, of which one document may have 40,000. Both forms are read (adopt).
-export const pack = b => (b.kind === 'own' && !b.__json) || nested(b) ? { ...(b.id === undefined ? {} : { id: b.id }), ...(b.kind === 'own' ? { kind: 'own' } : {}), v: b.v, __json: JSON.stringify(b) } : b;
+export const packDoc = b => (b.kind === 'own' && !b.__json ? { id: b.id, kind: 'own', v: b.v, __json: JSON.stringify(b) } : pack(b));
 export const unpackDoc = doc => migrate(doc);
 // a new object from data(), made for this call and held by nobody else
 function adopt(doc) {
@@ -358,7 +359,7 @@ export function releaseWrites(fix) {
     let nb = q.body; try { nb = fix(j ? j.coll : null, j ? j.id : null, q.body); } catch (e) { nb = q.body; }
     if (nb === null) { q.body = null; journal.delete(key); continue; }
     if (j && nb !== q.body && !nb.__delete) { // (another body: a deck document gets a new number, the settings carry their own)
-      if (j.coll === 'deck') { j.n = writeNo(); nb = nb.__json ? { ...nb, wt: j.n } : pack({ ...nb, wt: j.n }); } // (a packed document stays packed)
+      if (j.coll === 'deck') { j.n = writeNo(); nb = nb.__json ? { ...nb, wt: j.n } : packDoc({ ...nb, wt: j.n }); } // (a packed document stays packed)
       else { j.n = (unpackDoc(nb).acks || {})[SESSION] || j.n; remember(j.n, nb); }
     }
     q.body = nb; if (j) j.body = nb;
@@ -504,7 +505,7 @@ const ownRef = (ref, id, quiet = false) => ({ // (quiet: a restore, which writes
     const r = await ref.transact(cur => {
       const theirs = cur ? unpackDoc(cur) : null;
       merged = mergeOwn(theirs, mine);
-      return theirs && merged === theirs ? null : pack(JSON.parse(JSON.stringify({ ...merged, wt: mine.wt })));
+      return theirs && merged === theirs ? null : packDoc(JSON.parse(JSON.stringify({ ...merged, wt: mine.wt })));
     });
     try { await ref.get(); } catch (e) { /* the device's copy catches up at its next read */ } // (a transaction leaves the SDK's local copy as it was)
     if (quiet) return;
@@ -519,7 +520,7 @@ export function put(coll, id, body) {
   removed.delete(coll + '/' + id);
   if (!b.pending) deferred.delete(coll + '/' + id); // (a checkpoint kept here is older than this)
   const n = writeNo(); if (coll === 'deck') b.wt = n;
-  const ref = base.collection(coll).doc(id), p = enqueue(coll + '/' + id, b.kind === 'own' ? ownRef(ref, id) : ref, pack(b), [coll, id], n);
+  const ref = base.collection(coll).doc(id), p = enqueue(coll + '/' + id, b.kind === 'own' ? ownRef(ref, id) : ref, packDoc(b), [coll, id], n);
   if (STAMPED.includes(coll)) deckSaved(); // (after the document: a stamp that came first would tell another device it has everything)
   return p;
 }
@@ -534,7 +535,7 @@ let flushTimer = null, flushing = false;
 export const deferredCount = () => deferred.size;
 export function onFinishedElsewhere(f) { staleHooks.add(f); } // f(coll, id, doc): a deferred checkpoint found its document finished
 async function transactPending(coll, id, body) {
-  const r = await withTimeout(base.collection(coll).doc(id).transact(d => (d && !isPend(d) ? null : pack(body))), 15000, 'Saving ' + id);
+  const r = await withTimeout(base.collection(coll).doc(id).transact(d => (d && !isPend(d) ? null : packDoc(body))), 15000, 'Saving ' + id);
   return r.wrote ? { saved: true } : { finished: adopt(r.data) };
 }
 async function flushDeferred() {
@@ -645,7 +646,7 @@ const unproven = d => { const { acks, dels: gone, wt, ...rest } = d; return rest
 export async function importBackup(data, onStep) {
   if (mode !== 'db') throw new Error('Sign in first');
   const root = base.path;
-  const clean = o => pack(JSON.parse(JSON.stringify({ ...o, v: SCHEMA })));
+  const clean = o => packDoc(JSON.parse(JSON.stringify({ ...o, v: SCHEMA })));
   const games = (data.games || []).map(g => [g.id, clean(g)]);
   const reviews = Object.values(data.reviews || {}).map(r => [r.id, clean(r)]);
   const own = Object.values(data.deck || {}).filter(d => d.kind === 'own').map(unpackDoc);

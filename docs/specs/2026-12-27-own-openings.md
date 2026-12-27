@@ -63,7 +63,8 @@ Not planned: a tree editor, fetching a study by link, sharing lines.
 - `ans`: the player's answer in one position.
 - `acc`: a file had more than one move in a position. `san` is asked, the moves in `too` count as right and have no card. It is written at the import, so the order of lines and of devices cannot change which move is asked. A change by the player in that position replaces them all.
 - `off`: removed, but kept for undo.
-- PGN comments go in separate documents, `own-<treeKey>-c1` and so on, up to 300 KB each.
+- PGN comments go in separate documents, `own-<treeKey>-c1` and so on, up to 300 KB each. They are not stored before step 3.
+- The document is written as one text (`__json`), with its id and kind beside it, as the move cards are: field by field, each entry would get index entries of its own, and one document may have 40,000. Both forms are read.
 
 **How it is applied.** A new pure file, `js/own.js`, takes a tree's lines and this document and returns new lines. `applyRep` calls it. `applyRep` now runs before the deck is loaded (read), so it must run once more after.
 
@@ -101,7 +102,12 @@ Both colours in one file | Guessed and changed per chapter.
 Two answers for the player | The first is asked. The other also counts as right.
 The player's move marked `?` or `??` | Left out.
 A line that ends on the opponent's move | That move is cut.
-Over 1,000 lines | The player picks chapters.
+Over 1,000 lines | The player picks chapters. A chapter is read to 2,000 lines at most, and the sheet says "Over 2000 lines".
+Lines with another first or later move than the one asked (in this file, or in his lines) | Left out, and counted, with the position and his move. A chapter's row says what of it is left out. The sheet says how to change the move.
+Another first move than 1.e4 as White | The Open Sicilian is off, so its lines are left out and counted, and are not written.
+More than 5,000 games in a file | The first 5,000 are read, and it says so.
+A comment that is never closed | It ends before the next game's headers. The report names the chapter.
+A course with one line a game (the same Event, White the chapter, Black the title) | One chapter for each White, the lines named by Black. Only with no result or rating, several lines a chapter, and no name on both sides.
 
 **Weak moves: warn, never forbid.** A changed move is checked right away, an imported line just before it is learned. It warns when the move costs 10 or more points of winning chances.
 
