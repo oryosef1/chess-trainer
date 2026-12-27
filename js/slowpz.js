@@ -83,17 +83,21 @@ const calmFirst = p => { try { return moveKind(startFen(p), p.moves[1]) === 'qui
 // rating bands around his level, tried in order: slightly above first, then wider (more above than below)
 const BANDS = [[0, 200], [-100, 300], [-250, 450], [-500, 800], [-4000, 4000]];
 const slowEnough = p => !p.themes.includes('mateIn1') && !p.themes.includes('veryLong') && p.moves.length <= 10;
+// Someone who gave no rating (welcome, "I don't play online") starts at NEW_LEVEL; while still under BEGINNER_UNDER a mate in 1 is welcome,
+// short lines are not put last and there is no mate in 3.
+export const NEW_LEVEL = 600, BEGINNER_UNDER = 900;
+const firstSteps = p => !p.themes.includes('mateIn3') && !p.themes.includes('veryLong') && p.moves.length <= 6;
 // The set of one round. own: his positions that are due or never retried, the most wanted first ({ id, g, ply }).
 // skip: ids that must not come (solved in the last 60 days, seen, waiting in the deck, used earlier today). -> entries, in the order shown.
-export function chooseSet({ date, round = 0, puzzles, level, weights, skip = new Set(), own = [], size = SIZE }) {
+export function chooseSet({ date, round = 0, puzzles, level, weights, skip = new Set(), own = [], size = SIZE, beginner = false }) {
   const seed = `${date}|${round}`, taken = new Set(skip), out = [];
   for (const o of own) {
     if (out.length >= Math.min(OWN_MAX, size) || taken.has(o.id)) continue;
     taken.add(o.id); out.push({ k: 'p', id: o.id, g: o.g, ply: o.ply, r: null, done: false });
   }
-  const usable = puzzles.filter(p => !taken.has(p.id) && slowEnough(p));
+  const usable = puzzles.filter(p => !taken.has(p.id) && (beginner ? firstSteps(p) : slowEnough(p)));
   // two moves of his or more, unless the files have none left
-  const long = usable.filter(p => p.moves.length >= 4);
+  const long = beginner ? usable : usable.filter(p => p.moves.length >= 4);
   // the themes in today's order: a heavier weight comes first more often
   const themes = Object.keys(weights).map(t => [t, hash(`${seed}|theme|${t}`) ** (1 / weights[t])]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
   const rank = list => list.map(p => [p, hash(`${seed}|${p.id}`)]).sort((a, b) => a[1] - b[1]).map(x => x[0]);

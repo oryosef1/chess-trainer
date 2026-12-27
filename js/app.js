@@ -676,7 +676,8 @@ function vWelcome() {
   };
   // no name at all: the profile is made from his rating (1000 when he gives none), and nothing asks him for games (noOnline)
   $('#ccno').onclick = () => {
-    keep(); S.meta.selfRating ||= 1000; S.meta.noSite = true;
+    keep(); S.meta.noSite = true;
+    if (!S.meta.selfRating) { S.meta.selfRating = fresh ? 600 : 1000; if (fresh) S.meta.unrated = true; } // (no rating given by a new person: a beginner's start, js/slowpz.js NEW_LEVEL)
     if (!S.loadError) saveMeta();
     applyConfig(); ensureCards(); done();
   };
@@ -7776,7 +7777,7 @@ function clockCard() {
 /* ---- tactics and calculation ---- */
 function puzState() {
   // a new player starts near his game rating, not at 1600
-  const start = () => { const m = myLevel(); return m ? Math.max(700, Math.min(2700, Math.round(m / 50) * 50)) : 1500; };
+  const start = () => { const m = myLevel(); return m ? Math.max(S.meta.unrated ? 600 : 700, Math.min(2700, Math.round(m / 50) * 50)) : 1500; };
   S.meta.puz ||= { rating: start(), games: 0, solved: 0, seen: [] };
   S.meta.calc ||= { rating: start(), games: 0, solved: 0 };
   // a rating no answer has moved yet follows his games: the first visit may come before they are in, and it must not stay at 1500

@@ -205,7 +205,7 @@ export async function newuser({ url, browser }) {
     const d = await device();
     await d.page.click('#ccno'); await d.page.waitForTimeout(1500);
     const meta = await d.page.evaluate(() => ({ noSite: window.__ct.S.meta.noSite, rating: window.__ct.S.meta.selfRating, hours: window.__ct.S.meta.dayHours }));
-    check('no online: in at 1000 with no name', meta.noSite === true && meta.rating === 1000 && meta.hours === 1, JSON.stringify(meta));
+    check('no online: in at a beginner\'s 600 with no name', meta.noSite === true && meta.rating === 600 && meta.hours === 1, JSON.stringify(meta));
     const today = await d.page.innerText('#view');
     check('no online: Today has two learning steps and no game', /Learn 1/.test(today) && /Learn 2/.test(today) && !/game/i.test(today), today.replace(/\n+/g, ' | '));
     await d.go('games', 900);
