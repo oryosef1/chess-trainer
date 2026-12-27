@@ -65,6 +65,7 @@ import { T as LT } from './rvlinestext.js';
 import * as PGN from './pgn.js'; // PGN export (a game or the analysis board as text)
 import { openShare, closeShare } from './pgnshare.js';
 import * as OR from './openreset.js'; // starting an opening over (Openings, More)
+import * as OWN from './own.js'; // his own openings: changes and lines of his own, laid over a tree's lines
 import { gameLink } from './gamelink.js'; // the Share sheet
 import { idleWait, slicer } from './idle.js';
 import { dcLoad, dcSave, movesSig } from './dcache.js';
@@ -784,6 +785,11 @@ function applyJournal(all, prior) {
         if (!th || !MG.same(map, th.cards)) rewrite.push(j);
       } else {
         const ours = store.unpackDoc(j.body), t = theirs && store.unpackDoc(theirs);
+        if (ours.kind === 'own') { // (opening changes merge entry by entry, whichever was written later)
+          const m = MG.mergeItem(t, ours);
+          if (!t || m !== t) { put({ ...m, wt: Math.max(at, j.n || 0) }); rewrite.push(j); }
+          continue;
+        }
         if (!t && ((all.meta || {}).dels || {})[j.id] > j.n) continue; // deleted since
         // both numbered: the later write stands, unless the other was graded later. One not (an older version of the app): js/merge.js decides
         const wins = !t ? true : !(j.n && at) ? MG.mergeItem(ours, t) === ours : later ? MG.itemStamp(ours) > MG.itemStamp(t) : MG.itemStamp(ours) >= MG.itemStamp(t);
@@ -908,7 +914,13 @@ function mergeServer(srv) {
   // deck items: the later graded of the two (in place: a drill that holds an item keeps the live one); cards: card by card
   applyResets(); // an opening started over on the other device: its old progress goes first, here and in the server's copy, so it wins over nothing
   const spl = pruneResets(store.splitCards(srv.deck.filter(d => !store.wasRemoved('deck', d.id) || relearned(d)))), srvDeck = new Map(spl.deck.map(d => [d.id, d]));
-  for (const d of spl.deck) { const mine = S.deck[d.id]; if (!mine) S.deck[d.id] = d; else if (MG.mergeItem(mine, d) === d && !MG.same(mine, d)) replaceInPlace(mine, d); }
+  let ownNews = false; // (opening changes of the other device: the trees are worked out again)
+  for (const d of spl.deck) {
+    const mine = S.deck[d.id];
+    if (!mine) { S.deck[d.id] = d; ownNews ||= d.kind === 'own'; continue; }
+    const m = MG.mergeItem(mine, d);
+    if (m !== mine && !MG.same(m, mine)) { replaceInPlace(mine, m); ownNews ||= d.kind === 'own'; }
+  }
   for (const [k, theirs] of Object.entries(spl.cards)) { const mine = (S.cards[k] ||= {}); replaceInPlace(mine, MG.mergeCards(mine, theirs)); }
   S.metaBase = jcopy(theirsMeta);
   store.setBase(theirsMeta);
@@ -922,6 +934,7 @@ function mergeServer(srv) {
     return th && MG.same(it, th) ? null : spack(it);
   });
   if (metaChanged) { try { applyConfig(); } catch (e) { /* the screens read S.meta as it is */ } }
+  if (ownNews) { try { ownChanged(); } catch (e) { /* the next load works them out */ } }
 }
 // The database holds at most 25,000 documents. Missed puzzles pile up, so once the deck is big,
 // drop the ones you have solved several times in a row and not seen for a month (up to 400 a visit).
@@ -4715,7 +4728,30 @@ function applyRep() {
     W.alapin = ALAPIN;
     if (!S.meta.alapinOn) Object.assign(W, { P: NO_ALAPIN, order: NO_ALAPIN_ORDER, parked: ALAPIN, sub: 'Max Lange, Advance' });
   }
+  // his own changes and lines over each tree he has (js/own.js). T.base: its lines as they are without them
+  for (const T of Object.values(TREES)) {
+    if (T.off) continue;
+    const r = OWN.applyOwn(T.P, T.order, ownDoc(T), T);
+    if (r) Object.assign(T, { base: T.P, baseOrder: T.order, P: r.P, order: r.order, own: r });
+  }
   matchCache.clear(); for (const k of Object.keys(slotBooks)) delete slotBooks[k];
+}
+// one document per tree (the starter repertoire's trees, under the same keys, have their own)
+const ownDocId = T => OWN.ownId(resetKey(T));
+const ownDoc = T => S.deck[ownDocId(T)];
+// the trees again, after his changes changed (here or on another device)
+function ownChanged() { applyRep(); for (const x of Object.keys(reachCache)) delete reachCache[x]; ensureCards(); }
+store.onOwnMerged((id, doc) => {
+  const mine = S.deck[id], m = MG.mergeItem(mine, doc);
+  if (mine && m === mine) return;
+  if (mine) replaceInPlace(mine, m); else S.deck[id] = jcopy(m);
+  ownChanged();
+});
+// every line that can hold progress in a tree: also those his changes cut short or took away (starting the opening over takes them too)
+function allLinesOf(T) {
+  const doc = ownDoc(T); if (!doc) return linesOf(T);
+  const base = [...(T.base || T.P), ...(T.parked || [])], have = new Set(base.map(P => P.id));
+  return [...base, ...Object.entries(doc.lines || {}).filter(([, e]) => e && e.m).map(([h, e]) => ({ id: `own-${T.key}-${h}`, moves: e.m })).filter(P => !have.has(P.id))];
 }
 const pieceItem = P => S.deck['k-' + P.id]; // the marker that a piece is learned; the schedule lives in the move cards
 const treeLearned = T => T.P.filter(P => pieceItem(P)); // taught: what is unlocked, due, sparred. What he is shown is rememberedIn
@@ -4750,7 +4786,7 @@ const resetKey = T => T.key + (SR.useStarter(S.meta) ? '-s' : '');
 const resetOf = T => { const r = (S.meta.opReset || {})[resetKey(T)]; return r && !r.undone ? r : null; };
 // what the reset r takes of the tree (js/openreset.js takes): the lines and card ids, less those it spared
 const cardIdsOf = (T, lines) => (lines.length ? [...CD.buildRegistry({ key: T.key, side: T.side, skip: T.skip, P: lines }).cards.keys()] : []);
-const takenBy = (T, r) => OR.takes(linesOf(T), r, lines => cardIdsOf(T, lines));
+const takenBy = (T, r) => OR.takes(allLinesOf(T), r, lines => cardIdsOf(T, lines));
 // Old progress in an opening that was started over is dropped here and never deleted in the database: the server's copy may already hold the line
 // learned again under the same id.
 function applyResets() {
@@ -4869,6 +4905,21 @@ function ensureCards() {
   const r = CD.ensureCards({ trees, deck: S.deck, cards: S.cards, cardsV: S.meta.cardsV === 1 || Object.keys(S.cards).length ? 1 : undefined, ...nowCtx() });
   for (const k of r.changed) saveCards(TREES[k]);
   if (S.meta.cardsV !== 1) { S.meta.cardsV = 1; saveMeta(); }
+  markKnown();
+}
+// a line of his own whose moves are all cards of his already is learned (a built-in line cut short is not marked: it must be as it was after Undo)
+function markKnown() {
+  for (const T of allTrees()) {
+    if (!T.own) continue;
+    const reg = regOf(T), m = cardsOf(T);
+    for (const P of T.P) {
+      if (!P.own || pieceItem(P)) continue;
+      const ids = CD.pieceCardIds(reg, P);
+      if (!ids.length || !ids.every(id => m[id])) continue;
+      const at = Math.max(...ids.map(id => m[id].learnedAt || 0)) || Date.now(), item = { id: 'k-' + P.id, kind: 'caro2', piece: P.id, due: addDays(localDate(), 1), step: -1, reps: 0, lapses: 0, learnedAt: at };
+      S.deck[item.id] = item; store.put('deck', item.id, item).catch(() => {});
+    }
+  }
 }
 // the new moves left today from the trees of the plan (each tree's own cap; the prep tree's first)
 const newMovesLeft = () => { const T = planTrees().find(t => t.prep && treeNext(t)) || planTrees().find(t => treeNext(t)); return T ? treeBudget(T).left : 0; };

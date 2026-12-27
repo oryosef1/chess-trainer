@@ -17,6 +17,7 @@ export function switchProfile(id) { try { localStorage.setItem('profile1', id); 
 import * as fb from './fb.js';
 import { PAGE_START, nextPageSize } from './pagesize.js';
 import { equalDoc, mergeCards, same } from './merge.js';
+import { mergeOwn } from './own.js';
 export let user = null;
 // Signed in with Google: progress lives in Firestore under users/<uid>/data/...
 // Not signed in: nothing is saved (the sign-in screen comes first, so this is only a fallback).
@@ -486,6 +487,26 @@ export function saveMeta(meta) {
   remember(n, raw);
   return enqueue('meta', base, raw, [null, 'meta'], n);
 }
+// A player's own opening changes (js/own.js) are one document two devices write to. It is written in a transaction that keeps what the server has
+// and this write lacks, so neither device's change is lost. Offline the transaction fails and is tried again, as any write is.
+let ownMerged = () => {};
+export const onOwnMerged = f => { ownMerged = f; }; // f(id, doc): the server held changes the app does not have yet
+const ownRef = (ref, id, quiet = false) => ({ // (quiet: a restore, which writes the settings itself and reloads)
+  delete: () => ref.delete(),
+  async set(body) {
+    const mine = unpackDoc(body);
+    let merged = mine;
+    const r = await ref.transact(cur => {
+      const theirs = cur ? unpackDoc(cur) : null;
+      merged = mergeOwn(theirs, mine);
+      return theirs && merged === theirs ? null : pack(JSON.parse(JSON.stringify({ ...merged, wt: mine.wt })));
+    });
+    try { await ref.get(); } catch (e) { /* the device's copy catches up at its next read */ } // (a transaction leaves the SDK's local copy as it was)
+    if (quiet) return;
+    if (r.wrote) deckSaved(); // (the stamp that came with the write may have reached another device before the document did)
+    if (merged !== mine) ownMerged(id, merged);
+  },
+});
 export function put(coll, id, body) {
   if (!ready) return Promise.resolve();
   const b = JSON.parse(JSON.stringify({ ...body, v: SCHEMA }));
@@ -493,7 +514,7 @@ export function put(coll, id, body) {
   removed.delete(coll + '/' + id);
   if (!b.pending) deferred.delete(coll + '/' + id); // (a checkpoint kept here is older than this)
   const n = writeNo(); if (coll === 'deck') b.wt = n;
-  const p = enqueue(coll + '/' + id, base.collection(coll).doc(id), pack(b), [coll, id], n);
+  const ref = base.collection(coll).doc(id), p = enqueue(coll + '/' + id, b.kind === 'own' ? ownRef(ref, id) : ref, pack(b), [coll, id], n);
   if (STAMPED.includes(coll)) deckSaved(); // (after the document: a stamp that came first would tell another device it has everything)
   return p;
 }
@@ -622,9 +643,12 @@ export async function importBackup(data, onStep) {
   const clean = o => pack(JSON.parse(JSON.stringify({ ...o, v: SCHEMA })));
   const games = (data.games || []).map(g => [g.id, clean(g)]);
   const reviews = Object.values(data.reviews || {}).map(r => [r.id, clean(r)]);
-  const deck = [...Object.values(data.deck || {}).filter(d => d.kind !== 'cards'), ...backupCardDocs(data)].map(d => [d.id, clean(unproven(d))]);
-  const total = games.length + reviews.length + deck.length; let done = 0;
+  const own = Object.values(data.deck || {}).filter(d => d.kind === 'own');
+  const deck = [...Object.values(data.deck || {}).filter(d => d.kind !== 'cards' && d.kind !== 'own'), ...backupCardDocs(data)].map(d => [d.id, clean(unproven(d))]);
+  const total = games.length + reviews.length + deck.length + own.length; let done = 0;
   const step = n => { if (onStep) onStep(done + n, total); };
+  // (opening changes made since the backup stay: merged entry by entry. First, so that a failure leaves nothing half done)
+  for (const d of own) { await ownRef(base.collection('deck').doc(d.id), d.id, true).set(clean(unproven(d))); step(1); done++; }
   await fb.bulkSet(root + '/games', games, n => step(n)); done += games.length;
   await fb.bulkSet(root + '/reviews', reviews, n => step(n)); done += reviews.length;
   await fb.bulkSet(root + '/deck', deck, n => step(n)); done += deck.length;
@@ -634,11 +658,13 @@ export async function importBackup(data, onStep) {
 export function importBackupMemory(data) {
   if (mode === 'db') throw new Error('Memory mode only');
   const clean = o => JSON.parse(JSON.stringify({ ...o, v: SCHEMA }));
+  const had = Object.values((mem && mem.deck) || {}).filter(d => d.kind === 'own');
   mem = { meta: clean({ ...unproven(data.meta || {}), movedIn: Date.now() }), games: {}, reviews: {}, deck: {} };
   for (const g of data.games || []) mem.games[g.id] = clean(g);
   for (const r of Object.values(data.reviews || {})) mem.reviews[r.id] = clean(r);
   for (const d of Object.values(data.deck || {})) if (d.kind !== 'cards') mem.deck[d.id] = clean(unproven(d));
   for (const d of backupCardDocs(data)) mem.deck[d.id] = clean(d);
+  for (const d of had) mem.deck[d.id] = clean(mergeOwn(mem.deck[d.id], d));
   ready = true;
   return { meta: JSON.parse(JSON.stringify(mem.meta)), games: Object.values(mem.games).map(x => JSON.parse(JSON.stringify(x))), reviews: Object.values(mem.reviews), deck: Object.values(mem.deck) };
 }

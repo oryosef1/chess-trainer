@@ -235,17 +235,19 @@ const sorted = x => (Array.isArray(x) ? x.map(sorted) : x && typeof x === 'objec
 function canon(x) { return JSON.stringify(sorted(x)); }
 // the later of two writes of one entry; written at the same moment, the same one on both devices
 const later = (x, y) => (!x ? y : !y ? x : num(x.at) !== num(y.at) ? (num(x.at) > num(y.at) ? x : y) : canon(x) >= canon(y) ? x : y);
+// what a document says, apart from its write's number and the schema's (js/store.js)
+const said = x => canon({ ...x, wt: undefined, v: undefined });
 // Entry by entry. -> `a` or `b` itself when that side already has everything, else a new document
 export function mergeOwn(a, b) {
   if (!a) return b;
   if (!b) return a;
-  const top = num(a.last) !== num(b.last) ? (num(a.last) > num(b.last) ? a : b) : canon(a) >= canon(b) ? a : b;
+  const top = num(a.last) !== num(b.last) ? (num(a.last) > num(b.last) ? a : b) : said(a) >= said(b) ? a : b;
   const out = { ...(top === a ? b : a), ...top, last: Math.max(num(a.last), num(b.last)) };
   for (const f of ['lines', 'ans']) {
     out[f] = {};
     for (const k of new Set([...Object.keys(a[f] || {}), ...Object.keys(b[f] || {})])) out[f][k] = later((a[f] || {})[k], (b[f] || {})[k]);
   }
   if (a.base || b.base) out.base = later(a.base, b.base);
-  const all = canon(out);
-  return all === canon(a) ? a : all === canon(b) ? b : out;
+  const all = said(out);
+  return all === said(a) ? a : all === said(b) ? b : out;
 }
