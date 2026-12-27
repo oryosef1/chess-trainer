@@ -313,3 +313,36 @@ test('nothing is announced for a line that stops no other', () => {
   const q = propose([{ ...TREE, P: BASE }, GAMBIT], 'e4 e5 Nf3 Nc6 Bc4 Bc5 O-O'.split(' '), 'white');
   assert.deepEqual(stops([{ ...TREE, P: BASE }, GAMBIT], {}, q, 1).sort(), [...q.stop].sort());
 });
+
+// A path that comes back to a position and plays another move the second time: one position has one move, so the change is for the position.
+test('a move changed after the position was repeated is really saved, as the move of that position', () => {
+  const base = [L('r', 'e4 e5 Nf3 Nc6 Ng1 Nb8 Nf3', 0)];
+  const { p, doc } = make(emptyDoc('own-white'), 'e4 e5 Nf3 Nc6 Ng1 Nb8 d4 exd4 Qxd4', 1, base);
+  assert.deepEqual([p.kind, p.ply, p.san, p.was, p.m], ['change', 2, 'd4', 'Nf3', 'e4 e5 d4 exd4 Qxd4']);
+  const r = run(doc, base);
+  assert.ok(r, 'the lines changed');
+  assert.ok(Object.values(moves(r.P)).includes('e4 e5 d4 exd4 Qxd4'));
+  assert.deepEqual([...r.ans.values()], ['d4']);
+  assert.deepEqual(stops([{ ...TREE, P: base }], {}, p, 2), ['r']);
+  // the same position twice with the same move again is nothing new
+  assert.equal(propose(trees(base), 'e4 e5 Nf3 Nc6 Ng1 Nb8 Nf3'.split(' ')), null);
+});
+
+// Every offer, on paths that go back and forth: once written, the move it names is played in the position it names.
+test('whatever the path, an offered change or line is in the lines after it is written', () => {
+  const base = [L('r', 'e4 e5 Nf3 Nc6 Ng1 Nb8 Nf3', 0), L('s', 'e4 e5 Nf3 Nf6 Ng1 Ng8 Nf3 Nc6 Bc4', 0)];
+  const paths = [
+    'e4 e5 Nf3 Nc6 Ng1 Nb8 d4', 'e4 e5 Nf3 Nf6 Ng1 Ng8 Bc4', 'e4 e5 Nf3 Nc6 Ng1 Nb8 Nf3 Nc6 Ng1 Nb8 Nc3',
+    'e4 e5 Nf3 Nc6 Ng1 Nb8 Nc3 Nc6 Nb1 Nb8 d4', 'e4 e5 Nf3 Nc6 Nc3 Nb8 Nb1', 'Nf3 Nf6 Ng1 Ng8 e4', 'e4 Nf6 Nf3 Ng8 Ng1 Nf6 d3',
+  ];
+  let offered = 0;
+  for (const path of paths) {
+    const got = make(emptyDoc('own-white'), path, 1, base);
+    if (!got) continue;
+    offered++;
+    const r = run(got.doc, base), P = r ? r.P : base;
+    const played = P.some(x => { const m = x.moves.split(' '), { pos } = walkPiece(x); return m.some((san, i) => san === got.p.san && pos[i] === got.p.pos); });
+    assert.ok(played, `${path}: ${got.p.san} is not in the lines`);
+  }
+  assert.ok(offered >= 5, `only ${offered} offers`);
+});

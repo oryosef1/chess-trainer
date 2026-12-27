@@ -75,7 +75,7 @@ Not planned: a tree editor, fetching a study by link, sharing lines.
 - A replaced move's card is kept and no longer asked. Undo brings it back with its history.
 - A line whose cards are all known counts as learned.
 
-**Changing an answer.** Lines with the old move stop just before it. The new line is the path, the new move, and any moves after it on the board. The sheet, for a change and for a new line, says how many lines really stop (`stops`, `js/own.js`): also an older line of his that the new one takes the place of, and the lines of an opening it turns off (another first move than 1.e4; a gambit White no longer leads to).
+**Changing an answer.** Lines with the old move stop just before it. The new line is the path, the new move, and any moves after it on the board. Where the path was in that position before (it went and came back), the change is for the position: the way round is left out of the new line, and the sheet names the move by the first visit (`propose`). The sheet, for a change and for a new line, says how many lines really stop (`stops`, `js/own.js`): also an older line of his that the new one takes the place of, and the lines of an opening it turns off (another first move than 1.e4; a gambit White no longer leads to).
 
 **Two devices.** Today the later copy of a deck document wins whole (read), so one device's change could vanish. `own` documents must merge entry by entry, later `at` wins. This also applies where held changes are replayed.
 

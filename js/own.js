@@ -327,6 +327,9 @@ export function propose(trees, path, pref = null) {
   }
   const kind = ply === null ? 'add' : 'change';
   if (kind === 'add') { if (fresh === null) return null; ply = fresh; target = trees.find(T => T.key === pref) || trees.find(T => !T.gambit) || trees[0]; }
+  // The path was in this position before, with another move: a position has one move of his, so a line through both can hold neither
+  // change nor new move (it would be cut at the first visit and nothing saved). The change is for the position: the way round is left out.
+  for (let q = first(side); q < ply; q += 2) if (pos[q] === pos[ply]) return propose(trees, [...path.slice(0, q), ...path.slice(ply)], pref);
   const san = path[ply], skip = target.skip || 0;
   const passes = P => { const m = movesOf(P), w = walkPiece(P); for (let i = first(side, skip); i < m.length; i += 2) if (w.pos[i] === pos[ply] && m[i] !== san) return true; return false; };
   const stop = kind === 'change' ? target.P.filter(passes) : [];
