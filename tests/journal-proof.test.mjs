@@ -13,6 +13,7 @@ const ROOT = process.env.CT_JOURNAL_TREE ? pathToFileURL(resolve(process.env.CT_
 const read = f => readFileSync(new URL(f, ROOT), 'utf8');
 const MG = await import(new URL('js/merge.js', ROOT));
 const PS = await import(new URL('js/pagesize.js', ROOT));
+const { keepDays } = await import(new URL('js/day.js', ROOT)); // (applyJournal keeps an earlier day's record; an older tree has none and asks none)
 
 // js/store.js as a function of its surroundings, so that every page of every history is a fresh one (an import each would be far too slow)
 const makeStore = (() => {
@@ -30,7 +31,8 @@ const appJournal = (() => {
   const app = read('js/app.js');
   const cut = name => { const a = app.indexOf(`function ${name}(`); assert.ok(a >= 0, name); return app.slice(a, app.indexOf('\n}\n', a) + 3); };
   const line = app.match(/const rewrite = \(prior [^\n]*?;(?= *\/\/|\n)/)[0]; // (loadSaved's own loop over the layers)
-  return new Function('store', 'MG', 'S', 'stampDeck', 'saveMeta', `${cut('applyJournal')}\n${cut('rewriteJournal')}\nconst applyKept = (all, prior) => { ${line} return rewrite; };\nreturn { applyKept, rewriteJournal };`);
+  const f = new Function('keepDays', 'store', 'MG', 'S', 'stampDeck', 'saveMeta', `${cut('applyJournal')}\n${cut('rewriteJournal')}\nconst applyKept = (all, prior) => { ${line} return rewrite; };\nreturn { applyKept, rewriteJournal };`);
+  return (...own) => f(keepDays, ...own);
 })();
 
 const clone = x => (x === undefined ? undefined : structuredClone(x));

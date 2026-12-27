@@ -2,6 +2,7 @@
 // Learn 1, games (each reviewed straight after), Learn 2, one more game. js/plan.js says what of each queue fits; this says
 // which step it belongs to, what is done, and the one next thing with its reason.
 import * as PL from './plan.js';
+import { mergeMeta } from './merge.js';
 
 // hours a day -> [Learn 1 minutes, games before Learn 2, Learn 2 minutes, games after it]
 export const SHAPE = { 0.5: [30, 0, 0, 0], 1: [20, 1, 0, 0], 2: [45, 1, 30, 0], 3: [45, 2, 45, 0], 4: [45, 2, 45, 1], 5: [75, 2, 75, 1], 6: [105, 2, 105, 1] };
@@ -206,4 +207,49 @@ export function gameStart(g) {
     if (own.length) used += Math.max(0, base + inc * own.length - own[own.length - 1]);
   }
   return end - (used || base) * 1000;
+}
+
+/* ---------- yesterday, in one quiet line on Today ---------- */
+// What the stored records prove he did on one day, in the order it is said. meta: S.meta; deck, reviews: S.deck, S.reviews;
+// dayOf: ms -> 'YYYY-MM-DD'. -> [[kind, n]], and for puzzles [kind, n, right] when right or wrong is known for every one of them.
+export function dayFacts({ meta = {}, deck = {}, reviews = {}, date, dayOf }) {
+  const rec = (meta.daily && meta.daily.date === date ? meta.daily : (meta.hist || {})[date]) || {};
+  const on = t => !!t && dayOf(t) === date;
+  const count = (...keys) => keys.reduce((a, k) => a + (rec[k] || 0), 0);
+  // Slow puzzles (js/slowpz.js): a position of his own games is counted nowhere else; a puzzle of the files is in rec.puzzles too.
+  const slow = ((meta.slow || {}).days || {})[date] || {};
+  const asked = Object.values(slow.set || {}).filter(e => e.r === 0 || e.r === 1);
+  const n = count('puzzles', 'missedRev') + asked.filter(e => e.k === 'p').length;
+  // right or wrong is stored for the slow set only: a score when the day's puzzles were that one set and nothing else
+  const scored = !slow.round && !rec.missedRev && count('puzzles') === asked.filter(e => e.k === 'z').length;
+  const right = scored ? asked.filter(e => e.r === 1).length : 0;
+  return [
+    ['puzzles', n, right],
+    ['lines', Object.values(deck).filter(d => String(d.id).startsWith('k-') && on(d.learnedAt)).length],
+    ['reviewed', Object.values(reviews).filter(r => r.done && on(r.at)).length],
+    ['positions', count('bc', 'thr', 'pun', 'swap', 'calc', 'bforce')],
+    ['endgames', count('eg', 'rookend', 'rookc')],
+    ['lessons', count('lesson')],
+    ['runs', count('runs')],
+  ].filter(f => f[1] > 0);
+}
+
+const SAID = { lines: ['new line', 'new lines'], reviewed: ['game reviewed', 'games reviewed'], positions: ['position', 'positions'], endgames: ['endgame position', 'endgame positions'], lessons: ['lesson', 'lessons'], runs: ['line review', 'line reviews'] };
+// -> the line's parts, two at most (Today's 45 words), e.g. ['4 of 5 puzzles', '1 new line']. No praise, and no "0 of": a day with nothing right says its count.
+export const dayParts = facts => facts.slice(0, 2).map(([kind, n, right]) => (kind === 'puzzles'
+  ? right && n > 1 ? `${right} of ${n} puzzles` : `${n} ${n === 1 ? 'puzzle' : 'puzzles'}`
+  : `${n} ${SAID[kind][n === 1 ? 0 : 1]}`));
+
+// A merge keeps the later day's record whole (js/merge.js), so a device that began today from an old copy would drop the day the other
+// copy still held as today. -> merged, with every such day in its history (60 days are kept).
+export function keepDays(merged, sides) {
+  for (const side of sides) {
+    const d = side && side.daily;
+    if (!d || !d.date || !merged.daily || !(d.date < merged.daily.date)) continue;
+    const { boss, bossDone, newMoves, ...keep } = d;
+    const hist = mergeMeta(null, { hist: merged.hist || {} }, { hist: { [d.date]: keep } }).hist;
+    for (const k of Object.keys(hist).sort().slice(0, -60)) delete hist[k];
+    merged.hist = hist;
+  }
+  return merged;
 }

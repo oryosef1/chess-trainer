@@ -1,14 +1,14 @@
 // A new account's first days (?dev&fresh: no config, no games). The sites are mocked: no request leaves the machine.
 //   CT_E2E=newuser npm run e2e
 import { chromium } from 'playwright';
-import { launch, errors } from './helpers.mjs';
+import { launch, errors, shot } from './helpers.mjs';
 
 export async function newuser({ url, browser }) {
   let fails = 0;
   const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !extra ? '' : '  <= ' + extra}`); if (!ok) fails++; };
   // one device with an empty account; chess: (the request's url) -> { status, body }
-  const device = async (chess = () => ({ status: 404 }), query = 'dev&fresh', lichess = () => ({ status: 404 })) => {
-    const { page, ctx, close } = await launch({ phone: true, baseURL: url, browser });
+  const device = async (chess = () => ({ status: 404 }), query = 'dev&fresh', lichess = () => ({ status: 404 }), lang = 'en') => {
+    const { page, ctx, close } = await launch({ phone: true, lang, baseURL: url, browser });
     const errs = errors(page), api = [];
     await ctx.route('https://api.chess.com/**', r => {
       const u = r.request().url(); api.push(u);
@@ -35,11 +35,26 @@ export async function newuser({ url, browser }) {
     const before = await read();
     await d.page.evaluate(() => { window.__ct.S.meta.selfRating = 1000; });
     const after = await read();
-    check('rating: 1500 with nothing to go on, then his level', /1500\D*puzzles/.test(before) && /1000\D*puzzles\D*1000\D*calculation/.test(after), JSON.stringify({ before, after }));
+    check('rating: a beginner\'s 600 with nothing to go on, then his level', /600\D*puzzles/.test(before) && /1000\D*puzzles\D*1000\D*calculation/.test(after), JSON.stringify({ before, after }));
     await d.page.evaluate(() => { window.__ct.S.meta.puz.games = 3; window.__ct.S.meta.selfRating = 1200; });
     check('rating: a puzzle rating he has played for stays', /1000\D*puzzles\D*1200\D*calculation/.test(await read()), await read());
     check('rating: no errors', d.errs.list.length === 0, d.errs.list.join(' | '));
     await d.close();
+  });
+
+  // a name with no games and no rating typed: the site's own rating (blitz when there is no rapid), and with none a beginner's start
+  await run('site rating', async () => {
+    for (const [stats, rating, unrated] of [['{"chess_blitz":{"last":{"rating":1350}}}', 1350, false], ['{}', 600, true]]) {
+      const d = await device(u => (u.endsWith('/stats') ? { status: 200, body: stats } : /\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync');
+      await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo'); await d.page.waitForTimeout(2000);
+      const kept = await d.page.evaluate(() => [window.__ct.S.meta.selfRating, !!window.__ct.S.meta.unrated]);
+      await d.go('today', 500); await d.go('me-ratings');
+      const shown = await d.page.textContent('#me-ratings');
+      check(`site rating ${rating}: kept, and the puzzles start there`, kept[0] === rating && kept[1] === unrated && new RegExp(`${rating}\\D*puzzles\\D*${rating}\\D*calculation`).test(shown), `${kept} / ${shown}`);
+      const other = d.errs.list.filter(e => !/Failed to load resource/.test(e));
+      check(`site rating ${rating}: no errors`, other.length === 0, other.join(' | '));
+      await d.close();
+    }
   });
 
   // a mistyped Chess.com name is said at once, on the welcome and in Settings; a site that does not answer keeps the name
@@ -120,10 +135,56 @@ export async function newuser({ url, browser }) {
     await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo'); await d.page.waitForTimeout(1500);
     await d.go('games', 1200);
     const note = await d.page.textContent('#rapidonly').catch(() => '');
-    check('empty games: says only longer games come in', /10 minutes or more.*Bring in blitz too/.test(note), note);
+    check('empty games: says which games come in', /10 minutes or more come in, or blitz games when there are none\. Bullet games are not used\./.test(note), note); // (blitz no longer needs asking: it comes in by itself when there is nothing rapid)
+    await d.page.evaluate(() => { window.__ct.S.meta.gamesPick = true; }); await d.go('today', 500); await d.go('games', 900);
+    const picked = await d.page.textContent('#rapidonly').catch(() => '');
+    check('empty games: who picked rapid only is offered blitz', /10 minutes or more.*Bring in blitz too/.test(picked), picked);
     await d.page.evaluate(() => { window.__ct.S.meta.games = 'blitz'; }); await d.go('today', 300); await d.go('games', 900);
     check('empty games: not said to a blitz profile', !(await d.page.$('#rapidonly')), '');
     await d.close();
+
+    const h = await device(u => (/\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync', undefined, 'he');
+    await h.page.fill('#ccu', 'newfriend_demo'); await h.page.click('#ccgo'); await h.page.waitForTimeout(1500);
+    await h.go('games', 1200);
+    const he = await h.page.textContent('#rapidonly').catch(() => '');
+    check('empty games he: says which games come in, in Hebrew', /10 דקות ומעלה/.test(he) && !/[A-Za-z]{2}/.test(he), he);
+    await shot(h.page, 'newuser-empty-games-he');
+    await h.close();
+  });
+
+  // only blitz: with no rapid game anywhere his blitz games come in, are analysed, and Games says so; only bullet: nothing comes in, said plainly
+  await run('other speeds', async () => {
+    const end = new Date(Date.now() - 60e3), day = end.toISOString().slice(0, 10).replace(/-/g, '.'), at = end.toISOString().slice(11, 19), ym = day.slice(0, 7).replace('.', '/');
+    for (const [kind, tc, lang = 'en'] of [['blitz', '180+2'], ['bullet', '60'], ['blitz', '180+2', 'he']]) {
+      const pgn = `[Event "Live Chess"]\n[Site "Chess.com"]\n[Date "${day}"]\n[White "newfriend_demo"]\n[Black "demo_opp_a"]\n[Result "0-1"]\n[WhiteElo "1000"]\n[BlackElo "1010"]\n[TimeControl "${tc}"]\n[EndDate "${day}"]\n[EndTime "${at}"]\n[Termination "demo_opp_a won by checkmate"]\n[Link "https://www.chess.com/game/live/9002"]\n\n1. f3 e5 2. g4 Qh4# 0-1`;
+      const d = await device(u => (u.endsWith(`/games/${ym}/pgn`) ? { status: 200, body: pgn } : /\/games\/\d+\/\d+\/pgn$/.test(u) ? { status: 200, body: '' } : u.endsWith('/stats') ? { status: 200, body: `{"chess_${kind}":{"last":{"rating":1000}}}` } : /\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync', undefined, lang);
+      await d.page.evaluate(() => { for (const k of ['lite', 'full']) localStorage.setItem('enps2:' + k, '2000'); });
+      if (lang === 'he') await shot(d.page, 'newuser-welcome-he');
+      await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo');
+      if (kind === 'blitz') {
+        await d.page.waitForFunction(() => window.__ct.S.games.length === 1, null, { timeout: 90000 }).catch(() => {});
+        const got = await d.page.evaluate(() => [window.__ct.S.games.length, window.__ct.S.meta.games, Object.keys(window.__ct.S.cls).length]);
+        check('blitz only: the game comes in and is analysed', got[0] === 1 && got[1] === 'blitz' && got[2] === 1, JSON.stringify(got));
+        await d.go('games', 1200);
+        const view = await d.page.textContent('#view');
+        check(`blitz only (${lang}): Games shows it and says blitz is used`, /demo_opp_a/.test(view) && (lang === 'he' ? /ולכן משחקי הבליץ שלך נכנסים/ : /No recent rapid games found, so your blitz games are used\./).test(view), view.slice(0, 300));
+        await shot(d.page, lang === 'en' ? 'newuser-blitz-games' : 'newuser-blitz-games-he');
+        await d.go('settings-games', 900); await d.page.click('[data-gm="rapid"]'); await d.go('games', 900);
+        check('blitz only: his own pick in Settings holds, and the line goes', await d.page.evaluate(() => window.__ct.S.meta.games === 'rapid' && window.__ct.S.meta.gamesPick === true && !document.querySelector('#blitzused')), '');
+      } else {
+        await d.page.waitForFunction(() => /\S/.test(document.querySelector('#firstget')?.textContent || '') && !/Getting/.test(document.querySelector('#firstget').textContent), null, { timeout: 30000 }).catch(() => {});
+        const line = await d.page.textContent('#firstget').catch(() => '');
+        check('bullet only: Today says what was looked for and that bullet is not used', /No recent rapid or blitz games found under this name: newfriend_demo\s*Bullet games are not used\./.test(line), line);
+        await shot(d.page, 'newuser-bullet-today');
+        await d.go('games', 1200);
+        const note = await d.page.textContent('#rapidonly').catch(() => '');
+        check('bullet only: Games says which games come in', /or blitz games when there are none\. Bullet games are not used\./.test(note), note);
+        check('bullet only: nothing came in, and the profile stays rapid', await d.page.evaluate(() => window.__ct.S.games.length === 0 && window.__ct.S.meta.games === 'rapid'), '');
+      }
+      const other = d.errs.list.filter(e => !/Failed to load resource/.test(e));
+      check(`${kind} only (${lang}): no errors`, other.length === 0, other.join(' | '));
+      await d.close();
+    }
   });
 
   // the welcome asks how long he trains a day: 1 hour unless he says otherwise, and Today fits it
@@ -177,7 +238,7 @@ export async function newuser({ url, browser }) {
   await run('old games', async () => {
     const end = new Date(Date.now() - 60e3), day = end.toISOString().slice(0, 10).replace(/-/g, '.'), at = end.toISOString().slice(11, 19), ym = day.slice(0, 7).replace('.', '/');
     const pgn = `[Event "Live Chess"]\n[Site "Chess.com"]\n[Date "${day}"]\n[White "newfriend_demo"]\n[Black "demo_opp_a"]\n[Result "1-0"]\n[UTCDate "${day}"]\n[UTCTime "${at}"]\n[WhiteElo "1000"]\n[BlackElo "1010"]\n[TimeControl "600"]\n[EndTime "${at}"]\n[Termination "newfriend_demo won by resignation"]\n[Link "https://www.chess.com/game/live/9002"]\n\n1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 Nbd7 7. Rc1 c6 8. Bd3 dxc4 9. Bxc4 Nd5 10. Bxe7 Qxe7 11. O-O Nxc3 12. Rxc3 e5 1-0`;
-    const d = await device(u => (u.endsWith(`/games/${ym}/pgn`) ? { status: 200, body: pgn } : /\/games\/\d+\/\d+\/pgn$/.test(u) ? { status: 200, body: '' } : /\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync');
+    const d = await device(u => (u.endsWith(`/games/${ym}/pgn`) ? { status: 200, body: pgn } : /\/games\/\d+\/\d+\/pgn$/.test(u) ? { status: 200, body: '' } : u.endsWith('/stats') ? { status: 200, body: '{"chess_rapid":{"last":{"rating":1000}}}' } : /\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync');
     await d.page.evaluate(() => { for (const k of ['lite', 'full']) localStorage.setItem('enps2:' + k, '2000'); });
     await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo');
     await d.page.waitForFunction(() => window.__ct.S.games.length === 1, null, { timeout: 90000 });

@@ -86,6 +86,16 @@ const slowEnough = p => !p.themes.includes('mateIn1') && !p.themes.includes('ver
 // Someone who gave no rating (welcome, "I don't play online") starts at NEW_LEVEL; while still under BEGINNER_UNDER a mate in 1 is welcome,
 // short lines are not put last and there is no mate in 3.
 export const NEW_LEVEL = 600, BEGINNER_UNDER = 900;
+
+// The rating the site itself has for him, for someone who typed none: chess.com's /stats or Lichess's user -> rapid, else the first of the
+// others that has one, held to the range the welcome takes (300..3200); 0 when the site has none.
+export function siteRating(data, li = false) {
+  const all = li
+    ? ['rapid', 'blitz', 'bullet', 'classical', 'correspondence'].map(k => { const p = data && data.perfs && data.perfs[k]; return p && p.games > 0 ? p.rating : 0; })
+    : ['chess_rapid', 'chess_blitz', 'chess_bullet', 'chess_daily'].map(k => { const p = data && data[k]; return p && p.last ? p.last.rating : 0; });
+  const r = all.find(x => x > 0);
+  return r ? Math.max(300, Math.min(3200, r)) : 0;
+}
 const firstSteps = p => !p.themes.includes('mateIn3') && !p.themes.includes('veryLong') && p.moves.length <= 6;
 // The set of one round. own: his positions that are due or never retried, the most wanted first ({ id, g, ply }).
 // skip: ids that must not come (solved in the last 60 days, seen, waiting in the deck, used earlier today). -> entries, in the order shown.

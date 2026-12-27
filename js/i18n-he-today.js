@@ -115,6 +115,15 @@ export const HE_TODAY = {
   // Profile, Extras, Learn
   'Profile': 'פרופיל',
   'Learn': 'לימוד',
+  // the line about yesterday on Today (js/day.js, dayParts)
+  'Yesterday:': 'אתמול:',
+  '⟦0⟧ puzzle': 'חידה אחת', '⟦0⟧ puzzles': '⟦0⟧ חידות', '⟦0⟧ of ⟦1⟧ puzzles': '⟦0⟧ מתוך ⟦1⟧ חידות',
+  '⟦0⟧ new line': 'וריאנט חדש אחד', '⟦0⟧ new lines': '⟦0⟧ וריאנטים חדשים',
+  '⟦0⟧ game reviewed': 'משחק אחד נסקר', '⟦0⟧ games reviewed': '⟦0⟧ משחקים נסקרו',
+  '⟦0⟧ position': 'עמדה אחת', '⟦0⟧ positions': '⟦0⟧ עמדות',
+  '⟦0⟧ endgame position': 'עמדת סיום אחת', '⟦0⟧ endgame positions': '⟦0⟧ עמדות סיום',
+  '⟦0⟧ lesson': 'שיעור אחד', '⟦0⟧ lessons': '⟦0⟧ שיעורים',
+  '⟦0⟧ line review': 'חזרה אחת על וריאנט', '⟦0⟧ line reviews': '⟦0⟧ חזרות על וריאנטים',
   'Puzzles': 'חידות',
   'Structures': 'מבנים',
   'Puzzle rating ⟦0⟧': 'דירוג חידות ⟦0⟧',

@@ -221,3 +221,15 @@ test('a position of his own game is asked only with one clear best move in the s
   assert.equal(SL.oneBest(g(200), 1), false, 'one stored line proves nothing about the others');
   assert.equal(SL.oneBest(g(200, 0), 2), false, 'no stored line');
 });
+
+test('the rating a site has for him: rapid, else blitz, bullet, daily; none is 0, and it stays in the range the welcome takes', () => {
+  const cc = r => ({ last: { rating: r } });
+  assert.equal(SL.siteRating({ chess_blitz: cc(900), chess_rapid: cc(1200) }), 1200);
+  assert.equal(SL.siteRating({ chess_blitz: cc(900), chess_bullet: cc(700) }), 900);
+  assert.equal(SL.siteRating({ chess_daily: cc(1100), tactics: { highest: { rating: 2000 } } }), 1100);
+  assert.equal(SL.siteRating({ chess_rapid: cc(120) }), 300);
+  assert.equal(SL.siteRating({}), 0); assert.equal(SL.siteRating(null), 0);
+  // Lichess gives 1500 to a kind never played: only a kind with games counts
+  assert.equal(SL.siteRating({ perfs: { rapid: { games: 0, rating: 1500 }, blitz: { games: 3, rating: 1420 } } }, true), 1420);
+  assert.equal(SL.siteRating({ perfs: { rapid: { games: 0, rating: 1500 } } }, true), 0);
+});
