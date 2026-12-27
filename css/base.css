@@ -594,6 +594,8 @@ body.roasting main{padding:0}
 
 /* the opening panel (analysis board, review step) */
 .opn{margin:8px 0}.opn p{margin:4px 0}.opn .opnk{color:var(--soft);text-transform:uppercase;letter-spacing:.06em;font-size:calc(12px*var(--desk-scale,1))}.opn .opnname{font-size:calc(16px*var(--desk-scale,1))}.opn small{color:var(--soft)}.opn1{padding:2px 2px;margin:6px 0}.opn1 .opnname{margin:0;font-size:calc(15px*var(--desk-scale,1))}
+/* the analysis board on a phone: the panel stands above the coach, and his move in it must be seen without scrolling */
+#atop .opn{margin:4px 0;padding-top:6px}#atop .opn p{margin:2px 0}
 .opn .opnleft{padding-top:4px;border-top:1px solid var(--line)}.opn .opnseen{all:unset;cursor:pointer;color:var(--brand);text-decoration:underline;text-underline-offset:3px;min-height:32px;display:inline-block}.opn .opnseen:focus-visible{outline:2px solid var(--brand);outline-offset:2px}.opn .opnlist{margin-top:6px}.opn .opngo{display:inline-block;text-decoration:none}
 html.rtl .opn bdi{unicode-bidi:isolate}
 /* the panel's Hebrew lines start at the right: the label is a line of its own, an explanation under a move gives its line its direction,

@@ -292,7 +292,7 @@ export async function leadin({ url, browser }) {
           for (let g = 0; g < 200; g++) {
             const L = await lineState(page);
             if (await page.$('#qopts[data-plan]')) return { at, end: 'plan' };
-            if (at.length && JSON.stringify(L.redo) !== was) { await waitFor(page, () => window.__tb.inputOn, 10000); return { at, end: 'again', msg: await page.innerText('#msg') }; }
+            if (at.length && L.redo && JSON.stringify(L.redo) !== was) { await waitFor(page, () => window.__tb.inputOn, 10000); return { at, end: 'again', msg: await page.innerText('#msg') }; }
             if (L && L.on && L.k < L.moves.length) {
               if (due.delete(L.k)) { await playSan(page, wrongSan(await page.evaluate(() => window.__tb.fen()), L.moves[L.k])); await page.waitForTimeout(600); const w = await lineState(page); check(where, `a slip shows the move and asks it again on the spot (ply ${L.k})`, w.k === L.k && w.on && w.errors === ++errs, JSON.stringify(w)); continue; }
               const k0 = L.k; at.push(k0); await playSan(page, L.moves[k0]); played++;
