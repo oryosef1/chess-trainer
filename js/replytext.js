@@ -1,7 +1,7 @@
 // Every sentence of "Check his reply" (docs/specs/2026-12-21-check-his-reply.md), one finite sentence each: the Hebrew is in js/i18n-he-reply.js.
-// A sentence with an amount takes the value words of js/trade.js amountWords (a pawn, two pawns, a piece, a rook's worth of material, a queen's worth of material).
+// A sentence with an amount names the pieces (js/trade.js wonWords), or says "material" when they cannot be named.
 // tests/reply-he.test.mjs checks that every sentence of allSamples() has Hebrew.
-export const AMOUNTS = ['a pawn', 'two pawns', 'a piece', 'a rook\'s worth of material', 'a queen\'s worth of material'];
+export const AMOUNTS = ['a pawn', 'two pawns', 'a piece', 'a rook\'s worth of material', 'a queen\'s worth of material', 'a rook', 'a rook and a pawn', 'a knight for a pawn', 'the exchange (a rook for a knight)', 'material worth 2 pawns', 'material'];
 const PIECES = ['pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
 export const T = {
   drill: 'Check his reply', sub: 'Before you move: what can he do?', drillRating: r => `Drill rating ${r}`,

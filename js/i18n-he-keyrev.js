@@ -1,5 +1,6 @@
 // Hebrew of the game review (js/keyrev.js, js/keyrevui.js). Keys are the English with moves, numbers and single piece names as ⟦n⟧, the way
 // js/i18n.js looks them up. tests/keyrev.test.mjs checks every sentence the picker says over the analysed games.
+import { WIN_WORDS } from './i18n-he-facts.js';
 const E = {};
 const ph = i => `⟦${i}⟧`;
 const add = (en, he) => { E[en] = he; };
@@ -72,10 +73,8 @@ add(`After ${ph(0)} he answers ${ph(1)}, attacking your ${ph(2)} on ${ph(3)}.`, 
 add(`After ${ph(0)} he answers ${ph(1)}, pinning your ${ph(2)} on ${ph(3)} to your ${ph(4)}.`, `אחרי ${ph(0)} הוא עונה ${ph(1)} ומרתק את ה${ph(2)} שלך ב־${ph(3)} ל${ph(4)} שלך.`);
 add(`After ${ph(0)} he answers ${ph(1)}, and his ${ph(2)} is one step from queening.`, `אחרי ${ph(0)} הוא עונה ${ph(1)}, וה${ph(2)} שלו במרחק צעד אחד מהכתרה.`);
 
-// ---- what is won (js/keyrev.js WON_PHRASES): a single piece is a placeholder
-const WON = [...['two pawns|שני רגלים', 'the exchange|איכות', 'a piece|כלי', 'a rook\'s worth of material|חומר בשווי צריח', 'a queen\'s worth of material|חומר בשווי מלכה']
-  .map(x => { const [en, he] = x.split('|'); return () => [en, he, 0]; }), i => [`a ${ph(i)}`, ph(i), 1]];
-for (const w of WON) {
+// ---- what is won (js/keyrev.js WON_PHRASES, and the trades and lists they make): the words of js/i18n-he-facts.js
+for (const w of WIN_WORDS) {
   { const [en, he] = w(1); add(`${ph(0)} wins ${en}.`, `${ph(0)} מרוויח ${he}.`); add(`${ph(0)} wins back ${en}.`, `${ph(0)} מרוויח בחזרה ${he}.`); }
   { const [en, he, n] = w(1); add(`After ${ph(0)} he wins ${en}; after ${ph(1 + n)} he does not.`, `אחרי ${ph(0)} הוא מרוויח ${he}; אחרי ${ph(1 + n)} לא.`); add(`After ${ph(0)} he wins ${en}.`, `אחרי ${ph(0)} הוא מרוויח ${he}.`); }
   { const [en, he] = w(2); add(`Look at captures and threats first: on move ${ph(0)}, ${ph(1)} would have won ${en}.`, `קודם תבדוק לקיחות ואיומים: במסע ${ph(0)}, ${ph(1)} היה מרוויח ${he}.`);

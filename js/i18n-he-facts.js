@@ -39,6 +39,7 @@ const YOURS = [i => [`your ${ph(i)}`, `ה${ph(i)} שלך`, 1], ...[['your two pa
 const WIN_FRAMES = [
   ['In the end he wins ', 'בסוף הוא מרוויח ', '.', '.', 0, 0, false],
   ['The line wins him ', 'הווריאנט מרוויח לו ', '.', '.', 0, 0, false],
+  ['It wins ', 'זה מרוויח ', '.', '.', 0, 0, false], // Check his reply (js/replytext.js)
   [`After ${ph(0)}, ${ph(1)} is a discovered check, and he wins `, `אחרי ${ph(0)}, ${ph(1)} הוא שח נגלה, וההמשך מרוויח לו `, ' with the follow-up.', '.', 2, 2, false],
   [`After ${ph(0)}, ${ph(1)} comes with check, and the follow-up wins him `, `אחרי ${ph(0)} בא ${ph(1)} עם שח, וההמשך מרוויח לו `, '.', '.', 2, 2, false],
   [`He captures it with ${ph(0)}, and the line wins him `, `הוא לוקח עם ${ph(0)}, והווריאנט מרוויח לו `, '.', '.', 1, 1, false],
@@ -69,7 +70,10 @@ add(`${ph(0)} misses a way to get a new ${ph(1)}.`, `${ph(0)} מפספס דרך 
 const MOVES = {}; // per key: how many leading placeholders are moves (for the castling-with-check variants below)
 // a clean win names its pieces ("a rook", "a rook and a pawn", "two knights": js/trade.js wonWords, 2026-12-17): the lists in every frame
 const EXCHANGE = () => ['the exchange', 'איכות', 0]; // (named without its pieces: js/punwin.js provenWin)
-for (const [en0, he0, en1, he1, n, moves, fresh] of WIN_FRAMES) for (const w of [...(fresh ? WON : TRADES), ...LISTS, EXCHANGE]) { const [en, he] = w(n); add(en0 + en + en1, he0 + he + he1); MOVES[en0 + en + en1] = moves; }
+const MATERIAL = () => ['material', 'חומר', 0]; // (what cannot be named: nothing is claimed beyond it)
+// what a line can be said to win, for the files that have frames of their own (js/i18n-he-keyrev.js)
+export const WIN_WORDS = [...TRADES, ...LISTS, EXCHANGE, MATERIAL];
+for (const [en0, he0, en1, he1, n, moves, fresh] of WIN_FRAMES) for (const w of [...(fresh ? WON : TRADES), ...LISTS, EXCHANGE, MATERIAL]) { const [en, he] = w(n); add(en0 + en + en1, he0 + he + he1); MOVES[en0 + en + en1] = moves; }
 // whyNotText says the value words of explain.js ("a rook's worth of material"; the old app words were "a rook's worth")
 add(`${ph(0)}? He answers ${ph(1)} and wins a rook's worth of material.`, `${ph(0)}? הוא עונה ${ph(1)} ומרוויח חומר בשווי צריח.`);
 // (and when only part of the loss is certain, no amount)

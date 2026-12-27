@@ -96,7 +96,7 @@ import { CUES, SOUND_CHOICES, packFor, cueFile } from './sounds.js';
 const applyDir = () => { document.documentElement.dir = getLang() === 'he' ? 'rtl' : 'ltr'; };
 import { nextStep, fixStep, rightToday } from './srs.js';
 import { forcingMoves, forcingPairs } from './forcing.js';
-import { bcActive, bcToRetire, bcId, blunderItem, blunderPool, safeCandidates, safeItem, itemAt, bcFacts, itemRating, drillRate, bcConsequence, amountWords, temptStored, puzzleItem, pzAccepts, pzFacts, pzPick, unsafeSplit, pzRetires, isPzBc, replyRate, bcRows, bcUnder, bcShownLine, goodSans, safeWrongText } from './bc.js';
+import { bcActive, bcToRetire, bcId, blunderItem, blunderPool, safeCandidates, safeItem, itemAt, bcFacts, itemRating, drillRate, bcConsequence, temptStored, puzzleItem, pzAccepts, pzFacts, pzPick, unsafeSplit, pzRetires, isPzBc, replyRate, bcRows, bcUnder, bcShownLine, goodSans, safeWrongText } from './bc.js';
 import { lineFen, canPick, tapMove, peekDelta, PEEK_MS } from './calcline.js';
 import { T } from './bctext.js';
 import { swapOf } from './see.js';
@@ -3083,7 +3083,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
       return;
     }
     retry.state = right ? 'right' : 'wrong'; retry.tried = uci; retry.best = ev && ev.l.length ? ev.l[0].pv[0] : null; revealed.add(p);
-    retry.why = !right && gr.after && gr.after.pv && gr.after.pv.length ? whyNotText({ fen: fens[p], uci, me, line: gr.after, bestW: gr.best, best: ev && ev.l ? ev.l[0] : null, force: true, quick: true }) : '';
+    retry.why = !right && gr.after && gr.after.pv && gr.after.pv.length ? whyNotText({ fen: fens[p], uci, me, line: gr.after, bestW: gr.best, best: ev && ev.l ? ev.l[0] : null, force: true, quick: true, prev: p ? takenOf(fens[p - 1], g.uci[p - 1]) : '' }) : '';
     if (window.__ct) window.__ct.retry = { right, tried: gr.tried, best: gr.best, from: gr.from, depth: gr.depth, ms: Date.now() - t0, uci, reply: gr.after && gr.after.pv ? gr.after.pv[0] : null };
     if (right) sfx.good(); else sfx.bad();
     if (retry.fix) return fixShow(uci);
@@ -8300,7 +8300,7 @@ const bcSafeAt = c => { const P = bcPoolNow(), id = bcId(c.g.id, c.ply); if (Arr
 // what the stored line says his best reply leads to, as sentences (nothing when the line shows neither mate nor material): the review's blunder check note
 function bcCons(g, it) {
   const c = bcConsequence(g, it);
-  return !c ? [] : c.mate ? [T.leadsMate] : [T.wins(c.words || amountWords(c.loss))];
+  return !c ? [] : c.mate ? [T.leadsMate] : [T.wins(c.words)];
 }
 // the due bc items that still qualify (a game or line that is gone is skipped). Puzzle items need the puzzles loaded (ensurePuzzles);
 // `own`: only positions from his games (the warm-up). A puzzle that no longer gives an item is put far ahead, as the missed puzzles are.

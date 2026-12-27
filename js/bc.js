@@ -143,7 +143,7 @@ export function bcConsequence(g, it) {
   // "In the end he wins ___": the end of the line, so a visible loss he gives some of back later is told by what stays (explain.js giveBackLines)
   if (vis && vis.final < vis.loss) { const w = wonWords(vis.full); return w ? { loss: vis.final, words: w } : null; }
   const loss = vis ? vis.loss : loss6;
-  return loss >= 1 ? { loss, words: wonWords(vis ? vis.trade : tradeOf(fen, line.pv, me, 6, cr)) || amountWords(loss) } : null;
+  return loss >= 1 ? { loss, words: wonWords(vis ? vis.trade : tradeOf(fen, line.pv, me, 6, cr)) || 'material' } : null;
 }
 export { amountWords };
 // What his move cost in the evaluation, in centipawns (the confirmation of a loss he can see at once): null for a puzzle item.
@@ -167,7 +167,7 @@ export function bcRows(g, it) {
   const F = pz ? pzFacts(it) : bcFacts(g, it), S = bcStory(fenAfter, pv, me, credit, bcDrop(g, it)), c = pz ? pzConsequence(it) : bcConsequence(g, it);
   // a line that ends in mate says so, never what material falls on the way (28.Rff7 c1=R+ Rf1 Rxf1#)
   const lines = c && c.mate ? S.lines.filter(l => !/^In the end (he wins|you get only)/.test(l)) : S.lines, rows = [T.replyIs(F.replySan, F.label), ...lines];
-  if (c && !lines.some(l => /checkmate\.$|^In the end (he wins|you get only)/.test(l))) rows.push(c.mate ? T.leadsMate : T.wins(c.words || amountWords(c.loss)));
+  if (c && !lines.some(l => /checkmate\.$|^In the end (he wins|you get only)/.test(l))) rows.push(c.mate ? T.leadsMate : T.wins(c.words));
   const moves = lineMoves(fenAfter, pv);
   if (moves.length > 1) rows.push(T.lineIs(moves.join(' ')));
   return { rows, end: S.end, moves };
@@ -257,7 +257,7 @@ export function pzFacts(it) {
 export function pzConsequence(it) {
   if (it.mate) return { mate: true };
   const loss = pvLoss(it.fenAfter, it.line, it.color, 6, creditOf(it.fen, it.mine)).loss;
-  return loss >= 1 ? { loss, words: wonWords(tradeOf(it.fenAfter, it.line, it.color, 6, takenOf(it.fen, it.mine))) || amountWords(loss) } : null;
+  return loss >= 1 ? { loss, words: wonWords(tradeOf(it.fenAfter, it.line, it.color, 6, takenOf(it.fen, it.mine))) || 'material' } : null;
 }
 // n puzzle items for a new session: unseen puzzles (`skip(id)` true for seen ones and those in the deck) near `target` (his drill rating),
 // widening the band until n are found. `pool` is the loaded puzzle list; `rnd` makes the order testable.

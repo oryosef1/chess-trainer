@@ -174,7 +174,7 @@ export function narrate(fen, pv, me, maxPlies = 16, credit = '') {
   out.lines.push('Here is what happens:', ...parts);
   out.storyLen = 1 + parts.length;
   // the closing words name the trade ("you get only a pawn for your bishop"), never a bare net count; part of the story: dropped with it
-  if (out.loss >= 1) { out.lines.push(endWords(surer(tradeOf(fen, pv, me, maxPlies, credit), held), !!credit) || `In the end he wins ${amountWords(out.loss)}.`); out.storyLen++; }
+  if (out.loss >= 1) { out.lines.push(endWords(surer(tradeOf(fen, pv, me, maxPlies, credit), held), !!credit) || 'In the end he wins material.'); out.storyLen++; }
   return out;
 }
 
@@ -250,6 +250,7 @@ export function explain(g, e) {
   const bestSan = uciToSan(fenBefore, e.best);
   const out = { headline: '', lines: [], bestSan, punish: [], better: [], clock: '' };
   out.headline = `You played ${e.san}. Better was ${bestSan}.`;
+  const prev = e.ply > 0 ? takenOf(fens[e.ply - 1], g.uci[e.ply - 1]) : ''; // what he took just before: taking it back is not winning it
   const reply = after && after.l.length ? after.l[0].pv : [];
   out.punish = pvToSan(fenAfter, reply, 6);
   out.better = pvToSan(fenBefore, before.l[0].pv, 6);
@@ -265,7 +266,7 @@ export function explain(g, e) {
     const held = vis ? settledTrade(fenAfter, reply, me, vis.plies, credit) : heldTrade(fenAfter, reply, me, 6, credit);
     if (lower(loss, held.net)) { trade = held; loss = Math.max(0, held.net); }
   }
-  const lossWords = loss >= 1 ? wonWords(trade) || amountWords(loss) : '';
+  const lossWords = loss >= 1 ? wonWords(trade) || 'material' : '';
   const clean = !lossWords || lossWords === amountWords(loss); // a clean win, told by its value words ("a piece")
   const worse = () => worseWords(before.l[0], after && after.l[0], me, fenBefore, fenAfter);
   // after a story told to the end of the capture sequence: what he gives back later, and where the engine's whole line leaves him
@@ -341,8 +342,8 @@ export function explain(g, e) {
     }
   } else if (e.kind === 'missed') {
     const gain = pvGain(fenBefore, before.l[0].pv, me).gain;
-    const him = me === 'w' ? 'b' : 'w', got = gain >= 1 ? surer(tradeOf(fenBefore, before.l[0].pv, him, 8), heldTrade(fenBefore, before.l[0].pv, him, 6)) : null;
-    const gainWords = got && got.net >= 1 ? wonWords(got) || amountWords(got.net) : '';
+    const him = me === 'w' ? 'b' : 'w', got = gain >= 1 ? surer(tradeOf(fenBefore, before.l[0].pv, him, 8, prev), heldTrade(fenBefore, before.l[0].pv, him, 6, prev)) : null;
+    const gainWords = got && got.net >= 1 ? wonWords(got) : '';
     // still worse after the best move: it does not "punish" anything, it limits the damage (absolute bands, never a contradiction)
     const kept = stands(before.l[0], me, fenBefore), lost = stands(after && after.l[0], me, fenAfter);
     const what = e.oppJustBlundered && e.ply > 0 ? 'answer' : 'move';
@@ -384,7 +385,7 @@ export function explain(g, e) {
       if (seen) out.lines.push(`The problem only shows a few moves later: ${pvToSan(fenAfter, seen, seen.length).join(' ')}.`);
       else {
         const top = before.l && before.l[0], line = after && after.l && after.l[0];
-        const missed = fact || !line ? '' : missedText(fenBefore, mine, e.san, me, line, top) || bestWins(fenBefore, mine, e.san, me, line, top) || missedFact(fenBefore, mine, e.best, e.san);
+        const missed = fact || !line ? '' : missedText(fenBefore, mine, e.san, me, line, top, prev) || bestWins(fenBefore, mine, e.san, me, line, top, prev) || missedFact(fenBefore, mine, e.best, e.san);
         const said = missed || costLine(e.san, bestSan, top, line, me, worse());
         if (said) out.lines.push(said);
       }
@@ -541,23 +542,24 @@ export function moveWhy({ before, after, uci, san, mine, reply, me }) {
 // `best`: the engine's best line before the move. When his answer wins nothing, the reason is often what the move missed: a mate, or material
 // (missedText). `plain: false`: '' instead of "clearly weaker ...", for a caller that has more reasons to try.
 // What `me` is up along a line from `fen`, once it is settled: after his answer at move 3 and at move 4 (a capture he takes back wins nothing).
-function lineGain(fen, pv, me, sure = false) {
+// `prev`: the piece he took with the move just before `fen` ('' for none): taking it back wins nothing.
+function lineGain(fen, pv, me, sure = false, prev = '') {
   const him = me === 'w' ? 'b' : 'w', n = Math.min(8, pv.length) & ~1;
-  const ts = (n > 6 ? [6, n] : [n]).filter(k => k > 0).map(k => tradeOf(fen, pv, him, k)); // (`mine` in tradeOf: what the side it is asked for loses, here him)
+  const ts = (n > 6 ? [6, n] : [n]).filter(k => k > 0).map(k => tradeOf(fen, pv, him, k, prev)); // (`mine` in tradeOf: what the side it is asked for loses, here him)
   const low = ts.sort((a, b) => a.net - b.net)[0] || { net: 0 };
-  return sure && low.net >= 1 ? surer(low, heldTrade(fen, pv, him, 6)) : low; // (`sure`: a count that will be said)
+  return sure && low.net >= 1 ? surer(low, heldTrade(fen, pv, him, 6, prev)) : low; // (`sure`: a count that will be said)
 }
 // "Bd2 misses a move that wins a rook." / "Bd2 misses a forced mate in 3." -> '' when the best line wins nothing certain, or the played one wins too
-function missedText(fen, uci, san, me, line, best) {
+function missedText(fen, uci, san, me, line, best, prev = '') {
   if (!best || !best.pv || !best.pv.length || best.pv[0] === uci) return '';
   const mates = l => l.t === 'm' && (l.v > 0) === (me === 'w');
   if (mates(best)) return mates(line) ? '' : `${san} misses a forced mate in ${Math.abs(best.v)}.`;
   if (best.t === 'm') return '';
-  const t = lineGain(fen, best.pv, me, true), own = lineGain(fen, [uci, ...line.pv], me);
+  const t = lineGain(fen, best.pv, me, true, prev), own = lineGain(fen, [uci, ...line.pv], me);
   const had = new Chess(fen).get(uci.slice(2, 4)); // (what the move itself takes: a best move that wins no more than that is not "missed")
   // (a capture he does not take back at once, with a best move that wins no more than it took: what "missed" would mean is not sure)
   if (t.net < 1 || (had && t.net <= VAL[had.type] && line.pv[0].slice(2, 4) !== uci.slice(2, 4)) || own.net >= 1 || cpFor(best, me) - cpFor(line, me) < 60 * Math.min(5, t.net)) return '';
-  if (!winsSurely(fen, best.pv[0], t.net, best.pv)) return '';
+  if (!winsSurely(fen, best.pv[0], t.net + (VAL[prev] || 0), best.pv)) return '';
   if (t.promo && t.his.q < 0) return `${san} misses a way to get a new queen.`;
   return `${san} misses a move that wins ${wonWords(t)}.`;
 }
@@ -575,7 +577,7 @@ function replyCost(after, line, me, taken, bestW) {
   return { vis, plain6, held, t: surer(plain6, held), loss: Math.min(vis ? vis.loss : loss6, Math.max(0, held.net)) };
 }
 // `quick`: the line is a short search made on the spot (the screens of a wrong move): what it says is won must also be proved on the board
-export function whyNotText({ fen, uci, me, line, bestW = null, best = null, force = false, plain = true, quick = false }) {
+export function whyNotText({ fen, uci, me, line, bestW = null, best = null, force = false, plain = true, quick = false, prev = '' }) {
   const c = new Chess(fen); let m;
   try { m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return ''; }
   if (c.isGameOver() || !line || !line.pv || !line.pv.length) return '';
@@ -586,7 +588,7 @@ export function whyNotText({ fen, uci, me, line, bestW = null, best = null, forc
   let loss = own.loss;
   while (quick && loss >= 1 && !winsSurely(after, line.pv[0], loss + (VAL[taken] || 0), line.pv)) loss--;
   // "a rook for a knight" names what goes each way, and the proof only holds the count: named only when it is his capture for mine
-  let words = (loss === own.loss && wonWords(t)) || (loss < own.loss && loss < 3 ? 'material' : amountWords(loss)); // (part of it, under a piece: no amount is named)
+  let words = (loss === own.loss && wonWords(t)) || 'material'; // (only part of it is certain: nothing is named)
   if (quick && / for |^the exchange/.test(words)) {
     const his = PIECE_NAME[(c.get(line.pv[0].slice(2, 4)) || {}).type], mine = PIECE_NAME[taken];
     if (words !== `a ${his} for a ${mine}` && words !== `the exchange (a ${his} for a ${mine})`) words = worthWords(loss);
@@ -596,7 +598,7 @@ export function whyNotText({ fen, uci, me, line, bestW = null, best = null, forc
   const trap = own.loss >= 1 && bad ? trapsMine(after, line.pv[0], taken) : null;
   if (trap) return trap.pinned ? `${m.san}? He answers ${rs}, pinning your ${PIECE_NAME[trap.piece]} on ${trap.square} to your king.` : `${m.san}? He answers ${rs}, trapping your ${PIECE_NAME[trap.piece]} on ${trap.square}.`;
   if (loss >= 1 && bad) return `${m.san}? He answers ${rs} and wins ${words}.${vis && vis.final < vis.loss ? ' He gives some of it back later.' : ''}`;
-  const missed = force || (bestW != null && bestW - w >= 10) ? missedText(fen, uci, m.san, me, line, best) : '';
+  const missed = force || (bestW != null && bestW - w >= 10) ? missedText(fen, uci, m.san, me, line, best, prev) : '';
   if (missed) return missed;
   // (even only when he takes straight back: with a check or another move in between the count often does not stay even)
   if (taken && line.pv[0].slice(2, 4) === uci.slice(2, 4) && isEven(plain6) && held.net === 0 && bad) return bestW != null && bestW - w >= 10

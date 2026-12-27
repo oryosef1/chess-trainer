@@ -51,13 +51,13 @@ function stillLoose(fen, uci, me, pv) {
 // "h5 misses a move that wins a pawn." when explain.js missedText cannot tell: it counts at fixed depths, which may fall inside an
 // exchange; winLine counts where the win stands on the board. Proved by winsSurely, and only when the move made neither forces that
 // much itself nor wins anything in the next two moves. Else ''.
-export function bestWins(fen, uci, san, me, line, best) {
+export function bestWins(fen, uci, san, me, line, best, prev = '') { // `prev`: the piece he took just before (taking it back wins nothing)
   if (!best || !best.pv || !best.pv.length || !line || best.pv[0] === uci || best.t === 'm') return '';
-  const W = winLine(fen, best.pv, 8); // (further on a line gives material back for other things; winsSurely is the proof)
-  if (!W.words || W.gain < 1 || winLine(fen, [uci, ...line.pv], 4).words || winsSurely(fen, uci, W.gain)) return '';
+  const W = winLine(fen, best.pv, 8, prev); // (further on a line gives material back for other things; winsSurely is the proof)
+  if (!W.words || W.gain < 1 || winLine(fen, [uci, ...line.pv], 4).words || winsSurely(fen, uci, W.gain + (VAL[prev] || 0))) return '';
   const took = new Chess(fen).get(uci.slice(2, 4)); // (a capture he does not take back at once may be worth as much as the best move wins)
   if (took && W.gain <= VAL[took.type] && line.pv[0].slice(2, 4) !== uci.slice(2, 4)) return '';
-  if (cpFor(best, me) - cpFor(line, me) < 60 * Math.min(5, W.gain) || !winsSurely(fen, best.pv[0], W.gain, best.pv)) return '';
+  if (cpFor(best, me) - cpFor(line, me) < 60 * Math.min(5, W.gain) || !winsSurely(fen, best.pv[0], W.gain + (VAL[prev] || 0), best.pv)) return '';
   if (stillLoose(fen, uci, me, W.pv)) return '';
   return `${san} misses a move that wins ${W.words}.`;
 }

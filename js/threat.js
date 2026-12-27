@@ -5,7 +5,7 @@
 import { Chess } from '../lib/chess.js';
 import { fensOf, winFor, nullMoveFen, captureNet, threatOf, quietOf, pvLoss, pvGain, sameMove, replayLine, attacksFrom, uciToSan, pvToSan, VAL, PIECE_NAME } from './core.js';
 import { forcingMoves } from './forcing.js';
-import { tradeOf, heldTrade, wonWords, amountWords } from './trade.js';
+import { tradeOf, heldTrade, wonWords } from './trade.js';
 import { blunderItem } from './bc.js';
 import { punishItem } from './conv.js';
 
@@ -322,8 +322,8 @@ export function thrFacts(g, it) {
   out.stands = !!g.uci[ply] && !!threatCarried(fens[ply], T, g.uci[ply], [g.uci[ply], ...((after && after.pv) || [])]);
   const n = T.loss;
   // what his threat wins, named by its pieces over the same 6 plies threatRules counts ("a rook", "a knight for a pawn": js/trade.js, as the
-  // coach and drill A say it); the value words only when the pieces cannot be named (a promotion on the way)
-  out.amount = wonWords(tradeOf(T.nm, T.pv, me, 6)) || amountWords(Math.max(1, n));
+  // coach and drill A say it); "material" when the count of those plies holds no gain to name
+  out.amount = wonWords(tradeOf(T.nm, T.pv, me, 6)) || 'material';
   const c = new Chess(T.nm), m = mv(c, T.move), check = !!m && /[+#]/.test(m.san);
   let type = null;
   if (T.mate) type = 'mate';
