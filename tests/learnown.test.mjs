@@ -231,7 +231,9 @@ test('a chapter of more than 20 lines is counted in parts of 10, and the next pa
   assert.deepEqual(goal(1000, 3), { name: 'Chapter 1', part: 1, n: 3, total: 10 });
   assert.deepEqual(goal(1000, 10), { name: 'Chapter 1', part: 2, n: 0, total: 10 });
   assert.deepEqual(goal(1000, 1000), { name: 'Chapter 1', part: 100, n: 10, total: 10 });
-  assert.deepEqual(goal(21, 20), { name: 'Chapter 1', part: 3, n: 0, total: 1 });
+  assert.deepEqual(goal(21, 20), { name: 'Chapter 1', part: 2, n: 10, total: 11 }, 'a line left over alone joins the part before it');
+  assert.deepEqual(goal(22, 20), { name: 'Chapter 1', part: 3, n: 0, total: 2 });
+  assert.deepEqual(goal(30, 30), { name: 'Chapter 1', part: 3, n: 10, total: 10 });
   assert.match(goalHtml(goal(1000, 13)), /Chapter 1<\/span><span>, <\/span><span>part 2<\/span><span>: <\/span><span>3 of 10 lines learned/);
-  assert.match(goalHtml(goal(21, 20)), /0 of 1 line learned/);
+  assert.match(goalHtml(goal(21, 20)), /10 of 11 lines learned/);
 });

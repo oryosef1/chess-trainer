@@ -22,7 +22,8 @@ export function byMeet(lines, side, skip, reach) {
   });
 }
 // the chapter of his line P among `lines`: -> { name, n (learned), total }, or null (not his, or a chapter of one line). A chapter of more
-// than PART_OVER lines is counted in parts of PART, by how many he has learned (not a limit: after the 10th the next part is there): part
+// than PART_OVER lines is counted in parts of PART, by how many he has learned (not a limit: after the 10th the next part is there): part.
+// A line left over alone joins the part before it (11 lines): a count is never "of 1"
 const PART_OVER = 20, PART = 10;
 export function chapterGoal(P, lines, learned, from = () => '') {
   if (!P || !P.own || !P.group) return null;
@@ -30,8 +31,8 @@ export function chapterGoal(P, lines, learned, from = () => '') {
   if (all.length < 2) return null;
   const n = all.filter(learned).length;
   if (all.length <= PART_OVER) return { name: P.group, n, total: all.length };
-  const i = Math.min(Math.floor(n / PART), Math.ceil(all.length / PART) - 1);
-  return { name: P.group, part: i + 1, n: n - i * PART, total: Math.min(PART, all.length - i * PART) };
+  const parts = Math.floor(all.length / PART) + (all.length % PART > 1 ? 1 : 0), i = Math.min(Math.floor(n / PART), parts - 1);
+  return { name: P.group, part: i + 1, n: n - i * PART, total: i < parts - 1 ? PART : all.length - i * PART };
 }
 // how many of his games went through the first `n` moves of `moves`, in this order (games: of the colour he plays in the line)
 export function playedUpTo(games, side, moves, n) {

@@ -141,5 +141,4 @@ export const HE_OWN = {
   '⟦0⟧ notes added.': 'נוספו ⟦0⟧ הערות.',
   'No notes added.': 'לא נוספו הערות.',
   'part ⟦0⟧': 'חלק ⟦0⟧',
-  '⟦0⟧ of ⟦1⟧ line learned': '⟦0⟧ מתוך ⟦1⟧ וריאנט נלמד',
 };
