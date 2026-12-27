@@ -142,7 +142,8 @@ export const HE_OWN = {
   'No notes added.': 'לא נוספו הערות.',
   'part ⟦0⟧': 'חלק ⟦0⟧',
   // a move he keeps playing (js/keepmove.js)
-  'You often play ⟦0⟧ here (⟦1⟧ games).': 'כאן אתה משחק הרבה פעמים ⟦0⟧ (⟦1⟧ משחקים).',
+  'After ⟦0⟧ you often play ⟦1⟧ (⟦2⟧ games).': 'אחרי ⟦0⟧ אתה משחק הרבה פעמים ⟦1⟧ (⟦2⟧\u00a0משחקים).',
+  'You often play ⟦0⟧ (⟦1⟧ games).': 'אתה משחק הרבה פעמים ⟦0⟧ (⟦1⟧\u00a0משחקים).',
   'Keep it?': 'לשמור אותו?',
   'Your line plays ⟦0⟧, which is better.': 'הווריאנט שלך משחק ⟦0⟧, וזה טוב יותר.',
   'No, keep my line': 'לא, השאר את הווריאנט שלי',

@@ -4867,19 +4867,28 @@ function ownLesson(T, P) {
 }
 // "You often play 6.h3 here (14 games). Keep it?" (js/keepmove.js): one quiet row on an opening's page, there once the engine has looked at
 // the move. Background searches, so a board he is on never waits for it
-const looked = new Map(); // the moves -> the engine's word on the last of them, or the search going on now
-function keepLook(side, path) {
-  const key = path.join(' ');
+const looked = new Map(); // what was asked -> the engine's word, or the search going on now
+function keepSearch(key, run) {
   if (!looked.has(key)) looked.set(key, (async () => {
     const stub = window.__ct && window.__ct.retrySearch;
     if (!stub) { if (engine.crashed()) return null; await engine.startBackground(); if (engine.crashed()) return null; }
-    const search = stub || ((f, o) => engine.search(f, { ...o, bg: true }));
-    const c = new Chess(), san = path[path.length - 1]; for (const m of path.slice(0, -1)) c.move(m);
-    const before = c.fen(); c.move(san);
-    return LO.checkMove({ search, uciToSan, winFor }, [before, c.fen()], [san], 0, side, { nodes: engine.budget('quick'), multipv: 1 });
+    return run(stub || ((f, o) => engine.search(f, { ...o, bg: true })));
   })().catch(() => null).then(r => { if (!r) looked.delete(key); return r; })); // (no answer: asked again next time)
   return looked.get(key);
 }
+// the position before the last move of `path`, and that move
+const keepAt = path => { const c = new Chess(); for (const m of path.slice(0, -1)) c.move(m); return { fen: c.fen(), san: path[path.length - 1] }; };
+const keepLook = (side, path) => keepSearch(path.join(' '), search => {
+  const { fen, san } = keepAt(path), c = new Chess(fen); c.move(san);
+  return LO.checkMove({ search, uciToSan, winFor }, [fen, c.fen()], [san], 0, side, { nodes: engine.budget('quick'), multipv: 1 });
+});
+// his move and the line's in one search, so that one is compared with the other: -> { x, y }, his winning chances after each
+const keepCompare = (side, path, was) => keepSearch(`${path.join(' ')} | ${was}`, async search => {
+  const { fen, san } = keepAt(path), uci = s => { const m = new Chess(fen).move(s); return m.from + m.to + (m.promotion || ''); }, his = uci(san), line = uci(was);
+  const r = await search(fen, { nodes: engine.budget('quick') * 2, multipv: 2, only: [his, line] });
+  const of = u => ((r && r.l) || []).find(l => l && l.pv && l.pv[0] === u), a = of(his), b = of(line);
+  return a && b ? { x: Math.round(winFor(a, side)), y: Math.round(winFor(b, side)) } : null;
+});
 // the master games' row goes under More when the page has no room for it next to this one (12 actions; base: those without the two)
 function makeRoom(base) {
   const keep = $('#opkeep'), masters = $('#opmasters');
@@ -4891,21 +4900,23 @@ function makeRoom(base) {
   const pend = $('#pend');
   if (pend && !pend.closest('#opmore')) body.prepend(pend);
 }
-// the position "here" is, with his move on it, and the moves that lead there
-function keepBoard(c, side) {
-  const g = new Chess(); for (const m of c.path.slice(0, -1)) g.move(m);
-  const fen = g.fen(), mv = g.move(c.path[c.path.length - 1]);
+// the position of the row, with his move on it, on a board of the app's set, and the moves that lead there
+function keepBoard(c) {
   const moves = c.path.slice(0, -1).map((san, i) => (i % 2 ? san : `${i / 2 + 1}.${san}`)).join(' ');
-  return `<div class="keeppos">${SU.miniBoard(fen, side, null, mv.from + mv.to, classicBoard(PREF.board))}${moves ? `<p data-notr translate="no" dir="ltr">${esc(moves)}</p>` : ''}</div>`;
+  return `<div class="keeppos"><div class="board" id="keepboard"></div>${moves ? `<p data-notr translate="no" dir="ltr">${esc(moves)}</p>` : ''}</div>`;
 }
 function keepAsk(c, p, after) {
   const T = TREES[p.key], move = OWN.plyText(p.ply, p.san), change = p.kind === 'change';
   const write = (yes, done) => { const undo = ownWrite(T, d => KM.answer(yes ? OWN.record(d, p, Date.now()) : d, c, { yes }, Date.now())); after(); return { done, undo: () => { undo(); after(); } }; };
+  let shown = null;
   askSheet({
-    tr: trNow, title: change ? `Play ${move} from now on?` : 'Add this line?', body: keepBoard(c, T.side), say: ownSays(p, T),
+    tr: trNow, title: change ? `Play ${move} from now on?` : 'Add this line?', body: keepBoard(c), say: ownSays(p, T), onClose: () => { if (shown) shown.destroy(); },
     main: change ? `Play ${move}` : 'Add', run: () => write(true, change ? `${move} is your move now.` : 'Line added.'),
     no: { label: change ? 'No, keep my line' : "No, don't add it", run: () => write(false, change ? 'Your line stays.' : 'Not added.') },
   });
+  const { fen, san } = keepAt(c.path), m = new Chess(fen).move(san);
+  shown = new Board($('#keepboard'), { fen, orientation: T.side, coords: false });
+  shown.arrow(m.from + m.to, 'good');
 }
 // his move is weak: to the line that plays the move to play there
 function keepShow(c, p) {
@@ -4923,12 +4934,13 @@ async function keepRow(T, trees, base) {
   const hit = await KM.pickRow({ games: S.games, side: T.side, trees: activeTrees().filter(t => t.side === T.side), page: trees.filter(t => !t.off).map(t => t.key), now: Date.now() }, {
     breathe, offer: path => ownOffer(path, T.side), tree: k => TREES[k], doc: k => ownDoc(TREES[k]),
     seen: (k, m) => ((S.deck[LO.seenId(ownDocId(TREES[k]))] || {}).checks || {})[m],
-    keep: (k, m, r) => keepChecks(TREES[k], { [m]: r }), look: path => keepLook(T.side, path),
+    keep: (k, m, r) => keepChecks(TREES[k], { [m]: r }), look: path => keepLook(T.side, path), compare: (path, was) => keepCompare(T.side, path, was),
   });
   if (!hit || !box.isConnected) return;
   const { kind, c, p } = hit;
   const sub = kind === 'keep' ? 'Keep it?' : `Your line plays ${OWN.plyText(p.ply, p.was)}, which is better.`;
-  box.innerHTML = `<div class="list"><button type="button" class="item" id="keeprow"><span class="optext"><b>${esc(`You often play ${OWN.plyText(p.ply, p.san)} here (${c.n} games).`)}</b><small>${esc(sub)}</small></span></button></div>`;
+  const move = OWN.plyText(p.ply, p.san), said = c.path.length > 1 ? `After ${OWN.plyText(p.ply - 1, c.path[p.ply - 1])} you often play ${move} (${c.n} games).` : `You often play ${move} (${c.n} games).`;
+  box.innerHTML = `<div class="list"><button type="button" class="item" id="keeprow"><span class="optext"><b>${esc(said)}</b> <small>${esc(sub)}</small></span></button></div>`;
   box.hidden = false;
   makeRoom(base);
   $('#keeprow').onclick = () => (kind === 'keep' ? keepAsk(c, p, () => vTree(T)) : keepShow(c, p));
@@ -5024,7 +5036,7 @@ function starterRow(trees) {
 // "Save as PGN" in an opening's More: the lines the page shows, with his notes (js/ownpgn.js)
 const saveRow = () => '<div class="list"><button type="button" class="item nochev" id="ownpgn"><span class="optext"><b>Save as PGN</b><small>Your lines and notes, in one file.</small></span></button></div>';
 function savePgn(T, trees) {
-  const parts = trees.filter(t => !t.off).map(t => ({ name: t.name, side: t.side, P: t.P, ans: t.own && t.own.ans, notes: LO.noteMap(Object.values(S.deck).filter(LO.isNoteDocOf(ownDocId(t)))) }));
+  const parts = trees.filter(t => !t.off).map(t => ({ name: t.name, side: t.side, P: t.P, ans: t.own && t.own.ans, also: t.also, notes: LO.noteMap(Object.values(S.deck).filter(LO.isNoteDocOf(ownDocId(t)))) }));
   download(openingPgn(parts), `chess-trainer-${T.key}-lines-${localDate()}.pgn`);
   shToast('PGN saved.', trNow);
 }

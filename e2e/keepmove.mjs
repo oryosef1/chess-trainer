@@ -40,6 +40,8 @@ export async function keepmove({ url, browser }) {
     };
     const text = sel => page.evaluate(q => (document.querySelector(q)?.innerText || '').replace(/[⁦⁩]/g, '').replace(/\s+/g, ' ').trim(), sel);
     const row = async () => { await page.waitForSelector('#view #keeprow', { timeout: 30000 }).catch(() => {}); return text('#view #opkeep'); };
+    // how many lines of text the row takes
+    const tall = () => page.evaluate(() => { const o = document.querySelector('#keeprow .optext'); return Math.round(o.getBoundingClientRect().height / parseFloat(getComputedStyle(o).lineHeight)); });
     const noRow = async () => { await sleep(1800); return !(await page.$('#view #keeprow')); };
     // (his changes to White: the starter lines keep theirs apart, js/app.js ownDocId)
     const own = () => page.evaluate(() => JSON.parse(JSON.stringify(Object.values(window.__ct.S.deck).find(x => x.kind === 'own') || {})));
@@ -54,7 +56,9 @@ export async function keepmove({ url, browser }) {
       // the engine: 4.Ng5 is weak here (53% falls to 37%), everything else is fine
       await page.evaluate(async ([before, after]) => {
         const { Chess } = await import('/lib/chess.js'), pos = f => f.split(' ').slice(0, 3).join(' ');
-        window.__ct.retrySearch = async f => {
+        window.__ct.retrySearch = async (f, o) => {
+          // the look at his move and the line's together, in that order: his is the worse one
+          if (o && o.only) return { l: o.only.map((u, i) => ({ t: 'cp', v: i ? 40 : -150, dp: 10, pv: [u] })) };
           const m = new Chess(f).moves({ verbose: true })[0];
           return { l: [{ t: 'cp', v: pos(f) === pos(after) ? -150 : pos(f) === pos(before) ? 40 : 30, dp: 10, pv: [m.from + m.to] }] };
         };
@@ -68,7 +72,9 @@ export async function keepmove({ url, browser }) {
 
       await play([[BC5, 8], [SIC, 6]]); await again(route);
       let said = await row();
-      check(`${dev} the row: the move, the games, and the question`, !en || said === 'You often play 4.d3 here (8 games). Keep it?', said);
+      check(`${dev} the row: the move, the games, and the question`, !en || said === 'After 3...Bc5 you often play 4.d3 (8 games). Keep it?', said);
+      let lines = await tall();
+      check(`${dev} the row takes two lines at most`, lines <= 2, lines);
       check(`${dev} one row, not a pop-up`, (await page.$$('#view #keeprow')).length === 1 && !(await page.$('#ownsheet')));
       await snap('row'); await fine('the opening page with the row');
 
@@ -76,6 +82,8 @@ export async function keepmove({ url, browser }) {
       await snap('sheet'); await fine('the sheet', '#ownsheet');
       const sheet = await page.evaluate(() => ({ title: document.querySelector('#ownsheet .sh b').textContent, board: !!document.querySelector('#ownsheet .keeppos svg'), moves: document.querySelector('#ownsheet .keeppos p')?.textContent,
         main: document.querySelector('#owngo').textContent, no: document.querySelector('#ownno').textContent }));
+      const box = await page.evaluate(() => { const r = document.querySelector('#ownsheet .keeppos .board').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
+      check(`${dev} its board is square`, box[0] === box[1] && box[0] >= 200, box.join('x'));
       check(`${dev} the sheet shows the position and the moves to it`, sheet.board && sheet.moves === '1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5', JSON.stringify(sheet));
       check(`${dev} it asks as for any change of a move`, !en || (sheet.title === 'Play 4.d3 from now on?' && sheet.main === 'Play 4.d3' && sheet.no === 'No, keep my line'), JSON.stringify(sheet));
       // closed without an answer: the row stays
@@ -89,13 +97,13 @@ export async function keepmove({ url, browser }) {
       check(`${dev} the answer is kept with his data, no move changed`, Object.values(doc.keep || {}).map(k => k.yes).join() === 'false' && !Object.keys(doc.ans || {}).length, JSON.stringify(doc));
       await tap('#ownundo');
       said = await row();
-      check(`${dev} Undo: asked again`, !en || said.startsWith('You often play 4.d3'), said);
+      check(`${dev} Undo: asked again`, !en || said.startsWith('After 3...Bc5 you often play 4.d3'), said);
       await tap('#view #keeprow'); await tap('#ownno'); await tap('#ownx');
       await again(route);
       check(`${dev} after an answer no other row in that week`, await noRow());
       await weekLater(WEEK); await again(route);
       said = await row();
-      check(`${dev} a week later the next one, never the refused one`, !en || said === 'You often play 2.Nf3 here (6 games). Keep it?', said);
+      check(`${dev} a week later the next one, never the refused one`, !en || said === 'After 1...c5 you often play 2.Nf3 (6 games). Keep it?', said);
       await snap('next');
 
       await tap('#view #keeprow'); await page.waitForSelector('#ownsheet #owngo', { timeout: 30000 }); await sleep(600);
@@ -114,7 +122,9 @@ export async function keepmove({ url, browser }) {
       // a weak move is never offered: the line is named as better
       await weekLater(WEEK); await play([[KNIGHT, 10]]); await again(route);
       said = await row();
-      check(`${dev} a weak move: the line is named, nothing to keep`, !en || said === 'You often play 4.Ng5 here (10 games). Your line plays 4.d3, which is better.', said);
+      check(`${dev} a weak move: the line is named, nothing to keep`, !en || said === 'After 3...Nf6 you often play 4.Ng5 (10 games). Your line plays 4.d3, which is better.', said);
+      lines = await tall();
+      check(`${dev} that row too`, lines <= 2, lines);
       await snap('better'); await fine('the row of a weak move');
       await tap('#view #keeprow'); await sleep(2000);
       const there = await page.evaluate(() => ({ hash: location.hash, sheet: !!document.querySelector('#ownsheet'), lesson: window.__ct.line ? window.__ct.line.moves.join(' ') : '' }));

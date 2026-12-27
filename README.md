@@ -85,6 +85,16 @@ cards are `c-<key>-<hash>` of the position and the move, like the second profile
 switched off, with their progress. The switch is "Your repertoire" under "More" at the bottom of Openings (Starter | My own; My own is off for a profile with
 none). Hebrew: `js/i18n-he-starter.js`. Tests: `tests/starter.test.mjs`, `e2e/starter.mjs` (`CT_E2E=starter`, with `CT_BACKUP` for the owner profile).
 
+## Your own openings: moves from your games, and saving as PGN
+
+Spec: `docs/specs/2026-12-27-own-openings.md`. The changes live in one `own` document per tree (`js/own.js`: moves changed, lines added or imported, answers), laid over the built-in lines.
+
+**A move often played** (`js/keepmove.js`; `tests/keepmove.test.mjs`, `e2e/keepmove.mjs`): one quiet row on an opening's page, above More. A move counts when it was played in 5 games or more that the app has (his own games from the start position; not games against the app), differs from the lines' move there or the lines have no answer, and was played in half or more of the last 10 games that reached the position (by game date). Counted by position. The engine looks first; with no answer there is no row. A move 10 points of winning chances or more weaker than the engine's is never offered; the row says the line's move is better only when one search of both moves puts it at least 10 points ahead, and otherwise there is no row. The sheet is the one for changing a move, with the position on a board. One row per opening, the most played first; after "Keep" or "No, keep my line" the next comes a week later at the earliest (an answer dated more than an hour ahead does not count for this), a refused move never comes back, and Undo takes the answer back. Answers are `keep` entries of the `own` document, merged entry by entry. A "no" later than a change on another device wins over it (`heeded`); a change made from the board after the "no" stands.
+
+**Save as PGN** (More on an opening's page; `js/ownpgn.js` with `js/pgn.js`): one chapter (game) per group of lines, the lines as variations (a Lichess study holds 64 chapters, so not one game per line), his notes as comments, his colour in `Orientation`, moves that also count as right as variations after the asked one. No account or opponent name, no game, no link. Read back into an empty account it gives the same lines and notes, except in the built-in White (both sets) and Caro-Kann trees, where the built-in lines answer one position differently by two move orders (4 and 5 lines come back cut short). A name of White or Black in an imported file names a group only when nothing says the file holds games between people (no result, rating, time control or termination, no name on both sides). Groups imported before this rule may carry such a name; they cannot be told apart and keep it, also in a saved file.
+
+**Your changes** also lists notes a file brought without a new line, with Undo.
+
 ## The seed games name no opponent
 
 The repository is public, so `data/games-seed*.json` carry no opponent: `opp` is empty and `term` says "Opponent won ..." (`tools/seedlib.mjs`

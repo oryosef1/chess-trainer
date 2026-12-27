@@ -4,7 +4,7 @@
 //   linesOfChapter(chapter, color)   -> { lines: [{ m: 'e4 e5 Nf3', name }], marked, more }   more: it stopped at LINE_CAP lines
 //   readLines(chapters)              -> the same for every chapter, in slices, so the page stays alive
 //   planImport({ chapters, trees, docs, startersOff, now, imp }) -> what "Add" would write, and what the report says
-import { applyOwn, cleanName, emptyDoc, leadsTo, lineKey, plyText } from './own.js';
+import { applyOwn, cleanName, emptyDoc, heeded, leadsTo, lineKey, plyText } from './own.js';
 import { walkPiece } from './cards.js';
 import { NOTE_LEN } from './learnown.js';
 
@@ -37,22 +37,29 @@ function eventPrefix(games) {
   const head = events[0].slice(0, at + 2);
   return events.every(e => e.startsWith(head) && e.length > head.length) ? head : '';
 }
+// what only games between people carry (a course has none of it): a result, a rating, a clock, how a game ended, or a name on both sides
+const decidedGame = g => /^(?:1-0|0-1|1\/2)/.test(g.tags.Result || '') || ['WhiteElo', 'BlackElo', 'TimeControl', 'Termination'].some(t => real(g.tags[t]));
+function betweenPeople(games) {
+  const white = new Set(games.map(g => real(g.tags.White)).filter(Boolean));
+  return games.some(g => decidedGame(g) || white.has(real(g.tags.Black)));
+}
+
+// A chapter's name. Never a player's: White names one only where nothing says these are games between people.
 function chapterNames(games) {
-  const head = eventPrefix(games), same = games.length > 1 && games.every(g => (g.tags.Event || '') === (games[0].tags.Event || ''));
+  const people = betweenPeople(games), head = eventPrefix(games), same = games.length > 1 && games.every(g => (g.tags.Event || '') === (games[0].tags.Event || ''));
   return games.map((g, i) => real(g.tags.ChapterName)
     || (!same && real((g.tags.Event || '').slice(head.length)))
-    || real(g.tags.White)           // (course exports: one Event for all, the chapter's name where White stands)
+    || (!people && real(g.tags.White)) // (course exports: one Event for all, the chapter's name where White stands)
     || real(g.tags.Event)
     || `Chapter ${i + 1}`);
 }
 
 // A course export with one line a game: Event is the course, White the chapter, Black the line's title. Only when nothing says these are
-// games between people: no result, no rating, a chapter holds several lines, and no name is on both sides.
+// games between people (above), and a chapter holds several lines.
 function isCourse(games) {
   if (games.length < 3) return false;
-  if (!games.every(g => real(g.tags.White) && real(g.tags.Black) && !g.tags.ChapterName && !/^(?:1-0|0-1|1\/2)/.test(g.tags.Result || '') && !real(g.tags.WhiteElo) && !real(g.tags.BlackElo))) return false;
-  const white = new Set(games.map(g => real(g.tags.White)));
-  return white.size * 2 <= games.length && !games.some(g => white.has(real(g.tags.Black)));
+  if (!games.every(g => real(g.tags.White) && real(g.tags.Black) && !g.tags.ChapterName) || betweenPeople(games)) return false;
+  return new Set(games.map(g => real(g.tags.White))).size * 2 <= games.length;
 }
 // the chapters of a file: one a game, but the lines of one chapter of a course together. course: the course's name, for those
 function unitsOf(games) {
@@ -243,13 +250,14 @@ export function planImport({ chapters, trees, docs = {}, startersOff = false, no
       for (const L of map.values()) { res.rows[L.ch].left++; leave(L, 0, first, false, true); }
       continue;
     }
-    const doc = docs[T.key] || emptyDoc(T.id), out = { ...doc, lines: { ...doc.lines }, ans: { ...doc.ans } };
+    // (doc: as it counts. A line a later "no" turned off is not here: brought again by a file, it comes back)
+    const raw = docs[T.key] || emptyDoc(T.id), doc = heeded(raw), out = { ...raw, lines: { ...raw.lines }, ans: { ...raw.ans } };
     let i = 0, last = out.last || 0;
     // one time for the whole import, after whatever it replaces: among its lines only the place in the file says which is first
     // (and after every line that is here: what was imported before stays asked, also against a device whose clock is behind)
     const at = Object.values(out.lines).reduce((a, e) => Math.max(a, ((e && e.at) || 0) + 1), now);
     for (const [h, L] of map) {
-      const old = out.lines[h];
+      const old = doc.lines && doc.lines[h];
       if (old && !old.off) continue;
       out.lines[h] = { m: L.m, n: L.n, g: L.g, src: 'pgn', at, i: i++, imp };
       last = Math.max(last, at);

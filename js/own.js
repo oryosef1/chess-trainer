@@ -10,7 +10,7 @@
 //   base:  { on, at, imp }  false: the built-in lines are off in this tree while it has a line from a file (they are never deleted)
 // An entry that is taken back stays, with `off`, so the later of two devices' writes can tell (mergeOwn).
 import { walkPiece, isMine, fnv } from './cards.js';
-import { mergeNotes } from './learnown.js';
+import { mergeNotes, moveKey } from './learnown.js';
 
 export const ownId = key => 'own-' + key;
 // the documents of his own openings: the changes and lines, the notes of his files and the moves the engine has looked at (js/learnown.js).
@@ -41,6 +41,21 @@ function played(pieces, side, skip) {
   const out = new Set();
   for (const P of pieces) { const m = movesOf(P), w = walkPiece(P); for (let i = first(side, skip); i < m.length; i += 2) out.add(w.pos[i] + ' ' + m[i]); }
   return out;
+}
+// A "No, keep my line" later than a change wins over it, also over one made on another device: the answer and the change are different
+// entries, so a merge keeps both, whatever the order. What he changes from the board after the no is later, and stands. Lines from a file
+// are not touched. -> the document as it counts (the same one when no answer is a no)
+export function heeded(doc) {
+  const no = new Map(entries(doc && doc.keep).filter(([, k]) => !k.off && k.yes === false).map(([key, k]) => [key, num(k.at)]));
+  if (!no.size) return doc;
+  const beaten = (pos, san, at) => num(at) < (no.get(moveKey(pos, san)) || 0);
+  const ans = { ...doc.ans }, lines = { ...doc.lines };
+  for (const [pos, e] of live(doc.ans)) if (beaten(pos, e.san, e.at)) ans[pos] = e.back ? { ...e.back, back: null, at: e.at } : { ...e, off: true };
+  for (const [h, e] of live(doc.lines)) {
+    const P = e.src === 'add' && typeof e.m === 'string' && pieceOfMoves(e.m);
+    if (P && movesOf(P).some((san, i) => beaten(walkPiece(P).pos[i], san, e.at))) lines[h] = { ...e, off: true };
+  }
+  return { ...doc, ans, lines };
 }
 // the answers in force: an answer no line plays any more (its line was removed) says nothing, and the built-in move is his again
 function answersIn(doc, lines, side, skip) {
@@ -129,7 +144,8 @@ function lineName(P, known, side, skip) {
 // base: the tree's own lines (never changed); order: its learning order or undefined; T: { key, side, skip }.
 // -> null when the document changes nothing, else { P, order, own: [ids of his lines], cut: [ids that end early], gone: [ids with nothing left],
 // ans: the answers in force (position -> move), also: position -> moves that count as right there too (or null), kept }
-export function applyOwn(base, order, doc, T) {
+export function applyOwn(base, order, written, T) {
+  const doc = heeded(written);
   if (isEmpty(doc)) return null;
   const sig = JSON.stringify([T.key, T.side, T.skip || 0, doc.ans, doc.lines, order || null, doc.base || null, doc.acc || null]), hit = memo.get(base);
   if (hit && hit.sig === sig) return hit.res;
@@ -267,8 +283,11 @@ const stamp = (old, now) => Math.max(num(now), num(old && old.at) + 1); // (the 
 const next = doc => ({ ...doc, lines: { ...doc.lines }, ans: { ...doc.ans }, ...(doc.acc ? { acc: { ...doc.acc } } : {}), ...(doc.keep ? { keep: { ...doc.keep } } : {}) });
 // the change or the new line of `p` (propose)
 export function record(doc, p, now) {
-  const out = next(doc), h = lineKey(p.m), was = out.ans[p.pos], at = Math.max(stamp(was, now), stamp(out.lines[h], now));
-  if (p.kind === 'change') out.ans[p.pos] = { san: p.san, was: p.was, at, back: was && !was.off ? { san: was.san, was: was.was } : null };
+  const out = next(doc), h = lineKey(p.m), was = out.ans[p.pos], held = (heeded(doc).ans || {})[p.pos];
+  // (also after every "no" one of its moves has had, whatever that device's clock said: what he does now stands)
+  const P = pieceOfMoves(p.m), noes = P ? movesOf(P).map((san, i) => (doc.keep || {})[moveKey(walkPiece(P).pos[i], san)]) : [];
+  const at = Math.max(stamp(was, now), stamp(out.lines[h], now), ...noes.map(k => stamp(k, now)));
+  if (p.kind === 'change') out.ans[p.pos] = { san: p.san, was: p.was, at, back: held && !held.off ? { san: held.san, was: held.was } : null };
   out.lines[h] = { m: p.m, src: 'add', at, ...(p.kind === 'change' ? { by: p.pos } : {}) };
   out.last = Math.max(num(out.last), at);
   return out;
@@ -307,9 +326,9 @@ export function setBase(doc, on, now) {
 export function undoChange(doc, ref, base, T, now) {
   const out = next(doc);
   if (ref.t === 'ans') {
-    const e = out.ans[ref.k];
+    const e = (heeded(doc).ans || {})[ref.k]; // (the move the list shows)
     if (!e) return doc;
-    const at = stamp(e, now);
+    const at = stamp(out.ans[ref.k], now);
     out.ans[ref.k] = e.back ? { ...e.back, back: null, at } : { ...e, off: true, at };
     // his lines that only that move held up go with it, or the position would have two moves
     const book = played(base, T.side, T.skip || 0), pair = ref.k + ' ' + e.san;
@@ -340,8 +359,9 @@ export function undoChange(doc, ref, base, T, now) {
 }
 // What the list "Your changes" shows, the latest first: moves changed, lines added by themselves, lines removed, and each import as one row.
 // -> [{ t: 'ans', k, san, was, ply, at } | { t: 'line', k, m, name, at, removed } | { t: 'imp', k, n, at }]
-export function changes(doc, base, order, T) {
-  if (!doc) return [];
+export function changes(written, base, order, T) {
+  if (!written) return [];
+  const doc = heeded(written);
   const res = applyOwn(base, order, doc, T), shown = new Set(res ? res.P.filter(P => P.own).map(P => P.own) : []), out = [];
   const lines = liveLines(doc), ans = res ? res.ans : new Map();
   for (const [pos, e] of live(doc.ans)) {

@@ -2,10 +2,10 @@
 // brought without a line (js/learnown.js noteImports). Made-up lines and games.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { repeated, decided, waiting, answer, pickRow, MIN_GAMES, WAIT } from '../js/keepmove.js';
+import { repeated, decided, waiting, answer, pickRow, MIN_GAMES, RECENT, WAIT } from '../js/keepmove.js';
 import { openingPgn } from '../js/ownpgn.js';
 import { moveKey, addNotes, notesFor, noteMap, noteImports, dropNotes, playedUpTo } from '../js/learnown.js';
-import { propose, record, revert, mergeOwn, emptyDoc, applyOwn, ownId } from '../js/own.js';
+import { propose, record, revert, mergeOwn, emptyDoc, applyOwn, changes, undoChange, ownId } from '../js/own.js';
 import { readPgnSync } from '../js/pgntree.js';
 import { chaptersOf, linesOfChapter, planImport } from '../js/ownimport.js';
 import { walkPiece, isMine } from '../js/cards.js';
@@ -52,6 +52,22 @@ test('counted by position: any order of the moves adds up, once a game', () => {
   assert.equal(playedUpTo(games(other, 2, 'b'), 'b', book.split(' '), 6), 2, '"You played this in N games" counts the position too');
 });
 
+test('still his habit: in half or more of his last 10 games that got there, by their date', () => {
+  assert.equal(RECENT, 10);
+  const C3 = 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3', dated = (moves, n, from) => games(moves, n).map((g, i) => ({ ...g, id: `${g.id}-${from}`, end: from + i }));
+  const found = list => at(repeated(list, 'w', [WHITE]), 'd3');
+  // 5 old d3 against 195 c3: no
+  assert.equal(found([...dated(D3, 5, 1), ...dated(C3, 195, 100)]), undefined);
+  // a habit he has dropped: 20 old d3, his last 10 games there c3 (in any order in the list)
+  assert.equal(found([...dated(C3, 10, 500), ...dated(D3, 20, 1)]), undefined);
+  // 5 of his last 10: yes, and the number is every game that had it; 4 of the last 10: no
+  assert.equal(found([...dated(D3, 30, 1), ...dated(D3, 5, 600), ...dated(C3, 5, 700)]).n, 35);
+  assert.equal(found([...dated(D3, 30, 1), ...dated(D3, 4, 600), ...dated(C3, 6, 700)]), undefined);
+  // fewer than 10 games got there: half of all of them
+  assert.equal(found([...dated(D3, 5, 1), ...dated(C3, 5, 100)]).n, 5);
+  assert.equal(found([...dated(D3, 5, 1), ...dated(C3, 6, 100)]), undefined);
+});
+
 test('a position his lines have no answer to counts as well', () => {
   const c = at(repeated(games('e4 e6 d4', 6), 'w', [WHITE]), 'd4');
   assert.deepEqual([c.n, c.path.join(' ')], [6, 'e4 e6 d4']);
@@ -60,12 +76,14 @@ test('a position his lines have no answer to counts as well', () => {
 /* ---------- the row ---------- */
 const WEAK = { b: 'c3', x: 30, y: 55 };
 // what js/app.js hands pickRow, with an engine that calls the moves in `weak` weak
-function hands({ docs = {}, weak = [], silent = [], P = WHITE.P } = {}) {
-  const kept = {}, asked = [], tree = { ...WHITE, P };
-  return { asked, kept, h: {
+// both: what one search of his move and the line's says of the two (x: his, y: the line's), or null
+function hands({ docs = {}, weak = [], silent = [], P = WHITE.P, both = { x: 30, y: 55 } } = {}) {
+  const kept = {}, asked = [], compared = [], tree = { ...WHITE, P };
+  return { asked, compared, kept, h: {
     offer: path => propose([tree], path, 'white'), tree: () => tree, doc: k => docs[k],
     seen: (k, m) => kept[m], keep: (k, m, r) => { kept[m] = r; },
     look: async path => { const s = path[path.length - 1]; asked.push(s); return silent.includes(s) ? null : weak.includes(s) ? WEAK : {}; },
+    compare: async (path, was) => { compared.push(`${path[path.length - 1]} ${was}`); return both; },
   } };
 }
 const pick = (list, o, now = 1e12) => pickRow({ games: list, side: 'w', trees: [WHITE], page: ['white'], now }, o.h);
@@ -78,14 +96,23 @@ test('one row, the most played first, only after the engine has looked', async (
   assert.equal(await pick(MANY, hands({ silent: ['d3'] })), null, 'no answer yet: no row');
 });
 
-test('a weak move is never offered: the line is named as better, and only when the line passes', async () => {
-  const hit = await pick(MANY, hands({ weak: ['d3'] }));
+test('a weak move is never offered; "which is better" only when one look at both says so, by 10 points', async () => {
+  const o = hands({ weak: ['d3'] }), hit = await pick(MANY, o);
   assert.deepEqual([hit.kind, hit.p.san, hit.p.was], ['better', 'd3', 'c3']);
-  // the line's move fails the same check: nothing is claimed about it, the next move is looked at
-  const o = hands({ weak: ['d3', 'c3'] }), next = await pick(MANY, o);
+  assert.deepEqual(o.compared, ['d3 c3'], 'one look at the two moves');
+  assert.deepEqual(o.asked, ['d3']);
+  // his 45 and the line's 43 (each fine or weak against its own search's best): nothing is claimed, the next move is looked at
+  const near = hands({ weak: ['d3'], both: { x: 45, y: 43 } }), next = await pick(MANY, near);
   assert.deepEqual([next.kind, next.p.san], ['keep', 'Bb5+']);
-  assert.ok(!Object.values(o.kept).some(r => r !== WEAK && r.b), 'a weak line move is not written down');
-  assert.equal(Object.keys(o.kept).length, 2);
+  for (const [x, y, kind] of [[40, 49, 'keep'], [40, 50, 'better']]) assert.equal((await pick(MANY, hands({ weak: ['d3'], both: { x, y } }))).kind, kind);
+  // no answer from that look: no row, and nothing written down for it
+  const mute = hands({ weak: ['d3'], both: null });
+  assert.equal(await pick(MANY, mute), null);
+  assert.equal(Object.keys(mute.kept).length, 1);
+  // both words are kept: the next visit asks the engine nothing
+  o.compared.length = o.asked.length = 0;
+  assert.equal((await pick(MANY, o)).kind, 'better');
+  assert.deepEqual([o.asked, o.compared], [[], []]);
 });
 
 test('a change that would end every line of the opening is not offered', async () => {
@@ -102,6 +129,45 @@ test('"No, keep my line" never comes back; the next one a week later at the earl
   const later = await pick(MANY, hands({ docs: { white: doc } }), 1000 + WAIT);
   assert.equal(later.p.san, 'Bb5+', 'the refused one stays away');
   assert.equal(await pick(games(D3, 30), hands({ docs: { white: doc } }), 1000 + 50 * WAIT), null);
+});
+
+test('an answer dated ahead (a clock) does not silence the opening past a week', async () => {
+  const c = (await pick(MANY, hands())).c, now = 1e12, YEAR = 365 * 24 * 60 * 60 * 1000;
+  const far = answer(emptyDoc('own-white'), c, { yes: false }, now + YEAR);
+  assert.ok(!waiting([far], now));
+  assert.equal((await pick(MANY, hands({ docs: { white: far } }), now)).p.san, 'Bb5+');
+  // a few minutes between two devices is still an answer of this week
+  assert.ok(waiting([answer(emptyDoc('own-white'), c, { yes: false }, now + 5 * 60 * 1000)], now));
+});
+
+test('"No, keep my line" later than a yes on another device wins, in either order of merging; a change from the board after it stands', async () => {
+  const c = (await pick(MANY, hands())).c, p = propose([WHITE], c.path, 'white'), empty = emptyDoc('own-white');
+  const lines = doc => (applyOwn(WHITE.P, [], doc, WHITE)?.P || WHITE.P).map(P => P.moves);
+  const yes = answer(record(empty, p, 1000), c, { yes: true }, 1000), no = answer(empty, c, { yes: false }, 2000);
+  assert.ok(lines(yes).includes(D3));
+  for (const both of [mergeOwn(yes, no), mergeOwn(no, yes), mergeOwn(mergeOwn(yes, no), yes), mergeOwn(mergeOwn(no, yes), no)]) {
+    assert.deepEqual(lines(both), WHITE.P.map(P => P.moves), 'the line is back, the line he added is gone');
+    assert.deepEqual(changes(both, WHITE.P, [], WHITE), [], 'and "Your changes" says nothing of it');
+  }
+  const both = mergeOwn(yes, no);
+  assert.equal(mergeOwn(both, both), both);
+  assert.equal(mergeOwn(mergeOwn(both, no), yes), both);
+  // a file of his that brings the refused line brings it back
+  const T = { ...WHITE, id: 'own-white' };
+  const file = planImport({ chapters: read('[Orientation "white"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. d3 *'), trees: [T], docs: { white: both }, now: 2500, imp: 'i9' });
+  assert.ok(lines(file.writes.white).includes(D3));
+  // the other way round: the yes is later
+  const later = answer(record(empty, p, 3000), c, { yes: true }, 3000);
+  assert.ok(lines(mergeOwn(later, no)).includes(D3));
+  // from the board after the no, also by a clock behind the one that said no
+  for (const now of [5000, 1500]) {
+    const made = record(both, propose([WHITE], c.path, 'white'), now);
+    assert.ok(lines(made).includes(D3), `made at ${now}`);
+    assert.ok(lines(mergeOwn(made, no)).includes(D3));
+    const [change] = changes(made, WHITE.P, [], WHITE);
+    assert.equal(change.t, 'ans');
+    assert.deepEqual(lines(undoChange(made, change, WHITE.P, WHITE, 6000)), WHITE.P.map(P => P.moves), 'its Undo goes to the line, not to the refused move');
+  }
 });
 
 test('Undo of an answer brings the row back; opening the better line starts no week', async () => {
@@ -218,6 +284,57 @@ test('of two moves of his in one position the asked one is written first', () =>
   assert.match(openingPgn([{ name: 'White', side: 'w', P, ans }]), /1\. e4 e5 2\. Bc4 \(2\. Nf3\) \*/);
 });
 
+test('saved and read back: the move asked and the moves that also count as right', () => {
+  const source = `[Event "Mine: Italian"]
+[Orientation "white"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 (4. d3) (4. O-O) 4... Nf6 5. d4 *`;
+  const import1 = (text, now) => {
+    const T = emptyTree('w', 'w'), plan = planImport({ chapters: read(text), trees: [T], startersOff: true, now, imp: 'i1' }), res = applyOwn(T.P, [], plan.writes.white, T);
+    return { res, lines: res.P.map(P => P.moves).sort(), ans: [...res.ans].sort(), also: [...(res.also || [])].map(([k, v]) => [k, [...v].sort()]).sort() };
+  };
+  const one = import1(source, 1000);
+  assert.equal(one.also.length, 1);
+  assert.deepEqual(one.also[0][1], ['O-O', 'd3']);
+  const text = openingPgn([{ name: 'White', side: 'w', P: one.res.P, ans: one.res.ans, also: one.res.also }]);
+  assert.match(text.replace(/\s+/g, ' '), /4\. c3 \(4\. d3\) \(4\. O-O\)/);
+  const two = import1(text, 2000);
+  assert.deepEqual([two.lines, two.ans, two.also], [one.lines, one.ans, one.also]);
+});
+
+test('a file of games between people gives no name to a group or a line, and none goes out again', () => {
+  const game = (w, b, result, moves, more = '') => `[Event "Live Chess"]\n[White "${w}"]\n[Black "${b}"]\n[Result "${result}"]\n${more}\n${moves} ${result}\n\n`;
+  const names = ['Zed Quill', 'Ona Brisk', 'Pim Varro'];
+  const files = {
+    results: game(names[0], names[1], '1-0', '1. e4 e5 2. Nf3') + game(names[0], names[2], '0-1', '1. e4 c5 2. Nf3'),
+    ratings: game(names[0], names[1], '*', '1. e4 e5 2. Nf3', '[WhiteElo "900"]\n[BlackElo "950"]\n') + game(names[0], names[2], '*', '1. e4 c5 2. Nf3'),
+    course: game(names[0], names[1], '*', '1. e4 e5 2. Nf3', '[TimeControl "600"]\n') + game(names[0], names[2], '*', '1. e4 c5 2. Nf3') + game(names[0], names[1], '*', '1. e4 e6 2. d4') + game(names[0], names[2], '*', '1. e4 c6 2. d4'),
+    bothSides: game(names[0], names[1], '*', '1. e4 e5 2. Nf3') + game(names[1], names[0], '*', '1. e4 c5 2. Nf3'),
+  };
+  for (const [what, source] of Object.entries(files)) {
+    const T = emptyTree('w', 'w'), plan = planImport({ chapters: read(source.replace(/\[Result/g, '[Orientation "white"]\n[Result')), trees: [T], startersOff: true, now: 1000, imp: 'i1' });
+    const P = applyOwn(T.P, [], plan.writes.white, T).P, said = JSON.stringify(P.map(x => [x.name, x.group])) + openingPgn([{ name: 'White', side: 'w', P }]);
+    assert.ok(P.length, what);
+    for (const n of names) assert.ok(!said.includes(n), `${what}: ${n}`);
+    assert.ok(P.every(x => x.group === 'Live Chess'), `${what}: ${P[0].group}`);
+  }
+});
+
+test('the opening\'s name is put before a group once, however often the file goes round', () => {
+  let P = [L('a', 'e4 c5 Nf3', 'Lines')], text = '';
+  const parts = lines => [{ name: 'White', side: 'w', P: [L('w', 'e4 e5 Nf3', 'Italian')] }, { name: 'Open Sicilian', side: 'w', P: lines }];
+  const chapters = [];
+  for (let round = 0; round < 3; round++) {
+    text = openingPgn(parts(P));
+    chapters.push([...text.matchAll(/\[ChapterName "([^"]*)"\]/g)].map(m => m[1]));
+    const names = read(text).map(c => c.name);
+    P = [L('a', 'e4 c5 Nf3', names[1])];
+  }
+  assert.deepEqual(chapters, Array(3).fill(['Italian', 'Open Sicilian: Lines']));
+  // a group that is the opening's own name stands as it is
+  assert.match(openingPgn(parts([L('a', 'e4 c5 Nf3', 'Open Sicilian')])), /\[ChapterName "Open Sicilian"\]/);
+});
+
 /* ---------- notes alone ---------- */
 test('notes a file brought without a line are listed by import, and gone when undone', () => {
   const docs = addNotes([], 'own-white', new Map([['m1', 'one'], ['m2', 'two']]), 'i7', 500).writes;
@@ -234,7 +351,7 @@ test('the new sentences are found in Hebrew, with their numbers and moves', asyn
   globalThis.document = { documentElement: { classList: { toggle() {} } }, addEventListener() {} };
   const { mask, unmaskHe } = await import('../js/i18n.js');
   const { HE } = await import('../js/i18n-he.js');
-  for (const s of ['You often play 6.h3 here (14 games).', 'Keep it?', 'Your line plays 6...Nf6, which is better.', 'No, keep my line', "No, don't add it", 'Your line stays.', 'Not added.',
+  for (const s of ['After 5...Bc5 you often play 6.h3 (14 games).', 'You often play 1.e4 (6 games).', 'Keep it?', 'Your line plays 6...Nf6, which is better.', 'No, keep my line', "No, don't add it", 'Your line stays.', 'Not added.',
     'Save as PGN', 'Your lines and notes, in one file.', 'PGN saved.', '1 note from a PGN file', '3 notes from a PGN file']) {
     const { t, keep } = mask(s);
     assert.ok(HE[t], 'no Hebrew: ' + s);

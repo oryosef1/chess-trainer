@@ -10,6 +10,9 @@
 .op .item small{display:block;font-size:calc(14px*var(--desk-scale,1))}
 .op .item .optext{flex:1;min-width:0}
 .op .item .optext b{display:block}
+/* the row of a move he often plays: the sentence and the question run on as one text, two lines at 390px */
+.op #keeprow .optext{line-height:1.4;text-wrap:pretty;font-size:calc(15px*var(--desk-scale,1))}
+.op #keeprow .optext b,.op #keeprow .optext small{display:inline;font-size:inherit;line-height:inherit}
 .op .oprow .meter{display:block;margin:6px 0 0}
 .op .oprow .meter i{display:block;height:100%}
 .op .oprow .meter.lines{display:flex}
@@ -141,7 +144,7 @@ main:has(> .t2.opp){padding:8px 16px env(safe-area-inset-bottom)}
 .orsheet .oiout small{display:block;text-align:start;color:var(--soft);font-size:calc(13px*var(--desk-scale,1));overflow-wrap:anywhere}
 .orsheet .oich button{flex:none;min-height:44px}
 .orsheet .keeppos{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0 0 8px}
-.orsheet .keeppos .skmb{width:calc(240px*var(--desk-scale,1));height:calc(240px*var(--desk-scale,1))}
+.orsheet .keeppos .board{flex:none;width:calc(250px*var(--desk-scale,1));min-width:0;margin:0}
 .orsheet .keeppos p{margin:0;color:var(--soft);font-size:calc(14px*var(--desk-scale,1));text-align:center;overflow-wrap:anywhere}
 /* a note of his file, in the lesson: its own lines under the label, and it scrolls when long */
 .helpbox.ownnote span[data-notr]{display:block;max-height:7.5em;overflow-y:auto;overflow-wrap:anywhere}
