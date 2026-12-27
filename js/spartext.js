@@ -41,6 +41,7 @@ export const T = {
   playGo: 'Play it and go on',
   clean: 'Clean',
   slips: n => s(n, '1 slip', `${n} slips`),
+  shown: n => s(n, 'One move shown', `${n} moves shown`),
   planHead: 'The plan from here',
   goesOn: n => s(n, 'Your tree goes on here: 1 more line, not learned yet', `Your tree goes on here: ${n} more lines, not learned yet`),
   learnThen: 'Learn it, then spar it',
@@ -76,12 +77,14 @@ export const T = {
   // the summary
   headClean: (c, n) => `${c} of ${n} lines clean`,
   headPlay: k => (k === 0 ? 'a mistake in every play-out' : s(k, 'no mistakes in 1 play-out', `no mistakes in ${k} play-outs`)),
+  headShown: n => s(n, 'One line with a move shown', `${n} lines with moves shown`),
   rowSlip: (right, played) => `Slip: ${right} (you played ${played})`,
   // (of the play-out: the row's "Clean" beside it is about the line from memory)
   rowMistakes: n => (n === 0 ? 'No mistakes in the play-out' : s(n, '1 mistake in the play-out', `${n} mistakes in the play-out`)),
   rowStopped: 'Not played out',
   allClean: 'Every line from memory.',
   slipsBack: 'The moves you slipped on come back in your reviews tomorrow.',
+  someShown: 'Where a move was shown before yours could be checked, the line is counted neither way.',
   tapRow: 'Tap a line to see its game.',
   againSlipped: 'Again: the slipped lines',
   newLines: 'New lines',
@@ -102,7 +105,7 @@ export function allSamples() {
     if (k === 'xpWhy') { add(`+3 XP · ${v}`); continue; }
     if (typeof v === 'string') { add(v); continue; }
     switch (k) {
-      case 'weakestSub': case 'everythingSub': case 'toLearn': case 'newMoves': case 'bookStay': case 'slips': case 'goesOn': case 'noMistakes': case 'rowMistakes': case 'headPlay': case 'planLines': case 'poMoveFree':
+      case 'weakestSub': case 'everythingSub': case 'toLearn': case 'newMoves': case 'bookStay': case 'slips': case 'shown': case 'headShown': case 'goesOn': case 'noMistakes': case 'rowMistakes': case 'headPlay': case 'planLines': case 'poMoveFree':
         for (const n of [0, 1, 2, 12]) add(v(n)); break;
       case 'learnedOf': case 'headClean': case 'poMove': case 'oppMany': add(v(2, 3), v(10, 10)); break;
       case 'bookUp': case 'bookDown': add(v(2), v(3)); break;

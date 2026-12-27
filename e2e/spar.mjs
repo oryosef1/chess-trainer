@@ -342,6 +342,33 @@ export async function spar({ url, browser }) {
     check(dev, "18. ...to its summary", new RegExp(`^${st && st.total} of ${st && st.total} lines clean$`).test(end), end);
   });
 
+  /* ---------- a check that cannot be made: every move shown is neither a slip nor a clean line ---------- */
+  await session({ phone: true, lang: 'en', part: 'slow' }, async (page, dev) => {
+    await page.evaluate(() => { window.__ct.retrySearch = async () => { throw new Error('dead'); }; window.__ct.S.meta.spar = { lines: { 'w-al-d5': { n: 4, clean: 3, at: 1, slips: 1 } }, log: [], last: { scope: 'white', fmt: 'recall' } }; });
+    const xp0 = await page.evaluate(() => (window.__ct.S.meta.xp || {}).total || 0);
+    await go(page, 'spar-white-p-w-al-d5', 1500);
+    const ends = [];
+    for (let r = 0; r < 2; r++) {
+      for (let guard = 0; guard < 60; guard++) {
+        if (await page.$('#act #nx')) break;
+        if (await page.$('#cont')) { await page.click('#cont'); await sleep(page, 700); continue; }
+        if (await page.$('#checkshow')) { await page.click('#checkshow'); await sleep(page, 500); continue; }
+        const st = await page.evaluate(() => ({ input: !!(window.__tb && window.__tb.inputOn), fen: window.__tb && window.__tb.fen(), t: window.__ct.spar && window.__ct.spar.target }));
+        if (!st.input) { await sleep(page, 200); continue; }
+        const right = st.t.moves.split(' ')[plyOf(st.fen)];
+        const bad = new Chess(st.fen).moves({ verbose: true }).filter(m => m.san !== right && !m.captured && !/[+#]/.test(m.san)).sort((a, b) => (a.san < b.san ? -1 : 1))[0];
+        await playUci(page, uciOf(bad)); await sleep(page, 800);
+      }
+      ends.push(await page.textContent('#msg'));
+      await page.click('#nx'); await sleep(page, 1200);
+    }
+    const sum = await page.evaluate(() => ({ head: document.querySelector('.hero h2')?.textContent || '', body: document.body.innerText, tags: [...document.querySelectorAll('#sprows .tag')].map(t => t.textContent), line: window.__ct.S.meta.spar.lines['w-al-d5'], log: window.__ct.S.meta.spar.log.slice(-1)[0], xp: (window.__ct.S.meta.xp || {}).total || 0 }));
+    check(dev, 'shown moves: the line ends saying so, not "Clean"', ends.length === 2 && ends.every(m => /moves? shown · /.test(m) && !/Clean/.test(m)), ends.join(' | '));
+    check(dev, 'shown moves: the summary calls nothing clean or from memory', sum.head === '2 lines with moves shown' && sum.tags.length === 2 && sum.tags.every(t => /shown/.test(t)) && !/from memory|lines? clean/.test(sum.body), sum.head + ' ' + sum.tags.join());
+    check(dev, "shown moves: the line's record is as it was, no XP", JSON.stringify(sum.line) === JSON.stringify({ n: 4, clean: 3, at: 1, slips: 1 }) && sum.xp === xp0 && sum.log.clean === 0 && sum.log.shown === 2, JSON.stringify([sum.line, sum.log, sum.xp - xp0]));
+    await shot(page, 'spar-shown-phone');
+  });
+
   /* ---------- the other devices: the screens, and no English in Hebrew ---------- */
   for (const [phone, lang] of [[false, 'en'], [true, 'he'], [false, 'he']]) await session({ phone, lang, part: 'screens' }, async (page, dev, ph, en) => {
     const sfx = (phone ? 'phone' : 'computer') + (en ? '' : '-he');

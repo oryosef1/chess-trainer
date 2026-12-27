@@ -8007,6 +8007,7 @@ function sparRound({ T, scope, target, fmt, sess }) {
       if (unchecked(fine)) { // never judged: no slip, nothing graded. "Show me": the line's move, and on from there
         const look = () => {
           board.disable(); const rm = new Chess(c.fen()).move(r.right), why = fullWhy(P)[r.right] || ''; board.arrow(rm.from + rm.to, 'good');
+          round.shown = (round.shown || 0) + 1; // neither a slip nor from memory: the line is not stored or counted as clean
           $('#msg').className = 'msg'; $('#msg').textContent = 'Answer';
           $('#why').innerHTML = `<div class="helpbox"><p><b>${esc(r.right)}</b>${why ? `: ${esc(why)}` : ''}</p><p class="note"><span>${esc(SPT.fromLine)}</span> <b>${esc(P.name)}</b></p></div>`;
           goLine(); showBelowBoard($('#msg'));
@@ -8042,8 +8043,7 @@ function sparRound({ T, scope, target, fmt, sess }) {
     board.disable(); round.ended = true; round.fen = c.fen();
     sparLineDone(sess, round);
     $('#prompt').textContent = '';
-    $('#msg').className = 'msg ' + (round.slips.length ? 'bad' : 'ok');
-    $('#msg').innerHTML = `<b>${esc(round.slips.length ? SPT.slips(round.slips.length) : SPT.clean)}</b> · <span>${esc(P.name)}</span>`;
+    sparSay(round, P.name);
     let h = P.plan && P.plan.text ? `<div class="helpbox"><p><b>${esc(SPT.planHead)}</b></p><p>${esc(P.plan.text)}</p></div>` : '';
     // D3: where the tree goes on, as information; "Learn it, then spar it" only where his games got to twice or more
     const more = T.P.filter(Q => !pieceItem(Q) && SP.continues(Q, P));
@@ -8063,8 +8063,12 @@ function sparRound({ T, scope, target, fmt, sess }) {
   };
   step();
 }
+// a line's mark: its slips; else, with a move shown after an unchecked answer, only that (neither clean nor slipped); else clean
+const sparMark = r => (r.slips.length ? { t: SPT.slips(r.slips.length), msg: 'bad', tag: 'loss' } : r.shown ? { t: SPT.shown(r.shown), msg: '', tag: '' } : { t: SPT.clean, msg: 'ok', tag: 'win' });
+const sparSay = (round, name) => { const m = sparMark(round); $('#msg').className = 'msg ' + m.msg; $('#msg').innerHTML = `<b>${esc(m.t)}</b> · <span>${esc(name)}</span>`; };
 // a line's result: the move cards are already graded; the line's own record (D8)
 function sparLineDone(sess, round) {
+  if (round.shown && !round.slips.length) return; // (its record stays as it was)
   const M = sparMeta(), x = M.lines[round.P.id] || { n: 0, clean: 0 };
   M.lines[round.P.id] = { n: x.n + 1, clean: x.clean + (round.slips.length ? 0 : 1), at: Date.now(), slips: round.slips.length };
   saveMeta();
@@ -8225,20 +8229,20 @@ function sparBack() {
   if (round.bad) return sparNoReview(sess, round);
   if (round.verdict) return sparShowVerdict(sess, round, { restored: true });
   anaHere(() => ({ moves: round.ucis.slice(), color: round.T.side }));
-  $('#msg').className = 'msg ' + (round.slips.length ? 'bad' : 'ok');
-  $('#msg').innerHTML = `<b>${esc(round.slips.length ? SPT.slips(round.slips.length) : SPT.clean)}</b> · <span>${esc(round.P.name)}</span>`;
+  sparSay(round, round.P.name);
   $('#act').innerHTML = `<button type="button" id="nx">${esc(sess.i + 1 >= sess.queue.length ? SPT.results : SPT.nextLine)}</button>`;
   $('#nx').onclick = () => sparNext(sess);
 }
 // The session summary (D8): the rows, XP, the log, today's count
 function sparSummary(sess, { again = false } = {}) {
   enterSession(); cleanup();
-  const rs = sess.rounds, n = rs.length, clean = rs.filter(r => !r.slips.length).length, played = rs.filter(r => r.verdict), good = played.filter(r => !r.verdict.mistakes.length).length;
+  const rs = sess.rounds, n = rs.length, clean = rs.filter(r => !r.slips.length && !r.shown).length, played = rs.filter(r => r.verdict), good = played.filter(r => !r.verdict.mistakes.length).length;
+  const helped = rs.filter(r => r.shown && !r.slips.length).length, judged = n - helped; // helped: lines counted neither way
   if (!sess.done) {
     sess.done = true;
     addXP(clean * 3 + good * 5, SPT.xpWhy);
     const M = sparMeta();
-    M.log.push({ at: Date.now(), scope: sess.scope.id, fmt: sess.fmt, lines: n, clean, slips: rs.reduce((a, r) => a + r.slips.length, 0), mistakes: played.map(r => r.verdict.mistakes.length) });
+    M.log.push({ at: Date.now(), scope: sess.scope.id, fmt: sess.fmt, lines: n, clean, slips: rs.reduce((a, r) => a + r.slips.length, 0), mistakes: played.map(r => r.verdict.mistakes.length), ...(helped ? { shown: helped } : {}) });
     if (M.log.length > 100) M.log.splice(0, M.log.length - 100);
     const dl = daily(); dl.spar = (dl.spar || 0) + 1; dl.sparLines = (dl.sparLines || 0) + n; if (n >= sess.queue.length) dl.sparScopes = [...new Set([...(dl.sparScopes || []), sess.scope.id])]; // a must-do counts only a session played to its end (every line of its queue), not one line
     saveMeta();
@@ -8246,11 +8250,12 @@ function sparSummary(sess, { again = false } = {}) {
   const slipped = rs.filter(r => r.slips.length);
   const rows = rs.map((r, k) => {
     const s0 = r.slips[0], mist = r.verdict ? SPT.rowMistakes(r.verdict.mistakes.length) : sess.fmt === 'spar' ? SPT.rowStopped : '';
-    return `<button type="button" class="item" data-r="${k}" style="width:100%;min-width:0;margin-top:0"><span><b>${esc(r.P.name)}</b><br>${s0 ? `<small class="lb2">${esc(SPT.rowSlip(SP.plyText(s0.ply, s0.right), SP.plyText(s0.ply, s0.played)))}</small>` : ''}${mist ? `${s0 ? '<br>' : ''}<small>${esc(mist)}</small>` : ''}</span><span class="tag ${s0 ? 'loss' : 'win'}">${esc(s0 ? SPT.slips(r.slips.length) : SPT.clean)}</span></button>`;
+    return `<button type="button" class="item" data-r="${k}" style="width:100%;min-width:0;margin-top:0"><span><b>${esc(r.P.name)}</b><br>${s0 ? `<small class="lb2">${esc(SPT.rowSlip(SP.plyText(s0.ply, s0.right), SP.plyText(s0.ply, s0.played)))}</small>` : ''}${mist ? `${s0 ? '<br>' : ''}<small>${esc(mist)}</small>` : ''}</span><span class="tag ${sparMark(r).tag}">${esc(sparMark(r).t)}</span></button>`;
   }).join('');
-  const head = `<span>${esc(SPT.headClean(clean, n))}</span>${sess.fmt === 'spar' && played.length ? ` · <span>${esc(SPT.headPlay(good))}</span>` : ''}`;
+  const head = `${judged ? `<span>${esc(SPT.headClean(clean, judged))}</span>` : ''}${helped ? `${judged ? ' · ' : ''}<span>${esc(SPT.headShown(helped))}</span>` : ''}${sess.fmt === 'spar' && played.length ? ` · <span>${esc(SPT.headPlay(good))}</span>` : ''}`;
+  const said = [slipped.length ? SPT.slipsBack : rs.some(r => r.shown) ? '' : SPT.allClean, rs.some(r => r.shown) ? SPT.someShown : ''].filter(Boolean);
   resultScreen(SPT.title, sess.close || 'spar', head,
-    `<p>${esc(slipped.length ? SPT.slipsBack : SPT.allClean)}</p><p class="note">${esc(SPT.tapRow)}</p><div class="list" id="sprows">${rows}</div>
+    `${said.map(t => `<p>${esc(t)}</p>`).join('')}<p class="note">${esc(SPT.tapRow)}</p><div class="list" id="sprows">${rows}</div>
      <div id="spshow" hidden><div class="boardwrap" style="max-width:340px;margin:12px auto 0"><div class="board" id="b"></div></div><p class="note" id="spshowt" style="text-align:center"></p><div class="row" style="justify-content:center"><button type="button" class="alt" id="spgame">${esc(SPT.analyse)}</button></div></div>`,
     // one main button (from Today's plan it is resultScreen's "Next in plan", else back to the picker) and one quiet one beside it
     `${slipped.length ? `<button type="button" class="alt" id="spslip">${esc(SPT.againSlipped)}</button>` : `<button type="button" class="alt" id="spnew">${sess.close ? 'Again' : esc(SPT.newLines)}</button>`}${S.fromPlan ? '' : '<button type="button" id="hub">Done</button>'}`);
