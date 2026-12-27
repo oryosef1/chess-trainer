@@ -1,7 +1,7 @@
 // PGN export and share (decided 2026-12-21). Pure: no DOM, no store. One generator for the game review, the analysis board
 // and the Games list: they hand over a move tree and get text that chess.js and Lichess read (headers, moves, clock and eval comments, labels as NAGs,
 // side lines as variations in brackets).
-//   moves: [{ san, label?, ev?: { t: 'c' | 'm', v }, clk?: seconds, vars?: [[move ...] ...] }]   (a move's `vars` are the lines that REPLACE it)
+//   moves: [{ san, label?, ev?: { t: 'c' | 'm', v }, clk?: seconds, note?: text, vars?: [[move ...] ...] }]   (a move's `vars` are the lines that REPLACE it)
 //   ev is White's view (the engine's line as the app stores it: t 'c' = centipawns, 'm' = mate in v, negative: Black mates)
 import { Chess } from '../lib/chess.js';
 import { fensOf } from './core.js';
@@ -70,12 +70,13 @@ export function fileName(g, me) { return `${safe(me) || 'me'}-vs-${safe(g.opp) |
 
 /* ---------- the move text ---------- */
 const clean = s => String(s).replace(/[{}]/g, ' ').replace(/\s+/g, ' ').trim();
-// one move's comment: the engine's number and the clock the way Lichess writes them, then the label's word
+// one move's comment: the engine's number and the clock the way Lichess writes them, then the label's word, then a note of his (a brace would end the comment)
 function commentOf(m, o) {
   const bits = [];
   if (o.labels) { const e = evText(m.ev); if (e) bits.push(`[%eval ${e}]`); }
   if (o.clocks) { const c = clkText(m.clk); if (c) bits.push(`[%clk ${c}]`); }
   if (o.labels && WORD[m.label]) bits.push(WORD[m.label]);
+  if (m.note) bits.push(String(m.note).replace(/\{/g, '(').replace(/\}/g, ')'));
   return bits.length ? `{${clean(bits.join(' '))}}` : '';
 }
 // a line of moves starting with `side` to move at move number `no` -> tokens. A Black move gets its number again when it opens a line or follows a

@@ -141,4 +141,19 @@ export const HE_OWN = {
   '⟦0⟧ notes added.': 'נוספו ⟦0⟧ הערות.',
   'No notes added.': 'לא נוספו הערות.',
   'part ⟦0⟧': 'חלק ⟦0⟧',
+  // a move he keeps playing (js/keepmove.js)
+  'You often play ⟦0⟧ here (⟦1⟧ games).': 'כאן אתה משחק הרבה פעמים ⟦0⟧ (⟦1⟧ משחקים).',
+  'Keep it?': 'לשמור אותו?',
+  'Your line plays ⟦0⟧, which is better.': 'הווריאנט שלך משחק ⟦0⟧, וזה טוב יותר.',
+  'No, keep my line': 'לא, השאר את הווריאנט שלי',
+  "No, don't add it": 'לא, אל תוסיף',
+  'Your line stays.': 'הווריאנט שלך נשאר.',
+  'Not added.': 'לא נוסף.',
+  // Save as PGN (js/ownpgn.js)
+  'Save as PGN': 'שמור כקובץ PGN',
+  'Your lines and notes, in one file.': 'הווריאנטים וההערות שלך, בקובץ אחד.',
+  'PGN saved.': 'קובץ ה־PGN נשמר.',
+  // notes a file brought without a line, in "Your changes"
+  '⟦0⟧ note from a PGN file': 'הערה אחת מקובץ PGN',
+  '⟦0⟧ notes from a PGN file': '⟦0⟧ הערות מקובץ PGN',
 };

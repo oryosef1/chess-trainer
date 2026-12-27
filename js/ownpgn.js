@@ -1,0 +1,52 @@
+// An opening's lines and his notes as a PGN file (docs/specs/2026-12-27-own-openings.md, step 4). Pure: no DOM, no store.
+// One chapter (a game of the file) for each group of lines, the lines as variations: a Lichess study makes a chapter of every game and holds 64,
+// so one game a line would not fit, and a note stands once. In it: the moves, the names of the openings and of their groups, his colour
+// (Orientation) and his notes. No name of a person, no game of his, no link.
+import { buildPgn, pgnDate } from './pgn.js';
+import { walkPiece } from './cards.js';
+import { moveKey } from './learnown.js';
+
+// these lines as one tree of moves
+function treeOf(lines, notes) {
+  const root = { kids: [] };
+  for (const P of lines) {
+    const { pos } = walkPiece(P);
+    let node = root;
+    P.moves.split(' ').forEach((san, i) => {
+      let k = node.kids.find(x => x.san === san);
+      if (!k) node.kids.push(k = { san, at: pos[i], note: notes && notes.get(moveKey(pos[i], san)), kids: [] });
+      node = k;
+    });
+  }
+  return root;
+}
+// the tree as js/pgn.js takes it: the first line, the others as variations of the move they replace
+function movesFrom(node, ans) {
+  const out = [], one = k => ({ san: k.san, ...(k.note ? { note: k.note } : {}) });
+  while (node.kids.length) {
+    // two of his moves in one position: the one that is asked goes first, because a file's order says which is asked
+    const asked = ans && ans.get(node.kids[0].at);
+    const [main, ...others] = asked ? [...node.kids].sort((a, b) => (b.san === asked) - (a.san === asked)) : node.kids;
+    out.push({ ...one(main), vars: others.map(k => [one(k), ...movesFrom(k, ans)]) });
+    node = main;
+  }
+  return out;
+}
+
+// parts: the openings of one page, the first is the page's own: [{ name, side: 'w'|'b', P, ans?: Map(position -> his asked move), notes?: Map(move -> text) }]
+export function openingPgn(parts, now = Date.now()) {
+  const games = [];
+  parts.forEach((part, n) => {
+    const groups = new Map();
+    for (const P of part.P) { const g = P.group || ''; (groups.get(g) || groups.set(g, []).get(g)).push(P); }
+    for (const [group, lines] of groups) {
+      const chapter = n && group ? `${part.name}: ${group}` : group || part.name;
+      games.push(buildPgn({
+        headers: [['Event', `${parts[0].name}: ${chapter}`], ['Site', 'Chess Trainer'], ['Date', pgnDate(now)], ['Round', '-'], ['White', '?'], ['Black', '?'],
+          ['Result', '*'], ['ChapterName', chapter], ['Orientation', part.side === 'w' ? 'white' : 'black']],
+        moves: movesFrom(treeOf(lines, part.notes), part.ans),
+      }));
+    }
+  });
+  return games.join('\n');
+}

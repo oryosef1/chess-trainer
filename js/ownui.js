@@ -39,12 +39,13 @@ function showDone(s, { done, undo }) {
   s.paint(done, '<div class="shacts"><button type="button" class="alt" id="ownundo">Undo</button></div>');
   s.el.querySelector('#ownundo').onclick = () => { undo(); s.close(); };
 }
-// ask, then say it is done. o: { title, say: [sentences], weak(alive) -> Promise<sentence | null>, main (the button), run() -> { done, undo } }
+// ask, then say it is done. o: { title, say: [sentences], weak(alive) -> Promise<sentence | null>, main (the button), run() -> { done, undo },
+// body: HTML above the sentences, no: { label, run() -> { done, undo } } an answer of its own in place of Cancel }
 export function askSheet(o) {
   const s = sheet(o);
-  s.paint(o.title, `<p id="ownsay">${o.say.map(sentence).join(' ')}</p><p id="ownweak" hidden></p>
-    <div class="shacts"><button type="button" id="owngo">${esc(o.main)}</button><button type="button" class="alt" id="ownno">Cancel</button></div>`);
-  s.el.querySelector('#ownno').onclick = s.close;
+  s.paint(o.title, `${o.body || ''}<p id="ownsay">${o.say.map(sentence).join(' ')}</p><p id="ownweak" hidden></p>
+    <div class="shacts"><button type="button" id="owngo">${esc(o.main)}</button><button type="button" class="alt" id="ownno">${esc(o.no ? o.no.label : 'Cancel')}</button></div>`);
+  s.el.querySelector('#ownno').onclick = o.no ? () => showDone(s, o.no.run()) : s.close;
   s.el.querySelector('#owngo').onclick = () => showDone(s, o.run());
   const weak = s.el.querySelector('#ownweak');
   if (o.weak) o.weak(() => s.open() && weak.isConnected).then(t => { if (t && weak.isConnected) { weak.innerHTML = sentence(t); weak.hidden = false; } }).catch(() => {});

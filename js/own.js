@@ -6,6 +6,7 @@
 //     came with; src 'pgn': from a file, i its place in the file, imp the import it came with, js/ownimport.js)
 //   acc:   { <position>: { san, too: { <move>: imp }, at, off } }  a file gave more than one move there: san is asked, those in `too` count as
 //     right too and have no card. Written by the import, so that no order of lines or of devices changes which one is asked
+//   keep:  { <move>: { at, yes, seen, off } }  his answer to "You often play 6.h3 here. Keep it?" (js/keepmove.js); off: taken back
 //   base:  { on, at, imp }  false: the built-in lines are off in this tree while it has a line from a file (they are never deleted)
 // An entry that is taken back stays, with `off`, so the later of two devices' writes can tell (mergeOwn).
 import { walkPiece, isMine, fnv } from './cards.js';
@@ -262,7 +263,7 @@ export function propose(trees, path, pref = null) {
 
 /* ---------- writing the document ---------- */
 const stamp = (old, now) => Math.max(num(now), num(old && old.at) + 1); // (the entry it replaces must lose on every device, whatever its clock said)
-const next = doc => ({ ...doc, lines: { ...doc.lines }, ans: { ...doc.ans }, ...(doc.acc ? { acc: { ...doc.acc } } : {}) });
+const next = doc => ({ ...doc, lines: { ...doc.lines }, ans: { ...doc.ans }, ...(doc.acc ? { acc: { ...doc.acc } } : {}), ...(doc.keep ? { keep: { ...doc.keep } } : {}) });
 // the change or the new line of `p` (propose)
 export function record(doc, p, now) {
   const out = next(doc), h = lineKey(p.m), was = out.ans[p.pos], at = Math.max(stamp(was, now), stamp(out.lines[h], now));
@@ -281,7 +282,7 @@ export function removeLine(doc, h, now) {
 // Undo right after a write: what differs from `before` goes back to it (stamped now, so it wins everywhere)
 export function revert(doc, before, now) {
   const out = next(doc);
-  for (const f of ['lines', 'ans', 'acc']) for (const [k, e] of Object.entries(doc[f] || {})) {
+  for (const f of ['lines', 'ans', 'acc', 'keep']) for (const [k, e] of Object.entries(doc[f] || {})) {
     const old = before && before[f] && before[f][k];
     if (old && canon(old) === canon(e)) continue;
     const at = stamp(e, now);
@@ -381,8 +382,8 @@ export function mergeOwn(a, b) {
   if (!b) return a;
   const top = num(a.last) !== num(b.last) ? (num(a.last) > num(b.last) ? a : b) : said(a) >= said(b) ? a : b;
   const out = { ...(top === a ? b : a), ...top, last: Math.max(num(a.last), num(b.last)) };
-  for (const f of top.kind === 'ownnote' ? ['notes', 'gone'] : top.kind === 'ownseen' ? ['checks'] : ['lines', 'ans', 'acc']) {
-    if ((f === 'acc' || f === 'gone') && !a[f] && !b[f]) continue;
+  for (const f of top.kind === 'ownnote' ? ['notes', 'gone'] : top.kind === 'ownseen' ? ['checks'] : ['lines', 'ans', 'acc', 'keep']) {
+    if ((f === 'acc' || f === 'gone' || f === 'keep') && !a[f] && !b[f]) continue;
     out[f] = {};
     for (const k of new Set([...Object.keys(a[f] || {}), ...Object.keys(b[f] || {})])) out[f][k] = later((a[f] || {})[k], (b[f] || {})[k]);
   }

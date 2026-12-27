@@ -63,10 +63,12 @@ import { openSetup } from './setupview.js';
 import { seedVars, badMove } from './setup.js';
 import { T as LT } from './rvlinestext.js';
 import * as PGN from './pgn.js'; // PGN export (a game or the analysis board as text)
-import { openShare, closeShare } from './pgnshare.js';
+import { openShare, closeShare, download, toast as shToast } from './pgnshare.js';
 import * as OR from './openreset.js'; // starting an opening over (Openings, More)
 import * as OWN from './own.js'; // his own openings: changes and lines of his own, laid over a tree's lines
 import * as LO from './learnown.js'; // learning them: the order, his notes, the engine on his moves
+import * as KM from './keepmove.js'; // a move he keeps playing becomes his line
+import { openingPgn } from './ownpgn.js'; // an opening's lines and notes as a PGN file
 import { askSheet, doneSheet, changesSheet } from './ownui.js'; // and their sheets
 import { gameLink } from './gamelink.js'; // the Share sheet
 import { idleWait, slicer } from './idle.js';
@@ -4863,6 +4865,74 @@ function ownLesson(T, P) {
   const warn = n => { const c = P.own && ((S.deck[LO.seenId(id)] || {}).checks || {})[LO.moveKey(pos[n], moves[n])]; return c && c.b ? c : null; };
   return { note: n => notes.get(LO.moveKey(pos[n], moves[n])), warn, games: n => (P.own ? LO.playedUpTo(S.games, T.side, moves, n + 1) : 0) };
 }
+// "You often play 6.h3 here (14 games). Keep it?" (js/keepmove.js): one quiet row on an opening's page, there once the engine has looked at
+// the move. Background searches, so a board he is on never waits for it
+const looked = new Map(); // the moves -> the engine's word on the last of them, or the search going on now
+function keepLook(side, path) {
+  const key = path.join(' ');
+  if (!looked.has(key)) looked.set(key, (async () => {
+    const stub = window.__ct && window.__ct.retrySearch;
+    if (!stub) { if (engine.crashed()) return null; await engine.startBackground(); if (engine.crashed()) return null; }
+    const search = stub || ((f, o) => engine.search(f, { ...o, bg: true }));
+    const c = new Chess(), san = path[path.length - 1]; for (const m of path.slice(0, -1)) c.move(m);
+    const before = c.fen(); c.move(san);
+    return LO.checkMove({ search, uciToSan, winFor }, [before, c.fen()], [san], 0, side, { nodes: engine.budget('quick'), multipv: 1 });
+  })().catch(() => null).then(r => { if (!r) looked.delete(key); return r; })); // (no answer: asked again next time)
+  return looked.get(key);
+}
+// the master games' row goes under More when the page has no room for it next to this one (12 actions; base: those without the two)
+function makeRoom(base) {
+  const keep = $('#opkeep'), masters = $('#opmasters');
+  if (!keep || keep.hidden) return;
+  const n = base + 1 + (masters && !masters.hidden && !masters.closest('#opmore') ? 1 : 0);
+  if (n <= 12) return;
+  const body = $('#opmore .opmorebody');
+  if (masters && !masters.closest('#opmore')) body.prepend(masters);
+  const pend = $('#pend');
+  if (pend && !pend.closest('#opmore')) body.prepend(pend);
+}
+// the position "here" is, with his move on it, and the moves that lead there
+function keepBoard(c, side) {
+  const g = new Chess(); for (const m of c.path.slice(0, -1)) g.move(m);
+  const fen = g.fen(), mv = g.move(c.path[c.path.length - 1]);
+  const moves = c.path.slice(0, -1).map((san, i) => (i % 2 ? san : `${i / 2 + 1}.${san}`)).join(' ');
+  return `<div class="keeppos">${SU.miniBoard(fen, side, null, mv.from + mv.to, classicBoard(PREF.board))}${moves ? `<p data-notr translate="no" dir="ltr">${esc(moves)}</p>` : ''}</div>`;
+}
+function keepAsk(c, p, after) {
+  const T = TREES[p.key], move = OWN.plyText(p.ply, p.san), change = p.kind === 'change';
+  const write = (yes, done) => { const undo = ownWrite(T, d => KM.answer(yes ? OWN.record(d, p, Date.now()) : d, c, { yes }, Date.now())); after(); return { done, undo: () => { undo(); after(); } }; };
+  askSheet({
+    tr: trNow, title: change ? `Play ${move} from now on?` : 'Add this line?', body: keepBoard(c, T.side), say: ownSays(p, T),
+    main: change ? `Play ${move}` : 'Add', run: () => write(true, change ? `${move} is your move now.` : 'Line added.'),
+    no: { label: change ? 'No, keep my line' : "No, don't add it", run: () => write(false, change ? 'Your line stays.' : 'Not added.') },
+  });
+}
+// his move is weak: to the line that plays the move to play there
+function keepShow(c, p) {
+  const T = TREES[p.key];
+  ownWrite(T, d => KM.answer(d, c, { seen: true }, Date.now()));
+  const P = T.P.find(x => { const m = x.moves.split(' '), { pos } = CD.walkPiece(x); return m.some((san, i) => san === p.was && pos[i] === c.pos); });
+  if (P) { if (pieceItem(P)) go(`${T.line}-${P.id}`); else startLearn(P); }
+}
+// trees: those of the page; base: the page's actions without this row and the master games
+async function keepRow(T, trees, base) {
+  const box = $('#opkeep');
+  const breathe = () => new Promise(r => setTimeout(r, 0));
+  await breathe(); // the page first
+  if (!box.isConnected || !hasRep() || !S.games.length) return;
+  const hit = await KM.pickRow({ games: S.games, side: T.side, trees: activeTrees().filter(t => t.side === T.side), page: trees.filter(t => !t.off).map(t => t.key), now: Date.now() }, {
+    breathe, offer: path => ownOffer(path, T.side), tree: k => TREES[k], doc: k => ownDoc(TREES[k]),
+    seen: (k, m) => ((S.deck[LO.seenId(ownDocId(TREES[k]))] || {}).checks || {})[m],
+    keep: (k, m, r) => keepChecks(TREES[k], { [m]: r }), look: path => keepLook(T.side, path),
+  });
+  if (!hit || !box.isConnected) return;
+  const { kind, c, p } = hit;
+  const sub = kind === 'keep' ? 'Keep it?' : `Your line plays ${OWN.plyText(p.ply, p.was)}, which is better.`;
+  box.innerHTML = `<div class="list"><button type="button" class="item" id="keeprow"><span class="optext"><b>${esc(`You often play ${OWN.plyText(p.ply, p.san)} here (${c.n} games).`)}</b><small>${esc(sub)}</small></span></button></div>`;
+  box.hidden = false;
+  makeRoom(base);
+  $('#keeprow').onclick = () => (kind === 'keep' ? keepAsk(c, p, () => vTree(T)) : keepShow(c, p));
+}
 // someone else's text, as text: never HTML, never translated
 const noteHtml = (label, text) => (text ? `<div class="helpbox ownnote"><p><b>${esc(label)}</b> <span data-notr translate="no" dir="auto">${esc(text)}</span></p></div>` : '');
 const warnHtml = (moves, n, c) => (c ? `<div class="helpbox warn ownweak"><p>${esc(`The engine prefers ${OWN.plyText(n, c.b)} to your ${OWN.plyText(n, moves[n])}: ${c.x}% against ${c.y}%.`)}</p><button type="button" class="alt" data-chg="${n}">Change a move</button></div>` : '');
@@ -4896,7 +4966,13 @@ function ownAsk(path, color, after) {
 const ownLabel = p => (p.kind === 'change' ? `Play ${OWN.plyText(p.ply, p.san)} from now on` : 'Add this line');
 // "Your changes": every change in force, of every opening, the latest first; also of an opening that his other changes turned off
 function ownChanges() {
-  return [...activeTrees(), ...Object.values(TREES).filter(T => T.shut)].flatMap(T => OWN.changes(ownDoc(T), T.base || T.P, T.baseOrder || T.order, T).map(c => ({ ...c, T }))).sort((a, b) => b.at - a.at);
+  return [...activeTrees(), ...Object.values(TREES).filter(T => T.shut)].flatMap(T => {
+    const list = OWN.changes(ownDoc(T), T.base || T.P, T.baseOrder || T.order, T);
+    // notes a file brought without a line for this opening (his lines already): a change of their own
+    const withLines = new Set(list.filter(c => c.t === 'imp').map(c => c.k));
+    const noted = LO.noteImports(Object.values(S.deck).filter(LO.isNoteDocOf(ownDocId(T)))).filter(x => !withLines.has(x.imp)).map(x => ({ t: 'notes', k: x.imp, n: x.n, at: x.at }));
+    return [...list, ...noted].map(c => ({ ...c, T }));
+  }).sort((a, b) => b.at - a.at);
 }
 const changesText = n => `${n} ${n === 1 ? 'change' : 'changes'}`;
 function ownList(onClose) {
@@ -4904,9 +4980,12 @@ function ownList(onClose) {
     tr: trNow, onClose,
     rows: () => ownChanges().map(c => ({
       lines: c.t === 'ans' ? [`${OWN.plyText(c.ply, c.san)} instead of ${OWN.plyText(c.ply, c.was)}`]
-        : c.t === 'imp' ? [`${c.n} ${c.n === 1 ? 'line' : 'lines'} from a PGN file`] : [c.name, c.removed ? 'Line removed' : 'Line added'],
+        : c.t === 'imp' ? [`${c.n} ${c.n === 1 ? 'line' : 'lines'} from a PGN file`] : c.t === 'notes' ? [`${c.n} ${c.n === 1 ? 'note' : 'notes'} from a PGN file`] : [c.name, c.removed ? 'Line removed' : 'Line added'],
       sub: c.T.name,
-      undo: () => { ownWrite(c.T, d => OWN.undoChange(d, { t: c.t, k: c.k }, c.T.base || c.T.P, c.T, Date.now())); if (c.t === 'imp') dropImportNotes(c.T, c.k); },
+      undo: () => {
+        if (c.t === 'notes') return dropImportNotes(c.T, c.k);
+        ownWrite(c.T, d => OWN.undoChange(d, { t: c.t, k: c.k }, c.T.base || c.T.P, c.T, Date.now())); if (c.t === 'imp') dropImportNotes(c.T, c.k);
+      },
     })),
   });
 }
@@ -4941,6 +5020,13 @@ function starterRow(trees) {
   if (!trees.length) return '';
   const on = !trees.some(startersOff);
   return `<div class="list"><button type="button" class="item nochev sw" id="ownbase" role="switch" aria-checked="${on}"><span class="optext"><b>Starter lines</b><small>${on ? "The app's lines are asked too." : 'Off: only your own lines are asked.'}</small></span><span class="switch"><i></i></span></button></div>`;
+}
+// "Save as PGN" in an opening's More: the lines the page shows, with his notes (js/ownpgn.js)
+const saveRow = () => '<div class="list"><button type="button" class="item nochev" id="ownpgn"><span class="optext"><b>Save as PGN</b><small>Your lines and notes, in one file.</small></span></button></div>';
+function savePgn(T, trees) {
+  const parts = trees.filter(t => !t.off).map(t => ({ name: t.name, side: t.side, P: t.P, ans: t.own && t.own.ans, notes: LO.noteMap(Object.values(S.deck).filter(LO.isNoteDocOf(ownDocId(t)))) }));
+  download(openingPgn(parts), `chess-trainer-${T.key}-lines-${localDate()}.pgn`);
+  shToast('PGN saved.', trNow);
 }
 const pieceItem = P => CD.learnedMark(S.deck, P); // the marker that a piece is learned; the schedule lives in the move cards
 // a line his changes cut short, learned: how much of it was taught (js/cards.js learnedMark), unless he had learned the whole line before
@@ -5252,14 +5338,17 @@ function vTree(T, { show = '' } = {}) {
   const parked = T.parked && !T.noE4 ? `<details class="tgroup" id="parked"><summary><b>The Alapin (2.c3)</b><span class="tag">Off</span></summary><p class="note" style="margin:8px 0">Nothing from these lines comes up. Your progress is saved. To switch them back on: <a href="#openings">Openings</a>.</p><div class="list">${T.parked.map(P => `<a class="item" href="#${T.line}-${P.id}"><span><b>${esc(P.name)}</b></span>${pieceItem(P) ? '<span class="tag win">Learned</span>' : ''}</a>`).join('')}</div></details>` : '';
   const facts = trees.map(t => `<p class="opfacts">${trees.length > 1 ? `<b>${esc(t.name)}</b>` : ''}<span>you play ${t.you}</span>${treeCost(t).map(x => `<span>${esc(x)}</span>`).join('')}</p>`).join('');
   view.innerHTML = openingHtml({ key: T.key, title: T.name, backLabel: trNow('Back'), done: kept.n, prove: kept.more, total: kept.total, due: dueN, pend: resetNotice(trees) + (pendInline ? pendHtml : ''), chapters, main, quiet, reason,
-    more: `${pendInline ? '' : pendHtml}${facts}${parked}${starterRow(fromFile)}${resetRow(trees)}${trees.map(treeReport).join('')}${T.gambit ? gambitAwayHtml(GAMBIT_TEXT[T.key].about) : ''}`, moreOpen: opOpen().has(`${T.key}:more`) });
+    more: `${pendInline ? '' : pendHtml}${facts}${parked}${starterRow(fromFile)}${saveRow()}${resetRow(trees)}${trees.map(treeReport).join('')}${T.gambit ? gambitAwayHtml(GAMBIT_TEXT[T.key].about) : ''}`, moreOpen: opOpen().has(`${T.key}:more`) });
   keepOpen(T.key);
-  mastersRow(T, trees, 2 + chapters.length + (main ? 1 : 0) + (quiet ? 1 : 0) + (pendN && pendInline ? 1 : 0) + 1 <= 12);
+  const actions = 2 + chapters.length + (main ? 1 : 0) + (quiet ? 1 : 0) + (pendN && pendInline ? 1 : 0);
+  mastersRow(T, trees, actions + 1 <= 12).then(() => makeRoom(actions)).catch(() => {});
+  keepRow(T, trees, actions).catch(() => {});
   // the chapter the address names, when it is far down the page (chapters above it left open): in view, after route()'s scroll to the top
   if (show) requestAnimationFrame(() => { const d = view.querySelector(`details[data-ch="${show}"]`); if (d && d.getBoundingClientRect().top > window.innerHeight / 2) d.scrollIntoView({ block: 'start' }); });
   view.querySelector('.t2back').onclick = () => (S.navDepth > 0 ? history.back() : go('openings'));
   const keys = trees.map(t => t.key);
   if ($('#opreset')) $('#opreset').onclick = () => resetSheet(keys);
+  $('#ownpgn').onclick = () => savePgn(T, trees);
   if ($('#opundo')) $('#opundo').onclick = () => bringBack(S.opJust.keys);
   if ($('#rev')) $('#rev').onclick = () => reviewMoves({ treeKeys: keys });
   if ($('#ownbase')) $('#ownbase').onclick = () => {

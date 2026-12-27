@@ -34,7 +34,7 @@ test('the goal is the chapter: how many of its lines are learned, never the whol
   assert.deepEqual(chapterGoal(lines[1], lines, learned, P => (P.id === 'c' ? 'i2' : 'i1')), { name: 'Chapter 1', n: 1, total: 2 });
 });
 
-test('"You played this in N games": his games of that colour with these moves in this order', () => {
+test('"You played this in N games": his games of that colour that reached the position and made the move', () => {
   const games = [{ color: 'w', san: ['e4', 'e5', 'Nf3'] }, { color: 'w', san: ['e4', 'c5'] }, { color: 'b', san: ['e4', 'e5', 'Nf3'] }, { color: 'w', san: ['e4'] }, { color: 'w' }];
   const moves = ['e4', 'e5', 'Nf3'];
   assert.equal(playedUpTo(games, 'w', moves, 1), 3);

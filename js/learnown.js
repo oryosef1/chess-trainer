@@ -1,6 +1,8 @@
 // Learning a large import well (docs/specs/2026-12-27-own-openings.md, step 3): which of his lines comes next, the chapter it is in, the
 // notes of his file, and the engine's check of his own moves. No DOM here.
-import { walkPiece, isMine, fnv } from './cards.js';
+import { Chess } from '../lib/chess.js';
+import { walkPiece, isMine, fnv, posKey } from './cards.js';
+import { isStart } from './pgn.js';
 
 // a move in a position (the position: the first three FEN fields), as the short name his notes and checked moves are kept under
 export const moveKey = (pos, san) => `${fnv(`${pos} ${san}`)}.${fnv(`${san} ${pos}`)}`;
@@ -34,15 +36,32 @@ export function chapterGoal(P, lines, learned, from = () => '') {
   const parts = Math.floor(all.length / PART) + (all.length % PART > 1 ? 1 : 0), i = Math.min(Math.floor(n / PART), parts - 1);
   return { name: P.group, part: i + 1, n: n - i * PART, total: i < parts - 1 ? PART : all.length - i * PART };
 }
-// how many of his games went through the first `n` moves of `moves`, in this order (games: of the colour he plays in the line)
-export function playedUpTo(games, side, moves, n) {
-  let c = 0;
-  outer: for (const g of games) {
-    if (g.color !== side || !g.san || g.san.length < n) continue;
-    for (let i = 0; i < n; i++) if (g.san[i] !== moves[i]) continue outer;
-    c++;
+/* ---------- his games, by position ---------- */
+export const START4 = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -'; // (four FEN fields: en passant is needed to go on)
+const steps = new Map(); // '<four fields> <move>' -> the four fields after it, or null (a game's moves are walked once)
+export function stepFrom(at, san) {
+  const k = `${at} ${san}`;
+  let to = steps.get(k);
+  if (to === undefined) {
+    try { const c = new Chess(`${at} 0 1`); c.playSan(san); to = c.fen().split(' ').slice(0, 4).join(' '); } catch (e) { to = null; }
+    if (steps.size >= 100000) steps.clear();
+    steps.set(k, to);
   }
-  return c;
+  return to;
+}
+// his games of one colour that started from the start (games: the imported and analysed ones; those against the app are not among them)
+export const hisGames = (games, side) => games.filter(g => g && g.color === side && g.san && isStart(g.startFen));
+// the position (first three fields) after the first n moves, or null
+function after(moves, n) {
+  let at = START4;
+  for (let i = 0; at && i < n; i++) at = stepFrom(at, moves[i]);
+  return at && posKey(at);
+}
+// how many of his games came to the position before move `n` of `moves` in as many moves, by any order, and played that move there
+export function playedUpTo(games, side, moves, n) {
+  const want = after(moves, n - 1);
+  if (!want) return 0;
+  return hisGames(games, side).filter(g => g.san.length >= n && g.san[n - 1] === moves[n - 1] && after(g.san, n - 1) === want).length;
 }
 
 /* ---------- his notes ---------- */
@@ -84,6 +103,15 @@ const goneIn = docs => new Set(docs.flatMap(d => Object.keys(d.gone || {})));
 // the entries that count: [`<move>.<import>`, entry], without those of an import that was undone
 const liveNotes = docs => { const gone = goneIn(docs); return docs.flatMap(d => Object.entries(d.notes || {})).filter(([, e]) => e && typeof e.t === 'string' && !gone.has(e.imp)); };
 const moveOf = k => k.slice(0, k.lastIndexOf('.'));
+// the imports these documents still hold notes of: -> [{ imp, n: the moves with one, at }] ("Your changes" lists those that added no line here)
+export function noteImports(docs) {
+  const by = new Map();
+  for (const [k, e] of liveNotes(docs)) {
+    const r = by.get(e.imp) || by.set(e.imp, { imp: e.imp, moves: new Set(), at: 0 }).get(e.imp);
+    r.moves.add(moveOf(k)); r.at = Math.max(r.at, e.at || 0);
+  }
+  return [...by.values()].map(r => ({ imp: r.imp, n: r.moves.size, at: r.at }));
+}
 // of these notes, those whose words no document has on that move
 export function freshNotes(docs, notes) {
   const said = new Map();
