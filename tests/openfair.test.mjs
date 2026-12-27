@@ -59,6 +59,12 @@ test('a slow engine: its start is no part of the wait, a check of 2 s is waited 
   const dead = async () => { throw new Error('no engine'); };
   dead.up = async () => { throw new Error('Engine did not start'); };
   assert.equal(await alsoGood({ ...q, san: 'Be2', search: dead }), null, 'it never starts');
+  // an engine that keeps crashing: one fresh start for the move asked, not one after another
+  let asks = 0, restarts = 0;
+  const crashing = async () => { asks++; throw new Error('crashed'); };
+  crashing.up = async () => {}; crashing.restart = () => { restarts++; };
+  assert.equal(await alsoGood({ ...q, san: 'h3', search: crashing }), null);
+  assert.deepEqual([asks, restarts], [2, 1]);
 });
 
 test('the engine: a move as good as the line\'s is not a miss, a worse one is (Max Lange 8.fxg7, Evans 7.O-O)', { skip: !haveLite() && 'no engine' }, async () => {
