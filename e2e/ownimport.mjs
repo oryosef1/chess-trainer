@@ -1,0 +1,272 @@
+// Import a PGN (docs/specs/2026-12-27-own-openings.md, step 2): paste and file, the report, White and Black, too many lines, a text with
+// nothing in it, a chapter named with HTML (plain text), Add, Undo, the starter lines off and on, nothing of the file in a shared game or
+// in an address, and on a fake database: a reload and two devices. Every study here is made up.
+//   CT_E2E=ownimport node e2e/run.mjs   (CT_ONLY=phone-en picks devices; CT_SHOTS=<dir> saves the screens)
+import { Chess } from '../lib/chess.js';
+import { read } from '../js/gamelink.js';
+import { cleanName } from '../js/own.js';
+import { launch, errors, visibleEnglish, opponentNames, noHorizontalScroll, tapMore, openFold, barClick } from './helpers.mjs';
+import { dbServer, installFake } from './fakefb.mjs';
+
+const DEVICES = [['phone-en', true, 'en'], ['phone-he', true, 'he'], ['wide-en', false, 'en']];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+const MARK = 'Quillon';
+const NASTY = `${MARK} <img src=x onerror=window.__pwn=1>`;
+const NAMES = [`${MARK} open`, NASTY, `${MARK} queen side`];
+const tags = (chapter, more = '') => `[Event "${MARK} study: ${chapter}"]\n[ChapterName "${chapter}"]\n${more}\n`;
+const STUDY = [
+  tags(NAMES[0], '[Orientation "white"]\n') + `1. e4 e5 2. Nf3 (2. Nc3 Nc6 3. g3) Nc6 3. Bc4 {${MARK} note <b>bold</b>} Bc5 4. c3 (4. d3 Nf6) *`,
+  tags(NAMES[1], '[Orientation "black"]\n') + '1. e4 c6 2. d4 d5 3. e5 (3. Nc3 dxe4) Bf5 *',
+  tags(NAMES[2], '[Orientation "black"]\n') + '1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 *',
+  tags(`${MARK} ending`, '[SetUp "1"]\n[FEN "8/8/8/8/8/8/4k3/4K2R w - - 0 1"]\n') + '1. Rh2+ *',
+].join('\n\n');
+const SECOND = tags(`${MARK} second`, '[Orientation "white"]\n') + '1. e4 e5 2. Bc4 Nc6 3. Qf3 *';
+
+// two chapters of some 600 lines each, more than 1000 together: Black's answers branch (10, then every one, then three), White plays one move
+function bigStudy() {
+  const chapter = (name, from) => {
+    const c = new Chess();
+    c.move('e4');
+    let left = 750;
+    const grow = (depth, replies) => {
+      const kids = [];
+      for (const b of replies) {
+        if (!left) break;
+        const black = `${c.moveNumber()}... ${b}`;
+        c.move(b);
+        const white = `${c.moveNumber()}. ${c.moves()[0]}`;
+        c.move(c.moves()[0]);
+        const next = depth < 2 ? grow(depth + 1, c.moves().slice(0, depth ? 3 : 40)) : [];
+        if (depth === 2) left--;
+        kids.push({ black, white, next });
+        c.undo(); c.undo();
+      }
+      return kids;
+    };
+    // (PGN: a bracket stands in place of the move before it: the other answers come right after the first, then White's move to it)
+    const write = kids => {
+      if (!kids.length) return '';
+      const [a, ...others] = kids;
+      return ` ${a.black}${others.map(o => ` (${o.black} ${o.white}${write(o.next)})`).join('')} ${a.white}${write(a.next)}`;
+    };
+    return tags(name, '[Orientation "white"]\n') + '1. e4' + write(grow(0, c.moves().slice(from, from + 10))) + ' *';
+  };
+  return chapter(`${MARK} big one`, 0) + '\n\n' + chapter(`${MARK} big two`, 10);
+}
+
+export async function ownimport({ url, browser }) {
+  let fails = 0;
+  const check = (name, ok, info = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ownimport: ${name}${ok ? '' : '  <= ' + String(info).slice(0, 400)}`); };
+  const only = process.env.CT_ONLY ? process.env.CT_ONLY.split(',') : null, shots = process.env.CT_SHOTS || null;
+  const ign = [...opponentNames(), ...NAMES.map(cleanName), `${MARK} second`, `${MARK} study`, MARK, 'PGN'];
+  const big = bigStudy();
+
+  for (const [dev, phone, lang] of DEVICES) {
+    if (only && !only.includes(dev)) continue;
+    const en = lang === 'en';
+    const device = async () => {
+      const d = await launch({ phone, lang, baseURL: url, browser }), page = d.page;
+      const asked = [];
+      page.on('request', r => asked.push(r.url()));
+      await d.ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin }).catch(() => {});
+      const go = async (h, ms = 1000) => { await page.evaluate(() => { location.hash = 'today'; }); await sleep(400); await page.evaluate(x => { location.hash = x; }, h); await sleep(ms); };
+      const tap = async sel => { await page.waitForSelector(sel, { timeout: 30000 }); await page.evaluate(q => document.querySelector(q)?.scrollIntoView({ block: 'center' }), sel); await sleep(200); if (phone) await page.tap(sel); else await page.click(sel); await sleep(350); };
+      const more = async (sel, fold) => { await openFold(page, fold); await tapMore(page, sel); await sleep(700); };
+      const snap = async name => { if (shots) await page.screenshot({ path: `${shots}/ownimport-${dev}-${name}.png` }); };
+      const mv = async san => {
+        const fen = await page.evaluate(() => window.__tb.fen()), m = new Chess(fen).move(san);
+        await page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t }), [m.from, m.to]); await sleep(450);
+      };
+      const toStart = async () => { for (let i = 0; i < 40 && await page.$('#view #aprev:not([disabled])'); i++) await tap('#view #aprev'); };
+      // the sheet as he sees it: its title, its text, how many main buttons are in sight, and whether it scrolls sideways
+      const sheet = () => page.evaluate(() => {
+        const s = document.querySelector('#ownsheet');
+        if (!s) return null;
+        const main = [...s.querySelectorAll('.shacts button:not(.alt)')].filter(b => b.checkVisibility()).map(b => b.id);
+        return { title: s.querySelector('.sh b').textContent, text: s.querySelector('.sheet').innerText, main, wide: s.querySelector('.sheet').scrollWidth > s.querySelector('.sheet').clientWidth + 1 };
+      });
+      const fine = async (what, root = '#ownsheet') => {
+        const s = await noHorizontalScroll(page);
+        check(`${dev} ${what}: no sideways scroll`, s.ok, `${s.scrollWidth}>${s.clientWidth}`);
+        if (root === '#ownsheet') { const h = await sheet(); check(`${dev} ${what}: one main button at most, the sheet not wider than itself`, h && h.main.length <= 1 && !h.wide, JSON.stringify(h && [h.main, h.wide])); }
+        if (en) return;
+        await sleep(300);
+        const left = (await visibleEnglish(page, ign, root)).filter(x => !/^[\w-]+$/.test(x));
+        check(`${dev} ${what}: no English left`, !left.length, JSON.stringify(left.slice(0, 6)));
+      };
+      // no element came out of a name in the file, and its script did not run
+      const plain = async what => {
+        const bad = await page.evaluate(() => ({ ran: window.__pwn || 0, imgs: document.querySelectorAll('img[src="x"], [onerror]').length }));
+        check(`${dev} ${what}: a name with HTML in it is only text`, !bad.ran && !bad.imgs, JSON.stringify(bad));
+      };
+      const lines = () => page.evaluate(() => Object.fromEntries(Object.entries(window.__ct.TREES).filter(([, T]) => !T.off).map(([k, T]) => [k, T.P.map(P => ({ moves: P.moves, own: !!P.own, group: P.group || '' }))])));
+      const open = async () => { await go('openings'); await more('#ownimport', 'opmore'); await page.waitForSelector('#ownsheet #oitext', { timeout: 30000 }); };
+      const paste = async text => { await page.fill('#oitext', text); await tap('#oicheck'); await page.waitForSelector('#ownsheet #oiadd', { state: 'attached', timeout: 90000 }); await sleep(500); };
+      const file = async text => { await page.setInputFiles('#oiinput', { name: 'study.pgn', mimeType: 'application/x-chess-pgn', buffer: Buffer.from(text) }); await page.waitForSelector('#ownsheet #oiadd', { state: 'attached', timeout: 90000 }); await sleep(500); };
+      const addLabel = () => page.evaluate(() => { const b = document.querySelector('#oiadd'); return b && !b.hidden ? b.textContent : ''; });
+      return { ...d, asked, go, tap, more, snap, mv, toStart, sheet, fine, plain, lines, open, paste, file, addLabel, errs: errors(page) };
+    };
+
+    /* ---- a fresh profile (the starter repertoire), memory mode ---- */
+    {
+      const d = await device(), { page, go, tap, more, snap, mv, toStart, sheet, fine, plain, lines, open, paste, file, addLabel, errs, asked } = d;
+      try {
+        await page.goto(`${url}/?dev&fresh#openings`);
+        await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 90000 });
+        await sleep(1200); errs.clear();
+        const before = await lines();
+
+        // 1. the first screen: one main button, the file; with text, the check
+        await open();
+        let s = await sheet();
+        check(`${dev} first screen: the main button is the file`, s.main.join() === 'oifile' && (!en || s.title === 'Bring your own lines'), JSON.stringify(s));
+        await snap('start'); await fine('the first screen');
+        await page.fill('#oitext', 'this is not a game at all, only words');
+        check(`${dev} with text the main button is the check`, (await sheet()).main.join() === 'oicheck');
+        await tap('#oicheck'); await page.waitForSelector('#ownsheet #oiadd', { state: 'attached', timeout: 60000 }); await sleep(500);
+        s = await sheet();
+        check(`${dev} nothing usable: it says so and offers no Add`, !(await addLabel()) && !s.main.length && (!en || s.title === 'No lines found in this text.'), JSON.stringify(s));
+        await snap('nothing'); await fine('nothing usable');
+        await tap('#ownx');
+
+        // 2. the report of a pasted study
+        await open(); await paste(STUDY);
+        s = await sheet();
+        check(`${dev} the report says how many lines in how many chapters`, !en || s.title === '4 lines in 3 chapters', s.title);
+        check(`${dev} Add is its one main button`, s.main.join() === 'oiadd' && (!en || (await addLabel()) === 'Add 4 lines'), JSON.stringify([s.main, await addLabel()]));
+        check(`${dev} the starter lines are turned off unless he keeps them`, await page.evaluate(() => document.querySelector('#oistart [data-v="off"]').getAttribute('aria-pressed') === 'true'));
+        await snap('report'); await fine('the report');
+        await tap('#oichsum'); await tap('#oithsum');
+        s = await sheet();
+        check(`${dev} the chapters are listed by name, the HTML as letters`, s.text.includes(cleanName(NASTY)) && s.text.includes(NAMES[0]), s.text.slice(0, 300));
+        check(`${dev} no comment of the file is shown`, !s.text.includes('bold'), s.text.slice(0, 300));
+        check(`${dev} the things to know: the set-up chapter and the two moves`, !en || (s.text.includes('1 chapter starts from a set-up position and is left out.') && s.text.includes('In 2 positions you have two moves.')), s.text);
+        await plain('the report'); await snap('report-open'); await fine('the report with everything open');
+        // White or Black, chapter by chapter and all at once
+        const colors = () => page.$$eval('#oichlist button[data-k]', a => a.map(b => b.textContent));
+        const c0 = await colors();
+        await tap('#oichlist button[data-k="0"]');
+        check(`${dev} a chapter's colour can be turned`, (await colors())[0] !== c0[0] && (await colors())[1] === c0[1], JSON.stringify(await colors()));
+        await tap('#oicolor [data-v="b"]');
+        check(`${dev} "You play: Black" turns every chapter`, new Set(await colors()).size === 1, JSON.stringify(await colors()));
+        await tap('#oichlist button[data-k="0"]');
+        check(`${dev} both colours again: four lines`, (await colors()).join() === c0.join() && (!en || (await addLabel()) === 'Add 4 lines'), JSON.stringify([await colors(), await addLabel()]));
+        await tap('#oinone');
+        s = await sheet();
+        check(`${dev} no chapters chosen: it says so and offers no Add`, !(await addLabel()) && (!en || s.title === 'No lines chosen.'), JSON.stringify(s.title));
+        await tap('#oiall');
+
+        // 3. Add, then Undo
+        await tap('#oiadd');
+        s = await sheet();
+        check(`${dev} added: one main button, and Undo`, s.main.join() === 'oilearn' && !!(await page.$('#ownundo')) && (!en || s.title === '4 lines added.'), JSON.stringify(s));
+        await snap('added'); await fine('added');
+        const after = await lines(), mine = Object.values(after).flat().filter(x => x.own);
+        check(`${dev} the four lines are in the openings, with their chapters`, mine.length === 4 && mine.every(x => x.group.startsWith(MARK)), JSON.stringify(mine));
+        const names = await page.evaluate(() => Object.values(window.__ct.TREES).filter(T => !T.off && T.own).map(T => T.name));
+        check(`${dev} an opening with only his lines is not called the starter's`, names.length === 3 && !names.some(n => /Starter/.test(n)), JSON.stringify(names));
+        check(`${dev} White and Black both`, after.white.length === 1 && after.white[0].own && Object.entries(after).filter(([k]) => k !== 'white').flatMap(([, v]) => v).filter(x => x.own).length === 3, JSON.stringify(after.white));
+        await tap('#ownundo');
+        check(`${dev} Undo takes the whole import away and gives the starter lines back`, JSON.stringify(await lines()) === JSON.stringify(before));
+
+        // 4. the same from a file; the opening's page, its switch for the starter lines
+        await open(); await file(STUDY);
+        check(`${dev} a file reads as the pasted text does`, !en || (await addLabel()) === 'Add 4 lines', await addLabel());
+        await tap('#oiadd'); await tap('#ownx');
+        const route = await page.evaluate(() => window.__ct.TREES.white.route);
+        await go(route, 1500);
+        await page.evaluate(() => { for (const x of document.querySelectorAll('#view details[data-ch]')) x.open = true; }); await sleep(500);
+        await plain('the opening page'); await snap('opening'); await fine('the opening page with a file\'s lines', '#view');
+        await openFold(page, 'opmore');
+        const sw = () => page.evaluate(() => document.querySelector('#view #ownbase')?.getAttribute('aria-checked') || null);
+        check(`${dev} the page has the switch for the starter lines, off`, (await sw()) === 'false', await sw());
+        await page.evaluate(() => document.querySelector('#view #ownbase').scrollIntoView({ block: 'center' })); await sleep(300);
+        await snap('switch'); await fine('the switch', '#view');
+        await tap('#view #ownbase'); await sleep(900);
+        const withStarters = (await lines()).white;
+        // (his line may now be the start of one of the app's: then that one plays it)
+        check(`${dev} on: the app's lines are asked again, his move stays`, withStarters.some(x => !x.own) && withStarters.some(x => `${x.moves} `.startsWith('e4 e5 Nf3 Nc6 Bc4 Bc5 c3 ')) && (await sw()) === 'true', JSON.stringify([withStarters.length, await sw()]));
+        await openFold(page, 'opmore'); await tap('#view #ownbase'); await sleep(900);
+        check(`${dev} off again`, (await lines()).white.every(x => x.own));
+
+        // 5. nothing of the file goes into a shared game, a shared PGN or an address
+        await go('analysis', 1800); await toStart();
+        for (const m of ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'c3']) await mv(m);
+        await sleep(1200);
+        await barClick(page, '.topbar .shr', { tap: phone });
+        await page.waitForSelector('#shsheet #sh-link', { state: 'attached', timeout: 30000 });
+        await page.evaluate(() => { const x = document.querySelector('#sh-more'); if (x) x.open = true; }); await sleep(500);
+        const shared = await page.evaluate(() => ({ all: document.querySelector('#shsheet').innerHTML, pgn: document.querySelector('#sh-text')?.value || '', href: document.querySelector('#sh-li')?.href || '' }));
+        await tap('#sh-link'); await sleep(500);
+        const copied = await page.evaluate(() => navigator.clipboard.readText()).catch(() => '');
+        const g = read((copied.split('#g=')[1] || '').split(/\s/)[0]);
+        check(`${dev} the shared game link holds the moves`, !!g && g.san.join(' ') === 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3', JSON.stringify([copied.slice(0, 200), g]));
+        check(`${dev} no name or note from the file in the shared link or PGN`, shared.pgn.includes('Bc4') && ![shared.all, shared.pgn, decodeURIComponent(shared.href), copied, JSON.stringify(g)].some(x => x.includes(MARK) || x.includes('onerror')), JSON.stringify([shared.pgn, shared.href.slice(0, 200)]));
+        await page.keyboard.press('Escape'); await sleep(300);
+        check(`${dev} no name or note from the file in any address asked for`, !asked.concat(page.url()).some(u => /quillon|onerror/i.test(u)), asked.filter(u => /quillon|onerror/i.test(u)).join(' '));
+        await plain('the analysis board');
+
+        // 6. "Your changes": one row for the import, and its Undo
+        await go('openings');
+        await more('#ownlist', 'opmore');
+        const rows = await page.$$eval('#ownrows .item', a => a.map(x => x.innerText.replace(/\s+/g, ' ')));
+        check(`${dev} "Your changes" has one row an opening for the import`, rows.length === 3, JSON.stringify(rows));
+        await snap('changes'); await fine('the list', '#ownsheet');
+        for (let i = 0; i < 6 && await page.$('#ownrows [data-u="0"]'); i++) await tap('#ownrows [data-u="0"]');
+        await tap('#ownx');
+        check(`${dev} after their Undo the lines are as before`, JSON.stringify(await lines()) === JSON.stringify(before), JSON.stringify((await lines()).white.slice(0, 3)));
+
+        // 7. too many lines: told, and fewer chapters chosen
+        await open(); await file(big);
+        s = await sheet();
+        check(`${dev} more than 1,000 lines: told, and no Add`, !(await addLabel()) && (!en || /\b1[0-9]{3} lines\. Choose chapters, up to 1000\./.test(s.text)), s.text.slice(0, 300));
+        await snap('toomany'); await fine('too many lines');
+        await tap('#oichlist .oich:nth-child(2) input'); await sleep(1500);
+        check(`${dev} with one chapter of them it can be added`, !en || /^Add [5-7]\d\d lines$/.test(await addLabel()), await addLabel());
+        await snap('toomany-one'); await fine('one chapter of them');
+        await tap('#ownx');
+        check(`${dev} no page or console error`, errs.list.length === 0, errs.list.join(' | '));
+      } catch (e) { check(`${dev} the walk on a fresh profile ran`, false, e.message.split('\n')[0]); await snap('broke'); }
+      await d.close();
+    }
+
+    /* ---- a database: a reload, two devices ---- */
+    {
+      const db = await dbServer(0, { meta: { v: 1, ccUser: 'own_fixture', games: 'rapid', cfg: 1, rules: false, xp: { total: 10 }, startedAt: Date.now() - 20 * 864e5, introDone: true }, games: {}, reviews: {}, deck: {} });
+      const ready = async page => { await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0 && !document.querySelector('#view .skel'), null, { timeout: 120000 }); await sleep(1500); };
+      const openDb = async () => {
+        const d = await device();
+        await installFake(d.ctx);
+        await d.page.route('https://api.chess.com/**', r => r.fulfill({ status: 200, contentType: 'application/x-chess-pgn', headers: { 'access-control-allow-origin': '*' }, body: '' }));
+        await d.page.goto(`${url}/?fscache=1&fsurl=${encodeURIComponent(db.url)}&dev=1#openings`, { waitUntil: 'commit' });
+        await ready(d.page);
+        return d;
+      };
+      const docs = () => Object.entries(db.data.deck || {}).filter(([k]) => k.startsWith('own-')).map(([, v]) => (v && v.__json ? JSON.parse(v.__json) : v));
+      const count = () => docs().reduce((n, doc) => n + Object.values(doc.lines || {}).filter(e => !e.off).length, 0);
+      const until = async f => { for (let i = 0; i < 200; i++) { if (f()) return true; await sleep(100); } return false; };
+      let A = null, B = null;
+      try {
+        A = await openDb(); B = await openDb();
+        await A.open(); await A.paste(STUDY); await A.tap('#oiadd'); await A.tap('#ownx');
+        // (six lines of the file are kept, also the two that stop at a second move: a later change of his can bring them in)
+        check(`${dev} database: the file's lines are written`, await until(() => count() === 6), JSON.stringify(docs()).slice(0, 400));
+        // B was loaded before that and brings a file of its own
+        await B.open(); await B.paste(SECOND); await B.tap('#oiadd'); await B.tap('#ownx');
+        check(`${dev} two devices: both imports are in the database`, await until(() => count() === 7), count());
+        // one move is asked in the position both files answer, the other two count as right
+        const state = d => d.page.evaluate(() => { const T = window.__ct.TREES.white, pos = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq'; return { asked: T.P.filter(P => P.own).map(P => P.moves), also: [...((T.also && T.also.get(pos)) || [])].sort(), starters: T.P.some(P => !P.own) }; });
+        const want = x => x.asked.join() === 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3' && x.also.join() === 'Bc4,Nc3' && !x.starters;
+        await A.page.reload({ waitUntil: 'commit' }); await ready(A.page);
+        check(`${dev} reload: the first device has both imports`, want(await state(A)), JSON.stringify(await state(A)));
+        await B.page.reload({ waitUntil: 'commit' }); await ready(B.page);
+        check(`${dev} reload: and so has the second`, want(await state(B)), JSON.stringify(await state(B)));
+        check(`${dev} no page or console error (database)`, !A.errs.list.length && !B.errs.list.length, [...A.errs.list, ...B.errs.list].join(' | '));
+      } catch (e) { check(`${dev} the walk on a database ran`, false, e.message.split('\n')[0]); if (A) await A.snap('broke-db'); }
+      for (const d of [A, B]) if (d) await d.close();
+      await db.close();
+    }
+  }
+  return fails;
+}
