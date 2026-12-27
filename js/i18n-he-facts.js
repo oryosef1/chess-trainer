@@ -151,6 +151,10 @@ Object.assign(E, {
     '⟦0⟧ מציב את ה⟦1⟧ בשורה ה־⟦2⟧, שם הוא מגן על ה⟦3⟧ שלך ב־⟦4⟧. כשה⟦5⟧ זז, ה⟦6⟧ נותן שח.',
   '⟦0⟧ puts the ⟦1⟧ on the ⟦2⟧th rank with check. When his ⟦3⟧ moves, the ⟦4⟧ attacks his ⟦5⟧ on ⟦6⟧.':
     '⟦0⟧ מציב את ה⟦1⟧ בשורה ה־⟦2⟧ עם שח. כשה⟦3⟧ שלו זז, ה⟦4⟧ תוקף את ה⟦5⟧ שלו ב־⟦6⟧.',
+  // the same course texts for someone who does not play that opening (js/courses.js `own`)
+  'The Accelerated Dragon, met by ⟦0⟧. White\'s pawns on ⟦1⟧ and ⟦2⟧ grip the ⟦3⟧ square.': 'הדרקון המואץ, מול ⟦0⟧. הרגלים של הלבן ב־⟦1⟧ וב־⟦2⟧ אוחזים במשבצת ⟦3⟧.',
+  'A Caro-Kann Advance. Black to move. Same idea: strike at the base.': 'קארו-קאן מתקדמת. תור השחור. אותו רעיון: תכה בבסיס.',
+  '...⟦0⟧ hits ⟦1⟧, the base. Next come ...⟦2⟧ and ...⟦3⟧, piling up on ⟦4⟧. This is the main plan in the French and in the Caro-Kann Advance.': '...⟦0⟧ תוקף את ⟦1⟧, הבסיס. אחר כך באים ...⟦2⟧ ו־...⟦3⟧, ולוחצים על ⟦4⟧. זו התוכנית המרכזית בצרפתית ובקארו-קאן המתקדמת.',
   'Your Accelerated Dragon, met by ⟦0⟧. White\'s pawns on ⟦1⟧ and ⟦2⟧ grip the ⟦3⟧ square.': 'הדרקון המואץ שלך, מול ⟦0⟧. הרגלים של הלבן ב־⟦1⟧ וב־⟦2⟧ אוחזים במשבצת ⟦3⟧.',
   '...⟦0⟧ trades a pair of knights, so you have one piece less to squeeze into a small space. After ⟦1⟧, your ⟦2⟧ aims at ⟦3⟧ behind the ⟦4⟧ ⟦5⟧: when the ⟦6⟧ moves, it hits the ⟦7⟧.':
     '...⟦0⟧ מחליף זוג פרשים, אז יש לך כלי אחד פחות לדחוס במקום קטן. אחרי ⟦1⟧ ה⟦2⟧ שלך מכוון ל־⟦3⟧ מאחורי ה⟦5⟧ ב־⟦4⟧: כשה⟦6⟧ זז, הוא תוקף את ה⟦7⟧.',

@@ -2261,7 +2261,7 @@ export const WPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "Keep d4 strong with Be3, Nbd2 and c3 or c4. If Black takes on d4, take back with the knight and use the d4 square. You know the Black side of this line from your Caro-Kann: use it to guess his plans. Black's other tries (4...h5, 4...Qb6, 5...Ne7, 8...dxc4) have their own pieces.",
+   "text": "Keep d4 strong with Be3, Nbd2 and c3 or c4. If Black takes on d4, take back with the knight and use the d4 square. This is a Caro-Kann Advance: think what Black wants here to guess his plans. Black's other tries (4...h5, 4...Qb6, 5...Ne7, 8...dxc4) have their own pieces.",
    "q": "Why can't the knight go to h4 to chase the bishop here?",
    "options": [
     "The queen on d8 takes it",

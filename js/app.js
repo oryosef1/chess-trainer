@@ -6701,7 +6701,7 @@ const MODEL_KINDS = {
   'iqp-against': { name: 'Playing against the isolated d-pawn', idea: 'Block the square in front of the pawn with a knight, trade pieces (minor pieces first), then win the pawn in the endgame. The fewer pieces, the weaker the pawn.' },
   centre: { name: 'The big centre', idea: 'Two pawns side by side in the centre take space. Keep them protected, then push one to open lines or to drive pieces back.' },
   carlsbad: { name: 'The minority attack', idea: 'White pushes his two queenside pawns (b4-b5) against Black\'s three to leave Black with a weak pawn on c6 or a backward pawn. Then rooks and knights attack it.' },
-  'chain-black': { name: 'Attacking the pawn chain (as Black)', idea: 'Against White\'s d4-e5 chain, strike at the base: ...c5, then ...Nc6, ...Qb6 and ...Nf5 or ...Ne7-f5 on d4. Later ...f6 hits the head. This is your Caro-Kann and French structure.' },
+  'chain-black': { name: 'Attacking the pawn chain (as Black)', idea: 'Against White\'s d4-e5 chain, strike at the base: ...c5, then ...Nc6, ...Qb6 and ...Nf5 or ...Ne7-f5 on d4. Later ...f6 hits the head. This is the structure of the Caro-Kann Advance and the French.' },
   'chain-white': { name: 'The pawn chain (as White)', idea: 'With the chain on d4 and e5, White has space on the kingside. Keep d4 safe, then attack with f4-f5 or pieces against Black\'s king.' },
   oppcastle: { name: 'Opposite-side castling', idea: 'Kings on opposite sides: a race. Throw your pawns at his king to open files, and bring rooks and queen to them. Speed matters more than a pawn.' },
   // games of an opening he learns: `tree` is the opening page that offers them (mastersRow)
@@ -10562,7 +10562,8 @@ function vCourse(L, i, score) {
       S.fromPlan = true; // (only the plan leads here: after a reload its end still says "Next in plan")
     }
   }
-  const st = L.steps[i]; if (!st) { AT.clear(flow); return courseFinish(L, score); }
+  let st = L.steps[i]; if (!st) { AT.clear(flow); return courseFinish(L, score); }
+  if (st.own && (SR.effRep(S.meta) || {})[st.own.slot] === st.own.id) st = { ...st, ...st.own.say }; // "your <opening>" only when he plays it
   if (L.inParts && i >= daily().convTo) return partDone(L, i, score);
   const keep = () => { AT.save(flow, cid, i, { by: score.by }); if (L.inParts) keepPlace(L.id, i, score.by); };
   keep();

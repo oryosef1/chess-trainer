@@ -9,7 +9,7 @@ export const DPIECES = [
   "moves": "d4 d5",
   "from": 0,
   "why": {
-   "d5": "Take your share of the centre and stop e4. Later your pawns come to c6 and e6, like in your Caro-Kann."
+   "d5": "Take your share of the centre and stop e4. Later your pawns come to c6 and e6, like in the Caro-Kann."
   },
   "quiz": {
    "before": "d5",
@@ -1039,7 +1039,7 @@ export const DPIECES = [
   "moves": "c4 c6 Nf3 d5 e3 Nf6 Nc3 e6",
   "from": 0,
   "why": {
-   "c6": "Prepare ...d5, the same setup as your Slav and Caro-Kann.",
+   "c6": "Prepare ...d5, the same setup as the Slav and the Caro-Kann.",
    "d5": "Take the centre.",
    "Nf6": "Develop and guard d5.",
    "e6": "Solid: a Semi-Slav setup. Next ...Nbd7 and ...Bd6."
