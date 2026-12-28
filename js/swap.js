@@ -13,6 +13,7 @@ const isStaticId = id => /^swap-p\d+$/.test(id);
 
 // How hard an item is, as a rating: 1300 + 100 per capture beyond 2 (up to 4 captures) + 150 for an x-ray or a pin + 150 for a capture that looks like a win and is not.
 export function swapRating(it) {
+  if (it.level) return it.level; // an easy item carries its own (data/easy-swap.json)
   const n = Math.min(it.seqLen || 2, 4);
   return Math.min(1900, 1300 + 100 * Math.max(0, n - 2) + (it.flags && (it.flags.xray || it.flags.pin) ? 150 : 0) + (it.naive > 0 && it.net < 0 ? 150 : 0));
 }
@@ -71,11 +72,12 @@ export function gameItem(g, ply, role, { kind = null } = {}) {
   } };
 }
 
-// ---- static items (data/swaps.json: [{ n, fen, uci }]) ----
+// ---- static items (data/swaps.json and data/easy-swap.json: [{ n, fen, uci, level? }]) ----
+export const EASY_SWAP_FROM = 100000; // the easy rows are numbered from here, so a card says which file holds it
 export function staticItem(row) {
   const S = swapOf(row.fen, row.uci); if (!S) return null;
   return { id: staticId(row.n), src: 'static', kind: S.net <= 0 ? 'trouble' : 'fine', fen: row.fen, uci: row.uci, san: S.seq[0].san, me: row.fen.split(' ')[1],
-    net: S.net, naive: S.naive, taken: S.taken, seqLen: S.seq.length, flags: S.flags, stopAt: S.stopAt, free: S.seq.length === 1, keep: null };
+    net: S.net, naive: S.naive, taken: S.taken, seqLen: S.seq.length, flags: S.flags, stopAt: S.stopAt, free: S.seq.length === 1, keep: null, ...(row.level ? { level: row.level } : {}) };
 }
 // the full facts of an item (the swap itself), re-played from its position
 export const swapFacts = it => swapOf(it.fen, it.uci);

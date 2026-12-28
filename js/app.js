@@ -107,7 +107,7 @@ import { bcActive, bcToRetire, bcId, blunderItem, blunderPool, safeCandidates, s
 import { lineFen, canPick, tapMove, peekDelta, PEEK_MS } from './calcline.js';
 import { T } from './bctext.js';
 import { swapOf } from './see.js';
-import { swapId, staticId, gameItem, staticItem, itemAt as swapItemAt, swapChips, swapRating, swapCandidates, pickItems, playoutNew, playoutMoves, playoutPlay, playoutStop, playoutRight, needsTakeKeep, takeKeepAnswer, swapFacts } from './swap.js';
+import { swapId, staticId, gameItem, staticItem, itemAt as swapItemAt, swapChips, swapRating, swapCandidates, pickItems, playoutNew, playoutMoves, playoutPlay, playoutStop, playoutRight, needsTakeKeep, takeKeepAnswer, swapFacts, EASY_SWAP_FROM } from './swap.js';
 import { T as ST, swapSteps, swapExplain } from './swaptext.js';
 import { servedByDrill, punShown, looseSaysAll, punNewLeft, idPly, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, isPzGame, pzPid, pzItemId, pzItem, pzGame, pzRec, pzChoose, legalCount, convNumbers, convRating, pickConv, pickSpare, looseFree, looseOf, holdFloor, holdStep, holdStart, HOLD_MOVES, capturesOfMoved, holdTB, holdFloorAfter, rookNext } from './conv.js';
 import { T as CT } from './convtext.js';
@@ -115,12 +115,12 @@ import { judgeWin, mayWin, ownProof, provenWin, proofSays, creditFor, CLEAR_WIN 
 import { convLessonSteps } from './convlesson.js';
 import { threatStands, punSay, extendLine, betterWas } from './facts.js';
 import { moveWords, threatWords } from './anacoach.js';
-import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, stopClaim, smallerThreat, ownerOf, thrQueue, refMoves, thrSearchGame, THR_V, THR_DAY, THR_PLAN } from './threat.js';
+import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, stopClaim, smallerThreat, ownerOf, thrQueue, refMoves, thrSearchGame, THR_V, THR_DAY, THR_PLAN, EZ, isEasyGame, easyThrGame, easyThrItem } from './threat.js';
 import { T as TT } from './thrtext.js';
 import { makeReplyUI } from './replyui.js';
 import { makeSlowUI } from './slowpzui.js'; // Slow puzzles (#slow): 5 a day, no clock (docs/specs/2026-12-22-slow-puzzles.md)
 import { slowStatus, siteRating, NEW_LEVEL } from './slowpz.js';
-import { ratedLevel, playerLevel, isLow, weakCoach, weakStart, weakNext, drillStart, nextDrillRating, nearEnough, askThreat, missRun } from './level.js';
+import { ratedLevel, playerLevel, isLow, weakCoach, weakStart, weakNext, drillStart, nextDrillRating, nearEnough, askThreat, missRun, easyDrill } from './level.js';
 import { atOnce, weakMove } from './weakbot.js';
 import { T as RCT } from './replytext.js';
 import { makeStructUI } from './structui.js';
@@ -9048,9 +9048,11 @@ const drillState = () => {
   return drillRating(D, 1400);
 };
 // a drill with no answer yet starts near the player (js/level.js drillStart); one with answers keeps its rating
-function drillRating(D, usual) {
+// own: the drill has easy questions of its own (swap, threats, punish), so an unanswered one starts from his level, not from a puzzle
+// rating (puzzles are solved with all the time he likes, and one above 1100 would skip the easy questions)
+function drillRating(D, usual, own = false) {
   if (!Number.isFinite(D.games)) D.games = 0; if (!Number.isFinite(D.right)) D.right = 0;
-  if (!D.games) D.rating = drillStart(knownLevel(), S.meta.puz, usual); else if (!Number.isFinite(D.rating)) D.rating = usual;
+  if (!D.games) D.rating = drillStart(knownLevel(), own ? null : S.meta.puz, usual); else if (!Number.isFinite(D.rating)) D.rating = usual;
   return D;
 }
 // the levels a puzzle item may have: a beginner's drill takes easier puzzles too
@@ -9414,8 +9416,32 @@ function bcCourse(L) {
 // on the real position, graded on a deep search. Items from js/threat.js, sentences from js/thrtext.js (Hebrew in js/i18n-he-thr.js).
 const thrState = () => {
   const D = S.meta.thrDrill && typeof S.meta.thrDrill === 'object' ? S.meta.thrDrill : (S.meta.thrDrill = {});
-  return drillRating(D, 1200);
+  return drillRating(D, 1200, true);
 };
+// a beginner's questions (data/easy-threats.json, tools/make_easy.mjs), loaded only when they are asked
+let THR_EASY = null; // puzzle id -> row
+const thrEasy = () => easyDrill(knownLevel(), thrState().rating);
+const thrGames = new Map();
+function thrGame(gameId) {
+  if (!isEasyGame(gameId)) return S.byId[gameId];
+  if (!thrGames.has(gameId)) { const row = THR_EASY && THR_EASY.get(gameId.slice(EZ.length)); if (row) thrGames.set(gameId, easyThrGame(row)); }
+  return thrGames.get(gameId);
+}
+async function ensureThrEasy() {
+  if (THR_EASY || !(thrEasy() || Object.values(S.deck).some(d => d.kind === 'thr' && isEasyGame(d.gameId)))) return;
+  try { THR_EASY = new Map((await (await fetch('data/easy-threats.json')).json()).items.map(r => [r.id, r])); } catch (e) { return; } // (his own still serve)
+  if (S.meta.thrEasyN !== THR_EASY.size) { S.meta.thrEasyN = THR_EASY.size; saveMeta(); }
+}
+// while the easy questions are on, a card of a harder one waits (it is back when the rating is); an easy card is never asked above LOW
+const thrAsks = d => (thrEasy() ? isEasyGame(d.gameId) : isLow(knownLevel()) || !isEasyGame(d.gameId));
+const thrEasyItem = row => easyThrItem(thrGame(EZ + row.id), row);
+// n easy ones he has not had, near his rating, 7 threats to 3 no-threat
+function thrEasyPick(n, taken) {
+  const pool = [...THR_EASY.values()].map(row => ({ id: thrId(EZ + row.id, 1), rating: row.level, row })).filter(x => !S.deck[x.id] && !taken.has(x.id));
+  const th = pool.filter(x => x.row.k !== 'none'), no = pool.filter(x => x.row.k === 'none'), D = thrState();
+  const nNo = Math.min(no.length, Math.round(n * 0.3)), nTh = Math.min(th.length, n - nNo);
+  return shuffle([...thrPick(th, D.rating, nTh), ...thrPick(no, D.rating, Math.min(no.length, n - nTh))]).map(x => thrEasyItem(x.row)).filter(Boolean);
+}
 // the engine for the threat searches (the e2e tests stub it on ?dev with fixture lines)
 const thrEngine = (fen, o) => (window.__ct && window.__ct.thrEngine ? Promise.resolve(window.__ct.thrEngine(fen, o)) : engine.search(fen, o));
 const thrAskSearch = () => engine.grading(window.__ct && (window.__ct.thrEngine || window.__ct.retrySearch)); // a grade of his move (see gradeSearch)
@@ -9429,11 +9455,11 @@ function thrPoolNow() {
   return thrCache;
 }
 const thrActive = d => !(d && d.retired);
-const thrDueCount = () => dueItems('thr').filter(d => thrActive(d) && S.byId[d.gameId]).length;
+const thrDueCount = () => dueItems('thr').filter(d => thrActive(d) && thrAsks(d) && (isEasyGame(d.gameId) || S.byId[d.gameId])).length;
 // new items not seen yet (from the cached pool size, as drill A: cheap)
 function thrNewLeft() {
   if (!S.games.length) return 0;
-  const c = S.meta.thrPoolN, seen = Object.values(S.deck).filter(x => x.kind === 'thr').length;
+  const easy = thrEasy(), c = easy ? S.meta.thrEasyN || 100 : S.meta.thrPoolN, seen = Object.values(S.deck).filter(x => x.kind === 'thr' && isEasyGame(x.gameId) === easy).length;
   return c == null ? 4 : Math.max(0, c - seen);
 }
 // today's two rows: at most 10 items a day, the due ones first, new ones only in the room left (at most 4)
@@ -9441,7 +9467,9 @@ const thrDay = (day = THR_DAY) => { const dl = daily(); return thrQueue({ due: t
 const thrLessonOpen = () => !!S.games.length && !S.deck['l-histhreats'];
 function thrDue() {
   const out = [];
-  for (const d of dueItems('thr')) { if (!thrActive(d)) continue; const g = S.byId[d.gameId]; if (!g || !S.cls[g.id]) continue; const it = thrItemAt(g, S.cls[g.id].events, d.ply); if (it) out.push(it); }
+  for (const d of dueItems('thr')) { if (!thrActive(d) || !thrAsks(d)) continue;
+    if (isEasyGame(d.gameId)) { const row = THR_EASY && THR_EASY.get(d.gameId.slice(EZ.length)), it = row && thrEasyItem(row); if (it) out.push(it); continue; }
+    const g = S.byId[d.gameId]; if (!g || !S.cls[g.id]) continue; const it = thrItemAt(g, S.cls[g.id].events, d.ply); if (it) out.push(it); }
   return out;
 }
 // a missed threat's item reads the game again, and Today asks for all of them: kept while the game's classification, evaluations and threat
@@ -9465,6 +9493,7 @@ function thrMissedOpen() {
 // n new items: 7 threats to 3 no-threat (what exists: one kind fills in for the other), near his drill rating
 function thrPickNew(n, taken = new Set()) {
   if (n <= 0) return [];
+  if (thrEasy() && THR_EASY) { const easy = thrEasyPick(n, taken); if (easy.length) return easy; }
   const P = thrPoolNow(), D = thrState(), fresh = x => !S.deck[x.id] && !taken.has(x.id) && !S.deck[bcId(x.gameId, x.ply)] && !S.deck[`p-${x.gameId}-${x.ply}`] && !deckHas(`pun-${x.gameId}-${x.ply}`);
   const th = P.threats.filter(fresh), no = P.nones.filter(fresh), nNo = Math.min(no.length, Math.round(n * 0.3)), nTh = Math.min(th.length, n - nNo);
   return shuffle([...thrPick(th, D.rating, nTh), ...thrPick(no, D.rating, Math.min(no.length, n - nTh))]);
@@ -9474,16 +9503,17 @@ async function vThrDrill(mode) {
   const h0 = location.hash, close = mode === 'fz' ? 'today' : 'tr-calc';
   view.innerHTML = `${topbar(TT.drill, { close })}${motion.skeleton('lesson')}`;
   await new Promise(r => setTimeout(r, 30)); if (location.hash !== h0) return; // the pool is built once: the skeleton shows meanwhile
+  await ensureThrEasy(); if (location.hash !== h0) return;
   let list;
   const cap = mode === 'due' || mode === 'new' ? planTake(mode === 'new' ? 'thrnew' : 'thr') : null;
   const size = S.fromPlan ? THR_PLAN : THR_DAY;   // inside the day's plan a session is shorter
   if (mode !== 'list' && !await drillSeed()) return;
-  const at = mode === 'list' ? null : drillKept(it => { const g = S.byId[it.gameId]; return !!(g && g.thr && g.thr.p[it.ply]); });
+  const at = mode === 'list' ? null : drillKept(it => { const g = thrGame(it.gameId); return !!(g && g.thr && g.thr.p[it.ply]); });
   if (at) list = [];
   else if (mode === 'due') list = thrDue().slice(0, cap ? cap.n : thrDay(size).due);
   else if (mode === 'new') list = thrPickNew(cap ? cap.n : thrDay(size).new);
   else if (mode === 'list' && S.thrList) { list = S.thrList; S.thrList = null; } // (the e2e tests: a chosen list)
-  else if (mode === 'fz') { const m = thrMissedOpen().slice(0, size); list = [...m, ...thrDue().filter(x => !m.some(y => y.id === x.id)).slice(0, size - m.length)]; list = [...list, ...thrPickNew(size - list.length, new Set(list.map(x => x.id)))]; }
+  else if (mode === 'fz') { const m = thrEasy() && THR_EASY ? [] : thrMissedOpen().slice(0, size); list = [...m, ...thrDue().filter(x => !m.some(y => y.id === x.id)).slice(0, size - m.length)]; list = [...list, ...thrPickNew(size - list.length, new Set(list.map(x => x.id)))]; }
   else { const due = thrDue().slice(0, size); list = [...due, ...thrPickNew(size - due.length, new Set(due.map(x => x.id)))]; }
   if (!at && !list.length) {
     const searched = S.games.some(g => g.thr && g.thr.p && Object.keys(g.thr.p).length);
@@ -9506,7 +9536,7 @@ function thrRun(o) {
       $('#hub').onclick = () => go(o.close); $('#again').onclick = o.again;
       return;
     }
-    const note = misses.ease(q, i, x => x.it.rating), cur = q[i], { it, replay } = cur, g = S.byId[it.gameId];
+    const note = misses.ease(q, i, x => x.it.rating), cur = q[i], { it, replay } = cur, g = thrGame(it.gameId);
     keep(i);
     thrAsk(it, g, {
       header: topbar(o.title, { sub: TT.drillRating(D.rating), ...drillCount(q, i), close: o.close }),
@@ -9534,7 +9564,7 @@ function thrGrade(it, ok, mult = 1, { s1 = false, s2 = false, secs = null } = {}
   const item = had || { id: it.id, kind: 'thr', gameId: it.gameId, ply: it.ply, due: localDate(), step: -1, reps: 0, lapses: 0 };
   S.deck[it.id] = item; grade(item, ok);
   if ((it.src === 'seen' || it.kind === 'none') && item.step >= 3 && !item.retired) { item.retired = true; store.put('deck', item.id, item).catch(() => {}); } // three rights in a row: retired
-  if (!had) { D.rating = nextDrillRating(drillRate, knownLevel(), D, it.rating, ok, mult); D.games++; if (ok) D.right++; }
+  if (!had) { D.rating = nextDrillRating(drillRate, knownLevel(), D, it.rating, ok, mult, it.src === 'easy'); D.games++; if (ok) D.right++; }
   const dl = daily(); dl.thr = (dl.thr || 0) + 1; if (!had) dl.thrNew = (dl.thrNew || 0) + 1;
   const L = (S.meta.thrLog ||= {}), d = (L[dl.date] ||= { items: 0, step1First: 0, step2First: 0, medianSecs: null, secs: [] });
   d.items++; if (s1) d.step1First++; if (s2) d.step2First++;
@@ -9603,7 +9633,7 @@ function thrAsk(it, g, { header, replay, half = 0, first = null, onHalf = null, 
     const rows = it.kind === 'none' ? [(F.net < 0 ? TT.temptLoses : TT.temptEven)(F.temptSan)] : [...thrTypeRows(F), ...narrate(T0.nm, T0.pv, me).lines];
     const two = it.kind === 'threat' && it.step2 && half !== 1;
     if (two && onHalf) onHalf({ ok1, mult, secs });
-    if (!two) { rows.push(thrGameRow(it, F)); if (!ok1 && !replay) rows.push(TT.comesBack); onGraded(ok1, mult, { s1: ok1, s2: false, secs }); }
+    if (!two) { if (it.src !== 'easy') rows.push(thrGameRow(it, F)); if (!ok1 && !replay) rows.push(TT.comesBack); onGraded(ok1, mult, { s1: ok1, s2: false, secs }); }
     const lead = ok1 ? '' : rows[0]; if (lead) rows.shift(); // a miss: what his threat does (or what the tempting move really gets him), at once
     $('#why').innerHTML = `${lead ? `<p class="lead">${esc(lead)}</p>` : ''}${moreBox(`<div class="helpbox ${ok1 ? '' : 'warn'}"><div id="sd"></div>${rows.map(t => `<p>${esc(t)}</p>`).join('')}</div>`)}`;
     await board.set(T0.nm, false); if (sid !== SID) return; board.lastMove(last);
@@ -9769,11 +9799,18 @@ function swapMig() {
 // Drill C "Count the swap" (deck kind swap), the lesson, the weak spot. Items come from js/swap.js (the exchange is played by js/see.js), texts from js/swaptext.js.
 const swapState = () => {
   const D = S.meta.swapDrill && typeof S.meta.swapDrill === 'object' ? S.meta.swapDrill : (S.meta.swapDrill = {});
-  return drillRating(D, 1400);
+  return drillRating(D, 1400, true);
 };
 let SWAP_ROWS = null; // data/swaps.json: the static pool, loaded when a session or the lesson starts
+let SWAP_EASY = null; // data/easy-swap.json: a beginner's questions (tools/make_easy.mjs), loaded only when they are asked
+const swapEasy = () => easyDrill(knownLevel(), swapState().rating);
+const isEasyCard = d => d.st >= EASY_SWAP_FROM;
 async function ensureSwapStatic() {
   if (!SWAP_ROWS) { try { SWAP_ROWS = (await (await fetch('data/swaps.json')).json()).items || []; } catch (e) { SWAP_ROWS = []; } if (SWAP_ROWS.length && S.meta.swapStaticN !== SWAP_ROWS.length) { S.meta.swapStaticN = SWAP_ROWS.length; saveMeta(); } }
+  if (!SWAP_EASY && (swapEasy() || Object.values(S.deck).some(d => d.kind === 'swap' && isEasyCard(d)))) {
+    try { SWAP_EASY = (await (await fetch('data/easy-swap.json')).json()).items; } catch (e) { /* the usual pool still serves */ }
+    if (SWAP_EASY && S.meta.swapEasyN !== SWAP_EASY.length) { S.meta.swapEasyN = SWAP_EASY.length; saveMeta(); }
+  }
   return SWAP_ROWS;
 }
 let swapCache = null;
@@ -9796,29 +9833,37 @@ function swapBuilt(c, role) {
   if (!P.built.has(id)) P.built.set(id, gameItem(c.g, c.ply, role, { kind: c.kind }).item || null);
   return P.built.get(id);
 }
-const swapDueCount = () => dueItems('swap').filter(d => d.st != null || S.byId[d.gameId]).length;
+// while the easy questions are on, a card of a harder one waits (it is back when the rating is); an easy card is never asked above LOW
+const swapAsks = d => (swapEasy() ? isEasyCard(d) : isLow(knownLevel()) || !isEasyCard(d));
+const swapDueCount = () => dueItems('swap').filter(d => swapAsks(d) && (d.st != null || S.byId[d.gameId])).length;
 const swapLessonOpen = () => !!S.games.length && !S.deck['l-swap'];
 // six new items a day, only after the lesson, while unseen items remain (the pool size is cached in S.meta.swapPoolN)
 function swapNewCount() {
   if (!S.games.length || !S.deck['l-swap'] || daily().swapNew) return 0;
-  const c = S.meta.swapPoolN, seen = Object.values(S.deck).filter(x => x.kind === 'swap').length;
+  const easy = swapEasy(), c = easy ? S.meta.swapEasyN || 200 : S.meta.swapPoolN, seen = Object.values(S.deck).filter(x => x.kind === 'swap' && isEasyCard(x) === easy).length;
   return c == null ? 6 : Math.max(0, Math.min(6, c - seen));
 }
 // the deck item -> the item again (null when its game or position has gone)
 function swapItemOfDeck(d) {
-  if (d.st != null) return SWAP_ROWS ? swapItemAt(staticId(d.st), { rows: SWAP_ROWS }) : null;
+  if (d.st != null) { const rows = isEasyCard(d) ? SWAP_EASY : SWAP_ROWS; return rows ? swapItemAt(staticId(d.st), { rows }) : null; }
   const g = S.byId[d.gameId]; if (!g || !S.cls[g.id]) return null;
   return swapItemAt(d.id, { game: g, events: S.cls[g.id].events });
 }
 function swapDue() {
   const out = [];
-  for (const d of dueItems('swap')) { const it = swapItemOfDeck(d); if (it) out.push(it); }
+  for (const d of dueItems('swap').filter(swapAsks)) { const it = swapItemOfDeck(d); if (it) out.push(it); }
   return out;
+}
+// a beginner's questions: the unseen easy ones near his rating (js/threat.js thrPick), each with its own level
+function swapEasyPick(n, taken, troubleOnly) {
+  const pool = SWAP_EASY.map(row => ({ id: staticId(row.n), rating: row.level, row })).filter(x => !S.deck[x.id] && !taken.has(x.id) && (!troubleOnly || x.row.net <= 0));
+  return thrPick(pool, swapState().rating, n).map(x => staticItem(x.row)).filter(Boolean);
 }
 // up to n items: the due ones first, then new ones, half trouble and half fine, free items at most a quarter; the static pool fills a kind that has fewer than 20
 function swapPick(n, { newOnly = false, troubleOnly = false } = {}) {
   const due = newOnly || troubleOnly ? [] : swapDue().slice(0, n), taken = new Set(due.map(x => x.id)), need = n - due.length;
   if (need <= 0) return due;
+  if (swapEasy() && SWAP_EASY) { const easy = swapEasyPick(need, taken, troubleOnly); if (easy.length) return [...due, ...easy]; }
   const P = swapPoolNow(), fresh = c => { const id = swapId(c.g.id, c.ply); return !S.deck[id] && !taken.has(id); };
   const pools = { trouble: [], fine: [] };
   const low = isLow(knownLevel()), tooHard = it => low && swapRating(it) > 1400; // a beginner: no long, pinned or x-ray exchange
@@ -9841,7 +9886,7 @@ function swapGrade(it, ok, saidWinOnLoss) {
   const item = had || (it.src === 'static' ? { id: it.id, kind: 'swap', st: +it.id.slice(6), due: localDate(), step: -1, reps: 0, lapses: 0 } : { id: it.id, kind: 'swap', gameId: it.gameId, ply: it.ply, due: localDate(), step: -1, reps: 0, lapses: 0 });
   S.deck[it.id] = item; grade(item, ok);
   let delta = 0;
-  if (!had) { const r0 = D.rating; D.rating = nextDrillRating(drillRate, knownLevel(), D, swapRating(it), ok, saidWinOnLoss ? 1.5 : 1); D.games++; if (ok) D.right++; delta = D.rating - r0; }
+  if (!had) { const r0 = D.rating; D.rating = nextDrillRating(drillRate, knownLevel(), D, swapRating(it), ok, saidWinOnLoss ? 1.5 : 1, !!it.level); D.games++; if (ok) D.right++; delta = D.rating - r0; }
   if (ok) addXP(6, 'count the swap');
   const dl = daily(); dl.swap = (dl.swap || 0) + 1; saveMeta();
   return delta;
@@ -9914,7 +9959,9 @@ function swapAsk(it, { header, replay, onGraded, onNext }) {
   if (replay) return swapPlayout(it, F, { onNext });
   let done = false, hinted = false;
   const back = async () => { await board.set(it.fen, false); if (sid !== SID) return; board.clearMarks(); board.clearArrows(); board.arrow(it.uci.slice(0, 4), 'warning'); };
-  bsSet(view, 'ask', { prompt: ST.want(it.san), msg: '', why: `<p class="line soft">${esc(ST.askShort)}</p><div class="chips swapc" dir="ltr">${swapChips(it).map(n => `<button type="button" class="alt" data-n="${n}">${signed(n)}</button>`).join('')}</div>`, act: btns(['hintb', 'Hint', 'alt']) });
+  // an easy question is asked in the simplest words, with what the pieces are worth for a player who may not know
+  const values = it.level && (it.level < 800 || knownLevel() < 800);
+  bsSet(view, 'ask', { prompt: it.level ? ST.wantEasy(sq) : ST.want(it.san), msg: '', why: `<p class="line soft">${esc(values ? ST.values : ST.askShort)}</p><div class="chips swapc" dir="ltr">${swapChips(it).map(n => `<button type="button" class="alt" data-n="${n}">${signed(n)}</button>`).join('')}</div>`, act: btns(['hintb', 'Hint', 'alt']) });
   menuAdd(view, [['howto', 'How to count']]);
   $('#howto').onclick = () => { $('#say').textContent = $('#say').textContent ? '' : ST.ask; };
   for (const b of view.querySelectorAll('button[data-n]')) b.onclick = () => choose(+b.dataset.n);
@@ -10087,8 +10134,18 @@ function swapCourse(L) {
 const punState = () => {
   const C = S.meta.convDrill && typeof S.meta.convDrill === 'object' ? S.meta.convDrill : (S.meta.convDrill = {});
   const D = C.pun && typeof C.pun === 'object' ? C.pun : (C.pun = {});
-  return drillRating(D, 1400);
+  return drillRating(D, 1400, true);
 };
+// a beginner's punishments (data/easy-punish.json, tools/make_easy.mjs: puzzle rows of the same form), loaded only when they are asked
+let PUN_EASY = null;
+const punEasy = () => easyDrill(knownLevel(), punState().rating);
+async function ensurePunEasy() {
+  if (PUN_EASY || !(punEasy() || Object.values(S.deck).some(d => d.kind === 'pun' && d.ez))) return;
+  try { PUN_EASY = (await (await fetch('data/easy-punish.json')).json()).items; } catch (e) { return; } // (the others still serve)
+  for (const r of PUN_EASY) CONV_PZ.by.set(r[0], r);
+}
+// while the easy questions are on, a card of a harder one waits (it is back when the rating is); an easy card is never asked above LOW
+const punAsks = d => (punEasy() ? !!d.ez : isLow(knownLevel()) || !d.ez);
 let CONV_OK = null;   // data/conv-ok.json: { games, items: { id: { top, lines, t? } } }
 let convOkP = null; // the one request for the file (the start asks for it early, then waits for it before the first screen)
 async function ensureConvOk() {
@@ -10112,11 +10169,12 @@ function punGame(gameId) {
 }
 // up to n items from puzzles near his puzzle rating, never one he has had here or as a puzzle, never one of `taken` (item ids)
 function punFill(n, taken = new Set()) {
-  if (n <= 0 || !CONV_PZ.rows.length) return [];
+  const easy = punEasy() && !!PUN_EASY, rows = easy ? PUN_EASY : CONV_PZ.rows;
+  if (n <= 0 || !rows.length) return [];
   const P = puzState(), seen = new Set(P.seen);
   const skip = pid => { const id = pzItemId(pid); return seen.has(pid) || taken.has(id) || convBad().includes(id) || !!S.deck[id] || ['bc-pz-', 'z-', 'c-'].some(k => !!S.deck[k + pid]); };
-  const target = isLow(knownLevel()) ? Math.min(P.rating, punState().rating) : P.rating;
-  return pzChoose(CONV_PZ.rows, n, { target, skip }).map(row => pzItem(row, { prove: false })).filter(Boolean);
+  const target = easy ? punState().rating : isLow(knownLevel()) ? Math.min(P.rating, punState().rating) : P.rating;
+  return pzChoose(rows, n, { target, skip }).map(row => pzItem(row, { prove: false })).filter(Boolean).map(it => (easy ? { ...it, easy: true } : it));
 }
 const convBad = () => (Array.isArray(S.meta.convBad) ? S.meta.convBad : (S.meta.convBad = []));
 // the cached record of an item: { top, lines: [{ uci, win, pv? }] } or null
@@ -10171,7 +10229,7 @@ function convRec(it, g, lim = (window.__ct && window.__ct.convTimeout) || 6000) 
 // a position to take the place of one that cannot be used, not already in the session (`taken`): see js/conv.js pickSpare
 function punSpare(dead, taken, { onlyPunish = false, live = true } = {}) {
   const P = convPoolNow(), fresh = x => !taken.has(x.id) && !S.deck[x.id] && !convBad().includes(x.id) && !convMiss.has(x.id);
-  const punish = () => [...shuffle(P.punish.filter(fresh)), ...punFill(4, taken)];
+  const punish = () => [...(punEasy() && PUN_EASY ? [] : shuffle(P.punish.filter(fresh))), ...punFill(4, taken)];
   const control = () => shuffle([...P.byTempt.t, ...P.byTempt.p].filter(fresh)).slice(0, 8).map(convCtl).filter(Boolean);
   return pickSpare(onlyPunish ? [punish] : dead.kind === 'punish' ? [punish, control] : [control, punish], x => !!convRecSync(x), live);
 }
@@ -10214,7 +10272,7 @@ function convPoolNow(made) {
 }
 // the control item of a candidate, built when first needed
 const convCtl = c => { const P = convPoolNow(); if (!P.built.has(c.id)) P.built.set(c.id, controlItem(c.g, c.ply)); return P.built.get(c.id); };
-const punDueCount = () => punDue().length;
+const punDueCount = () => punDue().length + (PUN_EASY ? 0 : dueItems('pun').filter(d => d.ez && !d.retired && punAsks(d)).length); // (before the easy file is read)
 const convLessonOpen = () => !!S.games.length && !S.deck['l-finish'];
 // the punishments not asked yet (the onlyPunish session and the weak spot run on these)
 function punOpen() { return convPoolNow().punish.filter(x => !S.deck[x.id]); }
@@ -10230,7 +10288,8 @@ function punNewCount() {
 function punDue() {
   const own = [], pz = [];
   for (const d of dueItems('pun')) {
-    if (isPzGame(d.gameId)) { const row = !d.retired && CONV_PZ.by.get(pzPid(d.gameId)), it = row && pzItem(row, { prove: false }); if (it) pz.push(it); continue; }
+    if (!punAsks(d)) continue;
+    if (isPzGame(d.gameId)) { const row = !d.retired && CONV_PZ.by.get(pzPid(d.gameId)), it = row && pzItem(row, { prove: false }); if (it) pz.push(d.ez ? { ...it, easy: true } : it); continue; }
     const g = S.byId[d.gameId]; if (!g || !S.cls[g.id]) continue; const it = convItemAt(g, S.cls[g.id].events, d.ply); if (it && convKnown(it)) own.push(it);
   }
   return [...own, ...pz];
@@ -10241,7 +10300,7 @@ function punPick(n, { newOnly = false, onlyPunish = false } = {}) {
   const due = newOnly || onlyPunish ? [] : punDue().slice(0, n), taken = new Set(due.map(x => x.id)), need = n - due.length;
   if (need <= 0) return due;
   const P = convPoolNow(), fresh = id => !S.deck[id] && !taken.has(id) && !convBad().includes(id);
-  const pools = { punish: shuffle(P.punish.filter(x => fresh(x.id))), fill: [], controlT: [], controlP: [] };
+  const pools = { punish: punEasy() && PUN_EASY ? [] : shuffle(P.punish.filter(x => fresh(x.id))), fill: [], controlT: [], controlP: [] };
   pools.fill = punFill(need, taken);
   if (!onlyPunish) {
     const want = Math.ceil(need / 3) + 1;
@@ -10262,7 +10321,7 @@ function punGrade(it, ok, saidNothingOnPunish) {
   const D = punState(), had = S.deck[it.id];
   const item = had || { id: it.id, kind: 'pun', gameId: it.gameId, ply: it.ply, due: localDate(), step: -1, reps: 0, lapses: 0 };
   // a puzzle's position: never a tactics puzzle after it, and it leaves once he gets it right
-  if (it.src === 'pz') { if (!had) markSeen(it.pid); if (ok) item.retired = true; }
+  if (it.src === 'pz') { if (!had) markSeen(it.pid); if (ok) item.retired = true; if (it.easy) item.ez = 1; }
   S.deck[it.id] = item; grade(item, ok);
   let delta = 0;
   if (!had) { const r0 = D.rating; D.rating = nextDrillRating(drillRate, knownLevel(), D, convRating(it), ok, saidNothingOnPunish ? 1.5 : 1, it.src === 'pz'); D.games++; if (ok) D.right++; delta = D.rating - r0; }
@@ -10274,7 +10333,7 @@ const PUN_AT = 'pun2'; // what a kept session looks like: [the position, asked a
 async function vPunDrill(mode) {
   setTab('train'); if (!location.hash.startsWith('#pundrill')) enterSession();
   const h0 = location.hash, sid0 = SID;
-  await ensureConvOk(); if (location.hash !== h0 || SID !== sid0) return;
+  await ensureConvOk(); await ensurePunEasy(); if (location.hash !== h0 || SID !== sid0) return;
   const cap = mode === 'due' || mode === 'new' ? planTake(mode === 'new' ? 'punnew' : 'pun') : null;
   // a kept session can point at a game that ships with the app: after a reload it may not be read yet, and starting over would lose the session
   if (AT.load('pun:' + location.hash, PUN_AT) && seedUrl() && !S.seedCount) { await loadSeed().catch(() => {}); if (location.hash !== h0 || SID !== sid0) return; }

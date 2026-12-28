@@ -46,6 +46,11 @@ export function nextDrillRating(rate, level, D, itemR, ok, mult = 1, real = fals
   return Math.max(DRILL_MIN, r);
 }
 
+// "Count the swap", "His threats" and "Punish his mistake" have easy questions of their own (data/easy-*.json, tools/make_easy.mjs), for a
+// beginner until the drill's rating reaches this: from there on the drill's usual questions fit him.
+export const EASY_DRILL_UNDER = 1100;
+export const easyDrill = (level, rating) => isLow(level) && rating < EASY_DRILL_UNDER;
+
 // ---------- the warm-up (the day's 5 slow puzzles) ----------
 export const EASY_WARM_UNDER = 800; // below: only mates in 1 or 2 and pieces that hang
 export const easyWarm = level => level != null && level < EASY_WARM_UNDER;

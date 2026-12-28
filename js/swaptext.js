@@ -17,6 +17,8 @@ export const T = {
   want: san => `You want to play ${san}. Count the swap.`,
   ask: 'Tap your result in points when both sides play it out. Pawn 1, minor piece 3, rook 5, queen 9. Either side may stop.',
   askShort: 'In points. Either side may stop.',
+  wantEasy: sq => `If you take on ${sq}, how many points do you win or lose?`,
+  values: 'Pawn 1, knight 3, bishop 3, rook 5, queen 9.',
   rightCount: 'Yes, that is the count.', wrongCount: 'Not this count.',
   end: n => ends(n),
   takeKeepQ: 'Take it or keep the pieces?', takeBtn: 'Take it', keepBtn: 'Keep the pieces',
@@ -123,7 +125,7 @@ export function allSamples() {
       case 'rightOf': add(v(3, 10)); break;
       case 'another': case 'drillCnew': case 'drillCdue': case 'newRow': case 'dueRow': add(v(6)); break;
       case 'want': case 'exAsk': case 'hisTake': case 'engineKeeps': case 'checkNote': add(v('Rxc5')); break;
-      case 'free': case 'playIntro': case 'exFind': add(v('c5')); break;
+      case 'free': case 'playIntro': case 'exFind': case 'wantEasy': add(v('c5')); break;
       case 'defGuard': add(v('Nxd5', 'e7')); break;
       case 'defThen': add(v('Qxe7')); break;
       case 'swapIs': add(v('Rxc5 dxc5 Bxc5')); break;

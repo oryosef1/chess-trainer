@@ -16,6 +16,8 @@ export const HE_SWAP = {
   'Count the swap: ⟦0⟧ due': 'לספור את ההחלפה: ⟦0⟧ לחזרה',
   'You want to play ⟦0⟧. Count the swap.': 'אתה רוצה לשחק ⟦0⟧. תספור את ההחלפה.',
   'Tap your result in points when both sides play it out. Pawn ⟦0⟧, minor piece ⟦1⟧, ⟦2⟧ ⟦3⟧, ⟦4⟧ ⟦5⟧. Either side may stop.': 'תלחץ על התוצאה שלך בנקודות כששני הצדדים משחקים את ההחלפה עד הסוף. רגלי ⟦0⟧, כלי קל ⟦1⟧, ⟦2⟧ ⟦3⟧, ⟦4⟧ ⟦5⟧. כל צד יכול לעצור.',
+  'If you take on ⟦0⟧, how many points do you win or lose?': 'אם תכה ב־⟦0⟧, כמה נקודות תרוויח או תפסיד?',
+  'Pawn ⟦0⟧, ⟦1⟧ ⟦2⟧, ⟦3⟧ ⟦4⟧, ⟦5⟧ ⟦6⟧, ⟦7⟧ ⟦8⟧.': 'רגלי ⟦0⟧, ⟦1⟧ ⟦2⟧, ⟦3⟧ ⟦4⟧, ⟦5⟧ ⟦6⟧, ⟦7⟧ ⟦8⟧.',
   'Yes, that is the count.': 'כן, זו הספירה.',
   'Not this count.': 'לא הספירה הזאת.',
   'You end ⟦0⟧ points up.': 'אתה מסיים ביתרון של ⟦0⟧ נקודות.',

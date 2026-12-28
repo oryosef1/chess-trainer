@@ -42,9 +42,10 @@ test('"Is it safe?" has puzzle items near a beginner; others keep the floor of 1
 });
 
 test('the app: all four drills start and move by js/level.js', () => {
-  assert.equal(app.match(/return drillRating\(D, 1[24]00\);/g).length, 4);
+  assert.equal(app.match(/return drillRating\(D, 1[24]00(, true)?\);/g).length, 4);
+  assert.equal(app.match(/return drillRating\(D, 1[24]00, true\);/g).length, 3, 'the three with easy questions of their own');
   assert.equal(app.match(/nextDrillRating\(drillRate, knownLevel\(\)/g).length, 4);
-  assert.match(app, /if \(!D\.games\) D\.rating = drillStart\(knownLevel\(\), S\.meta\.puz, usual\)/);
+  assert.match(app, /if \(!D\.games\) D\.rating = drillStart\(knownLevel\(\), own \? null : S\.meta\.puz, usual\)/);
 });
 
 test('a beginner\'s verdict: a move that keeps the win or loses little counts; never a lost win or a missed mate', () => {
