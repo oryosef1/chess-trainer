@@ -116,7 +116,7 @@ export async function run(env = process.env, log = console.log) {
       });
       stat.fresh += fresh.length; stat.queued += queue.length;
       const known = [...done, ...w.seed];
-      for (const g of all) jobs.push({ P, g, seen, deep: deepAuto(g, known, all, 30) });
+      for (const g of all) jobs.push({ P, g, seen, deep: !!g.otb || deepAuto(g, known, all, 30) });
     } catch (e) { stat.profileErrors++; log('a profile could not be read: ' + redact(e)); }
   }
   jobs.sort((a, b) => b.g.end - a.g.end); // newest first, as the app queues them

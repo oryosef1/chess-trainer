@@ -291,8 +291,8 @@ test('the deep check alone is timed as its share of a whole game', () => {
 test('the app wires them: the queue sorts newest first, a game outside the newest N skips the deep check, the pill and the Import screen show the time left', () => {
   // (a source check: app.js needs a browser)
   const src = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.match(src.slice(src.indexOf('function enqueue('), src.indexOf('async function fetchNew')), /newestFirst\(S\.queue, S\.sync\.cur\)/);
-  assert.match(src.slice(src.indexOf('function pumpQueue()'), src.indexOf('function syncKick()')), /newestFirst\(S\.queue, Y\.cur\)/);
+  assert.match(src.slice(src.indexOf('function enqueue('), src.indexOf('async function fetchNew')), /newestFirst\(S\.queue, S\.sync\.cur, S\.sync\.hand\)/);
+  assert.match(src.slice(src.indexOf('function pumpQueue()'), src.indexOf('function syncKick()')), /newestFirst\(S\.queue, Y\.cur, Y\.hand\)/);
   const ag = src.slice(src.indexOf('async function analyseGame(g)'), src.indexOf('function pumpQueue()'));
   assert.match(ag, /anaKind\(g\)[^]*if \(auto\) \{[^]*deepCheck\(/, 'deepCheck only for a game among the newest');
   assert.match(src, /etaHtml\('eta'\)/); assert.match(src, /id="peta"/);

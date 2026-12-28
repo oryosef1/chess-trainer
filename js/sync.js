@@ -140,7 +140,7 @@ export function runState(games, queue) {
   return ready ? { ready, later: queue.length } : null;
 }
 // the queue newest first, the game being analysed (`cur`) stays where it is (first); stable
-export function newestFirst(queue, cur = null) { return queue.sort((a, b) => (a === cur ? -1 : b === cur ? 1 : 0) || b.end - a.end); }
+export function newestFirst(queue, cur = null, hand = null) { return queue.sort((a, b) => (b === cur) - (a === cur) || (b.id === hand) - (a.id === hand) || b.end - a.end); }
 // A game's time (ms), by kind ('deep': quick pass and deep check; 'quick': the quick pass alone): the mean of the last 5 of this session; a kind
 // not seen yet is guessed from the other (a quick-only game takes about 0.4 of a deep one), and none seen is null.
 export const QUICK_SHARE = 0.4;
