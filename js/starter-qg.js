@@ -249,7 +249,7 @@ export const SQ_PIECES = [
       before: 'd5', q: 'Black pinned your knight on f3 and attacks d4. What do you do?', mark: ['c6', 'd4', 'g4'],
       ok: ['d5, attacking the knight on c6', 'Right. The pawn leaves the attack and hits the knight at the same time.'],
       bad: [['h3', 'h3, chasing the bishop', '...Bxf3 removes the guard of d4, and then Black takes your pawn on d4.'],
-        ['Be2', 'Be2, breaking the pin', '...Bxf3 Bxf3 Nxd4, and you have lost the centre pawn.']],
+        ['Be2', 'Be2, breaking the pin', '...Bxf3 Bxf3 Qxd4, and you have lost the centre pawn.']],
     },
     plan: {
       text: 'You gave the queen for a moment and won it back. When Black takes on d8, take the bishop on d1 with your knight: you are a knight ahead. If Black plays 7...Bxf3, take back with the pawn: your d5 pawn still attacks the knight. The same position comes from 1...Nf6 2.c4 d5. The typical mistake is to forget the d4 pawn when Black attacks it twice.',

@@ -87,6 +87,8 @@ const MARK_PROOF = [
   ['adg-c3-e5', 'Bb5+', 'e4 c5 Nf3 g6 c3 d5 e5 Bg4 Bb5+'],
   ['sw-gp-nxe4', 'Qb3+', 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb4+ Bd2 Nxe4 Bxb4 Nxb4 Bxf7+ Kxf7 Qb3+'],
   ['sw-petrov-nxe4', 'Nc6+', 'e4 e5 Nf3 Nf6 Nxe5 Nxe4 Qe2 Nf6 Nc6+'],
+  ['sq-albin', 'Bb4+', 'd4 d5 c4 e5 dxe5 d4 e3 Bb4+'],
+  ['sk-bc4', 'Bxf7+', 'd4 Nf6 Nc3 g6 e4 d6 Nf3 Bg7 Bc4 O-O O-O Nxe4 Bxf7+'],
   ['ev-bc5-dxc3', 'Bxf7+', 'e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Bc5 d4 exd4 O-O dxc3 Bxf7+'],
   ['s-nc3-dxc3', 'Bxf7+', 'e4 d5 exd5 Nf6 Nc3 Nxd5 Bc4 Nxc3 dxc3 c5 Bxf7+'],
   ['d-jobava-nb5', 'Qa5+', 'd4 Nf6 Nc3 d5 Bf4 c5 Nb5 Qa5+'],

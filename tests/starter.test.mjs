@@ -24,18 +24,72 @@ const TREES = [
 const split = s => String(s).trim().split(/\s+/).filter(Boolean);
 const mine = (side, ply) => (side === 'w' ? ply % 2 === 0 : ply % 2 === 1);
 
-test('the starter repertoire has 25 to 40 lines, each 8 to 12 moves deep, each group with a plan', () => {
+// White's short lines (docs/specs/2026-12-22-starter-repertoire.md, "Breadth before depth"): one answer to a common reply, 5 to 7 moves
+const SHORT = ['sw-al-nc6', 'sw-tk-bc5', 'sw-phil-nxd4', 'sw-sc-qd8', 'sw-fr-c5', 'sw-gp-d4', 'sw-it-h6', 'sw-sc-check', 'sw-al-d6', 'sw-ck-bf5', 'sw-d6-nf6', 'sw-nc6-nf6', 'sw-nf6-nd5', 'sw-phil-bg4'];
+// The 21 lines of the first release: [id, from, requires, moves]. A player's progress hangs on them ('k-<id>' in the deck, the cards of their moves), so they never change.
+const FIRST = [
+  ['sw-trunk', 0, '', 'e4 e5 Nf3 Nc6 Bc4'],
+  ['sw-gp', 5, 'sw-trunk', 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb4+ Bd2 Bxd2+ Nbxd2 d5'],
+  ['sw-gp-bd2', 15, 'sw-gp', 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb4+ Bd2 Bxd2+ Nbxd2 d5 exd5 Nxd5 Qb3 Nce7 O-O O-O Rfe1'],
+  ['sw-gp-nxe4', 13, 'sw-gp', 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb4+ Bd2 Nxe4 Bxb4 Nxb4 Bxf7+ Kxf7 Qb3+ d5 Ne5+ Kf6 f3'],
+  ['sw-gp-d6', 7, 'sw-gp', 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 d6 d4 exd4 cxd4 Bb6 Nc3 Nf6 h3 O-O O-O'],
+  ['sw-it-d6', 5, 'sw-trunk', 'e4 e5 Nf3 Nc6 Bc4 d6 Nc3 Bg4 h3 Bh5 Nxe5 Nxe5 Qxh5 Nxc4 Qb5+ c6 Qxc4'],
+  ['sw-it-nd4', 5, 'sw-trunk', 'e4 e5 Nf3 Nc6 Bc4 Nd4 Nxd4 exd4 O-O Nf6 Re1 d6 c3 dxc3 Nxc3 Be7 d4 O-O'],
+  ['sw-tk-d3', 5, 'sw-trunk', 'e4 e5 Nf3 Nc6 Bc4 Nf6 d3 Bc5 c3 d6 O-O O-O Re1 a6 Bb3 Ba7 Nbd2'],
+  ['sw-tk-d5', 7, 'sw-tk-d3', 'e4 e5 Nf3 Nc6 Bc4 Nf6 d3 d5 exd5 Nxd5 O-O Be7 Re1 O-O Nxe5 Nxe5 Rxe5 Nb6 Bb3'],
+  ['sw-petrov', 3, 'sw-trunk', 'e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Nc6 O-O Be7 c4 Nb4'],
+  ['sw-petrov-nc6', 15, 'sw-petrov', 'e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Nc6 O-O Be7 c4 Nb4 Be2 O-O Nc3 Bf5 a3'],
+  ['sw-petrov-nxe4', 5, 'sw-petrov', 'e4 e5 Nf3 Nf6 Nxe5 Nxe4 Qe2 Qe7 Qxe4 d6 d4 dxe5 dxe5 Nc6 Bb5 Bd7 Nc3'],
+  ['sw-phil', 3, 'sw-trunk', 'e4 e5 Nf3 d6 d4 Nf6 Nc3 Nbd7 Bc4 Be7 O-O O-O a4 c6 Re1 a5 h3'],
+  ['sw-phil-exd4', 5, 'sw-phil', 'e4 e5 Nf3 d6 d4 exd4 Nxd4 Nf6 Nc3 Be7 Be2 O-O O-O Re8 f4 Bf8 Bf3 c6 Re1'],
+  ['sw-al-d5', 1, 'sw-trunk', 'e4 c5 c3 d5 exd5 Qxd5 d4 Nf6 Nf3 Bg4 Be2 e6 O-O Nc6 Be3 cxd4 cxd4 Be7 Nc3 Qd6 h3'],
+  ['sw-al-nf6', 3, 'sw-al-d5', 'e4 c5 c3 Nf6 e5 Nd5 d4 cxd4 Nf3 Nc6 cxd4 d6 Bc4 Nb6 Bb5 dxe5 Nxe5 Bd7'],
+  ['sw-fr', 1, 'sw-trunk', 'e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 a3 c4 Nbd2 Na5 Be2 Bd7 O-O'],
+  ['sw-fr-bd7', 9, 'sw-fr', 'e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Bd7 Be2 Nge7 Na3 cxd4 cxd4 Nf5 Nc2 Be7 O-O O-O Bd3'],
+  ['sw-ck', 1, 'sw-trunk', 'e4 c6 d4 d5 e5 Bf5 Nf3 e6 Be2 Ne7 O-O Nd7 c4 h6 Nc3 dxc4 Bxc4 Ng6'],
+  ['sw-sc', 1, 'sw-trunk', 'e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 Bf5 Bd2 c6 Bc4 e6 Qe2 Bb4 O-O-O'],
+  ['sw-sc-nf6', 3, 'sw-sc', 'e4 d5 exd5 Nf6 d4 Nxd5 c4 Nb6 Nf3 g6 Nc3 Bg7 Be3 O-O Be2 Nc6 h3'],
+];
+
+test('the starter repertoire: 52 lines, each 8 to 12 moves deep (White\'s short ones 5 to 7), each with a plan', () => {
   const all = TREES.flatMap(T => T.P);
-  assert.ok(all.length >= 25 && all.length <= 40, `${all.length} lines`);
+  assert.deepEqual(TREES.map(T => T.P.length), [35, 11, 6], 'lines per tree');
   for (const T of TREES) for (const p of T.P) {
     const n = Math.ceil(split(p.moves).length / 2);
-    if (p.requires.length) assert.ok(n >= 8 && n <= 13, `${p.id}: ${n} moves`); // (a trunk is the start only: 3 moves, as in the other trees)
+    if (SHORT.includes(p.id)) assert.ok(n >= 5 && n <= 7, `${p.id}: ${n} moves, a short line`);
+    else if (p.requires.length) assert.ok(n >= 8 && n <= 13, `${p.id}: ${n} moves`); // (a trunk is the start only: 3 moves, as in the other trees)
     assert.ok(p.plan && p.plan.text && p.plan.q && p.plan.options.length === 3, `${p.id}: plan`);
     assert.ok(p.quiz && p.quiz.options.length === 3, `${p.id}: quiz`);
   }
   assert.equal(new Set(all.map(p => p.id)).size, all.length, 'ids are unique');
   assert.ok(all.every(p => /^sw-|^sb-|^sbd-/.test(p.id)), 'ids are their own');
   assert.ok(all.filter(p => p.trap).length >= 5, 'trap cards');
+});
+
+test('White: breadth before depth, a short line against every common reply comes before any deep line', () => {
+  const by = new Map(SW_PIECES.map(p => [p.id, p])), len = id => Math.ceil(split(by.get(id).moves).length / 2);
+  const firstDeep = SW_ORDER.findIndex(id => len(id) >= 8), early = SW_ORDER.slice(0, firstDeep);
+  assert.ok(firstDeep >= 14, `the first deep line is number ${firstDeep + 1}`);
+  const seen = early.map(id => by.get(id).moves), covers = (ids, start) => ids.some(m => m === start || m.startsWith(start + ' '));
+  // the first five: the start (1...e5), the Sicilian, 3...Nf6, 2...d6 and the Scandinavian, the replies met most often; then everything else that is common
+  for (const s of ['e4 e5', 'e4 c5', 'e4 d5', 'e4 e5 Nf3 d6', 'e4 e5 Nf3 Nc6 Bc4 Nf6']) assert.ok(covers(seen.slice(0, 5), s), `${s} is in the first five lines`);
+  for (const s of ['e4 e6', 'e4 c6', 'e4 d6', 'e4 Nc6', 'e4 Nf6', 'e4 e5 Nf3 Nc6 Bc4 Bc5', 'e4 e5 Nf3 Nc6 Bc4 h6', 'e4 c5 c3 d6', 'e4 d5 exd5 Qxd5 Nc3 Qe6+']) assert.ok(covers(seen, s), `${s} has a line before the deep ones`);
+  // a line never comes before a line it requires
+  for (const [i, id] of SW_ORDER.entries()) for (const r of by.get(id).requires) assert.ok(SW_ORDER.indexOf(r) < i, `${id} comes after ${r}`);
+});
+
+test('White: a player who learned some of the first 21 lines loses nothing', () => {
+  const by = new Map(SW_PIECES.map(p => [p.id, p]));
+  assert.equal(FIRST.length, 21);
+  for (const [id, from, req, moves] of FIRST) {
+    const p = by.get(id); assert.ok(p, `${id} is still there`);
+    // the same moves from the same place: his line, its name in the deck and all its move cards; the same requires: nothing he opened is locked again
+    assert.deepEqual([p.from, p.requires.join(' '), p.moves], [from, req, moves], id);
+  }
+  // one answer in each position over old and new lines: a new line never asks for a move that a card he has contradicts
+  const ans = new Map(), two = [];
+  for (const p of SW_PIECES) { const c = new Chess(); split(p.moves).forEach((san, i) => { const k = c.fen().split(' ').slice(0, 4).join(' '); if (i % 2 === 0) { if (ans.has(k) && ans.get(k) !== san) two.push(`${p.id}: ${san} or ${ans.get(k)}`); ans.set(k, san); } c.move(san); }); }
+  assert.deepEqual(two, []);
 });
 
 for (const T of TREES) {

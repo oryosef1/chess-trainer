@@ -9,14 +9,15 @@ const T = 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6';
 
 export const SS_PIECES = [
   P({
-    id: 'ss-trunk', group: G_SET, name: 'The start: 1...c5 and your set-up', moves: T, from: 0,
+    id: 'ss-trunk', group: G_SET, name: 'The start: 1...c5 and your set-up', moves: T + ' Be2 O-O', from: 0,
     why: {
       c5: 'Fight for the d4 square from the side. This is the Sicilian Defence.',
       Nc6: 'Develop a knight (bring it into the game) and look at d4 once more.',
       cxd4: 'Trade your side pawn for a centre pawn. That is a good deal for you.',
       g6: 'Make room for your bishop on g7. A bishop on g7, behind a pawn on g6, is called a fianchetto.',
-      Bg7: 'Put the bishop on the long diagonal. It attacks the knight on d4. Play this before ...Nf6.',
+      Bg7: 'Put the bishop on the long diagonal, from h8 to a1. It attacks the knight on d4. Play this before ...Nf6.',
       Nf6: 'Develop the last knight and attack e4. Now you can castle.',
+      'O-O': 'Castle. Your king is safe.',
     },
     quiz: {
       before: 'cxd4', q: 'White pushed d4. What do you do?', mark: ['d4', 'c5'],
@@ -25,18 +26,19 @@ export const SS_PIECES = [
         ['e5', '...e5, attacking d4 again', 'White takes with dxe5 or pushes d5, and your centre falls apart: c5 and e5 are both weak.']],
     },
     plan: {
-      text: 'This is your set-up in most games: a pawn on g6, a bishop on g7, knights on c6 and f6, and then you castle. Your pawn break is ...d5. A pawn break is a pawn push that opens the centre for your pieces. When the moves you know end, do three things in this order: castle, put a rook on the c-file, and look every move whether ...d5 works. If it does not, play ...d6 and bring out the bishop from c8. One rule about the order: when White plays an early Bc4 or brings out his queen, look at f7 first. The typical mistake is to attack before you have castled.',
+      text: 'This is your set-up in most games: a pawn on g6, a bishop on g7, knights on c6 and f6, and then you castle. Your pawn break is ...d5. A pawn break is a pawn push that opens the centre for your pieces. When the moves you know end, do three things in this order: castle if you have not done it yet, put a rook on the c-file, and look every move whether ...d5 works. If it does not, play ...d6 and bring out the bishop from c8. One rule about the order: when White plays an early Bc4 or brings out his queen, look at f7 first. The typical mistake is to attack before you have castled.',
       q: 'Which pawn break do you look for in this set-up?', a: ['...d5, in the centre', '...h5, in front of your king', '...a5, on the side'],
     },
   }),
   P({
     id: 'ss-bc4', group: G_SET, name: '2.Bc4: close the bishop\'s line with ...e6', req: ['ss-trunk'],
-    moves: 'e4 c5 Bc4 Nc6 Nf3 g6 O-O Bg7 c3 e6', from: 2,
+    moves: 'e4 c5 Bc4 Nc6 Nf3 g6 O-O Bg7 c3 e6 d3 Nge7', from: 2,
     why: {
       Nc6: 'Develop. This is your second move against almost everything.',
       g6: 'The same set-up. Your bishop goes to g7.',
       Bg7: 'The bishop looks at d4, where White wants a pawn.',
       e6: 'Close the bishop\'s line to f7 and prepare ...d5. When White has a bishop on c4, this move is your answer.',
+      Nge7: 'Develop the last knight. It helps ...d5 and leaves the line of the bishop on g7 open.',
     },
     quiz: {
       before: 'e6', q: 'White\'s bishop on c4 looks at f7, and White wants to play d4. What do you play?', mark: ['c4', 'f7'],
@@ -45,18 +47,19 @@ export const SS_PIECES = [
         ['b5', '...b5, attacking the bishop', 'Nothing guards b5. White simply takes the pawn.']],
     },
     plan: {
-      text: 'Next play ...Nge7, castle and push ...d5: it attacks the bishop on c4. The knight goes to e7 in this set-up, so that it helps ...d5. If White brings the queen to f3 or h5 on move 3, play ...e6 at once: that stops the mate on f7. The typical mistake is to let the bishop look at f7 and to forget about it.',
+      text: 'Next castle and push ...d5: it attacks the bishop on c4. In this set-up the knight goes to e7 and not to f6. If White brings the queen to f3 or h5 on move 3, play ...e6 at once: that stops the mate on f7. The typical mistake is to let the bishop look at f7 and to forget about it.',
       q: 'White plays an early Bc4. Which two pawn moves answer it?', a: ['...e6 and then ...d5', '...f6 and then ...g5', '...a5 and then ...h5'],
     },
   }),
   P({
     id: 'ss-nc3', group: G_SET, name: '2.Nc3 and 3.Nf3: the same set-up', req: ['ss-trunk'],
-    moves: 'e4 c5 Nc3 Nc6 Nf3 g6 d4 cxd4 Nxd4 Bg7', from: 2,
+    moves: 'e4 c5 Nc3 Nc6 Nf3 g6 d4 cxd4 Nxd4 Bg7 Nxc6 bxc6', from: 2,
     why: {
       Nc6: 'The same second move as always.',
       g6: 'The same set-up. The bishop goes to g7.',
       cxd4: 'Trade the side pawn for a centre pawn, as always.',
       Bg7: 'The bishop attacks the knight on d4. You are back in the first line.',
+      bxc6: 'Take back towards the centre. You get the b-file for your rook, and the pawn on c6 guards d5.',
     },
     quiz: {
       before: 'cxd4', q: 'White pushed d4 and attacks c5. What do you do?', mark: ['c5', 'd4'],
@@ -81,12 +84,12 @@ export const SS_PIECES = [
     quiz: {
       before: 'Nc6', q: 'White\'s queen came to d4. What do you play?', mark: ['d4'],
       ok: ['...Nc6, attacking the queen', 'Right. You develop a piece, and White loses a move.'],
-      bad: [['g6', '...g6, your normal move', 'The queen looks at your rook on h8: Qxh8 wins it. First chase the queen.'],
+      bad: [['g6', '...g6, the normal move', 'The queen looks at your rook on h8: Qxh8 wins it. First chase the queen.'],
         ['e5', '...e5, attacking the queen with a pawn', 'Nothing guards that pawn: Qxe5+ takes it with check.']],
     },
     plan: {
       text: 'You won time, and your set-up is almost ready: play ...Nf6 and castle. If the queen goes to c3, she still looks at your rook on h8: then play ...Nf6 before ...g6. If White plays 3.c3 and gives a pawn, take it: the line about that comes later. The typical mistake is to play ...g6 while the queen still stands on d4.',
-      q: 'The queen stands on d4. What do you do before ...g6?', a: ['Chase her away with ...Nc6', 'Push ...h5', 'Bring your own queen to a5'],
+      q: 'The queen stands on d4. What do you do before ...g6?', a: ['Chase her away with ...Nc6', 'Push a pawn with ...h5', 'Bring your own queen to a5'],
     },
   }),
   P({
@@ -218,7 +221,7 @@ export const SS_PIECES = [
     },
     plan: {
       text: 'You have a pawn on d5, two knights and two bishops in the game. White has only the queen and one bishop. Castle and bring a rook to e8, opposite the queen on e3. If the queen goes to f4 or g3 instead, attack her again with ...Bd6. The typical mistake is to play slowly now: use your lead before White castles.',
-      q: 'What do you do next?', a: ['Castle, and then bring a rook to e8', 'Trade the bishop on g4 for a pawn', 'Push ...g5 and ...h5'],
+      q: 'What do you do next?', a: ['Castle, and then bring a rook to e8', 'Trade the bishop on g4 for a pawn', 'Push pawns with ...g5 and ...h5'],
     },
   }),
   P({
@@ -234,7 +237,7 @@ export const SS_PIECES = [
       before: 'd5', q: 'The queen went to h4. Which move takes the centre with an attack?', mark: ['c4', 'd5', 'h4'],
       ok: ['...d5, attacking the bishop', 'Right. The pawn on e6 guards d5, and the bishop has to move.'],
       bad: [['b5', '...b5, attacking the bishop', 'Nothing guards that pawn: White\'s bishop takes it.'],
-        ['Nxe4', '...Nxe4, taking the pawn', 'The queen on h4 guards e4 along the row. She takes your knight.']],
+        ['Ne5', '...Ne5, attacking the bishop', 'Nothing guards that square: White\'s knight takes your knight.']],
     },
     plan: {
       text: 'You are ahead: the pawn on d5 holds the centre, and White moved the queen twice. Next bring the bishop from c8 to f5 or g4, and a rook to e8. Look every move whether your knight on f6 can jump away and let the bishop on e7 attack the queen on h4. The typical mistake is to trade queens too quickly: White\'s queen has few good squares.',
