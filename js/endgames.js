@@ -204,4 +204,10 @@ export const ENDGAMES = [
 // Within one day the plan never gives a third lesson of one kind (`track`) in a row: the next of that kind comes another day. run: today's last
 // kind and how many of it in a row ({ t, n }), none before the day's first lesson.
 export const egRunAfter = (run, L) => ({ t: L.track, n: run && run.t === L.track ? run.n + 1 : 1 });
+// A lesson's finish. results[k]: true done on the first try, false played and not done, 'skip' left without a move.
+// grade: false a fail, true a clean pass, null none: nothing was played, or all that was played is done but a position was left out
+export function egOutcome(results) {
+  const played = results.filter(r => r === true || r === false).length, wins = results.filter(r => r === true).length;
+  return { played, wins, grade: wins < played ? false : played && played === results.length ? true : null };
+}
 export const egAllowed = (L, run) => !(run && run.t === L.track && run.n >= 2);

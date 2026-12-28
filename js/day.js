@@ -140,9 +140,10 @@ const gameStepOf = (i, shape) => (i < shape.games1 || !shape.games2 ? 'games1' :
 
 // the one next thing: { kind: review | waiting | five | full | learn | play | break | done, label, why, step, ... }
 function nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiveDone, gate, total, checking }) {
+  const playing = gate.why !== 'stop' && total > 0;   // two losses stop the day's games: no sentence says he plays on
   if (unrev.length) {
     const pick = reviewPick(unrev, o), g = pick.game, i = games.findIndex(x => x.id === g.id);
-    const left = games.length < total;   // a game of the day is still to be played: only then "then play on"
+    const left = playing && games.length < total;   // a game of the day is still to be played: only then "then play on"
     // "last game" only for the newest one: with a newer game reviewed or still checked, the button names the game by its row
     const newest = !games.some(x => x.end > g.end), name = newest ? 'Review last game' : i < 0 ? 'Review that game' : `Review game ${i + 1}`;
     // card: the review is a row of a games step (a game of today that fits the day's steps); else it is on no card
@@ -160,9 +161,9 @@ function nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiv
   const learn = (stepId, p, label, why) => step('learn', steps.find(x => x.id === stepId)?.started ? label.replace(/^Start /, 'Continue ') : label, why, { step: stepId, part: p.id, entry: p.go });
   if (!learn1Done) {
     const p = one.find(x => !x.done);
-    if (p.id === 'warm') return learn('learn1', p, 'Start warm-up', total ? 'learn first, then play.' : p.go.id === 'slow' ? 'a calm start.' : 'your own mistakes first.');
-    if (p.id === 'tactics') return learn('learn1', p, 'Start tactics', one[0].spent ? 'your head is warm now.' : total ? 'learn first, then play.' : 'sharpen your eye first.');
-    return learn('learn1', p, 'Start openings', total ? 'after this, you can play.' : (two.length && !two[0].empty) || !p.ends ? 'know your first moves.' : 'this ends the day.');
+    if (p.id === 'warm') return learn('learn1', p, 'Start warm-up', playing ? 'learn first, then play.' : p.go.id === 'slow' ? 'a calm start.' : 'your own mistakes first.');
+    if (p.id === 'tactics') return learn('learn1', p, 'Start tactics', one[0].spent ? 'your head is warm now.' : playing ? 'learn first, then play.' : 'sharpen your eye first.');
+    return learn('learn1', p, 'Start openings', playing ? 'after this, you can play.' : (two.length && !two[0].empty) || !p.ends ? 'know your first moves.' : 'this ends the day.');
   }
   const play = id => {
     const s = steps.find(x => x.id === id);

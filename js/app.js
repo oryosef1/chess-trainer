@@ -41,7 +41,7 @@ import * as PZ from './puzzles.js';
 import * as BL from './blind.js';
 import { T as BT } from './blindtext.js';
 import { makeSeeUI } from './blindui.js';
-import { ENDGAMES, egAllowed, egRunAfter } from './endgames.js';
+import { ENDGAMES, egAllowed, egOutcome, egRunAfter } from './endgames.js';
 import { makeRookCUI } from './rookcui.js'; // the rook-endgame course (Endgames > Rook endgames)
 import * as RK from './rookc.js';
 import { LESSONS as RK_LESSONS } from './rookcdata.js';
@@ -474,7 +474,7 @@ const devKey = k => `${k}:${uidNow()}:${store.currentProfile()}`;
 // where he is in a multi-step screen, kept on this device so a reload comes back to it (js/resume.js)
 const AT = makeResume({ scope: () => `${uidNow()}:${store.currentProfile()}` });
 window.addEventListener('hashchange', () => AT.away());
-function forgetAccount() { try { for (const k of Object.keys(localStorage)) if (/^(ctCfg|ccUser|ctAt|ctOpp|ctKeep):/.test(k)) localStorage.removeItem(k); localStorage.removeItem('ctUid'); } catch (e) { /* no storage */ } }
+function forgetAccount() { PACE = null; try { for (const k of Object.keys(localStorage)) if (/^(ctCfg|ccUser|ctAt|ctOpp|ctKeep|ctPace):/.test(k)) localStorage.removeItem(k); localStorage.removeItem('ctUid'); } catch (e) { /* no storage */ } }
 function forgetOtherAccount() { const uid = uidNow(); let last = null; try { last = localStorage.getItem('ctUid'); } catch (e) { /* no storage */ } if (last === uid) return; forgetAccount(); try { localStorage.setItem('ctUid', uid); } catch (e) { /* no storage */ } }
 // the texts of the claude.ai version: for a legacy profile (before its saved data is in: as this device last saw it)
 const legacyNow = () => !!(S.meta.cfg ? S.meta.legacy : (cfgKept() || {}).legacy);
@@ -869,7 +869,7 @@ function holdAndSync(baseMeta, first, read) {
   store.holdWrites(S.metaBase); // (the documents a stale copy could overwrite are written once the server's are merged in)
   const done = srv => {
     try { if (srv) mergeServer(srv); else store.releaseWrites((coll, id, body) => body); } catch (e) { console.error('merge', e); return again({ code: 'merge', message: String(e && e.message) }); } // (the writes stay held, and on the device)
-    S.syncing = false; refreshTries = 0; refreshing = false; if (syncNote) syncShow(''); if (srv) routeIdle();
+    S.syncing = false; refreshTries = 0; refreshing = false; if (syncNote) syncShow(''); const noted = routed && noteCredit(); if (srv || noted) routeIdle();
   };
   const again = e => {
     refreshing = false; refreshTries++;
@@ -1271,6 +1271,7 @@ function refreshPill() {
   tickImport();
 }
 document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('#syncready'); if (a) { S.sync.ready = null; pillKey = null; } });
+const LS = (() => { try { return localStorage; } catch (e) { return null; } })();
 let PACE = null; // the running session of work: { t: timer from plan.js, n: items it will have, count: answers so far, paid: what the day has of it }
 function saveMeta() { paceCredit(); return store.saveMeta(S.meta).catch(() => {}); } // (an answer is saved with its place in Today)
 // XP: rewards real learning (first-try solves, clean reviews, blunder-free games), not clicking.
@@ -1495,7 +1496,7 @@ function daily() {
 /* ---- pace: seconds per item for each kind of work, and the time done in each block today (docs/specs/2026-12-16-day-plan.md) ---- */
 // skill: the skill it trains when its kind trains several (js/skills.js KIND_SKILL otherwise); a session started from the skill-of-the-week entry
 // (S.skillRun, within a minute) carries it, so its end marks the entry done
-const paceStart = (kind, n = 0, skill = null) => { paceStop(paceNow()); const run = S.skillRun && Date.now() - S.skillRun.at < 60000 ? S.skillRun.id : null; S.skillRun = null; PACE = { t: PL.makeTimer(kind, Date.now()), n, skill, run, paid: { secs: 0, items: 0 } }; };
+const paceStart = (kind, n = 0, skill = null) => { paceStop(paceNow()); const run = S.skillRun && Date.now() - S.skillRun.at < 60000 ? S.skillRun.id : null; S.skillRun = null; PACE = { key: `${devKey('ctPace')}:${store.SESSION}`, note: 0, t: PL.makeTimer(kind, Date.now()), n, skill, run, paid: { secs: 0, items: 0 } }; };
 // a session that counts its items for the skill entry only (Puzzle Rush: no pace sample)
 const skillItems = f => { if (PACE) PACE.skItems = f; };
 // a session says how many items it has answered so far: leaving it early (route) counts them, not 0
@@ -1505,14 +1506,26 @@ const paceNow = () => (PACE && PACE.count ? Math.min(PACE.count(), PACE.n || Inf
 // 45 seconds and when the page is put away (paceKeep). A reload, a closed tab or a killed app loses no answer and under a minute of time.
 function paceCredit(items = paceNow()) {
   if (!PACE) return null;
+  PL.noteTaken(LS, PACE);
   const { t, skill, run, skItems, paid } = PACE;
   const added = PL.creditDay(daily, { kind: t.kind, secs: t.secs(Date.now()), items, skill: skill || SX.SK.KIND_SKILL[t.kind], at: Date.now() }, paid);
+  PL.noteDrop(LS, PACE); // (every credit goes out with a save: paceCredit is called by saveMeta, and by paceStop before one)
   if (run && daily().skillDone !== run && (paid.items > 0 || (skItems && skItems() > 0))) { daily().skillDone = run; skillLog(e => { e.entryDone = true; }); }
   return added;
 }
-const paceTick = () => { const a = paceCredit(); if (a && a.items) saveMeta(); };       // after an answer whose own save came before the count, or that saves nothing
-const paceKeep = () => { const a = paceCredit(); if (a && (a.secs || a.items)) saveMeta(); };
-// the end of a session. items: how many it had (its planned number when it ran to its end)
+const paceTick = () => { if (PACE && paceNow() > PACE.paid.items) saveMeta(); };       // after an answer whose own save came before the count, or that saves nothing
+// The timer and a page put away: the time goes into a note in this browser until a save carries it (js/plan.js noteWrite says why)
+const paceKeep = () => { if (PACE) PL.noteWrite(LS, PACE, { now: Date.now(), date: localDate(PACE.t.last), skill: PACE.skill || SX.SK.KIND_SKILL[PACE.t.kind] }); };
+const paceDrop = () => { PL.noteDrop(LS, PACE); PACE = null; }; // a session whose time is not counted
+// Once a page, when the account's copy is in (the server's merged): the notes closed pages left
+let notesDue = true;
+function noteCredit() {
+  if (!notesDue || S.loadError || S.syncing || !store.canSave()) return false;
+  notesDue = false;
+  const got = PL.notesCredit(LS, devKey('ctPace') + ':', localDate(), daily);
+  if (got) saveMeta();
+  return got;
+}
 function paceStop(items) {
   if (!PACE) return;
   const { t, n, paid } = PACE;
@@ -1605,7 +1618,7 @@ function route(nav) {
   closeShare(); // (a Share sheet opened from the Games list: Back or another page takes it away with the page)
   anaShut(); // leaving for another page from the analysis board: the screen under it goes too (its pace counted up to when it was left)
   FLIPPED = false; // a new page: its boards in their own orientation
-  inSession = null; paceStop(paceNow()); CAPNOTE = null;
+  inSession = null; paceStop(paceNow()); noteCredit(); CAPNOTE = null;
   if (S.krBack && !`${location.hash}-`.startsWith(`#game-${S.krBack}-`)) S.krBack = null; // (left that game: its end screen is not come back to)
   setNames(S.games.map(g => g.opp));
   cleanup();
@@ -1899,7 +1912,7 @@ function anaOpen(line = null) {
   const id = ++anaSeq, ov = document.createElement('main');
   ov.id = 'anaview';
   ANA = { id, ov, fn: ANAFN, y: window.scrollY, pace: PACE, tb: window.__tb, done: null };
-  if (PACE) PACE.t.touch(Date.now()); PACE = null; // the time away is not the session's: paused
+  if (PACE) { PACE.t.touch(Date.now()); paceKeep(); } PACE = null; // the time away is not the session's: paused
   view.hidden = true; view.after(ov);
   try { history.pushState({ ana: id, d: (S.navDepth || 0) + 1 }, '', location.href); } catch (e) { /* not allowed here */ }
   navSync();
@@ -7253,6 +7266,7 @@ function placeTest() {
       const L = byPz.get(p.id); if (!L) return; answers.push({ lesson: L.id, ok }); if (ok) right++;
       if (PL.placedLessons(answers).includes(L.id) && !lessonItem(L)) { const it = { id: 'l-' + L.id, kind: 'lesson', lesson: L.id, due: addDays(localDate(), 3), step: 0, reps: 1, lapses: 0, learnedAt: Date.now(), placed: true }; S.deck[it.id] = it; store.put('deck', it.id, it).catch(() => {}); }
       keep(); // (after the lesson's card: a reload between the two asks this one again)
+      if (answers.length >= ids.length) S.meta.placeDone = localDate(); // (the last answer: saved with it, so leaving before Next does not ask again)
     },
     onFinish: (right, total) => {
       S.meta.placeDone = localDate(); saveMeta();
@@ -10181,7 +10195,7 @@ function punRun(o) {
     if (i >= q.length) {
       AT.clear(flow);
       if (!firsts && o.list.length) { // every live check timed out: nothing was asked, so no "0 of 0 right" and the waiting does not count as training time
-        PACE = null;
+        paceDrop();
         resultScreen(o.title, o.close, esc(CT.noCheckH), `<p>${esc(CT.noCheck)}</p>`, `<button type="button" class="alt" id="hub">${esc(CT.done)}</button><button type="button" id="again">${esc(CT.another(6))}</button>`);
         $('#hub').onclick = () => go(o.close); $('#again').onclick = o.again;
         return;
@@ -11801,21 +11815,24 @@ function egSession(L, k, results, moves = [], tried = false) {
 }
 function egDone(L, results) {
   cleanup(); AT.clear('eg:' + L.id);
-  const n = L.positions.length, played = results.filter(r => r === true || r === false).length, wins = results.filter(r => r === true).length, ok = wins === played;
+  const n = L.positions.length, { played, wins, grade } = egOutcome(results);
   if (!played) { // not a move in the whole lesson: no grade, no card, nothing for the day
-    PACE = null;
+    paceDrop();
     if (S.fromPlan) { daily().egSkip = 1; saveMeta(); } // (or "Next in plan" would open the same lesson again)
     resultScreen(L.name, 'endgames', 'Nothing played', '<p>You skipped every position, so nothing is graded. The lesson will wait for you.</p>', '<button type="button" id="back">All endgames</button>', { cheer: false });
     $('#back').onclick = () => go('endgames'); return;
   }
-  const first = !egItem(L); // its first finish: confetti (a repeat only when every position is done on the first try)
+  const first = !egItem(L) && grade !== null; // its first finish: confetti (a repeat only when every position is done on the first try)
+  const open = grade === null, ok = grade === true;
   let it = egItem(L);
-  if (!it) { it = { id: 'e-' + L.id, kind: 'eg', lesson: L.id, due: addDays(localDate(), 1), step: ok ? 0 : -1, reps: ok ? 1 : 0, lapses: ok ? 0 : 1, learnedAt: Date.now() }; S.deck[it.id] = it; store.put('deck', it.id, it).catch(() => {}); }
+  if (open) { if (S.fromPlan) daily().egSkip = 1; } // (no grade: the card, if it has one, stays due; "Next in plan" goes on)
+  else if (!it) { it = { id: 'e-' + L.id, kind: 'eg', lesson: L.id, due: addDays(localDate(), 1), step: ok ? 0 : -1, reps: ok ? 1 : 0, lapses: ok ? 0 : 1, learnedAt: Date.now() }; S.deck[it.id] = it; store.put('deck', it.id, it).catch(() => {}); }
   else grade(it, ok);
   const dl = daily(); dl.eg = (dl.eg || 0) + 1; dl.egRun = egRunAfter(dl.egRun, L); saveMeta();
-  const nx = S.fromPlan ? egPlanDue()[0] || egPlanNext() : egDue()[0] || egNext();
+  const other = x => x !== L, fresh = x => other(x) && !egItem(x); // (a lesson left open is not offered as the next one)
+  const nx = S.fromPlan ? egPlanDue().find(other) || ENDGAMES.find(x => fresh(x) && egAllowed(x, daily().egRun)) : egDue().find(other) || ENDGAMES.find(fresh);
   resultScreen(L.name, 'endgames', `${wins} of ${played} done on the first try`,
-    `<p>${ok ? 'Clean. This lesson comes back for review later, so the technique sticks.' : 'The ones you missed come back tomorrow. Read the idea again before you replay them.'}</p>${played < n ? `<p><span>Skipped, not graded:</span> <span>${n - played}</span></p>` : ''}`,
+    `<p>${open ? 'You skipped a position, so the lesson is not graded this time. Play every position to pass it.' : ok ? 'Clean. This lesson comes back for review later, so the technique sticks.' : 'The ones you missed come back tomorrow. Read the idea again before you replay them.'}</p>${played < n ? `<p><span>Skipped, not graded:</span> <span>${n - played}</span></p>` : ''}`,
     `<button type="button" class="alt" id="back">All endgames</button>${nx ? `<button type="button" id="nxl"><span>${egItem(nx) ? 'Review:' : 'Next:'}</span> <span>${esc(nx.name.split(':')[0])}</span></button>` : ''}`, { cheer: first || ok });
   $('#back').onclick = () => go('endgames');
   if (nx) $('#nxl').onclick = () => go('eg-' + nx.id);

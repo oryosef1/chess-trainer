@@ -55,6 +55,43 @@ export function creditDay(dayOf, s, paid) {
   return { secs, items };
 }
 
+// A session's time that no save holds yet. The 45 s timer and a page put away write only this note in this browser, never the database: a
+// computer left on an open drill would write the whole settings document over the answers a phone gave meanwhile (answers are saved as
+// they are given). p: the running session { t, skill, paid, key: its note's key, note: the seconds its note holds }; st: localStorage.
+export function noteWrite(st, p, { now, date, skill }) {
+  noteTaken(st, p);
+  const secs = Math.round(p.t.secs(now)) - p.paid.secs;
+  if (secs < 1) return;
+  try { st.setItem(p.key, JSON.stringify({ date, kind: p.t.kind, skill, secs, at: p.t.last })); p.note = secs; } catch (e) { /* no storage */ }
+}
+// another page has taken the note: it counted that time, so this one counts it as paid
+export function noteTaken(st, p) {
+  if (!p.note) return;
+  try { if (st.getItem(p.key) !== null) return; } catch (e) { return; }
+  p.paid.secs += p.note; p.note = 0;
+}
+// the note goes when a save carries its time (or the session's time is dropped)
+export function noteDrop(st, p) {
+  if (!p || !p.note) return;
+  p.note = 0;
+  try { st.removeItem(p.key); } catch (e) { /* no storage */ }
+}
+// The notes pages left: today's time goes into the day's record, another day's is dropped, and each note is removed. -> anything added
+export function notesCredit(st, prefix, today, dayOf) {
+  let got = false;
+  try {
+    for (const k of Array.from({ length: st.length }, (_, i) => st.key(i)).filter(k => k.startsWith(prefix))) {
+      let n = null;
+      try { n = JSON.parse(st.getItem(k)); } catch (e) { /* not a note */ }
+      st.removeItem(k);
+      if (!n || n.date !== today || !KIND_BLOCK[n.kind] || !(n.secs > 0)) continue;
+      creditDay(dayOf, { kind: n.kind, secs: n.secs, items: 0, skill: n.skill, at: Math.max(n.at || 0, dayOf().lastAt || 0) }, { secs: 0, items: 0 });
+      got = true;
+    }
+  } catch (e) { /* no storage */ }
+  return got;
+}
+
 // minutes for display: "about 25 min" (steps of 5 from 10 up)
 export const roundMin = m => (m >= 10 ? Math.round(m / 5) * 5 : Math.max(m > 0 ? 1 : 0, Math.round(m)));
 

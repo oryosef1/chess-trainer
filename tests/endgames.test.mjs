@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
-const { ENDGAMES } = await import('../js/endgames.js');
+const { ENDGAMES, egOutcome } = await import('../js/endgames.js');
 const { COURSES } = await import('../js/courses.js');
 
 test('every endgame position is legal, has the right side to move and is not over', () => {
@@ -48,4 +48,12 @@ test('the old contradicting positions are gone', () => {
     assert.ok(!fens.includes(old), old);
   const tri = COURSES.find(c => c.id === 'ctriangle');
   assert.ok(!JSON.stringify(tri).includes('8/1p1k4/1P6/2PK4'), 'the old triangulation position');
+});
+
+test('a lesson with a position left out is never a clean pass', () => {
+  assert.deepEqual(egOutcome([true, true]), { played: 2, wins: 2, grade: true });
+  assert.deepEqual(egOutcome([true, 'skip']), { played: 1, wins: 1, grade: null });
+  assert.deepEqual(egOutcome([false, 'skip']), { played: 1, wins: 0, grade: false });
+  assert.deepEqual(egOutcome([true, false]), { played: 2, wins: 1, grade: false });
+  assert.deepEqual(egOutcome(['skip', 'skip']), { played: 0, wins: 0, grade: null });
 });

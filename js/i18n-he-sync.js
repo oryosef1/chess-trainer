@@ -243,6 +243,7 @@ Object.assign(HE_SYNC, {
   'Nothing played': 'לא שיחקת אף עמדה',
   'You skipped every position, so nothing is graded. The lesson will wait for you.': 'דילגת על כל העמדות, ולכן אין ציון. השיעור יחכה לך.',
   'Skipped, not graded:': 'עמדות שדילגת עליהן, בלי ציון:',
+  'You skipped a position, so the lesson is not graded this time. Play every position to pass it.': 'דילגת על עמדה, ולכן השיעור לא מקבל ציון הפעם. כדי לעבור אותו צריך לשחק את כל העמדות.',
   'All endgames': 'כל הסיומים',
   'The opening trees in this app are built for one player, from his games, with every move checked by the engine.': 'עצי הפתיחות באפליקציה הזאת נבנים לשחקן אחד, מהמשחקים שלו, וכל מסע נבדק במנוע.',
   'Backup saved.': 'הגיבוי נשמר.',

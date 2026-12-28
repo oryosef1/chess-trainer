@@ -325,6 +325,18 @@ test('a review says what comes next truly: "play on" only while a game of the da
   assert.equal(d.next.why, 'review it before your next game.');
 });
 
+test('after two losses no sentence says he plays on today', () => {
+  const stop = PL.ratedGate({ lossRun: 2 });
+  assert.equal(stop.why, 'stop');
+  const lost = [game('a', 10, true), game('b', 11)];
+  assert.equal(run({ done: full2, games: lost }).next.why, 'review it, then play on.');
+  assert.equal(run({ done: full2, games: lost, gate: stop }).next.why, 'do it while you remember it.');
+  assert.equal(run({ done: full, last: game('old', 1), gate: stop }).next.why, 'review it before your next game.');
+  assert.equal(run({ gate: stop }).next.why, 'your own mistakes first.');
+  assert.equal(run({ done: { games: 15 * 60 }, gate: stop }).next.why, 'your head is warm now.');
+  assert.doesNotMatch(run({ done: { games: 15 * 60, calc: 30 * 60, tactics: 20 * 60 }, gate: stop }).next.why, /play/);
+});
+
 test('the game page: the check ends with a button to tap, and its review says the day\'s own reason', () => {
   const page = o => playHtml({ n: 3, total: 3, tc: '15+10', auto: true, site: 'Chess.com', url: '', backLabel: 'Back', ...o }).replace(/<[^>]+>/g, ' ');
   assert.doesNotMatch(page({ state: 'checking' }), /the review opens when the check ends/);

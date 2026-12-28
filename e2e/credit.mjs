@@ -1,10 +1,12 @@
 // The day's credit (js/plan.js creditDay): what he has answered counts, whatever happens to the session next; and an endgame position he did
 // not play is a skip, not a fail. On the shipped games, no backup needed.
 //   punish   2 answered, a reload, the rest answered: the server's day has all of them, once
+//   two      a second device answers while the first sits on an open drill: the first writes nothing over it, and its time comes at its next start
 //   slow     2 slow puzzles answered, the tab closed: the day has 2; reopened and one more: 3
 //   line     a line being learned, left by a reload: its time is in the day
-//   place    the placement test: each of 3 answers counts when given, and after a reload it goes on at the 4th (memory mode: no saved day)
-//   endgame  Skip, Skip: nothing graded, no card changed, nothing for the day; one played position counts and is graded
+//   place    the placement test: each of 3 answers counts when given, after a reload it goes on at the 4th, and it is done with its last
+//            answer (memory mode: no saved day)
+//   endgame  Skip, Skip: nothing graded, no card changed, nothing for the day; one played position counts and is graded; done and skipped: no grade
 //   CT_E2E=credit node e2e/run.mjs   (CT_ONLY=phone-en,phone-he picks variants; CT_FLOW=punish,endgame picks parts)
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -35,7 +37,7 @@ async function solve(page) {
 export async function credit({ url, browser: given } = {}) {
   const browser = given || await chromium.launch(), fails = [], dir = process.env.CT_SHOTS || SHOTS;
   mkdirSync(dir, { recursive: true });
-  const parts = (process.env.CT_FLOW || 'punish,slow,line,place,endgame').split(',');
+  const parts = (process.env.CT_FLOW || 'punish,two,slow,line,place,endgame').split(',');
   for (const lang of ['en', 'he']) {
     const name = `phone-${lang}`;
     if (process.env.CT_ONLY && !process.env.CT_ONLY.split(',').includes(name)) continue;
@@ -54,10 +56,19 @@ export async function credit({ url, browser: given } = {}) {
       await installFake(L.ctx);
       await L.ctx.addInitScript(() => { try { localStorage.setItem('ctUid', 'u1'); } catch (e) { /* none */ } });
       const at = h => `${url}/?fscache=1&fsurl=${encodeURIComponent(db.url)}#${h}`;
+      // a second device of the same account: its own browser storage, the same server
+      const device = async h => {
+        const M = await launch({ phone: true, lang, baseURL: url, browser });
+        await M.ctx.route(/^https?:\/\/([^/]*\.)?(chess\.com|lichess\.org|lichess\.ovh)\//, r => r.abort());
+        await installFake(M.ctx);
+        await M.ctx.addInitScript(() => { try { localStorage.setItem('ctUid', 'u1'); } catch (e) { /* none */ } });
+        await M.page.goto(at(h), { waitUntil: 'commit' }); await booted(M.page); await M.page.waitForTimeout(1500);
+        return M;
+      };
       const open = async h => { await L.page.goto('about:blank'); await L.page.goto(at(h), { waitUntil: 'commit' }); await booted(L.page); await L.page.waitForTimeout(1500); };
       await open(hash);
       const day = () => read(db.data.meta).daily || {};
-      return { page: L.page, errs: errors(L.page), open, day,
+      return { page: L.page, errs: errors(L.page), open, day, device,
         items: b => day().blockItems?.[b] || 0, secs: b => day().blockSecs?.[b] || 0,
         close: async () => { await L.close(); db.close(); } };
     };
@@ -82,6 +93,27 @@ export async function credit({ url, browser: given } = {}) {
       check(A.items('games') === total, `punish: and no more after another reload (${A.items('games')})`);
       const own = A.errs.list.filter(e => !/ERR_FAILED/.test(e)); // (the refused requests to outside services)
       check(!own.length, `punish: no errors (${own.slice(0, 2).join(' | ')})`);
+      await A.close();
+    });
+
+    await run('two', async () => {
+      // a computer left on an open drill while a phone answers: what the computer's timer and put-away do must not undo the phone's answers
+      const A = await account('pundrill'), { page } = A;
+      const answer = async p => { await inputOn(p); await p.waitForTimeout(500); await tap(p, await anyMove(p)); await p.waitForSelector('#nx', { timeout: 120000 }); await p.waitForTimeout(1500); };
+      await page.waitForSelector('#view .board', { timeout: 120000 });
+      await answer(page);
+      const phone = await A.device('pundrill');
+      await answer(phone.page); await phone.page.click('#nx'); await answer(phone.page);
+      await phone.close();
+      check(A.items('games') === 3, `two: the computer's one answer and the phone's two (${A.items('games')})`);
+      const secs = A.secs('games');
+      await page.waitForTimeout(3000);
+      await page.evaluate(() => window.dispatchEvent(new Event('pagehide'))); // (what the 45 s timer does too)
+      await page.waitForTimeout(2500);
+      check(A.items('games') === 3 && A.secs('games') === secs, `two: the idle computer writes nothing over them (${A.items('games')} answers, ${secs} -> ${A.secs('games')} s)`);
+      check(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('ctPace:')).length) === 1, 'two: its time waits in a note');
+      await page.reload({ waitUntil: 'commit' }); await booted(page); await page.waitForTimeout(3500);
+      check(A.items('games') === 3 && A.secs('games') > secs, `two: at the next start the note's time goes on top of the server's copy (${A.items('games')} answers, ${secs} -> ${A.secs('games')} s)`);
       await A.close();
     });
 
@@ -124,6 +156,12 @@ export async function credit({ url, browser: given } = {}) {
       await look(page, 'place-resumed');
       await solve(page);
       check(await n() === 1, `place: (memory mode: the day started again) the 4th counts once (${await n()})`);
+      // the rest of the test: done with the last answer, though Next was not pressed
+      const done = () => page.evaluate(() => window.__ct.S.meta.placeDone || '');
+      for (let k = 4; k < total; k++) { await page.click('#nx'); await page.waitForTimeout(700); check(await done() === '', `place: not done after ${k} answers`); await solve(page); await page.waitForTimeout(500); }
+      check(await done() !== '', 'place: done with its last answer, before Next');
+      await page.click('#nx'); await page.waitForSelector('#hub', { timeout: 30000 });
+      await look(page, 'place-result');
       check(!errs.list.length, `place: no errors (${errs.list.slice(0, 2).join(' | ')})`);
       await L.close();
     });
@@ -167,6 +205,19 @@ export async function credit({ url, browser: given } = {}) {
       check(after.cards !== before.cards, 'endgame: and its card is graded');
       check(lang === 'he' ? /0\D+1/.test(await head()) : /0 of 1 done on the first try/.test(await head()), `endgame: of the played one only (${await head()})`);
       await look(page, 'eg-mixed');
+      // one done, one skipped: no grade, the card stays as it was, the played one counts (the first is set done in the kept place)
+      await page.evaluate(id => { Object.assign(window.__ct.S.deck['e-' + id], { due: '2026-01-01', step: 1, reps: 2, lapses: 0 }); }, id);
+      await enter(); await inputOn(page);
+      await page.evaluate(id => { const k = Object.keys(localStorage).find(k => k.startsWith('ctAt:') && k.endsWith(':eg:' + id)), v = JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify({ ...v, step: 1, results: [true], moves: [], tried: false })); }, id);
+      const kept = await meta();
+      await enter(); await inputOn(page);
+      b = await button();
+      check(b.quiet && b.text === skip('דלג'), `endgame: the second position, unplayed (${b.text})`);
+      await page.click('#exit'); await page.waitForTimeout(1500);
+      after = await meta();
+      check(after.cards === kept.cards && after.eg === kept.eg + 1, `endgame: one done and one skipped: no grade, the card stays due, the played one counts (${kept.eg} -> ${after.eg}, ${after.cards})`);
+      check(lang === 'he' ? /לא מקבל ציון/.test(await head()) : /not graded this time/.test(await head()), `endgame: the result says so (${await head()})`);
+      await look(page, 'eg-left-open');
       // "Your endgames" (moments made up on two of the games): skipped is not done and not counted; a played one counts
       await page.goto(`${url}/?dev#endgames`); await page.reload(); await booted(page); await page.waitForSelector('#mine', { timeout: 60000 });
       await page.evaluate(() => {
