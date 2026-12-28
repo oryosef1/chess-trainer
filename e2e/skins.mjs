@@ -144,11 +144,11 @@ export async function skins({ url, browser, shape = 'studio' }) {
       // ---- a reload keeps the skin, and the first paint (before app.js) already has it (no flash of the look)
       if (vp === 'phone' && en) {
         await pick('neon'); await pickMode('dark');
-        await ctx.route('**/js/app.js', r => r.abort());
+        await ctx.route(/\/js\/app\.js/, r => r.abort());
         const p2 = await ctx.newPage(); await p2.goto('/?dev#today'); await sleep(500);
         const fp = await p2.evaluate(() => ({ skin: document.documentElement.dataset.skin, theme: document.documentElement.dataset.theme, bg: getComputedStyle(document.documentElement).backgroundColor, meta: document.querySelector('meta[name=theme-color]').content, font: document.getElementById('skinfont')?.href, co: document.getElementById('skinfont')?.crossOrigin }));
         check(dev, 'the first paint (before the app runs) has the skin, its mode, its background and its font link', fp.skin === 'neon' && fp.theme === 'dark' && fp.bg === rgb(SKINS.neon.bg.dark) && fp.meta === SKINS.neon.bg.dark && fp.font === skinFontHref('neon') && fp.co === 'anonymous', JSON.stringify(fp));
-        await p2.close(); await ctx.unroute('**/js/app.js');
+        await p2.close(); await ctx.unroute(/\/js\/app\.js/);
         const p3 = await ctx.newPage(); await p3.goto('/?dev#settings'); await p3.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 }); await sleep(900);
         const rl = await p3.evaluate(() => ({ skin: document.documentElement.dataset.skin, theme: document.documentElement.dataset.theme, h: getComputedStyle(document.documentElement).backgroundColor }));
         check(dev, "after a reload the app keeps Neon (and the boot colour gives way to the skin's page colour)", rl.skin === 'neon' && rl.theme === 'dark' && [rgb(N['--band']), rgb(N['--bg'])].includes(rl.h), JSON.stringify(rl));

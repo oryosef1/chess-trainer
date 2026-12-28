@@ -113,14 +113,14 @@ export async function modes({ url, browser }) {
     // no flash: with app.js blocked, the head script's first paint is the variant's
     for (const id of SKIN_IDS) for (const mode of ['light', 'dark']) {
       const ctx = await mk(mode === 'light' ? 'dark' : 'light', { set: id, setSkin: true, mode, modeMig: true }); // the browser says the other one: the pref wins
-      await ctx.route('**/js/app.js', r => r.abort()); const page = await ctx.newPage(); await page.goto('/?dev#today'); await sleep(250);
+      await ctx.route(/\/js\/app\.js/, r => r.abort()); const page = await ctx.newPage(); await page.goto('/?dev#today'); await sleep(250);
       const fp = await page.evaluate(() => ({ theme: document.documentElement.dataset.theme, bg: getComputedStyle(document.documentElement).backgroundColor, meta: document.querySelector('meta[name=theme-color]').content }));
       check(dev, `first paint: ${id} ${mode} has its background before the app runs`, fp.theme === mode && fp.bg === rgb(token(id, '--bg', mode)) && fp.meta === token(id, '--bg', mode), JSON.stringify(fp));
       await ctx.close();
     }
     // a look without a skin: the head script's old behaviour
     for (const [mode, bg] of [['dark', '#121413'], ['light', '#eef0ec']]) {
-      const ctx = await mk('light', { mode, modeMig: true }); await ctx.route('**/js/app.js', r => r.abort()); const page = await ctx.newPage(); await page.goto('/?dev#today'); await sleep(250);
+      const ctx = await mk('light', { mode, modeMig: true }); await ctx.route(/\/js\/app\.js/, r => r.abort()); const page = await ctx.newPage(); await page.goto('/?dev#today'); await sleep(250);
       check(dev, `first paint: Club Night ${mode}`, await page.evaluate(b => getComputedStyle(document.documentElement).backgroundColor === b, rgb(bg)), '');
       await ctx.close();
     }

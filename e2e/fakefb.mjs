@@ -35,7 +35,10 @@ const away = async () => { if (window.__fsOffline) { const e = new Error('Failed
 // (the cloud-<profile> document: what the cloud job keeps beside a profile; the test's server may hold it)
 const lookup = async p => { const c = p[3]; if (p.length === 4) { if (c === 'profiles') return null; if (/^cloud-/.test(c)) return fetch(FSURL + '/' + c + '.json').then(r => (r.ok ? r.json() : null)).catch(() => null); await need('meta'); return DB.meta || DB['users/u1/data/app']; } return (DB[p[4]] || {})[p[5]] || (await fetch(FSURL + '/' + p[4] + '/' + encodeURIComponent(p[5]) + '.json').then(r => (r.ok ? r.json() : null)).catch(() => null)); }; // (a document the page does not know: another device, or the cloud job, wrote it since the page loaded: the test's server has it)
 const snap = d => ({ exists: () => d != null, data: () => d == null ? undefined : JSON.parse(JSON.stringify(d)), metadata: { fromCache: false } });
-export const getDocFromServer = async ref => { await authReady(); window.__fsCalls.push('get ' + ref.path); await sleep(LAT); await away(); const d = await lookup(ref.path.split('/')); const own = CACHE && pget()[ref.path]; if (own) return { ...snap(own.body), metadata: { fromCache: false, hasPendingWrites: true } }; if (d != null) cput(ref.path, d); return snap(d); }; // (an unsent write is laid over the server's answer, as the real SDK does)
+export const getDocFromServer = async ref => { await authReady(); window.__fsCalls.push('get ' + ref.path);
+// (while the document is listened to, the real SDK answers from the listener's view, at once and marked as from the server, also when that view is old)
+const heard = [...WATCH].find(w => w.path === ref.path && w.view !== undefined); if (heard) { await away(); const own = CACHE && pget()[ref.path]; return own ? { ...snap(own.body), metadata: { fromCache: false, hasPendingWrites: true } } : snap(heard.view); }
+await sleep(LAT); await away(); const d = await (FRESH ? server : lookup)(ref.path.split('/')); const own = CACHE && pget()[ref.path]; if (own) return { ...snap(own.body), metadata: { fromCache: false, hasPendingWrites: true } }; if (d != null) cput(ref.path, d); return snap(d); }; // (an unsent write is laid over the server's answer, as the real SDK does)
 export const getDocFromCache = async ref => { await authReady(); window.__fsCalls.push('cget ' + ref.path); const d = cget()[ref.path]; if (d == null) { const e = new Error('Failed to get document from cache.'); e.code = 'unavailable'; throw e; } return { ...snap(d), metadata: { fromCache: true, hasPendingWrites: ref.path in pget() } }; };
 export const getDocsFromCache = async q => { await authReady(); window.__fsCalls.push('cdocs ' + q.path); await sleep(COPYLAT); const c = cget(), pre = q.path + '/'; const docs = Object.entries(c).filter(([p]) => p.startsWith(pre) && !p.slice(pre.length).includes('/')).map(([, d]) => d); return { docs: docs.map(d => ({ id: String(d.id), data: () => JSON.parse(JSON.stringify(d)) })), metadata: { fromCache: true } }; };
 export const getDoc = getDocFromServer;
@@ -54,13 +57,64 @@ const send = async (path, body, n) => { while (window.__fsOffline) await sleep(5
 const refuse = (x, at) => { const bad = m => { const e = new Error('Function setDoc() called with invalid data. ' + m + ' (found in ' + at + ')'); e.code = 'invalid-argument'; window.__fsRefused = [...(window.__fsRefused || []), e.message]; console.error('fake Firestore: ' + e.message); throw e; };
   if (x === undefined) bad('Unsupported field value: undefined'); if (Array.isArray(x)) { for (const y of x) { if (Array.isArray(y)) bad('Nested arrays are not supported'); refuse(y, at); } return; }
   if (x && typeof x === 'object') for (const [k, y] of Object.entries(x)) { if (!k) bad('Document fields must not be empty'); if (/^__.*__$/.test(k)) bad('Document fields cannot begin and end with "__"'); refuse(y, at + '.' + k); } };
-export const setDoc = async (ref, body) => { refuse(body, ref.path); await authReady(); const n = pend(ref.path, body); cput(ref.path, body); await send(ref.path, body, n); };
-export const deleteDoc = async ref => { await authReady(); const n = pend(ref.path, null); cput(ref.path, null); await send(ref.path, null, n); };
+const SENDING = new Set(); const track = p => { SENDING.add(p); p.finally(() => SENDING.delete(p)).catch(() => {}); return p; };
+export const setDoc = async (ref, body) => { refuse(body, ref.path); await authReady(); const n = pend(ref.path, body); cput(ref.path, body); inflight[ref.path] = (inflight[ref.path] || 0) + 1; for (const w of WATCH) if (w.path === ref.path) w.emit(body, !!window.__fsOffline, true); try { await track(send(ref.path, body, n)); } finally { inflight[ref.path]--; } };
+// resolves when the server has every write handed over so far (also the ones an earlier page left)
+export const waitForPendingWrites = async () => { await authReady(); await Promise.all([...SENDING]); };
+// a listener, as the real SDK's with includeMetadataChanges: first what the local copy holds (fromCache), then the server's version and each change of it;
+// this page's own write is told at once (hasPendingWrites) and again once the server has it; offline it says fromCache.
+// window.__fsDeaf (a test sets it): no news from the server reaches the listener (a machine just woken, a poor link). __fsCalls: 'heard path' = one billed read
+const WATCH = new Set(), inflight = {};
+export const onSnapshot = (ref, options, next) => {
+  const p = ref.path.split('/'), at = FSURL + '/' + (p.length === 4 ? 'meta' : p[4] + '/' + encodeURIComponent(p[5])) + '.json';
+  const w = { path: ref.path, on: true, view: undefined, emit: (d, fromCache, pending) => { if (!fromCache && !pending) w.view = d; if (w.on) next({ ...snap(d), metadata: { fromCache, hasPendingWrites: pending } }); } };
+  WATCH.add(w);
+  (async () => {
+    await authReady(); window.__fsCalls.push('listen ' + ref.path);
+    const c = cget()[ref.path]; if (c != null) w.emit(c, true, !!inflight[ref.path]);
+    let synced = false, last = '';
+    while (w.on) {
+      if (window.__fsOffline) { if (synced) { synced = false; w.emit(JSON.parse(last || 'null'), true, !!inflight[ref.path]); } }
+      else if (!window.__fsDeaf && !inflight[ref.path]) {
+        try {
+          const r = await fetch(at), t = r.ok ? await r.text() : 'null';
+          if (w.on && !window.__fsDeaf && !inflight[ref.path] && (!synced || t !== last)) { if (t !== last) { window.__fsCalls.push('heard ' + ref.path); last = t; const d = JSON.parse(t); if (d != null) cput(ref.path, d); } synced = true; w.emit(JSON.parse(t), false, false); }
+        } catch (e) { /* asked again */ }
+      }
+      await sleep(150);
+    }
+  })();
+  return () => { w.on = false; WATCH.delete(w); };
+};
+export const deleteDoc = async ref => { await authReady(); const n = pend(ref.path, null); cput(ref.path, null); await track(send(ref.path, null, n)); };
 // (writes an earlier page left: sent once the sign-in is known and the stream is open, so a read of the copy at the start still finds them unsent)
-if (CACHE) { const left = Object.entries(pget()); if (left.length) authReady().then(() => sleep(300)).then(() => { for (const [path, w] of left) if ((pget()[path] || {}).n === w.n) send(path, w.body, w.n); }); }
-// (a transaction reads the server, as the real one does: what another device wrote since this page loaded is seen)
-const server = async p => { if (p.length !== 6) return lookup(p); try { const r = await fetch(FSURL + '/' + p[4] + '/' + encodeURIComponent(p[5]) + '.json'); return r.ok ? r.json() : null; } catch (e) { return lookup(p); } };
-export const runTransaction = async (fs, fn) => { await authReady(); await away(); const tx = []; const r = await fn({ get: async ref => { window.__fsCalls.push('tget ' + ref.path); const d = await server(ref.path.split('/')); return snap(d); }, set: (ref, body) => { tx.push([ref, body]); } }); for (const [ref, body] of tx) await setDoc(ref, body); return r; };
+if (CACHE) { const left = Object.entries(pget()); if (left.length) track(authReady().then(() => sleep(300)).then(() => Promise.all(left.filter(([path, w]) => (pget()[path] || {}).n === w.n).map(([path, w]) => send(path, w.body, w.n))))); }
+// A transaction, as the real one: it reads the server itself (never the listener's view or the local copy), commits only if what it read is still
+// there (else the function runs again), and leaves the local copy as it was. It fails offline.
+// window.__fsTxLost (a number, a test sets it): the next commits are made on the server, and their answer does not come back
+const server = async p => { const own = p.length === 6, meta = p.length === 4 && !/^(profiles$|cloud-)/.test(p[3]); if (!own && !meta) return lookup(p); const r = await fetch(FSURL + '/' + (meta ? 'meta' : p[4] + '/' + encodeURIComponent(p[5])) + '.json'); return r.ok ? r.json() : null; };
+const unavailable = () => Object.assign(new Error('Failed to commit: the client is offline.'), { code: 'unavailable' });
+export const runTransaction = async (fs, fn) => {
+  await authReady();
+  for (let i = 0; i < 5; i++) {
+    await away(); const tx = [], read = {};
+    const r = await fn({ get: async ref => { window.__fsCalls.push('tget ' + ref.path); await sleep(LAT); const d = await server(ref.path.split('/')); read[ref.path] = JSON.stringify(d ?? null); return snap(d); }, set: (ref, body) => { refuse(body, ref.path); tx.push([ref, body]); } });
+    await away();
+    let done = true;
+    for (const [ref, body] of tx) {
+      const p = ref.path.split('/'), key = p.length === 4 ? (/^cloud-/.test(p[3]) ? p[3] : 'meta') : p[4] + '/' + p[5];
+      const res = await fetch(FSURL + '/__cas/' + key, { method: 'POST', body: JSON.stringify({ was: read[ref.path] ?? null, body }) });
+      if (res.status === 409) { done = false; break; }
+      if (p.length === 4) DB.meta = body; else (DB[p[4]] ||= {})[p[5]] = body;
+      window.__fsCalls.push('set ' + ref.path);
+    }
+    if (!done) continue;
+    if (tx.length && window.__fsTxLost > 0) { window.__fsTxLost--; throw unavailable(); }
+    if (tx.length && window.__fsAckLat) await sleep(window.__fsAckLat);
+    return r;
+  }
+  throw Object.assign(new Error('Too much contention on these documents.'), { code: 'aborted' });
+};
 export const writeBatch = () => { const ops = []; return { set: (r, b) => ops.push([r, b]), commit: async () => { for (const [r, b] of ops) await setDoc(r, b); } }; };
 `;
 const APP = `export const initializeApp = () => ({});`;
@@ -80,7 +134,9 @@ export async function dbServer(n, db = null) {
   const srv = http.createServer((req, res) => {
     const h = { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' };
     if (req.method === 'POST') { let t = ''; req.on('data', c => { t += c; }); req.on('end', () => { const [, op, a, b] = req.url.split('/'); const body = JSON.parse(t || 'null');
-      if (op === '__set') { if (a === 'meta') data.meta = body; else (data[a] ||= {})[b] = body; } else if (op === '__del' && data[a]) { if (b === undefined) delete data[a]; else delete data[a][b]; }
+      // (__cas: a transaction's commit, made only if the document is still what it read)
+      if (op === '__cas') { const now = JSON.stringify((a === 'meta' ? data.meta : (data[a] || {})[b]) ?? null); if (body.was !== null && now !== body.was) { res.writeHead(409, h); res.end('{}'); return; } if (a === 'meta') data.meta = body.body; else (data[a] ||= {})[b] = body.body; }
+      else if (op === '__set') { if (a === 'meta') data.meta = body; else (data[a] ||= {})[b] = body; } else if (op === '__del' && data[a]) { if (b === undefined) delete data[a]; else delete data[a][b]; }
       res.writeHead(200, h); res.end('{}'); }); return; }
     const k = decodeURIComponent(req.url.slice(1)).replace('.json', ''), one = k.split('/'), b = one.length === 2 ? (data[one[0]] && data[one[0]][one[1]] ? JSON.stringify(data[one[0]][one[1]]) : 'null') : data[k] ? JSON.stringify(data[k]) : '';
     res.writeHead(b ? 200 : 404, h); res.end(b);

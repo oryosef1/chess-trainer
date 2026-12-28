@@ -54,7 +54,10 @@ export const mergeItem = (ours, theirs) => (isOwnDoc(ours) || isOwnDoc(theirs) ?
 // (hist) and a per-id map (devs) merge key by key, a list of ids (converted, fzFixed, rookDone, bossBeaten, convBad, puz.seen ...) joins. What is
 // left, a scalar both sides changed (a rating, a setting), goes to ours: the open app's value, written last.
 const COUNTERS = new Set(['xp.total', 'puz.games', 'puz.solved', 'calc.games', 'calc.solved', 'rush.runs']);
-const MAXED = p => /^(rush|vision|hist|daily|devs|bcNoTempt|skillWeeks|see|spar|fpSeen|weekSeen|deckAt|lessonAt)\b/.test(p) || /(^|\.)(best|bestStreak|streak|longest)$/.test(p);
+// Today's record counts too (both devices' answers add up, from what the base had of the same day). The days gone by (`hist`) take the better of two.
+const DAY_COUNT = /^daily\.(newPos|newMoves|ref|convert|rush|spar|sparLines|puzzles|missedRev|calc|bc|bforce|thr|thrNew|swap|pun|coach|lesson|eg|rc|rcNew|rookc|rookend|runs|clean|warm|surFollow|reviewSecs|reviewItems)$|^daily\.(newBy|blockSecs|blockItems|ss)\./;
+const counts = p => COUNTERS.has(p) || DAY_COUNT.test(p);
+const MAXED = p => /^(rush|vision|hist|daily|devs|bcNoTempt|skillWeeks|see|spar|fpSeen|weekSeen|deckAt|cardsAt|lessonAt)\b/.test(p) || /(^|\.)(best|bestStreak|streak|longest)$/.test(p);
 const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
 const union = (a, b) => { const seen = new Set(a.map(x => JSON.stringify(x))), out = [...a]; for (const x of b) { const k = JSON.stringify(x); if (!seen.has(k)) { seen.add(k); out.push(x); } } return out; };
 // ---- preps (S.meta.preps, docs/specs/2026-12-18-prep.md) ----
@@ -77,9 +80,12 @@ function mergePreps(b, o, t) {
   }
   return out.sort((p, q) => num(q.at) - num(p.at)).slice(0, 12); // (newest first, at most 12, as prepSave keeps them)
 }
-function mg(path, b, o, t, apart) {
+function mg(path, b, o, t, apart, zero) {
+  // (zero: inside `daily` and the base has a day's record: a count it lacks, or one of a day that began since, started at 0)
+  if (path === 'daily') zero = isObj(b);
   // apart: ours' changes since the base are known not to be in theirs, so two equal counts are two pieces of work, not one seen twice
-  if (same(o, t) && !(apart && isObj(o))) { return apart && COUNTERS.has(path) && typeof b === 'number' && o >= b ? o + o - b : o; }
+  if (zero && b === undefined && DAY_COUNT.test(path)) b = 0;
+  if (same(o, t) && !(apart && isObj(o))) { return apart && counts(path) && typeof b === 'number' && o >= b ? o + o - b : o; }
   // proofs of delivery (js/store.js): the highest number of each page, and of each deletion, whatever the other side or the base say
   if (path === 'acks' || path === 'dels') { const out = { ...t }; for (const [k, n] of Object.entries(o || {})) out[k] = Math.max(num(out[k]), num(n)); return out; }
   if (path === 'preps') return mergePreps(b, o, t);
@@ -100,21 +106,30 @@ function mg(path, b, o, t, apart) {
     return o.undone || t.undone ? { ...o, undone: true } : o;
   }
   if (path === 'daily' && isObj(o) && isObj(t) && o.date !== t.date) return String(o.date) > String(t.date) ? o : t; // (another day: the later day's record is the day)
-  if (path === 'weekGoal' && isObj(o) && isObj(t) && o.week !== t.week) return String(o.week) > String(t.week) ? o : t; // (the later week's goal, whole)
+  // one week's choice, whole (the goal, the three focus spots, the skill of the week): the later week's, and for the same week the server's
+  if ((path === 'weekGoal' || path === 'focus' || path === 'skillWeek') && isObj(o) && isObj(t)) return String(o.week) > String(t.week) ? o : t;
   if (Array.isArray(o) && Array.isArray(t)) return union(o, t);
   if (isObj(o) && isObj(t)) {
-    const out = {}, B = isObj(b) ? b : {};
-    for (const k of new Set([...Object.keys(o), ...Object.keys(t)])) { const v = mg(path ? path + '.' + k : k, B[k], o[k], t[k], apart); if (v !== undefined) out[k] = v; }
+    const out = {}, B = isObj(b) && !(path === 'daily' && b.date !== o.date) ? b : {}; // (a base of another day says nothing about this one)
+    for (const k of new Set([...Object.keys(o), ...Object.keys(t)])) { const v = mg(path ? path + '.' + k : k, B[k], o[k], t[k], apart, zero); if (v !== undefined) out[k] = v; }
+    // a drill's record with no rated answer is a default the page made for itself (js/app.js puzState, drillState): it does not stand against a real one
+    if (o.games === 0 && !num(B.games) && num(t.games) > 0) for (const k of ['rating', 'games', 'solved', 'right']) if (t[k] !== undefined && (k === 'rating' || !num(o[k]))) out[k] = t[k];
     return out;
   }
   if (typeof o === 'number' && typeof t === 'number') {
-    if (COUNTERS.has(path) && typeof b === 'number' && o >= b && t >= b) return b + (o - b) + (t - b);
+    if (counts(path) && typeof b === 'number' && o >= b && t >= b) return b + (o - b) + (t - b);
     if (MAXED(path)) return Math.max(o, t);
     if (/^learnDays\./.test(path)) return Math.min(o, t); // the day's learning was first done at the earlier time (js/day.js, the streak)
     return o;
   }
   if (o === undefined) return t; // (only the other side has it, and it changed it: kept)
   return o;
+}
+// May two equal counts be taken for two pieces of work? Yes when this page (`sid`) saved something since the base, theirs holds none of it, and
+// theirs holds nothing that ours took in from a third page since the base (`acks`: the number of each page's latest write, js/store.js)
+export function apartFrom(base, ours, theirs, sid) {
+  const b = (base && base.acks) || {}, t = (theirs && theirs.acks) || {};
+  return (((ours && ours.acks) || {})[sid] || 0) > (b[sid] || 0) && (t[sid] || 0) <= (b[sid] || 0) && !Object.entries((ours && ours.acks) || {}).some(([s, n]) => s !== sid && n > (b[s] || 0) && (t[s] || 0) >= n);
 }
 // base: the settings the start began from (null: none known); ours: the open app's; theirs: the server's -> the merged settings (a new object)
 export function mergeMeta(base, ours, theirs, apart = false) { return mg('', base || {}, ours || {}, theirs || {}, apart); }

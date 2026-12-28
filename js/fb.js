@@ -2,7 +2,7 @@
 // (db.doc(path).get/set/delete, doc.collection(name).where().orderBy().limit().get()).
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut as fbSignOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc as fdoc, collection as fcoll, getDoc, getDocFromServer, getDocFromCache, getDocsFromCache, setDoc, deleteDoc, query, where, orderBy, limit, getDocs, getDocsFromServer, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc as fdoc, collection as fcoll, getDoc, getDocFromServer, getDocFromCache, getDocsFromCache, setDoc, deleteDoc, query, where, orderBy, limit, getDocs, getDocsFromServer, runTransaction, onSnapshot, waitForPendingWrites as fwait } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 import { guardFirstLookup } from './startfetch.js';
 
@@ -57,6 +57,8 @@ function Doc(path) {
     // what this device kept of the document (the SDK's local copy: the last server read and this device's own writes); throws when it has none
     async getCached() { return wrapSnap(await getDocFromCache(ref)); },
     set: body => setDoc(ref, body),
+    // next(snapshot) at once from the device's copy when it has one, then at every change (metadata too: a write of this device still on its way)
+    watch: (next, error) => onSnapshot(ref, { includeMetadataChanges: true }, s => next(wrapSnap(s)), error),
     delete: () => deleteDoc(ref),
     // Read the document and write in one server transaction (it fails offline, and a document written meanwhile makes the SDK run `decide` again):
     // decide(data | null) -> the body to write, or null to write nothing. -> { data: what was there, wrote: boolean }
@@ -87,6 +89,8 @@ function Coll(path, cons = []) {
   };
 }
 export const db = { doc: path => Doc(path) };
+// resolves when the server has every write handed to the SDK so far (also by an earlier page of this device)
+export const waitForPendingWrites = () => fwait(fs);
 
 // many documents at once (for bringing over a backup): batches of 400
 import { writeBatch } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';

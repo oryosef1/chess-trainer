@@ -784,6 +784,23 @@ function bootProgress(name, n) { bootCount[name] = n; const t = ['games', 'revie
 // in place, so what the screens and a drill in progress hold stays the live object
 function replaceInPlace(target, src) { for (const k of Object.keys(target)) if (!(k in src)) delete target[k]; Object.assign(target, JSON.parse(JSON.stringify(src))); return target; }
 const jcopy = x => JSON.parse(JSON.stringify(x));
+// The same all the way down, for the settings: whoever holds a part of them goes on holding it (a drill keeps S.meta.puz for its whole run, and
+// what it adds there must be saved). In lists, an entry with an id stays the same object too.
+function keepInPlace(target, src) {
+  const obj = x => !!x && typeof x === 'object';
+  const fill = (t, v) => {
+    if (Array.isArray(t)) {
+      const byId = new Map(t.filter(x => obj(x) && x.id !== undefined).map(x => [x.id, x]));
+      const next = v.map(x => (obj(x) && byId.has(x.id) ? fill(byId.get(x.id), x) : x));
+      t.length = 0; for (const x of next) t.push(x);
+      return t;
+    }
+    for (const k of Object.keys(t)) if (!(k in v)) delete t[k];
+    for (const [k, x] of Object.entries(v)) t[k] = obj(t[k]) && obj(x) && Array.isArray(t[k]) === Array.isArray(x) ? fill(t[k], x) : x;
+    return t;
+  };
+  return fill(target, jcopy(src));
+}
 // What this device wrote and never saw acknowledged (store.journalLoad: the app was closed offline, or while the start was still holding its writes)
 // merges into what was just loaded, the way the start's own merge does (js/merge.js); `all` is changed in place. -> the changes to write again. A change
 // the server turns out to have is not merged a second time: the settings' `acks` and a deck document's `wt` say which writes arrived (js/store.js).
@@ -797,7 +814,8 @@ function applyJournal(all, prior) {
       const theirs = all.meta || {}, acks = theirs.acks || {}, has = (j.sid && acks[j.sid]) || 0;
       if (j.sid && has >= j.n) continue; // the server has this write, or a later one of the same page
       const got = has && (prior.sent || []).filter(x => x.n <= has).pop(); // an earlier one of that page arrived: only what came after it counts
-      const base = got ? got.body : prior.base, ours = store.unpackDoc(j.body);
+      // (the page took over another's changes that have arrived since: what it started from holds them too)
+      const from = got ? got.body : prior.base, base = prior.taken && prior.taken.length ? store.withTaken(from || {}, acks, prior.taken) : from, ours = store.unpackDoc(j.body);
       const newer = j.sid && Object.entries(acks).some(([s, n]) => s !== j.sid && n > j.n); // another page wrote since: of two settings its are the later
       // (ours and theirs are apart, unless both took over the same third page's writes since the base: then equal counts may be the same work)
       const apart = !!j.sid && !Object.entries(ours.acks || {}).some(([s, n]) => s !== j.sid && n > (((base || {}).acks || {})[s] || 0) && (acks[s] || 0) >= n);
@@ -850,7 +868,8 @@ async function loadSaved() {
     S.returning = store.returning(); // (this device read the whole profile before: its start does not wait on the network for the seed)
     const all = await store.loadAll(metaEarly, bootProgress, () => Object.keys(TREES));
     S.loadError = null;
-    const prior = await store.journalLoad(); // (writes this device made and the server never acknowledged)
+    const prior = ((await store.journalLoad()) || []).filter(l => store.layerEpoch(l) >= ((all.meta || {}).epoch || 0)); // (writes this device made and the server never acknowledged; not those from before an erase or a restore)
+    all.meta = store.newestMeta(all.meta, prior);
     const baseMeta = jcopy(all.meta || {}); // (what the server or this device's copy had: the settings' changes since are measured against it)
     store.setBase(baseMeta);
     const rewrite = (prior || []).slice().reverse().flatMap(layer => applyJournal(all, layer)); // (a layer per page that left changes, the newest first: what an older one holds is measured against it)
@@ -883,6 +902,7 @@ function holdAndSync(baseMeta, first, read) {
   store.holdWrites(S.metaBase); // (the documents a stale copy could overwrite are written once the server's are merged in)
   const done = srv => {
     try { if (srv) mergeServer(srv); else store.releaseWrites((coll, id, body) => body); } catch (e) { console.error('merge', e); return again({ code: 'merge', message: String(e && e.message) }); } // (the writes stay held, and on the device)
+    if (srv) { S.behind = S.deckBehind = false; wholeAt = Date.now(); } // (all of it was read)
     S.syncing = false; refreshTries = 0; refreshing = false; if (syncNote) syncShow(''); const noted = routed && noteCredit(); if (srv || noted) routeIdle();
   };
   const again = e => {
@@ -911,7 +931,8 @@ let usedAt = Date.now();
 async function readSince() {
   await store.writesSettled();
   S.metaBase = store.serverBase();
-  if (await store.nothingNew(S.metaBase, { ...Object.fromEntries(Object.keys(TREES).map(k => [k, {}])), ...S.cards })) return null;
+  // (S.behind: the listener has heard another device since the last full read; its settings are here already, so they cannot say what else it saved)
+  if (!S.behind && await store.nothingNew(S.metaBase, { ...Object.fromEntries(Object.keys(TREES).map(k => [k, {}])), ...S.cards })) return null;
   syncShow('Syncing…');
   return store.reload(null);
 }
@@ -921,17 +942,66 @@ function catchUp(offline = false) {
 }
 function stampDeck() { S.meta.deckAt = Date.now(); saveMeta(); }
 store.onDeckSave(() => { if (routed && !S.loadError) stampDeck(); }); // (before the first screen only the start's own upkeep writes, over a copy not yet held)
-function backAfterAway() { const away = Date.now() - usedAt > (S.awayMs || AWAY_MS); usedAt = Date.now(); if (away) catchUp(); }
+// A deck or review write heard of (store.onMetaMoved) is read at the next touch here, not as it arrives, and not within AWAY_MS of the last full read: a full
+// read is every document there is, too much for each answer given on the other device
+let wholeAt = 0;
+function backAfterAway() {
+  const away = Date.now() - usedAt > (S.awayMs || AWAY_MS); usedAt = Date.now();
+  if (away || (S.deckBehind && Date.now() - wholeAt > (S.awayMs || AWAY_MS))) catchUp();
+}
 for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, backAfterAway, true); // (capture: before the tap's own handler writes)
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') backAfterAway(); });
 window.addEventListener('offline', () => catchUp(true));
+// The server's settings moved: another device saved (store.listen, which route() starts; or our own save found it) or a full read brought them. The
+// open page's settings go on top (in place: a drill holds parts of them), and an opening started over there drops its old cards here. Nothing is
+// written for it. A list screen is drawn again (routeIdle), a drill never.
+let idleTimer = null;
+const unproven = ({ acks, dels, ...rest }) => rest; // (the settings without the proofs of delivery)
+// Which card documents another device saved since (S.meta.cardsAt), read one by one, a moment after its settings (the document follows them)
+const cardsBehind = new Set();
+let cardsTimer = null;
+function heardCards(theirs, base) {
+  for (const [k, at] of Object.entries(theirs.cardsAt || {})) if (at !== (base.cardsAt || {})[k] && at !== (S.meta.cardsAt || {})[k]) cardsBehind.add(k);
+  if (cardsBehind.size) readCardsSoon(4000);
+}
+function readCardsSoon(ms) {
+  clearTimeout(cardsTimer);
+  cardsTimer = setTimeout(async () => {
+    let news = false;
+    for (const k of [...cardsBehind]) {
+      if (document.visibilityState === 'hidden') break; // (read when the page is shown)
+      cardsBehind.delete(k);
+      try { const map = await store.readCards(k); if (map && learnCards(k, map)) news = true; } catch (e) { cardsBehind.add(k); }
+    }
+    if (news && routed && !busyAtPage()) routeIdle();
+  }, ms);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cardsBehind.size) readCardsSoon(500); });
+store.onCards({
+  prune: pruneCards,
+  merged: (k, map) => { if (learnCards(k, map) && routed) { clearTimeout(idleTimer); idleTimer = setTimeout(() => { if (!busyAtPage()) routeIdle(); }, 1500); } },
+  late: k => { if (routed && !S.loadError) { (S.meta.cardsAt ||= {})[k] = Date.now(); stampDeck(); } },
+});
+store.onMetaMoved((rebase, { theirs, base }) => {
+  heardCards(theirs, base);
+  if (theirs.deckAt && theirs.deckAt !== base.deckAt && theirs.deckAt !== S.meta.deckAt) S.deckBehind = true;
+  const merged = rebase(S.meta), changed = !MG.equalDoc(unproven(merged), unproven(S.meta));
+  keepInPlace(S.meta, merged);
+  if (!changed) return;
+  S.behind = true;
+  if (!routed) return; // (the start is still putting the deck together: it applies the resets itself)
+  applyResets();
+  try { applyConfig(); } catch (e) { /* the screens read S.meta as it is */ }
+  clearTimeout(idleTimer); idleTimer = setTimeout(() => { if (!busyAtPage()) routeIdle(); }, 1500); // (once for a burst of answers over there)
+}, keepDays);
 window.addEventListener('online', () => { if (S.refreshNow) S.refreshNow(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.refreshNow) S.refreshNow(); });
 function mergeServer(srv) {
   const theirsMeta = srv.meta || {}, spack = body => store.packDoc(jcopy({ ...body, v: store.SCHEMA }));
-  // settings: three ways (the copy the start began from, ours, the server's)
-  const mergedMeta = keepDays(MG.mergeMeta(S.metaBase, S.meta, theirsMeta), [S.meta, theirsMeta]), metaChanged = !MG.same(mergedMeta, S.meta);
-  if (metaChanged) replaceInPlace(S.meta, mergedMeta);
+  // settings: ours go on top of the server's (store.meetServer: the same merge as for a save and for what the listener hears)
+  const metaWas = JSON.stringify(S.meta);
+  store.meetServer(srv.meta);
+  const metaChanged = JSON.stringify(S.meta) !== metaWas;
   // games: the ones this device lacks (and a game still being analysed that is not in our queue)
   const gone = d => store.wasRemoved('games', d.id);
   const sp = splitSaved(srv.games.filter(g => !gone(g)), { queue: S.queue, cur: S.sync.cur, byId: S.byId });
@@ -957,12 +1027,11 @@ function mergeServer(srv) {
     if (m !== mine && !MG.same(m, mine)) { replaceInPlace(mine, m); ownNews ||= d.kind === 'own'; }
   }
   for (const [k, theirs] of Object.entries(spl.cards)) { const mine = (S.cards[k] ||= {}); replaceInPlace(mine, MG.mergeCards(mine, theirs)); }
-  S.metaBase = jcopy(theirsMeta);
-  store.setBase(theirsMeta);
+  S.metaBase = store.serverBase();
   // the writes that were held go out now, as the merge left them; one the server already has is dropped
   if (store.heldDeck()) stampDeck(); // (the merge may have left the other device's later stamp: it must see ours change)
   store.releaseWrites((coll, id, body) => {
-    if (coll === null) return MG.same(S.meta, theirsMeta) ? null : spack(S.meta);
+    if (coll === null) return MG.equalDoc(S.meta, theirsMeta) ? null : spack(S.meta);
     if (body && body.__delete && !(coll === 'deck' && S.deck[id])) return body; // (a line dropped here with a reset and learned again on the other device is back in S.deck: it stays)
     if (/^cards-/.test(id)) { const k = id.slice(6), map = S.cards[k], th = spl.cards[k]; if (!map) return null; return th && MG.same(map, th) ? null : spack(store.packCards(k, map)); }
     const it = S.deck[id], th = srvDeck.get(id); if (!it) return null;
@@ -1503,9 +1572,11 @@ function positionCandidates({ any = false } = {}) {
 // is there any? (Today and Train ask only that: the scan stops at the first)
 const hasPositionCandidate = () => positionCandidates({ any: true }).length > 0;
 function daily() {
-  const d = localDate();
-  if (!S.meta.daily || S.meta.daily.date !== d) {
-    const old = S.meta.daily;
+  const d = localDate(), rec = S.meta.daily;
+  // A record dated tomorrow is another device's, a few hours ahead (time zone or clock): counted on. Replacing it would write the older date over
+  // it, and that device would write its own back, at every redraw.
+  if (!rec || (rec.date !== d && rec.date !== addDays(d, 1))) {
+    const old = rec;
     if (old && old.date) { const { boss, bossDone, newMoves, ...keep } = old; S.meta.hist = { ...(S.meta.hist || {}), [old.date]: keep }; const ks = Object.keys(S.meta.hist).sort(); while (ks.length > 60) delete S.meta.hist[ks.shift()]; }
     S.meta.daily = { date: d, newPos: 0, newMoves: 0, boss: null, bossDone: false, rt: drillRatings() }; // rt: the drill ratings at the start of the day (a skill's detail shows their change)
   }
@@ -1619,10 +1690,10 @@ addEventListener('scroll', () => { if (placeKey !== null && !ANA && !placeWait) 
 for (const t of ['pointerdown', 'wheel', 'keydown']) addEventListener(t, () => { cancelAnimationFrame(placeWait); placeWait = 0; }, { passive: true, capture: true });
 // the page is drawn: at its top when it is new, where he left it on a Back or a Forward (nav -1: a session just left). A page that fills in
 // late gets up to 40 frames to grow tall enough; his own touch ends the wait.
-function placeEnter(nav) {
+function placeEnter(nav, stay) {
   cancelAnimationFrame(placeWait); placeWait = 0;
   placeKey = placeOf();
-  const y = nav === -1 || (nav && popped) ? PLACE.get(placeKey) || 0 : 0;
+  const y = stay !== undefined ? stay : nav === -1 || (nav && popped) ? PLACE.get(placeKey) || 0 : 0;
   popped = false;
   PLACE.set(placeKey, y); window.scrollTo(0, y);
   let n = 40;
@@ -1631,8 +1702,21 @@ function placeEnter(nav) {
 }
 // the address before this one, noted in each Settings page's history entry: its Back goes the way he came (wireUp)
 let HERE = '', FROM = '';
-function route(nav) {
+// a page drawn again under him keeps the folds as he left them. A fold is known by its id or data mark, else by its heading without the
+// numbers in it (they are what changed)
+function foldKeys(root = view) {
+  const seen = new Map();
+  return [...root.querySelectorAll('details')].map(d => {
+    const s = d.id || d.dataset.k || d.dataset.g || d.dataset.t || d.dataset.ch || `${d.className}:${(d.querySelector(':scope > summary')?.textContent || '').replace(/\d+/g, '').trim()}`;
+    const n = seen.get(s) || 0; seen.set(s, n + 1); return [`${s}#${n}`, d];
+  });
+}
+const foldsNow = root => new Map(foldKeys(root).map(([k, d]) => [k, d.open]));
+const foldsBack = (was, root) => { for (const [k, d] of foldKeys(root)) if (was.has(k) && d.open !== was.get(k)) d.open = was.get(k); };
+// stay: the same page drawn again (routeIdle): { y: how far down he is, folds }
+function route(nav, stay) {
   routed = true; LIVE_SESS = null; // (a session's history entry belongs to the session that pushed it: see pushSess)
+  if (!S.loadError) store.listen(); // (once; what another device saves is heard from the first screen on)
   closeShare(); // (a Share sheet opened from the Games list: Back or another page takes it away with the page)
   anaShut(); // leaving for another page from the analysis board: the screen under it goes too (its pace counted up to when it was left)
   FLIPPED = false; // a new page: its boards in their own orientation
@@ -1667,8 +1751,13 @@ function route(nav) {
   else if ((name === 'evans' || name === 'vienna') ? !mayGambit() || TREES[name].notHis : (name === 'evansline' || name === 'viennaline') && TREES[name.slice(0, -4)].off) swapTo('#openings'); // (a gambit not started has its own page with the Start button, and no line pages)
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline', 'qg', 'qgline', 'kid', 'kidline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : name.startsWith('qg') ? 'qg' : name.startsWith('kid') ? 'kid' : 'd'].off) swapTo('#openings'); // (replace: Back must not land on the address that sends him on again)
   else if (h === 'me-data') (FROM === 'settings-data' ? history.back() : swapTo('#settings-data')); // (Your data lives in Settings since step 6; from that very page: no second copy of it in the history)
-  else if (!deskSplit(h, views)) orNoData((views[name] || vToday)(...args), h);
-  placeEnter(nav);
+  else if (!deskSplit(h, views)) {
+    const shown = (views[name] || vToday)(...args);
+    orNoData(shown, h);
+    if (stay && shown?.then) shown.then(() => { if (HERE === h) foldsBack(stay.folds); }, () => {}); // (a page that waits for its file)
+  }
+  if (stay) foldsBack(stay.folds);
+  placeEnter(nav, stay?.y);
   roastCheck(); fpNotice();
   const depth = S.navDepth || 0, dir = nav === -1 || (nav && depth < lastDepth) ? -1 : 1; lastDepth = depth;
   if (nav) motion.enter(view, TABPAGES.includes(h) && dir > 0 ? 0 : dir);
@@ -1689,8 +1778,10 @@ const busyAtPage = () => !!document.activeElement?.matches('input, textarea, sel
 function routeIdle() {
   if (!routed || inSession || S.guard) return; // (not before the start draws the first screen: it has the data then)
   if (SPLIT && SPLIT.hash === curHash()) return deskRefreshSoon(); // a computer's list beside its detail: the list alone, in place
-  if (view.querySelector('.topbar, .t2[data-page="opening"], .t2[data-page^="settings"], .t2[data-page="import"]')) return; // (nor a page he types in, or an opening's: a redraw would lose his place)
-  const y = window.scrollY; route(); window.scrollTo(0, y); // (he may be reading down the list: the same place, not the top)
+  // (nor the roast: a redraw starts its cards over and counts another opening)
+  if (view.querySelector('.roast, .topbar, .t2[data-page="opening"], .t2[data-page^="settings"], .t2[data-page="import"]')) return; // (nor a page he types in, or an opening's: a redraw would lose his place)
+  // (he may be reading down the list: the same place and the same folds, not the top of a page shut again)
+  route(undefined, { y: window.scrollY, folds: foldsNow() });
 }
 
 /* ---- desktop mode (docs/specs/2026-12-19-desktop.md): Games and Me as a list with a detail pane beside it ---- */
@@ -1782,11 +1873,12 @@ function deskRefreshList() {
     sp.auto.provisional = false;
     if (!sp.picked && deskPick() !== sp.auto.rid) { route(); return; }
   }
-  const st = sp.aside.scrollTop, y = window.scrollY, fk = focusKey(sp.aside);
+  const st = sp.aside.scrollTop, y = window.scrollY, fk = focusKey(sp.aside), folds = foldsNow(sp.aside);
   const keep = [...view.childNodes].filter(n => n !== sp.aside);
   sp.render();
   sp.aside.replaceChildren(...view.childNodes);
   view.replaceChildren(sp.aside, ...keep);
+  foldsBack(folds, sp.aside);
   deskMark(sp.aside);
   sp.aside.scrollTop = sp.st = st; if (window.scrollY !== y) window.scrollTo(0, y);
   const fe = fk && sp.aside.querySelector(fk); if (fe) fe.focus({ preventScroll: true }); // (the focus where it was: Enter stays the row's or the chip's)
@@ -2293,7 +2385,8 @@ function weekDrill(kind) {
 }
 function vWeekly() {
   if (!configured()) return vWelcome();
-  const s = weekSummary({ games: weekPool(), cls: S.cls, learnDays: S.meta.learnDays || {}, now: Date.now(), canDrill: k => !!weekDrill(k) });
+  const g = S.meta.weekGoal;
+  const s = weekSummary({ games: weekPool(), cls: S.cls, learnDays: S.meta.learnDays || {}, now: Date.now(), canDrill: k => !!weekDrill(k), goal: g && g.week >= weekKey() ? g.kind : null });
   if (!s) return swapTo('#today');
   if (keepWeek(S.meta, s, weekKey())) saveMeta();
   view.innerHTML = weeklyHtml(s, { lang: getLang(), backLabel: trNow('Back') });
@@ -5233,7 +5326,8 @@ const knownOf = T => knownMoves([...new Set([T, ...activeTrees().filter(U => U.s
 const regCache = new WeakMap(); // by the tree's piece list, so swapped trees get their own registry
 const regOf = T => { let r = regCache.get(T.P); if (!r || r.key !== T.key) regCache.set(T.P, r = CD.buildRegistry(T)); return r; };
 const cardsOf = T => (S.cards[T.key] ||= {});
-const saveCards = T => { store.putCards(T.key, cardsOf(T)).catch(() => {}); };
+// (cardsAt: another open page reads this one card document when it hears of the settings, heardCards)
+const saveCards = T => { (S.meta.cardsAt ||= {})[T.key] = Date.now(); store.putCards(T.key, cardsOf(T)).catch(() => {}); };
 const nowCtx = () => ({ today: localDate(), now: Date.now() });
 const treeDue = T => CD.dueIds(regOf(T), cardsOf(T), nowCtx());
 const allDueN = () => planTrees().reduce((a, T) => a + treeDue(T).length, 0);
@@ -5255,6 +5349,19 @@ function applyResets() {
     for (const P of lines) if (OR.isOld(S.deck['k-' + P.id], r.at)) delete S.deck['k-' + P.id];
     const m = cardsOf(T); for (const id of Object.keys(OR.splitOld(m, ids, r.at).gone)) delete m[id];
   }
+}
+// one tree's card map as the server has it, without what a reset took
+function pruneCards(key, map) {
+  if (!S.meta.opReset || !hasRep()) return map;
+  for (const T of allTrees()) { const r = T.key === key && resetOf(T); if (r) map = OR.splitOld(map, takenBy(T, r).ids, r.at).map; }
+  return map;
+}
+// cards the other device saved go into this page's, card by card. Nothing is written for it -> did anything change
+function learnCards(key, theirs) {
+  const mine = (S.cards[key] ||= {}), m = pruneCards(key, MG.mergeCards(mine, theirs));
+  if (MG.equalDoc(m, mine)) return false;
+  replaceInPlace(mine, m);
+  return true;
 }
 // the same for what the server sent ({ deck, cards }: js/store.js splitCards)
 function pruneResets(spl) {
@@ -7274,8 +7381,10 @@ const weekKey = () => weekOf(Date.now()).key;
 function focusSpots(all = weakSpots()) { // (a caller that has the weak spots already passes them: counting them twice is a long task)
   if (!all.length) return [];
   const f = SX.pickFocus(all, S.meta.focus, weekKey()); // the 3, at most one opening spot, kept all week (js/stats.js)
-  if (f !== S.meta.focus) { S.meta.focus = f; saveMeta(); }
-  return S.meta.focus.keys.map(k => all.find(x => x.key === k)).filter(Boolean);
+  // This runs while pages are drawn, and a page is drawn again when another device's settings arrive. So only the first pick of a week is written:
+  // two devices with different games would each write their own over the other's, for ever. Both then show the stored one.
+  if (!(S.meta.focus && S.meta.focus.week >= f.week)) { S.meta.focus = f; saveMeta(); }
+  return f.keys.map(k => all.find(x => x.key === k)).filter(Boolean);
 }
 const treeTouchedToday = T => Object.values(cardsOf(T)).filter(c => (c.last && localDate(c.last) === localDate()) || (c.learnedAt && localDate(c.learnedAt) === localDate())).length;
 function focusDone(x) {
@@ -12378,7 +12487,7 @@ const skillStatus = R => (SKQ.running || SKQ.q.length ? KT.reading(R.read, R.tot
 function skillWeekCheck() {
   if (!S.roast.sync || S.loadError || !S.games.length || SKQ.running || SKQ.q.length) return;
   const W = weekOf(Date.now()), had = S.meta.skillWeek;
-  if (had && had.week === W.key) return;
+  if (had && had.week >= W.key) return; // (a later one: another device's clock is ahead)
   const prev = weekAt(W.key, -1);
   if (unfinished().some(g => g.end * 1000 >= prev.start && g.end * 1000 < prev.end)) return;
   const save = saveOf(), sw = SX.skillWeek(save, had, { book: skillBook });
@@ -13691,7 +13800,7 @@ async function bootWarm(rep, url) {
   }
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { store, addXP, setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, leftOwnLine, bossCandidates, reviewMoves, PREF, engineRequests: () => engine.requests(), ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, startOver, bringBack, resetOf, oldLeft, dayLimit, mergeServer, startLearn, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), ingest: ingestGames, thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { store, addXP, setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, gradeCard, treeDue, nowCtx, daily, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, leftOwnLine, bossCandidates, reviewMoves, PREF, engineRequests: () => engine.requests(), ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, startOver, bringBack, resetOf, oldLeft, dayLimit, mergeServer, startLearn, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), ingest: ingestGames, thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { RC: RCD, resultScreen, lessonList: () => LESSONS, navState: () => ({ inSession, guard: !!S.guard, ana: !!ANA, depth: S.navDepth || 0 }) }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
   // dev only (e2e/todaywork.mjs): Today counted again from nothing: every game at once, as before the slices, or all of it in slices; keep: the page shown stays
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { weakSpots, todayAgain: ({ sliced = false, keep = false } = {}) => { punCache = swapCache = todayJob = null; matchCache.clear(); for (const g of S.games) thrKept.delete((S.cls[g.id] || {}).events); if (!sliced) { swapPoolNow(); convPoolNow(); } else todayBudget = 0; if (!keep) view.innerHTML = ''; route(); todayBudget = TODAY_MS; } });

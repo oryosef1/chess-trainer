@@ -8,6 +8,7 @@ import { installFake, dbServer } from './fakefb.mjs';
 
 const ready = page => page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0 && !document.querySelector('#view .skel'), null, { timeout: 90000 });
 const OLD = "export const pack = b => nested(b) ? { id: b.id, v: b.v, __json: JSON.stringify(b) } : b;"; // (what ct-v47c and older ran)
+const STORE = /\/js\/store\.js(\?.*)?$/; // (the page asks for it with the version in the address, ?v=ct-vNN)
 const REC = { 'g1-20': [91.5, [['e2e4', 91.5], ['d2d4', 60]], 'e2e4 e7e5'] };
 const open1 = d => (d && d.__json ? JSON.parse(d.__json) : d) || {};
 
@@ -19,7 +20,7 @@ export async function savemeta({ url, browser }) {
     await installFake(ctx);
     await ctx.addInitScript(() => { try { localStorage.setItem('ctUid', 'u1'); } catch (e) { /* none */ } });
     const patch = async r => { const res = await r.fetch(), t = await res.text(), n = t.replace(/^export const pack = .*$/m, () => OLD); await r.fulfill({ response: res, body: n }); };
-    if (old) await ctx.route('**/js/store.js', patch);
+    if (old) await ctx.route(STORE, patch);
     const go = `${url}/?fscache=1&fsurl=${encodeURIComponent(db.url)}#today`;
     await page.goto(go, { waitUntil: 'commit' }); await ready(page); await page.waitForTimeout(1500);
     const err = await page.evaluate(async rec => {
@@ -37,8 +38,9 @@ export async function savemeta({ url, browser }) {
     } else {
       check(!!err && err[1] === 'invalid-argument' && !before.convOk, `${name}: the old code is refused, as on the affected phone (${JSON.stringify(err)})`);
       const xp0 = (before.xp || {}).total || 0;
+      await page.goto('about:blank'); // (closed first: an open page hears the other device and saves its own settings again)
       db.data.meta = { ...open1(db.data.meta), otherDevice: 'kept' }; // (another device saved meanwhile)
-      await ctx.unroute('**/js/store.js', patch); await page.goto('about:blank'); await page.goto(go, { waitUntil: 'commit' }); await ready(page);
+      await ctx.unroute(STORE, patch); await page.goto(go, { waitUntil: 'commit' }); await ready(page);
       let m = {}; for (let i = 0; i < 40; i++) { m = open1(db.data.meta); if (m.convOk) break; await page.waitForTimeout(500); }
       check(JSON.stringify(m.convOk) === JSON.stringify(REC), `${name}: the update sends what was refused`);
       check((m.xp || {}).total === xp0 + 70, `${name}: with the XP earned meanwhile (${xp0} -> ${(m.xp || {}).total})`);

@@ -17,10 +17,12 @@ const file = join(dir, 'store.mjs');
 writeFileSync(file, code);
 process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
 
-const ref = () => ({ set: async () => {}, delete: async () => {}, collection: () => ({ doc: ref }) });
+const ref = () => ({ get: async () => ({ exists: false }), set: async () => {}, delete: async () => {}, collection: () => ({ doc: ref }) });
 globalThis.__fb = { currentUser: async () => ({ uid: 'u1' }), db: { doc: ref } };
 const KEY = 'app:journal:u1', KEY2 = 'app:journal2:u1'; // (KEY: the one record older versions of the app kept)
+const KEY3 = 'app:journal2s:u1'; // (the settings' part, beside the layers)
 const mine = disk => Object.values((disk.get(KEY2) || { layers: {} }).layers);
+const unsent = disk => Object.values(disk.get(KEY3) || {}).filter(e => e.body);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // disk: what is kept. The database opens when answer() is called.
@@ -75,7 +77,7 @@ test('answers late: the start goes on, nothing is written over the record, and i
   answer();
   await sleep(50);
   assert.deepEqual(disk.get(KEY), before, 'the older record is as it was');
-  assert.deepEqual(mine(disk).map(keys), [['meta']]);
+  assert.deepEqual(unsent(disk).map(e => setting(e.body).goal), [3]);
 
   // the next start reads both, the older first
   const next = await start(disk);
@@ -88,6 +90,7 @@ test('answers late: the start goes on, nothing is written over the record, and i
   await sleep(400);
   assert.equal(disk.get(KEY), null);
   assert.deepEqual(mine(disk), []);
+  assert.deepEqual(unsent(disk), []);
 });
 
 test('answers late in a start that changed nothing but the base: the older record is still there', async () => {
@@ -177,4 +180,30 @@ test('a card document rewritten when the held writes are released stays packed, 
     assert.ok(body.wt > 0 && !body.cards);
     assert.equal(S.unpackDoc(body).wt, body.wt, 'read back, it still says which write made it');
   } finally { globalThis.__fb.db.doc = real; }
+});
+
+// (a full localStorage takes no new entry, but a shorter one over an old one: that is how the word "taken" gets there)
+test('full localStorage: work taken over into the database is not left there to be applied again', async () => {
+  const kept = new Map();
+  let full = false;
+  globalThis.localStorage = {
+    getItem: k => kept.get(k) ?? null,
+    setItem: (k, v) => { if (full && v.length > (kept.get(k) || '').length) throw new Error('QuotaExceededError'); kept.set(k, v); },
+    removeItem: k => { kept.delete(k); }, key: i => [...kept.keys()][i] ?? null, get length() { return kept.size; },
+  };
+  try {
+    const disk = new Map(), a = await start(disk);
+    a.answer(); await a.S.journalLoad(500);
+    a.S.holdWrites({ goal: 1 }); a.S.saveMeta({ goal: 3 });
+    await sleep(400);
+    full = true;
+    const b = await start(disk);
+    b.answer();
+    assert.deepEqual((await b.S.journalLoad(500)).map(keys), [['meta']]);
+    b.S.holdWrites({ goal: 1 }); b.S.saveMeta({ goal: 3 }); b.S.journalTaken(); // (merged by the app)
+    await sleep(400);
+    assert.deepEqual(unsent(disk).map(e => setting(e.body).goal), [3], 'once, in the taker\'s');
+    const c = await start(disk); // (its database does not answer)
+    assert.deepEqual([...(await c.S.journalLoad(30)) || []].flatMap(keys), []);
+  } finally { delete globalThis.localStorage; }
 });

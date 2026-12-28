@@ -104,7 +104,7 @@ export async function looks({ url, browser, shape = 'studio' }) {
       await page.reload(); await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0); await sleep(500);
       const after = await page.evaluate(() => ({ look: document.documentElement.dataset.look, theme: document.documentElement.dataset.theme, font: getComputedStyle(document.body).fontFamily }));
       check(dev, 'after a reload the look and the mode stay', after.look === 'arcade' && after.theme === 'dark' && /Rubik/.test(after.font), JSON.stringify(after));
-      await ctx.route('**/js/app.js', r => r.abort()); // the page before any module runs
+      await ctx.route(/\/js\/app\.js/, r => r.abort()); // the page before any module runs
       const p2 = await ctx.newPage(); await p2.goto('/?dev#today'); await sleep(400);
       const first = await p2.evaluate(() => ({ look: document.documentElement.dataset.look, theme: document.documentElement.dataset.theme, bg: getComputedStyle(document.documentElement).backgroundColor, font: !!document.getElementById('lookfont') && document.getElementById('lookfont').crossOrigin }));
       check(dev, 'the first paint (before the app runs) has the look, the mode, its background and its font link', first.look === 'arcade' && first.theme === 'dark' && first.bg === rgbOf(bootBg('arcade', 'dark')) && first.font === 'anonymous', JSON.stringify(first));
