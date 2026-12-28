@@ -688,7 +688,10 @@ setTimeout(stuckCard, 8000);
   var swap = function (w, before, late) {
     var over = false, t = setTimeout(function () { over = true; late(); }, 3000);
     sw.addEventListener('controllerchange', function () { if (over) return; over = true; clearTimeout(t); leave(before); });
-    w.postMessage('ct-skip');
+    // (asked while this page still loads something through the old worker, Chromium lets the newer one in some 4 s later, past the limit above:
+    // so it is asked once the page has loaded, or after 1 s)
+    var sent = false, ask = function () { if (sent || over) return; sent = true; w.postMessage('ct-skip'); };
+    if (document.readyState === 'complete') ask(); else { addEventListener('load', ask); setTimeout(ask, 1000); }
   };
   // another tab let a newer worker take over: this page goes on with its own version (the worker keeps it for it) until its next page change
   var had = !!sw.controller, behind = false;
