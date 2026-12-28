@@ -570,7 +570,7 @@ export const HE_STRUCT = {
   "Your ⟦0⟧ ⟦1⟧ guards it there.": "ה⟦1⟧ שלך ב־⟦0⟧ שומר עליו שם.",
   "White's ⟦0⟧ ⟦1⟧ guards ⟦2⟧, so you would lose the ⟦3⟧.": "ה⟦1⟧ של הלבן ב־⟦0⟧ שומר על ⟦2⟧, ולכן תאבד את ה⟦3⟧.",
   "Black has just played ⟦0⟧. Your rooks stand on ⟦1⟧ and ⟦2⟧, behind your centre pawns.": "השחור שיחק הרגע ⟦0⟧. הצריחים שלך עומדים על ⟦1⟧ ו־⟦2⟧, מאחורי רגלי המרכז שלך.",
-  "White's ⟦0⟧ ⟦1⟧ has just attacked your ⟦2⟧ on ⟦3⟧. It has to move.": "ה⟦1⟧ של הלבן ב־⟦0⟧ תקף הרגע את ה⟦2⟧ שלך ב־⟦3⟧. אתה חייב להזיז את ה⟦2⟧.",
+  "White's ⟦0⟧ ⟦1⟧ has just attacked your ⟦2⟧ on ⟦3⟧. It has to move.": "ה⟦1⟧ של הלבן ב־⟦0⟧ תקף הרגע את ה⟦2⟧ שלך ב־⟦3⟧. אתה חייב להזיז את הכלי.",
   "White has just played ⟦0⟧. The ⟦1⟧ on ⟦2⟧ is getting ⟦3⟧ ready.": "הלבן שיחק הרגע ⟦0⟧. ה⟦1⟧ ב־⟦2⟧ מכין את ⟦3⟧.",
   "Black has just played ⟦0⟧. Your ⟦1⟧ on ⟦2⟧ is ready to help your e-⟦3⟧ forward.": "השחור שיחק הרגע ⟦0⟧. ה⟦1⟧ שלך ב־⟦2⟧ מוכן לעזור ל⟦3⟧ שלך בטור e להתקדם.",
   "Both kings are on the ⟦0⟧ side. Your ⟦1⟧ and ⟦2⟧ already stand close to White's ⟦3⟧.": "שני המלכים בצד ה⟦0⟧. ה⟦1⟧ וה⟦2⟧ שלך כבר עומדים קרוב ל⟦3⟧ של הלבן.",

@@ -738,7 +738,7 @@ export const HE_WHITE2 = {
  "You have a big space edge: Black's pieces are cramped. Keep it that way: ⟦0⟧, ⟦1⟧ and ⟦2⟧ aiming at the ⟦3⟧ ⟦4⟧.": "יש לך יתרון גדול במקום: הכלים של השחור צפופים. תשמור על זה: ⟦0⟧, ⟦1⟧ ו־⟦2⟧ שמכוונים על ה⟦4⟧ ב־⟦3⟧.",
  "Threaten ⟦0⟧ against the ⟦1⟧ ⟦2⟧. ...⟦3⟧? loses a ⟦4⟧ to ⟦5⟧.": "תאיים עם ⟦0⟧ נגד ה⟦2⟧ ב־⟦1⟧. ...⟦3⟧? מפסיד ⟦4⟧ ל־⟦5⟧.",
  "⟦0⟧, threatening the ⟦1⟧": "⟦0⟧, מאיים על ה⟦1⟧",
- "Right. If the ⟦0⟧ takes on ⟦1⟧, ⟦2⟧ wins it, and if it stays, ⟦3⟧ kicks it (engine: about +⟦4⟧).": "נכון. אם יש לקיחה של ה⟦0⟧ על ⟦1⟧, ⟦2⟧ זוכה בכלי, ואם לא, ⟦3⟧ מגרש את ה⟦0⟧ (המנוע: בערך +⟦4⟧).",
+ "Right. If the ⟦0⟧ takes on ⟦1⟧, ⟦2⟧ wins it, and if it stays, ⟦3⟧ kicks it (engine: about +⟦4⟧).": "נכון. אם יש לקיחה של ה⟦0⟧ על ⟦1⟧, ⟦2⟧ זוכה בכלי, ואם לא, ⟦3⟧ מגרש את הכלי (המנוע: בערך +⟦4⟧).",
  "...⟦0⟧ and Black's ⟦1⟧ takes a great square on ⟦2⟧ (engine: about equal).": "...⟦0⟧ וה⟦1⟧ של השחור תופס משבצת מצוינת על ⟦2⟧ (המנוע: שוויון בערך).",
  "...⟦0⟧ and the ⟦1⟧ has to go back. You lost time (engine: about +⟦2⟧, against +⟦3⟧ for ⟦4⟧).": "...⟦0⟧ וה⟦1⟧ חייב לחזור. איבדת זמן (המנוע: בערך +⟦2⟧, לעומת +⟦3⟧ עם ⟦4⟧).",
  "It threatens ⟦0⟧ against the ⟦1⟧ on ⟦2⟧": "הוא מאיים ב־⟦0⟧ נגד ה⟦1⟧ ב־⟦2⟧",

@@ -609,7 +609,7 @@ export const HE_CARO2 = {
  "Right. The ⟦0⟧ on ⟦1⟧ can't move without exposing his ⟦2⟧, so it is a weaker defender of ⟦3⟧. (⟦4⟧ is fine too: see the line after this one. But ⟦5⟧ is weaker.)": "נכון. ה⟦0⟧ ב־⟦1⟧ לא יכול לזוז בלי לחשוף את ה⟦2⟧ שלו, אז הוא מגן חלש יותר על ⟦3⟧. (גם ⟦4⟧ בסדר: תראה את הווריאנט שאחרי זה. אבל ⟦5⟧ חלש יותר.)",
  "⟦0⟧ hits the ⟦1⟧ and it has to move again: White gains space and time.": "⟦0⟧ תוקף את ה⟦1⟧ והוא חייב לזוז שוב: הלבן מרוויח מקום וזמן.",
  "Take now. His ⟦0⟧ ⟦1⟧ is the base of his centre, and without it his bishops have less to do.": "תיקח עכשיו. ה⟦1⟧ שלו ב־⟦0⟧ הוא הבסיס של המרכז שלו, ובלעדיו לרצים שלו יש פחות מה לעשות.",
- "Develop with a hit on his ⟦0⟧, so he has to move it again.": "תפתח עם תקיפה של ה⟦0⟧ שלו, כך שהוא יצטרך לבזבז עוד מסע על ה⟦0⟧.",
+ "Develop with a hit on his ⟦0⟧, so he has to move it again.": "תפתח עם תקיפה של ה⟦0⟧ שלו, וזה יעלה לו עוד מסע.",
  "Castle. Next ...⟦0⟧ and ...⟦1⟧ hit the ⟦2⟧ ⟦3⟧.": "תעשה הצרחה. אחר כך ...⟦0⟧ ו־...⟦1⟧ תוקפים את ה⟦3⟧ ב־⟦2⟧.",
  "White has built a centre with ⟦0⟧. What opens the position for your pieces?": "הלבן בנה מרכז עם ⟦0⟧. מה פותח את העמדה לכלים שלך?",
  "Right. After ⟦0⟧ you hit his ⟦1⟧ with ...⟦2⟧ and your pieces get easy squares.": "נכון. אחרי ⟦0⟧ אתה תוקף את ה⟦1⟧ שלו עם ...⟦2⟧ והכלים שלך מקבלים משבצות קלות.",
