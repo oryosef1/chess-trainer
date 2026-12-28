@@ -240,7 +240,7 @@ test('every sentence has Hebrew that keeps its numbers, and no other file overri
 test('the new files are kept offline and preloaded', () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   for (const f of ['weekly', 'weeklyui', 'i18n-he-weekly']) assert.ok(sw.includes(`'./js/${f}.js'`), f);
-  for (const f of ['weekly', 'weeklyui']) assert.ok(html.includes(`href="js/${f}.js"`), f);
+  for (const f of ['weekly', 'weeklyui']) assert.match(html, new RegExp(`href="js/${f}\\.js\\?v=ct-v\\d+"`), f);
 });
 
 /* ---------- real games ---------- */

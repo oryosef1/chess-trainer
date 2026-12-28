@@ -77,174 +77,417 @@ setTimeout(function () {
 <link rel="stylesheet" href="css/openings.css">
 <!-- Every module js/app.js imports, fetched at once instead of level by level as the imports are found (the Hebrew dictionary is not here:
      it loads only when Hebrew is on). tests/perf.test.mjs checks the list against the imports. -->
-<link rel="modulepreload" href="js/app.js">
-<link rel="modulepreload" href="js/day.js">
-<link rel="modulepreload" href="js/todayui.js">
-<link rel="modulepreload" href="js/gamesui.js">
-<link rel="modulepreload" href="js/gamesearch.js">
-<link rel="modulepreload" href="js/neterr.js">
-<link rel="modulepreload" href="js/gamestruct.js">
-<link rel="modulepreload" href="js/ownstruct.js">
-<link rel="modulepreload" href="js/learnui.js">
-<link rel="modulepreload" href="js/profileui.js">
-<link rel="modulepreload" href="js/settingsui.js">
-<link rel="modulepreload" href="js/openpage.js">
-<link rel="modulepreload" href="js/openui.js">
-<link rel="modulepreload" href="js/weekly.js">
-<link rel="modulepreload" href="js/weeklyui.js">
-<link rel="modulepreload" href="js/human.js">
-<link rel="modulepreload" href="js/maia.js">
-<link rel="modulepreload" href="js/persbot.js">
-<link rel="modulepreload" href="js/persbottext.js">
-<link rel="modulepreload" href="js/persbotui.js">
+<!-- release: written by tools/stamp.mjs, not by hand -->
+<script>window.__page = 'ct-v88';</script>
+<script type="importmap">
+{ "imports": {
+"./js/anacoach.js": "./js/anacoach.js?v=ct-v88",
+"./js/anahere.js": "./js/anahere.js?v=ct-v88",
+"./js/anakeep.js": "./js/anakeep.js?v=ct-v88",
+"./js/app.js": "./js/app.js?v=ct-v88",
+"./js/bc.js": "./js/bc.js?v=ct-v88",
+"./js/bctext.js": "./js/bctext.js?v=ct-v88",
+"./js/blind.js": "./js/blind.js?v=ct-v88",
+"./js/blindtext.js": "./js/blindtext.js?v=ct-v88",
+"./js/blindui.js": "./js/blindui.js?v=ct-v88",
+"./js/board.js": "./js/board.js?v=ct-v88",
+"./js/bscreen.js": "./js/bscreen.js?v=ct-v88",
+"./js/calcline.js": "./js/calcline.js?v=ct-v88",
+"./js/cards.js": "./js/cards.js?v=ct-v88",
+"./js/caro.js": "./js/caro.js?v=ct-v88",
+"./js/conv.js": "./js/conv.js?v=ct-v88",
+"./js/convlesson.js": "./js/convlesson.js?v=ct-v88",
+"./js/convtext.js": "./js/convtext.js?v=ct-v88",
+"./js/core.js": "./js/core.js?v=ct-v88",
+"./js/courses.js": "./js/courses.js?v=ct-v88",
+"./js/day.js": "./js/day.js?v=ct-v88",
+"./js/dcache.js": "./js/dcache.js?v=ct-v88",
+"./js/desk.js": "./js/desk.js?v=ct-v88",
+"./js/dragon.js": "./js/dragon.js?v=ct-v88",
+"./js/dtree.js": "./js/dtree.js?v=ct-v88",
+"./js/endgames.js": "./js/endgames.js?v=ct-v88",
+"./js/engine.js": "./js/engine.js?v=ct-v88",
+"./js/evans.js": "./js/evans.js?v=ct-v88",
+"./js/explain.js": "./js/explain.js?v=ct-v88",
+"./js/explorer.js": "./js/explorer.js?v=ct-v88",
+"./js/facts.js": "./js/facts.js?v=ct-v88",
+"./js/fairplay.js": "./js/fairplay.js?v=ct-v88",
+"./js/fb.js": "./js/fb.js?v=ct-v88",
+"./js/firebase-config.js": "./js/firebase-config.js?v=ct-v88",
+"./js/forcing.js": "./js/forcing.js?v=ct-v88",
+"./js/gamelink.js": "./js/gamelink.js?v=ct-v88",
+"./js/gamepage.js": "./js/gamepage.js?v=ct-v88",
+"./js/gamesearch.js": "./js/gamesearch.js?v=ct-v88",
+"./js/gamestruct.js": "./js/gamestruct.js?v=ct-v88",
+"./js/gamesui.js": "./js/gamesui.js?v=ct-v88",
+"./js/grunfeld.js": "./js/grunfeld.js?v=ct-v88",
+"./js/human.js": "./js/human.js?v=ct-v88",
+"./js/i18n-he-bini.js": "./js/i18n-he-bini.js?v=ct-v88",
+"./js/i18n-he-blind.js": "./js/i18n-he-blind.js?v=ct-v88",
+"./js/i18n-he-bscreen.js": "./js/i18n-he-bscreen.js?v=ct-v88",
+"./js/i18n-he-calc.js": "./js/i18n-he-calc.js?v=ct-v88",
+"./js/i18n-he-cards.js": "./js/i18n-he-cards.js?v=ct-v88",
+"./js/i18n-he-caro.js": "./js/i18n-he-caro.js?v=ct-v88",
+"./js/i18n-he-caro2.js": "./js/i18n-he-caro2.js?v=ct-v88",
+"./js/i18n-he-conv.js": "./js/i18n-he-conv.js?v=ct-v88",
+"./js/i18n-he-dragon.js": "./js/i18n-he-dragon.js?v=ct-v88",
+"./js/i18n-he-dtree.js": "./js/i18n-he-dtree.js?v=ct-v88",
+"./js/i18n-he-dtree2.js": "./js/i18n-he-dtree2.js?v=ct-v88",
+"./js/i18n-he-ends.js": "./js/i18n-he-ends.js?v=ct-v88",
+"./js/i18n-he-explain.js": "./js/i18n-he-explain.js?v=ct-v88",
+"./js/i18n-he-explorer.js": "./js/i18n-he-explorer.js?v=ct-v88",
+"./js/i18n-he-facts.js": "./js/i18n-he-facts.js?v=ct-v88",
+"./js/i18n-he-fixa.js": "./js/i18n-he-fixa.js?v=ct-v88",
+"./js/i18n-he-fixb.js": "./js/i18n-he-fixb.js?v=ct-v88",
+"./js/i18n-he-fixux.js": "./js/i18n-he-fixux.js?v=ct-v88",
+"./js/i18n-he-fp.js": "./js/i18n-he-fp.js?v=ct-v88",
+"./js/i18n-he-fxhe.js": "./js/i18n-he-fxhe.js?v=ct-v88",
+"./js/i18n-he-fxlearn.js": "./js/i18n-he-fxlearn.js?v=ct-v88",
+"./js/i18n-he-gambits.js": "./js/i18n-he-gambits.js?v=ct-v88",
+"./js/i18n-he-gaps.js": "./js/i18n-he-gaps.js?v=ct-v88",
+"./js/i18n-he-grunfeld.js": "./js/i18n-he-grunfeld.js?v=ct-v88",
+"./js/i18n-he-hebrew.js": "./js/i18n-he-hebrew.js?v=ct-v88",
+"./js/i18n-he-human.js": "./js/i18n-he-human.js?v=ct-v88",
+"./js/i18n-he-keyrev.js": "./js/i18n-he-keyrev.js?v=ct-v88",
+"./js/i18n-he-lessons.js": "./js/i18n-he-lessons.js?v=ct-v88",
+"./js/i18n-he-looks.js": "./js/i18n-he-looks.js?v=ct-v88",
+"./js/i18n-he-najdorf.js": "./js/i18n-he-najdorf.js?v=ct-v88",
+"./js/i18n-he-opening.js": "./js/i18n-he-opening.js?v=ct-v88",
+"./js/i18n-he-openings.js": "./js/i18n-he-openings.js?v=ct-v88",
+"./js/i18n-he-own.js": "./js/i18n-he-own.js?v=ct-v88",
+"./js/i18n-he-pages.js": "./js/i18n-he-pages.js?v=ct-v88",
+"./js/i18n-he-persbot.js": "./js/i18n-he-persbot.js?v=ct-v88",
+"./js/i18n-he-pgn.js": "./js/i18n-he-pgn.js?v=ct-v88",
+"./js/i18n-he-plan.js": "./js/i18n-he-plan.js?v=ct-v88",
+"./js/i18n-he-polish.js": "./js/i18n-he-polish.js?v=ct-v88",
+"./js/i18n-he-prep.js": "./js/i18n-he-prep.js?v=ct-v88",
+"./js/i18n-he-rank.js": "./js/i18n-he-rank.js?v=ct-v88",
+"./js/i18n-he-ready.js": "./js/i18n-he-ready.js?v=ct-v88",
+"./js/i18n-he-reply.js": "./js/i18n-he-reply.js?v=ct-v88",
+"./js/i18n-he-review.js": "./js/i18n-he-review.js?v=ct-v88",
+"./js/i18n-he-roast.js": "./js/i18n-he-roast.js?v=ct-v88",
+"./js/i18n-he-rookc.js": "./js/i18n-he-rookc.js?v=ct-v88",
+"./js/i18n-he-rvlines.js": "./js/i18n-he-rvlines.js?v=ct-v88",
+"./js/i18n-he-scandi.js": "./js/i18n-he-scandi.js?v=ct-v88",
+"./js/i18n-he-setup.js": "./js/i18n-he-setup.js?v=ct-v88",
+"./js/i18n-he-skills.js": "./js/i18n-he-skills.js?v=ct-v88",
+"./js/i18n-he-slowpz.js": "./js/i18n-he-slowpz.js?v=ct-v88",
+"./js/i18n-he-spar.js": "./js/i18n-he-spar.js?v=ct-v88",
+"./js/i18n-he-starter.js": "./js/i18n-he-starter.js?v=ct-v88",
+"./js/i18n-he-stats.js": "./js/i18n-he-stats.js?v=ct-v88",
+"./js/i18n-he-struct.js": "./js/i18n-he-struct.js?v=ct-v88",
+"./js/i18n-he-swap.js": "./js/i18n-he-swap.js?v=ct-v88",
+"./js/i18n-he-sync.js": "./js/i18n-he-sync.js?v=ct-v88",
+"./js/i18n-he-thr.js": "./js/i18n-he-thr.js?v=ct-v88",
+"./js/i18n-he-today.js": "./js/i18n-he-today.js?v=ct-v88",
+"./js/i18n-he-truth.js": "./js/i18n-he-truth.js?v=ct-v88",
+"./js/i18n-he-ui.js": "./js/i18n-he-ui.js?v=ct-v88",
+"./js/i18n-he-weekly.js": "./js/i18n-he-weekly.js?v=ct-v88",
+"./js/i18n-he-white.js": "./js/i18n-he-white.js?v=ct-v88",
+"./js/i18n-he-white2.js": "./js/i18n-he-white2.js?v=ct-v88",
+"./js/i18n-he.js": "./js/i18n-he.js?v=ct-v88",
+"./js/i18n.js": "./js/i18n.js?v=ct-v88",
+"./js/idle.js": "./js/idle.js?v=ct-v88",
+"./js/keepmove.js": "./js/keepmove.js?v=ct-v88",
+"./js/keepoff.js": "./js/keepoff.js?v=ct-v88",
+"./js/keyrev.js": "./js/keyrev.js?v=ct-v88",
+"./js/keyrevui.js": "./js/keyrevui.js?v=ct-v88",
+"./js/keys.js": "./js/keys.js?v=ct-v88",
+"./js/kpk.js": "./js/kpk.js?v=ct-v88",
+"./js/learnown.js": "./js/learnown.js?v=ct-v88",
+"./js/learnui.js": "./js/learnui.js?v=ct-v88",
+"./js/legacy.js": "./js/legacy.js?v=ct-v88",
+"./js/lessons.js": "./js/lessons.js?v=ct-v88",
+"./js/looks.js": "./js/looks.js?v=ct-v88",
+"./js/maia-worker.js": "./js/maia-worker.js?v=ct-v88",
+"./js/maia.js": "./js/maia.js?v=ct-v88",
+"./js/memo.js": "./js/memo.js?v=ct-v88",
+"./js/merge.js": "./js/merge.js?v=ct-v88",
+"./js/motion.js": "./js/motion.js?v=ct-v88",
+"./js/najdorf.js": "./js/najdorf.js?v=ct-v88",
+"./js/neterr.js": "./js/neterr.js?v=ct-v88",
+"./js/openfair.js": "./js/openfair.js?v=ct-v88",
+"./js/opening.js": "./js/opening.js?v=ct-v88",
+"./js/openpage.js": "./js/openpage.js?v=ct-v88",
+"./js/openreset.js": "./js/openreset.js?v=ct-v88",
+"./js/openui.js": "./js/openui.js?v=ct-v88",
+"./js/oppnames.js": "./js/oppnames.js?v=ct-v88",
+"./js/own.js": "./js/own.js?v=ct-v88",
+"./js/ownimport.js": "./js/ownimport.js?v=ct-v88",
+"./js/ownimportui.js": "./js/ownimportui.js?v=ct-v88",
+"./js/ownname.js": "./js/ownname.js?v=ct-v88",
+"./js/ownpgn.js": "./js/ownpgn.js?v=ct-v88",
+"./js/ownstruct.js": "./js/ownstruct.js?v=ct-v88",
+"./js/ownui.js": "./js/ownui.js?v=ct-v88",
+"./js/pagesize.js": "./js/pagesize.js?v=ct-v88",
+"./js/persbot.js": "./js/persbot.js?v=ct-v88",
+"./js/persbottext.js": "./js/persbottext.js?v=ct-v88",
+"./js/persbotui.js": "./js/persbotui.js?v=ct-v88",
+"./js/pgn.js": "./js/pgn.js?v=ct-v88",
+"./js/pgnshare.js": "./js/pgnshare.js?v=ct-v88",
+"./js/pgntext.js": "./js/pgntext.js?v=ct-v88",
+"./js/pgntree.js": "./js/pgntree.js?v=ct-v88",
+"./js/pics.js": "./js/pics.js?v=ct-v88",
+"./js/plan.js": "./js/plan.js?v=ct-v88",
+"./js/played.js": "./js/played.js?v=ct-v88",
+"./js/prep.js": "./js/prep.js?v=ct-v88",
+"./js/preptext.js": "./js/preptext.js?v=ct-v88",
+"./js/profile.js": "./js/profile.js?v=ct-v88",
+"./js/profileui.js": "./js/profileui.js?v=ct-v88",
+"./js/punwin.js": "./js/punwin.js?v=ct-v88",
+"./js/puzzles.js": "./js/puzzles.js?v=ct-v88",
+"./js/pv.js": "./js/pv.js?v=ct-v88",
+"./js/rank.js": "./js/rank.js?v=ct-v88",
+"./js/reason.js": "./js/reason.js?v=ct-v88",
+"./js/remind.js": "./js/remind.js?v=ct-v88",
+"./js/rep_bini.js": "./js/rep_bini.js?v=ct-v88",
+"./js/repcat.js": "./js/repcat.js?v=ct-v88",
+"./js/replay.js": "./js/replay.js?v=ct-v88",
+"./js/reply.js": "./js/reply.js?v=ct-v88",
+"./js/replytext.js": "./js/replytext.js?v=ct-v88",
+"./js/replyui.js": "./js/replyui.js?v=ct-v88",
+"./js/resume.js": "./js/resume.js?v=ct-v88",
+"./js/retry.js": "./js/retry.js?v=ct-v88",
+"./js/review.js": "./js/review.js?v=ct-v88",
+"./js/reviewtext.js": "./js/reviewtext.js?v=ct-v88",
+"./js/roast.js": "./js/roast.js?v=ct-v88",
+"./js/roasttext.js": "./js/roasttext.js?v=ct-v88",
+"./js/rookc.js": "./js/rookc.js?v=ct-v88",
+"./js/rookccards.js": "./js/rookccards.js?v=ct-v88",
+"./js/rookcdata.js": "./js/rookcdata.js?v=ct-v88",
+"./js/rookctext.js": "./js/rookctext.js?v=ct-v88",
+"./js/rookcui.js": "./js/rookcui.js?v=ct-v88",
+"./js/rvlines.js": "./js/rvlines.js?v=ct-v88",
+"./js/rvlinestext.js": "./js/rvlinestext.js?v=ct-v88",
+"./js/rvtime.js": "./js/rvtime.js?v=ct-v88",
+"./js/scout.js": "./js/scout.js?v=ct-v88",
+"./js/see.js": "./js/see.js?v=ct-v88",
+"./js/settingsui.js": "./js/settingsui.js?v=ct-v88",
+"./js/setup.js": "./js/setup.js?v=ct-v88",
+"./js/setupview.js": "./js/setupview.js?v=ct-v88",
+"./js/sites.js": "./js/sites.js?v=ct-v88",
+"./js/skills.js": "./js/skills.js?v=ct-v88",
+"./js/skilltext.js": "./js/skilltext.js?v=ct-v88",
+"./js/skillui.js": "./js/skillui.js?v=ct-v88",
+"./js/skillwork.js": "./js/skillwork.js?v=ct-v88",
+"./js/slowpz.js": "./js/slowpz.js?v=ct-v88",
+"./js/slowpzui.js": "./js/slowpzui.js?v=ct-v88",
+"./js/sounds.js": "./js/sounds.js?v=ct-v88",
+"./js/spar.js": "./js/spar.js?v=ct-v88",
+"./js/spartext.js": "./js/spartext.js?v=ct-v88",
+"./js/srs.js": "./js/srs.js?v=ct-v88",
+"./js/starter-black.js": "./js/starter-black.js?v=ct-v88",
+"./js/starter-make.js": "./js/starter-make.js?v=ct-v88",
+"./js/starter-white.js": "./js/starter-white.js?v=ct-v88",
+"./js/starter.js": "./js/starter.js?v=ct-v88",
+"./js/startfetch.js": "./js/startfetch.js?v=ct-v88",
+"./js/stats.js": "./js/stats.js?v=ct-v88",
+"./js/store.js": "./js/store.js?v=ct-v88",
+"./js/struct.js": "./js/struct.js?v=ct-v88",
+"./js/structtext.js": "./js/structtext.js?v=ct-v88",
+"./js/structui.js": "./js/structui.js?v=ct-v88",
+"./js/swap.js": "./js/swap.js?v=ct-v88",
+"./js/swaptext.js": "./js/swaptext.js?v=ct-v88",
+"./js/sync.js": "./js/sync.js?v=ct-v88",
+"./js/tb.js": "./js/tb.js?v=ct-v88",
+"./js/threat.js": "./js/threat.js?v=ct-v88",
+"./js/thrtext.js": "./js/thrtext.js?v=ct-v88",
+"./js/todayui.js": "./js/todayui.js?v=ct-v88",
+"./js/todaywork.js": "./js/todaywork.js?v=ct-v88",
+"./js/trade.js": "./js/trade.js?v=ct-v88",
+"./js/truth.js": "./js/truth.js?v=ct-v88",
+"./js/version.js": "./js/version.js?v=ct-v88",
+"./js/vienna.js": "./js/vienna.js?v=ct-v88",
+"./js/voice.js": "./js/voice.js?v=ct-v88",
+"./js/warm.js": "./js/warm.js?v=ct-v88",
+"./js/weekly.js": "./js/weekly.js?v=ct-v88",
+"./js/weeklyui.js": "./js/weeklyui.js?v=ct-v88",
+"./js/white.js": "./js/white.js?v=ct-v88",
+"./lib/chess.js": "./lib/chess.js?v=ct-v88",
+"./lib/cm-chessboard-src/Chessboard.js": "./lib/cm-chessboard-src/Chessboard.js?v=ct-v88",
+"./lib/cm-chessboard-src/extensions/arrows/Arrows.js": "./lib/cm-chessboard-src/extensions/arrows/Arrows.js?v=ct-v88",
+"./lib/cm-chessboard-src/extensions/markers/Markers.js": "./lib/cm-chessboard-src/extensions/markers/Markers.js?v=ct-v88",
+"./lib/cm-chessboard-src/extensions/promotion-dialog/PromotionDialog.js": "./lib/cm-chessboard-src/extensions/promotion-dialog/PromotionDialog.js?v=ct-v88",
+"./lib/cm-chessboard-src/extensions/right-click-annotator/RightClickAnnotator.js": "./lib/cm-chessboard-src/extensions/right-click-annotator/RightClickAnnotator.js?v=ct-v88",
+"./lib/cm-chessboard-src/lib/Svg.js": "./lib/cm-chessboard-src/lib/Svg.js?v=ct-v88",
+"./lib/cm-chessboard-src/lib/Utils.js": "./lib/cm-chessboard-src/lib/Utils.js?v=ct-v88",
+"./lib/cm-chessboard-src/model/ChessboardState.js": "./lib/cm-chessboard-src/model/ChessboardState.js?v=ct-v88",
+"./lib/cm-chessboard-src/model/Extension.js": "./lib/cm-chessboard-src/model/Extension.js?v=ct-v88",
+"./lib/cm-chessboard-src/model/Position.js": "./lib/cm-chessboard-src/model/Position.js?v=ct-v88",
+"./lib/cm-chessboard-src/view/ChessboardView.js": "./lib/cm-chessboard-src/view/ChessboardView.js?v=ct-v88",
+"./lib/cm-chessboard-src/view/PositionAnimationsQueue.js": "./lib/cm-chessboard-src/view/PositionAnimationsQueue.js?v=ct-v88",
+"./lib/cm-chessboard-src/view/VisualMoveInput.js": "./lib/cm-chessboard-src/view/VisualMoveInput.js?v=ct-v88"
+} }
+</script>
+<!-- /release -->
+<link rel="modulepreload" href="js/app.js?v=ct-v88">
+<link rel="modulepreload" href="js/day.js?v=ct-v88">
+<link rel="modulepreload" href="js/todayui.js?v=ct-v88">
+<link rel="modulepreload" href="js/gamesui.js?v=ct-v88">
+<link rel="modulepreload" href="js/gamesearch.js?v=ct-v88">
+<link rel="modulepreload" href="js/neterr.js?v=ct-v88">
+<link rel="modulepreload" href="js/gamestruct.js?v=ct-v88">
+<link rel="modulepreload" href="js/ownstruct.js?v=ct-v88">
+<link rel="modulepreload" href="js/learnui.js?v=ct-v88">
+<link rel="modulepreload" href="js/profileui.js?v=ct-v88">
+<link rel="modulepreload" href="js/settingsui.js?v=ct-v88">
+<link rel="modulepreload" href="js/openpage.js?v=ct-v88">
+<link rel="modulepreload" href="js/openui.js?v=ct-v88">
+<link rel="modulepreload" href="js/weekly.js?v=ct-v88">
+<link rel="modulepreload" href="js/weeklyui.js?v=ct-v88">
+<link rel="modulepreload" href="js/human.js?v=ct-v88">
+<link rel="modulepreload" href="js/maia.js?v=ct-v88">
+<link rel="modulepreload" href="js/persbot.js?v=ct-v88">
+<link rel="modulepreload" href="js/persbottext.js?v=ct-v88">
+<link rel="modulepreload" href="js/persbotui.js?v=ct-v88">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js">
-<link rel="modulepreload" href="lib/chess.js">
-<link rel="modulepreload" href="lib/cm-chessboard-src/model/Position.js">
-<link rel="modulepreload" href="lib/cm-chessboard-src/model/ChessboardState.js">
-<link rel="modulepreload" href="lib/cm-chessboard-src/lib/Svg.js">
-<link rel="modulepreload" href="lib/cm-chessboard-src/model/Extension.js">
-<link rel="modulepreload" href="lib/cm-chessboard-src/lib/Utils.js">
-<link rel="modulepreload" href="lib/cm-chessboard-src/view/PositionAnimationsQueue.js">
-<link rel="modulepreload" href="lib/cm-chessboard-src/view/VisualMoveInput.js">
-<link rel="modulepreload" href="lib/cm-chessboard-src/view/ChessboardView.js">
-<link rel="modulepreload" href="lib/cm-chessboard-src/Chessboard.js">
-<link rel="modulepreload" href="lib/cm-chessboard-src/extensions/markers/Markers.js">
-<link rel="modulepreload" href="lib/cm-chessboard-src/extensions/arrows/Arrows.js">
-<link rel="modulepreload" href="lib/cm-chessboard-src/extensions/promotion-dialog/PromotionDialog.js">
-<link rel="modulepreload" href="lib/cm-chessboard-src/extensions/right-click-annotator/RightClickAnnotator.js">
-<link rel="modulepreload" href="js/looks.js">
-<link rel="modulepreload" href="js/pics.js">
-<link rel="modulepreload" href="js/board.js">
-<link rel="modulepreload" href="js/firebase-config.js">
-<link rel="modulepreload" href="js/fb.js">
-<link rel="modulepreload" href="js/store.js">
-<link rel="modulepreload" href="js/memo.js">
-<link rel="modulepreload" href="js/prep.js">
-<link rel="modulepreload" href="js/preptext.js">
-<link rel="modulepreload" href="js/version.js">
-<link rel="modulepreload" href="js/najdorf.js">
-<link rel="modulepreload" href="js/evans.js">
-<link rel="modulepreload" href="js/vienna.js">
-<link rel="modulepreload" href="js/fairplay.js">
-<link rel="modulepreload" href="js/stats.js">
-<link rel="modulepreload" href="js/rookcui.js">
-<link rel="modulepreload" href="js/rookc.js">
-<link rel="modulepreload" href="js/rookcdata.js">
-<link rel="modulepreload" href="js/rookccards.js">
-<link rel="modulepreload" href="js/rookctext.js">
-<link rel="modulepreload" href="js/skills.js">
-<link rel="modulepreload" href="js/skilltext.js">
-<link rel="modulepreload" href="js/skillui.js">
-<link rel="modulepreload" href="js/dcache.js">
-<link rel="modulepreload" href="js/see.js">
-<link rel="modulepreload" href="js/core.js">
-<link rel="modulepreload" href="js/replay.js">
-<link rel="modulepreload" href="js/todaywork.js">
-<link rel="modulepreload" href="js/pv.js">
-<link rel="modulepreload" href="js/engine.js">
-<link rel="modulepreload" href="js/tb.js">
-<link rel="modulepreload" href="js/cards.js">
-<link rel="modulepreload" href="js/review.js">
-<link rel="modulepreload" href="js/sync.js">
-<link rel="modulepreload" href="js/oppnames.js">
-<link rel="modulepreload" href="js/sites.js">
-<link rel="modulepreload" href="js/reviewtext.js">
-<link rel="modulepreload" href="js/voice.js">
-<link rel="modulepreload" href="js/rvtime.js">
-<link rel="modulepreload" href="js/roasttext.js">
-<link rel="modulepreload" href="js/roast.js">
-<link rel="modulepreload" href="js/truth.js">
-<link rel="modulepreload" href="js/trade.js">
-<link rel="modulepreload" href="js/swap.js">
-<link rel="modulepreload" href="js/swaptext.js">
-<link rel="modulepreload" href="js/forcing.js">
-<link rel="modulepreload" href="js/bc.js">
-<link rel="modulepreload" href="js/conv.js">
-<link rel="modulepreload" href="js/punwin.js">
-<link rel="modulepreload" href="js/played.js">
-<link rel="modulepreload" href="js/convtext.js">
-<link rel="modulepreload" href="js/explain.js">
-<link rel="modulepreload" href="js/facts.js">
-<link rel="modulepreload" href="js/reason.js">
-<link rel="modulepreload" href="js/caro.js">
-<link rel="modulepreload" href="js/white.js">
-<link rel="modulepreload" href="js/dtree.js">
-<link rel="modulepreload" href="js/dragon.js">
-<link rel="modulepreload" href="js/rep_bini.js">
-<link rel="modulepreload" href="js/repcat.js">
-<link rel="modulepreload" href="js/starter.js">
-<link rel="modulepreload" href="js/starter-make.js">
-<link rel="modulepreload" href="js/starter-white.js">
-<link rel="modulepreload" href="js/starter-black.js">
-<link rel="modulepreload" href="js/legacy.js">
-<link rel="modulepreload" href="js/merge.js">
-<link rel="modulepreload" href="js/own.js">
-<link rel="modulepreload" href="js/ownname.js">
-<link rel="modulepreload" href="js/learnown.js">
-<link rel="modulepreload" href="js/keepmove.js">
-<link rel="modulepreload" href="js/ownpgn.js">
-<link rel="modulepreload" href="js/pagesize.js">
-<link rel="modulepreload" href="js/startfetch.js">
-<link rel="modulepreload" href="js/profile.js">
-<link rel="modulepreload" href="js/grunfeld.js">
-<link rel="modulepreload" href="js/scout.js">
-<link rel="modulepreload" href="js/opening.js">
-<link rel="modulepreload" href="js/puzzles.js">
-<link rel="modulepreload" href="js/endgames.js">
-<link rel="modulepreload" href="js/lessons.js">
-<link rel="modulepreload" href="js/courses.js">
-<link rel="modulepreload" href="js/plan.js">
-<link rel="modulepreload" href="js/spartext.js">
-<link rel="modulepreload" href="js/spar.js">
-<link rel="modulepreload" href="js/blind.js">
-<link rel="modulepreload" href="js/blindtext.js">
-<link rel="modulepreload" href="js/blindui.js">
-<link rel="modulepreload" href="js/keys.js">
-<link rel="modulepreload" href="js/desk.js">
-<link rel="modulepreload" href="js/idle.js">
-<link rel="modulepreload" href="js/warm.js">
-<link rel="modulepreload" href="js/keepoff.js">
-<link rel="modulepreload" href="js/anahere.js">
-<link rel="modulepreload" href="js/anakeep.js">
-<link rel="modulepreload" href="js/retry.js">
-<link rel="modulepreload" href="js/anacoach.js">
-<link rel="modulepreload" href="js/rvlines.js">
-<link rel="modulepreload" href="js/rvlinestext.js">
-<link rel="modulepreload" href="js/setup.js">
-<link rel="modulepreload" href="js/setupview.js">
-<link rel="modulepreload" href="js/pgn.js">
-<link rel="modulepreload" href="js/pgntext.js">
-<link rel="modulepreload" href="js/pgnshare.js">
-<link rel="modulepreload" href="js/openreset.js">
-<link rel="modulepreload" href="js/ownui.js">
-<link rel="modulepreload" href="js/gamelink.js">
-<link rel="modulepreload" href="js/i18n.js">
-<link rel="modulepreload" href="js/motion.js">
-<link rel="modulepreload" href="js/rank.js">
-<link rel="modulepreload" href="js/remind.js">
-<link rel="modulepreload" href="js/sounds.js">
-<link rel="modulepreload" href="js/srs.js">
-<link rel="modulepreload" href="js/calcline.js">
-<link rel="modulepreload" href="js/bctext.js">
-<link rel="modulepreload" href="js/convlesson.js">
-<link rel="modulepreload" href="js/threat.js">
-<link rel="modulepreload" href="js/kpk.js">
-<link rel="modulepreload" href="js/thrtext.js">
-<link rel="modulepreload" href="js/reply.js">
-<link rel="modulepreload" href="js/replytext.js">
-<link rel="modulepreload" href="js/replyui.js">
-<link rel="modulepreload" href="js/bscreen.js">
-<link rel="modulepreload" href="js/keyrev.js">
-<link rel="modulepreload" href="js/keyrevui.js">
-<link rel="modulepreload" href="js/struct.js">
-<link rel="modulepreload" href="js/structtext.js">
-<link rel="modulepreload" href="js/structui.js">
-<link rel="modulepreload" href="js/resume.js">
-<link rel="modulepreload" href="js/openfair.js">
-<link rel="modulepreload" href="js/slowpzui.js">
-<link rel="modulepreload" href="js/slowpz.js">
+<link rel="modulepreload" href="lib/chess.js?v=ct-v88">
+<link rel="modulepreload" href="lib/cm-chessboard-src/model/Position.js?v=ct-v88">
+<link rel="modulepreload" href="lib/cm-chessboard-src/model/ChessboardState.js?v=ct-v88">
+<link rel="modulepreload" href="lib/cm-chessboard-src/lib/Svg.js?v=ct-v88">
+<link rel="modulepreload" href="lib/cm-chessboard-src/model/Extension.js?v=ct-v88">
+<link rel="modulepreload" href="lib/cm-chessboard-src/lib/Utils.js?v=ct-v88">
+<link rel="modulepreload" href="lib/cm-chessboard-src/view/PositionAnimationsQueue.js?v=ct-v88">
+<link rel="modulepreload" href="lib/cm-chessboard-src/view/VisualMoveInput.js?v=ct-v88">
+<link rel="modulepreload" href="lib/cm-chessboard-src/view/ChessboardView.js?v=ct-v88">
+<link rel="modulepreload" href="lib/cm-chessboard-src/Chessboard.js?v=ct-v88">
+<link rel="modulepreload" href="lib/cm-chessboard-src/extensions/markers/Markers.js?v=ct-v88">
+<link rel="modulepreload" href="lib/cm-chessboard-src/extensions/arrows/Arrows.js?v=ct-v88">
+<link rel="modulepreload" href="lib/cm-chessboard-src/extensions/promotion-dialog/PromotionDialog.js?v=ct-v88">
+<link rel="modulepreload" href="lib/cm-chessboard-src/extensions/right-click-annotator/RightClickAnnotator.js?v=ct-v88">
+<link rel="modulepreload" href="js/looks.js?v=ct-v88">
+<link rel="modulepreload" href="js/pics.js?v=ct-v88">
+<link rel="modulepreload" href="js/board.js?v=ct-v88">
+<link rel="modulepreload" href="js/firebase-config.js?v=ct-v88">
+<link rel="modulepreload" href="js/fb.js?v=ct-v88">
+<link rel="modulepreload" href="js/store.js?v=ct-v88">
+<link rel="modulepreload" href="js/memo.js?v=ct-v88">
+<link rel="modulepreload" href="js/prep.js?v=ct-v88">
+<link rel="modulepreload" href="js/preptext.js?v=ct-v88">
+<link rel="modulepreload" href="js/version.js?v=ct-v88">
+<link rel="modulepreload" href="js/najdorf.js?v=ct-v88">
+<link rel="modulepreload" href="js/evans.js?v=ct-v88">
+<link rel="modulepreload" href="js/vienna.js?v=ct-v88">
+<link rel="modulepreload" href="js/fairplay.js?v=ct-v88">
+<link rel="modulepreload" href="js/stats.js?v=ct-v88">
+<link rel="modulepreload" href="js/rookcui.js?v=ct-v88">
+<link rel="modulepreload" href="js/rookc.js?v=ct-v88">
+<link rel="modulepreload" href="js/rookcdata.js?v=ct-v88">
+<link rel="modulepreload" href="js/rookccards.js?v=ct-v88">
+<link rel="modulepreload" href="js/rookctext.js?v=ct-v88">
+<link rel="modulepreload" href="js/skills.js?v=ct-v88">
+<link rel="modulepreload" href="js/skilltext.js?v=ct-v88">
+<link rel="modulepreload" href="js/skillui.js?v=ct-v88">
+<link rel="modulepreload" href="js/dcache.js?v=ct-v88">
+<link rel="modulepreload" href="js/see.js?v=ct-v88">
+<link rel="modulepreload" href="js/core.js?v=ct-v88">
+<link rel="modulepreload" href="js/replay.js?v=ct-v88">
+<link rel="modulepreload" href="js/todaywork.js?v=ct-v88">
+<link rel="modulepreload" href="js/pv.js?v=ct-v88">
+<link rel="modulepreload" href="js/engine.js?v=ct-v88">
+<link rel="modulepreload" href="js/tb.js?v=ct-v88">
+<link rel="modulepreload" href="js/cards.js?v=ct-v88">
+<link rel="modulepreload" href="js/review.js?v=ct-v88">
+<link rel="modulepreload" href="js/sync.js?v=ct-v88">
+<link rel="modulepreload" href="js/oppnames.js?v=ct-v88">
+<link rel="modulepreload" href="js/sites.js?v=ct-v88">
+<link rel="modulepreload" href="js/reviewtext.js?v=ct-v88">
+<link rel="modulepreload" href="js/voice.js?v=ct-v88">
+<link rel="modulepreload" href="js/rvtime.js?v=ct-v88">
+<link rel="modulepreload" href="js/roasttext.js?v=ct-v88">
+<link rel="modulepreload" href="js/roast.js?v=ct-v88">
+<link rel="modulepreload" href="js/truth.js?v=ct-v88">
+<link rel="modulepreload" href="js/trade.js?v=ct-v88">
+<link rel="modulepreload" href="js/swap.js?v=ct-v88">
+<link rel="modulepreload" href="js/swaptext.js?v=ct-v88">
+<link rel="modulepreload" href="js/forcing.js?v=ct-v88">
+<link rel="modulepreload" href="js/bc.js?v=ct-v88">
+<link rel="modulepreload" href="js/conv.js?v=ct-v88">
+<link rel="modulepreload" href="js/punwin.js?v=ct-v88">
+<link rel="modulepreload" href="js/played.js?v=ct-v88">
+<link rel="modulepreload" href="js/convtext.js?v=ct-v88">
+<link rel="modulepreload" href="js/explain.js?v=ct-v88">
+<link rel="modulepreload" href="js/facts.js?v=ct-v88">
+<link rel="modulepreload" href="js/reason.js?v=ct-v88">
+<link rel="modulepreload" href="js/caro.js?v=ct-v88">
+<link rel="modulepreload" href="js/white.js?v=ct-v88">
+<link rel="modulepreload" href="js/dtree.js?v=ct-v88">
+<link rel="modulepreload" href="js/dragon.js?v=ct-v88">
+<link rel="modulepreload" href="js/rep_bini.js?v=ct-v88">
+<link rel="modulepreload" href="js/repcat.js?v=ct-v88">
+<link rel="modulepreload" href="js/starter.js?v=ct-v88">
+<link rel="modulepreload" href="js/starter-make.js?v=ct-v88">
+<link rel="modulepreload" href="js/starter-white.js?v=ct-v88">
+<link rel="modulepreload" href="js/starter-black.js?v=ct-v88">
+<link rel="modulepreload" href="js/legacy.js?v=ct-v88">
+<link rel="modulepreload" href="js/merge.js?v=ct-v88">
+<link rel="modulepreload" href="js/own.js?v=ct-v88">
+<link rel="modulepreload" href="js/ownname.js?v=ct-v88">
+<link rel="modulepreload" href="js/learnown.js?v=ct-v88">
+<link rel="modulepreload" href="js/keepmove.js?v=ct-v88">
+<link rel="modulepreload" href="js/ownpgn.js?v=ct-v88">
+<link rel="modulepreload" href="js/pagesize.js?v=ct-v88">
+<link rel="modulepreload" href="js/startfetch.js?v=ct-v88">
+<link rel="modulepreload" href="js/profile.js?v=ct-v88">
+<link rel="modulepreload" href="js/grunfeld.js?v=ct-v88">
+<link rel="modulepreload" href="js/scout.js?v=ct-v88">
+<link rel="modulepreload" href="js/opening.js?v=ct-v88">
+<link rel="modulepreload" href="js/puzzles.js?v=ct-v88">
+<link rel="modulepreload" href="js/endgames.js?v=ct-v88">
+<link rel="modulepreload" href="js/lessons.js?v=ct-v88">
+<link rel="modulepreload" href="js/courses.js?v=ct-v88">
+<link rel="modulepreload" href="js/plan.js?v=ct-v88">
+<link rel="modulepreload" href="js/spartext.js?v=ct-v88">
+<link rel="modulepreload" href="js/spar.js?v=ct-v88">
+<link rel="modulepreload" href="js/blind.js?v=ct-v88">
+<link rel="modulepreload" href="js/blindtext.js?v=ct-v88">
+<link rel="modulepreload" href="js/blindui.js?v=ct-v88">
+<link rel="modulepreload" href="js/keys.js?v=ct-v88">
+<link rel="modulepreload" href="js/desk.js?v=ct-v88">
+<link rel="modulepreload" href="js/idle.js?v=ct-v88">
+<link rel="modulepreload" href="js/warm.js?v=ct-v88">
+<link rel="modulepreload" href="js/keepoff.js?v=ct-v88">
+<link rel="modulepreload" href="js/anahere.js?v=ct-v88">
+<link rel="modulepreload" href="js/anakeep.js?v=ct-v88">
+<link rel="modulepreload" href="js/retry.js?v=ct-v88">
+<link rel="modulepreload" href="js/anacoach.js?v=ct-v88">
+<link rel="modulepreload" href="js/rvlines.js?v=ct-v88">
+<link rel="modulepreload" href="js/rvlinestext.js?v=ct-v88">
+<link rel="modulepreload" href="js/setup.js?v=ct-v88">
+<link rel="modulepreload" href="js/setupview.js?v=ct-v88">
+<link rel="modulepreload" href="js/pgn.js?v=ct-v88">
+<link rel="modulepreload" href="js/pgntext.js?v=ct-v88">
+<link rel="modulepreload" href="js/pgnshare.js?v=ct-v88">
+<link rel="modulepreload" href="js/openreset.js?v=ct-v88">
+<link rel="modulepreload" href="js/ownui.js?v=ct-v88">
+<link rel="modulepreload" href="js/gamelink.js?v=ct-v88">
+<link rel="modulepreload" href="js/i18n.js?v=ct-v88">
+<link rel="modulepreload" href="js/motion.js?v=ct-v88">
+<link rel="modulepreload" href="js/rank.js?v=ct-v88">
+<link rel="modulepreload" href="js/remind.js?v=ct-v88">
+<link rel="modulepreload" href="js/sounds.js?v=ct-v88">
+<link rel="modulepreload" href="js/srs.js?v=ct-v88">
+<link rel="modulepreload" href="js/calcline.js?v=ct-v88">
+<link rel="modulepreload" href="js/bctext.js?v=ct-v88">
+<link rel="modulepreload" href="js/convlesson.js?v=ct-v88">
+<link rel="modulepreload" href="js/threat.js?v=ct-v88">
+<link rel="modulepreload" href="js/kpk.js?v=ct-v88">
+<link rel="modulepreload" href="js/thrtext.js?v=ct-v88">
+<link rel="modulepreload" href="js/reply.js?v=ct-v88">
+<link rel="modulepreload" href="js/replytext.js?v=ct-v88">
+<link rel="modulepreload" href="js/replyui.js?v=ct-v88">
+<link rel="modulepreload" href="js/bscreen.js?v=ct-v88">
+<link rel="modulepreload" href="js/keyrev.js?v=ct-v88">
+<link rel="modulepreload" href="js/keyrevui.js?v=ct-v88">
+<link rel="modulepreload" href="js/struct.js?v=ct-v88">
+<link rel="modulepreload" href="js/structtext.js?v=ct-v88">
+<link rel="modulepreload" href="js/structui.js?v=ct-v88">
+<link rel="modulepreload" href="js/resume.js?v=ct-v88">
+<link rel="modulepreload" href="js/openfair.js?v=ct-v88">
+<link rel="modulepreload" href="js/slowpzui.js?v=ct-v88">
+<link rel="modulepreload" href="js/slowpz.js?v=ct-v88">
 </head>
 <body>
 <nav class="tabs" aria-label="Sections">
@@ -296,7 +539,7 @@ window.__sdkThere = function (ms) {
 window.__fixCode = function () {
   if (window.__fixing) return; window.__fixing = true;
   var sw = navigator.serviceWorker, gone = false;
-  var go = function () { if (!gone) { gone = true; location.reload(); } };
+  var go = function () { if (!gone) { gone = true; window.__freshModules(location.reload.bind(location), { cache: 'no-cache' }); } };
   if (navigator.onLine === false || !window.caches) return go();
   var within = function (ms, p) { return new Promise(function (res, rej) { setTimeout(rej, ms); p.then(res, rej); }); };
   // (?ct-net: past the worker's copies; HEAD first: an older worker never answers that from its cache)
@@ -319,43 +562,80 @@ window.__fixCode = function () {
     });
   }).catch(go);
 };
+// Modules carry their release in their address (the import map in <head>), so a browser cannot mix two releases from what it holds in memory.
+// Where that is not enough, fetch() on each module's address makes WebKit drop the copy it holds, so the next load asks the worker or the server:
+// before a repair (a bad copy under the right address), and in Safari before 16.4, which has no import maps and so asks for plain addresses
+// (before a start, once per release). `then` runs when that is done, 6 s at most.
+window.__maps = function () { return !!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap')); };
+window.__freshModules = function (then, how) {
+  var urls = [];
+  try {
+    var map = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports, has = window.__maps();
+    urls = Object.keys(map).map(function (k) { return has ? map[k] : k; });
+  } catch (e) { urls = []; }
+  if (!urls.length || !window.fetch) return then();
+  var over = false, done = function () { if (!over) { over = true; clearTimeout(t); then(); } };
+  var t = setTimeout(done, 6000);
+  Promise.all(urls.map(function (u) { return fetch(u, how).then(function (r) { return r.arrayBuffer(); }); })).then(done, done);
+};
+// Two releases' files together all the same: the page repairs itself once per tab. true = it is doing so.
+var heal = function () {
+  if (window.__fixing) return true;
+  try { if (sessionStorage.getItem('ctFixed')) return false; sessionStorage.setItem('ctFixed', '1'); } catch (x) { return false; }
+  window.__fixCode(); return true;
+};
+// (a file that is not of this release says so before it runs, sw.js MIXED; the start script below asks js/version.js. Nothing imports past it)
+window.__ctMix = function () {
+  if (!heal()) stuckCard(true);
+  throw new Error('a file of another release');
+};
+// (an import that does not fit: Chrome and Firefox say the first three ways, Safari also "Importing binding name 'x' is not found")
 addEventListener('error', function (e) {
   var m = String((e && e.message) || '');
-  if (!/does not provide an export|Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module/i.test(m)) return;
-  try { if (sessionStorage.getItem('ctFixed')) return; sessionStorage.setItem('ctFixed', '1'); } catch (x) { return; }
-  window.__fixCode();
+  if (!/does not provide an export|Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module|Importing binding name|ambiguous indirect export/i.test(m)) return;
+  if (!heal()) stuckCard();
 });
 // Still on the loading screen after 8 s (a slow or half-dead mobile link: the start waits for the network): say where it waits and offer a way on,
 // without taking the skeleton away, so the progress line above it (#bootnote: "Loading your progress: 40 games…") keeps moving. "Open offline"
 // goes on with the copy this device kept (the app's window.__openOffline); "Try again" loads the page again. If the app's code never started
 // (a file failed to load) the old message stays, with the cache repair.
-function stuckCard() {
-  var sk = document.querySelector('#view .skel'); if (!sk || document.getElementById('stuckcard')) return;
+// `mixed`: a known mix of releases that the page could not repair: shown at once, also over a page that is already drawn.
+function stuckCard(mixed) {
+  var view = document.getElementById('view'), sk = view && view.querySelector('.skel');
+  if (!(sk || mixed === true) || !view || document.getElementById('stuckcard')) return;
   var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var st = (window.__stage || []).map(function (x) { return x[1] + ' ' + (x[0] / 1000).toFixed(1) + 's'; }).join(', ');
   var card = document.createElement('section'); card.className = 'card'; card.id = 'stuckcard';
   var he = window.__he(), say = function (en, heb) { return he ? heb : en; };
   card.dir = he ? 'rtl' : 'ltr';
   var again = say('Try again', 'נסה שוב'), err = window.__bootErr ? '<p class="soft">' + say('Error: ', 'שגיאה: ') + '<bdi data-notr>' + esc(window.__bootErr) + '</bdi></p>' : '';
-  if (window.__boot === 'code') {
-    card.innerHTML = '<p><b>' + say('The app is stuck while loading the page.', 'האפליקציה נתקעה בזמן טעינת הדף.') + '</b></p>' + err
-      + '<p>' + say('If nothing changes within a minute, tap Try again. If it stays stuck: close Chrome fully (phone Settings, Apps, Chrome, Force stop), then open the app again. Send Claude a screenshot of this if that does not help.',
-        'אם שום דבר לא משתנה תוך דקה, תלחץ על "נסה שוב". אם זה נשאר תקוע: תסגור את Chrome לגמרי (הגדרות הטלפון, אפליקציות, Chrome, עצירה מאולצת) ותפתח את האפליקציה מחדש. אם גם זה לא עוזר, תשלח ל-Claude צילום מסך של זה.') + '</p>'
-      + '<button type="button" onclick="window.__fixCode()">' + again + '</button>';
+  // the browser the player has, by name, and how it is closed for good on a phone
+  var ua = navigator.userAgent || '', ios = /iPhone|iPad|iPod/.test(ua), other = /Edg|OPR|OPiOS|OPT\/|FxiOS|Firefox|SamsungBrowser|GSA\/|; wv\)/.test(ua);
+  var name = other ? '' : /CriOS\/|Chrome\//.test(ua) ? 'Chrome' : /Version\/[\d.]+.*Safari\//.test(ua) ? 'Safari' : '';
+  var how = ios ? say(' (swipe it away from the list of open apps)', ' (תחליק את החלון שלו החוצה מרשימת האפליקציות הפתוחות)')
+    : name === 'Chrome' && /Android/.test(ua) ? say(' (phone Settings, Apps, Chrome, Force stop)', ' (הגדרות הטלפון, אפליקציות, Chrome, עצירה מאולצת)') : '';
+  var browser = name || say('the browser', 'הדפדפן');
+  if (mixed === true || window.__boot === 'code') {
+    card.innerHTML = '<p><b>' + say('The app is stuck while loading the page.', 'האפליקציה נתקעה בזמן טעינת הדף.') + '</b></p>'
+      + '<p><button type="button" onclick="window.__fixCode()">' + again + '</button></p>'
+      + '<p>' + say('If nothing changes within a minute, tap Try again. If it stays stuck: close ' + browser + ' fully' + how + ', then open the app again. Send Claude a screenshot of this if that does not help.',
+        'אם שום דבר לא משתנה תוך דקה, תלחץ על "נסה שוב". אם זה נשאר תקוע: תסגור את ' + browser + ' לגמרי' + how + ' ותפתח את האפליקציה מחדש. אם גם זה לא עוזר, תשלח ל-Claude צילום מסך של זה.') + '</p>' + err;
   } else {
-    card.innerHTML = '<p><b>' + say('Still loading.', 'עדיין בטעינה.') + '</b></p><p class="soft">' + say('Waiting at: ', 'מחכה ל: ') + '<bdi data-notr>' + esc(window.__boot || 'start') + (st ? ' (' + esc(st) + ')' : '') + '</bdi></p>' + err
+    card.innerHTML = '<p><b>' + say('Still loading.', 'עדיין בטעינה.') + '</b></p>'
+      + '<p><button type="button" class="alt" onclick="location.reload()">' + again + '</button> <button type="button" id="openoffline">' + say('Open offline', 'פתח בלי רשת') + '</button></p>'
       + '<p>' + say('It keeps going by itself. Your progress is safe. If you have used the app on this phone before, you can open it with what this phone has saved; it syncs when the network is back.',
         'זה ממשיך לבד. ההתקדמות שלך שמורה. אם כבר השתמשת באפליקציה בטלפון הזה, אפשר לפתוח אותה עם מה ששמור בו, והיא תסתנכרן כשהרשת תחזור.') + '</p>'
-      + '<button type="button" id="openoffline">' + say('Open offline', 'פתח בלי רשת') + '</button> <button type="button" class="alt" onclick="location.reload()">' + again + '</button>';
+      + '<p class="soft">' + say('Waiting at: ', 'מחכה ל: ') + '<bdi data-notr>' + esc(window.__boot || 'start') + (st ? ' (' + esc(st) + ')' : '') + '</bdi></p>' + err;
   }
-  sk.appendChild(card);
+  // (above the loading blocks, so the button is on the first screen)
+  if (sk) sk.insertBefore(card, sk.children[1] || null); else view.parentNode.insertBefore(card, view);
   // the code never started because Google's part of it is not here (blocked, or a link that does not reach it): say that, and only load again
-  if (window.__boot === 'code') window.__sdkThere(6000).then(function (there) {
+  if (mixed !== true && window.__boot === 'code') window.__sdkThere(6000).then(function (there) {
     if (there || !card.isConnected) return;
-    card.innerHTML = '<p><b>' + say('The sign-in code from Google has not arrived yet.', 'קוד הכניסה של Google עוד לא הגיע.') + '</b></p><p>'
+    card.innerHTML = '<p><b>' + say('The sign-in code from Google has not arrived yet.', 'קוד הכניסה של Google עוד לא הגיע.') + '</b></p>'
+      + '<p><button type="button" onclick="location.reload()">' + again + '</button></p><p>'
       + say('The app cannot start without it. On a slow network, wait a little. Otherwise check for a block or a filter on www.gstatic.com, then tap Try again.',
-        'האפליקציה לא יכולה להתחיל בלעדיו. ברשת איטית, תחכה קצת. אחרת תבדוק אם יש חסימה או סינון של www.gstatic.com, ואז תלחץ על "נסה שוב".') + '</p>'
-      + '<button type="button" onclick="location.reload()">' + again + '</button>';
+        'האפליקציה לא יכולה להתחיל בלעדיו. ברשת איטית, תחכה קצת. אחרת תבדוק אם יש חסימה או סינון של www.gstatic.com, ואז תלחץ על "נסה שוב".') + '</p>';
   });
   var b = document.getElementById('openoffline'); if (b) b.onclick = function () { b.disabled = true; if (window.__openOffline) window.__openOffline(); };
 }
@@ -368,9 +648,24 @@ setTimeout(stuckCard, 8000);
 // it has, and the newer one is taken at a later change of page or start.
 (function () {
   var sw = navigator.serviceWorker, started = false, reloading = false, reg = null;
+  var run = function () {
+    var s = document.createElement('script'); s.type = 'module'; s.src = 'js/app.js?v=' + window.__page; s.onerror = function () { window.__codeFailed(); }; document.body.appendChild(s);
+  };
+  // (without import maps: once per tab and release, not at every start)
+  var fresh = function (then) {
+    if (window.__maps()) return then();
+    try { if (sessionStorage.getItem('ctPage') === window.__page) return then(); sessionStorage.setItem('ctPage', window.__page); } catch (e) { /* no storage */ }
+    window.__freshModules(then);
+  };
+  // Before any of the app's code runs: is js/version.js, as this page gets it, the release the page is of? (With no worker, while the site is
+  // being updated, the server can give an older page a newer file.) It is preloaded, so this waits for nothing the app would not; 3 s at most.
   var start = function () {
     if (started || reloading) return; started = true;
-    var s = document.createElement('script'); s.type = 'module'; s.src = 'js/app.js'; s.onerror = function () { window.__codeFailed(); }; document.body.appendChild(s);
+    fresh(function () {
+      var over = false, t = setTimeout(function () { over = true; run(); }, 3000);
+      var go = function () { if (over) return; over = true; clearTimeout(t); run(); };
+      import('./js/version.js').then(function (m) { if (over || m.V === window.__page) return go(); over = true; clearTimeout(t); window.__ctMix(); }, go);
+    });
   };
   if (!sw) return start();
   var go = function () { location.reload(); };

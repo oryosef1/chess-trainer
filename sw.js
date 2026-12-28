@@ -5,6 +5,9 @@
 //   holds (shell.json, written by tools/stamp.mjs), else it fails, the old version goes on working, and the browser tries again later. Whole
 //   also means: the Firebase code js/fb.js imports is saved (SDK). The data files an older version had saved come along, as this release has
 //   them (never an older copy); one that does not arrive is left for the page to fetch again.
+// - Every module is asked for as <file>?v=<release> (the pages' import map, tools/stamp.mjs), so a browser cannot hand one release's page the
+//   copy of a module it still has in memory from another (WebKit does, on a reload, without asking here). Such a request gets that release's
+//   file, or one that says it is not (MIXED): the page repairs itself (index.html).
 // - A new worker waits. It takes over when a page that is just starting asks it to (index.html), or at the next page change (never in the
 //   middle of an exercise or a game), and only while no other page is still loading (the page asks first, ct-alone below). A tab still open on
 //   the older version keeps getting that version's files (pins, below).
@@ -262,6 +265,37 @@ async function appFile(e) {
   return r;
 }
 
+// A module asked for under a release (?v=ct-vN): that release's file, byte for byte. The version's cache holds nothing else. What it does not
+// hold (files lost, or a release this worker does not keep) comes from the server and is held against that release's list; a file of another
+// release gets one line in front that tells the page (and stops the module), so two releases never run together unnoticed.
+const askedFor = url => { const v = url.searchParams.get('v'); return v && /^ct-v\d+$/.test(v) && url.pathname.endsWith('.js') ? v : null; };
+const MIXED = 'self.__ctMix&&self.__ctMix();';
+async function listOfRelease(name, c) {
+  const kept = c && await c.match(HASHES);
+  if (kept) return kept.json();
+  const r = await fetchWhole(new Request(LIST, { cache: 'no-cache' }));
+  if (!r.ok) throw new Error(`shell.json: ${r.status}`);
+  const j = await r.json();
+  if (j.v !== name) return null; // (the server has moved on)
+  if (c) await c.put(HASHES, new Response(JSON.stringify(j)));
+  return j;
+}
+async function releaseFile(e, want) {
+  // (by its address without the query: with ignoreSearch, Chromium walks the whole cache for every module, 100 ms on a start)
+  const req = e.request, hit = await caches.match(req.url.split('?')[0], { cacheName: want, ignoreVary: true }).catch(() => undefined); // (no such cache)
+  if (hit) return hit;
+  const c = (await caches.has(want)) ? await caches.open(want) : null;
+  const r = await fetchWhole(req);
+  if (!r.ok || wrongKind(new URL(req.url).pathname, r) || LENIENT) return r;
+  const list = await listOfRelease(want, c), path = new URL(req.url).pathname;
+  const entry = list && Object.keys(list.files).find(u => new URL(u, location.href).pathname === path);
+  if (list && (!entry || await sha(r.clone()) === list.files[entry])) {
+    if (entry && c) { const back = c.put(entry, r.clone()).catch(() => {}); if (e.waitUntil) e.waitUntil(back); }
+    return r;
+  }
+  return new Response(MIXED + await r.text(), { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' } });
+}
+
 // The Firebase SDK: cache-first into SDK, whole and under a limit. Only a whole ok answer that is not a page is stored.
 async function cacheFirstSdk(req) {
   const c = await caches.open(SDK);
@@ -353,7 +387,7 @@ self.addEventListener('fetch', e => {
   if (url.origin === location.origin) {
     const own = req.mode === 'navigate' ? /[?&](signin|noiso)\b/.test(url.search) : null;
     const p = url.pathname;
-    const pick = () => /\/engine\/(?:sf19-lite-mt|stockfish-19-lite-single)\.(?:js|wasm)$/.test(p) ? cacheFirstLite(req) : /\/engine\//.test(p) ? fetch(req) : /\/data\/explorer\/s[0-9a-f]+\.json$/.test(p) ? cacheFirstExplorer(req) : /\/models\/maia1\/.+\.pb\.gz$/.test(p) ? cacheFirstModels(req) : /\/lib\/cm-assets\/pieces\/|\/img\/boards\/|\/img\/(?:stickers|crests|mascot)\//.test(p) ? cacheFirstArt(req) : /\/sounds\/.+\.wav$/.test(p) ? cacheFirstSounds(req) : appFile(e);
+    const pick = () => /\/engine\/(?:sf19-lite-mt|stockfish-19-lite-single)\.(?:js|wasm)$/.test(p) ? cacheFirstLite(req) : /\/engine\//.test(p) ? fetch(req) : /\/data\/explorer\/s[0-9a-f]+\.json$/.test(p) ? cacheFirstExplorer(req) : /\/models\/maia1\/.+\.pb\.gz$/.test(p) ? cacheFirstModels(req) : /\/lib\/cm-assets\/pieces\/|\/img\/boards\/|\/img\/(?:stickers|crests|mascot)\//.test(p) ? cacheFirstArt(req) : /\/sounds\/.+\.wav$/.test(p) ? cacheFirstSounds(req) : askedFor(url) && req.mode !== 'navigate' ? releaseFile(e, askedFor(url)) : appFile(e);
     e.respondWith((own !== null ? Promise.resolve(own) : clientNoIso(e)).then(no => isolate(pick(), no)));
     if (req.mode === 'navigate') { if (e.resultingClientId) starting.set(e.resultingClientId, Date.now()); e.waitUntil(prune().catch(() => {})); }
     return;

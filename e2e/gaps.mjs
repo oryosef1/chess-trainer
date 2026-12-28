@@ -315,7 +315,7 @@ const fakeSdk = page => page.evaluate(async ([name, fakes]) => { const c = await
 async function update({ name, phone, lang, browser, check }) {
   const old = swName('V'), next = 'ct-v999999';
   const released = new Set(); // the files served as the next release's
-  const site = await serve({ rewrite: (p, body) => (released.has(p) ? String(body).replace(`V = '${old}'`, `V = '${next}'`) : body) });
+  const site = await serve({ rewrite: (p, body) => (released.has(p) ? (/\.html$|^\/$/.test(p) ? String(body).replaceAll(old, next) : String(body).replace(`V = '${old}'`, `V = '${next}'`)) : body) });
   const { page, close } = await launch({ phone, lang, baseURL: site.url, browser, sw: 'allow' });
   const errs = errors(page);
   try {
@@ -344,7 +344,7 @@ async function update({ name, phone, lang, browser, check }) {
     await quarterHourLater();
     check(!(await save()), 'update: nothing is saved while the server has a newer release');
 
-    released.add('/sw.js');
+    for (const f of ['/sw.js', '/', '/index.html', '/game.html']) released.add(f);
     await page.reload(); await ready(); // (the browser asks for sw.js again at a navigation)
     check(await until(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting)), `update: the new version installs and waits (${await names()})`);
     check(await running() === old && (await names()).includes(old), 'update: and the page under it is not changed');

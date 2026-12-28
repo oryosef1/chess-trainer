@@ -19,7 +19,7 @@ function store(init = {}) {
     keys: async () => [...m.keys()].map(url => ({ url })),
     delete: async r => m.delete(abs(r)),
   });
-  const caches = { open: async n => { if (!all.has(n)) all.set(n, new Map()); return cacheOf(all.get(n)); }, keys: async () => [...all.keys()], delete: async n => all.delete(n) };
+  const caches = { open: async n => { if (!all.has(n)) all.set(n, new Map()); return cacheOf(all.get(n)); }, has: async n => all.has(n), match: async (r, o) => (all.has(o.cacheName) ? cacheOf(all.get(o.cacheName)).match(r, o) : undefined), keys: async () => [...all.keys()], delete: async n => all.delete(n) };
   const textOf = async (name, u) => { const r = all.get(name)?.get(abs(u)); return r ? r.clone().text() : undefined; };
   return { all, caches, textOf };
 }
@@ -395,4 +395,38 @@ test("index.html's question whether the server answers is not the worker's to an
   let answered = false;
   w.on.fetch({ request: new Req('js/version.js?ct-net=1'), respondWith: () => { answered = true; }, waitUntil: () => {} });
   assert.equal(answered, false);
+});
+
+// Modules are asked for as <file>?v=<release> (the pages' import map), through the fetch handler.
+const askFetch = async (w, url) => { let got; w.on.fetch({ request: new Req(url), clientId: '', resultingClientId: '', respondWith: p => { got = p; }, waitUntil: () => {} }); return got; };
+
+test('a module asked for under a release comes from that release\'s cache, whatever the query', async () => {
+  const s = store({ [V]: ['./js/app.js'], [OLD]: ['./js/app.js'] });
+  let asked = 0;
+  const w = worker(s.caches, async () => { asked++; return new Response('net'); });
+  for (const v of [V, OLD]) assert.equal(await (await askFetch(w, `js/app.js?v=${v}`)).text(), 'kept ./js/app.js');
+  assert.equal(asked, 0);
+});
+
+test('a module the release\'s cache lost: the server\'s while it is byte for byte that release\'s, and kept', async () => {
+  const net = site(V, SHELL), s = store({ [V]: [] }), w = worker(s.caches, net.fetch);
+  assert.equal(await (await askFetch(w, `js/core.js?v=${V}`)).text(), net.body('./js/core.js'));
+  await later();
+  assert.equal(await s.textOf(V, './js/core.js'), net.body('./js/core.js'));
+});
+
+test('a module of another release is marked, stops itself and is not kept', async () => {
+  const s = store({ [V]: [] });
+  const over = { list: { v: `ct-v${N + 1}`, files: {}, data: {} } };
+  const w = worker(s.caches, site(V, SHELL, over).fetch);
+  const r = await askFetch(w, `js/core.js?v=${V}`), body = await r.text();
+  assert.ok(body.startsWith('self.__ctMix&&self.__ctMix();'), body.slice(0, 60));
+  assert.equal(r.headers.get('cache-control'), 'no-store');
+  await later();
+  assert.equal(s.all.get(V).size, 0);
+  // the same when the list is this release's and the file is not what it says
+  const other = store({ [V]: [] });
+  const lying = site(V, SHELL, { answer: u => (u.includes('js/core.js') ? new Response('newer code') : null) });
+  const w2 = worker(other.caches, lying.fetch);
+  assert.equal(await (await askFetch(w2, `js/core.js?v=${V}`)).text(), 'self.__ctMix&&self.__ctMix();newer code');
 });

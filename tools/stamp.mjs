@@ -2,7 +2,9 @@
 // the data files outside SHELL (data/*.json, fetched after the first visit: an install brings over the ones the older version had) }.
 // A worker takes a version only when every file it downloads is byte for byte what this list says (GitHub Pages can serve a new sw.js
 // beside old files for a while after a push). So the list is written at release, and only then:
-//   node tools/stamp.mjs            write shell.json (after V is bumped in sw.js and js/version.js, everything else committed or final)
+//   node tools/stamp.mjs            write shell.json and the pages' release block (after V is bumped in sw.js and js/version.js, everything
+//                                   else committed or final)
+//   node tools/stamp.mjs --pages    only the pages (after a module is added to or taken from SHELL)
 //   node tools/stamp.mjs --check    before a push, after the release is committed: fail unless HEAD (the commit, not the files on disk) is a sound
 //                                   release: sw.js and js/version.js one V, newer than origin/main's, shell.json right, nothing uncommitted
 // It refuses to write when the files differ from the published ones (origin/main) under the same V: installed apps would never take them.
@@ -19,6 +21,27 @@ export function readWorker(src) {
   const v = /const V = '([^']+)'/.exec(src)?.[1], list = /const SHELL = \[(.*?)\];/s.exec(src)?.[1];
   if (!v || !list) throw new Error('sw.js: no V or no SHELL');
   return { v, shell: [...list.matchAll(/'(\.\/[^']*)'/g)].map(m => m[1]) };
+}
+
+// ---------- the pages: every module is asked for under its release ----------
+// WebKit hands the next page the modules it still has in memory, without asking the worker: after an update, one release's page ran another's
+// code. So every module's address carries the release (?v=ct-vN): an import map says it for every import, the preloads and the page's own script
+// say it themselves. Written here from sw.js V and SHELL, between the two marker lines of each page.
+export const PAGES = ['index.html', 'game.html'];
+export const modulesOf = shell => shell.filter(e => /^\.\/(?:js|lib)\/.+\.js$/.test(e)).sort();
+const OPEN = '<!-- release: written by tools/stamp.mjs, not by hand -->\n', CLOSE = '<!-- /release -->';
+export function pageText(html, v, shell) {
+  const a = html.indexOf(OPEN), b = html.indexOf(CLOSE);
+  if (a < 0 || b < a) return html; // (tests/shell.test.mjs holds the app's own pages to having one)
+  const map = modulesOf(shell).map(e => `"${e}": "${e}?v=${v}"`).join(',\n');
+  const block = `<script>window.__page = '${v}';</script>\n<script type="importmap">\n{ "imports": {\n${map}\n} }\n</script>\n`;
+  return (html.slice(0, a + OPEN.length) + block + html.slice(b))
+    .replace(/(<link rel="modulepreload" href="|<script type="module" src=")((?:js|lib)\/[^"?]+\.js)(?:\?v=ct-v\d+)?"/g, (m, tag, file) => `${tag}${file}?v=${v}"`);
+}
+// the pages that do not say what sw.js says ([] = all do). `read` gives a file's text (null: there is none)
+export function stalePages(read) {
+  const { v, shell } = readWorker(String(read('sw.js')));
+  return PAGES.filter(f => read(f) !== null && String(read(f)) !== pageText(String(read(f)), v, shell));
 }
 
 // The list the files call for. `read` gives a file's bytes (null: there is none), `data` the names in data/.
@@ -53,6 +76,7 @@ export function releaseProblems(root) {
   try { now = listFrom(head, () => String(git(root, ['ls-tree', '--name-only', 'HEAD', 'data/'])).split('\n').filter(Boolean).map(f => f.slice(5))); }
   catch (e) { return [...out, `in the commit: ${e.message}`]; }
   if (head('js/version.js') === null) out.push('the commit has no js/version.js');
+  try { for (const f of stalePages(head)) out.push(`in the commit: ${f} is not of ${now.v} (node tools/stamp.mjs)`); } catch (e) { out.push(`in the commit: ${e.message}`); }
   const was = readWorker(String(published)).v;
   if (!(num(now.v) > num(was))) out.push(`V is ${now.v} and origin/main has ${was}: bump V (installed apps take nothing under an old V)`);
   try { listed = JSON.parse(head('shell.json')); } catch (e) { listed = null; }
@@ -93,6 +117,10 @@ function main(argv) {
     console.error(`NOT ready to push:\n  ${problems.slice(0, 12).join('\n  ')}${problems.length > 12 ? `\n  and ${problems.length - 12} more` : ''}`);
     return 1;
   }
+  const read = f => (existsSync(join(root, f)) ? readFileSync(join(root, f), 'utf8') : null);
+  const { v, shell } = readWorker(read('sw.js'));
+  for (const f of stalePages(read)) { writeFileSync(join(root, f), pageText(read(f), v, shell)); console.log(`${f} written: ${v}`); }
+  if (argv.includes('--pages')) return 0;
   const file = join(root, 'shell.json'), now = listOf(root);
   const changed = sameVersionChanges(root, now);
   if (changed && changed.length) {

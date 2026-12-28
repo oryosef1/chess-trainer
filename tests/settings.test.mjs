@@ -90,5 +90,5 @@ test('js/app.js: the old addresses still land, and the shell has the module', ()
   assert.match(read('js/app.js'), /else if \(h === 'me-data'\) \(FROM === 'settings-data' \? history\.back\(\) : swapTo\('#settings-data'\)\)/);
   assert.match(read('js/app.js'), /function swapTo\(hash\) \{[^}]*location\.replace\(hash\); \}/); // (in place: no second entry in the history)
   assert.ok(read('sw.js').includes("'./js/settingsui.js'"));
-  assert.ok(read('index.html').includes('href="js/settingsui.js"'));
+  assert.match(read('index.html'), /href="js\/settingsui\.js\?v=ct-v\d+"/);
 });
