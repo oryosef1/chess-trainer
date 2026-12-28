@@ -74,7 +74,12 @@ export async function starter({ url, browser }) {
         await sweep(page, 'Openings');
         await shot(page, `starter-openings-${where}`);
 
-        // a word a newcomer may not know: a tap on it says what it means (js/words.js), the next tap closes it
+        // a word a newcomer may not know: a tap on it says what it means (js/words.js), the next tap closes it. Only for a new
+        // profile below 1200: this one is not (no madeAt), so first nothing is drawn, then he becomes one.
+        const lines = () => page.evaluate(() => CSS.highlights?.get('word')?.size || 0);
+        const before = await ct(page, () => ({ madeAt: __ct.S.meta.madeAt || null, self: __ct.S.meta.selfRating || null }));
+        check(where, 'a profile that is not new gets no word help', !before.madeAt && await lines() === 0, `${JSON.stringify(before)} ${await lines()}`);
+        await ct(page, () => { __ct.S.meta.madeAt = Date.now(); __ct.S.meta.selfRating = 800; });
         await page.evaluate(() => { const d = document.querySelector('#repmode').closest('details'); if (d) d.open = true; document.querySelector('#repmode h3').scrollIntoView({ block: 'center' }); });
         await page.waitForTimeout(600);
         const at = await page.evaluate(() => {
@@ -90,6 +95,7 @@ export async function starter({ url, browser }) {
         await shot(page, `starter-word-${where}`);
         await page.mouse.click(5, 300);
         check(where, 'the next tap closes it', !(await page.$('#wordtip')), '');
+        await ct(page, b => { if (b.madeAt) __ct.S.meta.madeAt = b.madeAt; else delete __ct.S.meta.madeAt; if (b.self) __ct.S.meta.selfRating = b.self; else delete __ct.S.meta.selfRating; }, before);
 
         await go(page, 'week', 800);
         const back = await page.getAttribute('.topbar button.x', 'aria-label');
