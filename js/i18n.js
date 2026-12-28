@@ -109,13 +109,14 @@ export const queenFix = (t, keep) => {
     if (/מסע(?:\s+(?!את |על |אל |עם )\S+)?\s+(?:של\s+)?$|(?:^|\s)ו?עם $/.test(t.slice(0, m.index))) continue;
     for (let k = 0; k < parts.length && seen < 5 && done < 2; k++) {
       const w = parts[k]; if (!w.trim()) continue; seen++;
+      const adverb = /^[וש]{0,2}עומדת?$/.test(prev) && /^(?:מצוין|טוב|רע|גרוע|חזק)$/.test(w); // "עומדת מצוין": how she stands, not what she is
       const x = w.match(/^([וש]?)(.+)$/), pre = x[1], base = x[2], place = /^[ובלמ]{0,2}מקום$/.test(prev), what = prev === 'מה'; if (w !== 'לא') prev = w;
       if (object && pre === 'ו') break;
       if (what) break; // "היא מה שהופך": about "מה", not about her
       if (base === 'זה') break; // a new subject: "עם המלכה זה פשוט וחזק יותר"
       if ((pre === 'ו' && base === 'הוא') || base === 'כלי' || (w === 'אחר' && parts.slice(k + 1).join('').trim().startsWith('כך'))) break; // "והוא איבד", "כלי אחר", "אחר כך"
       if (place && /^(?:בטוח|טוב|גרוע|שבו)$/.test(w)) continue; // the word describes the place, not the queen: "למקום בטוח", "במקום שבו היא"
-      if (FEM_SKIP.test(w)) continue;
+      if (FEM_SKIP.test(w) || adverb) continue;
       if (FEM[w]) { parts[k] = FEM[w]; done++; } else if (pre && FEM[base]) { parts[k] = pre + FEM[base]; done++; } else if (done || pre) break;
     }
     t = t.slice(0, from) + parts.join('') + t.slice(from + rest.length); re.lastIndex = from;
