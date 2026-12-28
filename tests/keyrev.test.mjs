@@ -9,6 +9,7 @@ const { fensOf, winFor, material, resultScore, goodMoves, seeGain } = await impo
 const { winsSurely } = await import('../js/facts.js');
 const { makeBook, labelGame, mistakePlies, reviewState, keyOrder, graphPoints, LOST_W } = await import('../js/review.js');
 const K = await import('../js/keyrev.js');
+const { explain } = await import('../js/explain.js');
 const { repairs, closer } = await import('../js/retry.js');
 const { mask, unmaskHe, queenFix, hasHebrew } = await import('../js/i18n.js');
 const { HE } = await import('../js/i18n-he.js');
@@ -267,7 +268,9 @@ test('reasons: every sentence is true on its board', () => {
       assert.ok(known(r.words), `${at}: ${r.words}`);
       // (a trade counts the piece my move of the game took: "he wins a queen for a knight" after I took a knight)
       const took = r.words.includes(' for ') ? { p: 1, n: 3, b: 3, r: 5, q: 9 }[new Chess(fen).move(uci(g.uci[p])).captured] || 0 : 0;
-      assert.ok(Math.min(...gains(fens[p + 1], reply.pv, me === 'w' ? 'b' : 'w', false, took)) >= valueOf(r.words), `${at}: ${r.say}`);
+      // the line's own count, or (a bigger win further on in it, as the full explanation tells it) every answer played out on the board
+      const gave = { p: 1, n: 3, b: 3, r: 5, q: 9 }[new Chess(fen).move(uci(g.uci[p])).captured] || 0;
+      assert.ok(Math.min(...gains(fens[p + 1], reply.pv, me === 'w' ? 'b' : 'w', false, took)) >= valueOf(r.words) || winsSurely(fens[p + 1], reply.pv[0], valueOf(r.words) + gave, reply.pv), `${at}: ${r.say}`);
       if (/does not/.test(r.say)) assert.ok(line.pv.length >= 5, `${at}: "he does not" from a line of ${line.pv.length}: ${r.say}`);
     } else if (['fork', 'defender', 'threat'].includes(r.kind)) {
       const c = new Chess(fens[p + 1]), his = c.move(uci(reply.pv[0]));
@@ -489,4 +492,14 @@ test('a pawn the better move wins is named even when the stored line stops betwe
     ev: [{ b: 'a4b5', l: [l(312, 'a4b5 g6f4 c1f4 g5f4 b5a6 d7c7 g1h1 c8f5')] }, { b: 'g6e7', l: [l(137, 'g6e7 f5e3 c4b3 c2b3 b5a4 a1a4 d7a7 c1a3')] }] };
   assert.equal(K.reason(g, 0, 'a4b5').say, 'axb5 wins a pawn.');
   assert.equal(K.rememberPick(g, { 0: { ply: 0, loss: 12 } }, [0]).say, 'Look at captures and threats first: on move 21, axb5 would have won a pawn.');
+});
+
+test('his answer is counted as the full explanation counts it: a pawn taken with check and the queen next is not "a pawn"', () => {
+  // made up: the queen on d6 is already attacked by the c5 pawn; h6 ignores that, and Qxf7+ takes a pawn with check first
+  const start = '4k3/5p1p/3q4/2P5/2Q5/1B6/8/4K3 b - - 0 1', pv = ['c4f7', 'e8d8', 'c5d6', 'd8c8'];
+  const g = { id: 'two', color: 'b', startFen: start, san: ['h6'], uci: ['h7h6'], clk: [], tc: '0',
+    ev: [{ l: [{ t: 'c', v: 0, pv: ['d6e5'] }] }, { l: [{ t: 'c', v: 1000, pv }] }] };
+  const p = K.punishOf(g, 0), full = explain(g, { ply: 0, san: 'h6', uci: 'h7h6', best: 'd6e5', kind: 'tactic', clk: null }).lines.flat().join(' ');
+  assert.equal(p.words, 'a queen and a pawn');
+  assert.ok(full.includes(p.words), full);
 });

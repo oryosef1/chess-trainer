@@ -4,10 +4,10 @@
 // move keeps), or less.
 // Sentences are English templates; js/i18n-he-keyrev.js holds the Hebrew of every one of them (tests/keyrev.test.mjs).
 import { Chess } from '../lib/chess.js';
-import { fensOf, winFor, takenOf, material, goodMoves, resultScore, seeGain, tacticOf, PIECE_NAME, VAL } from './core.js';
+import { fensOf, winFor, takenOf, material, goodMoves, resultScore, seeGain, tacticOf, cpDropOf, PIECE_NAME, VAL } from './core.js';
 import { tradeOf, settledTrade, settle, wonWords, inLine } from './trade.js';
-import { stands } from './explain.js';
-import { winsSurely, threatLine, shapeLine } from './facts.js';
+import { stands, replyCount, tellLoss } from './explain.js';
+import { winsSurely, namedAlways, threatLine, shapeLine } from './facts.js';
 import { gradeTry, gradeMove, sameMove, goodEnough, doubtful, confirmRight, TOL } from './retry.js';
 import { keyOrder, mistakePlies, graphPoints, LOST_W, alreadyLost } from './review.js';
 import { moveSay, concrete } from './bscreen.js';
@@ -194,6 +194,23 @@ export function winsNothing(fen, pv, credit = '') {
   return !(end.split(' ')[1] === fen.split(' ')[1] && canWin(end));
 }
 
+// What his answer wins, for the short sentence: provenWin's count, the first gain the line shows, held against what the full explanation
+// counts on the same line (js/explain.js: its count and its story). Where that is bigger (a pawn taken with check, the queen next) it is
+// said instead when the board proves it, and no amount is named when it does not: "a pawn" never stands beside "a queen".
+// -> { n, words, at } or null
+function replyWin(after, line, me, credit, best) {
+  const won = provenWin(after, line.pv, credit);
+  if (!won) return null;
+  const drop = best ? cpDropOf(best, line, me) : 0, all = replyCount(after, line.pv, me, credit, drop);
+  const most = Math.max(all.loss, tellLoss(after, line.pv, me, credit, drop).loss);
+  if (most <= won.n) return won;
+  let at = won.at;
+  while (at < Math.min(10, line.pv.length) && tradeOf(after, line.pv, me, at, credit).net < most) at++;
+  const words = most === all.loss && all.words !== 'material' ? wonPhrase(all.trade) : ''; // (the pieces by name, never "a piece")
+  const sure = words && winsSurely(after, line.pv[0], most + (VAL[credit] || 0), line.pv) && namedAlways(after, line.pv[0], words, most, credit, '', line.pv);
+  return { n: most, words: sure ? words : 'material', at };
+}
+
 // What his answer to the move he played does, as far as the board and the stored line prove it. -> null (no line after it), or
 // { kind: 'mate' | 'fork' | 'defender' | 'wins' | 'threat' | '' (nothing proved), reply (uci), say: the reason ('' when none), cap: the
 //   sentence under his answer on the board, n, words: what he wins, plies: how many moves of his line show it }
@@ -205,7 +222,7 @@ export function punishOf(g, ply) {
   try { mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); } catch (e) { return null; }
   const rs = mv.san, out = (kind, say, cap, extra) => ({ kind, reply: u, say, cap, n: 0, words: '', plies: 1, ...extra });
   if (c.isCheckmate()) return out('mate', `${rs} is checkmate.`, `${rs} is checkmate.`);
-  const credit = takenOf(fen, g.uci[ply]), won = provenWin(after, line.pv, credit);
+  const credit = takenOf(fen, g.uci[ply]), won = replyWin(after, line, me, credit, g.ev[ply] && g.ev[ply].l && g.ev[ply].l[0]);
   if (won) {
     // the moves that show it: through the last capture of the first stretch that already holds the pieces the words name
     const goal = piecesKey(tradeOf(after, line.pv, me, won.at, credit));

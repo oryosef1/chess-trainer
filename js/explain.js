@@ -246,6 +246,19 @@ export function mateWords({ fenBefore, fenAfter, uci, me, best, reply, bad = tru
 function uciOf(c, san) { const m = c.move(san); c.undo(); return m.from + m.to + (m.promotion || ''); }
 
 export const BEYOND = 'This one is beyond what you can be expected to see, so it is not counted against you.'; // (a play-out does not count such a move: js/spar.js verdict)
+// What his reply line wins from `me` after my move (the move itself took `credit`): the one count behind the full explanation and the short
+// takeaway (js/keyrev.js punishOf), so that they never name two amounts. -> { vis, trade, loss (pawns), words ('' when nothing) }
+export function replyCount(fenAfter, reply, me, credit, cpDrop) {
+  const loss6 = reply.length ? pvLoss(fenAfter, reply, me, 6, VAL[credit] || 0).loss : 0;
+  const vis = wonBack(fenAfter, reply, me, credit) ? null : visibleLoss(fenAfter, reply, me, credit, cpDrop, loss6); // a loss he sees after the captures, given back later in the line
+  let loss = vis ? vis.loss : loss6;
+  let trade = vis ? vis.trade : reply.length ? tradeOf(fenAfter, reply, me, 6, credit) : null;
+  if (loss >= 1 && trade) { // never more than what is still lost once the captures are over
+    const held = vis ? settledTrade(fenAfter, reply, me, vis.plies, credit) : heldTrade(fenAfter, reply, me, 6, credit);
+    if (lower(loss, held.net)) { trade = held; loss = Math.max(0, held.net); }
+  }
+  return { vis, trade, loss, words: loss >= 1 ? lineWords(trade, fenAfter, reply, me, credit) || 'material' : '' };
+}
 export function explain(g, e) {
   const fens = fensOf(g), me = g.color;
   const before = g.ev[e.ply], after = g.ev[e.ply + 1];
@@ -259,17 +272,9 @@ export function explain(g, e) {
   out.better = pvToSan(fenBefore, before.l[0].pv, 6);
   const replySan = out.punish[0];
   const credit = takenOf(fenBefore, e.uci || g.uci[e.ply]); // the piece my move took: his retake of it is a trade, not a loss
-  const loss6 = reply.length ? pvLoss(fenAfter, reply, me, 6, VAL[credit] || 0).loss : 0;
   // the drop in the evaluation his move caused (centipawns for him), which confirms a loss he can see at once (visibleLoss)
   const cpDrop = cpDropOf(before.l[0], after && after.l[0], me);
-  const vis = wonBack(fenAfter, reply, me, credit) ? null : visibleLoss(fenAfter, reply, me, credit, cpDrop, loss6); // a loss he sees after the captures, given back later in the line
-  let loss = vis ? vis.loss : loss6;
-  let trade = vis ? vis.trade : reply.length ? tradeOf(fenAfter, reply, me, 6, credit) : null;
-  if (loss >= 1 && trade) { // never more than what is still lost once the captures are over
-    const held = vis ? settledTrade(fenAfter, reply, me, vis.plies, credit) : heldTrade(fenAfter, reply, me, 6, credit);
-    if (lower(loss, held.net)) { trade = held; loss = Math.max(0, held.net); }
-  }
-  const lossWords = loss >= 1 ? lineWords(trade, fenAfter, reply, me, credit) || 'material' : '';
+  const { vis, trade, loss, words: lossWords } = replyCount(fenAfter, reply, me, credit, cpDrop);
   const clean = !lossWords || lossWords === amountWords(loss); // a clean win, told by its value words ("a piece")
   const worse = () => worseWords(before.l[0], after && after.l[0], me, fenBefore, fenAfter);
   // after a story told to the end of the capture sequence: what he gives back later, and where the engine's whole line leaves him
