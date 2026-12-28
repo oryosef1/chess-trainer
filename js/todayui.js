@@ -58,7 +58,7 @@ const LOOK = svg('<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>');
 const reviewRow = D => (!loose(D) ? '' : `<li class="t2step now t2review" data-step="review" aria-current="step"><span class="t2n" data-notr>${LOOK}</span><div class="t2b"><div class="t2t"><h2>${esc(D.next.label)}</h2></div></div></li>`);
 
 /* ---------- Today ---------- */
-const streakLine = o => (o.learned > 0 ? `<p class="t2streak"><span>${esc(o.learned === 1 ? (o.alone ? 'Trained: 1 day' : 'Learned first: 1 day') : o.alone ? `Trained: ${o.learned} days` : `Learned first: ${o.learned} days`)}</span></p>` : '');
+const streakLine = o => (o.learned > 0 ? `<p class="t2streak"><span>${esc(o.learned === 1 ? (o.alone ? 'Trained: 1 day' : 'Learned first: 1 day') : o.alone ? `Trained: ${o.learned} days in a row` : `Learned first: ${o.learned} days in a row`)}</span></p>` : '');
 // what he did yesterday (js/day.js, dayParts), each part its own text so it is translated on its own. It stands where the streak line does (one
 // quiet line, and Today's 45 words), and gives way to the day's rule note.
 const yesterdayHtml = o => (o.yesterday && o.yesterday.length ? `<p class="t2yest"><span>Yesterday:</span> ${o.yesterday.map(t => `<span>${esc(t)}</span>`).join(', ')}.</p>` : '');

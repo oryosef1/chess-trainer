@@ -3,7 +3,7 @@ export const HE_TODAY = {
   // Today
   'Why:': 'למה:',
   'Learned first: ⟦0⟧ day': 'למדת קודם: יום אחד',
-  'Learned first: ⟦0⟧ days': 'למדת קודם: ⟦0⟧ ימים',
+  'Learned first: ⟦0⟧ days in a row': 'למדת קודם: ⟦0⟧ ימים ברצף',
   'This week:': 'השבוע:',
   'Two losses today. No more rated games.': 'שני הפסדים היום. לא תשחק עוד משחקים מדורגים.',
   '⟦0⟧ minutes': '⟦0⟧ דקות',
@@ -100,7 +100,7 @@ export const HE_TODAY = {
   'Days in a row you learned first': 'ימים ברצף שבהם למדת קודם',
   'Days in a row you trained': 'ימים ברצף שבהם התאמנת',
   'Trained: ⟦0⟧ day': 'התאמנת: יום אחד',
-  'Trained: ⟦0⟧ days': 'התאמנת: ⟦0⟧ ימים',
+  'Trained: ⟦0⟧ days in a row': 'התאמנת: ⟦0⟧ ימים ברצף',
   'No games yet': 'עוד אין משחקים',
   'a change of pace.': 'שינוי קצב.',
   'know your first moves.': 'תכיר את המסעים הראשונים שלך.',

@@ -22,7 +22,7 @@ export function weekHtml(o) {
 
 // o: { name, backLabel, tools (the light/dark button), learned (days), top, week, focus, skill, rows: [{ href, t, sub (HTML), side (HTML) }] }
 export function profileHtml(o) {
-  const streak = o.learned > 0 ? `<p class="p5streak">${o.learned === 1 ? 'Learned first: 1 day' : `Learned first: ${o.learned} days`}</p>` : '';
+  const streak = o.learned > 0 ? `<p class="p5streak">${o.learned === 1 ? 'Learned first: 1 day' : `Learned first: ${o.learned} days in a row`}</p>` : '';
   const rows = `<section id="me-details">${listHtml(o.rows.map(x => rowHtml({ href: x.href, title: esc(x.t), sub: x.sub || '', side: x.side || '' })))}</section>`;
   return pageHtml({ page: 'profile', title: 'Profile', titleHtml: o.name ? `<bdi data-notr>${esc(o.name)}</bdi>` : '', back: true, backLabel: o.backLabel, tools: o.tools,
     body: `<div class="mepage" id="mepage">${o.top}${o.week}${o.focus}${o.skill}${rows}</div>${streak}` });
