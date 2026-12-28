@@ -30,7 +30,7 @@ export function offerWeek({ games, seen, now, since }) {
 // learnedFirst() in js/day.js. Days before the first day record are not judged (nothing was recorded then).
 export function learnedOfWeek(games, learnDays, w) {
   const first = {};
-  for (const g of weekGames(games, w.key)) { if (g.otb) continue; // (typed by hand: its date is not when it was played)
+  for (const g of weekGames(games, w.key)) { if (g.otb) continue; // (typed by hand: only its day is known, not when it was played)
     const d = keyOf(new Date(g.end * 1000)), s = gameStart(g); if (!(first[d] < s)) first[d] = s; }
   const since = Object.keys(learnDays).sort()[0];
   const days = Object.keys(first).filter(d => since && d >= since);

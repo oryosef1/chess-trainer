@@ -80,6 +80,15 @@ function mergePreps(b, o, t) {
   }
   return out.sort((p, q) => num(q.at) - num(p.at)).slice(0, 12); // (newest first, at most 12, as prepSave keeps them)
 }
+// ---- deletion marks of typed games (S.meta.otbDel, js/otb.js) ----
+// id -> { at, off }: of two marks of one game the later one is the answer (a tie: off, so that nothing is lost), whatever the base says; only the
+// latest DEL_KEPT are kept
+export const DEL_KEPT = 200;
+export function mergeMarks(ours, theirs) {
+  const all = { ...(ours || {}) };
+  for (const [id, m] of Object.entries(theirs || {})) { const o = all[id]; if (!o || num(m.at) > num(o.at) || (num(m.at) === num(o.at) && m.off)) all[id] = m; }
+  return Object.fromEntries(Object.entries(all).sort(([i, a], [j, b]) => num(b.at) - num(a.at) || (i < j ? -1 : 1)).slice(0, DEL_KEPT));
+}
 function mg(path, b, o, t, apart, zero) {
   // (zero: inside `daily` and the base has a day's record: a count it lacks, or one of a day that began since, started at 0)
   if (path === 'daily') zero = isObj(b);
@@ -89,6 +98,7 @@ function mg(path, b, o, t, apart, zero) {
   // proofs of delivery (js/store.js): the highest number of each page, and of each deletion, whatever the other side or the base say
   if (path === 'acks' || path === 'dels') { const out = { ...t }; for (const [k, n] of Object.entries(o || {})) out[k] = Math.max(num(out[k]), num(n)); return out; }
   if (path === 'preps') return mergePreps(b, o, t);
+  if (path === 'otbDel') return mergeMarks(o, t);
   if (same(o, b)) return t;
   if (same(t, b)) return o;
   if (path === 'xp' && isObj(o) && isObj(t)) {

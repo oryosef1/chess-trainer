@@ -7,7 +7,7 @@ import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies,
 import { quickBatch, monthUrls, olderUrls, splitPgn, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, EVERY as SYNC_EVERY, RETRY_AT, RECENT_GAME, BACK as SYNC_BACK, SITE_NAME, checkedText, failInfo, failText, relabelInChunks, splitSaved, playable, exportable, seedQueued, queuedOwn, savePendingGame, deepAuto, newestFirst, etaMs, etaText, giveName, runState, threatsFirst, pastFirstRun } from './sync.js';
 import { lookUp, nameAll, ownName, asStored } from './oppnames.js';
 import * as LI from './sites.js'; // games from Lichess (docs/specs/2026-12-19-new-users.md D2)
-import { canReview, certainEnd, makeGame, ridOf, findSame as sameTyped } from './otb.js'; // a game typed on the analysis board
+import { canReview, certainEnd, makeGame, ridOf, findSame as sameTyped, isDeleted, markDeleted, playedAt } from './otb.js'; // a game typed on the analysis board
 import { sideSheet, deleteSheet } from './otbui.js';
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { tone as VT, opener as VO, signoff as VS, VOICES, NAME as VNAME, BLURB as VBLURB, PREVIEW as VPREV } from './voice.js'; // the coach's voice (docs/specs/2026-12-19-coach-voices.md)
@@ -768,6 +768,7 @@ function ingestGames(finished) {
   const relabel = [], reclass = [];
   const keys0 = keyIndex(S.games);
   for (const g of finished) {
+    if (typedGone(g.id)) continue;
     const have = S.byId[g.id] || findSame(keys0, g); if (have) { giveName(have, g); continue; } // the same game stored twice under two ids shows once
     addKey(keys0, g);
     const fresh = g.clsv === CLSV ? g.cls : null, needLab = g.labv !== LABV, stale = !fresh && g.cls && Array.isArray(g.cls.events) ? g.cls : null;
@@ -876,17 +877,26 @@ async function loadSaved() {
     store.setBase(baseMeta);
     const rewrite = (prior || []).slice().reverse().flatMap(layer => applyJournal(all, layer)); // (a layer per page that left changes, the newest first: what an older one holds is measured against it)
     S.meta = all.meta || {};
-    const sp0 = splitSaved(all.games, { queue: S.queue, cur: S.sync.cur, byId: S.byId }); // a game still being analysed waits in the queue, never in the games list
+    const sp0 = splitSaved(all.games.filter(g => !typedGone(g.id)), { queue: S.queue, cur: S.sync.cur, byId: S.byId }); // a game still being analysed waits in the queue, never in the games list
     S.queue = sp0.queue;
     ingestGames(sp0.finished);
-    for (const r of all.reviews) S.reviews[r.id] = r;
-    { const sp = store.splitCards(all.deck); S.deck = {}; for (const d of sp.deck) S.deck[d.id] = d; S.cards = sp.cards; } // the card documents are kept out of the deck
+    for (const r of all.reviews) if (!typedGone(r.id)) S.reviews[r.id] = r;
+    { const sp = store.splitCards(all.deck); S.deck = {}; for (const d of sp.deck) if (!typedGone(d.gameId)) S.deck[d.id] = d; S.cards = sp.cards; } // the card documents are kept out of the deck
     S.games.sort((a, b) => b.end - a.end);
     pruneDeck();
     if (all.fromCache) startRefresh(all, baseMeta);
     rewriteJournal(rewrite);
     store.journalTaken(); // (merged and written: the other pages' layers may go)
+    await queueWaiting();
   } catch (e) { S.loadError = e.code || e.message || 'unknown'; }
+}
+// a typed game whose analysis had not ended when the page closed, and that the server may never have been sent (offline)
+async function queueWaiting() {
+  for (const g of await store.waitingGames()) {
+    if (S.byId[g.id] || typedGone(g.id)) { store.dropWaiting(g.id); continue; }
+    if (S.queue.some(x => x.id === g.id)) continue;
+    const q = { ...g, pending: true }; S.queue.push(q); savePending(q);
+  }
 }
 // ---- the start from this device's copy (store.loadAll's fromCache): the server's copy is read in the background and merged ----
 // Nothing is replaced wholesale (js/merge.js): the settings merge three ways against the copy the start began from, cards and deck items go one by
@@ -995,6 +1005,7 @@ store.onMetaMoved((rebase, { theirs, base }) => {
   keepInPlace(S.meta, merged);
   if (!changed) return;
   S.behind = true;
+  dropDeleted();
   if (!routed) return; // (the start is still putting the deck together: it applies the resets itself)
   applyResets();
   try { applyConfig(); } catch (e) { /* the screens read S.meta as it is */ }
@@ -1009,7 +1020,8 @@ function mergeServer(srv) {
   store.meetServer(srv.meta);
   const metaChanged = JSON.stringify(S.meta) !== metaWas;
   // games: the ones this device lacks (and a game still being analysed that is not in our queue)
-  const gone = d => store.wasRemoved('games', d.id);
+  dropDeleted();
+  const gone = d => store.wasRemoved('games', d.id) || typedGone(d.id);
   const sp = splitSaved(srv.games.filter(g => !gone(g)), { queue: S.queue, cur: S.sync.cur, byId: S.byId });
   S.queue = sp.queue;
   const n0 = S.games.length;
@@ -1017,14 +1029,14 @@ function mergeServer(srv) {
   if (S.games.length !== n0) { S.games.sort((a, b) => b.end - a.end); S.gamesV = (S.gamesV || 0) + 1; }
   // reviews: both devices' steps (in place: an open review keeps the live one); saved when the server's lacks some of them
   for (const r of srv.reviews) {
-    const mine = S.reviews[r.id]; if (store.wasRemoved('reviews', r.id)) continue;
+    const mine = S.reviews[r.id]; if (store.wasRemoved('reviews', r.id) || typedGone(r.id)) continue;
     if (!mine) { S.reviews[r.id] = r; continue; }
     const m = MG.mergeReview(mine, r); if (!MG.equalDoc(m, mine)) replaceInPlace(mine, m);
     if (!MG.equalDoc({ ...m, v: 0 }, { ...r, v: 0 })) store.put('reviews', r.id, mine).catch(() => {});
   }
   // deck items: the later graded of the two (in place: a drill that holds an item keeps the live one); cards: card by card
   applyResets(); // an opening started over on the other device: its old progress goes first, here and in the server's copy, so it wins over nothing
-  const spl = pruneResets(store.splitCards(srv.deck.filter(d => !store.wasRemoved('deck', d.id) || relearned(d)))), srvDeck = new Map(spl.deck.map(d => [d.id, d]));
+  const spl = pruneResets(store.splitCards(srv.deck.filter(d => (!store.wasRemoved('deck', d.id) || relearned(d)) && !typedGone(d.gameId)))), srvDeck = new Map(spl.deck.map(d => [d.id, d]));
   let ownNews = false; // (opening changes of the other device: the trees are worked out again)
   for (const d of spl.deck) {
     const mine = S.deck[d.id];
@@ -1194,6 +1206,7 @@ function addGame(g, cls, { lazy = false } = {}) {
   else setLabels(g);
   delete g.lab; delete g.labv; delete g.labm;
   if (!S.skf[g.id]) setSkill(g);
+  if (g.otb) store.dropWaiting(g.id); // (analysed: from here it is saved like any game)
 }
 // The one-time labelling of games stored before js/review.js (about 15-50 ms each): in idle slices after the first screen, each saved with its
 // labels; then the lists on screen are drawn again with the real counts. A game labelled meanwhile (opened, deepened) is left alone.
@@ -2447,7 +2460,7 @@ function vDayDone() {
 }
 // how you score in games that end within 90 minutes of a loss (so started soon after it)
 function afterLossRate() {
-  const gs = resGames(S.games).filter(g => !g.otb).sort((a, b) => a.end - b.end); let n = 0, p = 0; // (a typed game's date is not when it was played)
+  const gs = resGames(S.games).filter(g => !g.otb).sort((a, b) => a.end - b.end); let n = 0, p = 0; // (of a typed game only the day is known, not the time)
   for (let i = 1; i < gs.length; i++) { const a = gs[i - 1], b = gs[i]; if (S.cls[a.id] && S.cls[a.id].score === 0 && b.end - a.end < 5400 && S.cls[b.id]) { n++; p += S.cls[b.id].score; } }
   return n >= 10 ? ` Your games started right after a loss score ${Math.round(p / n * 100)}%.` : '';
 }
@@ -2572,14 +2585,19 @@ function vGames() {
 }
 
 /* ---- games typed on the analysis board (js/otb.js): made into one of his games, and removed again (only these can be) ---- */
-function reviewTyped(ucis, color, outcome, opp) {
+// A typed game he deleted, on this device or another (the mark is in the settings, js/otb.js): not shown, and not written again
+const typedGone = id => isDeleted(S.meta, id);
+store.refuseWrites((coll, id) => (coll === 'games' || coll === 'reviews') && typedGone(id));
+function markTyped(id, off) { markDeleted(S.meta, id, off); saveMeta(); }
+function reviewTyped(ucis, color, outcome, opp, day) {
   const same = sameTyped([...S.games, ...S.queue], ucis, color);
   if (same) return go(`game-${ridOf(same.id)}-full`);
-  const g = makeGame({ ucis, color, outcome, opp, now: Math.floor(Date.now() / 1000) });
+  const g = makeGame({ ucis, color, outcome, opp, now: playedAt(day, Date.now()) });
+  markTyped(g.id, true); // (typed again: it is back, whatever was deleted before, on any device)
   S.sync.skip.delete(g.id); S.sync.hand = g.id; // (he waits for this one: ready at its first checked key moment)
-  // No site can bring it again, so it is written at once like any document (it is then in this device's copy too: a waiting game saved only by
-  // savePending's transaction is not, and a reload before the analysis ends would not find it)
-  store.put('games', g.id, { ...g, pending: true }).catch(() => {});
+  // No site can bring it again, so this device keeps it until it is analysed, through a reload too. It goes to the database the way any waiting game
+  // does (enqueue: savePending), which never replaces a finished copy: another device may have typed and analysed it already
+  store.keepWaiting(g);
   enqueue([g]); go(`game-${ridOf(g.id)}-full`);
 }
 // the review's address while the game is still being analysed: how far it is (pumpQueue draws the review here when it is in)
@@ -2588,17 +2606,29 @@ function vGameWait(q) {
   pumpQueue(); tickImport();
 }
 const showTyped = g => { const h = curHash(), rid = ridOf(g.id); if (g.otb && (h === 'game-' + rid || h.startsWith(`game-${rid}-`))) route(); };
-// No site can bring such a game back, so removing it needs no memory of it. Kept until the next delete or reload, for Undo.
+// a typed game and what was made from it leave this page (nothing is written here)
+function forgetTyped(id) {
+  const rid = ridOf(id);
+  S.games = S.games.filter(x => x.id !== id); S.queue = S.queue.filter(x => x.id !== id); S.gamesV = (S.gamesV || 0) + 1;
+  for (const m of [S.byId, S.cls, S.labels, S.labm, S.skf, S.reviews]) delete m[id];
+  for (const d of Object.values(S.deck)) if (d.gameId === id) delete S.deck[d.id];
+  delete S.byRid[rid]; S.imported.delete(id); QK.todo.delete(id); REST.q.delete(id);
+  if (S.lastGame === rid) S.lastGame = null;
+  if (S.sync.ready && S.sync.ready.rid === rid) S.sync.ready = null;
+  store.dropWaiting(id);
+}
+// what another device deleted meanwhile
+function dropDeleted() {
+  for (const id of Object.keys(S.meta.otbDel || {})) if (typedGone(id) && (S.byId[id] || S.queue.some(x => x.id === id))) forgetTyped(id);
+}
+// Removed here and marked, so that a device that still holds it does not bring it back. Kept until the next delete or reload, for Undo.
 function deleteTyped(g) {
   const id = g.id, review = S.reviews[id] || null, deck = Object.values(S.deck).filter(x => x.gameId === id);
+  markTyped(id, false);
   store.remove('games', id).catch(() => {});
   if (review) store.remove('reviews', id).catch(() => {});
-  for (const d of deck) { delete S.deck[d.id]; store.remove('deck', d.id).catch(() => {}); }
-  S.games = S.games.filter(x => x.id !== id); S.gamesV = (S.gamesV || 0) + 1;
-  for (const m of [S.byId, S.cls, S.labels, S.labm, S.skf, S.reviews]) delete m[id];
-  delete S.byRid[g.rid]; S.imported.delete(id); QK.todo.delete(id); REST.q.delete(id);
-  if (S.lastGame === g.rid) S.lastGame = null;
-  if (S.sync.ready && S.sync.ready.rid === g.rid) S.sync.ready = null;
+  for (const d of deck) store.remove('deck', d.id).catch(() => {});
+  forgetTyped(id);
   S.otbGone = { g, review, deck };
   go('games');
 }
@@ -2606,6 +2636,7 @@ function undoDelete() {
   const x = S.otbGone; S.otbGone = null;
   if (x && !S.byId[x.g.id]) {
     const id = x.g.id;
+    markTyped(id, true);
     addGame(x.g); S.imported.add(id); S.games.sort((a, b) => b.end - a.end);
     store.put('games', id, gameDoc(x.g)).catch(() => {});
     if (x.review) { S.reviews[id] = x.review; store.put('reviews', id, x.review).catch(() => {}); }
@@ -6097,7 +6128,7 @@ function reviewSession({ runs, total }) {
 }
 // ---- the game note on a card (docs/specs/2026-12-16-your-book.md) ----
 // The note of a card in this run, when it should still be shown (not shown twice in a session, never after two sessions).
-const noteOf = (reg, id, sess) => { const n = (S.meta.devs || {})[id]; return n && reg.cards.has(id) && (n.shown || 0) < 2 && !(sess.noted && sess.noted.has(id)) ? n : null; };
+const noteOf = (reg, id, sess) => { const n = (S.meta.devs || {})[id]; return n && !typedGone(n.gid) && reg.cards.has(id) && (n.shown || 0) < 2 && !(sess.noted && sess.noted.has(id)) ? n : null; };
 const notePrompt = n => `<div class="helpbox note" id="note"><p>In your game against <span data-notr>${nm(oppOfStored(n.opp, n.gid))}</span> on <span data-notr>${esc(shortDateL(n.end * 1000))}</span> you played ${esc(n.played)} here${n.n > 1 ? `, in ${n.n} games` : ''}.</p></div>`;
 // What the note says after the answer: the quiz reason, the cost, or "not your line", then maybe the look-alike line. -> { html, demo }
 function noteBox(T, reg, id, n) {
@@ -11031,7 +11062,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
     // (typed before: straight to it, no questions)
     const had = [...S.games, ...S.queue].find(g => g.otb && g.uci.join(' ') === ucis.join(' '));
     if (had) return go(`game-${ridOf(had.id)}-full`);
-    sideSheet(root, { color: orient, end: certainEnd(ucis), onReview: o => reviewTyped(ucis, o.color, o.outcome, o.opp) });
+    sideSheet(root, { color: orient, end: certainEnd(ucis), onReview: o => reviewTyped(ucis, o.color, o.outcome, o.opp, o.day) });
   };
   // the set-up screen (js/setupview.js) covers this page until Analyse, a game of his, or Back
   let closeSetup = null;
@@ -13411,7 +13442,7 @@ const savePending = g => savePendingGame(g, { putPending: (c, id, d) => store.pu
 store.onFinishedElsewhere((coll, id, st) => { if (coll !== 'games' || S.byId[id]) return; if (S.queue.some(x => x.id === id)) S.sync.skip.set(id, st); else adoptStored(st); });
 // a game another device finished: take its stored copy into the list
 function adoptStored(st) {
-  if (!st || S.byId[st.id]) return;
+  if (!st || S.byId[st.id] || typedGone(st.id)) return;
   addGame(st, st.clsv === CLSV ? st.cls : undefined, { lazy: st.labv !== LABV }); S.imported.add(st.id); nameGames([st]); S.games.sort((a, b) => b.end - a.end);
   if (st.labv !== LABV) relabelLater([st]);
 }
@@ -13431,7 +13462,7 @@ async function takeStored(fresh) {
 }
 function enqueue(fresh) {
   let added = 0;
-  for (const g of fresh) { if (S.byId[g.id] || S.queue.some(x => x.id === g.id) || seedCovers(g)) continue; g.pending = true; S.queue.push(g); savePending(g); added++; }
+  for (const g of fresh) { if (S.byId[g.id] || S.queue.some(x => x.id === g.id) || seedCovers(g) || typedGone(g.id)) continue; g.pending = true; S.queue.push(g); savePending(g); added++; }
   newestFirst(S.queue, S.sync.cur); // the newest game is analysed first: the one he just played is there at once, the older ones follow
   if (fresh.length) pumpQueue();
   if (added && listPage(['today', 'dayplay'])) routeIdle(); // Today says "Checking" from the start, as the pill does (not "Waiting" until the end)
@@ -13599,7 +13630,7 @@ function anaTimes() {
   try { const o = JSON.parse(localStorage.getItem(ANA_KEY) || 'null'); if (o) for (const k of ['deep', 'quick']) if (Array.isArray(o[k])) Y.times[k] = o[k].filter(x => x > 0).slice(-5); } catch (e) { /* none */ }
   return Y.times;
 }
-const anaKind = g => (deepAuto(g, S.games, S.queue) ? 'deep' : 'quick');
+const anaKind = g => (g.otb || deepAuto(g, S.games, S.queue) ? 'deep' : 'quick'); // (a typed game is deep however old its date: he typed it to study it)
 // the time left for the game on screen and the ones waiting (ms, or null before a game has been timed on this device)
 // (a deeper check on its own starts at 60% of the bar)
 const anaEta = () => { const Y = S.sync; return Y.cur ? etaMs(anaTimes(), Y.curKind || 'deep', Y.curKind === 'check' ? (Y.pct - 60) / 40 : Y.pct / 100, Y.restKinds || []) : null; };
@@ -13609,7 +13640,7 @@ function anaRest(g) {
   return [...S.queue.filter(x => x !== g).flatMap(x => (early(x) ? ['quick', 'check'] : [anaKind(x)])), ...(Y.owed || []).filter(id => id !== g.id).map(() => 'check'), ...(early(g) && !g.early ? ['check'] : [])];
 }
 async function analyseGame(g) {
-  const stale = () => S.sync.skip.has(g.id);
+  const stale = () => S.sync.skip.has(g.id) || typedGone(g.id);
   const Y = S.sync, t0 = Date.now(), early = !!Y.batch && Y.batch.has(g.id), kind = early ? 'quick' : anaKind(g);
   let auto = anaKind(g) === 'deep';
   Y.curKind = kind; Y.restKinds = anaRest(g); anaTimes();
@@ -13645,7 +13676,7 @@ async function checkEarly(id) {
 // something else: a game being analysed, or a game open (its review runs its own check).
 const REST = { q: new Set(), running: null, cut: 0, fails: new Map() };
 const restBusy = () => !!S.sync.running || location.hash.startsWith('#game-');
-const keepGame = g => (S.byId[g.id] && S.byId[g.id] !== g ? Promise.resolve() : store.put('games', g.id, gameDoc(g)).catch(() => {}));
+const keepGame = g => (S.byId[g.id] === g ? store.put('games', g.id, gameDoc(g)).catch(() => {}) : Promise.resolve()); // (a game taken out meanwhile is not written back)
 function restCheck(g) { REST.q.add(g.id); restKick(); }
 function restResume() { for (const g of S.games) if (g.early || (g.half && recheckPlies(g).length)) REST.q.add(g.id); restKick(); }
 // its search gives way at once to what he waits for
@@ -13694,13 +13725,14 @@ function pumpQueue() {
         const g = S.queue[0];
         // the deeper checks the batch waits for: once all of it has had its quick pass, and before any older game (a newer arrival still goes first)
         if (Y.owed.length && !(g && (Y.batch?.has(g.id) || g.end > (S.byId[Y.owed[0]]?.end || 0)))) { await checkEarly(Y.owed.shift()); continue; }
-        if (S.byId[g.id] || !playable(g)) { dropFromQueue(g); continue; }
+        if (S.byId[g.id] || typedGone(g.id) || !playable(g)) { dropFromQueue(g); continue; }
         // a long import (js/sync.js): the newest games' threats are searched before any older game, and past the first FIRST_RUN the checks over
         // his games run without waiting for the rest
         if (Y.batch && !scanned && pastFirstRun(g, S.games, S.queue)) { scanned = true; caroCheckGames(); surpriseScan(); }
         if (thrAuto() && threatsFirst(g, S.games, S.queue, Y.owed)) { await thrFirst(); if (S.queue[0] !== g) continue; }
         setProg(g, 0, null);
         const ok = await analyseGame(g);
+        if (typedGone(g.id)) { dropFromQueue(g); showTyped(g); continue; } // (deleted on another device meanwhile)
         if (!ok && !Y.skip.has(g.id)) { Y.err = 'the analysis was cut short'; Y.errAt = Date.now(); break; }
         if (ok) { // the last look at the stored copy: another device may have finished it meanwhile
           try { const st = await store.getDoc('games', g.id); if (st && !st.pending) Y.skip.set(g.id, st); } catch (e) { /* offline */ }

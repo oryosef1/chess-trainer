@@ -34,7 +34,8 @@ Until the secret exists the job runs, prints `FIREBASE_SA not set: skipping` and
   (`tools/cloud/game.mjs`, sharing `tools/analib.mjs` with the offline seed pipeline). The tablebase check is not made (the seeds do not
   have it either): the app makes it when you open the game's review. His threat searches are the app's, made in the background.
 - Writes each finished game as `users/<uid>/data/<profile>/games/<id>` with the same fields, ids and packing as the app, and a field
-  `cloud: 1`. A queued game becomes the finished game under the same id: its pending copy is gone.
+  `cloud: 1`. A queued game becomes the finished game under the same id: its pending copy is gone. A queued game whose document was
+  deleted while it was analysed is not written back.
 - Never writes over a game that is already finished (a transaction reads it first), never touches the profile's settings document, and
   runs again safely: a second run finds nothing new and changes nothing. It keeps one small document beside each profile,
   `users/<uid>/data/cloud-<profile>` (the ids of this month's games it has seen), so a quiet run costs about three database reads a profile.

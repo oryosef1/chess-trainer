@@ -43,7 +43,7 @@ const appJournal = (() => {
 const appHeard = (() => {
   const app = read('js/app.js'), a = app.indexOf('store.onMetaMoved(');
   if (a < 0) return null;
-  return new Function('S', 'MG', 'store', 'keepDays', `let routed = true, idleTimer = null; const applyResets = () => {}, heardCards = () => {}, applyConfig = () => {}, busyAtPage = () => true, routeIdle = () => {}, setTimeout = () => 0, clearTimeout = () => {};
+  return new Function('S', 'MG', 'store', 'keepDays', `let routed = true, idleTimer = null; const dropDeleted = () => {}, applyResets = () => {}, heardCards = () => {}, applyConfig = () => {}, busyAtPage = () => true, routeIdle = () => {}, setTimeout = () => 0, clearTimeout = () => {};
 const unproven = m => { const { acks, dels, ...r } = m || {}; return r; };
 const keepInPlace = (into, from) => { if (into === from) return; const c = JSON.parse(JSON.stringify(from)); for (const k of Object.keys(into)) delete into[k]; Object.assign(into, c); };
 ${app.slice(a, app.indexOf('}, keepDays);', a) + '}, keepDays);'.length)}`);

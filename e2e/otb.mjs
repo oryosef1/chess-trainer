@@ -1,7 +1,7 @@
 // A game typed in by hand on the analysis board and reviewed (js/otb.js, js/otbui.js): the button shows only from ten full moves and never moves
 // the board; the sheet preselects his side and a certain result; the review is made by the engine and shows accuracy; it survives a reload, sits
 // in the Games list as "Over the board", is never made twice, is shared with his side, result and names, and can be deleted (with undo).
-// Both colours, phone and computer, English and Hebrew, on the fake database of e2e/fakefb.mjs (so a reload is a real one). The games are made up.
+// The date field, and the deletion mark in the settings. Both colours, phone and computer, English and Hebrew, on the fake database of e2e/fakefb.mjs (so a reload is a real one). The games are made up.
 //   CT_E2E=otb node e2e/run.mjs   (CT_ONLY=phone-en,phone-he,computer-en)   CT_SHOTS=<dir>: screenshots, and the saved data as otb-db-<device>.json
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,6 +16,8 @@ const MATE = ucis('e4 e5 Nf3 Nc6 Bc4 d6 a3 a6 h3 h6 d3 b6 g3 g6 Nc3 Bg4 Nxe5 Bxd
 // he played Black: no certain end, so he picks the result
 const QUIET = ucis('e4 e5 Nf3 Nc6 Bc4 Bc5 d3 Nf6 O-O d6 c3 O-O h3 a6 Re1 h6 Nbd2 Be6 Bxe6 fxe6 Nf1 Qe8');
 const BAD = /undefined|NaN|\bnull\b|\[object|vs\s*(·|$)|\(0\)/;
+// the local day of a moment, as the date field and the PGN write it
+const day = (ms, sep = '-') => { const d = new Date(ms), two = n => String(n).padStart(2, '0'); return [d.getFullYear(), two(d.getMonth() + 1), two(d.getDate())].join(sep); };
 
 export async function otb({ url, browser }) {
   const fails = [], dir = process.env.CT_SHOTS || SHOTS; mkdirSync(dir, { recursive: true });
@@ -51,6 +53,8 @@ export async function otb({ url, browser }) {
       return { side: on('side'), res: on('res'), disabled: s.querySelector('#otbgo').disabled, text: s.innerText.replace(/\s+/g, ' ') }; });
     const reviewed = () => page.waitForFunction(() => /\d/.test(document.querySelector('#rv-acc')?.textContent || ''), null, { timeout: 180000 });
     const docs = () => Object.values(db.data.games || {});
+    const meta = () => (db.data.meta && db.data.meta.__json ? JSON.parse(db.data.meta.__json) : db.data.meta) || {};
+    const dateField = () => page.$eval('#otbdate', i => [i.type, i.value, i.max]);
     try {
       await open('today');
       // ---- the button: nothing before ten full moves, then there, and the board has not moved
@@ -80,6 +84,8 @@ export async function otb({ url, browser }) {
       await page.click('#otbs [data-side="b"]'); check('the other side of a mate lost it', (await sheetState()).res === 'lost');
       await page.click('#otbs [data-side="w"]');
       await page.fill('#otbopp', 'Test Rival');
+      const df = await dateField();
+      check('the date played: today unless he says otherwise, no day to come', df[0] === 'date' && df[1] === day(Date.now()) && df[2] === df[1], JSON.stringify(df));
       await snap('sheet');
       await page.keyboard.press('Escape'); await sleep(300);
       check('Escape closes the sheet, nothing saved', !(await sheetState()) && !docs().length, docs().length);
@@ -141,6 +147,8 @@ export async function otb({ url, browser }) {
       await snap('sheet-black');
       await page.click('#otbs [data-res="draw"]');
       check('the result picked', !(await sheetState()).disabled);
+      const earlier = Date.now() - 3 * 864e5;
+      await page.fill('#otbdate', day(earlier));
       await page.click('#otbgo'); await sleep(500);
       const route2 = await page.evaluate(() => location.hash), rid2 = route2.slice(6, -5);
       check('the second game lands in its own review', /^#game-otb\w+-full$/.test(route2) && rid2 !== rid1, route2);
@@ -157,7 +165,9 @@ export async function otb({ url, browser }) {
       await snap('review-black');
       const d2 = docs().find(x => x.color === 'b');
       check('saved as Black, a draw', docs().length === 2 && d2 && d2.result === 'agreed' && d2.opp === '' && !d2.pending, JSON.stringify(docs().map(x => [x.color, x.result, x.opp, x.pending])));
+      check('saved with the day he picked', d2 && day(d2.end * 1000) === day(earlier), d2 && day(d2.end * 1000));
       sh = await share();
+      check('PGN: the day he picked', sh.h.Date === day(earlier, '.'), sh.h.Date);
       check('PGN without a name: White and test_player, a draw', sh.h.White === 'White' && sh.h.Black === 'test_player' && sh.h.Result === '1/2-1/2', JSON.stringify(sh.h));
       check('link without a name: none in it, the same result', sh.link && sh.link.white === '' && sh.link.black === 'test_player' && sh.link.result === '1/2-1/2', JSON.stringify(sh.link && [sh.link.white, sh.link.black]));
       // (the page the link opens says White in the reader's language where no name came)
@@ -174,12 +184,15 @@ export async function otb({ url, browser }) {
       // ---- delete, undo, delete
       await barClick(page, '#rvdel'); await sleep(400);
       check('delete asks first', !!(await page.$('#otbdel')) && docs().length === 2);
+      check('delete says what goes', (await page.$eval('#otbdel', e => e.innerText)).includes(en ? 'practice cards' : 'כרטיסי התרגול'), await page.$eval('#otbdel', e => e.innerText));
       await snap('delete');
       await page.click('#otbyes'); await sleep(1500);
       check('deleted: gone from the list and the database', await page.evaluate(() => location.hash) === '#games' && docs().length === 1 && !!(await page.$('#otbgone')), `${docs().length}`);
       await snap('deleted');
+      check('the deletion is in the synced settings', meta().otbDel?.[d2.id]?.off === false, JSON.stringify(meta().otbDel));
       await page.click('#otbundo'); await sleep(1500);
       check('undo brings it back', docs().length === 2 && !(await page.$('#otbgone')) && docs().some(x => x.color === 'b' && x.otb && x.ev?.length === x.san.length + 1), `${docs().length}`);
+      check('Undo switches the mark off', meta().otbDel?.[d2.id]?.off === true, JSON.stringify(meta().otbDel));
       await go(`game-${rid2}-full`, 2500); await reviewed();
       await barClick(page, '#rvdel'); await sleep(400); await page.click('#otbyes'); await sleep(1500);
       await open('games', 2500);

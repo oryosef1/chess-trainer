@@ -62,3 +62,14 @@ test('a game that keeps failing: tried at once 3 times, then every 6 hours, give
   assert.equal(attempt(at(6, 100 * H), 'g', T, W), 'gone', 'six: never again'); assert.equal(attempt(at(9, 100 * H), 'g', T, W), 'gone');
   assert.equal(attempt(at(3, -5000), 'g', T, W), 'try', 'a clock that went back does not hold it for ever');
 });
+
+test('a finished game is written over a waiting one only: not over a finished one, and a queued game deleted meanwhile stays deleted', async () => {
+  const { writeFinished } = await import('../tools/cloud/lib.mjs');
+  const db = doc => { const wrote = []; return { wrote, runTransaction: f => f({ get: async () => ({ exists: doc !== null, data: () => doc }), set: (ref, d) => wrote.push(d) }) }; };
+  const isPending = d => !!d.pending, done = { id: 'a' };
+  for (const [there, queued, res, n] of [[null, true, 'gone', 0], [null, false, 'written', 1], [{ pending: true }, true, 'written', 1], [{}, true, 'there', 0], [{}, false, 'there', 0]]) {
+    const d = db(there);
+    assert.equal(await writeFinished(d, 'ref', done, { queued, isPending }), res, JSON.stringify([there, queued]));
+    assert.equal(d.wrote.length, n, JSON.stringify([there, queued]));
+  }
+});

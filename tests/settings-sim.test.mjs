@@ -30,7 +30,7 @@ const appCode = (() => {
   const cut = (start, end) => { const a = app.indexOf(start); assert.ok(a >= 0, start); return app.slice(a, app.indexOf(end, a) + end.length); };
   const line = app.match(/const rewrite = \(prior [^\n]*?;(?= *\/\/|\n)/)[0];
   const journal = new Function('keepDays', 'store', 'MG', 'S', 'stampDeck', 'saveMeta', `${cut('function applyJournal(', '\n}\n')}\n${cut('function rewriteJournal(', '\n}\n')}\nconst applyKept = (all, prior) => { ${line} return rewrite; };\nreturn { applyKept, rewriteJournal };`);
-  const heard = new Function('S', 'MG', 'keepDays', 'store', 'unproven', 'keepInPlace', 'routed', 'applyResets', 'applyConfig', 'busyAtPage', 'routeIdle', `let idleTimer = null; const setTimeout = () => 0, clearTimeout = () => {}, heardCards = () => {};\n${cut('store.onMetaMoved(', '}, keepDays);')}`);
+  const heard = new Function('S', 'MG', 'keepDays', 'store', 'unproven', 'keepInPlace', 'routed', 'applyResets', 'applyConfig', 'busyAtPage', 'routeIdle', `let idleTimer = null; const setTimeout = () => 0, clearTimeout = () => {}, heardCards = () => {}, dropDeleted = () => {};\n${cut('store.onMetaMoved(', '}, keepDays);')}`);
   return { journal, heard };
 })();
 

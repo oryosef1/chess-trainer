@@ -19,7 +19,7 @@ import { monthUrls, pickNew, pickFresh, keyIndex, findSame, deepAuto, playable }
 import { parseGame } from '../seedlib.mjs';
 import { haveNative } from '../sfnode.mjs';
 import { makeEngines, finishedGame, toDoc, unpack } from './game.mjs';
-import { fetchMonth, redact, secrets, sleep, wanted, attempt } from './lib.mjs';
+import { fetchMonth, redact, secrets, sleep, wanted, attempt, writeFinished } from './lib.mjs';
 
 /* ---- the app's users and profiles ---- */
 // -> [{ uid, id: 'app' | 'p-<profile>', base: the profile's document }]: users/<uid>/data/app and p-<id> (not `profiles`, the list of names)
@@ -72,7 +72,7 @@ export async function run(env = process.env, log = console.log) {
   const nodes = num('CT_CLOUD_NODES', 100000), deepNodes = num('CT_CLOUD_DEEP_NODES', 2000000);
   const base = (env.CT_CLOUD_CC_BASE || 'https://api.chess.com').replace(/\/$/, ''), backoff = num('CT_CLOUD_BACKOFF_MS', 5000), pause = env.CT_CLOUD_PAUSE_MS != null ? +env.CT_CLOUD_PAUSE_MS : 400, retryWait = num('CT_CLOUD_RETRY_MS', 6 * 3600e3);
   const now = env.CT_CLOUD_NOW ? new Date(env.CT_CLOUD_NOW) : new Date();
-  const t0 = Date.now(), stat = { profiles: 0, chesscom: 0, fetched: 0, fresh: 0, queued: 0, analysed: 0, written: 0, doneElsewhere: 0, failed: 0, waiting: 0, gaveUp: 0, profileErrors: 0 };
+  const t0 = Date.now(), stat = { profiles: 0, chesscom: 0, fetched: 0, fresh: 0, queued: 0, analysed: 0, written: 0, doneElsewhere: 0, deleted: 0, failed: 0, waiting: 0, gaveUp: 0, profileErrors: 0 };
 
   // 1. what each profile is missing
   const jobs = [], months = new Map(), states = [];
@@ -138,9 +138,10 @@ export async function run(env = process.env, log = console.log) {
             stat.analysed++;
             const ref = job.P.base.collection('games').doc(String(g.id)), doc = toDoc(g);
             // never over a finished game (the app or a phone may have finished it meanwhile): read and written in one transaction
-            const res = await db.runTransaction(async tx => { const s = await tx.get(ref); if (s.exists && !isPending(s.data())) return 'there'; tx.set(ref, doc); return 'written'; });
-            if (res === 'written') stat.written++; else stat.doneElsewhere++;
-            job.seen.ids.add(String(g.id)); delete job.seen.fails[String(g.id)]; job.seen.dirty = true; // (finished, by this job or by the app first)
+            const res = await writeFinished(db, ref, doc, { queued: job.seen.queuedIds.has(String(g.id)), isPending });
+            if (res === 'written') stat.written++; else if (res === 'gone') stat.deleted++; else stat.doneElsewhere++;
+            if (res !== 'gone') job.seen.ids.add(String(g.id)); // (finished, by this job or by the app first)
+            delete job.seen.fails[String(g.id)]; job.seen.dirty = true;
           } catch (e) {
             stat.failed++; log('a game failed: ' + redact(e));
             if (E) { // (the game's own failure, not the engines that could not start: that one is the run's, not the game's)
@@ -156,7 +157,7 @@ export async function run(env = process.env, log = console.log) {
     if (left) log(`time is up: ${left} games wait for the next run`);
   }
   for (const st of states) if (st.dirty) try { await saveSeen(st, st.monthIds); } catch (e) { log('what was seen could not be kept: ' + redact(e)); } // (a run that cannot keep it only looks again)
-  log(`written ${stat.written}, finished elsewhere ${stat.doneElsewhere}, failed ${stat.failed}, waiting after failures ${stat.waiting}, given up ${stat.gaveUp}, profile errors ${stat.profileErrors}; ${((Date.now() - t0) / 60000).toFixed(1)} min`);
+  log(`written ${stat.written}, finished elsewhere ${stat.doneElsewhere}, deleted meanwhile ${stat.deleted}, failed ${stat.failed}, waiting after failures ${stat.waiting}, given up ${stat.gaveUp}, profile errors ${stat.profileErrors}; ${((Date.now() - t0) / 60000).toFixed(1)} min`);
   return stat;
 }
 

@@ -4,6 +4,7 @@
 import { Chess } from '../lib/chess.js';
 import { fnv } from './cards.js';
 import { isStart } from './pgn.js';
+import { mergeMarks } from './merge.js';
 
 export const MIN_PLIES = 20; // ten full moves
 export const NAME_MAX = 40;
@@ -48,4 +49,26 @@ export function makeGame({ ucis, color, outcome, opp = '', now }) {
 export function findSame(games, ucis, color) {
   const key = ucis.join(' ');
   return games.find(g => g.otb && g.uci.join(' ') === key) || games.find(g => !g.otb && g.color === color && g.uci.join(' ') === key) || null;
+}
+
+// ---- deleting a typed game ----
+// The settings keep a mark for it (meta.otbDel, id -> { at, off }, js/merge.js), so that a device that still holds the game does not bring it back.
+// `off`: it is there again (Undo, or typed once more). Only typed games are ever marked: a mark never hides a game a site gave.
+const typed = id => String(id).startsWith('otb-');
+export const isDeleted = (meta, id) => { const m = typed(id) && meta && meta.otbDel && meta.otbDel[id]; return !!m && !m.off; };
+export function markDeleted(meta, id, off, now = Date.now()) {
+  if (!typed(id)) return;
+  const was = meta.otbDel && meta.otbDel[id];
+  meta.otbDel = mergeMarks(meta.otbDel, { [id]: { at: Math.max(now, was ? was.at + 1 : 0), off } }); // (later than the one it answers, whatever this device's clock says)
+}
+
+// ---- the date it was played ----
+// The date field's value of a moment: the local day
+export const dayOf = ms => { const d = new Date(ms), two = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
+// The game's time (seconds) for the day he picked: an earlier day at this time of day (two games of one day keep the order they were typed in);
+// today, no day, a day to come or a day that is none: now
+export function playedAt(day, nowMs) {
+  const m = /^((?:19|20)\d\d)-(\d\d)-(\d\d)$/.exec(day || '');
+  if (m && day < dayOf(nowMs)) { const d = new Date(nowMs); d.setFullYear(+m[1], +m[2] - 1, +m[3]); if (dayOf(d.getTime()) === day) return Math.floor(d.getTime() / 1000); }
+  return Math.floor(nowMs / 1000);
 }

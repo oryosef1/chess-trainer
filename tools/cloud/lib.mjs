@@ -51,6 +51,17 @@ export function wanted(meta) {
   return { user, mode: m.games === 'blitz' ? 'blitz' : 'rapid', seed };
 }
 
+/* ---- writing a finished game ---- */
+// One transaction: over a waiting (pending) copy or a new document, never over a finished one. A game taken from the queue whose document is gone
+// by now was deleted while it was analysed, and stays deleted; a new site game has no document yet. -> 'written' | 'there' | 'gone'
+export const writeFinished = (db, ref, doc, { queued, isPending }) => db.runTransaction(async tx => {
+  const s = await tx.get(ref);
+  if (s.exists && !isPending(s.data())) return 'there';
+  if (queued && !s.exists) return 'gone';
+  tx.set(ref, doc);
+  return 'written';
+});
+
 /* ---- games that keep failing ---- */
 // A game that always fails (a position the engine chokes on, a bad document) must not be tried every 30 minutes for ever: the first 3 failures retry
 // at the next run, then it waits `wait` ms (6 h) between tries, and after 6 failures it is given up for good. -> 'try' | 'wait' | 'gone'

@@ -100,7 +100,7 @@ function appHandler(S, d) {
   const cut = (start, end) => { const a = app.indexOf(start); assert.ok(a >= 0, start); return app.slice(a, app.indexOf(end, a) + end.length); };
   const names = { S: d.app, MG, keepDays, store: S, unproven: m => { const { acks, dels, ...r } = m || {}; return r; },
     keepInPlace: (into, from) => { if (into === from) return; const c = clone(from); for (const k of Object.keys(into)) delete into[k]; Object.assign(into, c); },
-    routed: true, heardCards: () => {}, applyResets: () => { d.resets++; }, applyConfig: () => {}, busyAtPage: () => d.busy, routeIdle: () => { d.redraws++; }, saveMeta: () => S.saveMeta(d.app.meta) };
+    routed: true, heardCards: () => {}, applyResets: () => { d.resets++; }, dropDeleted: () => {}, applyConfig: () => {}, busyAtPage: () => d.busy, routeIdle: () => { d.redraws++; }, saveMeta: () => S.saveMeta(d.app.meta) };
   const body = S.onMetaMoved ? cut('store.onMetaMoved(', '}, keepDays);') : `${cut('function heardMeta(', '\n}\n')}\nstore.listen(heardMeta);`;
   new Function(...Object.keys(names), `let idleTimer = null;\n${body}`)(...Object.values(names));
 }

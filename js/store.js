@@ -904,8 +904,21 @@ export async function readCards(tree) {
   if (!s.exists || (s.metadata && s.metadata.fromCache)) return null;
   return unpackCards(adopt(s.data())).cards || {};
 }
+// ---- typed games (js/otb.js) ----
+// The app's say on what must not be written again (a typed game he deleted, on this device or another): true -> the write is dropped.
+let refuses = () => false;
+export const refuseWrites = f => { refuses = f; };
+// No site can give a typed game again, so until it is finished this device keeps it. That is not a write to the database: putPending sends it, which
+// never replaces a finished copy. (id -> { e, g }; one of a profile erased or restored since, another epoch, does not count)
+const waitKey = () => cacheKey('otbwait:' + (user ? user.uid : ''));
+const waitChange = change => dbUpdate([waitKey()], ([r]) => { const m = r || {}; change(m); return [[waitKey(), m]]; }).catch(() => false);
+export const keepWaiting = g => waitChange(m => { m[g.id] = { e: epochOf(journalBase), g: JSON.parse(JSON.stringify(g)) }; });
+export const dropWaiting = id => waitChange(m => { delete m[id]; });
+export async function waitingGames() {
+  try { const [r] = await dbRead([waitKey()]); return Object.values(r || {}).filter(x => x.e === epochOf(journalBase)).map(x => x.g); } catch (e) { return []; }
+}
 export function put(coll, id, body) {
-  if (!ready) return Promise.resolve();
+  if (!ready || refuses(coll, id)) return Promise.resolve();
   const b = JSON.parse(JSON.stringify({ ...body, v: SCHEMA }));
   if (mode !== 'db') { mem[coll][id] = b; return Promise.resolve(); }
   removed.delete(coll + '/' + id);
@@ -920,15 +933,16 @@ export function put(coll, id, body) {
 // Online it is read and written in one transaction. When that cannot be done (offline, slow) the checkpoint stays on this device only, in `deferred`
 // (the newest per document), and goes to the database the same way, transaction and all, when the page is online again: so a finished document is
 // never replaced by a checkpoint, however long this device was away. A deferred checkpoint is lost when the page closes (the game is queued again).
-// -> { finished: the stored finished copy } (nothing written), { saved: true } or { deferred: true }
+// -> { finished: the stored finished copy } or { gone: true } (refused: nothing written), { saved: true } or { deferred: true }
 const isPend = d => !!(d && (d.__json ? JSON.parse(d.__json).pending : d.pending));
 const deferred = new Map(), staleHooks = new Set();
 let flushTimer = null, flushing = false;
 export const deferredCount = () => deferred.size;
 export function onFinishedElsewhere(f) { staleHooks.add(f); } // f(coll, id, doc): a deferred checkpoint found its document finished
 async function transactPending(coll, id, body) {
-  const r = await withTimeout(base.collection(coll).doc(id).transact(d => (d && !isPend(d) ? null : packDoc(body))), 15000, 'Saving ' + id);
-  return r.wrote ? { saved: true } : { finished: adopt(r.data) };
+  if (refuses(coll, id)) return { gone: true };
+  const r = await withTimeout(base.collection(coll).doc(id).transact(d => (refuses(coll, id) || (d && !isPend(d)) ? null : packDoc(body))), 15000, 'Saving ' + id);
+  return r.wrote ? { saved: true } : refuses(coll, id) ? { gone: true } : { finished: adopt(r.data) };
 }
 async function flushDeferred() {
   if (flushing || !deferred.size || mode !== 'db') return;
@@ -948,6 +962,8 @@ if (typeof window !== 'undefined') {
 }
 export async function putPending(coll, id, body) {
   if (!ready) return { saved: false };
+  if (refuses(coll, id)) return { gone: true };
+  removed.delete(coll + '/' + id);
   const b = JSON.parse(JSON.stringify({ ...body, v: SCHEMA, pending: true }));
   if (mode !== 'db') { const d = mem[coll][id]; if (d && !isPend(d)) return { finished: JSON.parse(JSON.stringify(d)) }; mem[coll][id] = b; return { saved: true }; }
   const key = coll + '/' + id;
