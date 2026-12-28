@@ -1565,7 +1565,8 @@ const deckHas = id => !!S.deck[id] && !(id.startsWith('pun-') && punRetired(id))
 const ownerNow = (g, e) => ownerOf(g, e, deckHas, { punServes });
 function positionCandidates({ any = false } = {}) {
   const out = [];
-  for (const g of S.games) for (const e of S.cls[g.id].events) {
+  // (a game still on its quick pass gives nothing yet: the plan must not offer what the page would not show)
+  for (const g of S.games) if (!g.early) for (const e of S.cls[g.id].events) {
     if (!counted(e) || !e.visible) continue;
     const id = `p-${g.id}-${e.ply}`;
     if (!S.deck[id] && ownerNow(g, e) === 'pos') { out.push({ id, g, e }); if (any) return out; } // one owner (existing p- items keep their schedule)
@@ -1638,7 +1639,7 @@ const dayHours = () => (PL.HOURS.includes(S.meta.dayHours) ? S.meta.dayHours : 5
 async function ensureNewPositions() {
   const dl = daily();
   const want = 5 - dl.newPos; if (want <= 0) return;
-  const cands = positionCandidates().filter(c => !c.g.early).slice(0, want);
+  const cands = positionCandidates().slice(0, want);
   for (const c of cands) {
     const item = { id: c.id, kind: 'pos', gameId: c.g.id, ply: c.e.ply, due: dl.date, step: -1, reps: 0, lapses: 0 };
     S.deck[c.id] = item; store.put('deck', c.id, item).catch(() => {});
@@ -2213,7 +2214,7 @@ function dayState() {
     : prepB.prep && prepE.planned > prepB.usual ? `Prep: ${prepE.planned} new today (game in ${prepDays} days, above your usual ${prepB.usual})`
     : prepLine(prepE.planned, prepRec ? prepDays : null);
   const X = { must, v, pz, sparSc, prepRec, prepNote, prepFull, PLAN, gate, breakUntil, games, input };
-  if (window.__ct) Object.assign(window.__ct, { lastPlan: PLAN, lastDay: D, startBlock: id => startBlock(id, X) });   // dev only: the e2e reads it
+  if (window.__ct) Object.assign(window.__ct, { lastPlan: PLAN, lastDay: D, startBlock: id => startBlock(id, X), startEntry: e => startEntry(e, X) });   // dev only: the e2e reads it
   return { D, X };
 }
 // start one planner entry: its page, or its session at the count the plan holds for it

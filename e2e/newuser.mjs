@@ -1,5 +1,5 @@
 // A new account's first days (?dev&fresh: no config, no games). The sites are mocked: no request leaves the machine.
-//   CT_E2E=newuser npm run e2e
+//   CT_E2E=newuser npm run e2e   (CT_NU='day one,day length' runs those parts only)
 import { chromium } from 'playwright';
 import { launch, errors, shot } from './helpers.mjs';
 
@@ -25,7 +25,7 @@ export async function newuser({ url, browser }) {
     await page.waitForTimeout(1000);
     return { page, errs, api, go, close };
   };
-  const run = async (what, f) => { try { await f(); } catch (e) { check(`${what}: ran`, false, e.message.split('\n')[0]); } };
+  const run = async (what, f) => { if (process.env.CT_NU && !process.env.CT_NU.split(',').includes(what)) return; try { await f(); } catch (e) { check(`${what}: ran`, false, e.message.split('\n')[0]); } };
 
   // no rating given and no games yet: the puzzle rating is a guess, and it moves to his level as soon as there is one
   await run('rating', async () => {
@@ -120,6 +120,54 @@ export async function newuser({ url, browser }) {
     check('many games: Today says how many are ready and how many wait', pills.some(t => /\b10 newest games ready\. 3 more later, you can start now\.|10 המשחקים האחרונים שלך מוכנים\. עוד 3 בהמשך/.test(t)), JSON.stringify(pills));
     check('many games: all end checked, stored like any other', r.n === 13 && r.deep === 13 && r.early === 0 && r.saved === 13, JSON.stringify({ n: r.n, deep: r.deep, early: r.early, saved: r.saved }));
     check('many games: no errors', d.errs.list.filter(e => !/Failed to load resource/.test(e)).length === 0, d.errs.list.join(' | '));
+    await d.close();
+  });
+
+  // day one, the games in on their quick pass and the deeper checks still running: no step of the day opens an empty page
+  await run('day one', async () => {
+    const day = new Date(), ym = `${day.getFullYear()}.${String(day.getMonth() + 1).padStart(2, '0')}`;
+    // (his queen left for the knight to take and not taken: a position to come back to in every game)
+    const one = i => `[Event "Live Chess"]\n[Site "Chess.com"]\n[Date "${ym}.01"]\n[White "newfriend_demo"]\n[Black "demo_opp_${i}"]\n[Result "0-1"]\n[WhiteElo "600"]\n[BlackElo "610"]\n[TimeControl "600"]\n[EndDate "${ym}.01"]\n[EndTime "10:${10 + i}:00"]\n[Termination "demo_opp_${i} won by resignation"]\n[Link "https://www.chess.com/game/live/${9200 + i}"]\n\n1. e4 e5 2. Nf3 Qg5 3. d3 Qg4 4. Nc3 Nc6 5. h3 Qg6 6. Be3 Nf6 0-1`;
+    const pgn = Array.from({ length: 12 }, (_, i) => one(i)).join('\n\n');   // (a long queue: the newest ten join on their quick pass)
+    const d = await device(u => (u.endsWith(`/games/${ym.replace('.', '/')}/pgn`) ? { status: 200, body: pgn } : /\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync');
+    await d.page.evaluate(() => { window.__ct.deepSearch = () => new Promise(() => {}); }); // (the deeper checks never end: the state of the first minutes)
+    await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo');
+    await d.page.waitForFunction(() => window.__ct.S.games.length === 10, null, { timeout: 120000 }).catch(() => {});
+    const st = await d.page.evaluate(() => ({ n: window.__ct.S.games.length, early: window.__ct.S.games.filter(g => g.early).length }));
+    check('day one: the games are in, the deeper checks not done', st.n === 10 && st.early === 10, JSON.stringify(st));
+    // the one position that would be "Missed positions" (a quiet slip no drill takes) is in a game still being checked
+    const made = await d.page.evaluate(() => {
+      const S = window.__ct.S, g = S.games.find(x => S.cls[x.id].events.some(e => e.visible));
+      const e = g && S.cls[g.id].events.find(x => x.visible);
+      if (!e) return false;
+      Object.assign(e, { sev: 'blunder', kind: 'slip', drop: Math.max(20, e.drop), oppJustBlundered: false, thr: undefined });
+      return true;
+    });
+    check('day one: a position of his to come back to, in a game still being checked', made);
+    const plan = () => d.page.evaluate(() => window.__ct.lastPlan.blocks.flatMap(b => b.entries.filter(e => e.n > 0 && !['slow', 'skill'].includes(e.id)).map(e => e.id)));   // (every queue that says it has something, whether this moment's minutes hold it or not)
+    // (twice: the queues a lesson opens are planned only once it is done)
+    const empty = [], walked = new Set();
+    for (const after of ['before the lessons', 'after the lessons']) {
+      if (after === 'after the lessons') await d.page.evaluate(() => { for (const id of ['l-bcheck', 'l-histhreats', 'l-swap', 'l-finish']) window.__ct.S.deck[id] = { id, kind: 'lesson', due: '2099-01-01', step: 0, reps: 1, lapses: 0 }; });
+      await d.go('me-ratings', 300); await d.go('today', 1500);
+      const ids = await plan();
+      for (const id of ids) {
+        await d.go('today', 900);
+        const found = await d.page.evaluate(id => {
+          const e = window.__ct.lastPlan.blocks.flatMap(b => b.entries).find(x => x.id === id && x.n > 0);
+          if (e) window.__ct.startEntry(e);
+          return !!e;
+        }, id);
+        if (!found) continue;
+        await d.page.waitForTimeout(2500);
+        const bad = await d.page.evaluate(() => (document.querySelector('#enext') || /Nothing due|Nothing left|Nothing here yet|Still checking/.test(document.querySelector('#view').innerText) ? location.hash + ' ' + document.querySelector('#view').innerText.replace(/\s+/g, ' ').slice(0, 120) : ''));
+        walked.add(id);
+        if (bad) empty.push(`${after}, ${id}: ${bad}`);
+      }
+    }
+    check(`day one: no step of the day opens an empty page (${walked.size} steps)`, walked.size >= 8 && !empty.length, `${[...walked].join()} | ${empty.join(' | ')}`);
+    const other = d.errs.list.filter(e => !/Failed to load resource/.test(e));
+    check('day one: no errors', other.length === 0, other.join(' | '));
     await d.close();
   });
 
