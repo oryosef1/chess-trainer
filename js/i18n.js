@@ -228,6 +228,7 @@ async function flush() {
 function walk(root) {
   if (lang !== 'he' || !root) return;
   if (root.nodeType === 3) return apply(root);
+  ariaWalk(root);
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
   for (const n of nodes) apply(n);
@@ -249,6 +250,16 @@ const SET_HE = { club: 'ליל מועדון', arcade: 'ארקייד', study: 'ח
   gameboy: 'גיים בוי', blueprint: 'שרטוט', chalk: 'לוח גיר', comic: 'קומיקס', bauhaus: 'באוהאוס', jade: 'ירקן ואלמוג', steam: 'סטימפאנק', space: 'חלל', ink: 'דיו', cyber: 'סייבר', spooky: 'ליל כל הקדושים', ocean: 'אוקיינוס' };
 export const setName = (id, en) => lang === 'he' && SET_HE[id] ? SET_HE[id] : en;
 export const getLang = () => lang;
+// the names a screen reader says for the arrow and close buttons: an attribute is not text, so the walk sets these
+const ARIA_HE = { Back: 'חזרה', Forward: 'קדימה', Start: 'להתחלה', End: 'לסוף', Close: 'סגירה' };
+export const ariaName = (en, to = lang) => (to === 'he' && ARIA_HE[en]) || en;
+function ariaWalk(root) {
+  if (!root.querySelectorAll) return;
+  for (const el of [root, ...root.querySelectorAll('[aria-label]')]) {
+    const en = el.dataset?.ariaEn || el.getAttribute?.('aria-label');
+    if (ARIA_HE[en]) { el.dataset.ariaEn = en; el.setAttribute('aria-label', ariaName(en)); }
+  }
+}
 // One string in the current language, for text the page walk does not reach (an aria-label): the word list, else the dictionary by its key.
 export function trNow(s) { if (lang !== 'he' || (ownTexts.includes(s) && s !== 'Other lines')) return s; // (a name of his, written whole: a board's title, js/bscreen.js)
   if (movesName(s)) return oneName(s); if (DICT[s]) return DICT[s]; const { t, keep } = mask(s); return HE[t] ? unmaskHe(HE[t], keep) : s; }
@@ -256,7 +267,7 @@ export function setLang(l) {
   lang = l === 'he' ? 'he' : 'en';
   try { localStorage.setItem('lang', lang); } catch (e) { /* none */ }
   document.documentElement.lang = lang; document.documentElement.classList.toggle('rtl', lang === 'he');
-  if (lang === 'en') { for (const n of touched) if (n.isConnected && orig.has(n)) n.nodeValue = orig.get(n); touched.clear(); }
+  if (lang === 'en') { ariaWalk(document.body); for (const n of touched) if (n.isConnected && orig.has(n)) n.nodeValue = orig.get(n); touched.clear(); }
   // switching to Hebrew: the page keeps its English until the dictionary is in, then is walked once (no half-translated page)
   if (lang === 'he') { if (heReady) walk(document.body); else loadHe().catch(() => {}).finally(() => { if (lang === 'he') walk(document.body); }); }
 }

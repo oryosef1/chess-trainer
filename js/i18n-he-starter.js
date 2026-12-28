@@ -526,7 +526,7 @@ export const HE_STARTER = {
  "Queen's Gambit Declined, London-proof": "גמביט המלכה המסורב, הגנה ללונדון",
  "Your repertoire": "הרפרטואר שלך",
  "Starter": "למתחילים",
- "Simple, solid lines for ⟦0⟧ to ⟦1⟧": "וריאנטים פשוטים ומוצקים לרמה ⟦0⟧ עד ⟦1⟧",
+ "Simple, solid lines, from your first games up to about ⟦0⟧": "וריאנטים פשוטים ומוצקים, מהמשחקים הראשונים שלך ועד רמה של בערך ⟦0⟧",
  "My own": "שלי",
  "The trees made for you": "העצים שנבנו בשבילך",
  "None yet": "אין עדיין",

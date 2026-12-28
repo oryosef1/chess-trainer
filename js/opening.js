@@ -50,9 +50,8 @@ const turnOf = (moves, startFen) => { const c = new Chess(startFen || undefined)
 // piece = the piece that teaches it (the largest `from` that has reached it); ourMove = the tree's move when it is the player's turn (else null);
 // color = the side the player has on the board (optional): only the trees of that side are asked. replies = the opponent's moves the tree expects (at most 3, the piece's own first) when it is the opponent's turn.
 export function repAt(trees, moves, startFen, color) {
-  const pref = color ? trees.filter(T => T.side === color) : [];
-  // the player's side first (1.e4 is in both his White and his Black tree), then any tree (an analysis board looks from White by default)
-  return (pref.length && repIn(pref, moves, startFen)) || repIn(trees, moves, startFen);
+  // never a tree of the other colour: in a game he played as Black, "In your White repertoire ... your move here" is somebody else's move
+  return repIn(color ? trees.filter(T => T.side === color) : trees, moves, startFen);
 }
 // A gambit (`gambit: true`) sits beside the repertoire: where both answer a position, the repertoire's line is the one shown and the gambit's
 // different move is listed in `also`: [{ tree, piece, ourMove }].

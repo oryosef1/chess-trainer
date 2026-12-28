@@ -4,6 +4,7 @@ import { KINDS, argOfKey, counted, FIX_KEY, keyOf, weekAt, weekGames, weekOf } f
 import { gameStart } from './day.js';
 
 export const OFFER_DAYS = 3;          // Today offers the week for this many days after it ended
+export const USE_DAYS = 7;            // and a new profile is offered its week only once it has a week of use
 export const BASE_WEEKS = 4;          // "usual": the weeks before the week
 export const MIN_WEEK = 5;            // "better" needs this many analysed games in the week,
 export const MIN_BASE_WEEKS = 2;      // at least this many of the weeks before with MIN_WEEK analysed games each (one week is not "usual"),
@@ -16,10 +17,13 @@ export const lastWeek = now => weekAt(weekOf(now).key, -1);
 export const weekNumber = key => +argOfKey(key);   // '2026-12-06' -> 20261206: a later week is a larger number (merged by max)
 const daysAfter = (t, n) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime(); };
 
+// `since`: when the profile was made (S.meta.madeAt; a profile from before that was recorded has used the app long enough)
+export const usedAWeek = (since, now) => !since || now >= daysAfter(since, USE_DAYS);
+
 // Today's one line: the last finished week has a game, he has not opened it, and it ended fewer than OFFER_DAYS days ago
-export function offerWeek({ games, seen, now }) {
+export function offerWeek({ games, seen, now, since }) {
   const w = lastWeek(now);
-  return (seen || 0) < weekNumber(w.key) && now < daysAfter(w.end, OFFER_DAYS) && weekGames(games, w.key).length > 0;
+  return usedAWeek(since, now) && (seen || 0) < weekNumber(w.key) && now < daysAfter(w.end, OFFER_DAYS) && weekGames(games, w.key).length > 0;
 }
 
 // of the days of that week on which he played (m), those on which the learning was done before the first game started (n): the rule of

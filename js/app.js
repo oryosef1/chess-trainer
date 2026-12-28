@@ -4,7 +4,7 @@ import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
 import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies, s2Of, QUICK_DEPTH, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, stopsAt, stopPlies, fixMoments, lostMiss, mistakePlies } from './review.js';
-import { quickBatch, monthUrls, olderUrls, splitPgn, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, EVERY as SYNC_EVERY, RETRY_AT, RECENT_GAME, BACK as SYNC_BACK, SITE_NAME, checkedText, failInfo, failText, relabelInChunks, splitSaved, playable, exportable, seedQueued, queuedOwn, savePendingGame, deepAuto, newestFirst, etaMs, etaText, giveName } from './sync.js';
+import { quickBatch, monthUrls, olderUrls, splitPgn, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, EVERY as SYNC_EVERY, RETRY_AT, RECENT_GAME, BACK as SYNC_BACK, SITE_NAME, checkedText, failInfo, failText, relabelInChunks, splitSaved, playable, exportable, seedQueued, queuedOwn, savePendingGame, deepAuto, newestFirst, etaMs, etaText, giveName, runState, threatsFirst, pastFirstRun } from './sync.js';
 import { lookUp, nameAll, ownName, asStored } from './oppnames.js';
 import * as LI from './sites.js'; // games from Lichess (docs/specs/2026-12-19-new-users.md D2)
 import { T as RT, LABEL_EN } from './reviewtext.js';
@@ -81,6 +81,7 @@ window.__appStarted = true;
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'histhreats', track: TT.lessonTrack, name: TT.lesson, kind: 'course', idea: [TT.lessonIdea], steps: [], practice: 'thrdrill', build: true, calc: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
 import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, resolveSet, classicBoard, LOOK_SET, skinOf, skinFontHref, skinBg } from './looks.js';
 import { initI18n, setLang, getLang, setNames, setOwnTexts, trNow, heHours, setName, oppName } from './i18n.js';
+import { initWords, WORDS_TO } from './words.js';
 import { day as planDay, followOn, shapeOf, weekFocus, learnedFirst, gameStart, wantsReview, FIVE_ITEMS, dayFacts, dayParts, keepDays } from './day.js';
 import { todayHtml, todayWaitHtml, playHtml, doneHtml, profileButton, backButton } from './todayui.js';
 import { poolSteps } from './todaywork.js';
@@ -90,7 +91,7 @@ import * as PU from './profileui.js';
 import * as SG from './settingsui.js';
 import { chaptersOf, linesIn, pickNew as pickOpening, nextLabel, followUp, firstSentence } from './openpage.js';
 import { openingsHtml, openingHtml, moreHtml, reviewLabel, nextReason, textReason, goalHtml, findHimHtml, savedHtml, opponentHtml, rememberText, gambitStartHtml, gambitAwayHtml } from './openui.js';
-import { weekSummary, offerWeek, keepWeek, goalFirst } from './weekly.js';
+import { weekSummary, offerWeek, usedAWeek, keepWeek, goalFirst } from './weekly.js';
 import { weeklyHtml, weekOffer, weekLink } from './weeklyui.js';
 import * as motion from './motion.js';
 import * as PICS from './pics.js';
@@ -1259,8 +1260,12 @@ const syncPill = () => `<div id="syncslot" class="syncslot">${pillInner().html}<
 const PILL_ETA_MAX = 10 * 60000;
 const pillEta = () => { const ms = anaEta(); return ms != null && ms < PILL_ETA_MAX ? etaText(ms) : ''; };
 const etaHtml = cls => { const t = pillEta(); return t ? `<span class="${cls}">${t}</span>` : ''; };
+// A long run (more than QUICK_FIRST games waited: Y.batch) says what is ready and what waits, not one game and a percentage
+const runNow = () => (S.sync.batch ? runState(S.games, S.queue) : null);
+const runText = r => `<span>${r.ready === 1 ? 'Your newest game is ready.' : `${r.ready} newest games ready.`}</span> <span>${r.later} more later, you can start now.</span>`;
 function pillInner() {
-  const Y = S.sync;
+  const Y = S.sync, run = Y.cur && runNow();
+  if (run) return { key: `run${run.ready}.${run.later}`, html: `<div class="syncpill busy" role="status" id="syncrun"><span class="dot" aria-hidden="true"></span><span class="pt">${runText(run)}</span></div>` };
   if (Y.cur) return { key: 'busy' + Y.cur.id, html: `<div class="syncpill busy" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Analysing your game vs</span> <b data-notr>${nm(oppName(Y.cur.opp))}</b>${etaHtml('eta')}</span><span class="pct" data-notr>${Y.pct}%</span></div>` };
   if (Y.liWait) return { key: 'liwait', html: `<div class="syncpill busy" role="status" id="liwait"><span class="dot" aria-hidden="true"></span><span class="pt">${LI_WAIT_TEXT}</span></div>` };
   if (Y.ready && !S.games.some(g => g.rid === Y.ready.rid && S.reviews[g.id]?.done)) return { key: 'ready' + Y.ready.rid, html: `<a class="syncpill ready" href="#game-${esc(Y.ready.rid)}" id="syncready" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Your game vs</span> <b data-notr>${nm(oppName(Y.ready.opp))}</b> <span>is ready</span></span></a>` };
@@ -2225,12 +2230,13 @@ const todayNotices = () => {
   const legacy = S.meta.legacy && !S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size;
   return `${syncPill()}${chkLine()}${firstGetLine()}${legacy ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
     ${!S.meta.introDone && introReady() ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
-    ${offerWeek({ games: weekPool(), seen: S.meta.weekSeen, now: Date.now() }) ? weekOffer() : ''}`;
+    ${offerWeek({ games: weekPool(), seen: S.meta.weekSeen, now: Date.now(), since: S.meta.madeAt }) ? weekOffer() : ''}
+    ${needsPicker(PREF) && !firstDay() ? '<a class="t2week" id="lookoffer" href="#today"><span>Pick your look</span><span data-notr aria-hidden="true">›</span></a>' : ''}`;
 };
-const wireNotices = () => { if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; } };
+const wireNotices = () => { if ($('#lookoffer')) $('#lookoffer').onclick = e => { e.preventDefault(); showLookPicker(); }; if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; } };
 function vToday() {
   if (!configured()) return vWelcome(); // a stranger, until the first run is built
-  if (needsPicker(PREF)) showLookPicker(); else rankCheck();
+  rankCheck();
   skillWeekCheck();
   const run = ++todayRun;
   if (curHash() === 'today') S.todayAt = S.navDepth || 0; // where "Next in plan" comes back to (planNext)
@@ -2245,7 +2251,7 @@ function vToday() {
   }
   caroCheckGames(); surScanOnce(); if (!ROOKEND) loadRookEnd().catch(() => {});
   const { D, X } = dayState();
-  if (!needsPicker(PREF) && firstDay() && (D.five.done || D.steps.some(s => s.done))) rankCheck(true);
+  if (firstDay() && (D.five.done || D.steps.some(s => s.done))) rankCheck(true);
   const notices = todayNotices();
   const wk = weekNow();
   view.innerHTML = todayHtml(D, { notices, alone: noOnline(), learned: learnedDays(), yesterday: yesterdayLine(), week: wk, focus: wk ? wk.title : X.must[0] ? X.must[0].title : '', stopped: X.gate.why === 'stop', until: X.gate.why === 'break' ? new Date(X.breakUntil).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }) : '', tc: fmtTc(myTc()), profileLabel: trNow('Profile') });
@@ -4154,7 +4160,7 @@ const repSwitchHtml = () => {
   const rm = SR.useStarter(S.meta), own = SR.hasOwn(S.meta);
   // with lines from a file and no trees made for him, "My own: None yet" would not be true, and there is nothing else to choose
   if (!own && Object.values(TREES).some(ownFromFile)) return '';
-  return `<section id="repmode"><h3>Your repertoire</h3><div class="opts two">${[['starter', 'Starter', 'Simple, solid lines for 800 to 1400'], ['own', 'My own', own ? 'The trees made for you' : 'None yet']].map(([k, t, sub]) => `<button type="button" class="opt ${(k === 'starter') === rm ? 'on' : ''}" data-rm="${k}" aria-pressed="${(k === 'starter') === rm}" ${k === 'own' && !own ? 'disabled' : ''}><b>${t}</b><span>${sub}</span></button>`).join('')}</div>
+  return `<section id="repmode"><h3>Your repertoire</h3><div class="opts two">${[['starter', 'Starter', 'Simple, solid lines, from your first games up to about 1400'], ['own', 'My own', own ? 'The trees made for you' : 'None yet']].map(([k, t, sub]) => `<button type="button" class="opt ${(k === 'starter') === rm ? 'on' : ''}" data-rm="${k}" aria-pressed="${(k === 'starter') === rm}" ${k === 'own' && !own ? 'disabled' : ''}><b>${t}</b><span>${sub}</span></button>`).join('')}</div>
     <p class="note" style="margin-top:8px">${rm ? 'The starter repertoire: a few simple openings, every move checked by the engine. Your own trees and their progress are kept when you switch.' : 'Your own trees. Switch to the starter repertoire any time: your progress stays.'}</p></section>`;
 };
 const planSwitch = (on, attr) => `<button type="button" class="item nochev sw" ${attr} role="switch" aria-checked="${on}"><span class="optext"><b>In your daily plan</b><small>${on ? 'Its moves are in Today\'s plan.' : 'Off: not in Today\'s plan.'}</small></span><span class="switch"><i></i></span></button>`;
@@ -7877,7 +7883,7 @@ function vWeek() {
   const learned = Object.values(S.deck).filter(x => x.learnedAt && x.learnedAt >= a.from && x.learnedAt < a.to).length;
   const trainedToday = Object.entries(daily()).some(([k2, v]) => k2 !== 'date' && typeof v === 'number' && v > 0) ? 1 : 0;
   const m = focusSpots();
-  view.innerHTML = `${topbar('Weekly report', { subHtml: `<span>This week</span> · ${rangeHtml(a.from, a.last)}`, close: 'me' })}${weekSummary({ games: weekPool(), cls: S.cls, now: Date.now() }) ? weekLink() : ''}
+  view.innerHTML = `${topbar('Weekly report', { subHtml: `<span>This week</span> · ${rangeHtml(a.from, a.last)}`, close: 'me' })}${usedAWeek(S.meta.madeAt, Date.now()) && weekSummary({ games: weekPool(), cls: S.cls, now: Date.now() }) ? weekLink() : ''}
     <section class="hero" id="wk-hero" style="margin-top:8px"><h2 data-st="week-n" data-v="${a.n}">${a.n} ${gamesWord(a.n)}${a.pct != null ? `, ${a.pct}% score` : ''}</h2><p data-st="week-rating" data-v="${r.from != null ? `${r.from}>${r.to}` : ''}">${r.from != null ? `Rating ${r.from} → ${r.to} (${sign(r.diff)}).` : 'No games this week yet.'} Last week: ${b.n} games${b.pct != null ? `, ${b.pct}%` : ''}.</p></section>
     ${spark ? `<section class="card" id="wk-rating"><h2>Your rating</h2>${spark}</section>` : ''}
     <section class="card" id="wk-blunders"><h2>Blunders</h2><div class="stat"><div><b class="num" data-st="week-bpg">${f(a.perGame)}</b>a game this week</div><div><b class="num" data-st="prev-bpg">${f(b.perGame)}</b>a game last week</div></div>
@@ -9658,6 +9664,8 @@ let thrBusy = null;
 // (on the database; in memory mode, localhost ?dev, only with ?thr or when an e2e test calls it: the other tests keep the engine to themselves)
 const thrAuto = () => store.storageMode() === 'db' || /[?&]thr\b/.test(location.search);
 const idleSlice = () => new Promise(r => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => r(), { timeout: 3000 }) : setTimeout(r, 60)));
+// all of it, before anything else goes on: a pass already under way took its list of games before the newest ones were checked
+const thrFirst = async () => { if (thrBusy) await thrBusy; await thrCatchUp(); };
 function thrCatchUp() {
   if (thrBusy || S.loadError) return thrBusy || Promise.resolve();
   return thrBusy = (async () => {
@@ -10694,7 +10702,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
   const setAll = on => { showAll = on; $('#morel').textContent = on ? 'Show one line' : 'Show 3 lines'; show(); }; // (the button and the Engine: line open and close the same thing)
   $('#morel').onclick = () => setAll(!showAll);
   $('#anext').onclick = () => { if (cur < line.length - 1) { cur++; show(); } };
-  const turnTo = o => { orient = o; evSide(); bd.destroy(); setBd(new Board($('#b'), { fen: line[cur].fen, orientation: orient, onMove: uci => moved(uci), noFlip: true })); ensureLayer(); bd.lastMove(line[cur].uci); bd.enable(null); paintMark(); keep(); };
+  const turnTo = o => { orient = o; evSide(); bd.destroy(); setBd(new Board($('#b'), { fen: line[cur].fen, orientation: orient, onMove: uci => moved(uci), noFlip: true })); ensureLayer(); bd.lastMove(line[cur].uci); bd.enable(null); paintMark(); paintOpening(); keep(); };
   $('#aflip').onclick = () => turnTo(orient === 'w' ? 'b' : 'w');
   // the set-up screen (js/setupview.js) covers this page until Analyse, a game of his, or Back
   let closeSetup = null;
@@ -12540,7 +12548,7 @@ function vNoRep() {
 // a look preview: the look's own tokens (data-look on the element) give its background, card, accent and heading font
 const lookOpt = id => `<button type="button" class="opt lookopt ${PREF.look === id ? 'on' : ''}" data-pick="${id}" aria-pressed="${PREF.look === id}"><span class="lp" data-look="${id}" data-notr aria-hidden="true"><i class="lp-card"></i><i class="lp-acc"></i><b class="lp-aa">Aa אב</b></span><span class="lp-nm"><b data-notr>${setName(id, LOOKS[id].name)}</b><small>${LOOKS[id].blurb}</small></span></button>`;
 const loadPreviewFonts = () => { for (const id of LOOK_IDS) if (id !== PREF.look) lookFont(id, true); };
-// the one-time "Pick your look" sheet (Today, until lookAsked)
+// the "Pick your look" sheet: opened from its line on Today (from the second day, until lookAsked), never by itself over the page's buttons
 function showLookPicker() {
   if (document.getElementById('looksheet')) return;
   loadPreviewFonts();
@@ -12548,7 +12556,7 @@ function showLookPicker() {
   el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="lsh-t"><h2 id="lsh-t">Pick your look</h2><div class="lookopts">${LOOK_IDS.map(lookOpt).join('')}</div><p class="note">You can change it any time in Settings.</p><button type="button" class="ghost" id="lsh-x">Keep Club Night</button></div>`;
   document.body.appendChild(el);
   const onKey = e => { if (e.key === 'Escape') close(); };
-  const close = () => { el.remove(); document.removeEventListener('keydown', onKey); if (!PREF.lookAsked) setPref('lookAsked', true); };
+  const close = () => { el.remove(); $('#lookoffer')?.remove(); document.removeEventListener('keydown', onKey); if (!PREF.lookAsked) setPref('lookAsked', true); };
   document.addEventListener('keydown', onKey);
   for (const b of el.querySelectorAll('[data-pick]')) b.onclick = () => { setLook(b.dataset.pick); close(); };
   $('#lsh-x').onclick = close;
@@ -13317,7 +13325,7 @@ function pumpQueue() {
     try {
       await engine.startBackground(); // (once background work may start the engine: js/engine.js allowBackground)
       // Y.batch: the newest games of a long queue, quick pass first; Y.owed: those still to be checked deeper (left from an earlier run too)
-      Y.batch = null; Y.owed = S.games.filter(g => g.early).sort((a, b) => b.end - a.end).map(g => g.id);
+      Y.batch = null; let scanned = false; Y.owed = S.games.filter(g => g.early).sort((a, b) => b.end - a.end).map(g => g.id);
       while (S.queue.length || Y.owed.length) {
         newestFirst(S.queue, Y.cur); // (a game saved as pending by an earlier start comes back in any order)
         Y.batch ||= quickBatch(S.queue, S.games, Y.hand); // (once made it stays for the run)
@@ -13325,6 +13333,10 @@ function pumpQueue() {
         // the deeper checks the batch waits for: once all of it has had its quick pass, and before any older game (a newer arrival still goes first)
         if (Y.owed.length && !(g && (Y.batch?.has(g.id) || g.end > (S.byId[Y.owed[0]]?.end || 0)))) { await checkEarly(Y.owed.shift()); continue; }
         if (S.byId[g.id] || !playable(g)) { dropFromQueue(g); continue; }
+        // a long import (js/sync.js): the newest games' threats are searched before any older game, and past the first FIRST_RUN the checks over
+        // his games run without waiting for the rest
+        if (Y.batch && !scanned && pastFirstRun(g, S.games, S.queue)) { scanned = true; caroCheckGames(); surpriseScan(); }
+        if (thrAuto() && threatsFirst(g, S.games, S.queue, Y.owed)) { await thrFirst(); if (S.queue[0] !== g) continue; }
         setProg(g, 0, null);
         const ok = await analyseGame(g);
         if (!ok && !Y.skip.has(g.id)) { Y.err = 'the analysis was cut short'; Y.errAt = Date.now(); break; }
@@ -13337,7 +13349,8 @@ function pumpQueue() {
         finishGame(g, { scan: false }); any = true; if (thrAuto()) thrCatchUp(); // its threat searches, in the background
         if (g.early) { Y.owed.push(g.id); if (!S.queue.some(x => Y.batch?.has(x.id)) && listPage(['today', 'games'])) routeIdle(); } // (the batch is in: shown before its checks)
         if (Y.hand === g.id) { Y.hand = null; if (anaKind(g) === 'deep' && recheckPlies(g).length) restCheck(g); } // (its check: once this queue is done)
-        if (first && listPage(['today', 'games'])) routeIdle(); // the very first game shows at once, not when the whole run ends
+        // the very first game, and the newest one of a long run, show at once (its review is open), not when the whole run ends
+        if ((first || (Y.batch && g.end >= (Y.doneEnd || 0))) && listPage(['today', 'games'])) routeIdle();
         if (g.end >= (Y.doneEnd || 0)) { Y.doneEnd = g.end; Y.ready = { rid: g.rid, opp: g.opp }; } // ("ready" names the newest game of the run: they come newest first, an older one finishing later does not take its place)
       }
     } catch (e) { Y.err = e.message || String(e); Y.errAt = Date.now(); }
@@ -13419,9 +13432,11 @@ function tickImport() {
   const Y = S.sync, n = S.queue.length + (Y.owed || []).length + (Y.cur && Y.curKind === 'check' ? 1 : 0);
   if (!Y.cur || !n) { if (!Y.cur) prog.innerHTML = ''; return; }
   const line = Y.line, txt = !line ? '' : line.move ? `Move ${line.move} of ${line.of}` : line.key ? `Double-checking key moment ${line.key} of ${line.of}` : 'Checking the endgame with the tablebase';
-  if (prog.dataset.k !== Y.cur.id + ':' + n) {
-    prog.dataset.k = Y.cur.id + ':' + n;
-    prog.innerHTML = `<p><b>${n === 1 ? '1 game waiting.' : `${n} games waiting.`}</b> <span>Analysing the game vs</span> <b data-notr>${nm(oppName(Y.cur.opp))}</b>. <span>It goes on in the background: you can leave this screen.</span></p><div class="progress"><i id="pbar" style="width:${Y.pct}%"></i></div><p class="soft" id="ptext"></p><p class="soft" id="peta"></p>`;
+  const k = `${Y.cur.id}:${n}:${runNow()?.ready || 0}`;
+  if (prog.dataset.k !== k) {
+    prog.dataset.k = k;
+    const run = runNow();
+    prog.innerHTML = `<p><b>${run ? runText(run) : n === 1 ? '1 game waiting.' : `${n} games waiting.`}</b> <span>Analysing the game vs</span> <b data-notr>${nm(oppName(Y.cur.opp))}</b>. <span>It goes on in the background: you can leave this screen.</span></p><div class="progress"><i id="pbar" style="width:${Y.pct}%"></i></div><p class="soft" id="ptext"></p><p class="soft" id="peta"></p>`;
   }
   const pb = prog.querySelector('#pbar'), pt = prog.querySelector('#ptext');
   if (pb) pb.style.width = Y.pct + '%';
@@ -13532,6 +13547,7 @@ async function bootWarm(rep, url) {
 (async () => {
   const step = s => { window.__boot = s; };
   if (/[?&]dev\b/.test(location.search)) window.__ct = { S, addXP, resultScreen, weekDrill, HU, routeIdle, roastCheck, fpKick, fpNotice, fpState: () => ({ running: !!FPS.running, asked: FPS.asked, stopped: FPS.stopped, void: [...voidIds()] }), PZ, blunderCount, nBl, bookNow, loadOpenings, finishGame, surpriseScan, surDue, dueItems, grade, localDate, addDays, syncKick, fetchNew, pumpQueue, chkTick, retryArm, chkGet, chkSet, holdSeed, seedHeld: () => seedHold, peekSaved: (c, id) => store.peek(c, id), repairKick, repairState: () => ({ running: !!RP.running, games: RP.games, plies: RP.plies, left: RP.left, err: RP.err }) }; // dev only: for the e2e tests
+  initWords(() => !!S.meta?.madeAt && (myLevel() ?? 1000) < WORDS_TO);
   const langReady = initI18n(); applyDir(); // (Hebrew: its dictionary loads meanwhile; the first screen waits for it below)
   ensureConvOk().catch(() => {}); // drill D's file is requested now, while the network is busy (bootWarm starts once the saved settings are read)
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, () => { if (PACE) PACE.t.touch(Date.now()); }, { passive: true, capture: true });

@@ -278,11 +278,13 @@ export const LABEL_COLOR = { brilliant: '#1baca6', great: '#5c8bb0', best: '#7aa
 // The lost band of the review (UX review 2026-12-17): under 30% winning chances (about -2.3 pawns) the game is lost in practice.
 // A Miss there is the noise of a lost game, not a moment to fix: his chances before his move, or before the opponent's slip he missed
 // (what his own move before had left him), were under it. Such a Miss is left out of the key moments, the mistakes to fix and what "reviewed" needs.
-export const LOST_W = 30;
+// Not when he stood at least level (CHANCE_W) just before his own move: the opponent's slip had handed him the game, and letting it go is the
+// moment the game was decided, however bad things looked a move earlier.
+export const LOST_W = 30, CHANCE_W = 50;
 // The one rule for "nothing left to play for" (the key moments, the mistakes to fix, the slow puzzles): `w` is the win % of the side to move.
 export const alreadyLost = w => w < LOST_W;
 export function lostMiss(e, labels) {
-  if (!e || e.label !== 'miss' || e.wb == null) return false;
+  if (!e || e.label !== 'miss' || e.wb == null || e.wb >= CHANCE_W) return false;
   const prev = labels[e.ply - 1], pre = prev && prev.wb != null ? 100 - prev.wb : 100;
   return alreadyLost(Math.min(e.wb, pre));
 }

@@ -52,7 +52,7 @@ export const T = {
   rightOf: (r, n) => `${r} of ${n} right`, ratingMove: (r, d) => `Drill rating ${r} (${d >= 0 ? '+' : '-'}${Math.abs(d)}).`,
   nothingYet: 'Nothing to practise yet', needGames: 'Import your games first: this drill uses positions from your own games.',
   noneLeft: 'Nothing is due right now. New positions come back on their own schedule.',
-  stillChecking: 'Your games are still being checked for threats. Come back in a few minutes.',
+  stillChecking: 'Your games are still being checked for threats. The newest games are checked first.',
   xp: 'his threat',
   // the day and the Train hub
   lessonRow: 'Lesson: His threats', dueRow: n => `His threats: ${n} due`, newRow: n => `His threats: ${n} new`,

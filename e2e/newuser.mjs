@@ -104,7 +104,7 @@ export async function newuser({ url, browser }) {
       const E = await import('/js/engine.js'); // (the deeper checks on a small budget: the order is what is looked at here)
       window.__ct.deepSearch = (f, o) => E.search(f, { ...o, nodes: 60000 });
       window.__seen = [];
-      window.__rec = setInterval(() => { const S = window.__ct.S; window.__seen.push({ n: S.games.length, early: S.games.filter(g => g.early).length, deep: S.games.filter(g => g.deep).length, ids: S.games.map(g => g.id).join() }); }, 50);
+      window.__rec = setInterval(() => { const S = window.__ct.S; window.__seen.push({ pill: document.querySelector('#syncslot')?.innerText.replace(/\s+/g, ' ') || '', n: S.games.length, early: S.games.filter(g => g.early).length, deep: S.games.filter(g => g.deep).length, ids: S.games.map(g => g.id).join() }); }, 50);
     });
     await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo');
     await d.page.waitForFunction(() => window.__ct.S.games.length === 13 && !window.__ct.S.sync.running && window.__ct.S.games.every(g => g.deep && !g.early && !g.half), null, { timeout: 240000 }).catch(() => {});
@@ -116,6 +116,8 @@ export async function newuser({ url, browser }) {
         saved: S.games.map(g => window.__ct.peekSaved('games', g.id)).filter(s => s && s.deep && !s.early && !s.half && !s.pending && s.cls && s.cls.events.length).length };
     });
     check('many games: the newest ten are in before any deeper check', !!r.first && r.first.n === 10 && r.first.deep === 0 && r.first.early === 10 && ['9112', '9103'].every(x => r.first.ids.includes(x)) && !r.first.ids.includes('9102'), JSON.stringify(r.first));
+    const pills = await d.page.evaluate(() => [...new Set(window.__seen.map(x => x.pill))]);
+    check('many games: Today says how many are ready and how many wait', pills.some(t => /\b10 newest games ready\. 3 more later, you can start now\.|10 המשחקים האחרונים שלך מוכנים\. עוד 3 בהמשך/.test(t)), JSON.stringify(pills));
     check('many games: all end checked, stored like any other', r.n === 13 && r.deep === 13 && r.early === 0 && r.saved === 13, JSON.stringify({ n: r.n, deep: r.deep, early: r.early, saved: r.saved }));
     check('many games: no errors', d.errs.list.filter(e => !/Failed to load resource/.test(e)).length === 0, d.errs.list.join(' | '));
     await d.close();

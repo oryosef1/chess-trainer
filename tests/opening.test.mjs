@@ -53,6 +53,14 @@ test('repAt: the owner\'s Dragon at several depths, with the move and the replie
   assert.equal(repAt(OR, split('a3 a6')), null);
 });
 
+test('repAt: never a tree of the other colour (a Black game after 1...c5 shows no White repertoire)', () => {
+  // the White tree answers 1.e4 c5; the Black tree here does not have that move
+  const other = { key: 'other', name: 'Black', side: 'b', P: [{ id: 'p', name: 'p', moves: 'd4 d5 c4 e6', from: 0 }] };
+  assert.equal(repAt([white, other], split('e4 c5')).tree.key, 'white', 'the position is in the White tree');
+  assert.equal(repAt([white, other], split('e4 c5'), undefined, 'b'), null);
+  assert.equal(repAt([white], split('e4 c5'), undefined, 'b'), null);
+});
+
 test('repAt: the second profile sees its own tree where it has one', () => {
   const o = repAt(OR, split('d4 Nf6 c4 g6')), b = repAt(BINI, split('d4 Nf6 c4 g6'));
   assert.equal(o.tree.key, 'gr'); assert.equal(b.tree.key, 'd'); assert.notEqual(o.tree.name, b.tree.name);
