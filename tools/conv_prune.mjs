@@ -1,5 +1,5 @@
-// The last step of tools/conv_verify.py: takes out of data/conv-ok.json the controls ("nothing to punish") where one move clearly beats the
-// rest and wins material or mates (js/conv.js controlItem, recordWinner).
+// The last step of tools/conv_verify.py: takes out of data/conv-ok.json the controls ("nothing to punish") where a good move mates or wins
+// 3 pawns or more, or one move clearly beats the rest and wins material (js/conv.js controlItem, recordWinner).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { classifyGame } from '../js/core.js';
 import { convItemAt, idGame, idPly, recordWinner } from '../js/conv.js';

@@ -149,14 +149,17 @@ export function controlKind(fen, oppUci, bestUci) {
   }
   return tempt ? { tempt: tempt.uci } : null;
 }
-// "There was nothing to punish" has to be true on the board: a position where a move mates, or where one move is CLEAR_CP better than the next
-// and wins material (js/punwin.js realGain), is no control. cp, next: the best and the second line for him, in centipawns; pv: the best line.
-export const CLEAR_CP = 150;
+// "There was nothing to punish" has to be true on the board: no control is a position where a move as good as the best (within X) mates or wins
+// CLEAR_GAIN pawns or more (js/punwin.js realPunish), whatever the next move is worth, nor one where one move is CLEAR_CP better than the next
+// and wins material (realGain). cp, next: the best and the second line for him, in centipawns; pv: the best line.
+export const CLEAR_CP = 150, CLEAR_GAIN = 3;
 const winner = (fen, { pv, cp, next, mate, credit }) => mate || (cp - next >= CLEAR_CP && !!realGain(fen, pv, credit));
+const bigWin = (fen, pv, t, v, credit) => { const p = realPunish(fen, pv.join(' '), t, v, credit); return !!p && (p.mate || p.gain >= CLEAR_GAIN); };
 // ...by the stored lines of the position (at his move)
 function storedWinner(g, ply) {
-  const [a, b] = g.ev[ply].l, sign = g.color === 'w' ? 1 : -1, cp = l => cpOf(l) * sign;
-  return winner(fensOf(g)[ply], { pv: a.pv, cp: cp(a), next: cp(b), mate: a.t === 'm' && cp(a) > 0, credit: creditFor(g, ply) });
+  const [a, b] = g.ev[ply].l, sign = g.color === 'w' ? 1 : -1, cp = l => cpOf(l) * sign, fen = fensOf(g)[ply], credit = creditFor(g, ply), top = winFor(a, g.color);
+  return winner(fen, { pv: a.pv, cp: cp(a), next: cp(b), mate: a.t === 'm' && cp(a) > 0, credit })
+    || g.ev[ply].l.some(l => winFor(l, g.color) >= top - X && bigWin(fen, l.pv || [], l.t, l.v, credit));
 }
 // ...by a record's lines, which keep a win chance: turned back into centipawns (the inverse of js/core.js winW)
 const cpOfWin = w => { const p = clamp(w, 0.1, 99.9) / 100; return Math.log(p / (1 - p)) / 0.00368208; };
@@ -166,8 +169,9 @@ const endsInMate = (fen, pv) => {
   return false;
 };
 export function recordWinner(g, ply, lines) {
-  const [a, b] = lines, fen = fensOf(g)[ply], pv = a.pv && a.pv.length ? a.pv : [a.uci];
-  return !!b && winner(fen, { pv, cp: cpOfWin(a.win), next: cpOfWin(b.win), mate: endsInMate(fen, pv), credit: creditFor(g, ply) });
+  const [a, b] = lines, fen = fensOf(g)[ply], pvOf = l => (l.pv && l.pv.length ? l.pv : [l.uci]), pv = pvOf(a), credit = creditFor(g, ply);
+  return (!!b && winner(fen, { pv, cp: cpOfWin(a.win), next: cpOfWin(b.win), mate: endsInMate(fen, pv), credit }))
+    || lines.some(l => l.win >= a.win - X && bigWin(fen, pvOf(l), '', 0, credit));
 }
 
 // A control item for his move at `ply`, or null.
