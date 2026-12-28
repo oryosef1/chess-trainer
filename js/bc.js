@@ -160,7 +160,7 @@ export function bcStory(fenAfter, pv, me, credit = '', cpDrop = null) {
 // What drill A and the lesson say once his best reply is known (a game item with its game `g`, or a puzzle item with g null): the kind of
 // reply, the story of the refutation (bcStory), what it wins when the story did not say it (the consequence), and the line as moves
 // (2026-12-17: "His reply Qxc5 is a capture. In the end he wins a rook's worth of material." was hard to understand).
-// -> { rows, end, moves (the line's moves the board steps through) }
+// -> { rows, end, moves (the line's moves the board steps through), mate (the reply leads to a forced mate) }
 export function bcRows(g, it) {
   const pz = !g, fens = pz ? null : fensOf(g), me = pz ? it.color : g.color, fenAfter = pz ? it.fenAfter : fens[it.ply + 1];
   const pv = pz ? it.line : g.ev[it.ply + 1].l[0].pv, credit = pz ? takenOf(it.fen, it.mine) : takenOf(fens[it.ply], g.uci[it.ply]);
@@ -170,13 +170,29 @@ export function bcRows(g, it) {
   if (c && !lines.some(l => /checkmate\.$|^In the end (he wins|you get only)/.test(l))) rows.push(c.mate ? T.leadsMate : T.wins(c.words));
   const moves = lineMoves(fenAfter, pv);
   if (moves.length > 1) rows.push(T.lineIs(moves.join(' ')));
-  return { rows, end: S.end, moves };
+  return { rows, end: S.end, moves, mate: !!(c && c.mate) };
 }
 // The rows of drill A's answer, under a sentence that already names his reply (`san`): the row that names it again is left out when the story's
 // step tells the capture or the check itself, else only its kind is said.
 export function bcUnder(rows, san, label) {
   const told = label !== 'quiet' && rows.some((t, i) => i && t.startsWith(`${san} `) && /takes your|gives check|is checkmate/.test(t));
   return told ? rows.slice(1) : [T.itIs(label), ...rows.slice(1)];
+}
+// The one sentence said before "Show me" after a missed unsafe move: it is about the move that was asked about. The story's first step that
+// points at the board (`says`) is that sentence when it is his reply's own step. When the point only shows later in the line, the moves
+// before it are said first ("After c3 Kd4 c2:", "c1=Q+ gives check." alone read as a claim about c3); past 5 moves, or for a bare check,
+// the closing words are said instead. A forced mate is named, never the check or capture on the way to it. -> the sentence in parts (each is translated on its own), [] for none. `R`: bcRows.
+export function bcLead(R, says) {
+  const body = R.rows.slice(1, R.moves.length > 1 ? -1 : undefined), t = body.find(says);
+  if (R.mate && R.moves.length > 1) return [T.leadsMate];
+  if (!t) return [];
+  const here = body.indexOf('Here is what happens:'), k = body.indexOf(t) - here - 1;
+  if (here < 0 || !R.moves[k] || !t.startsWith(`${R.moves[k]} `)) return [t];
+  const closing = body.find(x => /^In the end he wins/.test(x) && says(x));
+  if (closing && t === `${R.moves[k]} gives check.`) return [closing]; // (a bare check says nothing the move's "+" does not)
+  if (k === 0) return [t];
+  if (k > 5) return closing ? [closing] : [];
+  return [T.after(R.moves.slice(0, k).join(' ')), t];
 }
 // The line's moves (SAN) up to its last capture or promotion in the first 16 plies, 6 at least: the moves the closing words count, so the
 // line he steps through on the board ends where "In the end he wins ..." is true.

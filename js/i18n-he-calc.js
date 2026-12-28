@@ -21,6 +21,8 @@ export const HE_CALC = {
   'The blunder check finds it: his reply ⟦0⟧ is a capture.': 'בדיקת הטעויות מוצאת את זה: התשובה שלו ⟦0⟧ היא לקיחה.',
   "This is the engine's best line for him. Step through it with the arrows.": 'זה הווריאנט הטוב ביותר שלו לפי המנוע. עבור עליו מסע אחר מסע עם החצים.',
   'His line: ⟦0⟧.': 'הווריאנט שלו: ⟦0⟧.',
+  // before a step of his line said alone (bc.js bcLead): 1 to 5 moves come first
+  ...Object.fromEntries([1, 2, 3, 4, 5].map(n => { const m = Array.from({ length: n }, (_, i) => `⟦${i}⟧`).join(' '); return [`After ${m}:`, `אחרי ${m}:`]; })),
   'This one comes back at the end of the session.': 'את זה תקבל שוב בסוף התרגול.',
   'Nothing to practise yet': 'עוד אין מה לתרגל',
   'Import your games first: this drill uses positions from your own games.': 'קודם תייבא את המשחקים שלך: התרגיל הזה משתמש בעמדות מהמשחקים שלך.',

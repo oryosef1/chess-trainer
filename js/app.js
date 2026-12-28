@@ -103,7 +103,7 @@ import { CUES, SOUND_CHOICES, packFor, cueFile } from './sounds.js';
 const applyDir = () => { document.documentElement.dir = getLang() === 'he' ? 'rtl' : 'ltr'; };
 import { nextStep, fixStep, rightToday } from './srs.js';
 import { forcingMoves, forcingPairs } from './forcing.js';
-import { bcActive, bcToRetire, bcId, blunderItem, blunderPool, safeCandidates, safeItem, itemAt, bcFacts, itemRating, drillRate, bcConsequence, temptStored, puzzleItem, pzAccepts, pzFacts, pzPick, PZ_EASY, unsafeSplit, pzRetires, isPzBc, replyRate, bcRows, bcUnder, bcShownLine, goodSans, safeWrongText } from './bc.js';
+import { bcActive, bcToRetire, bcId, blunderItem, blunderPool, safeCandidates, safeItem, itemAt, bcFacts, itemRating, drillRate, bcConsequence, temptStored, puzzleItem, pzAccepts, pzFacts, pzPick, PZ_EASY, unsafeSplit, pzRetires, isPzBc, replyRate, bcRows, bcUnder, bcLead, bcShownLine, goodSans, safeWrongText } from './bc.js';
 import { lineFen, canPick, tapMove, peekDelta, PEEK_MS } from './calcline.js';
 import { T } from './bctext.js';
 import { swapOf } from './see.js';
@@ -9373,10 +9373,10 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
     if (!ok && !replay) rows.push(T.comesBack);
     // a move that was not safe, missed: what his reply does is said at once (the story's first line that points at the board; the line
     // itself, the last row, is not one), the rest behind "Show me"
-    const lead = !ok && R ? R.rows.slice(1, R.moves.length > 1 ? -1 : undefined).find(t => concrete(t) && words(t) <= 14) || '' : '';
-    const only = lead && R.rows[1] === lead; // the story is that one sentence; a story told move by move keeps all its steps,
-    if (only) rows.splice(rows.indexOf(lead), 1); // and the sentence above it goes when they are opened (.lead.once)
-    bsSet(view, ok ? 'right' : 'wrong', { say: $('#msg').textContent, why: `${lead ? `<p class="lead${only ? '' : ' once'}">${esc(lead)}</p>` : ''}${moreBox(`<div class="helpbox ${ok ? '' : 'warn'}"><div id="sd"></div>${rows.map(t => `<p>${esc(t)}</p>`).join('')}</div>`)}` });
+    const lead = !ok && R ? bcLead(R, t => concrete(t) && words(t) <= 14) : [];
+    const only = lead.length === 1 && R.rows[1] === lead[0]; // the story is that one sentence; a story told move by move keeps all its steps,
+    if (only) rows.splice(rows.indexOf(lead[0]), 1); // and the sentence above it goes when they are opened (.lead.once)
+    bsSet(view, ok ? 'right' : 'wrong', { say: $('#msg').textContent, why: `${lead.length ? `<p class="lead${only ? '' : ' once'}">${lead.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : ''}${moreBox(`<div class="helpbox ${ok ? '' : 'warn'}"><div id="sd"></div>${rows.map(t => `<p>${esc(t)}</p>`).join('')}</div>`)}` });
     await board.set(fenAfter, false); if (sid !== SID) return; board.lastMove(it.mine);
     const demo = boardDemo($('#sd'), { start: fenAfter, moves: bcShownLine(it, tv, pv, R), me, firstLast: it.mine, named: true }), drawn = demo(0); // the moves the words tell
     void delta;
