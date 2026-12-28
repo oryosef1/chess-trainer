@@ -6,7 +6,7 @@ import { fensOf, winFor, cpOf, sameMove } from './core.js';
 import { swapOf, capturesOn } from './see.js';
 import { replyLabel } from './bc.js';
 import { memo } from './memo.js';
-import { mineWinsToo, realPunish, creditFor, matesNow, MATE_IN } from './punwin.js';
+import { mineWinsToo, realPunish, realGain, creditFor, matesNow, MATE_IN } from './punwin.js';
 
 export const HOLD_MOVES = 10;            // the hold goal: this many of his moves above the floor
 export const X = 5;                      // an answer is accepted within X win-chance points of the best move
@@ -74,6 +74,7 @@ export const looseOf = memo(looseOf0, { id: 'looseOf' }); // pure in (fen, oppUc
 export function servedByDrill(it, { file = null, bad = [], rec = null, g = null, hasRec = !!rec } = {}) {
   if (bad.includes(it.id)) return false;
   if (rec && g && it.kind === 'punish' && !punShown(g, it.ply, rec)) return false;
+  if (rec && g && it.kind === 'control' && recordWinner(g, it.ply, rec.lines)) return false;
   return hasRec || !(file && file.cov && file.cov.has(it.gameId));
 }
 // does the capture win the piece outright (the exchange nets at least its value)?
@@ -148,6 +149,27 @@ export function controlKind(fen, oppUci, bestUci) {
   }
   return tempt ? { tempt: tempt.uci } : null;
 }
+// "There was nothing to punish" has to be true on the board: a position where a move mates, or where one move is CLEAR_CP better than the next
+// and wins material (js/punwin.js realGain), is no control. cp, next: the best and the second line for him, in centipawns; pv: the best line.
+export const CLEAR_CP = 150;
+const winner = (fen, { pv, cp, next, mate, credit }) => mate || (cp - next >= CLEAR_CP && !!realGain(fen, pv, credit));
+// ...by the stored lines of the position (at his move)
+function storedWinner(g, ply) {
+  const [a, b] = g.ev[ply].l, sign = g.color === 'w' ? 1 : -1, cp = l => cpOf(l) * sign;
+  return winner(fensOf(g)[ply], { pv: a.pv, cp: cp(a), next: cp(b), mate: a.t === 'm' && cp(a) > 0, credit: creditFor(g, ply) });
+}
+// ...by a record's lines, which keep a win chance: turned back into centipawns (the inverse of js/core.js winW)
+const cpOfWin = w => { const p = clamp(w, 0.1, 99.9) / 100; return Math.log(p / (1 - p)) / 0.00368208; };
+const endsInMate = (fen, pv) => {
+  const c = new Chess(fen);
+  for (let i = 0; i < pv.length; i++) { try { c.move({ from: pv[i].slice(0, 2), to: pv[i].slice(2, 4), promotion: pv[i][4] || 'q' }); } catch (e) { return false; } if (c.isCheckmate()) return i % 2 === 0; }
+  return false;
+};
+export function recordWinner(g, ply, lines) {
+  const [a, b] = lines, fen = fensOf(g)[ply], pv = a.pv && a.pv.length ? a.pv : [a.uci];
+  return !!b && winner(fen, { pv, cp: cpOfWin(a.win), next: cpOfWin(b.win), mate: endsInMate(fen, pv), credit: creditFor(g, ply) });
+}
+
 // A control item for his move at `ply`, or null.
 export function controlItem(g, ply) {
   if (!g.ev || !g.san || ply < 11 || ply >= g.san.length) return null;
@@ -158,7 +180,7 @@ export function controlItem(g, ply) {
   const wb = winFor(b.l[0], me), wp = winFor(p.l[0], me), wa = winFor(a.l[0], me);
   if (!(Math.abs(wb - wp) < 5 && wb >= 15 && wb <= 92 && wb - wa < 5)) return null;
   const k = controlKind(fen, g.uci[ply - 1], b.l[0].pv[0]);
-  if (!k) return null;
+  if (!k || storedWinner(g, ply)) return null;
   return { id: convId(g.id, ply), kind: 'control', gameId: g.id, ply, answer: null, opp: g.uci[ply - 1], oppSan: g.san[ply - 1], mine: g.uci[ply], san: g.san[ply], swing: 0, label: null, loose: null, tempt: k.tempt };
 }
 
@@ -198,7 +220,7 @@ export function judgeMove(lines, uci) {
 // Punish: top 60 or more, his own move more than 8 below the top (his move's win from the lines, else `mineWin` = from the stored line after it),
 // a 6th line (when six exist) more than X below the top. Control: the tempting capture more than X below the top (listed, or the last line when
 // it is not listed), the accepted set at most half of the legal moves.
-export function recordOk(it, rec, { legalN = null, mineWin = null } = {}) {
+export function recordOk(it, rec, { legalN = null, mineWin = null, g = null } = {}) {
   const lines = rec && rec.lines;
   if (!lines || !lines.length) return { ok: false, why: 'nolines' };
   const top = lines[0].win, six = lines.length >= 6 ? lines[5] : null;
@@ -213,6 +235,7 @@ export function recordOk(it, rec, { legalN = null, mineWin = null } = {}) {
     if (top - w <= 8) return { ok: false, why: 'ownmove' };
     return { ok: true };
   }
+  if (g && recordWinner(g, it.ply, lines)) return { ok: false, why: 'winner' };
   if (it.tempt) {
     const t = lines.find(l => same(l.uci, it.tempt)), w = t ? t.win : (six ? six.win : null);
     if (w == null) return { ok: false, why: 'notempt' };

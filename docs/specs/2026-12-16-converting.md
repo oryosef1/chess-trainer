@@ -60,6 +60,9 @@ page card, the key-moments conversion line, a threat hint, play-out replays.
     move lost under 5 points, three stored lines. Two kinds, **half each in the pool and in a session**: *tempting* (a legal capture
     of the moved piece exists, is not the stored best, and `swapOf(...).net <= 0` and is not null) and *plain* (no such capture:
     nothing to take, nothing to play but a sound move). `{ id: 'pun-<gameId>-<ply>', kind: 'control', tempt: uci | null }`.
+    "There was nothing to punish" must be true on the board: no control where a move mates, or where the best line is 150 centipawns or
+    more ahead of the second and wins material (`realGain`). Asked of the stored lines (`controlItem`), of a record's lines (`recordOk`,
+    `servedByDrill`: `recordWinner`) and of the stored file (`tools/conv_prune.mjs`).
   - `punishPool`, `controlCandidates` (cheap tests only; `controlItem` is the exact test, as `safeCandidates` and `safeItem`),
     `convItemAt(g, events, ply)` (rebuild from the stored id; null if it no longer qualifies), `convFacts`, `holdFloor`,
     `holdStep`, `HOLD_MOVES = 10` (one constant).

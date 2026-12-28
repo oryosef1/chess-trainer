@@ -10325,7 +10325,7 @@ async function convLive(it, g, ahead) {
   const lines = res.l.map(l => ({ uci: l.pv[0], win: Math.round(winFor(l, me) * 10) / 10 }));
   lines[0].pv = res.l[0].pv.slice(0, 8);
   const rec = { top: lines[0].win, lines }, after = g.ev[it.ply + 1];
-  const ok = recordOk(it, rec, { legalN: legalCount(fen), mineWin: after && after.l.length ? winFor(after.l[0], me) : null });
+  const ok = recordOk(it, rec, { legalN: legalCount(fen), mineWin: after && after.l.length ? winFor(after.l[0], me) : null, g });
   if (!ok.ok || (it.kind === 'punish' && !punShown(g, it.ply, rec))) { // a ~4 s search can fail an item the depth-22 file would keep: only the second failed check blacklists it
     const F = S.meta.convFail || (S.meta.convFail = {}); F[it.id] = (F[it.id] || 0) + 1;
     if (F[it.id] >= 2) { const L = convBad(); if (!L.includes(it.id)) { L.push(it.id); if (L.length > 600) L.shift(); } delete F[it.id]; }
