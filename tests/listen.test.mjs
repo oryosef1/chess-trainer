@@ -69,6 +69,7 @@ const fbFor = who => {
     delete: async () => { write(path, undefined); },
     watch: next => { const x = { path, next, who, view: undefined }; watchers.add(x); if (!who.deaf && server.has(path)) queueMicrotask(() => { x.view = clone(server.get(path)); next(snap(x.view)); }); return () => watchers.delete(x); },
     transact: async decide => {
+      if (who.hang > 0) { who.hang--; return new Promise(() => {}); } // (a link that dies without saying so)
       for (let i = 0; i < 9; i++) {
         await tick();
         if (who.offline) throw unavailable();
@@ -78,6 +79,7 @@ const fbFor = who => {
         if (!body) return { data, wrote: false };
         await tick();
         if (JSON.stringify(server.get(path) ?? null) !== was) continue;
+        who.landing?.(body);
         write(path, body);
         if (who.lose > 0) { who.lose--; await who.between?.(); throw unavailable(); }
         return { data, wrote: true };
@@ -98,7 +100,7 @@ function appHandler(S, d) {
   const cut = (start, end) => { const a = app.indexOf(start); assert.ok(a >= 0, start); return app.slice(a, app.indexOf(end, a) + end.length); };
   const names = { S: d.app, MG, keepDays, store: S, unproven: m => { const { acks, dels, ...r } = m || {}; return r; },
     keepInPlace: (into, from) => { if (into === from) return; const c = clone(from); for (const k of Object.keys(into)) delete into[k]; Object.assign(into, c); },
-    routed: true, applyResets: () => { d.resets++; }, applyConfig: () => {}, busyAtPage: () => true, routeIdle: () => {}, saveMeta: () => S.saveMeta(d.app.meta) };
+    routed: true, applyResets: () => { d.resets++; }, applyConfig: () => {}, busyAtPage: () => d.busy, routeIdle: () => { d.redraws++; }, saveMeta: () => S.saveMeta(d.app.meta) };
   const body = S.onMetaMoved ? cut('store.onMetaMoved(', '}, keepDays);') : `${cut('function heardMeta(', '\n}\n')}\nstore.listen(heardMeta);`;
   new Function(...Object.keys(names), `let idleTimer = null;\n${body}`)(...Object.values(names));
 }
@@ -106,11 +108,12 @@ function appHandler(S, d) {
 async function device() {
   const who = { deaf: false, offline: false, reads: 0, lose: 0, between: null };
   globalThis.__fb = fbFor(who);
-  globalThis.__idb = idbFor(new Map());
+  const disk = new Map();
+  globalThis.__idb = idbFor(disk);
   const S = await import(pathToFileURL(join(dir, 'store.mjs')).href + '?n=' + ++n);
   await S.open();
   const all = await S.loadAll();
-  const d = { S, who, resets: 0, reloads: 0, app: { meta: clone(all.meta) } };
+  const d = { S, who, disk, resets: 0, redraws: 0, reloads: 0, busy: true, app: { meta: clone(all.meta) } };
   await S.journalLoad();
   S.setBase(d.app.meta);
   S.onNewEpoch?.(() => { d.reloads++; });
@@ -314,6 +317,66 @@ test('the settings of a full read leave no "read everything again" mark; the lis
       assert.equal(!!JSON.parse(marks.get('ctFull:u1:')).part, heard);
     }
   } finally { delete globalThis.localStorage; }
+});
+
+const sleep = ms => new Promise(r => later(r, ms)); // (not one of the unrefed)
+
+test('a write the SDK still holds (an older version\'s) lands before ours, never on top of it', async () => {
+  reset();
+  const pc = await device();
+  queue.push({ path: APP, body: { ...clone(START), xp: { total: 110, day: 'd', today: 0 }, puz: { rating: 1205, games: 11, solved: 6 } }, done: () => {}, who: pc.who });
+  setTimeout(() => { const w = queue.shift(); write(w.path, w.body); }, 300);
+  await answer(pc); await sleep(600); await quiet();
+  assert.deepEqual(counts(stored(pc)), after(2));
+});
+
+test('a transaction that never answers is given up, and the save is tried again', async () => {
+  reset();
+  const pc = await device();
+  const was = globalThis.setTimeout;
+  globalThis.setTimeout = (f, ms, ...args) => was(f, ms === 15000 ? 100 : ms, ...args); // (store.js TX_MS)
+  try {
+    pc.who.hang = 1;
+    await answer(pc); await sleep(400);
+    pc.S.retryAll(); await quiet();
+    assert.deepEqual(counts(stored(pc)), after(1));
+  } finally { globalThis.setTimeout = was; }
+});
+
+test('what a page that knows nothing of an erase writes back is neither taken in nor merged', async () => {
+  reset();
+  server.set(APP, { ...clone(START), epoch: 5 });
+  const pc = await device();
+  await answer(pc); await quiet();
+  write(APP, { ...clone(START), xp: { total: 900, day: 'd', today: 0 }, acks: { 'old.page': Date.now() } }); // (no epoch: from before)
+  await quiet();
+  assert.equal(pc.app.meta.xp.total, 110, 'heard, and not taken in');
+  await answer(pc); await quiet();
+  assert.equal(stored(pc).epoch, 5);
+  assert.deepEqual(counts(stored(pc)), after(2), 'replaced, not merged');
+});
+
+test('a heard version draws the list screen again once, and not while he types or has a sheet open', async () => {
+  for (const busy of [false, true]) {
+    reset();
+    const pc = await device();
+    pc.busy = busy;
+    write(APP, { ...clone(START), xp: { total: 110, day: 'd', today: 0 }, acks: { 'phone.a': Date.now() } });
+    await sleep(1900);
+    assert.equal(pc.redraws, busy ? 0 : 1);
+  }
+});
+
+test('what is about to land on the server is already kept on the device, marked as sent', async () => {
+  reset();
+  const pc = await device();
+  let landed = null;
+  pc.who.landing = body => {
+    const n = pc.S.unpackDoc(clone(body)).acks[pc.S.SESSION], kept = pc.disk.get('app:journal2s:u1')?.[pc.S.SESSION];
+    landed = (kept?.sent || []).some(x => x.n === n);
+  };
+  await answer(pc); await quiet();
+  assert.equal(landed, true);
 });
 
 test('the merge after being offline adds two equal counts, and not one that arrived', () => {
