@@ -165,6 +165,15 @@ export async function newuser({ url, browser }) {
         if (bad) empty.push(`${after}, ${id}: ${bad}`);
       }
     }
+    // below 1000 the plan holds 10 safety questions on the hour's day at most, and one new opening line (js/day.js beginnerDay)
+    const sizes = () => d.page.evaluate(() => {
+      const es = window.__ct.lastPlan.blocks.flatMap(b => b.entries);
+      return { safety: es.filter(e => ['bc', 'thr', 'rc', 'swap', 'bcnew', 'thrnew', 'rcnew', 'swapnew', 'bforce'].includes(e.id)).reduce((a, e) => a + e.n, 0), line: (es.find(e => e.id === 'new') || {}).n, rows: es.filter(e => e.n > 0 || e.open).map(e => `${e.id}:${e.n}/${e.planned ?? '-'}`).join(' ') };
+    });
+    await d.go('me-ratings', 300); await d.go('today', 1500);
+    const size = await sizes();
+    check('day one: the plan of a beginner holds 10 safety questions at most', size.safety <= 10, JSON.stringify(size));
+    if (process.env.CT_SHOTS) await d.page.screenshot({ path: `${process.env.CT_SHOTS}/day-one-today.png` });
     check(`day one: no step of the day opens an empty page (${walked.size} steps)`, walked.size >= 8 && !empty.length, `${[...walked].join()} | ${empty.join(' | ')}`);
     const other = d.errs.list.filter(e => !/Failed to load resource/.test(e));
     check('day one: no errors', other.length === 0, other.join(' | '));

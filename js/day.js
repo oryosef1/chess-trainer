@@ -28,6 +28,31 @@ const REVIEWS = ['last', 'games'];   // reviews belong to the games steps, never
 // of a card. Only Today moves on: every drill stays open, and nothing is taken away.
 export const ENOUGH = { warm: 10, tactics: 30, openings: 40 };
 
+/* ---------- the day of a player below 1000 (o.low) ---------- */
+// Only the PLAN is cut: every drill and every line stays open from Learn and Openings. A question takes him about a minute, so a part's
+// count is one answer a minute (three cards), never over ENOUGH; the safety questions of the whole day are half its learning minutes,
+// 10 to 30; and one new opening line is asked for a day.
+const PER_MINUTE = { warm: 1, tactics: 1, openings: 3 };
+const enoughOf = (id, budget, low) => {
+  const most = ENOUGH[id] || 0;
+  return low && most ? Math.min(most, Math.max(PL.MIN_SHOWN, Math.round(budget * PER_MINUTE[id]))) : most;
+};
+// due ones first, then the new ones
+const SAFETY = ['bc', 'thr', 'rc', 'swap', 'bcnew', 'thrnew', 'rcnew', 'swapnew', 'bforce'];
+export const safetyCap = minutes => Math.max(10, Math.min(30, Math.round(minutes / 2)));
+// queues, mustDos: as day() takes them. minutes: the day's learning minutes; answered: safety questions answered today; newMoves: new
+// opening moves learnt today. -> new queues (the old ones are not changed). A must-do's own questions count against the cap.
+export function beginnerDay(queues, { mustDos = [], minutes = 20, answered = 0, newMoves = 0 } = {}) {
+  let left = safetyCap(minutes) - answered - mustDos.filter(m => m.block === 'calc' && (m.kind === 'swap' || m.kind === 'thr')).reduce((a, m) => a + m.n, 0);
+  const all = Object.values(queues).flat(), cut = new Map();
+  for (const id of SAFETY) for (const e of all.filter(x => x.id === id)) {
+    const n = Math.max(0, Math.min(e.n, left));
+    cut.set(e, n); left -= n;
+  }
+  if (newMoves > 0) for (const e of all.filter(x => x.id === 'new')) cut.set(e, 0);
+  return Object.fromEntries(Object.entries(queues).map(([b, list]) => [b, list.map(e => (cut.has(e) ? { ...e, n: cut.get(e) } : e))]));
+}
+
 // one part of the day: its queues planned into `budget` minutes
 function part(id, budget, o) {
   const blocks = PART_BLOCKS[id];
@@ -49,7 +74,7 @@ function part(id, budget, o) {
   const go = todo.find(e => e.id === 'struct') || todo.find(e => !e.open && (e.href || e.act)) || todo.find(e => e.open && (e.href || e.act)) || null;
   // answered today in this part (its reviews are not the warm-up's); new moves of a dated prep are learnt by their minutes, not by a count
   const answered = Math.max(0, blocks.reduce((a, b) => a + ((o.items || {})[b] || 0), 0) - (id === 'warm' ? o.reviewItems || 0 : 0));
-  const count = id === 'openings' && o.prepNeed > 0 ? 0 : ENOUGH[id] || 0;
+  const count = id === 'openings' && o.prepNeed > 0 ? 0 : enoughOf(id, budget, o.low);
   const done_ = !go || spent >= budget || (count > 0 && answered >= count);
   // minutes left: by its time, or by the answers still missing at today's speed when that is sooner; never less than a lesson that comes
   // next, which cannot be cut short
@@ -76,7 +101,7 @@ function learnOne(minutes, o) {
 // o: { hours, queues, pace, mustDos, done: { block: secs today }, reviewSecs, prepNeed, skill,
 //      items: { block: answers today }, reviewItems (the reviews among games' ones),
 //      games: [{ id, rid, start, end, reviewed, pending }] his rated games of today, oldest first (ms),
-//      last: the newest unreviewed game of any day, or null, gate: PL.ratedGate(...), breakUntil,
+//      last: the newest unreviewed game of any day, or null, gate: PL.ratedGate(...), breakUntil, low: he is below 1000 (beginnerDay),
 //      noGames: he plays no games online, learnedAt: when today's learning was done (ms) or null, five: { on, from, items }, waitFrom: ms he went to play, or 0 }
 export function day(o) {
   const shape = o.noGames ? aloneShape(o.hours) : shapeOf(o.hours), games = o.games || [], gate = o.gate || {};

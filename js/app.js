@@ -84,7 +84,7 @@ window.__appStarted = true;
 import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, resolveSet, classicBoard, LOOK_SET, skinOf, skinFontHref, skinBg } from './looks.js';
 import { initI18n, setLang, getLang, setNames, setOwnTexts, trNow, heHours, setName, oppName } from './i18n.js';
 import { initWords, WORDS_TO } from './words.js';
-import { day as planDay, followOn, shapeOf, weekFocus, learnedFirst, gameStart, wantsReview, FIVE_ITEMS, dayFacts, dayParts, keepDays } from './day.js';
+import { day as planDay, followOn, shapeOf, beginnerDay, weekFocus, learnedFirst, gameStart, wantsReview, FIVE_ITEMS, dayFacts, dayParts, keepDays } from './day.js';
 import { todayHtml, todayWaitHtml, playHtml, doneHtml, profileButton, backButton } from './todayui.js';
 import { poolSteps } from './todaywork.js';
 import * as GU from './gamesui.js';
@@ -2185,6 +2185,9 @@ function dayState() {
   goalFirst(queues, S.meta.weekGoal, weekKey()); // Your week's focus (js/weekly.js)
   const mustAll = must.map(x => { const [block, kind, mult] = MUST_AT[x.task.spar ? 'opspar' : x.key.startsWith('op:') ? 'op' : x.key] || ['tactics', 'puzzle', 1], todo = Math.max(0, x.task.target - focusDone(x)); return { x, id: 'must:' + x.key, block, kind, mult, n: todo * mult, todo, act: 'fz:' + x.key, label: x.task.label }; });
   const mustOpen = mustAll.filter(m => m.todo > 0);
+  // below 1000 the day holds less: fewer safety questions and one new opening line (js/day.js beginnerDay; Learn and Openings stay open)
+  const low = weakCoach(knownLevel() ?? myLevel()), shape = shapeOf(hours);
+  if (low) Object.assign(queues, beginnerDay(queues, { mustDos: mustOpen, minutes: noOnline() ? hours * 60 : shape.learn1 + shape.learn2, answered: ['bc', 'thr', 'rc', 'swap', 'bforce'].reduce((a, k) => a + (dl[k] || 0), 0), newMoves: newC }));
   // a dated prep may need more than Openings' share: the step grows to its new moves plus 10 minutes for the due cards (within Learn 1)
   const prepNeed = prepT && prepB.prep && !prepReview ? prepB.left * PL.paceOf(pace, 'newmove') / 60 : 0;
   // the day's rated games, the one to review, and the game rules (stop after 2 losses, a break after a loss): a choice per profile
@@ -2193,7 +2196,7 @@ function dayState() {
   const lg = S.games.find(g => !beforeProfile(g)), breakUntil = RULES && lg && S.cls[lg.id] && S.cls[lg.id].score === 0 && Date.now() - lg.end * 1000 < 3600e3 ? lg.end * 1000 + 3600e3 : 0;
   const gate = PL.ratedGate({ rules: RULES, lossRun: lossRunToday(), breakUntil, mustLeft: 0, lastUnreviewed: !!unrev });
   const skill = skillPlanEntry(must);
-  const input = () => ({ hours, queues, pace, mustDos: mustOpen, done: dl.blockSecs || {}, items: dl.blockItems || {}, reviewSecs: dl.reviewSecs || 0, reviewItems: dl.reviewItems || 0, prepNeed, skill,
+  const input = () => ({ hours, low, queues, pace, mustDos: mustOpen, done: dl.blockSecs || {}, items: dl.blockItems || {}, reviewSecs: dl.reviewSecs || 0, reviewItems: dl.reviewItems || 0, prepNeed, skill,
     games, last: unrev ? { ...dayGame(unrev), reviewed: false } : null, gate, breakUntil, learnedAt: (S.meta.learnDays || {})[today] || null,
     five: { on: (dl.five || 0) > (dl.full || 0), from: dl.fiveFrom || 0, items: itemsToday(dl) },
     waitFrom: (dl.waitFrom || 0) > (dl.waitStop || 0) && !games.some(g => g.end >= dl.waitFrom) ? dl.waitFrom : 0,   // (two stamps: daily counters merge by max)
