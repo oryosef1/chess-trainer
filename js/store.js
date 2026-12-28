@@ -314,9 +314,13 @@ const fatal = e => e && ['invalid_argument', 'quota_exceeded', 'revoked', 'not_g
 // Each page (tab, session) keeps its own layer of that record, `{ n, base, docs }`, and changes the record only inside one database transaction:
 // a database that answers late, or a second tab, never writes over another page's changes. A layer goes away when the page's own writes are
 // acknowledged, or when a later start has merged it and written the result (journalTaken), in the same transaction that keeps that result.
-// The settings' part is not in that record but in localStorage, one key per page, `{ n, base, body, sent }` (keepMeta): written at once, in the turn
-// of the save, so it is there also when the database is late or never answers, and every save of the settings can go by transaction. Only when
-// localStorage refuses it (full, blocked) do the settings go into the database's record with the rest.
+// The settings' part is kept twice, one entry per page in each: in localStorage, one key per page (keepMeta), written at once, in the turn of the save,
+// so it is there also when the database is late or never answers; and in the database under its own key, `{ sid: entry }`, changed in the same
+// transaction as the layers. Chromium puts localStorage on disk late (a browser that is killed loses its last seconds), and the database can be late
+// or broken, so neither is enough: a start reads both and takes what they say together (bothKept). An entry is
+//   { n, base, body, sent, taken }  what the page has not seen acknowledged, up to its write n
+//   { took: n }                     another page merged and wrote its changes up to n (a body with `took` has later ones too)
+//   { gone: n }                     (database) nothing of it is unsent up to n: an older localStorage entry does not count
 let holding = false, journalBase = null, jTimer = null;
 const heldKey = k => k === 'meta' || k.startsWith('deck/');
 const journal = new Map(); // key -> { key, coll, id, body, sid, n }: written or held, not yet acknowledged
@@ -374,11 +378,12 @@ export function releaseWrites(fix) {
   if (live && live.skipped) { live.skipped = false; watchOff(); watchOn(); } // (something was saved elsewhere during the merge: asked for again, as it stands now)
 }
 // ('journal:' is the record older versions of the app kept: one for all tabs, { base, docs, older })
-const jKeys = () => { const u = user ? user.uid : ''; return [cacheKey('journal2:' + u), cacheKey('journal:' + u)]; };
+const jKeys = () => { const u = user ? user.uid : ''; return [cacheKey('journal2:' + u), cacheKey('journal:' + u), cacheKey('journal2s:' + u)]; };
 function persistSoon() { clearTimeout(jTimer); jTimer = setTimeout(persistNow, 300); }
 let claims = [], claimed = false; // the layers journalLoad gave to the app; claimed: the app has merged them (journalTaken)
 const TOMBS = 20;
 let metaKept = false; // keepMeta's last answer: this page's unsent settings are in localStorage (or it has none)
+let keptN = 0; // the latest write of the settings this page has put on the device
 const keptPrefix = () => `ctJ:${jKeys()[0]}|`;
 const keptGet = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
 const keptPut = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
@@ -402,7 +407,6 @@ function takenFrom(n, here) {
 }
 // that save of ours may be on the server without our having sent it
 const handed = n => { for (const h of hist) if (h.n === n) h.sent = true; };
-let dbN = 0; // the save of the settings last put into the database's record
 // what a page that merges this one's kept settings must know: the saves that may be on the server, and (`taken`) which saves of pages before this one
 // they hold, as long as the base does not
 function unsent() {
@@ -413,62 +417,88 @@ function unsent() {
   for (let n = -1; n !== held.length;) { n = held.length; held = all.filter(c => held.includes(c) || held.some(h => h.sid !== c.sid && took(h, c))); }
   return { sent: hist.filter(h => h.sent).map(h => ({ n: h.n, body: unpackDoc(h.raw) })), ...(held.length ? { taken: held } : {}) };
 }
+// this page's unsent settings, as they are kept (null: none)
+function metaEntry() {
+  const j = journal.get('meta');
+  if (!j || j.body.__delete) return null;
+  keptN = Math.max(keptN, j.n);
+  return { n: j.n, base: journalBase, body: j.body, ...unsent() };
+}
 // -> true: this page's unsent settings are in localStorage, or it has none
 function keepMeta() {
   const key = keptPrefix() + SESSION, was = keptGet(key);
   if (was && was.took) takenFrom(was.took, d => d.key === 'meta');
-  // (what one of the two stores held may have been taken over, and the word of it is left in that store: going to the other one, it counts as sent)
-  handed(dbN);
-  const j = journal.get('meta');
-  if (!j || j.body.__delete) return drop(key);
-  if (keptPut(key, { n: j.n, base: journalBase, body: j.body, ...unsent() })) return true;
-  if (was) handed(was.n);
+  const e = metaEntry();
+  if (!e) return drop(key);
+  if (keptPut(key, e)) return true;
+  if (was) handed(was.n); // (what it held may have been taken over, with the word of it left there: it counts as sent)
   drop(key); // (an older one must not stay as if it were what this page has)
   return false;
 }
-// The kept settings of other pages that this one has merged and keeps in its own now. A record whose page wrote again meanwhile stays, with what was
-// taken counted as a save of that page's; else only { took } stays, for that page if it is still open.
+const doneUpTo = e => (e ? Math.max(e.took || 0, e.gone || 0) : 0);
+// what the two entries of a page `sid` say together, as one: the unsent settings of the later one, unless either says they are not unsent any more
+function bothKept(sid, a, b) {
+  const done = Math.max(doneUpTo(a), doneUpTo(b));
+  const [x, y] = b && b.body && !(a && a.body && a.n >= b.n) ? [b, a] : [a, b];
+  if (!x || !x.body || x.n <= done) return { n: done };
+  // (a save only the other one says may be on the server: what a page that took this one over put there for it)
+  const has = acksOf(x.base)[sid] || 0;
+  const more = ((y && y.sent && same(y.base, x.base) && y.sent) || []).filter(s => s.n > has && !(x.sent || []).some(t => t.n === s.n));
+  return more.length ? { ...x, sent: [...(x.sent || []), ...more].sort((p, q) => p.n - q.n) } : x;
+}
+// another page has merged and written what the claim `c` says this entry's page had kept: what is left of the entry. A page that wrote again meanwhile
+// keeps its changes, with what was taken counted as a save of its own; else only { took } stays, for that page if it is still open.
+function takenOf(e, c) {
+  if (e && e.took >= c.n) return e;
+  if (!e || !e.body || e.n <= c.n) return { took: c.n, ...(e && e.gone > c.n ? { gone: e.gone } : {}) };
+  return { ...e, took: c.n, sent: [...(c.base && same(e.base, c.from) ? [{ n: c.n, body: c.base }] : []), ...(e.sent || []).filter(x => x.n > c.n)] };
+}
 function takeKept() {
-  for (const c of claims.filter(c => c.key)) {
-    const r = keptGet(c.key); if (!r || !r.body) continue;
-    keptPut(c.key, r.n > c.n
-      ? { ...r, took: c.n, sent: [...(c.base && same(r.base, c.from) ? [{ n: c.n, body: c.base }] : []), ...(r.sent || []).filter(x => x.n > c.n)] }
-      : { took: c.n });
+  for (const c of claims.filter(c => c.key && !c.ls)) {
+    const e = keptGet(c.key);
+    if (e && e.body) keptPut(c.key, takenOf(e, c));
+    c.ls = true;
   }
-  claims = claims.filter(c => !c.key);
-  const left = keptKeys().map(k => [k, keptGet(k)]).filter(([, r]) => r && !r.body).sort((a, b) => b[1].took - a[1].took);
+  const left = keptKeys().map(k => [k, keptGet(k)]).filter(([, e]) => e && !e.body).sort((a, b) => doneUpTo(b[1]) - doneUpTo(a[1]));
   for (const [k] of left.slice(TOMBS)) drop(k);
 }
 function persistNow() {
   clearTimeout(jTimer); jTimer = null;
-  const [key, oldKey] = jKeys();
+  const keys = jKeys(), [key, oldKey, bothKey] = keys;
   metaKept = keepMeta();
   if (claimed && metaKept) takeKept(); // (only once ours, which holds theirs now, is there)
-  return (written = dbUpdate([key, oldKey], ([kept, old]) => {
-    const rec = kept || { layers: {}, took: {} }, out = [];
-    // the layers this start merged: what it wrote from them is in this page's layer now, in this same transaction
+  return (written = dbUpdate(keys, ([kept, old, both]) => {
+    const rec = kept || { layers: {}, took: {} }, set = both || {}, out = [];
+    // the layers this start merged: what it wrote from them is in this page's now, in this same transaction
     if (claimed) {
       for (const c of claims) {
         if (c.old !== undefined) { if (JSON.stringify(old) === c.old) out.push([oldKey, null]); continue; } // (an older version's tab wrote it since: it stays)
-        const l = !c.key && rec.layers[c.sid]; if (!l) continue; // (c.key: of localStorage, takeKept)
+        if (c.key) { set[c.sid] = takenOf(set[c.sid], c); continue; }
+        const l = rec.layers[c.sid]; if (!l) continue;
         l.docs = l.docs.filter(d => d.n > c.n); // (that page is still open and wrote again meanwhile)
         // (its base stays the server version it was: the server may not have the taken work yet. What was taken counts as a save of that page's)
         if (l.docs.length) l.sent = [...(c.base && same(l.base, c.from) ? [{ n: c.n, body: c.base }] : []), ...(l.sent || []).filter(x => x.n > c.n)]; else delete rec.layers[c.sid];
         rec.took[c.sid] = { n: c.n };
       }
-      claims = claims.filter(c => c.key); claimed = claims.length > 0; // (localStorage's wait while ours could not be kept there)
+      claims = claims.filter(c => c.key && !c.ls); claimed = claims.length > 0; // (localStorage's wait while ours could not be kept there)
     }
+    if (set[SESSION] && set[SESSION].took) { takenFrom(set[SESSION].took, d => d.key === 'meta'); metaKept = keepMeta(); }
     const took = rec.took[SESSION];
     if (took) {
-      takenFrom(took.n, d => d.key !== 'meta' || !metaKept); // (settings kept in localStorage were not in the layer that was taken)
+      takenFrom(took.n, d => d.key !== 'meta');
       delete rec.took[SESSION];
     }
-    const docs = [...journal.values()].filter(d => d.key !== 'meta' || !metaKept);
-    if (docs.length) rec.layers[SESSION] = { n: Math.max(...docs.map(d => d.n)), base: journalBase, docs, ...(metaKept ? {} : unsent()) };
+    const docs = [...journal.values()].filter(d => d.key !== 'meta');
+    if (docs.length) rec.layers[SESSION] = { n: Math.max(...docs.map(d => d.n)), base: journalBase, docs };
     else delete rec.layers[SESSION];
-    if (!metaKept) dbN = (journal.get('meta') || {}).n || dbN;
-    rec.took = Object.fromEntries(Object.entries(rec.took).sort((a, b) => b[1].n - a[1].n).slice(0, 20));
-    out.push([key, Object.keys(rec.layers).length || Object.keys(rec.took).length ? rec : null]);
+    rec.took = Object.fromEntries(Object.entries(rec.took).sort((a, b) => b[1].n - a[1].n).slice(0, TOMBS));
+    const mine = metaEntry();
+    if (mine) set[SESSION] = mine; else if (keptN) set[SESSION] = { gone: keptN }; else delete set[SESSION];
+    for (const gone of [true, false]) { // (the two kinds of mark apart: many of the first must not push out the second)
+      const marks = Object.entries(set).filter(([, e]) => !e.body && !!e.gone === gone).sort((a, b) => doneUpTo(b[1]) - doneUpTo(a[1]));
+      for (const [sid] of marks.slice(TOMBS)) delete set[sid];
+    }
+    out.push([key, Object.keys(rec.layers).length || Object.keys(rec.took).length ? rec : null], [bothKey, Object.keys(set).length ? set : null]);
     return out;
   }).catch(() => false));
 }
@@ -479,16 +509,19 @@ if (typeof document !== 'undefined') document.addEventListener('visibilitychange
 // answered within `ms`: they then stay on the device and a later start merges them. All stay until journalTaken says the app has merged and written them.
 export async function journalLoad(ms = IDB_MS) {
   const got = await within(dbRead(jKeys()).catch(() => null), ms, null);
-  const [rec, old] = got || [], found = [], layers = [];
+  const [rec, old, both] = got || [], found = [], layers = [];
   claims = []; claimed = false; taken = [];
   if (old) {
     for (const l of [...(old.older || []), old]) if (l.docs && l.docs.length) found.push({ base: l.base, docs: l.docs });
     claims.push({ old: JSON.stringify(old) });
   }
   for (const [sid, l] of Object.entries((rec && rec.layers) || {})) if (sid !== SESSION && l.docs && l.docs.length) layers.push({ sid, l });
-  for (const key of keptKeys()) {
-    const sid = key.slice(keptPrefix().length), r = keptGet(key);
-    if (sid !== SESSION && r && r.body) layers.push({ sid, key, l: { n: r.n, base: r.base, docs: [{ key: 'meta', coll: null, id: 'meta', body: r.body, sid, n: r.n }], sent: r.sent, taken: r.taken } });
+  const prefix = keptPrefix();
+  for (const sid of new Set([...keptKeys().map(k => k.slice(prefix.length)), ...Object.keys(both || {})])) {
+    if (sid === SESSION) continue;
+    const key = prefix + sid, a = keptGet(key), b = both && both[sid], e = bothKept(sid, a, b);
+    if (e.body) layers.push({ sid, key, l: { n: e.n, base: e.base, docs: [{ key: 'meta', coll: null, id: 'meta', body: e.body, sid, n: e.n }], sent: e.sent, taken: e.taken } });
+    else if ((a && a.body) || (b && b.body)) claims.push({ key, sid, n: e.n, base: null, from: null }); // (the other of the two still says unsent: put right)
   }
   const inOthers = layers.flatMap(x => x.l.taken || []);
   for (const { sid, key, l } of layers.sort((a, b) => a.l.n - b.l.n)) {
@@ -712,14 +745,18 @@ export const onNewEpoch = f => { reloadPage = f; };
 function dropWrites() {
   deferred.clear(); clearTimeout(flushTimer); flushTimer = null;
   for (const q of queue.values()) { q.body = null; clearTimeout(q.timer); }
-  queue.clear(); journal.clear(); hist = []; dels = {}; claims = []; taken = []; holding = false; clearTimeout(jTimer); jTimer = null; emit();
+  queue.clear(); journal.clear(); hist = []; dels = {}; claims = []; taken = []; holding = false; keptN = 0; clearTimeout(jTimer); jTimer = null; emit();
 }
 function newEpoch() {
   if (leaving) return;
   leaving = true; ready = false; unlisten(); dropWrites(); drop(keptPrefix() + SESSION);
   try { localStorage.removeItem(fullKey()); } catch (e) { /* no storage */ } // (the copy on this device is of what was erased: the server is read)
-  const [key] = jKeys();
-  written = dbUpdate([key], ([rec]) => { if (!rec) return []; delete rec.layers[SESSION]; return [[key, rec]]; }).catch(() => false);
+  const [key, , bothKey] = jKeys();
+  written = dbUpdate([key, bothKey], ([rec, both]) => {
+    if (rec) delete rec.layers[SESSION];
+    if (both) delete both[SESSION];
+    return [...(rec ? [[key, rec]] : []), ...(both ? [[bothKey, both]] : [])];
+  }).catch(() => false);
   within(written, IDB_MS, false).then(() => reloadPage());
 }
 // ---- the settings are listened to, to show what another device did ----

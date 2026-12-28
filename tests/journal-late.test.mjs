@@ -20,7 +20,9 @@ process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
 const ref = () => ({ get: async () => ({ exists: false }), set: async () => {}, delete: async () => {}, collection: () => ({ doc: ref }) });
 globalThis.__fb = { currentUser: async () => ({ uid: 'u1' }), db: { doc: ref } };
 const KEY = 'app:journal:u1', KEY2 = 'app:journal2:u1'; // (KEY: the one record older versions of the app kept)
+const KEY3 = 'app:journal2s:u1'; // (the settings' part, beside the layers)
 const mine = disk => Object.values((disk.get(KEY2) || { layers: {} }).layers);
+const unsent = disk => Object.values(disk.get(KEY3) || {}).filter(e => e.body);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // disk: what is kept. The database opens when answer() is called.
@@ -75,7 +77,7 @@ test('answers late: the start goes on, nothing is written over the record, and i
   answer();
   await sleep(50);
   assert.deepEqual(disk.get(KEY), before, 'the older record is as it was');
-  assert.deepEqual(mine(disk).map(keys), [['meta']]);
+  assert.deepEqual(unsent(disk).map(e => setting(e.body).goal), [3]);
 
   // the next start reads both, the older first
   const next = await start(disk);
@@ -88,6 +90,7 @@ test('answers late: the start goes on, nothing is written over the record, and i
   await sleep(400);
   assert.equal(disk.get(KEY), null);
   assert.deepEqual(mine(disk), []);
+  assert.deepEqual(unsent(disk), []);
 });
 
 test('answers late in a start that changed nothing but the base: the older record is still there', async () => {

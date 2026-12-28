@@ -589,16 +589,19 @@ are then asked for once more, since another device may have saved meanwhile; oth
 
 **A stale start never overwrites the other device.** Until the server's copy is merged in, the settings and every deck document (review items and the
 move-card maps) are held, not written (`store.holdWrites`), never released by a timer; each such write is also kept on the device from the moment it is
-made until the server has it (the journal: one layer per page, with the settings it started from; the deck's part in the kv store, key
-`journal2:<uid>` per profile, the settings' part in localStorage, one key `ctJ:<that key>|<page id>` per page). Games and reviews are not held:
+made until the server has it (the journal: one layer per page, with the settings it started from, in the kv store under `journal2:<uid>` per profile).
+**The unsent settings are kept twice**, per page: in localStorage (`ctJ:<that key>|<page id>`, written in the turn of the save, so it is there when the
+database is late or silent) and in the kv store (`journal2s:<uid>`, `{ page id: entry }`, in the same transaction as the layers). Chromium writes
+localStorage to disk late, so a killed browser loses its last seconds there; the database can be late or broken. A start reads both (`bothKept`): the
+body with the higher write number, once, unless either says those writes are no longer unsent (`{ took: n }`: another page merged them; `{ gone: n }`,
+database only: its page sent or dropped them). What is in localStorage counts against the origin's quota (about 5 MB; one record measured 17-30
+thousand characters). Games and reviews are not held:
 the SDK's persistent cache keeps each write it is handed, so a newer version of one is handed to it at once, not queued behind a write that waits for
 the network. Closing the app offline loses
 nothing: the next start merges the layers with what it loads (`applyJournal`, newest first) and writes the result. A layer goes only once a start has
 merged and written it (`store.journalTaken`): in the database in one transaction; in localStorage the start first writes its own key, which holds what it
-took, then cuts the other page's down to the number taken (`{ took }`, the latest 20 stay, for a page that is still open). The settings are there because
-localStorage is written in the turn of the save and answers when the database is late or silent; what is in it counts against the origin's quota (about
-5 MB; one record measured 17-30 thousand characters). A database that answers late or never holds no start up, and until it answers, a deck write is handed to the SDK at
-once as well. The merge is `js/merge.js` (pure, `tests/merge.test.mjs`):
+took, then cuts the other page's down to the number taken (`{ took }`, the latest 20 stay, for a page that is still open). A database that answers late
+or never holds no start up, and until it answers, a deck write is handed to the SDK at once as well. The merge is `js/merge.js` (pure, `tests/merge.test.mjs`):
 cards and deck items go one by one to the later review (`last`; a tie: more reviews, then learned earlier; a retired item beats a live one), in place so an
 open drill holds the live item; a card or item only one side has is kept; the settings go three ways (the copy the start began from, ours, the server's).
 Where both sides changed a settings field: counters add the work of both (`xp.total`, `xp.today` on one day, `puz`/`calc` `games`/`solved`, `rush.runs`);
@@ -610,11 +613,14 @@ value, written last): a rating or other number both sides changed (`puz.rating`,
 its counters again and put old values over newer ones. So each page has an id (`<device>.<random>`) and numbers its writes (rising time): the settings
 carry `acks` (page id -> latest number; merged as the highest; the latest 16 pages and the latest of 8 devices are kept), a deck document carries `wt`
 (the number of the write that made it), and `dels` names the deck documents deleted lately (100). A layer's settings are dropped when `acks` has them;
-when `acks` has an earlier write of that page, only what came after it counts. A deck document with `wt` equal to the kept number is skipped; with a
+when `acks` has an earlier write of that page, only what came after it counts. A page that `acks` no longer names counts as covered unless 16 later
+pages are there, which may have pushed it out (`covers`: a tab open for days does not count its own saves again). A deck document with `wt` equal to the kept number is skipped; with a
 later one it wins a tie and is not deleted by the older change. A backup is imported without the three. What an older version of the app kept or wrote
 has no numbers and is merged as before. Still possible: two tabs that start at the very same moment and merge the same layer can count it twice if one
-of their writes is then lost. `tests/journal-proof.test.mjs` runs thousands of random histories (lost writes, no answers, a late database, two tabs,
-another device) over the real store, merge and `applyJournal`.
+of their writes is then lost; a save the server took without answering, whose proof 16 later sessions pushed out before this device heard of it, counts
+twice; a browser killed within moments of a save, before either copy is on disk, loses it; and a browser killed seconds after a start took a kept save
+over, followed by a start whose database does not answer in time, can count it twice. `tests/journal-proof.test.mjs` runs thousands of random histories (lost writes, no answers, a late database, two tabs,
+another device, killed browsers with localStorage behind, full storage, tabs left open) over the real store, merge and `applyJournal`.
 **An open app catches up** (`catchUp` in `js/app.js`): when the browser says it is offline, and at the first tap, key or return to the front after 10
 minutes without one, the same writes are held. A try (`readSince`) waits for the writes already on their way (`store.writesSettled`, 10 s; the server's copy
 holds them, so the base must too), then reads the settings alone, one document. As this device knows them (`merge.js equalDoc`, whatever the key order):
@@ -627,8 +633,8 @@ repeated. So that the settings tell of a deck change too (a wrong answer or a ca
 server's version first (`commitMeta` in `js/store.js`): the version this page last had is written over as it is, any other is merged with ours three
 ways, from the version both grew from, and the result is this page's new base. A save whose answer was lost finds its number in `acks` and is not
 counted again. Writes the SDK still holds (an older version's, a page's without its database) are waited for first. A transaction does not work
-offline or without an answer (15 s): the save stays in the journal and goes the same way later. Where localStorage refuses the save, it is kept in the
-device's database, and where that does not work either it is a plain write, as older versions make it: then only the SDK's queue can keep it, and such a
+offline or without an answer (15 s): the save stays in the journal and goes the same way later. Where localStorage refuses the save, the database's copy
+keeps it, and where that does not work either it is a plain write, as older versions make it: then only the SDK's queue can keep it, and such a
 page can replace a save it has not heard of yet. A transaction leaves the SDK's local
 copy as it was, so the listener brings it up to date, or the document is read. Tabs of one device take over each other's kept saves at a start: a
 layer keeps a list of what it took over (`taken`), so that work is counted once whichever tab's save arrives.
