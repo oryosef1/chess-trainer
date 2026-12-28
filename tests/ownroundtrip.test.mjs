@@ -92,8 +92,9 @@ test('Save as PGN and back: the same lines and names, but where the file has two
         if (!page.some(k => docs[k])) continue;
         const parts = page.map(k => state.get(k)).map(s => ({ name: s.T.name, side: s.T.side, P: s.P, ans: s.a && s.a.ans, also: s.a && s.a.also }));
         const text = openingPgn(parts, 5), back = now(read(text, { docs: {}, startersOff, now: 9000, imp: 'x' }).writes);
-        const after = [...back.values()].flatMap(s => s.P);
-        const side = parts[0].side;
+        // (of this page's colour, and as above: a White brought back with another first move has no Open Sicilian beside it)
+        const side = parts[0].side, e4 = back.get('white').P[0]?.moves.split(' ')[0] === 'e4';
+        const after = [...back].filter(([k, s]) => s.T.side === side && (e4 || k !== 'najdorf')).flatMap(([, s]) => s.P);
         // where the file itself has two moves of the side in one position (lines meet there by another move order), one of them is asked
         // and the other counts too: a line with that other move is not a line of its own (spec, "Two answers in one position?")
         const answers = list => { const m = new Map(); for (const P of list) { const mv = P.moves.split(' '), { pos } = walkPiece(P); for (let i = side === 'w' ? 0 : 1; i < mv.length; i += 2) (m.get(pos[i]) || m.set(pos[i], new Set()).get(pos[i])).add(mv[i]); } return m; };

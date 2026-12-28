@@ -16,6 +16,8 @@ const pause = () => new Promise(r => setTimeout(r, 0));
 // a chapter's name, as its list row and its warnings show it (the player's own words are never translated; "Chapter 2" is the app's)
 const nameAttr = name => (/^Chapter \d+$/.test(name) ? '' : ' data-notr');
 
+// would the choice about the starter lines that `p` does not show add lines, or bring the app's back? args: planImport's
+export const otherAdds = (p, args) => { const q = planImport({ ...args, startersOff: !p.off }); return q.lines > 0 || q.back > 0; };
 export const STOPS = "In the openings these lines go into, the app's lines stop. Their progress is kept.";
 
 // the "things to know" of a plan, each a sentence; one about a chapter is { name, text }: its name (as the list shows it) and what of it
@@ -155,7 +157,8 @@ export function importSheet(o) {
     const notesOf = p => {
       const docs = o.docs(), have = o.notes(), by = [], moves = new Set();
       for (const k of p.over ? [] : p.placed) {
-        const all = notesFor(chapters, o.pieces(k, p.writes[k] || docs[k])), fresh = freshNotes(have[k] || [], all), n = p.writes[k] ? all : fresh;
+        const all = notesFor(chapters, o.pieces(k, p.writes[k] || docs[k])), fresh = freshNotes(have[k] || [], all);
+        const n = Object.values(p.writes[k]?.lines || {}).some(e => e.imp === imp) ? all : fresh; // (all of them only beside new lines)
         if (!n.size) continue;
         by.push([k, n]);
         for (const key of fresh.keys()) moves.add(key);
@@ -176,10 +179,11 @@ export function importSheet(o) {
       if (p.over && !shown) { shown = true; $('oichs').open = true; }
       const colors = new Set(open.filter(c => c.on).map(c => c.color));
       press('oicolor', colors.size === 1 ? [...colors][0] : '');
-      // the choice stays on a file whose lines the app's already hold: with the app's off, they would be added as his
-      const could = !!o.starters && !p.lines && !p.over && !p.off && p.have > 0 && planImport({ chapters, trees: o.trees(), docs: o.docs(), startersOff: true, imp }).lines > 0;
-      $('oistartrow').hidden = !(o.starters && (p.lines || p.over || could));
-      $('oistartsay').hidden = $('oistartrow').hidden || !p.off;
+      // the choice is there whenever the other one would add something: a file whose lines the app's already hold (with the app's off they
+      // would be added as his), or one that only the other choice has a place for
+      const could = !!o.starters && !p.lines && !p.over && otherAdds(p, { chapters, trees: o.trees(), docs: o.docs(), imp });
+      $('oistartrow').hidden = !(o.starters && (p.lines || p.over || p.back || could));
+      $('oistartsay').hidden = $('oistartrow').hidden || !p.off || !(p.lines || p.over);
       set($('oistartsay'), STOPS);
       press('oistart', p.off ? 'off' : 'keep');
       set($('oichsum'), `Chapters: ${on} of ${open.length}`);
@@ -196,10 +200,11 @@ export function importSheet(o) {
       const stops = p.lines ? stopsHtml(p.stops) : '';
       $('oistops').hidden = !stops;
       html($('oistops'), stops);
-      $('oiadd').hidden = !p.lines && !alone;
+      $('oiadd').hidden = !p.lines && !alone && !p.back;
       // nothing to add as the page stands: the way on is another file (or a choice above)
       $('oiagain').hidden = !$('oiadd').hidden || (open.length > 0 && !on) || (!!p.over && open.length > 1);
       if (p.lines) set($('oiadd'), p.lines === 1 ? `Add ${n} line` : `Add ${n} lines`);
+      else if (p.back) set($('oiadd'), "Bring back the app's lines"); // (Keep, over lines that are here already)
       else if (alone) set($('oiadd'), alone === 1 ? `Add ${num(alone)} note` : `Add ${num(alone)} notes`);
     };
     const row = i => {
@@ -217,7 +222,7 @@ export function importSheet(o) {
     $('oiagain').onclick = () => { text = ''; start(); $('oiinput').click(); }; // (the text that gave nothing does not come back)
     $('oiadd').onclick = () => {
       const p = plan(), add = notesOf(p); // (again: his changes may have arrived from another device meanwhile)
-      if (!p.lines && !add.count) return update();
+      if (!p.lines && !add.count && !p.back) return update();
       const have = o.notes(), noted = [], added = new Set();
       let left = 0;
       for (const [k, notes] of add.by) {
@@ -234,8 +239,8 @@ export function importSheet(o) {
     const keys = Object.keys(p.writes), next = p.lines ? o.learn(keys, imp) : null, known = next === 'known';
     const go = known ? () => o.open(keys[0]) : next;
     const said = !notes ? '' : notes === 1 ? `${num(notes)} note added.` : `${num(notes)} notes added.`;
-    const head = p.lines ? (p.lines === 1 ? `${num(p.lines)} line added.` : `${num(p.lines)} lines added.`) : said || 'No notes added.';
-    s.paint(head, `${p.lines && said ? `<p class="oinote">${said}</p>` : ''}${left ? `<p class="oinote">${left === 1 ? '1 note does not fit and is left out.' : `${num(left)} notes do not fit and are left out.`}</p>` : ''}${known ? `<p class="oinote">${p.lines === 1 ? 'You know this line already.' : 'You know these lines already.'}</p>` : ''}<div class="shacts">${go ? `<button type="button" id="oilearn">${known ? 'Open the opening' : 'Learn the next line'}</button>` : ''}<button type="button" class="alt" id="ownundo">Undo</button></div>`);
+    const head = p.lines ? (p.lines === 1 ? `${num(p.lines)} line added.` : `${num(p.lines)} lines added.`) : p.back ? "The app's lines are asked too." : said || 'No notes added.';
+    s.paint(head, `${(p.lines || p.back) && said ? `<p class="oinote">${said}</p>` : ''}${left ? `<p class="oinote">${left === 1 ? '1 note does not fit and is left out.' : `${num(left)} notes do not fit and are left out.`}</p>` : ''}${known ? `<p class="oinote">${p.lines === 1 ? 'You know this line already.' : 'You know these lines already.'}</p>` : ''}<div class="shacts">${go ? `<button type="button" id="oilearn">${known ? 'Open the opening' : 'Learn the next line'}</button>` : ''}<button type="button" class="alt" id="ownundo">Undo</button></div>`);
     if (go) $('oilearn').onclick = () => { s.close(); go(); };
     $('ownundo').onclick = () => { undo(); s.close(); };
   };

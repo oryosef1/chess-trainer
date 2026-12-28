@@ -32,6 +32,8 @@ const DRAGON = { name: 'dragon.json', mimeType: 'application/json', buffer: Buff
 // a chapter with the name of lines the app has: it stays as the file writes it, in Hebrew too
 const KNIGHTS = '[ChapterName "Two Knights"]\n[Orientation "white"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. d3 Bc5 5. c3 d6 (5... a6 6. b4 Ba7) 6. b4 Bb6 *';
 const SECOND = tags(`${MARK} second`, '[Orientation "white"]\n') + '1. e4 e5 2. Bc4 Nc6 3. Qf3 *';
+const C4 = tags(`${MARK} third first move`, '[Orientation "white"]\n') + '1. c4 e5 2. Nc3 *';
+const VIENNA = tags(`${MARK} knight`, '[Orientation "white"]\n') + '1. e4 e5 2. Nc3 Nc6 3. g3 *';
 
 // two chapters of some 600 lines each, more than 1000 together: Black's answers branch (10, then every one, then three), White plays one move
 function bigStudy() {
@@ -69,7 +71,7 @@ export async function ownimport({ url, browser }) {
   let fails = 0;
   const check = (name, ok, info = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ownimport: ${name}${ok ? '' : '  <= ' + String(info).slice(0, 400)}`); };
   const only = process.env.CT_ONLY ? process.env.CT_ONLY.split(',') : null, shots = process.env.CT_SHOTS || null;
-  const ign = [...opponentNames(), ...NAMES.map(cleanName), `${MARK} second`, `${MARK} other first move`, `${MARK} study`, MARK, 'PGN'];
+  const ign = [...opponentNames(), ...NAMES.map(cleanName), `${MARK} second`, `${MARK} other first move`, `${MARK} third first move`, `${MARK} knight`, `${MARK} study`, MARK, 'PGN'];
   const big = bigStudy();
 
   for (const [dev, phone, lang] of DEVICES) {
@@ -147,7 +149,7 @@ export async function ownimport({ url, browser }) {
         await open(); await paste(STUDY);
         s = await sheet();
         const pressed = () => page.evaluate(() => document.querySelector('#oistart [aria-pressed="true"]')?.dataset.v);
-        check(`${dev} a few lines do not cover an opening: the starter lines are kept unless he turns them off`, (await pressed()) === 'keep' && (!en || s.title === '3 lines in 2 chapters'), JSON.stringify([await pressed(), s.title]));
+        check(`${dev} a few lines do not cover an opening: the starter lines are kept unless he turns them off`, (await pressed()) === 'keep' && (!en || s.title === '5 lines in 3 chapters'), JSON.stringify([await pressed(), s.title]));
         await snap('report-kept'); await fine('the report');
         await tap('#oistart [data-v="off"]');
         s = await sheet();
@@ -211,6 +213,7 @@ export async function ownimport({ url, browser }) {
         await snap('switch'); await fine('the switch', '#view');
         await tap('#view #ownbase'); await sleep(900);
         const withStarters = (await lines()).white;
+        check(`${dev} on: every line of the app's is there whole`, before.white.every(m => withStarters.some(x => !x.own && x.moves === m.moves)), JSON.stringify(before.white.filter(m => !withStarters.some(x => x.moves === m.moves)).slice(0, 3)));
         // (his line may now be the start of one of the app's: then that one plays it)
         check(`${dev} on: the app's lines are asked again, his move stays`, withStarters.some(x => !x.own) && withStarters.some(x => `${x.moves} `.startsWith('e4 e5 Nf3 Nc6 Bc4 Bc5 c3 ')) && (await sw()) === 'true', JSON.stringify([withStarters.length, await sw()]));
         await openFold(page, 'opmore'); await tap('#view #ownbase'); await sleep(900);
@@ -262,8 +265,11 @@ export async function ownimport({ url, browser }) {
         // 7. a file that another move of his blocks altogether: the true reason, never "no lines found"
         await open(); await paste(SECOND); await tap('#oiadd'); await tap('#ownx');
         await open(); await paste(D4);
+        check(`${dev} 1.d4 after an import that starts with the app's 1.e4 is added`, !en || (await addLabel()) === 'Add 1 line', await addLabel());
+        await tap('#oiadd'); await tap('#ownx');
+        await open(); await paste(C4);
         s = await sheet();
-        check(`${dev} all blocked: said why, and no Add`, !(await addLabel()) && s.main.join() === 'oiagain' && (!en || (s.title === 'Nothing new to add.' && s.text.includes('1 line starts with 1.d4 and is left out: your first move is 1.e4.'))), JSON.stringify(s));
+        check(`${dev} all blocked: said why, and no Add`, !(await addLabel()) && s.main.join() === 'oiagain' && (!en || (s.title === 'Nothing new to add.' && s.text.includes('1 line starts with 1.c4 and is left out: your first move is 1.d4.'))), JSON.stringify(s));
         await snap('blocked'); await fine('all blocked');
         await tap('#ownx');
 
@@ -317,6 +323,59 @@ export async function ownimport({ url, browser }) {
         await go(route2, 1500); await snap('keep-opening'); await fine('the opening page with both first moves', '#view');
         await go('openings', 1500); await snap('keep-openings'); await fine('Openings with both first moves', '#view');
         await go('today', 1500); await snap('keep-today');
+
+        // 11. two first moves of his, the starter lines switched off: one of his lines is not asked then, and the row says so
+        const fresh = async () => { await page.goto(`${url}/?dev&fresh#today`); await page.reload(); await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 90000 }); await sleep(1200); };
+        const row = async () => { await openFold(page, 'opmore'); await page.evaluate(() => document.querySelector('#view #ownbase').scrollIntoView({ block: 'center' })); await sleep(300); return page.evaluate(() => document.querySelector('#view #ownbase').closest('.item, .set, div').innerText.replace(/\s+/g, ' ')); };
+        await fresh();
+        await open(); await paste(`${VIENNA}\n\n${D4}`); await tap('#oiadd'); await tap('#ownx');
+        await go(await page.evaluate(() => window.__ct.TREES.white.route), 1500);
+        await row(); await tap('#view #ownbase'); await sleep(900);
+        const said2 = await row();
+        check(`${dev} off with two first moves of his: the row says one of them is not asked`, !en || said2.includes('Off: only your own lines are asked. 1 of your lines plays another move and is not asked.'), said2);
+        check(`${dev} and one of the two is asked`, (await lines()).white.map(x => x.moves.split(' ')[0]).join() === 'e4', JSON.stringify((await lines()).white));
+        await snap('off-hides'); await fine('the switch off with a line not asked', '#view');
+
+        // 12. the same file again with Keep, after Turn off: the button says what it brings back, and it does
+        await fresh();
+        await open(); await paste(VIENNA); await tap('#oistart [data-v="off"]'); await tap('#oiadd'); await tap('#ownx');
+        await open(); await paste(VIENNA);
+        s = await sheet();
+        check(`${dev} the same file again: here already, Turn off stays`, !(await addLabel()) && (await pressed()) === 'off' && (!en || s.title === 'You have these lines already.'), JSON.stringify([await pressed(), s.title]));
+        await snap('again'); await fine('the same file again');
+        await tap('#oistart [data-v="keep"]');
+        check(`${dev} Keep: one button to bring the app's lines back`, (await sheet()).main.join() === 'oiadd' && (!en || (await addLabel()) === "Bring back the app's lines"), JSON.stringify([(await sheet()).main, await addLabel()]));
+        await snap('bring-back'); await fine('the button that brings the app\'s lines back');
+        await tap('#oiadd');
+        s = await sheet();
+        check(`${dev} brought back: said`, !en || s.title === "The app's lines are asked too.", s.title);
+        await snap('brought-back'); await fine('the app\'s lines brought back');
+        const all = (await lines()).white;
+        check(`${dev} and they are whole beside his`, starters.every(m => all.some(x => !x.own && x.moves === m)) && all.some(x => x.own), JSON.stringify([starters.length, all.length]));
+        await tap('#ownx');
+
+        // 13. Turn off a 1.d4 file, then a 1.e4 file: nothing to add with the app's lines off, and Keep is still offered, which adds
+        await fresh();
+        await open(); await paste(D4); await tap('#oistart [data-v="off"]'); await tap('#oiadd'); await tap('#ownx');
+        await open(); await paste(VIENNA);
+        s = await sheet();
+        check(`${dev} another first move than his file's, the app's off: nothing to add, and the choice is there`, !(await addLabel()) && (await pressed()) === 'off' && await page.evaluate(() => !document.querySelector('#oistartrow').hidden), JSON.stringify([await pressed(), s.title]));
+        await snap('other-choice'); await fine('the choice where only Keep adds');
+        await tap('#oistart [data-v="keep"]');
+        check(`${dev} Keep there: a button that adds`, !!(await addLabel()), JSON.stringify(await sheet()));
+        await snap('other-choice-keep'); await fine('Keep chosen where only it adds');
+        await tap('#ownx');
+
+        // 14. a file kept by an older version (nothing marked), the switch on: none of the app's lines is asked, and the row does not say they are
+        await fresh();
+        await open(); await paste(D4); await tap('#oiadd'); await tap('#ownx');
+        await page.evaluate(() => { const d = window.__ct.S.deck['own-white-s']; delete d.picks; d.base = { on: true, at: Date.now() }; for (const e of Object.values(d.lines)) delete e.ks; });
+        // (starting a gambit works every tree out again; a fresh profile is not kept over a reload)
+        await go(await page.evaluate(() => window.__ct.TREES.evans.route), 1200); await tap('#gstart'); await sleep(900);
+        await go(await page.evaluate(() => window.__ct.TREES.white.route), 1500);
+        const said3 = await row();
+        check(`${dev} an older file in place of the app's lines: the row says so`, (await lines()).white.every(x => x.own) && (!en || said3.includes("Your file's lines are asked instead of the app's.")), JSON.stringify([said3, (await lines()).white]));
+        await snap('instead'); await fine('the switch on with the file instead', '#view');
         check(`${dev} no page or console error`, errs.list.length === 0, errs.list.join(' | '));
       } catch (e) { check(`${dev} the walk on a fresh profile ran`, false, e.message.split('\n')[0]); await snap('broke'); }
       await d.close();

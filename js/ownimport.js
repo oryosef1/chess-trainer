@@ -4,7 +4,7 @@
 //   linesOfChapter(chapter, color)   -> { lines: [{ m: 'e4 e5 Nf3', name }], marked, more }   more: it stopped at LINE_CAP lines
 //   readLines(chapters)              -> the same for every chapter, in slices, so the page stays alive
 //   planImport({ chapters, trees, docs, startersOff, starters, now, imp }) -> what "Add" would write, and what the report says
-import { applyOwn, cleanName, cleanLineName, emptyDoc, heeded, leadsTo, lineKey, plyText } from './own.js';
+import { applyOwn, choose, cleanName, cleanLineName, emptyDoc, heeded, leadsTo, lineKey, plyText } from './own.js';
 import { walkPiece } from './cards.js';
 import { NOTE_LEN } from './learnown.js';
 
@@ -263,9 +263,18 @@ function covers(app, mine, side) {
 // starters: the app's lines in these trees are starter lines, which he may turn off or keep (not when they are the profile's own repertoire).
 // Kept ones stay whole: the lines written are marked (ks, fileAnswers in js/own.js).
 // startersOff: true | false as he chose, or 'auto' (he has not): off only when every opening the lines go into is covered, or off
-// already. off (in what is returned): which it was
-export function planImport({ chapters, trees: all, docs = {}, startersOff = false, starters = true, now = Date.now(), imp = 'i' + now.toString(36) }) {
-  const res = { off: startersOff === true, lines: 0, chapters: 0, writes: {}, placed: [], over: null, had: 0, more: false, rows: {}, left: [], also: 0, both: 0, kept: 0, stops: { n: 0, at: null }, marked: 0, have: 0, noPlace: 0, setup: 0, variant: 0, bad: [], colors: new Set() };
+// already, and Keep would hold no line that off leaves out. off (in what is returned): which it was
+// back: the app's lines that Keep asks again in openings where lines of a file are already (base.ks). With no new line it is written
+// only by a tap: Keep, or the button that says it (never for an opening he switched off and did not choose here)
+export function planImport(args) {
+  if (args.startersOff !== 'auto') return planned(args, !args.startersOff);
+  const off = planned({ ...args, startersOff: 'auto' }, false);
+  if (!off.off || !off.lost.size) return off;
+  const keep = planned({ ...args, startersOff: false }, false);
+  return [...off.lost].some(m => !keep.lost.has(m)) ? keep : off;
+}
+function planned({ chapters, trees: all, docs = {}, startersOff = false, starters = true, now = Date.now(), imp = 'i' + now.toString(36) }, chosen) {
+  const res = { back: 0, lost: new Set(), off: startersOff === true, lines: 0, chapters: 0, writes: {}, placed: [], over: null, had: 0, more: false, rows: {}, left: [], also: 0, both: 0, kept: 0, stops: { n: 0, at: null }, marked: 0, have: 0, noPlace: 0, setup: 0, variant: 0, bad: [], colors: new Set() };
   const by = new Map(), groups = new Map(); // tree -> Map(hash -> line)
   const trees = all.filter(t => !t.off); // (off: a gambit not started. Nothing is written to it)
   for (const ch of chapters) {
@@ -321,7 +330,7 @@ export function planImport({ chapters, trees: all, docs = {}, startersOff = fals
   };
   for (const [T, map] of [...by].sort((a, b) => (b[0].key === 'white') - (a[0].key === 'white'))) {
     if (T.key === 'najdorf' && first !== 'e4') {
-      for (const L of map.values()) { res.rows[L.ch].left++; leave(L, 0, first, false, true); }
+      for (const L of map.values()) { res.rows[L.ch].left++; res.lost.add(L.m); leave(L, 0, first, false, true); }
       continue;
     }
     // (doc: as it counts. A line a later "no" turned off is not here: brought again by a file, it comes back)
@@ -340,20 +349,31 @@ export function planImport({ chapters, trees: all, docs = {}, startersOff = fals
       out.lines[h] = { m: L.m, n: L.n, g: L.g, src: 'pgn', at, i: i++, imp, ...(off ? { so: true } : starters ? { ks: true } : {}) };
       last = Math.max(last, at);
     }
-    // turned off, or stamped anew when another import had done it (so an Undo of that one on another device does not turn them on over
-    // this one). Off by his own switch (no imp): left as he set it
-    const was = doc.base && doc.base.on === false;
-    if (i && off && !(was && !doc.base.imp)) {
-      const at = Math.max(now, ((doc.base && doc.base.at) || 0) + 1);
-      out.base = { on: false, at, imp: was ? doc.base.imp : imp };
-      last = Math.max(last, at);
+    // Turn off: this import's choice (js/own.js baseFrom: the latest one still standing says where the switch is)
+    if (i && off) {
+      Object.assign(out, choose(raw, imp, false, false, now));
+      last = Math.max(last, out.base.at);
+    }
+    // Keep: its choice too. Over lines of a file that are here, the app's lines whole again beside all of them (whole: on a file again, or
+    // beside lines an old version saved unmarked; js/own.js baseFrom adds the Turn off before it). With new lines only, it is listed when
+    // something was chosen before (a later Undo of that needs it)
+    let back = 0;
+    if (starters && !off && (chosen || out.base?.on !== false)) {
+      const old = Object.values(doc.lines || {}).filter(e => !e.off && e.src === 'pgn'), here = old.length > 0;
+      const kept = { ...out, ...choose(raw, imp, true, !i || old.some(e => !e.ks && !e.so), now) };
+      if (here) {
+        const whole = d => new Set((applyOwn(T.P, T.order, d, T)?.P || T.P).filter(P => !P.own && !P.cut).map(P => P.id));
+        const have = whole(out);
+        back = [...whole(kept)].filter(id => !have.has(id)).length;
+      }
+      if (back || (i && (raw.base || raw.picks))) { Object.assign(out, { picks: kept.picks, base: kept.base }); last = Math.max(last, kept.base.at); }
     }
     out.last = last;
     if (bytesOf(out) > MAX_DOC) { Object.assign(res, { over: liveCount(out.lines), writes: {}, lines: 0 }); return res; }
     const after = applyOwn(T.P, T.order, out, T), before = applyOwn(T.P, T.order, doc, T), skip = T.skip || 0;
     const taught = new Set((after ? after.P : []).map(P => P.own).filter(h => h && out.lines[h].imp === imp));
     // (when nothing of the file would be seen here, nothing is written, so what is here now is what counts)
-    const then = taught.size ? after : before;
+    const then = taught.size || back ? after : before;
     const seen = movesAt(then ? then.P : T.P, T.side, skip), had = movesAt(before ? before.P : T.P, T.side, skip);
     // where each line of the file ends up
     for (const [h, L] of map) {
@@ -361,6 +381,7 @@ export function planImport({ chapters, trees: all, docs = {}, startersOff = fals
       if (elsewhere.has(L.m)) { row.have++; res.have++; continue; }
       if (added) row.add++;
       if (miss >= 0) {
+        res.lost.add(L.m);
         const { pos } = walkPiece({ moves: L.m }), moves = seen.get(pos[miss]);
         if (!added) row.left++;
         if (!moves) continue;
@@ -372,8 +393,9 @@ export function planImport({ chapters, trees: all, docs = {}, startersOff = fals
       }
     }
     res.kept += Math.max(0, ((after && after.kept) || 0) - (before ? before.kept : 0));
-    if (!taught.size) continue; // nothing of the file would be seen here: nothing is written
+    if (!taught.size && !back) continue; // nothing of the file would be seen here: nothing is written
     res.lines += taught.size;
+    res.back += back;
     res.writes[T.key] = out;
     // two moves in one position: written down, so that no later order of lines changes which one is asked
     for (const [pos, set] of after.also || []) {
