@@ -123,6 +123,56 @@ export async function newuser({ url, browser }) {
     await d.close();
   });
 
+  // a beginner who plays a lot: 365 games this month, most still waiting for the engine in the first hours
+  await run('a long month', async () => {
+    const day = new Date(), ym = `${day.getFullYear()}.${String(day.getMonth() + 1).padStart(2, '0')}`, lang = process.env.CT_NULANG || 'en';
+    const lines = [
+      '1. e4 e5 2. Nf3 Qg5 3. d3 Qg4 4. Nc3 Nc6 5. h3 Qg6 6. Be3 Nf6 7. Qd2 d6 8. O-O-O Be7 9. g3 O-O 10. Bg2 Be6 11. Kb1 a6',
+      '1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qf3 d6 5. d3 Bg4 6. Qg3 Nd4 7. Na3 Be7 8. f3 Be6 9. Bxe6 fxe6 10. c3 Nc6 11. Bg5 O-O',
+      '1. d4 d5 2. Bf4 Nf6 3. e3 Bg4 4. Be2 Bxe2 5. Qxe2 Nc6 6. Nf3 e6 7. O-O Be7 8. Nbd2 O-O 9. c3 a6 10. Ne5 Nxe5 11. Bxe5 c5',
+      '1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Qxd4 Nc6 5. Qe3 Nf6 6. Be2 g6 7. O-O Bg7 8. Nc3 O-O 9. Rd1 Be6 10. Ng5 Bd7 11. h3 a6'];
+    const one = i => {
+      // (all before today: these are games from before the profile, as on the first day; on the 1st of a month they are the 1st's)
+      const d = String(1 + Math.floor(i * Math.max(0, day.getDate() - 1) / 365)).padStart(2, '0'), res = i % 3 ? '0-1' : '1-0';
+      return `[Event "Live Chess"]\n[Site "Chess.com"]\n[Date "${ym}.${d}"]\n[White "newfriend_demo"]\n[Black "demo_opp_${i}"]\n[Result "${res}"]\n[WhiteElo "450"]\n[BlackElo "455"]\n[TimeControl "600"]\n[EndDate "${ym}.${d}"]\n[EndTime "00:${String(i % 60).padStart(2, '0')}:00"]\n[Termination "${res === '1-0' ? 'newfriend_demo' : `demo_opp_${i}`} won by resignation"]\n[Link "https://www.chess.com/game/live/${40000 + i}"]\n\n${lines[i % 4]} ${res}`;
+    };
+    const pgn = Array.from({ length: 365 }, (_, i) => one(i)).join('\n\n');
+    const d = await device(u => (u.endsWith(`/games/${ym.replace('.', '/')}/pgn`) ? { status: 200, body: pgn } : /\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync', undefined, lang);
+    await d.page.evaluate(() => { window.__ct.deepSearch = () => new Promise(() => {}); });
+    await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo');
+    const shot = name => (process.env.CT_SHOTS ? d.page.screenshot({ path: `${process.env.CT_SHOTS}/many-${name}-${lang}.png`, fullPage: true }) : null);
+    const view = () => d.page.evaluate(() => document.querySelector('#view').innerText.replace(/\s+/g, ' '));
+    // the first minute: the games are read, none is analysed yet
+    await d.page.waitForFunction(() => window.__ct.S.queue.length > 300, null, { timeout: 120000 }).catch(() => {});
+    await d.go('today', 600); await shot('today-first');
+    check('a long month: Today has a start button before any game is ready', await d.page.evaluate(() => !!document.querySelector('#view .t2 button, #view .t2 a.btn')), await view());
+    await d.go('games', 600); await shot('games-first');
+    check('a long month: Games says the first game is on its way', await d.page.evaluate(() => window.__ct.S.games.length > 0 || !!document.querySelector('#firstana')), await view());
+    await d.page.waitForFunction(() => window.__ct.S.games.length === 10, null, { timeout: 180000 }).catch(() => {});
+    for (const p of ['today', 'games', 'me', 'import', 'train']) { await d.go(p, 1500); await shot(p); }
+    await d.go('games', 600);
+    const g = await d.page.evaluate(() => ({ games: window.__ct.S.games.length, waiting: window.__ct.S.queue.length, rows: document.querySelectorAll('#view .p5game').length, pill: document.querySelector('#syncslot')?.innerText || '' }));
+    check('a long month: the newest ten are in Games, and the line says he can start', g.games === 10 && g.rows >= 10 && g.waiting > 300 && !!g.pill, JSON.stringify(g));
+    // every step of the day opens something, and no step asks for a big pile
+    await d.go('today', 1500);
+    const steps = await d.page.evaluate(() => window.__ct.lastPlan.blocks.flatMap(b => b.entries.filter(e => e.n > 0 && !['slow', 'skill'].includes(e.id)).map(e => ({ id: e.id, n: e.n, planned: e.planned ?? null }))));
+    const empty = [], notes = [];
+    for (const { id } of steps) {
+      await d.go('today', 900);
+      const found = await d.page.evaluate(id => { const e = window.__ct.lastPlan.blocks.flatMap(b => b.entries).find(x => x.id === id && x.n > 0); if (e) window.__ct.startEntry(e); return !!e; }, id);
+      if (!found) continue;
+      await d.page.waitForTimeout(2500);
+      const at = await d.page.evaluate(() => ({ bad: !!document.querySelector('#enext') || /Nothing due|Nothing left|Nothing here yet|Still checking/.test(document.querySelector('#view').innerText), top: document.querySelector('.topbar')?.innerText.replace(/\s+/g, ' ') || '', text: document.querySelector('#view').innerText.replace(/\s+/g, ' ').slice(0, 100) }));
+      if (at.bad) empty.push(`${id}: ${at.text}`);
+      notes.push(`${id}: ${at.top}`);
+    }
+    check(`a long month: no step of the day opens an empty page (${notes.length} steps)`, notes.length >= 3 && !empty.length, empty.join(' | '));
+    check('a long month: no step holds more than 20', steps.every(x => x.n <= 20), JSON.stringify(steps));
+    console.log(notes.join('\n'));
+    const other = d.errs.list.filter(e => !/Failed to load resource/.test(e));
+    check('a long month: no errors', other.length === 0, other.join(' | '));
+  });
+
   // day one, the games in on their quick pass and the deeper checks still running: no step of the day opens an empty page
   await run('day one', async () => {
     const day = new Date(), ym = `${day.getFullYear()}.${String(day.getMonth() + 1).padStart(2, '0')}`;

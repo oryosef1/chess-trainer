@@ -196,6 +196,7 @@ test('a waiting review is highlighted where it is: its games step, or a row of i
 test('three games waiting are called three', () => {
   const d = run({ done: full, games: [game('a', 10), game('b', 11), game('c', 12)] });
   assert.equal(d.note, '3 games need a review.');
+  assert.equal(run({ low: true, done: full, games: [game('a', 10), game('b', 11), game('c', 12)] }).note, 'Some games need a review.', 'below 1000 a pile is not counted out');
 });
 
 test('which game asks for a review: one rule, for Today and the Games list', () => {

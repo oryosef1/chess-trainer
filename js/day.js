@@ -136,7 +136,8 @@ export function day(o) {
   const allDone = !unrev.length && !checking && (five.on ? fiveDone : steps.every(s => s.done));
 
   const next = nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiveDone, gate, total, checking });
-  const note = unrev.length > 2 ? `${unrev.length} games need a review.` : unrev.length > 1 ? 'Two games need a review.' : unrev.length && games.length && early ? 'You played early. That is OK.'
+  // (below 1000 a pile is not counted out: a beginner who plays a lot would read it as homework)
+  const note = unrev.length > 2 ? (o.low ? 'Some games need a review.' : `${unrev.length} games need a review.`) : unrev.length > 1 ? 'Two games need a review.' : unrev.length && games.length && early ? 'You played early. That is OK.'
     : allDone ? 'Day done. Good work.' : early ? 'No streak today. The day still counts.' : '';
   if (next.entry && next.entry.id === 'skill') next.why = 'the skill of the week.';
   const offer = !five.on && !unrev.length && next.kind === 'learn' && !learn1Done && one.every(p => !p.spent);

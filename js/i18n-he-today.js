@@ -57,6 +57,7 @@ export const HE_TODAY = {
 
   // the calm line when a rule was broken, and at the end
   '⟦0⟧ games need a review.': '⟦0⟧ משחקים מחכים לסקירה.',
+  'Some games need a review.': 'יש משחקים שמחכים לסקירה.',
   'Continue warm-up': 'המשך בחימום', 'Continue tactics': 'המשך בטקטיקה', 'Continue openings': 'המשך בפתיחות',
   'Continue the structure': 'המשך במבנה', 'Continue endgames': 'המשך בסיומים', 'Continue lessons': 'המשך בשיעורים',
   '⟦0⟧ of ⟦1⟧ done': '⟦0⟧ מתוך ⟦1⟧ בוצעו', '⟦0⟧ min left': 'עוד ⟦0⟧ דק׳', 'about ⟦0⟧ min left': 'עוד בערך ⟦0⟧ דק׳',
