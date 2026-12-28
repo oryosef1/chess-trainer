@@ -2712,7 +2712,8 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   const whoIs = col => col === me ? { name: USER, elo: g.myElo, you: true } : { name: oppName(g.opp), elo: g.oppElo, you: false };
   const discH = col => `<i class="rvdisc ${col}" aria-hidden="true"></i>`;
   // the date is a node of its own ("Dec 15"): the dictionary writes it the Hebrew way; the time control stays as it is
-  const head = () => topbar(`vs ${oppName(g.opp)}${g.oppElo ? ` (${g.oppElo})` : ''}`, { subHtml: `<span>${c.score === 1 ? 'Won' : c.score === 0 ? 'Lost' : 'Draw'} with ${g.color === 'w' ? 'White' : 'Black'}${endWord(g, c.score) ? ` (${endWord(g, c.score)})` : ''}</span> · <span class="rvdate">${esc(shortDate(g.end * 1000))}</span> · ${g.otb ? '<span>Over the board</span>' : `<span data-notr>${esc(fmtTc(g.tc))}</span>`}`, close: 'games', share: true });
+  // (a typed game leaves how it ended to the banner under it: with 'Over the board' the line would take two and push the name off the screen)
+  const head = () => topbar(`vs ${oppName(g.opp)}${g.oppElo ? ` (${g.oppElo})` : ''}`, { subHtml: `<span>${c.score === 1 ? 'Won' : c.score === 0 ? 'Lost' : 'Draw'} with ${g.color === 'w' ? 'White' : 'Black'}${!g.otb && endWord(g, c.score) ? ` (${endWord(g, c.score)})` : ''}</span> · <span class="rvdate">${esc(shortDate(g.end * 1000))}</span> · ${g.otb ? '<span>Over the board</span>' : `<span data-notr>${esc(fmtTc(g.tc))}</span>`}`, close: 'games', share: true });
   const relabel = () => { LB = labelGame(g, { book: bookNow() }); WP = graphPoints(g); };
   const wireDelete = () => { const b = $('#rvdel'); if (b) b.onclick = () => deleteSheet(view, () => deleteTyped(g)); };
   // fair play: the badge under the header (an account closed for cheating), or a neutral note for any other closure; nothing while unknown or open
