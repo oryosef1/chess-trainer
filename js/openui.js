@@ -43,7 +43,8 @@ const awayHtml = (away, open) => (away && away.length ? moreHtml(`<div class="li
 // g: { key, route, name, line, row (an openingRow's data, when started) }
 const gambitRow = g => (g.row ? openingRow(g.row) : `<a class="item opgambit" href="#${g.route}" data-gambit="${g.key}"><span class="optext"><b>${esc(g.name)}</b><small>${esc(g.line)}</small></span></a>`);
 const gambitsHtml = list => (list && list.length ? `<section id="opgambits"><h3>Gambits to try</h3>${list.map(gambitRow).join('')}</section>` : '');
-const rowsHtml = (rows, gambits) => { const at = rows.findIndex(r => r.key === 'white') + 1; return rows.slice(0, at).map(openingRow).join('') + gambitsHtml(gambits) + rows.slice(at).map(openingRow).join(''); };
+// (the gambits sit after the White openings, both of a starter player's: after the last of them, not between them)
+const rowsHtml = (rows, gambits) => { const at = Math.max(...['white', 'qg'].map(k => rows.findIndex(r => r.key === k))) + 1; return rows.slice(0, at).map(openingRow).join('') + gambitsHtml(gambits) + rows.slice(at).map(openingRow).join(''); };
 
 // a gambit not started (or put away): what it is, and the one button that starts it
 // o: { key, title, backLabel, line (its first moves), about: [sentences], lines (how many), kept (the sentence about his saved progress, or ''), main }

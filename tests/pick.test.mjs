@@ -134,6 +134,11 @@ test('the page: the row, the three groups, the only White opening', () => {
   const page = { rows: [], gambits: [], preps: [], away: [], reason: '', more: '' };
   assert.match(openingsHtml({ ...page, choose: true }), /href="#choose"/);
   assert.doesNotMatch(openingsHtml(page), /href="#choose"/);
+  // the gambits come after both White openings, not between them
+  const row = key => ({ key, route: key, name: `tree-${key}`, total: 1, learned: 0, due: 0, more: 0 });
+  const both = openingsHtml({ ...page, rows: ['white', 'qg', 'dragon'].map(row), gambits: [{ key: 'evans', route: 'evans', name: 'Evans Gambit', line: '1.e4', row: null }] });
+  const at = x => both.indexOf(x);
+  assert.ok(at('tree-white') < at('tree-qg') && at('tree-qg') < at('id="opgambits"') && at('id="opgambits"') < at('tree-dragon'));
   const c = (id, on) => ({ id, name: 'N', moves: '1.e4', line: 'L', on });
   const html = chooseHtml({ backLabel: 'Back', groups: [{ key: 'w', title: 'As White', many: true, choices: [c('starter-w', true), c('starter-qg', false)] }] });
   assert.match(html, /aria-checked="true" aria-disabled="true" data-pick="starter-w"/);

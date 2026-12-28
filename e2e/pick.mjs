@@ -76,7 +76,8 @@ export async function pick({ url, browser }) {
       check(`${dev} ${key}: reviewed, with no lapse`, asked >= 1 && cards.every(c => !c.lapses), `${asked} asked`);
       if (otherSan) check(`${dev} ${key}: the start was asked and the other move tried`, tried);
     };
-    const choose = async (...ids) => { await go('openings', 700); await tap('#opchoose a'); await page.waitForSelector('[data-page="choose"]'); for (const id of ids) { await tap(`button[data-pick="${id}"]`); await sleep(500); } };
+    // (a wait after the page opens: a second tap at the link's place in the same moment is a double tap, which the app drops)
+    const choose = async (...ids) => { await go('openings', 700); await tap('#opchoose a'); await page.waitForSelector('[data-page="choose"]'); await sleep(800); for (const id of ids) { await tap(`button[data-pick="${id}"]`); await sleep(500); } };
 
     try {
       await page.goto(`${url}/?dev&fresh#openings`);
@@ -93,7 +94,7 @@ export async function pick({ url, browser }) {
       await choose();
       check(`${dev} the page: three groups, the three defaults chosen, no main button`, (await page.$$('section.opgroup')).length === 3 && (await checked()) === 'starter-w,starter-e4,starter-d' && !(await page.$('#view .t2main')), await checked());
       await snap('choose'); await noEnglish('the page'); await fits('the page');
-      await tap('button[data-pick="starter-w"]'); await sleep(500);
+      await page.evaluate(() => document.querySelector('button[data-pick="starter-w"]').click()); await sleep(500); // (aria-disabled: a tap would wait for it)
       check(`${dev} the only White opening stays on`, (await checked()) === 'starter-w,starter-e4,starter-d' && !(await state()).gambits);
       for (const id of ['starter-qg', 'starter-sic', 'starter-kid']) { await tap(`button[data-pick="${id}"]`); await sleep(600); }
       const s1 = await state();
