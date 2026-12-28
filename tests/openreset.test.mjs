@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { spare, takes, splitOld, keepDoc, readDoc, expired, isOld, undoId, KEEP_DAYS, T } from '../js/openreset.js';
+import { spare, takes, splitOld, keepDoc, readDoc, expired, isOld, undoId, cutAt, SKEW_MS, KEEP_DAYS, T } from '../js/openreset.js';
 import { mergeMeta } from '../js/merge.js';
 import { loadHe, hasHebrew } from '../js/i18n.js';
 
@@ -89,4 +89,20 @@ test('the list goes with the record through a merge, and the other device\'s car
   const stale = all(), here = splitOld(all(), takes(WPIECES, r.white, idsOf).ids, AT).map;
   const merged = splitOld(mergeCards(here, stale), takes(WPIECES, r.white, idsOf).ids, AT).map;
   assert.deepEqual(Object.keys(merged).sort(), idsOf(off).sort());
+});
+
+test('the reset\'s time: a clock that runs fast does not take what is learned afterwards, and older cards sent later still go', () => {
+  const real = Date.UTC(2026, 0, 10, 12), H = 3600e3, DAY = 864e5;
+  const old = { learnedAt: real - 9 * DAY }, later = { learnedAt: real + 60e3 };
+  const at = cutAt([old], null, real + 3 * H); // (the device that starts over is 3 hours ahead)
+  assert.ok(isOld(old, at) && !isOld(later, at));
+  assert.ok(isOld({ learnedAt: real - 2 * DAY }, at), 'learned on another device and not sent yet');
+  const fresh = { learnedAt: real - H };
+  assert.ok(isOld(fresh, cutAt([old, fresh], null, real)), 'what was learned an hour ago goes too');
+  const none = cutAt([], null, real); // (an opening with no card yet)
+  assert.equal(none, real - SKEW_MS);
+  assert.ok(isOld(old, none) && !isOld(later, none));
+  assert.equal(cutAt([old], { at: real + 5 * H, undone: true }, real), real + 5 * H + 1, 'later than the record before it, which would win otherwise');
+  const merged = mergeMeta({ opReset: {} }, { opReset: { w: { at: none } } }, { opReset: { w: { at: none - DAY, undone: true } } });
+  assert.equal(merged.opReset.w.at, none);
 });

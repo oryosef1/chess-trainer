@@ -1,5 +1,5 @@
 // Starting an opening over (the Openings pages, "More"): what is dropped, what is kept for bringing it back, and the sheet.
-// An opening's reset is a record in the settings, S.meta.opReset[<tree>] = { at, start, undone }: every line and move card of it learned at or
+// An opening's reset is a record in the settings, S.meta.opReset[<tree>] = { at, on (when it was made), start, undone }: every line and move card of it learned at or
 // before `at` is dropped wherever it turns up, so a phone that still has the old progress cannot bring it back (js/app.js applyResets; the later
 // record wins, js/merge.js). What went is kept in one deck document per opening, 'opundo-<tree>' (kind 'opundo'), for KEEP_DAYS.
 // All but openResetSheet is pure (tests/openreset.test.mjs).
@@ -9,6 +9,12 @@ export const KEEP_DAYS = 90;
 export const undoId = key => 'opundo-' + key;
 const num = x => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
 export const isOld = (x, at) => !!x && num(x.learnedAt) <= at;
+
+// The reset's `at`. Not this device's clock as it is: a clock that runs fast would also drop what is learned afterwards on a right one, until that
+// time comes. The newest learnedAt of what goes; at least a day short of `now`, so that older progress which only another device holds is still
+// dropped when it arrives; and later than the opening's earlier record, which would otherwise win (js/merge.js).
+export const SKEW_MS = 864e5;
+export const cutAt = (gone, prev, now) => Math.max(now - SKEW_MS, num(prev && prev.at) + 1, ...gone.map(x => num(x && x.learnedAt)));
 
 // Lines that are switched off when the opening is started over (the Alapin) are spared: the record keeps their ids (keep), so they stay on every
 // device, also after they are switched on again. prev: the reset in force before this one; a line that one took, and that was not learned again

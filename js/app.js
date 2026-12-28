@@ -940,8 +940,9 @@ function catchUp(offline = false) {
   if (S.syncing || !routed || S.loadError || store.storageMode() !== 'db') return;
   holdAndSync(store.serverBase(), offline ? () => Promise.reject({ code: 'offline' }) : readSince, readSince);
 }
-function stampDeck() { S.meta.deckAt = Date.now(); saveMeta(); }
-store.onDeckSave(() => { if (routed && !S.loadError) stampDeck(); }); // (before the first screen only the start's own upkeep writes, over a copy not yet held)
+// (itemsAt: something else than move cards was saved. The cards are read by their own marks, S.meta.cardsAt; the rest only by reading everything)
+function stampDeck(cards = false) { S.meta.deckAt = Date.now(); if (!cards) S.meta.itemsAt = S.meta.deckAt; saveMeta(); }
+store.onDeckSave(cards => { if (routed && !S.loadError) stampDeck(cards); }); // (before the first screen only the start's own upkeep writes, over a copy not yet held)
 // A deck or review write heard of (store.onMetaMoved) is read at the next touch here, not as it arrives, and not within AWAY_MS of the last full read: a full
 // read is every document there is, too much for each answer given on the other device
 let wholeAt = 0;
@@ -980,11 +981,13 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 store.onCards({
   prune: pruneCards,
   merged: (k, map) => { if (learnCards(k, map) && routed) { clearTimeout(idleTimer); idleTimer = setTimeout(() => { if (!busyAtPage()) routeIdle(); }, 1500); } },
-  late: k => { if (routed && !S.loadError) { (S.meta.cardsAt ||= {})[k] = Date.now(); stampDeck(); } },
+  late: k => { if (routed && !S.loadError) { (S.meta.cardsAt ||= {})[k] = Date.now(); stampDeck(true); } },
 });
 store.onMetaMoved((rebase, { theirs, base }) => {
   heardCards(theirs, base);
-  if (theirs.deckAt && theirs.deckAt !== base.deckAt && theirs.deckAt !== S.meta.deckAt) S.deckBehind = true;
+  // (card documents alone are no reason to read everything; an older version stamps only deckAt, and then there is no new cardsAt)
+  const cardsOnly = (theirs.itemsAt || 0) === (base.itemsAt || 0) && !MG.equalDoc(theirs.cardsAt || {}, base.cardsAt || {});
+  if (theirs.deckAt && theirs.deckAt !== base.deckAt && theirs.deckAt !== S.meta.deckAt && !cardsOnly) S.deckBehind = true;
   const merged = rebase(S.meta), changed = !MG.equalDoc(unproven(merged), unproven(S.meta));
   keepInPlace(S.meta, merged);
   if (!changed) return;
@@ -1571,14 +1574,19 @@ function positionCandidates({ any = false } = {}) {
 }
 // is there any? (Today and Train ask only that: the scan stops at the first)
 const hasPositionCandidate = () => positionCandidates({ any: true }).length > 0;
+const daysAhead = new Set(); // later days' records this page has already put its own day over
 function daily() {
   const d = localDate(), rec = S.meta.daily;
   // A record dated tomorrow is another device's, a few hours ahead (time zone or clock): counted on. Replacing it would write the older date over
-  // it, and that device would write its own back, at every redraw.
-  if (!rec || (rec.date !== d && rec.date !== addDays(d, 1))) {
+  // it, and that device would write its own back, at every redraw. One dated further ahead comes from a wrong clock and is replaced, once: if it is
+  // there again, a device is writing it, and it is counted on too.
+  if (!rec || (rec.date !== d && rec.date !== addDays(d, 1) && !(rec.date > d && daysAhead.has(rec.date)))) {
+    if (rec && rec.date > d) daysAhead.add(rec.date);
     const old = rec;
     if (old && old.date) { const { boss, bossDone, newMoves, ...keep } = old; S.meta.hist = { ...(S.meta.hist || {}), [old.date]: keep }; const ks = Object.keys(S.meta.hist).sort(); while (ks.length > 60) delete S.meta.hist[ks.shift()]; }
-    S.meta.daily = { date: d, newPos: 0, newMoves: 0, boss: null, bossDone: false, rt: drillRatings() }; // rt: the drill ratings at the start of the day (a skill's detail shows their change)
+    const had = (S.meta.hist || {})[d]; // (the day begun before and then put aside for another date: its counts go on)
+    if (had) { const { [d]: _, ...rest } = S.meta.hist; S.meta.hist = rest; }
+    S.meta.daily = { date: d, newPos: 0, newMoves: 0, boss: null, bossDone: false, rt: drillRatings(), ...had }; // rt: the drill ratings at the start of the day (a skill's detail shows their change)
   }
   return S.meta.daily;
 }
@@ -1642,6 +1650,7 @@ async function grade(item, ok) {
   const n = nextStep(item, ok);
   item.step = n.step; item.reps = n.reps; item.lapses = n.lapses; item.due = addDays(d, n.days);
   item.last = Date.now();
+  store.touched(); // (an answer)
   store.put('deck', item.id, item).catch(() => {});
 }
 
@@ -5384,17 +5393,19 @@ function oldLines(T) {
 const oldLeft = T => { const o = oldLines(T); return o.size ? T.P.filter(P => o.has(P.id) && !pieceItem(P)).length : 0; };
 const dayLimit = () => newLimit(); // the setting; after starting over too (only the young-opening cap is off while old lines are left: treeAge)
 function startOver(keys) {
-  const at = Date.now();
+  const now = Date.now();
   for (const T of allTrees().filter(t => keys.includes(t.key))) {
-    const k = resetKey(T), start = treeStart(T), prev = resetOf(T), keep = OR.spare(T.parked, prev, pieceItem), r = { at, ...(start ? { start } : {}), ...(keep.length ? { keep } : {}) };
-    const { lines, ids } = takenBy(T, r), { map, gone } = OR.splitOld(cardsOf(T), ids, at), items = lines.map(pieceItem).filter(Boolean);
+    const k = resetKey(T), start = treeStart(T), prev = resetOf(T), keep = OR.spare(T.parked, prev, pieceItem);
+    const { lines, ids } = takenBy(T, { keep }), items = lines.map(pieceItem).filter(Boolean);
+    const at = OR.cutAt([...Object.values(OR.splitOld(cardsOf(T), ids, Infinity).gone), ...items], (S.meta.opReset || {})[k], now);
+    const r = { at, on: now, ...(start ? { start } : {}), ...(keep.length ? { keep } : {}) }, { map, gone } = OR.splitOld(cardsOf(T), ids, at);
     const doc = OR.keepDoc({ key: k, at, cards: gone, items, prev: prev ? undoDoc(T) : null });
     S.deck[doc.id] = doc; store.put('deck', doc.id, doc).catch(() => {});
     (S.meta.opReset ||= {})[k] = r;
     for (const it of items) { delete S.deck[it.id]; store.remove('deck', it.id).catch(() => {}); }
     replaceInPlace(cardsOf(T), map); saveCards(T);
   }
-  S.opJust = { at, keys }; saveMeta(); resetRedraw();
+  S.opJust = { at: now, keys }; saveMeta(); resetRedraw();
 }
 function bringBack(keys) {
   for (const T of allTrees().filter(t => keys.includes(t.key))) {
@@ -5421,7 +5432,7 @@ function resetSheet(on) {
       const recall = L.length ? Math.round(sumOf(L, P => CD.lineRecall(m, CD.pieceCardIds(reg, P), today)) / L.length * 100) : 0; // the average of the taught lines' numbers
       return { key: T.key, name: T.name, lines: rememberText(r.n, r.total, r.more), recall, on: on.includes(T.key) };
     }),
-    gone: goneTrees().map(T => ({ key: T.key, name: T.name, when: shortDateL(resetOf(T).at) })) });
+    gone: goneTrees().map(T => ({ key: T.key, name: T.name, when: shortDateL(resetOf(T).on || resetOf(T).at) })) });
 }
 const resetRow = trees => (trees.some(canReset) || goneTrees(trees).length ? `<div class="list"><button type="button" class="item" id="opreset"><span class="optext"><b>${OR.T.row}</b><small>${OR.T.rowSub}</small></span></button></div>` : '');
 // right after: what was started over, and Undo (gone after ten minutes, or when the app is closed; the sheet keeps "Bring back")
@@ -5461,7 +5472,7 @@ function treeBudget(T) {
   const free = Math.max(0, eff - (dl.newMoves || 0) - (T.prep ? 0 : prepPending(eff)));
   return { cap: usual, eff, usual, left: Math.max(0, Math.min(usual - by, free)), daysLeft: null, prep: null, wontFit: 0 };
 }
-const gradeCard = (T, id, G, dueToday = false) => { const m = cardsOf(T); if (!m[id]) return; m[id] = CD.review(m[id], G, { ...nowCtx(), id, dueToday }); saveCards(T); };
+const gradeCard = (T, id, G, dueToday = false) => { const m = cardsOf(T); if (!m[id]) return; store.touched(); m[id] = CD.review(m[id], G, { ...nowCtx(), id, dueToday }); saveCards(T); };
 // Cards for every learned piece of this profile's trees: moves old progress over once, then fills in cards for lines that grew.
 function ensureCards() {
   if (!hasRep() || S.loadError) return;

@@ -580,12 +580,34 @@ async function commitMeta(ref) {
     wrote = { n: mine.n, doc: json(out) };
     return pack(wrote.doc);
   }), TX_MS, 'Saving your progress');
-  return (r.wrote && wrote) || there;
+  return r.wrote && wrote ? { ...wrote, sent: true } : there; // (sent: it cost a write)
 }
+// ---- a limit on settings writes nobody asked for ----
+// Every account of the app shares one day's allowance of writes, and a page that writes in answer to what it hears, with nobody there, can use all of it
+// (two open devices answering each other). So the settings writes made since the player last did something (a tap, a key, an answer) go FREE_WRITES at
+// once, and after that each waits longer after the one before (IDLE_WAITS, the last from then on). Meanwhile the change is an unsent one like any other,
+// in the journal and the queue with the newest body: it goes at the next input, the next turn or the next start. Without a place on the device to keep it,
+// it does not wait.
+export const FREE_WRITES = 5, IDLE_WAITS = [60e3, 120e3, 300e3, 900e3];
+let idleWrites = 0, idleAt = 0;
+function idleWait() {
+  if (idleWrites < FREE_WRITES) return 0;
+  const w = IDLE_WAITS[Math.min(idleWrites - FREE_WRITES, IDLE_WAITS.length - 1)];
+  return Math.max(0, Math.min(w, idleAt + w - Date.now())); // (a clock set back does not make it longer)
+}
+export function touched() {
+  idleWrites = 0;
+  const q = queue.get('meta');
+  if (q && q.paced) { clearTimeout(q.timer); pump('meta'); }
+}
+if (typeof window !== 'undefined') for (const e of ['pointerdown', 'keydown']) window.addEventListener?.(e, touched, true);
 async function pump(key) {
   const q = queue.get(key);
   if (!q || q.running || !q.body) return;
   if (holding && heldKey(key)) return;
+  const wait = key === 'meta' && onDevice(key) ? idleWait() : 0;
+  q.paced = wait > 0;
+  if (wait) { clearTimeout(q.timer); q.timer = setTimeout(() => pump(key), wait); emit(); return; }
   q.running = true; clearTimeout(q.timer);
   const body = q.body; q.body = null; emit();
   const inTx = key === 'meta' && !body.__delete && !!q.ref.transact && onDevice(key);
@@ -596,6 +618,7 @@ async function pump(key) {
     if (inTx) got = await commitMeta(q.ref);
     else if (body.__delete) await q.ref.delete(); else await q.ref.set(body);
     if (inTx && !got) { keep(key, q, body); q.running = false; emit(); return; } // (releaseWrites sends it)
+    if (key === 'meta' && (!inTx || got.sent)) { idleWrites++; idleAt = Date.now(); }
     q.tries = 0; q.err = null; lastError = null;
     if (inTx) {
       if (got.doc) meet(got.doc);
@@ -654,7 +677,7 @@ if (typeof window !== 'undefined') {
 // deck changed
 const STAMPED = ['deck', 'reviews']; // (a review holds what he stepped through: written whole too)
 let deckSaved = () => {};
-export const onDeckSave = f => { deckSaved = f; };
+export const onDeckSave = f => { deckSaved = f; }; // f(cards): the document written is a tree's move cards
 // (`meta` is the app's own object: it gets this write's number in `acks`, so that later merges carry it)
 export function saveMeta(meta) {
   if (!ready) return Promise.resolve();
@@ -871,7 +894,7 @@ export function put(coll, id, body) {
   const n = writeNo(); if (coll === 'deck') b.wt = n;
   const key = coll + '/' + id, ref = base.collection(coll).doc(id);
   const p = enqueue(key, isOwnDoc(b) ? ownRef(ref, id) : b.kind === 'cards' ? cardsRef(ref, key) : ref, packDoc(b), [coll, id], n);
-  if (STAMPED.includes(coll)) deckSaved(); // (after the document: a stamp that came first would tell another device it has everything)
+  if (STAMPED.includes(coll)) deckSaved(b.kind === 'cards'); // (after the document: a stamp that came first would tell another device it has everything)
   return p;
 }
 // A game saved part way (pending: true) never replaces a finished copy: another device or the cloud job may have finished it (docs/cloud-analysis.md).
