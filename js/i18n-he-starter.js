@@ -506,6 +506,7 @@ export const HE_STARTER = {
  "Attack the ⟦0⟧ on ⟦1⟧. It has no good square, and White's pieces are in each other's way.": "תתקוף את ה⟦0⟧ ב־⟦1⟧. אין לו משבצת טובה, והכלים של הלבן מפריעים זה לזה.",
  "Take back with the ⟦0⟧. Nothing is weak, and you can castle next.": "תיקח בחזרה עם ה⟦0⟧. אין חולשות, ובמסע הבא אתה מצריח.",
  "Starter repertoire — White": "רפרטואר המתחילים — לבן",
+ "Starter repertoire — Italian": "רפרטואר המתחילים — איטלקית",
  "Starter repertoire — Black vs ⟦0⟧": "רפרטואר המתחילים — שחור נגד ⟦0⟧",
  "Italian, Petrov, Alapin, Advance": "איטלקית, פטרוב, אלאפין, ההתקדמות",
  "Two Knights, Berlin, Scotch": "שני הפרשים, ברלין, סקוטי",

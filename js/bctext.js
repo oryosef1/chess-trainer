@@ -31,9 +31,9 @@ export const T = {
   askEvery: 'Before every move, ask: what are his checks and captures after my move?',
   // drill A items from Lichess puzzles, and the line on its end screen (learning review 2026-12-17)
   askPz: san => `Is it safe to play ${san}?`, pzSrc: 'A position from another player\'s game.',
-  replyRate: (a, n) => `Reply blunders per game (his winning reply to your move): ${a} in your last ${n} games.`,
+  replyRate: (a, n) => `In your last ${n} games, your move let him win material or mate ${a} times a game.`,
   fzWait: 'The rest come back on another day: a position counts as fixed after right answers on two different days.',
-  replyRate2: (a, n, b, m) => `Reply blunders per game (his winning reply to your move): ${a} in your last ${n} games, ${b} in the ${m} before.`,
+  replyRate2: (a, n, b, m) => `In your last ${n} games, your move let him win material or mate ${a} times a game. In the ${m} before: ${b}.`,
   done: 'Done', another: n => `Another ${n}`, next: 'Next',
   // drill B
   drillB: 'Forcing moves first', drillBsub: 'Find every check and capture',

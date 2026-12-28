@@ -120,8 +120,8 @@ export const HE_CALC = {
   // learning review 2026-12-17: drill A from puzzles, reply blunders, drill B in the plan, the line in the head
   'Is it safe to play ⟦0⟧?': 'האם בטוח לשחק ⟦0⟧?',
   "A position from another player's game.": 'עמדה ממשחק של שחקן אחר.',
-  'Reply blunders per game (his winning reply to your move): ⟦0⟧ in your last ⟦1⟧ games.': 'טעויות תשובה למשחק (תשובה מנצחת שלו למסע שלך): ⟦0⟧ ב־⟦1⟧ המשחקים האחרונים שלך.',
-  'Reply blunders per game (his winning reply to your move): ⟦0⟧ in your last ⟦1⟧ games, ⟦2⟧ in the ⟦3⟧ before.': 'טעויות תשובה למשחק (תשובה מנצחת שלו למסע שלך): ⟦0⟧ ב־⟦1⟧ המשחקים האחרונים שלך, ⟦2⟧ ב־⟦3⟧ המשחקים שלפניהם.',
+  'In your last ⟦0⟧ games, your move let him win material or mate ⟦1⟧ times a game.': 'ב־⟦0⟧ המשחקים האחרונים שלך, המסע שלך נתן לו לזכות בחומר או לתת מט ⟦1⟧ פעמים בכל משחק.',
+  'In your last ⟦0⟧ games, your move let him win material or mate ⟦1⟧ times a game. In the ⟦2⟧ before: ⟦3⟧.': 'ב־⟦0⟧ המשחקים האחרונים שלך, המסע שלך נתן לו לזכות בחומר או לתת מט ⟦1⟧ פעמים בכל משחק. ב־⟦2⟧ המשחקים שלפניהם: ⟦3⟧.',
   'Forcing moves first: ⟦0⟧': 'קודם מסעים כופים: ⟦0⟧',
   'The rest come back on another day: a position counts as fixed after right answers on two different days.': 'השאר יחזרו ביום אחר: עמדה נחשבת מתוקנת אחרי תשובות נכונות בשני ימים שונים.',
   '⟦0⟧ of ⟦1⟧ puzzles solved.': '⟦0⟧ מתוך ⟦1⟧ חידות נפתרו.',

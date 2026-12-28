@@ -9262,7 +9262,7 @@ async function vBcDrill(mode) {
 function replyRateLine() {
   const r = replyRate(S.games, g => (S.cls[g.id] || {}).events || [], 20);
   if (!r || r.n < 5) return '';
-  return r.prev == null ? T.replyRate(r.rate.toFixed(2), r.n) : T.replyRate2(r.rate.toFixed(2), r.n, r.prev.toFixed(2), r.prevN);
+  return r.prev == null ? T.replyRate(r.rate.toFixed(1), r.n) : T.replyRate2(r.rate.toFixed(1), r.n, r.prev.toFixed(1), r.prevN);
 }
 // the counter and the bar of the drills that ask a missed one once more: "3 / 10", then "Again: 1 of 4" (js/core.js askedAt)
 function drillCount(q, i) { const a = askedAt(q, i); return { cnt: a.again ? `Again: ${a.at} of ${a.of}` : `${a.at} / ${a.of}`, pct: (a.at - 1) / a.of * 100 }; }
