@@ -85,6 +85,13 @@ cards are `c-<key>-<hash>` of the position and the move, like the second profile
 switched off, with their progress. The switch is "Your repertoire" under "More" at the bottom of Openings (Starter | My own; My own is off for a profile with
 none). Hebrew: `js/i18n-he-starter.js`. Tests: `tests/starter.test.mjs`, `e2e/starter.mjs` (`CT_E2E=starter`, with `CT_BACKUP` for the owner profile).
 
+### More opening sets
+
+For players of about 400 to 1200 with other first moves (spec: `docs/specs/2026-12-28-more-openings.md`), in the same shape: `js/starter-qg.js` (`SQ_PIECES`, `sq-*`: the Queen's Gambit
+for White, 20 lines), `js/starter-sic.js` (`SS_PIECES`, `ss-*`: the Sicilian with the Accelerated Dragon set-up, 20) and `js/starter-kid.js` (`SK_PIECES`, `sk-*`: the King's Indian
+set-up against 1.d4, 1.c4 and 1.Nf3, 19). In each order the first six lines are short (4 to 7 moves) and answer the opponent's common replies; the deep lines come after. Checked like the starter
+lines (`w` for the first, `b` for the other two; the King's Indian lines may end at −0.8). Hebrew: `js/i18n-he-openings2.js`. Tests: `tests/starter2.test.mjs`.
+
 ## Your own openings: moves from your games, and saving as PGN
 
 Spec: `docs/specs/2026-12-27-own-openings.md`. The changes live in one `own` document per tree (`js/own.js`: moves changed, lines added or imported, answers), laid over the built-in lines.

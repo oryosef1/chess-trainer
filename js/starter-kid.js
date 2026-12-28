@@ -12,7 +12,7 @@ export const SK_PIECES = [
     why: {
       Nf6: 'Develop a knight (bring it into the game) and stop White from pushing e4 for free.',
       g6: 'Make room for your bishop on g7. A bishop on g7, behind a pawn on g6, is called a fianchetto.',
-      Bg7: 'Put the bishop on the long diagonal. It looks at the centre and will guard your king.',
+      Bg7: 'Put the bishop on the long diagonal, from h8 to a1. It looks at the centre and will guard your king.',
       'O-O': 'Castle. Your king is safe behind the bishop.',
       d6: 'Guard e5, so that White cannot easily chase your knight with a pawn. It also opens the way for your bishop on c8.',
     },
@@ -192,7 +192,7 @@ export const SK_PIECES = [
     quiz: {
       before: 'Nxe4', q: 'White has a bishop on c4 and only the knight on c3 guards e4. What works now?', mark: ['c4', 'd5', 'e4'],
       ok: ['...Nxe4, the fork trick', 'Right. After Nxe4 comes ...d5, and you win the piece back.'],
-      bad: [['e5', '...e5, your usual push', 'With a bishop on c4 it loses a pawn: dxe5 dxe5, White trades queens, and then the knight takes on e5.'],
+      bad: [['e5', '...e5, the pawn break', 'With a bishop on c4 it loses a pawn: dxe5 dxe5, White trades queens, and then the knight takes on e5.'],
         ['d5', '...d5, attacking the bishop at once', 'White takes the pawn with exd5 and is a pawn up. The trick works only after your knight has taken on e4.']],
     },
     plan: {
@@ -214,7 +214,7 @@ export const SK_PIECES = [
     quiz: {
       before: 'Bg4', q: 'White\'s bishop on d3 guards e4. Which move works against the centre and loses nothing?', mark: ['d3', 'd4', 'f3'],
       ok: ['...Bg4, attacking a guard of d4', 'Right. Next comes ...Nc6, and White has to work to hold d4.'],
-      bad: [['e5', '...e5, your usual push', 'Too early here: after dxe5 dxe5 White\'s knight takes on e5 and wins a pawn. You cannot win the pawn on e4 back: White guards it twice.'],
+      bad: [['e5', '...e5, the pawn break', 'Too early here: after dxe5 dxe5 White\'s knight takes on e5 and wins a pawn. You cannot win the pawn on e4 back: White guards it twice.'],
         ['b5', '...b5, taking space', 'White\'s bishop or knight takes the pawn for nothing.']],
     },
     plan: {
@@ -340,7 +340,7 @@ export const SK_PIECES = [
     why: {
       dxe5: 'Take back.',
       Rxd8: 'Take back with the rook. It stands on the open d-file.',
-      Nxe4: 'You are a pawn down for one move only. This opens the line of your bishop on g7, which attacks the knight on e5.',
+      Nxe4: 'Now you take a pawn too. This opens the line of your bishop on g7, which attacks the knight on e5.',
       Bxe5: 'Take the knight. You have the pawn back, and your bishop looks at b2.',
     },
     quiz: {
@@ -350,7 +350,7 @@ export const SK_PIECES = [
         ['Rd4', '...Rd4, attacking c4 and e4', 'White\'s knight goes back to f3 and attacks your rook. White keeps the extra pawn.']],
     },
     plan: {
-      text: 'Nobody has an extra pawn, and there are no queens. Your bishop on e5 is active, and it attacks b2. Bring a rook to e8 against the knight on e4, bring out the other pieces, and then your king can walk to the centre. The typical mistake is to be afraid of dxe5: remember ...Nxe4, and you lose nothing.',
+      text: 'Both sides have the same number of pawns, and there are no queens. Your bishop on e5 is active, and it attacks b2. Bring a rook to e8 against the knight on e4, bring out the other pieces, and then your king can walk to the centre. The typical mistake is to be afraid of dxe5: remember ...Nxe4, and you lose nothing.',
       q: 'Which white pawn does your bishop attack now?', a: ['The pawn on b2', 'The pawn on a2', 'The pawn on g2'],
     },
   }),
@@ -371,7 +371,7 @@ export const SK_PIECES = [
     },
     plan: {
       text: 'Your knight on d4 stands in the middle of White\'s position. Together with the bishop on g4 it attacks the knight on f3. If White takes with Bxd4, take back with the pawn: ...exd4 attacks the knight on c3. Later move the knight from f6 and push ...f5. The typical mistake is to push ...e5 before ...Nc6 when White has a bishop on d3.',
-      q: 'White takes your knight on d4 with the bishop. How do you answer?', a: ['...exd4, attacking the knight on c3', 'Move the king to h8', 'Give the bishop on g4 for a pawn'],
+      q: 'White takes your knight on d4 with the bishop. How do you answer?', a: ['...exd4, attacking the knight on c3', 'Put the king in the corner, on h8', 'Give the bishop on g4 for a pawn'],
     },
   }),
   P({
