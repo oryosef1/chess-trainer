@@ -1,6 +1,7 @@
 // The day's credit as it is earned (js/plan.js creditDay): an answer counts once, whatever happens to the session after it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { creditDay, KIND_BLOCK } from '../js/plan.js';
 import { mergeMeta } from '../js/merge.js';
 
@@ -60,4 +61,15 @@ test('a review counts in its own totals, and old saved days without the new fiel
   assert.equal(d.meta.daily.reviewSecs, 70);
   assert.equal(d.meta.daily.ss.review, 70);
   assert.equal(d.meta.daily.lastAt, undefined);
+});
+
+// a helper a screen module calls but js/app.js does not hand it is a crash on that screen only
+test('every screen module is given the pace helpers it calls', () => {
+  const read = f => readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8');
+  const app = read('app.js');
+  for (const [file, make] of [['rookcui.js', 'makeRookCUI'], ['structui.js', 'makeStructUI'], ['replyui.js', 'makeReplyUI'], ['blindui.js', 'makeSeeUI']]) {
+    const call = app.indexOf(`${make}({`); assert.ok(call >= 0, make);
+    const given = app.slice(call, app.indexOf('});', call));
+    for (const [, name] of read(file).matchAll(/env\.(pace\w+)\(/g)) assert.ok(new RegExp(`\\b${name}\\b`).test(given), `${make} is not given ${name}`);
+  }
 });
