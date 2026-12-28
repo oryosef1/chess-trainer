@@ -1,6 +1,7 @@
 // Import a PGN (docs/specs/2026-12-27-own-openings.md, step 2): paste and file, the report, White and Black, too many lines, a text with
 // nothing in it, a chapter named with HTML (plain text), Add, Undo, the starter lines off and on, nothing of the file in a shared game or
-// in an address, and on a fake database: a reload and two devices. Every study here is made up.
+// in an address, and on a fake database: a reload, two devices and what the pages say with no network (the sync line lies over nothing).
+// A line's page cuts no button off, and a line named for a chapter of the file keeps its name in Hebrew. Every study here is made up.
 //   CT_E2E=ownimport node e2e/run.mjs   (CT_ONLY=phone-en picks devices; CT_SHOTS=<dir> saves the screens)
 import { readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
@@ -28,6 +29,8 @@ const D4 = tags(`${MARK} other first move`, '[Orientation "white"]\n') + '1. d4 
 // 1.e4 e5 as Black, into a profile whose answer to 1.e4 is the Accelerated Dragon (a made-up backup: that opening and nothing else)
 const PHILIDOR = tags(`${MARK} e5`, '[Orientation "black"]\n') + '1. e4 e5 2. Nf3 d6 3. d4 *';
 const DRAGON = { name: 'dragon.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'chess-trainer', meta: { v: 1, ccUser: 'own_fixture', games: 'rapid', cfg: 1, rep: { w: 'white', e4: 'dragon' }, rules: false, xp: { total: 10 }, introDone: true }, games: [], reviews: [], deck: [] })) };
+// a chapter with the name of lines the app has: it stays as the file writes it, in Hebrew too
+const KNIGHTS = '[ChapterName "Two Knights"]\n[Orientation "white"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. d3 Bc5 5. c3 d6 (5... a6 6. b4 Ba7) 6. b4 Bb6 *';
 const SECOND = tags(`${MARK} second`, '[Orientation "white"]\n') + '1. e4 e5 2. Bc4 Nc6 3. Qf3 *';
 
 // two chapters of some 600 lines each, more than 1000 together: Black's answers branch (10, then every one, then three), White plays one move
@@ -133,22 +136,29 @@ export async function ownimport({ url, browser }) {
         check(`${dev} with text the main button is the check`, (await sheet()).main.join() === 'oicheck');
         await tap('#oicheck'); await page.waitForSelector('#ownsheet #oiadd', { state: 'attached', timeout: 60000 }); await sleep(500);
         s = await sheet();
-        check(`${dev} nothing usable: it says so and offers no Add`, !(await addLabel()) && !s.main.length && (!en || s.title === 'No lines found in this text.'), JSON.stringify(s));
+        check(`${dev} nothing usable: it says so and offers no Add`, !(await addLabel()) && s.main.join() === 'oiagain' && (!en || s.title === 'No lines found in this text.'), JSON.stringify(s));
         await snap('nothing'); await fine('nothing usable');
+        const chooser = page.waitForEvent('filechooser', { timeout: 10000 }).then(() => true, () => false);
+        if (await page.$('#oiagain')) await tap('#oiagain');
+        check(`${dev} "Choose another file" asks for a file`, await chooser && (await sheet()).main.join() === 'oifile', JSON.stringify(await sheet()));
         await tap('#ownx');
 
         // 2. the report of a pasted study
         await open(); await paste(STUDY);
         s = await sheet();
+        const pressed = () => page.evaluate(() => document.querySelector('#oistart [aria-pressed="true"]')?.dataset.v);
+        check(`${dev} a few lines do not cover an opening: the starter lines are kept unless he turns them off`, (await pressed()) === 'keep' && (!en || s.title === '3 lines in 2 chapters'), JSON.stringify([await pressed(), s.title]));
+        await snap('report-kept'); await fine('the report');
+        await tap('#oistart [data-v="off"]');
+        s = await sheet();
         check(`${dev} the report says how many lines in how many chapters`, !en || s.title === '4 lines in 3 chapters', s.title);
         check(`${dev} Add is its one main button`, s.main.join() === 'oiadd' && (!en || (await addLabel()) === 'Add 4 lines'), JSON.stringify([s.main, await addLabel()]));
-        check(`${dev} the starter lines are turned off unless he keeps them`, await page.evaluate(() => document.querySelector('#oistart [data-v="off"]').getAttribute('aria-pressed') === 'true'));
-        await snap('report'); await fine('the report');
+        await snap('report'); await fine('the report with the starter lines off');
         await tap('#oichsum'); await tap('#oithsum');
         s = await sheet();
         check(`${dev} the chapters are listed by name, the HTML as letters`, s.text.includes(cleanName(NASTY)) && s.text.includes(NAMES[0]), s.text.slice(0, 300));
         check(`${dev} no comment of the file is shown`, !s.text.includes('bold'), s.text.slice(0, 300));
-        check(`${dev} the things to know: the set-up chapter and the two moves`, !en || (s.text.includes('1 chapter starts from a set-up position and is left out.') && s.text.includes('In 2 positions you have two moves.')), s.text);
+        check(`${dev} the things to know: the set-up chapter and the two moves`, !en || (s.text.includes('1 chapter starts from a set-up position and is left out.') && s.text.includes('In 2 positions you have more than one move.')), s.text);
         await plain('the report'); await snap('report-open'); await fine('the report with everything open');
         // the rows count what will be added, and what is left out for another move is said, with the move
         const rowText = () => page.$$eval('#oichlist small', a => a.map(x => [...x.children].map(c => c.textContent).join(', ')));
@@ -169,7 +179,7 @@ export async function ownimport({ url, browser }) {
         check(`${dev} no chapters chosen: it says so and offers no Add`, !(await addLabel()) && (!en || s.title === 'No lines chosen.'), JSON.stringify(s.title));
         await tap('#oiall');
 
-        // 3. Add, then Undo
+        // 3. Add, with the starter lines off, then Undo
         await tap('#oiadd');
         s = await sheet();
         check(`${dev} added: one main button, and Undo`, s.main.join() === 'oilearn' && !!(await page.$('#ownundo')) && (!en || s.title === '4 lines added.'), JSON.stringify(s));
@@ -187,6 +197,7 @@ export async function ownimport({ url, browser }) {
 
         // 4. the same from a file; the opening's page, its switch for the starter lines
         await open(); await file(STUDY);
+        await tap('#oistart [data-v="off"]');
         check(`${dev} a file reads as the pasted text does`, !en || (await addLabel()) === 'Add 4 lines', await addLabel());
         await tap('#oiadd'); await tap('#ownx');
         const route = await page.evaluate(() => window.__ct.TREES.white.route);
@@ -204,6 +215,18 @@ export async function ownimport({ url, browser }) {
         check(`${dev} on: the app's lines are asked again, his move stays`, withStarters.some(x => !x.own) && withStarters.some(x => `${x.moves} `.startsWith('e4 e5 Nf3 Nc6 Bc4 Bc5 c3 ')) && (await sw()) === 'true', JSON.stringify([withStarters.length, await sw()]));
         await openFold(page, 'opmore'); await tap('#view #ownbase'); await sleep(900);
         check(`${dev} off again`, (await lines()).white.every(x => x.own));
+        // a line's page: every button's words are whole, in the look's own font and in the device's
+        const at = await page.evaluate(() => { const T = window.__ct.TREES.white; return `${T.line}-${T.P.find(P => P.own).id}`; });
+        await go(at, 2000);
+        const cut = () => page.evaluate(() => [...document.querySelectorAll('#act button')].filter(b => b.checkVisibility() && (b.scrollWidth > b.clientWidth || b.scrollHeight > b.clientHeight + 1)).map(b => `${b.textContent} ${b.scrollWidth}>${b.clientWidth}`));
+        await page.evaluate(() => document.fonts.ready);
+        let short = await cut();
+        check(`${dev} a line's page: no button cut off`, !!(await page.$('#act #sparit')) && !short.length, JSON.stringify(short));
+        await snap('line');
+        const style = await page.addStyleTag({ content: '*{font-family:system-ui,sans-serif!important}' }); await sleep(300); // (what the look falls back to)
+        short = await cut();
+        check(`${dev} nor in the device's font`, !short.length, JSON.stringify(short));
+        await snap('line-fallback'); await style.evaluate(x => x.remove());
 
         // 5. nothing of the file goes into a shared game, a shared PGN or an address
         await go('analysis', 1800); await toStart();
@@ -240,7 +263,7 @@ export async function ownimport({ url, browser }) {
         await open(); await paste(SECOND); await tap('#oiadd'); await tap('#ownx');
         await open(); await paste(D4);
         s = await sheet();
-        check(`${dev} all blocked: said why, and no Add`, !(await addLabel()) && !s.main.length && (!en || (s.title === 'Nothing new to add.' && s.text.includes('1 line starts with 1.d4 and is left out: your first move is 1.e4.'))), JSON.stringify(s));
+        check(`${dev} all blocked: said why, and no Add`, !(await addLabel()) && s.main.join() === 'oiagain' && (!en || (s.title === 'Nothing new to add.' && s.text.includes('1 line starts with 1.d4 and is left out: your first move is 1.e4.'))), JSON.stringify(s));
         await snap('blocked'); await fine('all blocked');
         await tap('#ownx');
 
@@ -253,6 +276,17 @@ export async function ownimport({ url, browser }) {
         check(`${dev} with one chapter of them it can be added`, !en || /^Add [5-7]\d\d lines$/.test(await addLabel()), await addLabel());
         await snap('toomany-one'); await fine('one chapter of them');
         await tap('#ownx');
+
+        // 9. a chapter with the name of lines the app has: one name everywhere, the file's (a fresh profile: no move of his blocks it)
+        await page.goto(`${url}/?dev&fresh#today`); await page.reload();
+        await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 90000 });
+        await sleep(1200);
+        await open(); await paste(KNIGHTS); await tap('#oiadd'); await tap('#ownx');
+        const k = await page.evaluate(() => { const T = window.__ct.TREES.white, P = T.P.find(x => x.own); return { at: `${T.line}-${P.id}`, name: P.name }; });
+        await go(k.at, 2000);
+        const bar = await page.evaluate(() => document.querySelector('#view .topbar .tt').textContent.replace(/[\u2066-\u2069]/g, ''));
+        check(`${dev} a line of a chapter named as the app's lines are keeps the file's words`, k.name.startsWith('Two Knights: ') && bar.includes(k.name), JSON.stringify([k.name, bar]));
+        await snap('knights');
         check(`${dev} no page or console error`, errs.list.length === 0, errs.list.join(' | '));
       } catch (e) { check(`${dev} the walk on a fresh profile ran`, false, e.message.split('\n')[0]); await snap('broke'); }
       await d.close();
@@ -276,7 +310,7 @@ export async function ownimport({ url, browser }) {
       let A = null, B = null;
       try {
         A = await openDb(); B = await openDb();
-        await A.open(); await A.paste(STUDY); await A.tap('#oiadd'); await A.tap('#ownx');
+        await A.open(); await A.paste(STUDY); await A.tap('#oistart [data-v="off"]'); await A.tap('#oiadd'); await A.tap('#ownx');
         // (six lines of the file are kept, also the two that stop at a second move: a later change of his can bring them in)
         check(`${dev} database: the file's lines are written`, await until(() => count() === 6), JSON.stringify(docs()).slice(0, 400));
         // B was loaded before that and brings a file of its own
@@ -290,6 +324,45 @@ export async function ownimport({ url, browser }) {
         await B.page.reload({ waitUntil: 'commit' }); await ready(B.page);
         check(`${dev} reload: and so has the second`, want(await state(B)), JSON.stringify(await state(B)));
         check(`${dev} no page or console error (database)`, !A.errs.list.length && !B.errs.list.length, [...A.errs.list, ...B.errs.list].join(' | '));
+
+        // no network: the account page says only what is true, and the sync line lies over nothing
+        const { page, ctx, go, snap, fine } = A;
+        const said = () => page.evaluate(() => document.querySelector('#view').innerText.replace(/[\u2066-\u2069]/g, ''));
+        const SAVED = en ? 'Progress is saved to your Google account.' : 'ההתקדמות נשמרת בחשבון Google שלך.';
+        await go('settings-data', 1500);
+        check(`${dev} with a network: progress is in the account`, (await said()).includes(SAVED), await said());
+        await ctx.setOffline(true);
+        await page.evaluate(() => { window.__fsOffline = true; window.__ct.S.profilesOk = false; window.dispatchEvent(new Event('offline')); });
+        await page.waitForFunction(() => document.querySelector('#syncstate')?.textContent, null, { timeout: 30000 });
+        await go('settings-data', 1500);
+        const t = await said();
+        check(`${dev} no network: it does not say the progress is in the account`, !t.includes(SAVED) && t.includes(en ? 'The latest progress is on this device' : 'ההתקדמות האחרונה נמצאת במכשיר הזה'), t);
+        check(`${dev} no network: it does not say to reopen the app for the profiles`, t.includes(en ? 'Profiles need a connection.' : 'פרופילים דורשים חיבור לרשת.'), t);
+        await snap('offline-data'); await fine('the account page with no network', '#view');
+        // the line stands inside the tab bar (a phone) or the sidebar (a computer), on no tab and no button; with no tab bar, under the page's buttons
+        const place = () => page.evaluate(() => {
+          const note = document.querySelector('#syncstate'), r = note.getBoundingClientRect(), bar = document.querySelector('.tabs');
+          const over = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+          const t = bar.checkVisibility() ? bar.getBoundingClientRect() : null;
+          const hit = [...document.querySelectorAll('.tabs a, .t2act button')].filter(e => e.checkVisibility() && over(e.getBoundingClientRect(), r)).map(e => e.textContent.trim());
+          return { text: note.textContent, shown: r.height > 0 && getComputedStyle(note).visibility !== 'hidden', inBar: t ? r.top >= t.top - 1 && r.bottom <= t.bottom + 1 : r.bottom >= innerHeight - 2, hit, at: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] };
+        });
+        for (const h of ['settings-data', 'me', 'settings-games', 'openings', 'today', 'opfind']) {
+          await go(h, 1500);
+          const p = await place();
+          check(`${dev} no network, ${h}: the sync line lies over nothing`, p.shown && p.inBar && !p.hit.length, JSON.stringify(p));
+          await snap(`offline-${h}`);
+          // at the end of the page nothing of it is left behind the bar
+          await page.evaluate(() => window.scrollTo(0, 1e6)); await sleep(300);
+          const under = await page.evaluate(() => {
+            const r = document.querySelector('#syncstate').getBoundingClientRect();
+            return [...document.querySelectorAll('#view button, #view a, #view p, #view small, #view b')].filter(e => { const b = e.getBoundingClientRect(); return b.height > 0 && e.checkVisibility() && b.left < r.right && b.right > r.left && b.top < r.bottom - 1 && b.bottom > r.top + 1; }).map(e => e.textContent.trim().slice(0, 40));
+          });
+          check(`${dev} no network, ${h}, the end of the page: nothing under the line`, !under.length, JSON.stringify(under));
+        }
+        await ctx.setOffline(false);
+        await page.evaluate(() => { window.__fsOffline = false; window.dispatchEvent(new Event('online')); });
+        check(`${dev} the network is back: the line goes away`, await page.waitForFunction(() => !document.querySelector('#syncstate')?.textContent, null, { timeout: 60000 }).then(() => true, () => false));
       } catch (e) { check(`${dev} the walk on a database ran`, false, e.message.split('\n')[0]); if (A) await A.snap('broke-db'); }
       for (const d of [A, B]) if (d) await d.close();
       await db.close();

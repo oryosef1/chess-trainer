@@ -149,12 +149,13 @@ export async function keepmove({ url, browser }) {
       check(`${dev} saying so`, !en || (await text('body')).includes('PGN saved.'), '');
 
       // notes that come with no new line are in "Your changes": the line is imported, then the same line with a note
-      const bring = async text => {
+      const bring = async (text, off) => {
         await go('openings', 700); await openFold(page, 'opmore'); await tapMore(page, '#ownimport'); await page.waitForSelector('#ownsheet #oitext', { timeout: 30000 });
         await page.fill('#oitext', text); await tap('#oicheck'); await page.waitForSelector('#ownsheet #oiadd', { state: 'attached', timeout: 90000 }); await sleep(700);
+        if (off) { await tap('#oistart [data-v="off"]'); await sleep(300); } // (the app's lines hold this one: it is added as his once theirs are off)
         await tap('#oiadd'); await sleep(900); await tap('#ownx');
       };
-      await bring(NOTE_PGN.replace(/ \{[^}]*\}/, '')); await bring(NOTE_PGN);
+      await bring(NOTE_PGN.replace(/ \{[^}]*\}/, ''), true); await bring(NOTE_PGN);
       const notes = () => page.evaluate(() => JSON.stringify(Object.values(window.__ct.S.deck).filter(x => x.kind === 'ownnote')));
       check(`${dev} the note is added`, (await notes()).includes('A word added later.'), await notes());
       await go('openings', 700); await openFold(page, 'opmore'); await tapMore(page, '#ownlist'); await page.waitForSelector('#ownrows', { timeout: 30000 }); await sleep(600);

@@ -137,3 +137,11 @@ test('lines of his under "Other lines" share the one chapter of that name with t
   assert.ok(ch.at(-1).subs.every(x => x.title !== 'Other lines'));
   assert.doesNotMatch(goalHtml({ name: 'Other lines', n: 1, total: 2 }), /data-notr/);
 });
+
+test('the result’s next line says "in this opening" when the Openings button starts another', async () => {
+  const { nextLabel } = await import('../js/openpage.js');
+  const a = { id: 'a' }, b = { id: 'b' };
+  assert.equal(nextLabel(a, a), 'Next:');
+  assert.equal(nextLabel(a, b), 'Next in this opening:');
+  assert.equal(nextLabel(a, undefined), 'Next:');
+});

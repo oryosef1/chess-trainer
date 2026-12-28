@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readPgnSync } from '../js/pgntree.js';
 import { chaptersOf, linesOfChapter, readLines, planImport, bytesOf, MAX_LINES, LINE_CAP } from '../js/ownimport.js';
+import * as SHEET from '../js/ownimportui.js';
 import { setOpenings, addedToLearn, applyOwn, changes, undoChange, revert, record, propose, mergeOwn, setBase, emptyDoc, cleanName, lineKey, otherAnswer } from '../js/own.js';
 import { buildRegistry, ensureCards, gradeGame, posKey, walkPiece } from '../js/cards.js';
 import { openingPgn } from '../js/ownpgn.js';
@@ -569,4 +570,79 @@ test('a line that answers otherwise than the opening\'s name says is told apart'
   assert.equal(says('e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6'), false);
   assert.equal(says('e4 c5 b3 b6'), false);
   assert.equal(otherAnswer(base, [], 'b'), false);
+});
+
+test('text that is not a PGN or a list of moves gives no lines', () => {
+  const found = text => readPgnSync(text).games.length;
+  for (const text of [
+    '<!doctype html><html><head><title>A page</title></head><body><p>1. e4 was played</p></body></html>',
+    'Notes from the club: we talked about 1. e4 and then about lunch and the bus home.',
+    'דיברנו אתמול על הפתיחה 1. e4 ועל הרבה דברים אחרים',
+  ]) assert.equal(found(text), 0, text);
+  for (const text of ['1.e4 e5 2.Nf3', '1. e4 c5 *', 'e4 e5 Nf3', 'My line: 1. e4 e5 2. Nf3 Nc6', '1. e4 e5 1-0'])
+    assert.equal(found(text), 1, text);
+  // a header pair says it is a PGN, whatever else is in it: read, and the unreadable word is reported
+  const tagged = readPgnSync('[Event "x"]\n\n1. e4 then some words that are no moves at all').games;
+  assert.equal(tagged.length, 1);
+  assert.equal(tagged[0].bad.length, 1);
+});
+
+test('the starter lines are turned off unasked only when the lines here cover what the app answers', () => {
+  const auto = (text, more = {}) => plan(text, { startersOff: 'auto', ...more });
+  const off = r => !!(r.writes.white && r.writes.white.base && r.writes.white.base.on === false);
+  // WHITE: two lines, against 1...e5 and 1...c6
+  const one = auto(game('1. e4 e5 2. Bc4'));
+  assert.equal(one.off, false, 'one line of the app’s two');
+  assert.equal(off(one), false);
+  assert.ok(lines(WHITE, one.writes.white).includes('e4 e5 Bc4'), 'kept, and the file’s own move is added all the same');
+  assert.ok(Object.values(one.writes.white.lines).every(e => !e.so));
+  const narrow = auto(game('1. e4 e5 2. Nf3 Nc6 (2... d6 3. d4) 3. Bb5'));
+  assert.equal(narrow.off, false, 'as many lines, none of them against 1...c6');
+  assert.equal(off(narrow), false);
+  const both = auto(game('1. e4 e5 2. Nf3') + game('1. e4 c6 2. d4'));
+  assert.equal(both.off, true);
+  assert.equal(off(both), true);
+  // what he says himself stands, both ways
+  assert.equal(off(plan(game('1. e4 e5 2. Bc4'), { startersOff: true })), true);
+  assert.equal(off(plan(game('1. e4 e5 2. Nf3') + game('1. e4 c6 2. d4'), { startersOff: false })), false);
+  // lines that are here already count; and one opening of the file that is not covered keeps them all
+  const later = auto(game('1. e4 c6 2. Nc3'), { docs: { white: one.writes.white }, imp: 'i2', now: 2000 });
+  assert.equal(later.off, true);
+  const black = game('1. d4 d5 2. c4 e6', { Orientation: 'black' });
+  assert.equal(auto(game('1. e4 e5 2. Nf3') + game('1. e4 c6 2. d4') + game('1. e4 d5 2. exd5 Qxd5', { Orientation: 'black' })).off, true);
+  const short = { ...D4, P: [L('q', 'd4 d5 c4 c6'), L('r', 'c4 c5 Nf3 Nc6')] };
+  assert.equal(auto(game('1. e4 e5 2. Nf3') + game('1. e4 c6 2. d4') + black, { trees: [WHITE, E4, short] }).off, false);
+});
+
+test('a chapter is named by its name, and by its number in the file where the name repeats', () => {
+  const file = game('1. d4', { ChapterName: 'Ending', SetUp: '1', FEN: '8/8/8/4k3/8/8/4P3/4K3 w - - 0 1' })
+    + game('1. e4 e5 2. Nf3', { ChapterName: 'Side lines' }) + game('1. e4 c6 2. d4', { ChapterName: 'Side lines' })
+    + game('1. e4 e5 2. Nf3 zz9', { ChapterName: 'The bad one' });
+  const list = chapters(file).filter(c => !c.skip);
+  assert.deepEqual(list.map(c => c.label), ['Side lines (2)', 'Side lines (3)', 'The bad one']);
+  assert.deepEqual(list.map(c => c.name), ['Side lines', 'Side lines', 'The bad one'], 'the name that is stored stays as the file has it');
+  assert.deepEqual(plan(file).bad.map(b => b.name), ['The bad one']);
+  assert.equal(SHEET.things(plan(file)).find(t => t.name)?.name, 'The bad one');
+});
+
+test('games of one event are named by their players and date or round, and coloured by the player who is in all of them', () => {
+  const g = (moves, White, Black, Date, Round = '?') => game(moves, { Event: 'Club night', White, Black, Date, Round, Result: '1-0' });
+  const file = g('1. e4 e5 2. Nf3 Nc6', 'Testplayer', 'Rival One', '2026.01.05') + g('1. d4 d5 2. c4', 'Rival Two', 'Testplayer', '2026.01.12')
+    + g('1. e4 c5 2. Nc3', 'Testplayer', 'Rival Three', '????.??.??', '3') + g('1. c4 e5 2. Nc3', 'Rival One', 'Testplayer', '2026.??.??');
+  assert.deepEqual(chapters(file).map(c => c.label), ['Testplayer - Rival One, 2026.01.05', 'Rival Two - Testplayer, 2026.01.12', 'Testplayer - Rival Three, #3', 'Rival One - Testplayer, 2026']);
+  // (shown only: what a line would be stored under is the file's event, as before)
+  assert.ok(chapters(file).every(c => !/Testplayer|Rival/.test(c.name)));
+  assert.deepEqual(chapters(file).map(c => c.color), ['w', 'b', 'w', 'b']);
+  // two who play each other: nobody is the one, so the guess is as before
+  const match = g('1. e4 e5 2. Nf3', 'One', 'Two', '2026.01.01') + g('1. e4 c6 2. d4', 'Two', 'One', '2026.01.02');
+  assert.deepEqual(chapters(match).map(c => c.color), ['w', 'w']);
+  // a name that is the only one of its chapter keeps it
+  assert.equal(chapters(game('1. e4', { Event: 'Alone', White: 'A', Black: 'B', Result: '1-0' }))[0].label, 'Alone');
+});
+
+test('the report says what is true: more than two moves, a left out line’s move, and whose lines stop', () => {
+  const said = SHEET.things(plan(game('1. e4 e5 2. Nf3 (2. Bc4) (2. Nc3) 2... Nc6 3. d4', { Orientation: 'white' }))).filter(t => typeof t === 'string');
+  assert.ok(said.includes('In 1 position you have more than one move. The first is asked; any other counts as right when you play it.'), said.join(' | '));
+  assert.ok(!said.join(' ').includes('two moves'));
+  assert.ok(!SHEET.STOPS.includes('this colour'), SHEET.STOPS);
 });

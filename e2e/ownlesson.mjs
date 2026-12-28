@@ -87,7 +87,7 @@ export async function ownlesson({ url, browser }) {
 
       await openFold(page, 'opmore'); await tapMore(page, '#ownimport'); await page.waitForSelector('#ownsheet #oitext', { timeout: 30000 });
       await page.fill('#oitext', STUDY); await tap('#oicheck'); await page.waitForSelector('#ownsheet #oiadd', { state: 'attached', timeout: 90000 }); await sleep(500);
-      await tap('#oiadd'); await tap('#ownx'); await sleep(900);
+      await tap('#oistart [data-v="off"]'); await tap('#oiadd'); await tap('#ownx'); await sleep(900); // (two chapters do not cover the starter lines: Keep is preselected)
 
       // the chapter is the goal
       const text = () => page.evaluate(() => document.querySelector('#view').innerText.replace(/\s+/g, ' '));

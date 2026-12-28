@@ -72,15 +72,28 @@ function isCourse(games) {
   if (!games.every(g => real(g.tags.White) && real(g.tags.Black) && !g.tags.ChapterName)) return false;
   return new Set(games.map(g => real(g.tags.White))).size * 2 <= games.length;
 }
+// How the report calls a game between people whose chapter name another game has too: its players, and its date or else its round.
+// Shown only: a line is never named by it, so no player's name is stored in a line or goes out with Save as PGN
+function gameName(g) {
+  const who = [g.tags.White, g.tags.Black].map(n => (real(n) || '?').slice(0, 22).trim()).join(' - ');
+  const date = String(g.tags.Date || '').split('.').filter(p => /^\d+$/.test(p)).join('.'), round = real(g.tags.Round);
+  return cleanName(date ? `${who}, ${date}` : round ? `${who}, #${round}` : who);
+}
+
 // the chapters of a file: one a game, but the lines of one chapter of a course together. course: the course's name, for those
 function unitsOf(games) {
   const events = new Map(), course = new Map(), played = playedIn(games);
   for (const g of games) { const e = real(g.tags.Event); if (e && !played(g)) (events.get(e) || events.set(e, []).get(e)).push(g); }
   for (const [e, list] of events) if (isCourse(list)) for (const g of list) course.set(g, e);
-  const names = chapterNames(games, played), units = [], chapters = new Map();
+  const names = chapterNames(games, played), units = [], chapters = new Map(), times = new Map();
+  for (const n of names) times.set(n, (times.get(n) || 0) + 1);
   games.forEach((g, i) => {
     const event = course.get(g);
-    if (event === undefined || g.skip) { units.push({ name: names[i], tags: g.tags, course: '', skip: g.skip, root: g.root, bad: g.bad }); return; }
+    if (event === undefined || g.skip) {
+      const theirs = played(g), who = theirs && times.get(names[i]) > 1 && (real(g.tags.White) || real(g.tags.Black)) ? gameName(g) : '';
+      units.push({ name: names[i], who, tags: g.tags, course: '', played: theirs, skip: g.skip, root: g.root, bad: g.bad });
+      return;
+    }
     const name = real(g.tags.White), key = event + '\n' + name;
     let u = chapters.get(key);
     if (!u) { chapters.set(key, u = { name, tags: g.tags, course: event, skip: null, root: newRoot(), bad: [] }); units.push(u); }
@@ -99,11 +112,19 @@ function branches(node, ply, out) {
 }
 const branchesOf = root => branches(root, 0, { w: 0, b: 0, ends: { w: 0, b: 0 } });
 const fewer = c => (c.w < c.b ? 'w' : c.b < c.w ? 'b' : null);
+// a set of games between people with one name in every one of them: that player's, whose side is each game's colour ('' when not so)
+function inEvery(units) {
+  const games = units.filter(u => !u.skip), names = u => [real(u.tags.White), real(u.tags.Black)];
+  if (games.length < 2 || !games.every(u => u.played)) return '';
+  const all = names(games[0]).filter(n => n && games.every(u => names(u).includes(n)));
+  return all.length === 1 ? all[0] : ''; // (two who play each other: neither is the one)
+}
 function guessColors(units) {
-  const counts = units.map(u => branchesOf(u.root));
+  const counts = units.map(u => branchesOf(u.root)), owner = inEvery(units);
   const sure = units.map((u, i) => {
     const o = String(u.tags.Orientation || '').toLowerCase();
     if (o === 'white' || o === 'black') return o[0];
+    if (owner && !u.skip) return real(u.tags.White) === owner ? 'w' : 'b';
     return u.course ? null : fewer(counts[i]);
   });
   // a single line says nothing by itself: the single lines of a file are looked at together, as one tree; a course is one colour
@@ -128,8 +149,13 @@ function guessColors(units) {
 
 export function chaptersOf(games) {
   const units = unitsOf(games), colors = guessColors(units);
-  return units.map((u, i) => ({ i, n: i + 1, name: u.name, color: colors[i], skip: u.skip, root: u.root, bad: u.bad, on: !u.skip, from: u.tags.CtOpening }))
+  const list = units.map((u, i) => ({ i, n: i + 1, name: u.name, who: u.who || '', color: colors[i], skip: u.skip, root: u.root, bad: u.bad, on: !u.skip, from: u.tags.CtOpening }))
     .filter(c => c.skip || c.root.kids.length || c.bad.length);
+  // label: how the report and its warnings call it. The number (its place in the file) only where a name is there more than once
+  const times = new Map(), shown = c => c.who || c.name;
+  for (const c of list) if (!c.skip) times.set(shown(c), (times.get(shown(c)) || 0) + 1);
+  for (const c of list) c.label = times.get(shown(c)) > 1 ? `${shown(c)} (${c.n})` : shown(c);
+  return list;
 }
 
 /* ---------- lines ---------- */
@@ -216,18 +242,34 @@ function missing(m, at, side, skip) {
   return -1;
 }
 
+// May the app's lines of an opening go off without his saying so? Only when his are no fewer and meet every first choice of the other side
+// that the app's meet: the first of its moves where the app's lines differ. app: its lines; mine: his move strings.
+function covers(app, mine, side) {
+  if (mine.length < app.length) return false;
+  const a = app.map(P => P.moves.split(' ')), b = mine.map(m => m.split(' '));
+  for (let ply = side === 'w' ? 1 : 0; a.some(m => ply < m.length); ply += 2) {
+    const theirs = new Set(a.map(m => m[ply]).filter(Boolean));
+    if (theirs.size < 2) continue;
+    const met = new Set(b.map(m => m[ply]));
+    return [...theirs].every(san => met.has(san));
+  }
+  return true;
+}
+
 // What the report says, besides the counts:
 //   rows:  { chapter index: { add, left, have, twin } }   add sums to `lines`; left: not in his lines; twin: a part of another chapter's line
 //   left:  [{ ply, san, his, path, n, cut, file }]   n lines play `san` where his move is `his` (after the moves `path`); cut: a part of
 //          each is still added; file: `his` comes from this file
+// startersOff: true | false as he chose, or 'auto' (he has not): off only when every opening the lines go into is covered, or off
+// already. off (in what is returned): which it was
 export function planImport({ chapters, trees: all, docs = {}, startersOff = false, now = Date.now(), imp = 'i' + now.toString(36) }) {
-  const res = { lines: 0, chapters: 0, writes: {}, placed: [], over: null, had: 0, more: false, rows: {}, left: [], also: 0, kept: 0, stops: { n: 0, at: null }, marked: 0, have: 0, noPlace: 0, setup: 0, variant: 0, bad: [], colors: new Set() };
+  const res = { off: startersOff === true, lines: 0, chapters: 0, writes: {}, placed: [], over: null, had: 0, more: false, rows: {}, left: [], also: 0, kept: 0, stops: { n: 0, at: null }, marked: 0, have: 0, noPlace: 0, setup: 0, variant: 0, bad: [], colors: new Set() };
   const by = new Map(), groups = new Map(); // tree -> Map(hash -> line)
   const trees = all.filter(t => !t.off); // (off: a gambit not started. Nothing is written to it)
   for (const ch of chapters) {
     if (ch.skip) { res[ch.skip]++; continue; }
     if (!ch.on) continue;
-    for (const b of ch.bad) res.bad.push({ n: ch.n, ply: b.ply, san: b.san, kind: b.kind });
+    for (const b of ch.bad) res.bad.push({ n: ch.n, name: ch.label || ch.name, ply: b.ply, san: b.san, kind: b.kind });
     const { lines, marked, more } = linesOfChapter(ch, ch.color), row = res.rows[ch.i] = { add: 0, left: 0, have: 0, twin: 0 };
     res.marked += marked;
     if (more) res.more = true;
@@ -253,6 +295,10 @@ export function planImport({ chapters, trees: all, docs = {}, startersOff = fals
   }
   if (res.over) return res;
   res.placed = [...by.keys()].map(T => T.key); // the openings the file's lines are in, new or not: their notes go there
+  const offNow = T => (docs[T.key] || {}).base?.on === false;
+  const covered = ([T, map]) => offNow(T) || covers(T.P, [...new Set([...Object.values(heeded(docs[T.key] || emptyDoc(T.id)).lines || {}).filter(e => !e.off).map(e => e.m), ...[...map.values()].map(L => L.m)])], T.side);
+  const off = startersOff === 'auto' ? by.size > 0 && [...by].every(covered) : !!startersOff;
+  res.off = off;
   const leave = (L, ply, his, cut, file) => {
     const m = L.m.split(' '), path = m.slice(0, ply).join(' '), k = [path, m[ply], his, cut].join('|');
     const g = groups.get(k) || groups.set(k, { ply, san: m[ply], his, path, n: 0, cut, file }).get(k);
@@ -289,15 +335,15 @@ export function planImport({ chapters, trees: all, docs = {}, startersOff = fals
       if (old && !old.off && old.m === L.m) continue; // (not the same when a later "no" ends it sooner: the file's whole line replaces it)
       if (elsewhere.has(L.m)) continue;
       // (so: its import asked for the starter lines to be off; js/own.js undoChange needs to know which imports did)
-      out.lines[h] = { m: L.m, n: L.n, g: L.g, src: 'pgn', at, i: i++, imp, ...(startersOff ? { so: true } : {}) };
+      out.lines[h] = { m: L.m, n: L.n, g: L.g, src: 'pgn', at, i: i++, imp, ...(off ? { so: true } : {}) };
       last = Math.max(last, at);
     }
     // turned off, or stamped anew when another import had done it (so an Undo of that one on another device does not turn them on over
     // this one). Off by his own switch (no imp): left as he set it
-    const off = doc.base && doc.base.on === false;
-    if (i && startersOff && !(off && !doc.base.imp)) {
+    const was = doc.base && doc.base.on === false;
+    if (i && off && !(was && !doc.base.imp)) {
       const at = Math.max(now, ((doc.base && doc.base.at) || 0) + 1);
-      out.base = { on: false, at, imp: off ? doc.base.imp : imp };
+      out.base = { on: false, at, imp: was ? doc.base.imp : imp };
       last = Math.max(last, at);
     }
     out.last = last;
