@@ -299,7 +299,9 @@ const queue = new Map(); // key -> { ref, body, running, tries, timer }
 const listeners = new Set();
 let lastError = null;
 export function onSaveState(f) { listeners.add(f); }
-const pendingCount = () => [...queue.entries()].filter(([k, q]) => (q.body || q.running) && !(holding && heldKey(k))).length;
+// (a write only waiting for its turn under the limit below is not "saving": it is kept on the device, and can wait a quarter of an hour. One that has
+// failed counts as before)
+const pendingCount = () => [...queue.entries()].filter(([k, q]) => (q.running || (q.body && (!q.paced || q.tries > 0))) && !(holding && heldKey(k))).length;
 // (his own lines refused stays said: the stamp that goes after them succeeds, and would leave "Saving" on the screen for a write that never lands)
 const stuckOwn = () => { for (const q of queue.values()) if (q.err && q.ref.own) return q.err; return null; };
 function emit() { for (const f of listeners) f(pendingCount(), lastError || stuckOwn()); }
@@ -586,8 +588,8 @@ async function commitMeta(ref) {
 // Every account of the app shares one day's allowance of writes, and a page that writes in answer to what it hears, with nobody there, can use all of it
 // (two open devices answering each other). So the settings writes made since the player last did something (a tap, a key, an answer) go FREE_WRITES at
 // once, and after that each waits longer after the one before (IDLE_WAITS, the last from then on). Meanwhile the change is an unsent one like any other,
-// in the journal and the queue with the newest body: it goes at the next input, the next turn or the next start. Without a place on the device to keep it,
-// it does not wait.
+// in the journal and the queue with the newest body: it goes at the next input, the next turn, when the page is put away (sendHeld) or at the next start.
+// Without a place on the device to keep it, it does not wait.
 export const FREE_WRITES = 5, IDLE_WAITS = [60e3, 120e3, 300e3, 900e3];
 let idleWrites = 0, idleAt = 0;
 function idleWait() {
@@ -600,15 +602,28 @@ export function touched() {
   const q = queue.get('meta');
   if (q && q.paced) { clearTimeout(q.timer); pump('meta'); }
 }
+// The page is hidden or closing: the settings waiting now go, this once (what is saved after it waits as before, so a page that loops while hidden stays
+// limited). On a close the server may not be reached in time: the journal still has it.
+export function sendHeld() {
+  const q = queue.get('meta');
+  if (!q || !q.body) return;
+  q.now = true; clearTimeout(q.timer); pump('meta');
+}
+// Before the account is left (sign-out): everything waiting goes now; given up after `ms` (no network), and then the journal has it.
+export async function sendAll(ms = 5000) {
+  touched(); retryAll();
+  const going = () => [...queue].some(([k, q]) => q.running || (q.body && !q.tries && !(holding && heldKey(k))));
+  for (const t0 = Date.now(); going() && Date.now() - t0 < ms;) await delay(100);
+}
 if (typeof window !== 'undefined') for (const e of ['pointerdown', 'keydown']) window.addEventListener?.(e, touched, true);
 async function pump(key) {
   const q = queue.get(key);
   if (!q || q.running || !q.body) return;
   if (holding && heldKey(key)) return;
-  const wait = key === 'meta' && onDevice(key) ? idleWait() : 0;
+  const wait = key === 'meta' && onDevice(key) && !q.now ? idleWait() : 0;
   q.paced = wait > 0;
-  if (wait) { clearTimeout(q.timer); q.timer = setTimeout(() => pump(key), wait); emit(); return; }
-  q.running = true; clearTimeout(q.timer);
+  if (wait) { clearTimeout(q.timer); q.timer = setTimeout(() => pump(key), wait); wakeMeta(); return; }
+  q.running = true; q.now = false; clearTimeout(q.timer);
   const body = q.body; q.body = null; emit();
   const inTx = key === 'meta' && !body.__delete && !!q.ref.transact && onDevice(key);
   if (key === 'meta' && !inTx) for (const h of hist) if (h.raw === body) h.sent = true;
@@ -637,6 +652,8 @@ async function pump(key) {
       }
     }
   } catch (e) {
+    // (tree cards whose settings are waiting for their turn: they wait with them, and are sent after them)
+    if (e === HELD) { keep(key, q, body); q.paced = true; q.running = false; emit(); return; }
     // a transaction that found no server is tried again and says nothing: the screen shows Saving, as for a plain write that has not arrived
     if (!(inTx || q.ref.quiet) || !e || !e.code || fatal(e)) lastError = q.err = e;
     keep(key, q, body);
@@ -646,7 +663,7 @@ async function pump(key) {
   q.running = false;
   if (q.body && q.tries === 0) pump(key);
   if (!q.body && !q.running) queue.delete(key);
-  if (key === 'meta') wakeMeta();
+  if (key === 'meta') { wakeMeta(); for (const [k, o] of queue) if (k !== 'meta' && o.paced && o.body) pump(k); }
   emit();
 }
 // a write that did not go: kept, unless a newer body already replaced it (the journal's is the one merged onto what was heard meanwhile)
@@ -668,7 +685,7 @@ function enqueue(key, ref, body, jr, n) {
   pump(key);
   return Promise.resolve();
 }
-export function retryAll() { for (const [k, q] of queue) if (q.body && !q.running) { q.tries = 0; pump(k); } }
+export function retryAll() { for (const [k, q] of queue) if (q.body && !q.running) { if (q.tries) q.now = true; q.tries = 0; pump(k); } } // (one that failed does not wait under the limit)
 if (typeof window !== 'undefined') {
   window.addEventListener('online', retryAll);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') retryAll(); });
@@ -843,12 +860,14 @@ let metaDone = 0; // this page's latest write that a settings transaction has ta
 let metaTried = []; // woken after each try of a settings write
 const wakeMeta = () => { for (const f of metaTried.splice(0)) f(); };
 // resolves when the settings stamped with a card write have gone (put() stamps them right after it handed the document over)
+const HELD = { code: 'held' };
 function settingsFirst(n) {
   return new Promise((done, fail) => {
     let timer = null;
     const look = () => {
       const q = queue.get('meta');
       if (leaving || shut || metaDone > n || !q || (!q.running && !q.body)) { clearTimeout(timer); return done(); }
+      if (q.paced && !q.running) { clearTimeout(timer); return fail(HELD); }
       metaTried.push(look);
       timer ??= setTimeout(() => { metaTried = metaTried.filter(f => f !== look); fail({ code: 'unavailable', message: 'the settings are not saved yet' }); }, TX_MS);
     };

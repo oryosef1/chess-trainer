@@ -38,6 +38,10 @@ async function run(p) { let done = false, out, err; p.then(v => { done = true; o
 const heard = [];
 globalThis.window = { addEventListener: (e, f) => heard.push([e, f]) };
 globalThis.document = { addEventListener: () => {}, visibilityState: 'visible' };
+// (app.js: what runs when the page is hidden or closed)
+const app = read('js/app.js'), at = app.indexOf('const putAway = ');
+assert.ok(at >= 0 && app.includes("document.visibilityState === 'hidden') putAway()") && app.includes("addEventListener('pagehide', putAway)"));
+const putAway = S => new Function('store', 'paceKeep', `${app.slice(at, app.indexOf('\n', at))}\nreturn putAway;`)(S, () => {})();
 
 const dir = mkdtempSync(join(tmpdir(), 'idle-'));
 writeFileSync(join(dir, 'store.mjs'), read('js/store.js')
@@ -63,6 +67,7 @@ const idbFor = disk => ({ open: () => {
 const APP = 'users/u1/data/app';
 const server = new Map(), watchers = new Set();
 let writes = 0; // settings documents written
+let down = false; // no network for a transaction
 function write(path, body) {
   server.set(path, clone(body));
   if (path === APP) writes++;
@@ -78,6 +83,7 @@ const ref = path => ({
   watch: next => { const x = { path, next }; watchers.add(x); if (server.has(path)) setTimeout(() => next(snap(server.get(path))), 5); return () => watchers.delete(x); },
   transact: async decide => {
     await wait(30);
+    if (down) throw Object.assign(new Error('offline'), { code: 'unavailable' });
     const data = clone(server.get(path) ?? null), body = decide(data);
     if (!body) return { data, wrote: false };
     write(path, body);
@@ -140,7 +146,7 @@ test('a tap or a key ends the wait at once, and what waits is kept on the device
   assert.ok(heard.some(([e]) => e === 'pointerdown') && heard.some(([e]) => e === 'keydown'));
   for (let i = 0; i < 7; i++) { save(a); await advance(1000); }
   assert.equal(stored(a), 5, 'five go at once, then they wait');
-  assert.equal(a.S.unsaved(), 1);
+  assert.equal(a.S.unsaved(), 0, 'waiting for its turn is not saving');
   const kept = [], find = x => { if (x?.body) kept.push(a.S.unpackDoc(x.body).xp?.total); else if (x && typeof x === 'object') Object.values(x).forEach(find); };
   [...a.disk.values()].forEach(find);
   assert.ok(kept.includes(7), `on the device: ${kept}`);
@@ -172,4 +178,87 @@ test('a restore is not held back, and tree cards saved without input go with the
   for (let i = 0; i < 3; i++) { save(a); await advance(1000); }
   await run(a.S.importBackup({ app: 'chess-trainer', meta: { v: 1, xp: { total: 500, day: 'd', today: 0 } }, games: [], reviews: [], deck: [] }));
   assert.equal(stored(a), 500);
+});
+
+// five writes at once, then a sixth that waits
+async function held() {
+  reset();
+  const a = await page();
+  a.said = [];
+  a.S.onSaveState(n => a.said.push(n));
+  for (let i = 0; i < 6; i++) { save(a); await advance(1000); }
+  assert.equal(stored(a), 5);
+  return a;
+}
+
+test('a write that waits for its turn is not shown as saving; one on its way is', async () => {
+  const a = await held();
+  assert.equal(a.said.at(-1), 0);
+  a.said.length = 0;
+  save(a); await advance(1000);
+  assert.deepEqual(a.said, [], 'nothing changes on the screen');
+  a.tap();
+  assert.equal(a.S.unsaved(), 1);
+  await advance(1000);
+  assert.equal(stored(a), 7);
+  assert.equal(a.said.at(-1), 0);
+});
+
+test('the page hidden or closed: what waits goes, once; what is saved after it waits as before', async () => {
+  const a = await held();
+  putAway(a.S); putAway(a.S); // (a close: hidden, then pagehide)
+  await advance(1000);
+  assert.equal(stored(a), 6);
+  assert.equal(writes, 6);
+  for (let i = 0; i < 90; i++) { save(a); await advance(10e3); } // (a page that loops while hidden)
+  assert.ok(writes <= 6 + 4, `${writes} writes`);
+  const before = writes;
+  save(a);
+  putAway(a.S);
+  await advance(1000);
+  assert.equal(writes, before + 1);
+  assert.equal(stored(a), 97);
+  putAway(a.S);
+  await advance(1000);
+  assert.equal(writes, before + 1, 'nothing waiting, nothing written');
+});
+
+test('cards that wait with their settings are not "saving" either; sign-out and the page put away send both', async () => {
+  for (const leave of [a => run(a.S.sendAll()), async a => { putAway(a.S); await advance(1000); }]) {
+    const a = await held();
+    a.S.onDeckSave(() => save(a));
+    const cards = `${APP}/deck/cards-t`;
+    a.S.putCards('t', { one: { due: '2026-01-11', reps: 1, last: now, learnedAt: now } });
+    await advance(30e3);
+    assert.ok(!server.has(cards));
+    assert.equal(a.S.unsaved(), 0);
+    assert.equal(a.said.at(-1), 0);
+    await leave(a);
+    assert.ok(server.has(cards));
+    assert.equal(stored(a), 7);
+    assert.equal(a.S.unsaved(), 0);
+  }
+});
+
+test('sign-out waits for the send, and not for ever without a network', async () => {
+  const a = await held();
+  const from = now;
+  await run(a.S.sendAll());
+  assert.equal(stored(a), 6);
+  assert.ok(now - from < 2000, `${now - from} ms`);
+  const sign = app.indexOf('await store.sendAll()');
+  assert.ok(sign >= 0 && app.indexOf('store.signOut()', sign) - sign < 80, 'the sign-out button sends first');
+});
+
+test('a write that failed still shows as saving, and goes as soon as the network is back, limit or not', async () => {
+  const a = await held();
+  down = true;
+  putAway(a.S);
+  await advance(1000);
+  assert.equal(a.S.unsaved(), 1, 'failing, not waiting for its turn');
+  down = false;
+  a.S.retryAll();
+  await advance(1000);
+  assert.equal(stored(a), 6);
+  assert.equal(a.S.unsaved(), 0);
 });

@@ -12769,6 +12769,7 @@ function vSkill(id) {
 const profName = () => { const id = store.currentProfile(), p = (S.profiles || []).find(x => x.id === id); return p ? p.name : ''; };
 async function switchTo(id) {
   // let queued saves finish first (up to 8 seconds), so nothing of this profile is lost
+  store.touched(); // (nothing waits for its turn under the write limit)
   for (let t = 0; t < 40 && store.unsaved() > 0; t++) await new Promise(r => setTimeout(r, 200));
   store.switchProfile(id); try { history.replaceState(null, '', '#today'); } catch (e) { /* ignore */ } location.reload();
 }
@@ -13064,7 +13065,7 @@ function vSettings(arg) {
   one('sout', async b => { // a second tap confirms (it leaves this device: it must not be one stray tap)
     const t = b.querySelector('b');
     if (!b.dataset.sure) { b.dataset.sure = '1'; t.textContent = 'Tap again to sign out'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; t.textContent = 'Sign out'; } }, 5000); return; }
-    forgetAccount(); await store.signOut(); location.hash = ''; location.reload();
+    await store.sendAll(); forgetAccount(); await store.signOut(); location.hash = ''; location.reload();
   });
   if (view.querySelector('#bkin2')) backupPicker(view.querySelector('#bkin2'));
   one('exp', () => {
@@ -13786,7 +13787,7 @@ async function bootWarm(rep, url) {
   ensureConvOk().catch(() => {}); // drill D's file is requested now, while the network is busy (bootWarm starts once the saved settings are read)
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, () => { if (PACE) PACE.t.touch(Date.now()); }, { passive: true, capture: true });
   setInterval(() => { if (!document.hidden) paceKeep(); }, 45000);
-  const putAway = () => { paceKeep(); store.journalFlush(); };
+  const putAway = () => { paceKeep(); store.sendHeld(); store.journalFlush(); }; // (sendHeld: settings that wait under the write limit go)
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') putAway(); });
   window.addEventListener('pagehide', putAway);
   store.onAuthLost(() => { forgetAccount(); location.reload(); }); // (signed in here before, the sign-in is gone: the start went on from this device's copy)

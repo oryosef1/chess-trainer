@@ -144,7 +144,7 @@ test('the timer and a page put away write no settings', () => {
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   const keep = app.slice(app.indexOf('const paceKeep =')).split('\n')[0];
   assert.ok(!/saveMeta|paceCredit/.test(keep), keep);
-  assert.match(app, /const putAway = \(\) => \{ paceKeep\(\); store\.journalFlush\(\); \};/);
+  assert.match(app, /const putAway = \(\) => \{ paceKeep\(\); store\.sendHeld\(\); store\.journalFlush\(\); \};/); // (both send only what was already saved)
 });
 
 test('the placement test is done with its last answer, before Next', () => {
