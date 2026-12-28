@@ -32,6 +32,7 @@ test('a failed sign-in is said in plain words, the code only apart from them', (
   assert.deepEqual(signInFail(new TypeError('Failed to fetch')), { say: NO_NET, code: '' });
   assert.deepEqual(signInFail(code('auth/internal-error'), false), { say: NO_NET, code: '' });
   assert.deepEqual(signInFail(code('auth/unauthorized-domain')), { say: 'Sign-in did not work. Try again.', code: 'auth/unauthorized-domain' });
+  assert.deepEqual(signInFail(code('auth/account-exists-with-different-credential')), { say: 'This address has a password. Tap "Use email instead".', code: '' });
   assert.deepEqual(signInFail(new Error('boom')), { say: 'Sign-in did not work. Try again.', code: '' });
 });
 

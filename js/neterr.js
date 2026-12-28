@@ -18,6 +18,7 @@ export function failKind(e, online = true) {
 export function signInFail(e, online = true) {
   const code = (e && e.code) || '';
   if (code === 'auth/network-request-failed' || failKind(e, online) === 'offline') return { say: NO_NET, code: '' };
+  if (code === 'auth/account-exists-with-different-credential') return { say: 'This address has a password. Tap "Use email instead".', code: '' };
   return { say: 'Sign-in did not work. Try again.', code };
 }
 

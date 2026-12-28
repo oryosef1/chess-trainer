@@ -560,7 +560,8 @@ const passOnly = u => !!u && !!u.providerData && u.providerData.some(p => p.prov
 const mailSign = () => import('./mailsign.js');
 // true to go on into the app; an account whose address is not confirmed gets the confirm screen instead
 const mailReady = u => mailSign().then(M => M.ready(u, { view })).catch(() => {
-  view.innerHTML = '<p class="banner stop"><span>No connection. Try again.</span></p>';
+  view.innerHTML = '<p class="banner stop">Could not load this page. Check the connection and try again.</p><p class="row"><button type="button" id="mailretry">Try again</button></p>';
+  $('#mailretry').onclick = () => location.reload();
   return false;
 });
 function signInScreen(msg = '') {

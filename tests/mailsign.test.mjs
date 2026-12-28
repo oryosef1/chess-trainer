@@ -39,7 +39,7 @@ test('a wrong address and a wrong password give the same words', () => {
 test('each thing that goes wrong has its plain sentence', () => {
   const say = c => M.mailFail(boom(c)).say;
   assert.equal(say('auth/operation-not-allowed'), 'Email sign-in is not switched on yet.');
-  assert.match(say('auth/email-already-in-use'), /already an account.*Forgot password.*Google/);
+  assert.match(say('auth/email-already-in-use'), /already an account.*Google/);
   assert.match(say('auth/weak-password'), /too weak/);
   assert.match(say('auth/password-does-not-meet-requirements'), /too weak/);
   assert.match(say('auth/too-many-requests'), /Too many tries/);
@@ -133,6 +133,15 @@ test('a start is never held for good by the token: an error or no answer goes on
   const hang = fake({ acct: { verifiedAtStart: true } });
   hang.sdk.getIdTokenResult = () => new Promise(() => {});
   assert.equal(await M.tokenReady(hang, hang.user(), 20), true);
+});
+
+test('a token known to say "not confirmed" never goes on to the database: a slow or failed new one asks again on the confirm screen', async () => {
+  const slow = fake({ acct: { verifiedAtStart: true }, claims: { email_verified: false } });
+  slow.sdk.getIdToken = () => new Promise(() => {});
+  assert.equal(await M.tokenReady(slow, slow.user(), 20), false);
+  const failed = fake({ acct: { verifiedAtStart: true }, claims: { email_verified: false } });
+  failed.sdk.getIdToken = async () => { throw Object.assign(new Error('x'), { code: 'auth/network-request-failed' }); };
+  assert.equal(await M.tokenReady(failed, failed.user()), false);
 });
 
 test('"I opened the link": not yet, then in with a new token', async () => {

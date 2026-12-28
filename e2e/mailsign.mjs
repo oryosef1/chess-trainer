@@ -224,7 +224,7 @@ export async function mailsign({ url, browser }) {
     await fill('nobody@example.com', BAD); await send();
     await says('#mmsg', 'The address or the password is wrong.');
     await page.click('#mnew'); await fill(INVITED, PASS); await send();
-    await says('#mmsg', 'There is already an account for this address. Sign in, use "Forgot password?", or sign in with Google.');
+    await says('#mmsg', 'There is already an account for this address. If you used Google before, go back and sign in with Google. If not, sign in here.');
     await look('11-in-use');
     await page.click('#mback');
     await fill(INVITED, PASS); await send();

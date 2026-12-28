@@ -17,7 +17,7 @@ export const SAY = {
   noPass: 'Type your password.',
   short: 'Use a password of at least 8 characters.',
   weak: 'That password is too weak. Use a longer one.',
-  inUse: 'There is already an account for this address. Sign in, use "Forgot password?", or sign in with Google.',
+  inUse: 'There is already an account for this address. If you used Google before, go back and sign in with Google. If not, sign in here.',
   tooMany: 'Too many tries. Wait a few minutes and try again.',
   off: 'Email sign-in is not switched on yet.',
   noNew: 'New accounts are switched off. Ask the person who invited you.',
@@ -77,14 +77,15 @@ export async function forgot(F, email, lang = 'en') {
   catch (e) { if (!e || e.code !== 'auth/user-not-found') throw e; }
 }
 // at a start: false while the address is not confirmed. A confirmed one whose token is from before gets a new token (without a connection the start
-// goes on: the database answers for itself)
+// goes on: the database answers for itself). Not with a token that says "not confirmed": the database would turn him away as a stranger, so the
+// confirm screen asks again
 export async function tokenReady(F, user, wait = TOKEN_WAIT_MS) {
   if (!user.emailVerified) return false;
-  let timer;
-  const fresh = (async () => { if (!(await F.sdk.getIdTokenResult(user)).claims.email_verified) await F.sdk.getIdToken(user, true); })();
+  let timer, old = false; // old: the token is known to say "not confirmed", and no new one has come
+  const fresh = (async () => { if (!(await F.sdk.getIdTokenResult(user)).claims.email_verified) { old = true; await F.sdk.getIdToken(user, true); old = false; } })();
   await Promise.race([fresh.catch(() => {}), new Promise(r => { timer = setTimeout(r, wait); })]);
   clearTimeout(timer);
-  return true;
+  return !old;
 }
 // asks the server again. -> 'in' (confirmed, the token made anew) | 'wait' | 'gone' (this sign-in no longer works); throws what it can't tell
 export async function checkAddress(F, user) {
@@ -171,7 +172,7 @@ function drawForm(o, create, typed) {
     if ($('#mgo').disabled) return;
     const to = email.value.trim(), problem = formProblem(create, to, pass.value);
     if (problem) { tell(msg, problem); (isEmail(to) ? pass : email).focus(); return; }
-    busy(true); tell(msg, '');
+    busy(true); tell(msg, 'One moment…', true);
     try {
       const F = await load();
       if (create) await createAccount(F, to, pass.value, getLang()); else await signInMail(F, to, pass.value);

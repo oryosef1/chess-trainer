@@ -14,9 +14,9 @@ The code is `js/mailsign.js`. It works only after this is set in the Firebase co
 4. Authentication > Templates: look at "Email address verification" and "Password reset". The app sets the language (`auth.languageCode`).
 5. Authentication > Settings > Authorized domains: the live host is listed.
 
-The rules do not change: an address must be on their list and confirmed. An account by itself opens nothing.
+The rules do not change: an address must be on their list, in small letters, and confirmed. An account by itself opens nothing.
 
-**Before you add an address to the list**, look in Authentication > Users for an account with that address which the invited person did not make. Anyone can create an unconfirmed account with anyone's address. If there is one and it has no data, delete it; never delete an account with data. Tell the invited person to open a confirmation email only after they created the account themselves.
+**Before you add an address to the list** (and, once, for every address already on it that has no account), look in Authentication > Users for an account with that address which the invited person did not make. Anyone can create an unconfirmed account with anyone's address. If there is one and it has no data, delete it; never delete an account with data. Tell the invited person to open a confirmation email only after they created the account themselves.
 
 ## Opening trees
 
