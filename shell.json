@@ -1,5 +1,5 @@
 {
-"v": "ct-v85",
+"v": "ct-v86",
 "files": {
 "./js/resume.js": "e787bb6c80f48c64eed4aa03345917094bfe462c2a7786906e62cbc95900df70",
 "./js/openfair.js": "87b8894ddd261db881299a890e2a0fc080ffacd4b17c57adec7c8f071989b76a",
@@ -39,7 +39,7 @@
 "./js/skillwork.js": "85a7bdac1bc814f9d7406f40d8b1b6d281d414034478aedc0ba667a31dae31b1",
 "./js/i18n-he-skills.js": "b64f4ab071b1cf8305718ef113c61cdb93ae78d8ddf5066be3c4534a2f0c3681",
 "./js/i18n-he-hebrew.js": "33ec846cc0316b73f0f09a93b0cdf9c964b10a2a462d86f329de2612c595e64f",
-"./js/version.js": "67c18f6f23a0d807d15b0835ab8ed067201148e550d377a50cc2edefae9b27ea",
+"./js/version.js": "074faba35d72a94827a9f84b91b893b6d37941d76b46c864384373ad90a1c758",
 "./js/memo.js": "927e83198e79d1fc6f322a15f7da49f4cf4adec45009bc4440012997c5d13f92",
 "./js/idle.js": "e5414a3e30ef10af558b8fdd51d524c0dccbd6f52e550360cffb923da78b3a0b",
 "./js/dcache.js": "5db9cf6074d549a8d1a86bc4b4fc731b31ded97a6fc8a840f7c79af32cf961fc",
