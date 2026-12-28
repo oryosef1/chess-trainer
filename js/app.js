@@ -893,7 +893,8 @@ async function loadSaved() {
 // a typed game whose analysis had not ended when the page closed, and that the server may never have been sent (offline)
 async function queueWaiting() {
   for (const g of await store.waitingGames()) {
-    if (S.byId[g.id] || typedGone(g.id)) { store.dropWaiting(g.id); continue; }
+    if (typedGone(g.id) || (g.pending && S.byId[g.id])) { store.dropWaiting(g.id); continue; }
+    if (!g.pending) { adoptStored(JSON.parse(JSON.stringify(g))); store.put('games', g.id, g).catch(() => {}); continue; } // (analysed, the server does not have it yet)
     if (S.queue.some(x => x.id === g.id)) continue;
     const q = { ...g, pending: true }; S.queue.push(q); savePending(q);
   }
@@ -1206,7 +1207,6 @@ function addGame(g, cls, { lazy = false } = {}) {
   else setLabels(g);
   delete g.lab; delete g.labv; delete g.labm;
   if (!S.skf[g.id]) setSkill(g);
-  if (g.otb) store.dropWaiting(g.id); // (analysed: from here it is saved like any game)
 }
 // The one-time labelling of games stored before js/review.js (about 15-50 ms each): in idle slices after the first screen, each saved with its
 // labels; then the lists on screen are drawn again with the real counts. A game labelled meanwhile (opened, deepened) is left alone.
@@ -2595,6 +2595,7 @@ function reviewTyped(ucis, color, outcome, opp, day) {
   if (same) return go(`game-${ridOf(same.id)}-full`);
   const g = makeGame({ ucis, color, outcome, opp, now: playedAt(day, Date.now()) });
   markTyped(g.id, true); // (typed again: it is back, whatever was deleted before, on any device)
+  g.pending = true;
   S.sync.skip.delete(g.id); S.sync.hand = g.id; // (he waits for this one: ready at its first checked key moment)
   // No site can bring it again, so this device keeps it until it is analysed, through a reload too. It goes to the database the way any waiting game
   // does (enqueue: savePending), which never replaces a finished copy: another device may have typed and analysed it already
@@ -13440,7 +13441,13 @@ const syncOn = () => store.storageMode() === 'db' || /[?&]sync\b/.test(location.
 // finished elsewhere goes in S.sync.skip (id -> its stored doc) and its analysis here stops.
 const savePending = g => savePendingGame(g, { putPending: (c, id, d) => store.putPending(c, id, d).catch(() => ({ deferred: true })), byId: S.byId, skip: S.sync.skip });
 // a checkpoint kept offline found its game finished when the page came back online: the analysis here stops, the stored copy is taken
-store.onFinishedElsewhere((coll, id, st) => { if (coll !== 'games' || S.byId[id]) return; if (S.queue.some(x => x.id === id)) S.sync.skip.set(id, st); else adoptStored(st); });
+store.onFinishedElsewhere((coll, id, st) => { if (coll !== 'games') return; if (S.byId[id]) { if (st.otb) takeTheirs(st); } else if (S.queue.some(x => x.id === id)) S.sync.skip.set(id, st); else adoptStored(st); });
+// a typed game analysed here that another device had saved first: its copy takes this one's place
+function takeTheirs(st) {
+  const id = st.id;
+  S.games = S.games.filter(x => x.id !== id); for (const m of [S.byId, S.cls, S.labels, S.labm, S.skf]) delete m[id]; delete S.byRid[ridOf(id)]; QK.todo.delete(id); REST.q.delete(id);
+  adoptStored(st); showTyped(st);
+}
 // a game another device finished: take its stored copy into the list
 function adoptStored(st) {
   if (!st || S.byId[st.id] || typedGone(st.id)) return;
@@ -13464,7 +13471,7 @@ async function takeStored(fresh) {
 function enqueue(fresh) {
   let added = 0;
   for (const g of fresh) { if (S.byId[g.id] || S.queue.some(x => x.id === g.id) || seedCovers(g) || typedGone(g.id)) continue; g.pending = true; S.queue.push(g); savePending(g); added++; }
-  newestFirst(S.queue, S.sync.cur); // the newest game is analysed first: the one he just played is there at once, the older ones follow
+  newestFirst(S.queue, S.sync.cur, S.sync.hand); // a game just typed, then the newest, is analysed first: the one he just played is there at once, the older ones follow
   if (fresh.length) pumpQueue();
   if (added && listPage(['today', 'dayplay'])) routeIdle(); // Today says "Checking" from the start, as the pill does (not "Waiting" until the end)
 }
@@ -13721,11 +13728,11 @@ function pumpQueue() {
       // Y.batch: the newest games of a long queue, quick pass first; Y.owed: those still to be checked deeper (left from an earlier run too)
       Y.batch = null; let scanned = false; Y.owed = S.games.filter(g => g.early).sort((a, b) => b.end - a.end).map(g => g.id);
       while (S.queue.length || Y.owed.length) {
-        newestFirst(S.queue, Y.cur); // (a game saved as pending by an earlier start comes back in any order)
+        newestFirst(S.queue, Y.cur, Y.hand); // (a game saved as pending by an earlier start comes back in any order)
         Y.batch ||= quickBatch(S.queue, S.games, Y.hand); // (once made it stays for the run)
         const g = S.queue[0];
         // the deeper checks the batch waits for: once all of it has had its quick pass, and before any older game (a newer arrival still goes first)
-        if (Y.owed.length && !(g && (Y.batch?.has(g.id) || g.end > (S.byId[Y.owed[0]]?.end || 0)))) { await checkEarly(Y.owed.shift()); continue; }
+        if (Y.owed.length && !(g && (g.id === Y.hand || Y.batch?.has(g.id) || g.end > (S.byId[Y.owed[0]]?.end || 0)))) { await checkEarly(Y.owed.shift()); continue; }
         if (S.byId[g.id] || typedGone(g.id) || !playable(g)) { dropFromQueue(g); continue; }
         // a long import (js/sync.js): the newest games' threats are searched before any older game, and past the first FIRST_RUN the checks over
         // his games run without waiting for the rest

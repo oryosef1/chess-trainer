@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 import * as OTB from '../js/otb.js';
 import * as MG from '../js/merge.js';
 const { mergeMeta, DEL_KEPT = 200 } = MG;
-import { savePendingGame } from '../js/sync.js';
+import { savePendingGame, newestFirst } from '../js/sync.js';
 import { Chess } from '../lib/chess.js';
 
 const ROOT = new URL('../', import.meta.url);
@@ -72,7 +72,8 @@ function cut(start) {
   const eol = app.indexOf('\n', a), line = app.slice(a, eol);
   return line.endsWith('{') ? app.slice(a, app.indexOf('\n}\n', a) + 3) : app.slice(a, eol + 1);
 }
-const APP_FNS = ['const typedGone', 'function markTyped(', 'function reviewTyped(', 'function forgetTyped(', 'function deleteTyped(', 'function undoDelete(', 'const keepGame = g => (S.', 'store.refuseWrites('];
+const APP_FNS = ['const typedGone', 'function markTyped(', 'function reviewTyped(', 'function forgetTyped(', 'function deleteTyped(', 'function undoDelete(', 'const keepGame = g => (S.', 'store.refuseWrites(',
+  'function finishGame(', 'function takeTheirs(', 'function adoptStored(', 'async function queueWaiting(', 'store.onFinishedElsewhere('];
 
 let n = 0;
 async function device(disk = new Map()) {
@@ -91,11 +92,15 @@ async function device(disk = new Map()) {
   store.setBase(S.meta);
   const names = { S, store, ...OTB, sameTyped: OTB.findSame, routes: [], go: () => {}, route: () => {}, saveMeta: () => store.saveMeta(S.meta).catch(() => {}),
     enqueue: list => { for (const g of list) { g.pending = true; S.queue.push(g); savePendingGame(g, { putPending: (c, id, d) => store.putPending(c, id, d).catch(() => ({ deferred: true })), byId: S.byId, skip: S.sync.skip }); } },
-    QK: { todo: new Set() }, REST: { q: new Set() }, gameDoc: g => ({ ...g }), addGame: g => { S.byId[g.id] = g; S.byRid[g.rid] = g; S.games.push(g); } };
+    QK: { todo: new Set() }, REST: { q: new Set() }, gameDoc: g => ({ ...g }), addGame: g => { g.rid ||= OTB.ridOf(g.id); S.byId[g.id] = g; S.byRid[g.rid] = g; S.games.push(g); },
+    CLSV: 1, LABV: 1, nameGames: () => {}, relabelLater: () => {}, setSkill: () => {}, finishXP: () => {}, caroCheckGames: () => {}, surpriseScan: () => {}, showTyped: () => {}, restCheck: () => {},
+    savePending: g => savePendingGame(g, { putPending: (c, id, d) => store.putPending(c, id, d).catch(() => ({ deferred: true })), byId: S.byId, skip: S.sync.skip }) };
   const fns = new Function(...Object.keys(names), `${APP_FNS.map(cut).join('\n')}\nreturn {
-    reviewTyped, deleteTyped: typeof deleteTyped === 'function' ? deleteTyped : null, undoDelete, keepGame: typeof keepGame === 'function' ? keepGame : null };`)(...Object.values(names));
+    reviewTyped, finishGame: typeof finishGame === 'function' ? finishGame : null, queueWaiting: typeof queueWaiting === 'function' ? queueWaiting : null, deleteTyped: typeof deleteTyped === 'function' ? deleteTyped : null, undoDelete, keepGame: typeof keepGame === 'function' ? keepGame : null };`)(...Object.values(names));
   const online = async on => { who.offline = !on; if (!on) return; for (const send of who.queue.splice(0)) send(); for (const [e, f] of who.on) if (e === 'online') f(); for (let i = 0; i < 4; i++) await tick(); };
-  return { S, store, who, disk, online, ...fns };
+  // (back online, the page hears of it before the writes the SDK held are sent)
+  const onlineEventFirst = async () => { who.offline = false; for (const [e, f] of who.on) if (e === 'online') f(); for (let i = 0; i < 4; i++) await tick(); for (const send of who.queue.splice(0)) send(); await settle(); };
+  return { S, store, who, disk, online, onlineEventFirst, ...fns };
 }
 
 const ucis = text => { const c = new Chess(); return text.split(' ').map(s => c.move(s).lan); };
@@ -141,6 +146,84 @@ test('a waiting game with no finished copy anywhere is saved, and leaves this de
   assert.equal(doc(b.store).pending, true);
   await b.store.dropWaiting(made.id);
   assert.deepEqual(await b.store.waitingGames(), []);
+});
+
+// the analysis of the waiting game ends on this device
+const analyse = d => { const g = d.S.queue.shift(); delete g.pending; g.ev = finished().ev; d.finishGame(g, { scan: false }); return g; };
+
+test('typed and analysed offline: the finished copy another device made stays, and this page takes it', async () => {
+  reset();
+  const b = await device();
+  await b.online(false);
+  b.reviewTyped(MOVES, 'b', 'lost', '');
+  await settle();
+  const g = analyse(b);
+  await settle();
+  g.deep = 1;
+  await b.keepGame(g); // (a deeper check, saved while still offline)
+  server.set(GAME, finished());
+  await b.online(true);
+  await settle();
+  assert.deepEqual([doc(b.store).opp, doc(b.store).color, doc(b.store).result], ['First Name', 'w', 'win']);
+  assert.equal(b.S.byId[made.id].opp, 'First Name');
+  assert.deepEqual(b.S.games.map(x => x.id), [made.id]);
+  assert.deepEqual(await b.store.waitingGames(), []);
+});
+
+test('analysed offline and the page closed: the next start has it, with what was saved of it since, and sends it', async () => {
+  reset();
+  const b = await device();
+  await b.online(false);
+  b.reviewTyped(MOVES, 'b', 'lost', 'Second Name');
+  await settle();
+  const g = analyse(b);
+  await settle();
+  g.deep = 1;
+  await b.keepGame(g);
+  await settle();
+  const after = await device(b.disk);
+  await after.queueWaiting();
+  await settle();
+  assert.equal(after.S.byId[made.id].opp, 'Second Name');
+  assert.equal(after.S.queue.length, 0, 'not analysed again');
+  assert.deepEqual([doc(after.store).opp, doc(after.store).pending, doc(after.store).deep], ['Second Name', undefined, 1]);
+  assert.deepEqual(await after.store.waitingGames(), []);
+});
+
+test('a typed game analysed online is saved, finished, and what is saved of it later too', async () => {
+  reset();
+  const b = await device();
+  b.reviewTyped(MOVES, 'b', 'lost', 'Second Name');
+  await settle();
+  const g = analyse(b);
+  await settle();
+  assert.deepEqual([doc(b.store).opp, doc(b.store).pending], ['Second Name', undefined]);
+  g.deep = 1;
+  await b.keepGame(g);
+  await settle();
+  assert.equal(doc(b.store).deep, 1);
+  assert.deepEqual(await b.store.waitingGames(), []);
+});
+
+test('deleted and typed again offline: the held write waits for the delete, which would else remove it', async () => {
+  reset(); server.set(GAME, finished());
+  const a = await device();
+  const g = load(a);
+  await a.online(false);
+  a.deleteTyped(g);
+  await settle();
+  a.reviewTyped(MOVES, 'b', 'lost', 'New Name');
+  await settle();
+  await a.onlineEventFirst();
+  assert.deepEqual(doc(a.store) && [doc(a.store).pending, doc(a.store).opp, doc(a.store).color], [true, 'New Name', 'b']);
+});
+
+test('the game he just typed is analysed next, however old its date; the one under way goes on', () => {
+  const q = () => [{ id: 'a', end: 200 }, { id: 'otb-x', end: 100 }, { id: 'c', end: 150 }];
+  assert.deepEqual(newestFirst(q(), null, 'otb-x').map(g => g.id), ['otb-x', 'a', 'c']);
+  const l = q();
+  assert.deepEqual(newestFirst(l, l[2], 'otb-x').map(g => g.id), ['c', 'otb-x', 'a']);
+  assert.deepEqual(newestFirst(q()).map(g => g.id), ['a', 'c', 'otb-x']);
 });
 
 test('a deleted typed game is not saved again by a device that still holds it', async () => {
@@ -209,6 +292,8 @@ test('only a typed game can be marked: no mark hides a game from a site', () => 
   OTB.markDeleted(meta, 'li-abc', false, 10);
   assert.equal(meta.otbDel, undefined);
   assert.equal(OTB.isDeleted({ otbDel: { 12345: { at: 1, off: false } } }, '12345'), false);
+  OTB.markDeleted(meta, made.id, true, 5); // (typed, and never deleted: nothing to say)
+  assert.equal(meta.otbDel, undefined);
   OTB.markDeleted(meta, made.id, false, 10);
   assert.equal(OTB.isDeleted(meta, made.id), true);
   OTB.markDeleted(meta, made.id, true, 3); // (this device's clock is behind the one that marked it)

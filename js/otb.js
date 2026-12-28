@@ -59,6 +59,7 @@ export const isDeleted = (meta, id) => { const m = typed(id) && meta && meta.otb
 export function markDeleted(meta, id, off, now = Date.now()) {
   if (!typed(id)) return;
   const was = meta.otbDel && meta.otbDel[id];
+  if (off && !was) return; // (never deleted: nothing to switch off, and the marks kept stay deletions)
   meta.otbDel = mergeMarks(meta.otbDel, { [id]: { at: Math.max(now, was ? was.at + 1 : 0), off } }); // (later than the one it answers, whatever this device's clock says)
 }
 

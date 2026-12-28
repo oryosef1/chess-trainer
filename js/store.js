@@ -922,6 +922,7 @@ export function put(coll, id, body) {
   const b = JSON.parse(JSON.stringify({ ...body, v: SCHEMA }));
   if (mode !== 'db') { mem[coll][id] = b; return Promise.resolve(); }
   removed.delete(coll + '/' + id);
+  if (coll === 'games' && b.otb && !b.pending) return hold(coll + '/' + id, id, b);
   if (!b.pending) deferred.delete(coll + '/' + id); // (a checkpoint kept here is older than this)
   const n = writeNo(); if (coll === 'deck') b.wt = n;
   const key = coll + '/' + id, ref = base.collection(coll).doc(id);
@@ -934,6 +935,9 @@ export function put(coll, id, body) {
 // (the newest per document), and goes to the database the same way, transaction and all, when the page is online again: so a finished document is
 // never replaced by a checkpoint, however long this device was away. A deferred checkpoint is lost when the page closes (the game is queued again).
 // -> { finished: the stored finished copy } or { gone: true } (refused: nothing written), { saved: true } or { deferred: true }
+// A finished typed game goes the same way (put -> hold): another device may have typed and finished it. Only a finished copy with the same side,
+// result, name and time counts as this device's own and is replaced. Until the server has it, it is in the device's waiting list too.
+// Both wait for the writes the SDK still holds: a delete sent after them would remove what they wrote.
 const isPend = d => !!(d && (d.__json ? JSON.parse(d.__json).pending : d.pending));
 const deferred = new Map(), staleHooks = new Set();
 let flushTimer = null, flushing = false;
@@ -941,20 +945,29 @@ export const deferredCount = () => deferred.size;
 export function onFinishedElsewhere(f) { staleHooks.add(f); } // f(coll, id, doc): a deferred checkpoint found its document finished
 async function transactPending(coll, id, body) {
   if (refuses(coll, id)) return { gone: true };
-  const r = await withTimeout(base.collection(coll).doc(id).transact(d => (refuses(coll, id) || (d && !isPend(d)) ? null : packDoc(body))), 15000, 'Saving ' + id);
+  if (body.otb && fb.waitForPendingWrites) await withTimeout(fb.waitForPendingWrites(), 15000, 'Saving ' + id);
+  const own = d => !body.pending && body.otb && ['color', 'result', 'opp', 'end'].every(k => unpackDoc(d)[k] === body[k]);
+  const r = await withTimeout(base.collection(coll).doc(id).transact(d => (refuses(coll, id) || (d && !isPend(d) && !own(d)) ? null : packDoc(body))), 15000, 'Saving ' + id);
   return r.wrote ? { saved: true } : refuses(coll, id) ? { gone: true } : { finished: adopt(r.data) };
 }
+function hold(key, id, b) {
+  deferred.set(key, b); keepWaiting(b); flushDeferred();
+  return Promise.resolve();
+}
+let flushAgain = false;
 async function flushDeferred() {
-  if (flushing || !deferred.size || mode !== 'db') return;
-  flushing = true; clearTimeout(flushTimer); flushTimer = null;
+  if (flushing) { flushAgain = true; return; }
+  if (!deferred.size || mode !== 'db') return;
+  flushing = true; flushAgain = false; clearTimeout(flushTimer); flushTimer = null;
   try {
     for (const [key, body] of [...deferred]) {
       const [coll, id] = [key.slice(0, key.indexOf('/')), key.slice(key.indexOf('/') + 1)];
       let r; try { r = await transactPending(coll, id, body); } catch (e) { if (fatal(e)) deferred.delete(key); break; } // (still away: the rest wait too)
-      if (deferred.get(key) === body) deferred.delete(key);
+      if (deferred.get(key) === body) { deferred.delete(key); if (body.otb && !body.pending) dropWaiting(id); }
+      if (r.saved && body.otb) base.collection(coll).doc(id).get?.().catch(() => {}); // (a transaction leaves the SDK's local copy as it was)
       if (r.finished) for (const f of staleHooks) { try { f(coll, id, r.finished); } catch (e) { /* a hook must not stop the flush */ } }
     }
-  } finally { flushing = false; if (deferred.size) flushTimer = setTimeout(flushDeferred, 30000); }
+  } finally { flushing = false; if (flushAgain) flushDeferred(); else if (deferred.size) flushTimer = setTimeout(flushDeferred, 30000); }
 }
 if (typeof window !== 'undefined') {
   window.addEventListener('online', flushDeferred);
@@ -967,13 +980,14 @@ export async function putPending(coll, id, body) {
   const b = JSON.parse(JSON.stringify({ ...body, v: SCHEMA, pending: true }));
   if (mode !== 'db') { const d = mem[coll][id]; if (d && !isPend(d)) return { finished: JSON.parse(JSON.stringify(d)) }; mem[coll][id] = b; return { saved: true }; }
   const key = coll + '/' + id;
+  const older = () => !deferred.has(key) || deferred.get(key).pending; // (a finished copy held meanwhile is newer: it stays)
   try {
     const r = await transactPending(coll, id, b);
-    deferred.delete(key);
+    if (older()) deferred.delete(key);
     return r;
   } catch (e) {
     if (fatal(e)) throw e;
-    deferred.set(key, b); if (!flushTimer) flushTimer = setTimeout(flushDeferred, 30000);
+    if (older()) deferred.set(key, b); if (!flushTimer) flushTimer = setTimeout(flushDeferred, 30000);
     return { deferred: true };
   }
 }
