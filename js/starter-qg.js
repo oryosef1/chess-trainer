@@ -25,7 +25,7 @@ export const SQ_PIECES = [
     },
     plan: {
       text: 'This is your set-up in most games: pawns on d4, c4 and e3, knights on c3 and f3, a bishop on d3, and then you castle. Next you want to push the pawn from e3 to e4. A push like this, which opens the centre for your pieces, is called a pawn break. When the moves you know end, do three things in this order: castle, guard e4 with Qe2 or Qc2, and push e4. The typical mistake is to push e4 before you have castled.',
-      q: 'You have castled and the moves you know have ended. What is your plan?', a: ['Prepare the pawn break e4', 'Push the pawns in front of your king', 'Trade queens as fast as you can'],
+      q: 'You have castled and the moves you know have ended. What is your plan?', a: ['Prepare the pawn break e4', 'Push the pawns that guard your king', 'Trade queens as fast as you can'],
     },
   }),
   P({
@@ -103,7 +103,7 @@ export const SQ_PIECES = [
     },
     plan: {
       text: 'Bring out your pieces and castle. If Black takes with ...Nxe5, push e4: you have more pieces in the game. If Black plays 2...d6 or 2...f6, play Nf3 too and develop. The typical mistake is to guard the pawn on e5 at any price: see the trap card.',
-      q: 'Black wins the pawn on e5 back. What did you get?', a: ['More pieces in the game than Black', 'A rook', 'A mate in two moves'],
+      q: 'Black wins the pawn on e5 back. What did you get?', a: ['More pieces in the game than Black', 'An extra rook', 'A mate in two moves'],
     },
     trap: {
       start: 'd4 e5 dxe5 Nc6 Nf3 Qe7 Bf4 Qb4+ Bd2 Qxb2', moves: 'Bc3 Bb4 Qd2 Bxc3 Qxc3 Qc1#',
@@ -198,7 +198,7 @@ export const SQ_PIECES = [
     },
     plan: {
       text: 'You have more space: pawns on d5 and e4 against one pawn on e5. When the knight leaves c6, play h3 to stop ...Bg4, and then Re1 and Be3. If Black does not play ...e5, push your own pawn from e4 to e5. The typical mistake is to jump to e5 with the knight too early: it only loses a pawn.',
-      q: 'What do you do after the knight leaves c6?', a: ['Play h3, then Re1 and Be3', 'Give the bishop on c4 for the pawn on f7', 'Push the pawns in front of your king'],
+      q: 'What do you do after the knight leaves c6?', a: ['Play h3, then Re1 and Be3', 'Give the bishop on c4 for the pawn on f7', 'Push the pawns that guard your king'],
     },
   }),
   P({
@@ -223,7 +223,7 @@ export const SQ_PIECES = [
     },
     plan: {
       text: 'You are two pawns up. Castle, and then bring out your bishop from c1. The bishop on g4 pinned your knight to your queen, but it left b7 without a guard. When that bishop leaves c8 early, look at b7. If Black starts with 1...Nc6, play 2.Nf3, and after 2...d5 3.c4 you are in this line. The typical mistake is to take on b7 and then to forget your queen: look every move whether she can get home.',
-      q: 'You are two pawns up. What is your next step?', a: ['Castle, then bring out the bishop from c1', 'Push the pawns in front of your king', 'Give the queen for the knight on d7'],
+      q: 'You are two pawns up. What is your next step?', a: ['Castle, then bring out the bishop from c1', 'Push the pawns that guard your king', 'Give the queen for the knight on d7'],
     },
     trap: {
       start: 'd4 d5 c4 Nc6 Nf3 dxc4 e3 Bg4 Bxc4 Nf6 Qb3', moves: 'Bxf3 Bxf7+ Kd7 Qe6#',
@@ -298,7 +298,7 @@ export const SQ_PIECES = [
     },
     plan: {
       text: 'You have a pawn on d4, a knight on e4 and more space. If Black trades knights, take back with the queen. Then bring out the bishop from c1, and bring your rooks to d1 and e1. If Black plays 4...e6 or 4...Bg4, use the same set-up. The typical mistake is to jump out with a knight before the centre is ready.',
-      q: 'The centre is open now. What is left to do?', a: ['Bring out the bishop from c1 and the rooks', 'Push the pawns in front of your king', 'Move the queen to the edge of the board'],
+      q: 'The centre is open now. What is left to do?', a: ['Bring out the bishop from c1 and the rooks', 'Push the pawns that guard your king', 'Move the queen to the edge of the board'],
     },
     trap: {
       start: 'd4 d5 c4 c6 Nc3 Bf5', moves: 'cxd5 cxd5 Qb3 Qb6 Nxd5 Qxb3 axb3',
@@ -389,7 +389,7 @@ export const SQ_PIECES = [
     },
     plan: {
       text: 'You are far ahead: your queen, a knight, a bishop and a rook are in the game, and Black\'s queen on e7 blocks his own bishop. Next play Nd5 or bring out your last bishop. Against 2...d6 or 2...f6 also play Nf3 and develop. The typical mistake is to hold on to e5 at any price: here you gave the pawn back and won time.',
-      q: 'You gave the pawn back. What did you get for it?', a: ['More pieces in the game than Black', 'A rook', 'A mate in two moves'],
+      q: 'You gave the pawn back. What did you get for it?', a: ['More pieces in the game than Black', 'An extra rook', 'A mate in two moves'],
     },
   }),
   P({
