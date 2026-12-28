@@ -417,7 +417,7 @@ export async function ownimport({ url, browser }) {
         // no network: the account page says only what is true, and the sync line lies over nothing
         const { page, ctx, go, snap, fine } = A;
         const said = () => page.evaluate(() => document.querySelector('#view').innerText.replace(/[\u2066-\u2069]/g, ''));
-        const SAVED = en ? 'Progress is saved to your Google account.' : 'ההתקדמות נשמרת בחשבון Google שלך.';
+        const SAVED = en ? 'Progress is saved to your account.' : 'ההתקדמות נשמרת בחשבון שלך.';
         await go('settings-data', 1500);
         check(`${dev} with a network: progress is in the account`, (await said()).includes(SAVED), await said());
         await ctx.setOffline(true);

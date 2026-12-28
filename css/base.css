@@ -351,6 +351,19 @@ body.tx-l .prompt{font-size:calc(20px*var(--desk-scale,1))}body.tx-l .item b,bod
 .sk.hero-sk{height:190px;border-radius:18px;margin-bottom:22px}
 @keyframes skp{from{opacity:.55}to{opacity:1}}
 .field{width:100%;min-height:48px;font-size:calc(16px*var(--desk-scale,1));margin:8px 0;padding:0 12px;border-radius:10px;border:var(--line-w) solid var(--line);background:var(--surface);color:var(--ink)}
+/* sign-in with an email address (js/mailsign.js): labelled fields, the password with its eye beside it */
+.mailbox label{display:block;margin:10px 0 0;font-weight:600}
+.mailbox .field{margin:4px 0 0}
+.mailbox .passrow{display:flex;align-items:center;gap:4px;margin:4px 0 0}
+.mailbox .passrow .field{flex:1;min-width:0;margin:0}
+.hero.mailbox .passrow button{flex:none;width:var(--bt-h-lg);min-width:var(--bt-h-lg);margin:0;padding:0}
+.hero.mailbox .passrow button.ibtn.ghost{background:var(--surface);color:var(--ink)} /* its own face in every state: a ghost's ink on the card cannot be read */
+.hero.mailbox .passrow button.ibtn.ghost[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--acc)}
+.mailbox bdi{overflow-wrap:anywhere}
+.mailbox .msg:not(:empty){margin:10px 0 0}
+/* the quiet ones take the card's own text colour: the ghost ink is for the page, and is lost on the club look's felt */
+.hero #esign{display:block;color:inherit}.hero.mailbox button.ghost:not([aria-pressed=true]){color:inherit} /* (display: on a computer the buttons sit side by side, and this one belongs under Google's) */
+.mailbox h2:focus{outline:none} /* (focused so a screen reader starts at the top; a heading is not a control) */
 .cm-chessboard-draggable-piece{z-index:60;filter:var(--mk-ghost-now,none);image-rendering:var(--mk-ghost-ir,auto)} /* the dragged piece: its board's --mk-ghost and pixel rendering (js/board.js ghost()) */
 .clocks{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 12px;font-variant-numeric:tabular-nums}
 .ck{font-weight:700;font-size:calc(16px*var(--desk-scale,1));padding:4px 10px;border-radius:8px;background:var(--tonal);color:var(--soft)}
