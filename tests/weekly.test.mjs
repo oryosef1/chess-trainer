@@ -55,6 +55,15 @@ test('Today offers the week from Sunday to the end of Tuesday, until it is opene
   assert.equal(W.offerWeek({ games: [], now: NOW }), false);
 });
 
+test('a new profile is offered its week only after a week of use', () => {
+  const games = [game('a', at(2026, 12, 8))], now = at(2026, 12, 13, 9, 0);
+  assert.equal(W.offerWeek({ games, now, since: at(2026, 12, 13, 8, 0) }), false, 'the first day');
+  assert.equal(W.offerWeek({ games, now, since: at(2026, 12, 7, 20, 0) }), false, 'the sixth day');
+  assert.equal(W.offerWeek({ games, now, since: at(2026, 12, 6, 20, 0) }), true, 'a week');
+  assert.equal(W.offerWeek({ games, now }), true, 'a profile from before the day was recorded');
+  assert.equal(W.usedAWeek(at(2026, 12, 13, 8, 0), now), false);
+});
+
 test('the 3 days are calendar days when the clocks change', () => {
   for (const [sunday, played] of [[[2026, 10, 25], [2026, 10, 20]], [[2026, 3, 29], [2026, 3, 24]]]) {
     const games = [game('a', at(...played))], [y, m, d] = sunday;

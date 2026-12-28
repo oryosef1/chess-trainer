@@ -90,7 +90,7 @@ import * as PU from './profileui.js';
 import * as SG from './settingsui.js';
 import { chaptersOf, linesIn, pickNew as pickOpening, nextLabel, followUp, firstSentence } from './openpage.js';
 import { openingsHtml, openingHtml, moreHtml, reviewLabel, nextReason, textReason, goalHtml, findHimHtml, savedHtml, opponentHtml, rememberText, gambitStartHtml, gambitAwayHtml } from './openui.js';
-import { weekSummary, offerWeek, keepWeek, goalFirst } from './weekly.js';
+import { weekSummary, offerWeek, usedAWeek, keepWeek, goalFirst } from './weekly.js';
 import { weeklyHtml, weekOffer, weekLink } from './weeklyui.js';
 import * as motion from './motion.js';
 import * as PICS from './pics.js';
@@ -2220,12 +2220,13 @@ const todayNotices = () => {
   const legacy = S.meta.legacy && !S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size;
   return `${syncPill()}${chkLine()}${firstGetLine()}${legacy ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
     ${!S.meta.introDone && introReady() ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
-    ${offerWeek({ games: weekPool(), seen: S.meta.weekSeen, now: Date.now() }) ? weekOffer() : ''}`;
+    ${offerWeek({ games: weekPool(), seen: S.meta.weekSeen, now: Date.now(), since: S.meta.madeAt }) ? weekOffer() : ''}
+    ${needsPicker(PREF) && !firstDay() ? '<a class="t2week" id="lookoffer" href="#today"><span>Pick your look</span><span data-notr aria-hidden="true">›</span></a>' : ''}`;
 };
-const wireNotices = () => { if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; } };
+const wireNotices = () => { if ($('#lookoffer')) $('#lookoffer').onclick = e => { e.preventDefault(); showLookPicker(); }; if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; } };
 function vToday() {
   if (!configured()) return vWelcome(); // a stranger, until the first run is built
-  if (needsPicker(PREF)) showLookPicker(); else rankCheck();
+  rankCheck();
   skillWeekCheck();
   const run = ++todayRun;
   if (curHash() === 'today') S.todayAt = S.navDepth || 0; // where "Next in plan" comes back to (planNext)
@@ -2240,7 +2241,7 @@ function vToday() {
   }
   caroCheckGames(); surScanOnce(); if (!ROOKEND) loadRookEnd().catch(() => {});
   const { D, X } = dayState();
-  if (!needsPicker(PREF) && firstDay() && (D.five.done || D.steps.some(s => s.done))) rankCheck(true);
+  if (firstDay() && (D.five.done || D.steps.some(s => s.done))) rankCheck(true);
   const notices = todayNotices();
   const wk = weekNow();
   view.innerHTML = todayHtml(D, { notices, alone: noOnline(), learned: learnedDays(), yesterday: yesterdayLine(), week: wk, focus: wk ? wk.title : X.must[0] ? X.must[0].title : '', stopped: X.gate.why === 'stop', until: X.gate.why === 'break' ? new Date(X.breakUntil).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }) : '', tc: fmtTc(myTc()), profileLabel: trNow('Profile') });
@@ -7849,7 +7850,7 @@ function vWeek() {
   const learned = Object.values(S.deck).filter(x => x.learnedAt && x.learnedAt >= a.from && x.learnedAt < a.to).length;
   const trainedToday = Object.entries(daily()).some(([k2, v]) => k2 !== 'date' && typeof v === 'number' && v > 0) ? 1 : 0;
   const m = focusSpots();
-  view.innerHTML = `${topbar('Weekly report', { subHtml: `<span>This week</span> · ${rangeHtml(a.from, a.last)}`, close: 'me' })}${weekSummary({ games: weekPool(), cls: S.cls, now: Date.now() }) ? weekLink() : ''}
+  view.innerHTML = `${topbar('Weekly report', { subHtml: `<span>This week</span> · ${rangeHtml(a.from, a.last)}`, close: 'me' })}${usedAWeek(S.meta.madeAt, Date.now()) && weekSummary({ games: weekPool(), cls: S.cls, now: Date.now() }) ? weekLink() : ''}
     <section class="hero" id="wk-hero" style="margin-top:8px"><h2 data-st="week-n" data-v="${a.n}">${a.n} ${gamesWord(a.n)}${a.pct != null ? `, ${a.pct}% score` : ''}</h2><p data-st="week-rating" data-v="${r.from != null ? `${r.from}>${r.to}` : ''}">${r.from != null ? `Rating ${r.from} → ${r.to} (${sign(r.diff)}).` : 'No games this week yet.'} Last week: ${b.n} games${b.pct != null ? `, ${b.pct}%` : ''}.</p></section>
     ${spark ? `<section class="card" id="wk-rating"><h2>Your rating</h2>${spark}</section>` : ''}
     <section class="card" id="wk-blunders"><h2>Blunders</h2><div class="stat"><div><b class="num" data-st="week-bpg">${f(a.perGame)}</b>a game this week</div><div><b class="num" data-st="prev-bpg">${f(b.perGame)}</b>a game last week</div></div>
@@ -12514,7 +12515,7 @@ function vNoRep() {
 // a look preview: the look's own tokens (data-look on the element) give its background, card, accent and heading font
 const lookOpt = id => `<button type="button" class="opt lookopt ${PREF.look === id ? 'on' : ''}" data-pick="${id}" aria-pressed="${PREF.look === id}"><span class="lp" data-look="${id}" data-notr aria-hidden="true"><i class="lp-card"></i><i class="lp-acc"></i><b class="lp-aa">Aa אב</b></span><span class="lp-nm"><b data-notr>${setName(id, LOOKS[id].name)}</b><small>${LOOKS[id].blurb}</small></span></button>`;
 const loadPreviewFonts = () => { for (const id of LOOK_IDS) if (id !== PREF.look) lookFont(id, true); };
-// the one-time "Pick your look" sheet (Today, until lookAsked)
+// the "Pick your look" sheet: opened from its line on Today (from the second day, until lookAsked), never by itself over the page's buttons
 function showLookPicker() {
   if (document.getElementById('looksheet')) return;
   loadPreviewFonts();
@@ -12522,7 +12523,7 @@ function showLookPicker() {
   el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="lsh-t"><h2 id="lsh-t">Pick your look</h2><div class="lookopts">${LOOK_IDS.map(lookOpt).join('')}</div><p class="note">You can change it any time in Settings.</p><button type="button" class="ghost" id="lsh-x">Keep Club Night</button></div>`;
   document.body.appendChild(el);
   const onKey = e => { if (e.key === 'Escape') close(); };
-  const close = () => { el.remove(); document.removeEventListener('keydown', onKey); if (!PREF.lookAsked) setPref('lookAsked', true); };
+  const close = () => { el.remove(); $('#lookoffer')?.remove(); document.removeEventListener('keydown', onKey); if (!PREF.lookAsked) setPref('lookAsked', true); };
   document.addEventListener('keydown', onKey);
   for (const b of el.querySelectorAll('[data-pick]')) b.onclick = () => { setLook(b.dataset.pick); close(); };
   $('#lsh-x').onclick = close;

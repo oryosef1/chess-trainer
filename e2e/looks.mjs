@@ -124,12 +124,14 @@ export async function looks({ url, browser, shape = 'studio' }) {
       await boot(page, 'today');
       const sheet = () => page.evaluate(() => ({ n: document.querySelectorAll('#looksheet').length, opts: [...document.querySelectorAll('#looksheet .lookopt')].map(o => o.dataset.pick), look: document.documentElement.dataset.look, h: document.querySelector('#looksheet .sheet')?.textContent || '' }));
       let s = await sheet();
+      check(dev, 'nothing covers Today on arrival: the looks are a line on the page', s.n === 0 && !!(await page.$('#lookoffer')), JSON.stringify(s));
+      await page.click('#lookoffer'); await sleep(400); s = await sheet();
       check(dev, 'the sheet shows on Today, once, with the four looks and its text', s.n === 1 && JSON.stringify(s.opts) === JSON.stringify(LOOK_IDS) && /Pick your look/.test(s.h) && /change it any time in Settings/.test(s.h) && s.look === 'club', JSON.stringify(s));
       await page.evaluate(() => { location.hash = 'train'; }); await sleep(300); await page.evaluate(() => { location.hash = 'today'; }); await sleep(900);
       s = await sheet(); check(dev, 'still one sheet after leaving Today and coming back without choosing', s.n === 1, s.n);
       if (pick) await page.click(`#looksheet [data-pick="${pick}"]`); else await page.click('#lsh-x');
       await sleep(500); s = await sheet();
-      check(dev, 'the sheet closes' + (pick ? ' and the pick applies' : ' and Club Night stays'), s.n === 0 && s.look === (pick || 'club'), JSON.stringify(s));
+      check(dev, 'the sheet closes' + (pick ? ' and the pick applies' : ' and Club Night stays'), s.n === 0 && s.look === (pick || 'club') && !(await page.$('#lookoffer')), JSON.stringify(s));
       const sv = await page.evaluate(() => JSON.parse(localStorage.getItem('prefs1')));
       check(dev, 'lookAsked is saved', sv.lookAsked === true && sv.look === (pick || 'club'), JSON.stringify(sv));
       const lg = await page.evaluate(() => window.__ct.S.meta.lookLog || []);
@@ -146,7 +148,7 @@ export async function looks({ url, browser, shape = 'studio' }) {
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', baseURL: url });
       await ctx.addInitScript(b => { try { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('prefs1', JSON.stringify({ board: b, pieces: 'staunty', text: 'm', sound: true })); } } catch (e) { /* none */ } }, board);
       const page = await ctx.newPage();
-      try { await boot(page, 'today'); const p = await page.evaluate(() => JSON.parse(localStorage.getItem('prefs1'))); check(dev, `an old prefs1 with board ${board} becomes ${want}; the sheet shows`, p.board === want && !p.lookAsked && p.look === 'club' && !!(await page.$('#looksheet')), JSON.stringify(p)); }
+      try { await boot(page, 'today'); const p = await page.evaluate(() => JSON.parse(localStorage.getItem('prefs1'))); check(dev, `an old prefs1 with board ${board} becomes ${want}; the looks are offered`, p.board === want && !p.lookAsked && p.look === 'club' && !!(await page.$('#lookoffer')) && !(await page.$('#looksheet')), JSON.stringify(p)); }
       catch (e) { check(dev, 'run finished', false, e.stack || e); }
       await ctx.close();
     }
