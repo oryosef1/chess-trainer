@@ -5,7 +5,8 @@ import { classifyGame } from '../js/core.js';
 import { convItemAt, idGame, idPly, recordWinner } from '../js/conv.js';
 
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
-const byId = new Map([...read('../data/games-seed.json'), ...read('../data/games-seed-bi-p.json')].map(g => [g.id, g]));
+// (the games tools/conv_candidates.mjs takes: a game both seeds hold is seen from the side of the first one)
+const byId = new Map(read('../data/games-seed.json').map(g => [g.id, g]));
 const ok = read('../data/conv-ok.json'), events = new Map(), out = [];
 for (const [id, rec] of Object.entries(ok.items)) {
   const g = byId.get(idGame(id)), ply = idPly(id); if (!g) continue;
