@@ -181,3 +181,29 @@ test('a card document rewritten when the held writes are released stays packed, 
     assert.equal(S.unpackDoc(body).wt, body.wt, 'read back, it still says which write made it');
   } finally { globalThis.__fb.db.doc = real; }
 });
+
+// (a full localStorage takes no new entry, but a shorter one over an old one: that is how the word "taken" gets there)
+test('full localStorage: work taken over into the database is not left there to be applied again', async () => {
+  const kept = new Map();
+  let full = false;
+  globalThis.localStorage = {
+    getItem: k => kept.get(k) ?? null,
+    setItem: (k, v) => { if (full && v.length > (kept.get(k) || '').length) throw new Error('QuotaExceededError'); kept.set(k, v); },
+    removeItem: k => { kept.delete(k); }, key: i => [...kept.keys()][i] ?? null, get length() { return kept.size; },
+  };
+  try {
+    const disk = new Map(), a = await start(disk);
+    a.answer(); await a.S.journalLoad(500);
+    a.S.holdWrites({ goal: 1 }); a.S.saveMeta({ goal: 3 });
+    await sleep(400);
+    full = true;
+    const b = await start(disk);
+    b.answer();
+    assert.deepEqual((await b.S.journalLoad(500)).map(keys), [['meta']]);
+    b.S.holdWrites({ goal: 1 }); b.S.saveMeta({ goal: 3 }); b.S.journalTaken(); // (merged by the app)
+    await sleep(400);
+    assert.deepEqual(unsent(disk).map(e => setting(e.body).goal), [3], 'once, in the taker\'s');
+    const c = await start(disk); // (its database does not answer)
+    assert.deepEqual([...(await c.S.journalLoad(30)) || []].flatMap(keys), []);
+  } finally { delete globalThis.localStorage; }
+});

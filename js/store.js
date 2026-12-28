@@ -453,8 +453,8 @@ function takenOf(e, c) {
   if (!e || !e.body || e.n <= c.n) return { took: c.n, ...(e && e.gone > c.n ? { gone: e.gone } : {}) };
   return { ...e, took: c.n, sent: [...(c.base && same(e.base, c.from) ? [{ n: c.n, body: c.base }] : []), ...(e.sent || []).filter(x => x.n > c.n)] };
 }
-function takeKept() {
-  for (const c of claims.filter(c => c.key && !c.ls)) {
+function takeKept(list = claims) {
+  for (const c of list.filter(c => c.key && !c.ls)) {
     const e = keptGet(c.key);
     if (e && e.body) keptPut(c.key, takenOf(e, c));
     c.ls = true;
@@ -467,13 +467,14 @@ function persistNow() {
   const keys = jKeys(), [key, oldKey, bothKey] = keys;
   metaKept = keepMeta();
   if (claimed && metaKept) takeKept(); // (only once ours, which holds theirs now, is there)
+  let carried = []; // the localStorage claims whose work this transaction puts into the database
   return (written = dbUpdate(keys, ([kept, old, both]) => {
     const rec = kept || { layers: {}, took: {} }, set = both || {}, out = [];
     // the layers this start merged: what it wrote from them is in this page's now, in this same transaction
     if (claimed) {
       for (const c of claims) {
         if (c.old !== undefined) { if (JSON.stringify(old) === c.old) out.push([oldKey, null]); continue; } // (an older version's tab wrote it since: it stays)
-        if (c.key) { set[c.sid] = takenOf(set[c.sid], c); continue; }
+        if (c.key) { set[c.sid] = takenOf(set[c.sid], c); if (!c.ls) carried.push(c); continue; }
         const l = rec.layers[c.sid]; if (!l) continue;
         l.docs = l.docs.filter(d => d.n > c.n); // (that page is still open and wrote again meanwhile)
         // (its base stays the server version it was: the server may not have the taken work yet. What was taken counts as a save of that page's)
@@ -500,7 +501,9 @@ function persistNow() {
     }
     out.push([key, Object.keys(rec.layers).length || Object.keys(rec.took).length ? rec : null], [bothKey, Object.keys(set).length ? set : null]);
     return out;
-  }).catch(() => false));
+  // (localStorage refuses ours, but once the database holds it their word there can be taken back: a shorter one always fits. Left as it was, a
+  // later start whose database is silent would apply it again.)
+  }).then(ok => { if (ok && idbWorks && !metaKept) takeKept(carried); return ok; }).catch(() => false));
 }
 // the journal is on the device (or the database did not answer in time): for a reload the app makes itself
 export const journalFlush = (ms = IDB_MS) => within(jTimer ? persistNow() : written, ms, false);
