@@ -614,13 +614,14 @@ value, written last): a rating or other number both sides changed (`puz.rating`,
 its counters again and put old values over newer ones. So each page has an id (`<device>.<random>`) and numbers its writes (rising time): the settings
 carry `acks` (page id -> latest number; merged as the highest; the latest 16 pages and the latest of 8 devices are kept), a deck document carries `wt`
 (the number of the write that made it), and `dels` names the deck documents deleted lately (100). A layer's settings are dropped when `acks` has them;
-when `acks` has an earlier write of that page, only what came after it counts. A page that `acks` no longer names counts as covered unless 16 later
+when `acks` has an earlier write of that page, only what came after it counts. A page that `acks` no longer names counts as covered only when 16 later
 pages are there, which may have pushed it out (`covers`: a tab open for days does not count its own saves again). A deck document with `wt` equal to the kept number is skipped; with a
 later one it wins a tie and is not deleted by the older change. A backup is imported without the three. What an older version of the app kept or wrote
 has no numbers and is merged as before. Still possible: two tabs that start at the very same moment and merge the same layer can count it twice if one
-of their writes is then lost; a save the server took without answering, whose proof 16 later sessions pushed out before this device heard of it, counts
-twice; a browser killed within moments of a save, before either copy is on disk, loses it; and a browser killed seconds after a start took a kept save
-over, followed by a start whose database does not answer in time, can count it twice. `tests/journal-proof.test.mjs` runs thousands of random histories (lost writes, no answers, a late database, two tabs,
+of their writes is then lost; a save the server took without answering, whose proof 16 later sessions pushed out before the page that made it heard of it,
+counts twice (also when a newer tab took it over and sent it while the old tab's own send still waited); a browser killed within moments of a save, before either copy is on disk, loses it; and a browser killed seconds after a start took a kept save
+over, followed by a start whose database does not answer in time, can count it twice. With localStorage full and no database, a page closed before its
+write went loses it. `tests/journal-proof.test.mjs` runs thousands of random histories (lost writes, no answers, a late database, two tabs,
 another device, killed browsers with localStorage behind, full storage, tabs left open) over the real store, merge and `applyJournal`; the hard ones leave
 out of their check the histories with a plain write (below) and never add 16 later pages while an open page holds a save whose answer was lost.
 **An open app catches up** (`catchUp` in `js/app.js`): when the browser says it is offline, and at the first tap, key or return to the front after 10
