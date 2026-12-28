@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
-const { allTexts, materialProblems, castlingProblems, checkClaim, claims, sentences, follow, markProblems, nameMarkProblems } = await import('../tools/check_opening_texts.mjs');
+const { allTexts, TREES, materialProblems, castlingProblems, checkClaim, claims, sentences, follow, markProblems, nameMarkProblems, aimProblems, aimSeen } = await import('../tools/check_opening_texts.mjs');
 const { mask } = await import('../js/i18n.js');
 const { HE } = await import('../js/i18n-he.js');
 const { Chess } = await import('../lib/chess.js');
@@ -88,6 +88,8 @@ const MARK_PROOF = [
   ['sw-gp-nxe4', 'Qb3+', 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb4+ Bd2 Nxe4 Bxb4 Nxb4 Bxf7+ Kxf7 Qb3+'],
   ['sw-petrov-nxe4', 'Nc6+', 'e4 e5 Nf3 Nf6 Nxe5 Nxe4 Qe2 Nf6 Nc6+'],
   ['sq-albin', 'Bb4+', 'd4 d5 c4 e5 dxe5 d4 e3 Bb4+'],
+  ['sq-b5', 'Qxa4+', 'd4 d5 c4 dxc4 e3 b5 a4 bxa4 Qxa4+'],
+  ['sk-bg5', 'Qh5+', 'd4 Nf6 Nc3 g6 e4 d6 Nf3 Bg7 Bg5 O-O Bc4 h6 Bh4 Nxe4 Nxe4 d5 Bd3 dxe4 Bxe4 g5 Bg3 f5 Bd3 f4 Bc4+ Kh8 Nxg5 hxg5 Qh5+'],
   ['sk-bc4', 'Bxf7+', 'd4 Nf6 Nc3 g6 e4 d6 Nf3 Bg7 Bc4 O-O O-O Nxe4 Bxf7+'],
   ['ev-bc5-dxc3', 'Bxf7+', 'e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Bc5 d4 exd4 O-O dxc3 Bxf7+'],
   ['s-nc3-dxc3', 'Bxf7+', 'e4 d5 exd5 Nf6 Nc3 Nxd5 Bc4 Nxc3 dxc3 c5 Bxf7+'],
@@ -111,6 +113,96 @@ test('a move written with + or #, and an option that says check, is one on the b
   assert.deepEqual(bad, []);
   assert.deepEqual(MARK_PROOF.filter(x => !used.has(x)).map(x => x[0]), [], 'proofs no text needs any more');
   assert.deepEqual(nameMarkProblems().map(p => `${p.tree} ${p.id} ${p.mark}: ${p.text}`), []);
+});
+
+// [line id, words of the sentence, plies to take back, the moves to play from there, the square of the man that attacks or guards]
+const AIM_PROOF = [
+  ['sw-gp-d4', 'his rook guards f7', 0, 'O-O', 'f8'],
+  ['sw-al-nf6', 'your bishop looks at f7', 0, 'Nb6', 'c4'],
+  ['sw-fr-bd7', 'where it supports d4', 0, 'Ng6 Nc2', 'c2'],
+  ['sw-fr-bd7', 'where it guards d4 and e3', 0, 'Ng6 Nc2', 'c2'],
+  ['sq-ind', 'his bishop attacks your pawn on e5', 0, 'dxe5 dxe5 Qxd1+ Kxd1 Nfd7', 'g7'],
+  ['sq-b5bd7', 'your bishop on f1 joins the attack on b5', 0, 'cxb3', 'f1'],
+  ['sq-dxc', 'If the knight goes to a5', 0, 'Na5', 'a5'],
+  ['sq-slav', 'castle first, guard e4', 1, '', 'd3'],
+  ['ss-nc3', 'attacks your rook on h8', 0, 'Nxd4 cxd4 Qxd4', 'd4'],
+];
+const smallSets = allTexts(TREES.filter(t => /^starter-(white|qg|sic|kid)$/.test(t[0])));
+
+test('what a small opening set says a piece attacks or guards, it does', () => {
+  const bad = [], used = new Set(), found = aimProblems(smallSets);
+  assert.ok(found.read > 300, 'clauses read: ' + found.read);
+  for (const p of found) {
+    const pr = AIM_PROOF.find(([id, words]) => id === p.id && p.sentence.includes(words));
+    if (pr) {
+      const c = new Chess();
+      for (const m of [...p.path.slice(0, p.path.length - pr[2]), ...pr[3].split(' ').filter(Boolean)]) c.move(m);
+      if (aimSeen(p, c.fen(), pr[4])) { used.add(pr); continue; }
+    }
+    bad.push(`${p.tree} ${p.id} ${p.field} "${p.words}": ${p.sentence}`);
+  }
+  assert.deepEqual(bad, []);
+  assert.deepEqual(AIM_PROOF.filter(x => !used.has(x)).map(x => x[0]), [], 'proofs no text needs any more');
+});
+
+test('the attack check catches the false sentences it was written for', () => {
+  const at = (moves, text) => { const path = moves.split(' '), c = new Chess(); let move; for (const m of path) move = c.move(m); return { id: 'x', field: 'why', text, path, move: path[path.length - 1], side: move.color, fen: c.fen() }; };
+  for (const [moves, text] of [
+    ['d4 d5 c4 e5 dxe5 d4 Nf3 Nc6 g3 Be6 Bg2', 'Put the bishop on the long diagonal. It looks at b7.'], // the knight on f3 is in between
+    ['e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nxc6 bxc6 Bc4 Bg7 O-O Nf6 Nc3 O-O Re1 d6 h3 Nd7', 'It attacks e4.'],
+    ['e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Be7 O-O Nc6 Bg5', 'The bishop on g5 is not protected.'], // the knight on f3 guards it
+    ['e4 e5 Nf3', 'Nothing guards e5, and your bishop on f1 attacks f7.'],
+  ]) assert.ok(aimProblems([at(moves, text)]).length >= 1, text);
+  for (const [moves, text] of [
+    ['e4 e5 Nf3', 'Attack the pawn on e5.'], ['e4 e5 Nf3 Nc6', 'It guards e5.'], ['e4 e5 Bc4', 'Your bishop looks at f7, and only the king guards f7.'],
+  ]) assert.deepEqual(aimProblems([at(moves, text)]).map(p => p.words), [], text);
+});
+
+// After the last move of a line: castling or the plan's first move costs a pawn or more against this reply and leaves less than +0.5
+// (tools/plan_ends.py). [line id, the reply, words of the plan that help]
+const PLAN_SAYS = [
+  ['sq-past', 'Qa5', 'play Bd2 first'], ['sq-b5bd7', 'a6', 'take on d7 with check'], ['sq-dxc', 'Na5', 'first move the bishop to d3'],
+  ['sq-nc6', 'Qc8', 'If Black attacks your queen'], ['sq-nc6', 'Rc8', 'If Black attacks your queen'], ['sq-qgd', 'Na5', 'first move it back to a2'],
+  ['sq-e6', 'Na5', 'move the bishop back to d3 when it is attacked'], ['sq-c5', 'a6', 'play a4'], ['ss-bc4', 'Be3', 'push ...d5 at once'],
+  ['ss-nc3bc4', 'Ng5', 'castle first'], ['ss-nc3bc4', 'Ne4', 'you win the other one'], ['ss-qf3d5', 'h3', 'back to h5'],
+  ['ss-c3', 'Nb5', 'go back to d8'], ['ss-c3', 'Bg5', 'Castle, play ...b6'], ['ss-c3', 'Re1', 'Castle, play ...b6'],
+  ['ss-c3', 'Bb5', 'Castle, play ...b6'], ['ss-c3', 'g3', 'Castle, play ...b6'], ['sk-bf4', 'dxc5', 'take back with ...dxc5'],
+  ['sk-c4', 'Bg5', 'chase the bishop first'], ['sk-e5', 'Ng5', 'If the knight on f3 moves away'], ['sk-e5', 'Nd2', 'If the knight on f3 moves away'],
+  ['sk-e5', 'Nh4', 'If the knight on f3 moves away'], ['sk-e5', 'e6', 'take that pawn with the bishop'], ['sk-bd3', 'd5', 'jump to b4'],
+  ['sk-bd3', 'c3', 'take with ...exd4'], ['sk-eng', 'Bg5', 'play ...Nf6'], ['sw-trunk', 'Na5', 'take the pawn on e5'],
+  ['sw-it-h6', 'Bc5', 'take on c6'], ['sw-it-h6', 'Ne5', 'move it back to b3'], ['sw-gp', '', 'Now take on d5 with exd5'],
+  ['sw-gp-nxe4', 'Nd6', 'take the other one with Qxb4'], ['sw-gp-nxe4', 'Ng5', 'take the other one with Qxb4'],
+  ['sw-gp-nxe4', 'Nc5', 'take the other one with Qxb4'], ['sw-gp-nxe4', 'Nf2', 'take it there first'], ['sw-gp-nxe4', 'Ng3', 'take it there first'],
+  ['sw-tk-d3', 'Ng4', 'guard it first with Re2'], ['sw-phil-nxd4', 'd5', 'take it with exd5'],
+  ['sw-phil-bg4', 'Bc5', 'Bxf7+ wins that pawn'], ['sw-al-d6', 'd5', 'push past him with e5'], ['sw-al-nf6', '', 'do not castle yet'],
+  ['sw-fr', 'Ne7', 'do not push b4'], ['sw-fr', 'Be7', 'do not push b4'], ['sw-sc', 'Nd5', 'take that knight'],
+  ['sw-sc-nf6', 'Na5', 'guard it with b3'], ['sw-sc-nf6', 'e5', 'play d5'], ['sw-sc-nf6', 'f5', 'play d5'], ['sw-sc-nf6', 'Re8', 'Castle next'],
+  ['sw-sc-nf6', 'Nd7', 'Castle next'], ['sw-d6-nf6', 'Nc6', 'Castle, and keep'], ['sw-d6-nf6', 'd5', 'go past it with e5'],
+];
+// the same, where the plan leaves it out: [line id, the reply, why]
+const PLAN_LEAVES = [
+  ['ss-morra', 'Qa3', 'rare, and Black is still equal'],
+  ['sk-london', 'Nb3', '...Bg4 is for another case in the plan; here the queens face each other, and Black takes a whole queen'],
+  ['sk-bg5', 'c3', '...Qxd4 is only for Bc4+ and Nxg5; here Black takes the bishop on g3, as the plan starts'],
+  ['sk-bg5', 'Qe2', 'the same'],
+  ['sw-nf6-nd5', 'e5', 'rare, and White is still equal'],
+];
+
+test('a plan warns when castling or its own first move loses something at the end of the line', async () => {
+  const { readFileSync } = await import('node:fs');
+  const fx = JSON.parse(readFileSync(new URL('./fixtures/plan-ends.json', import.meta.url), 'utf8'));
+  const bad = [], used = new Set();
+  for (const [tree, , pieces] of TREES.filter(t => /^starter-(white|qg|sic|kid)$/.test(t[0]))) for (const P of pieces) {
+    const r = fx[P.id];
+    if (!r || r.depth !== 18 || r.moves !== P.moves || r.plan !== P.plan.text) { bad.push(`${tree} ${P.id}: run tools/plan_ends.py for it (the moves or the plan changed)`); continue; }
+    for (const [reply, move, value, best] of r.rows.filter(x => x[2] < 50)) {
+      const row = [...PLAN_SAYS, ...PLAN_LEAVES].find(x => x[0] === P.id && x[1] === reply);
+      if (row && (PLAN_LEAVES.includes(row) || P.plan.text.includes(row[2]))) { used.add(row); continue; }
+      bad.push(`${tree} ${P.id}: after ${reply || 'the last move'}, ${move} is ${value / 100} and ${best} is better; the plan does not say so`);
+    }
+  }
+  assert.deepEqual(bad, []);
+  assert.deepEqual([...PLAN_SAYS, ...PLAN_LEAVES].filter(x => !used.has(x)).map(x => `${x[0]} ${x[1]}`), [], 'rows no line needs any more');
 });
 
 test('the Hebrew of an opening text says check only where the English does', () => {

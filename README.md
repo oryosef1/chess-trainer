@@ -77,7 +77,8 @@ card. Names: "Starter repertoire — White", "— Black vs 1.e4", "— Black vs 
     ~/chess-trainer-tools/.venv/bin/python tools/check.py js/starter-white.js SW_PIECES w --sf --depth 18 --ends
     ~/chess-trainer-tools/.venv/bin/python tools/check.py js/starter-black.js SB_E4PIECES b --sf --depth 18 --ends   (and SB_DPIECES)
 
-(0 errors; every line ends at −0.3 or better for its side at depth 18). The trees fill the keys of other trees by the catalogue (`js/repcat.js`:
+(0 errors; every line ends at −0.3 or better for its side at depth 18). After a changed plan in `js/starter-white.js`, `-qg`, `-sic` or `-kid`: `tools/plan_ends.py` with that id
+(does castling or the plan's first move lose something at the end of the line? its head says how; the test reads `tests/fixtures/plan-ends.json`). The trees fill the keys of other trees by the catalogue (`js/repcat.js`:
 `starter-w` is the `white` tree, `starter-e4` the `caro` tree, `starter-d` the `d` tree; `starter: true` keeps the other trees' crests off them), so their move
 cards are `c-<key>-<hash>` of the position and the move, like the second profile's. `js/starter.js` (pure) decides which trees a profile has: `S.meta.repMode` is
 `'starter'`, `'own'` or unset; unset follows the profile (its own picks when it has any, the owner's and the second profile's, else the starter trees). `effRep` is the rep

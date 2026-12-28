@@ -126,7 +126,7 @@ export const SQ_PIECES = [
         ['Be3', 'Be3, guarding d4', '...cxd4 Bxd4 Nc6, and Black attacks your bishop and wins time.']],
     },
     plan: {
-      text: 'You have much more space. Play Nf3 and Be2, castle, and later you can push e5. If Black starts with 2...d6 or 2...e6, play c4 and Nc3 in the same way. The typical mistake is to answer 1...c5 with 2.c4 out of habit.',
+      text: 'You have much more space. Play Nf3 and Be2, castle, and later you can push e5. If ...Qa5 pins your knight on c3, play Bd2 first. If Black offers a pawn with 3...b5, take it with cxb5, and after ...a6 play e3. After 2...e5 play Nc3 and e4. After 2...d6 or 2...e6 play c4 and Nc3.',
       q: 'Black hits d4 with ...c5. Which two pawn moves do you play first?', a: ['d5, and then c4', 'c4, and then b3', 'e3, and then h3'],
     },
   }),
@@ -147,12 +147,12 @@ export const SQ_PIECES = [
         ['Rxa7', 'Rxa7, taking a pawn', '...Rxa7, and you gave a rook for a pawn.']],
     },
     plan: {
-      text: 'You have an extra knight. Now develop as always: Nf3, Be2 and castle. Trade pieces when you can, because an extra piece counts more when fewer pieces are left. If Black answers Qf3 with ...Qc7, simply take the rook on a8. The typical mistake is to take on b5 and then play quietly: look at the diagonal to a8 first.',
+      text: 'You have an extra knight. Now develop as always: Nf3, Be2 and castle. Trade pieces when you can. If Black plays 4...bxa4, take back with Qxa4+. If Black answers Qf3 with ...Qc7, simply take the rook on a8. The typical mistake is to take on b5 and then play quietly: look at the diagonal to a8 first.',
       q: 'You have an extra knight. What now?', a: ['Develop, castle and trade pieces', 'Attack with the queen alone', 'Give the knight back for two pawns'],
     },
     trap: {
       start: 'd4 d5 c4 dxc4 e3 b5 a4', moves: 'a6 axb5 axb5 Rxa8',
-      text: 'Black often guards b5 with 4...a6. Then axb5 axb5 opens the a-file, and Rxa8 wins a rook. The pawn on a6 could not take back safely.',
+      text: 'Black often guards b5 with 4...a6. Then axb5 axb5 opens the a-file, and Rxa8 wins a rook. If Black does not take back on b5, take on a6 too.',
     },
   }),
   P({
@@ -170,10 +170,10 @@ export const SQ_PIECES = [
       before: 'b3', q: 'Black holds c4 with the bishop on b5, and the bishop with the pawn on c6. How do you break this up?', mark: ['b5', 'c4', 'c6'],
       ok: ['b3, hitting the pawn on c4', 'Right. If it takes, your bishop on f1 joins the attack on b5. If it does not, you take on c4.'],
       bad: [['Bxc4', 'Bxc4, taking the pawn now', 'The bishop on b5 guards c4: ...Bxc4 and you have lost a bishop for a pawn.'],
-        ['Qf3', 'Qf3, looking at a8 again', 'This time the pawn on c6 blocks the way to a8. Black plays ...Nd7 and keeps his extra pawn.']],
+        ['Qf3', 'Qf3, hoping to win the rook on a8 again', 'This time the pawn on c6 blocks the way to a8. Black plays ...Nd7 and keeps his extra pawn.']],
     },
     plan: {
-      text: 'Your bishop on b5 pins the knight on d7: if it moves, the king is in check. So Black has trouble with every move, and your rook on a1 also attacks the pawn on a7. Next play Nf3 and castle. If Black guards the pawn with 4...Ba6, answer in the same way: axb5 and Nc3. The typical mistake is to take on c4 while the bishop on b5 still guards it.',
+      text: 'Your bishop on b5 pins the knight on d7: it cannot move, because the king stands behind it. Your rook on a1 also attacks the pawn on a7. If Black attacks the bishop with ...a6, take on d7 with check. Next play Nf3 and castle. If Black guards the pawn with 4...Ba6, answer in the same way: axb5 and Nc3. The typical mistake is to take on c4 while the bishop on b5 still guards it.',
       q: 'What do you do next?', a: ['Play Nf3 and castle', 'Give the bishop for the knight and rest', 'Move the queen again to look for a check'],
     },
     trap: {
@@ -197,8 +197,8 @@ export const SQ_PIECES = [
         ['Bxe6', 'Bxe6, taking a pawn', '...fxe6, or ...Bxe6, and you gave a bishop for one pawn.']],
     },
     plan: {
-      text: 'You have more space: pawns on d5 and e4 against one pawn on e5. When the knight leaves c6, play h3 to stop ...Bg4, and then Re1 and Be3. If Black does not play ...e5, push your own pawn from e4 to e5. The typical mistake is to jump to e5 with the knight too early: it only loses a pawn.',
-      q: 'What do you do after the knight leaves c6?', a: ['Play h3, then Re1 and Be3', 'Give the bishop on c4 for the pawn on f7', 'Push the pawns that guard your king'],
+      text: 'You have more space: pawns on d5 and e4 against one pawn on e5. If the knight goes to a5, it attacks your bishop on c4: first move the bishop to d3. Otherwise play h3 to stop ...Bg4, and then Re1 and Be3. If Black does not play ...e5, push your own pawn from e4 to e5. The typical mistake is to jump to e5 with the knight too early: it only loses a pawn.',
+      q: 'The knight goes from c6 to e7. What now?', a: ['Play h3, then Re1 and Be3', 'Give the bishop on c4 for the pawn on f7', 'Push the pawns that guard your king'],
     },
   }),
   P({
@@ -222,7 +222,7 @@ export const SQ_PIECES = [
         ['Bxf7+', 'Bxf7+, checking the king', '...Kxf7, and you gave a bishop for one pawn. The attack ends there.']],
     },
     plan: {
-      text: 'You are two pawns up. Castle, and then bring out your bishop from c1. The bishop on g4 pinned your knight to your queen, but it left b7 without a guard. When that bishop leaves c8 early, look at b7. If Black starts with 1...Nc6, play 2.Nf3, and after 2...d5 3.c4 you are in this line. The typical mistake is to take on b7 and then to forget your queen: look every move whether she can get home.',
+      text: 'You are two pawns up. If Black attacks your queen, first move her back to a4. Then castle and bring out your bishop from c1. When Black\'s bishop leaves c8 early, look at b7: it has no guard. If Black plays 5...Bxf3, take back with the queen: she attacks f7 together with your bishop. If Black starts with 1...Nc6, play 2.Nf3, and after 2...d5 3.c4 you are in this line.',
       q: 'You are two pawns up. What is your next step?', a: ['Castle, then bring out the bishop from c1', 'Push the pawns that guard your king', 'Give the queen for the knight on d7'],
     },
     trap: {
@@ -262,7 +262,7 @@ export const SQ_PIECES = [
     why: {
       'O-O': 'Castle first. Your pawn on d4 is guarded well enough.',
       exd4: 'Take back with the pawn. The way is open for your bishop on c1.',
-      Bxc4: 'Take the pawn back. The bishop looks at e6 and f7.',
+      Bxc4: 'Take the pawn back. The bishop looks at e6.',
       Re1: 'Put the rook on the e-file, where you have no pawn in its way. It guards e4 and e5.',
       a3: 'Stop ...Nb4, and make a safe place on a2 for your bishop if ...b5 comes.',
     },
@@ -273,7 +273,7 @@ export const SQ_PIECES = [
         ['b4', 'b4, attacking c5', '...cxb4 takes the pawn and attacks your knight on c3.']],
     },
     plan: {
-      text: 'Your pawn on d4 is an isolated pawn: you have no pawns on the c-file and the e-file to guard it. That is fine now, because your pieces are active. Bring the bishop from c1 to g5 or f4, and look for the push d5 or the jump Ne5. If Black does not play ...c5, use the plan from the start: castle, then e4. The typical mistake is to trade many pieces: with few pieces left, the pawn on d4 is only weak.',
+      text: 'Your pawn on d4 is an isolated pawn: you have no pawns on the c-file and the e-file to guard it. That is fine now, because your pieces are active. If ...Na5 attacks your bishop, first move it back to a2. Otherwise bring the bishop from c1 to g5 or f4, and look for the push d5 or the jump Ne5. If Black does not play ...c5, use the plan from the start: castle, then e4. The typical mistake is to trade many pieces: with few pieces left, the pawn on d4 is only weak.',
       q: 'What is an isolated pawn?', a: ['A pawn with no friendly pawn on the files beside it', 'A pawn that has not moved yet', 'A pawn that is pinned'],
     },
   }),
@@ -302,7 +302,7 @@ export const SQ_PIECES = [
     },
     trap: {
       start: 'd4 d5 c4 c6 Nc3 Bf5', moves: 'cxd5 cxd5 Qb3 Qb6 Nxd5 Qxb3 axb3',
-      text: 'If Black brings the bishop out one move too early, with 3...Bf5, take on d5 and play Qb3: it attacks b7 and d5. After ...Qb6 Nxd5 you win a pawn, and Nc7+ is coming, a fork of the king and the rook.',
+      text: 'If Black brings the bishop out one move too early, with 3...Bf5, take on d5 and play Qb3: it attacks b7 and d5. If Black answers ...Nc6, do not take b7 yet, because ...Nxd4 comes: play Nf3 first. After ...Qb6 Nxd5 you win a pawn, and Nc7+ is coming, a fork of the king and the rook.',
     },
   }),
   P({
@@ -367,7 +367,7 @@ export const SQ_PIECES = [
         ['b4', 'b4, attacking c5', '...cxb4 takes the pawn and attacks your knight on c3.']],
     },
     plan: {
-      text: 'You have pawns on d5 and e4 and more space, so Black\'s pieces have little room. Bring the knight from f3 through d2 to c4, where it attacks d6. Later you can push e5. When you have more space, do not hurry to trade pieces. The typical mistake is to push e5 before you have castled.',
+      text: 'You have pawns on d5 and e4 and more space, so Black\'s pieces have little room. Play Nd2 and then Nc4: from there the knight attacks d6. If Black prepares ...b5 with ...a6, play a4. Later you can push e5. When you have more space, do not hurry to trade pieces. The typical mistake is to push e5 before you have castled.',
       q: 'Where does your knight on f3 want to go?', a: ['Through d2 to c4', 'To g5, then home', 'To h4 to trade a bishop'],
     },
   }),
@@ -388,7 +388,7 @@ export const SQ_PIECES = [
         ['Nd5', 'Nd5, attacking the queen', '...Nxd5, and your pawn on e4 cannot take back: the queen on e7 pins it to your king.']],
     },
     plan: {
-      text: 'You are far ahead: your queen, a knight, a bishop and a rook are in the game, and Black\'s queen on e7 blocks his own bishop. Next play Nd5 or bring out your last bishop. Against 2...d6 or 2...f6 also play Nf3 and develop. The typical mistake is to hold on to e5 at any price: here you gave the pawn back and won time.',
+      text: 'You are far ahead: your queen, a knight, a bishop and a rook are in the game, and Black\'s queen on e7 blocks his own bishop. Next play Be2 and bring the rook from h1 to e1. Do not hurry with Nd5: your knight guards e4. Against 2...d6 or 2...f6 also play Nf3 and develop. The typical mistake is to hold on to e5 at any price: here you gave the pawn back and won time.',
       q: 'You gave the pawn back. What did you get for it?', a: ['More pieces in the game than Black', 'An extra rook', 'A mate in two moves'],
     },
   }),
@@ -399,7 +399,7 @@ export const SQ_PIECES = [
       dxe5: 'Take the pawn. Black does not win it back easily.',
       Nf3: 'Attack the pawn on d4 and guard e5. Do not play e3 here: see the trap card.',
       g3: 'The pawn on d4 makes e3 bad, so this bishop goes to g2 instead.',
-      Bg2: 'Put the bishop on the long diagonal. It looks at b7, near Black\'s king.',
+      Bg2: 'Put the bishop on the long diagonal. When your knight leaves f3, the bishop looks towards b7, on the side where Black wants to castle.',
       'O-O': 'Castle. Your king is safe and Black\'s attack is slow.',
       Nbd2: 'Develop. From here the knight can go to b3 and attack d4.',
     },
@@ -410,7 +410,7 @@ export const SQ_PIECES = [
         ['b4', 'b4, taking space', '...Bxb4+ takes the pawn with check.']],
     },
     plan: {
-      text: 'You are a pawn up. Black castled on the queenside, and your bishop on g2 points there. Attack that king: play Qa4, then push b4. The typical mistake is to play e3 too early, because the pawn on d4 is stronger than it looks.',
+      text: 'You are a pawn up. Black castled on the queenside, and your bishop on g2 points there once the knight on f3 moves. Attack that king: play Qa4, then push b4. If Black pushes ...d3, first take it with exd3. The typical mistake is to play e3 too early, because the pawn on d4 is stronger than it looks.',
       q: 'Why does your bishop go to g2 in this line?', a: ['The pawn on d4 makes e3 dangerous', 'It guards the pawn on c4', 'It attacks the pawn on d4'],
     },
     trap: {
