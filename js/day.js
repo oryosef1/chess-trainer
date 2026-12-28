@@ -55,7 +55,12 @@ function part(id, budget, o) {
   // next, which cannot be cut short
   const whole = go && !go.open && /^#lesson-/.test(go.href || '') ? Math.max(PL.paceOf(o.pace, go.kind) / 60, PL.MIN_SHOWN) : 0;
   const left = done_ ? 0 : Math.max(whole, Math.min(budget - spent, count && answered ? (count - answered) * spent / answered : Infinity));
-  return { id, budget, plan, go, spent, used, left, empty: !go && spent < 1, done: done_ };
+  // does the session `go` starts finish the part? Only a counted one (an open-ended one stops when he stops), when it fills the minutes left
+  // or nothing else is waiting after it
+  const size = go && !go.open ? Math.max(whole, go.minutes) : 0;
+  const last = () => go.planned >= go.n && plan.every(b => b.entries.every(e => e === go || (!e.open && !(e.n > 0))));
+  const ends = !done_ && size > 0 && (size >= budget - spent - 0.5 || last());
+  return { id, budget, plan, go, spent, used, left, ends, empty: !go && spent < 1, done: done_ };
 }
 
 // Learn 1: the warm-up (his own positions), openings (more when a dated game needs it), tactics with the rest.
@@ -85,7 +90,8 @@ export function day(o) {
   const gamesDone = (from, count) => (stopped || games.length >= from + count) && games.slice(from, from + count).every(g => g.reviewed);
 
   const slot = i => { const g = games[i]; return { n: i + 1, state: !g ? (o.waitFrom && i === games.length ? 'waiting' : '') : g.pending ? 'checking' : g.reviewed ? 'reviewed' : 'to review' }; };
-  const gameStep = (id, from, count) => ({ id, kind: 'games', count, slots: Array.from({ length: count }, (_, i) => slot(from + i)), done: gamesDone(from, count) });
+  // stopped: the step asks no more (two losses) but not all its games were played: it is over, and it is not "done"
+  const gameStep = (id, from, count) => ({ id, kind: 'games', count, slots: Array.from({ length: count }, (_, i) => slot(from + i)), done: gamesDone(from, count), stopped: gamesDone(from, count) && games.length < from + count });
   // started: something in the step was done today; a part that was worked on stays in the list, ticked; left: minutes, from the measured time
   const learnStep = (id, min, parts, done) => {
     const shown = parts.filter(p => !p.empty || p.spent > 0);
@@ -137,12 +143,14 @@ function nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiv
   if (unrev.length) {
     const pick = reviewPick(unrev, o), g = pick.game, i = games.findIndex(x => x.id === g.id);
     const left = games.length < total;   // a game of the day is still to be played: only then "then play on"
+    // "last game" only for the newest one: with a newer game reviewed or still checked, the button names the game by its row
+    const newest = !games.some(x => x.end > g.end), name = newest ? 'Review last game' : i < 0 ? 'Review that game' : `Review game ${i + 1}`;
     // card: the review is a row of a games step (a game of today that fits the day's steps); else it is on no card
-    const more = { game: g, card: i >= 0 && i < shape.games1 + shape.games2, step: i >= 0 ? gameStepOf(i, shape) : learn1Done && shape.games1 ? 'games1' : 'learn1' }; // (an earlier day's game is not one of today's)
+    const more = { game: g, slot: i + 1, card: i >= 0 && i < shape.games1 + shape.games2, step: i >= 0 ? gameStepOf(i, shape) : learn1Done && shape.games1 ? 'games1' : 'learn1' }; // (an earlier day's game is not one of today's)
     // chosen for the week's structure: its own line says so, in place of the why
-    if (pick.week) return step('review', g === unrev[unrev.length - 1] ? 'Review last game' : i < 0 ? 'Review that game' : `Review game ${i + 1}`, '', { ...more, week: pick.week });
-    if (unrev.length > 1) return step('review', 'Review last game', 'you remember it best.', more);
-    if (i < 0) return step('review', 'Review last game', left ? 'review it, then play on.' : 'review it before your next game.', more);
+    if (pick.week) return step('review', name, '', { ...more, week: pick.week });
+    if (unrev.length > 1) return step('review', name, newest ? 'you remember it best.' : left ? 'review it, then play on.' : 'do it while you remember it.', more);
+    if (i < 0) return step('review', name, left ? 'review it, then play on.' : 'review it before your next game.', more);
     if (!learn1Done) return step('review', 'Review that game', 'do it while you remember it.', more);
     return step('review', `Review game ${i + 1}`, left ? 'review it, then play on.' : 'do it while you remember it.', more);
   }
@@ -154,7 +162,7 @@ function nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiv
     const p = one.find(x => !x.done);
     if (p.id === 'warm') return learn('learn1', p, 'Start warm-up', total ? 'learn first, then play.' : p.go.id === 'slow' ? 'a calm start.' : 'your own mistakes first.');
     if (p.id === 'tactics') return learn('learn1', p, 'Start tactics', one[0].spent ? 'your head is warm now.' : total ? 'learn first, then play.' : 'sharpen your eye first.');
-    return learn('learn1', p, 'Start openings', total ? 'after this, you can play.' : two.length && !two[0].empty ? 'know your first moves.' : 'this ends the day.');
+    return learn('learn1', p, 'Start openings', total ? 'after this, you can play.' : (two.length && !two[0].empty) || !p.ends ? 'know your first moves.' : 'this ends the day.');
   }
   const play = id => {
     const s = steps.find(x => x.id === id);
@@ -170,9 +178,11 @@ function nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiv
     if (!p || p.done) return null;
     if (p.go.id === 'struct') return learn('learn2', p, 'Start the structure', 'one a week, from your openings.');
     if (p.go.id === 'rookc') return learn('learn2', p, 'Start endgames', 'your endgames are weak.');   // the rook course: asked for only then
+    // the lessons queue opens with a test of 10 puzzles, once: the button says so ("Continue lessons" opened it)
+    if (p.go.id === 'place') return step('learn', 'Start placement test', 'it shows which lessons you already know.', { step: 'learn2', part: p.id, entry: p.go });
     if (!p.spent) return learn('learn2', p, 'Start Learn 2', o.noGames ? 'a change of pace.' : 'a rest from playing.');
     const endgames = p.plan.find(b => b.id === 'endgames'), eg = endgames && endgames.entries.includes(p.go);
-    return learn('learn2', p, eg ? 'Start endgames' : 'Start lessons', 'this ends Learn 2.');
+    return learn('learn2', p, eg ? 'Start endgames' : 'Start lessons', p.ends ? 'this ends Learn 2.' : '');   // (no reason rather than a false one)
   };
   return play('games1') || learn2() || play('games2') || step('done', 'See your day', 'everything for today is done.');
 }

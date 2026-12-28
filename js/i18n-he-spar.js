@@ -101,6 +101,7 @@ export const HE_SPAR = {
   'Grünfeld: spar your lines after ⟦0⟧': 'גרינפלד: ספארינג על הווריאנטים שלך אחרי ⟦0⟧',
   'Caro-Kann: spar your lines after ⟦0⟧': 'קארו-קאן: ספארינג על הווריאנטים שלך אחרי ⟦0⟧',
   'Black against ⟦0⟧ and the rest: spar your lines after ⟦1⟧': 'שחור נגד ⟦0⟧ והשאר: ספארינג על הווריאנטים שלך אחרי ⟦1⟧',
+  'Black against ⟦0⟧: spar your lines after ⟦1⟧': 'שחור נגד ⟦0⟧: ספארינג על הווריאנטים שלך אחרי ⟦1⟧',
   'Grunfeld and the rest: spar your lines after ⟦0⟧': 'גרינפלד והשאר: ספארינג על הווריאנטים שלך אחרי ⟦0⟧',
   'Scandinavian (⟦0⟧): spar your lines after ⟦1⟧': 'סקנדינבית (⟦0⟧): ספארינג על הווריאנטים שלך אחרי ⟦1⟧',
   'No learned lines here yet.': 'עוד אין כאן וריאנטים שלמדת.',

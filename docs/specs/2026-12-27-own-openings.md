@@ -190,6 +190,7 @@ Add a line, from the board | 2 after the moves
 Import a file | 5 and the phone's file picker
 
 **Where own lines are shown** (display only, `js/ownname.js`; the document is not changed, so an older version still reads it)
+- An opening's name stays true for its lines (Black): when a line of yours answers otherwise than the app's lines, in one of your first four moves, the opening is shown as "Black against 1.e4" (or "1.d4 and the rest"). Undo brings the old name back.
 - A new or imported line goes under the group its moves belong to (3.exd5 in the French under "Against the French"). A group takes a line only when neither the moves nor the name the openings table gives it contradict what the group is called; when not sure, "Other lines". A group that holds a line of his own is the last to be folded into "Other lines".
 - A title or chapter name of the file that says something stays. Else the line is named by its opening and its distinguishing moves. No page or sheet waits for the openings table: names fill in when it is here, and a load that failed is asked again on a later page.
 - A line cut short by a change is not listed or counted under its old name for moves it no longer has. Lines cut at the same place are shown once. Cards and progress are kept; "due" counts only moves still asked. Undo brings lines and names back.
