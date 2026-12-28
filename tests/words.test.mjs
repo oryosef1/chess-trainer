@@ -40,3 +40,8 @@ test('the arrow buttons have Hebrew names for a screen reader', () => {
     assert.equal(ariaName(en, 'en'), en);
   }
 });
+
+test('a row\'s own words, where a tap opens the row and cannot explain, are plain', () => {
+  const row = readFileSync(new URL('../js/gamesui.js', import.meta.url), 'utf8').match(/sub: '(Set up a position[^']*)'/)[1];
+  assert.deepEqual(ids(row), []);
+});
