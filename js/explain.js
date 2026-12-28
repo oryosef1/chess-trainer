@@ -154,6 +154,7 @@ export function narrate(fen, pv, me, maxPlies = 16, credit = '') {
       const fresh = hit.some(x => !was.includes(x.sq)); // (what it attacked from where it stood is not what this move does)
       lastHit = fresh || c.inCheck() ? hit.map(x => x.sq) : []; lastTo = to;
       const names = hit.map(x => `${PIECE_NAME[x.p.type]} on ${x.sq}`).join(' and your ');
+      if (mv.promotion) bits.push(`makes a ${PIECE_NAME[mv.promotion]}`); // (the point of the line, never told as a bare check)
       if (c.inCheck() && hit.length) bits.push(`gives check and also hits your ${names}`);
       else if (c.inCheck()) bits.push('gives check');
       else if (fresh) bits.push(`attacks your ${names}`);

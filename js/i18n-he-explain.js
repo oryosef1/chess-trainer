@@ -121,14 +121,16 @@ add(`You play ${ph(0)}.`, `אתה משחק ${ph(0)}.`);
   // his move: [takes your P] and [gives check and also hits your ... | gives check | attacks your ...]
   const hitsEn = (from, n) => Array.from({ length: n }, (_, k) => `${ph(from + 2 * k)} on ${ph(from + 2 * k + 1)}`).join(' and your ');
   const hitsHe = (from, n) => Array.from({ length: n }, (_, k) => `ה${ph(from + 2 * k)} ${k ? '' : 'שלך '}ב־${ph(from + 2 * k + 1)}`).join(' ואת '); // "את המלכה שלך ב־d8", never "ב־d8 שלך"
-  for (const taking of [false, true]) {
-    const f = taking ? 2 : 1; // the first free index
-    const tEn = `takes your ${ph(1)}`, tHe = `לוקח את ה${ph(1)} שלך`;
-    if (taking) add(`${ph(0)} ${tEn}.`, `${ph(0)} ${tHe}.`);
-    add(`${ph(0)} ${taking ? tEn + ' and ' : ''}gives check.`, `${ph(0)} ${taking ? tHe + ' ו' : ''}נותן שח.`);
+  for (const taking of [false, true]) for (const promo of [false, true]) {
+    const en = [], he = []; let f = 1; // the first free index
+    if (taking) { en.push(`takes your ${ph(f)}`); he.push(`לוקח את ה${ph(f)} שלך`); f++; }
+    if (promo) { en.push(`makes a ${ph(f)}`); he.push(`הופך ל${ph(f)}`); f++; }
+    const tEn = en.join(' and '), tHe = he.join(' ו'), andEn = tEn ? `${tEn} and ` : '', andHe = tHe ? `${tHe} ו` : '';
+    if (tEn) add(`${ph(0)} ${tEn}.`, `${ph(0)} ${tHe}.`);
+    add(`${ph(0)} ${andEn}gives check.`, `${ph(0)} ${andHe}נותן שח.`);
     for (let n = 1; n <= 6; n++) {
-      add(`${ph(0)} ${taking ? tEn + ' and ' : ''}gives check and also hits your ${hitsEn(f, n)}.`, `${ph(0)} ${taking ? tHe + ' ו' : ''}נותן שח וגם תוקף את ${hitsHe(f, n)}.`);
-      add(`${ph(0)} ${taking ? tEn + ' and ' : ''}attacks your ${hitsEn(f, n)}.`, `${ph(0)} ${taking ? tHe + ' ו' : ''}תוקף את ${hitsHe(f, n)}.`);
+      add(`${ph(0)} ${andEn}gives check and also hits your ${hitsEn(f, n)}.`, `${ph(0)} ${andHe}נותן שח וגם תוקף את ${hitsHe(f, n)}.`);
+      add(`${ph(0)} ${andEn}attacks your ${hitsEn(f, n)}.`, `${ph(0)} ${andHe}תוקף את ${hitsHe(f, n)}.`);
     }
   }
 }
