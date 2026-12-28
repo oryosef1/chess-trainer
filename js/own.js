@@ -2,14 +2,14 @@
 // starter lines are never copied or rewritten: the lines he sees are worked out from them and the document. Pure: no DOM, no store.
 // { id: 'own-<tree>[-s]', kind: 'own', last,
 //   ans:   { <position>: { san, was, at, back, off } }        his move in one position, whatever move order reaches it
-//   lines: { <hash of the moves>: { m, n, g, src, by, at, off, rm, i, imp } } a line of his own (moves from move 1; by: the position of the change it
-//     came with; src 'pgn': from a file, i its place in the file, imp the import it came with, js/ownimport.js)
+//   lines: { <hash of the moves>: { m, n, g, src, by, at, since, off, rm, i, imp, bare } } a line of his own (moves from move 1; by: the position of the
+//     change it came with; bare: added while the app's lines were off; src 'pgn': from a file, i its place there, imp its import, js/ownimport.js)
 //   acc:   { <position>: { san, too: { <move>: imp }, at, off } }  a file gave more than one move there: san is asked, those in `too` count as
 //     right too and have no card. Written by the import, so that no order of lines or of devices changes which one is asked
 //   keep:  { <move>: { at, yes, seen, off } }  his answer to "You often play 6.h3 here. Keep it?" (js/keepmove.js); off: taken back
 //   base:  { on, at, ks, imp }  on false: the built-in lines are off in this tree while it has a line from a file (they are never deleted);
 //     ks: asked whole beside the file's (fileAnswers). Worked out from `picks` (baseFrom)
-//   picks: { <imp> | 'sw': { on, whole, at, off } }  the choices about them: each import's Turn off or Keep, and the last tap on the switch
+//   picks: { <imp> | 'sw': { on, whole, plain, at, off } }  the choices about them: each import's Turn off or Keep, and the last tap
 // An entry that is taken back stays, with `off`, so the later of two devices' writes can tell (mergeOwn).
 import { walkPiece, isMine, fnv } from './cards.js';
 import { mergeNotes, moveKey } from './learnown.js';
@@ -75,8 +75,11 @@ function answersIn(doc, lines, side, skip) {
   const have = played(lines, side, skip);
   return new Map(live(doc.ans).filter(([pos, e]) => have.has(pos + ' ' + e.san)).map(([pos, e]) => [pos, e.san]));
 }
+// a line's place among the others, the latest first where two disagree: when it was written. One written again or put back by Undo keeps it
+// (since), while its at says when that was done
+const placed = e => num(e.since ?? e.at);
 const liveLines = doc => live(doc.lines).map(([h, e]) => ({ h, e, P: typeof e.m === 'string' ? pieceOfMoves(e.m) : null })).filter(x => x.P)
-  .sort((a, b) => num(a.e.at) - num(b.e.at) || num(a.e.i) - num(b.e.i) || (a.h < b.h ? -1 : a.h > b.h ? 1 : 0));
+  .sort((a, b) => placed(a.e) - placed(b.e) || num(a.e.i) - num(b.e.i) || (a.h < b.h ? -1 : a.h > b.h ? 1 : 0));
 
 // What lines from a file answer, in the positions where he has changed nothing himself (`said`): a line he added by hand keeps its move, else
 // the document's `acc` entry names it, else the first line's (in the file's order). That move is asked, also against the built-in one; another
@@ -91,17 +94,22 @@ function fileAnswers(doc, base, mine, said, side, skip, baseOn) {
   const held = new Map(said), count = (pos, san) => (also.get(pos) || also.set(pos, new Set()).get(pos)).add(san);
   const walk = (P, at) => { const m = movesOf(P), w = walkPiece(P); for (let i = first(side, skip); i < m.length; i += 2) if (!at(w.pos[i], m[i])) break; };
   // lines added by hand first, the latest first (as in build), as far as they agree with the built-in lines
-  // (base.ks: the app's lines were asked for after the import, by the switch or by Keep on a file again: every line of a file is kept,
-  // and a move added by hand while theirs were off replaces theirs, as a change by hand does: byHand)
+  // (base.ks: the app's lines were asked for after the import, by the switch or by Keep on a file again: every line of a file is kept.
+  // A line added by hand while theirs were off (bare, record) then still replaces theirs, as a change does: byHand. Only at a move of its
+  // own: where the file plays the move too, the file's rule decides. One added while theirs were asked never stands against them)
   const all = baseOn && !!doc.base?.ks, byHand = new Map();
   const book = played(base, side, skip), inBook = new Set([...book].map(k => k.slice(0, k.lastIndexOf(' '))));
-  for (const { P } of mine.filter(x => x.e.src !== 'pgn').reverse()) walk(P, (pos, san) => {
+  const inFile = played(theirs.map(x => x.P), side, skip);
+  for (const { e, P } of mine.filter(x => x.e.src !== 'pgn').reverse()) walk(P, (pos, san) => {
     const a = held.get(pos);
     if (a !== undefined) return a === san;
-    if (inBook.has(pos) && !book.has(pos + ' ' + san)) { if (!all) return false; byHand.set(pos, san); }
+    if (inBook.has(pos) && !book.has(pos + ' ' + san)) {
+      if (!all || !e.bare) return false;
+      if (inFile.has(pos + ' ' + san)) return true;
+      byHand.set(pos, san);
+    }
     held.set(pos, san); return true;
   });
-  const inFile = played(theirs.map(x => x.P), side, skip);
   const appAt = new Map(); // position -> the app's moves there
   for (const k of book) { const i = k.lastIndexOf(' '), pos = k.slice(0, i); (appAt.get(pos) || appAt.set(pos, new Set()).get(pos)).add(k.slice(i + 1)); }
   // positions where a kept import has a move (none while the app's lines are off)
@@ -414,8 +422,16 @@ export function record(doc, p, now) {
   // (also after every "no" one of its moves has had, whatever that device's clock said: what he does now stands)
   const P = pieceOfMoves(p.m), noes = P ? movesOf(P).map((san, i) => (doc.keep || {})[moveKey(walkPiece(P).pos[i], san)]) : [];
   const at = Math.max(stamp(was, now), stamp(out.lines[h], now), ...noes.map(k => stamp(k, now)));
-  if (p.kind === 'change') out.ans[p.pos] = { san: p.san, was: p.was, at, back: held && !held.off ? { san: held.san, was: held.was } : null };
-  out.lines[h] = { m: p.m, src: 'add', at, ...(p.kind === 'change' ? { by: p.pos } : {}) };
+  if (p.kind === 'change') out.ans[p.pos] = { san: p.san, was: p.was, at, back: held && !held.off ? { san: held.san, was: held.was, since: held.since ?? held.at } : null }; // (since: when that move was first made, undoChange)
+  // (a line that was here already stays whose it was: Undo of this change must not take it. by: only of a line the change brought.
+  // bare: written while the app's lines were off, fileAnswers)
+  const old = (heeded(doc).lines || {})[h]; // (as it counts: one a "no" refused is not here)
+  if (old && !old.off && old.m === p.m) {
+    if (old.src !== 'pgn') { const { by, ...rest } = old; out.lines[h] = { ...rest, ...(by !== undefined && by !== p.pos ? { by } : {}), since: placed(old), at }; }
+  } else {
+    const bare = doc.base?.on === false && live(doc.lines).some(([, e]) => e.src === 'pgn');
+    out.lines[h] = { m: p.m, src: 'add', at, ...(p.kind === 'change' ? { by: p.pos } : {}), ...(bare ? { bare: true } : {}) };
+  }
   out.last = Math.max(num(out.last), at);
   return out;
 }
@@ -434,7 +450,7 @@ export function revert(doc, before, now) {
     const old = before && (f === 'picks' ? picksOf(before) : before[f])?.[k];
     if (old && canon(old) === canon(e)) continue;
     const at = stamp(e, now);
-    out[f][k] = old ? { ...(f === 'picks' ? old : held[f][k]), at } : { ...e, off: true, at };
+    out[f][k] = old ? { ...(f === 'picks' ? old : held[f][k]), ...(f === 'lines' ? { since: placed(held[f][k]) } : {}), at } : { ...e, off: true, at };
     out.last = Math.max(num(out.last), at);
   }
   const was = before && before.base;
@@ -454,24 +470,30 @@ export function baseFrom(picks) {
   const stand = all.filter(([, p]) => !p.off).sort((a, b) => num(a[1].at) - num(b[1].at) || (a[0] < b[0] ? -1 : 1));
   const top = stand[stand.length - 1], on = !top || !!top[1].on, since = sw && !sw.on ? num(sw.at) : -1;
   const off = stand.findIndex(([, p]) => !p.on);
-  const whole = stand.filter(([, p], i) => p.on && (p.whole || (off >= 0 && i > off)) && num(p.at) > since).map(x => x[0]);
+  const whole = stand.filter(([, p], i) => p.on && (p.whole || (off >= 0 && i > off && !p.plain)) && num(p.at) > since).map(x => x[0]);
   return { on, at, ...(whole.length ? { ks: whole.includes('sw') ? true : whole[whole.length - 1] } : {}), ...(!on && top[0] !== 'sw' ? { imp: top[0] } : {}) };
 }
 // The choices of a document; of one saved before they were listed, what its base and its lines say (also a base such a version wrote since)
 export function picksOf(doc) {
   const picks = { ...doc.picks }, b = doc.base, old = !doc.picks;
-  const pick = (k, on, at, whole) => { picks[k] = { on, at, ...(whole ? { whole: true } : {}) }; };
+  // (plain: "on" of a version that did not ask the app's lines whole after a Turn off; it stays so until he chooses again)
+  const plain = !!b && !b.ks;
+  const pick = (k, on, at, whole) => { picks[k] = { on, at, ...(whole ? { whole: true } : {}), ...(on && !whole && plain ? { plain: true } : {}) }; };
   if (old) {
-    const from = entries(doc.lines).map(x => x[1]).filter(e => e.imp && (!e.off || e.rm)).sort((a, b) => num(a.at) - num(b.at));
-    for (const e of from) {
-      if (e.so) pick(e.imp, false, num(e.at));
-      else if (e.ks && b?.on !== false) pick(e.imp, true, num(e.at));
+    // the day of an import is the earliest of its lines: one removed, brought back or written again since is dated later. And while the
+    // app's lines are on, every Turn off came before what turned them on
+    const lines = entries(doc.lines).map(x => x[1]).filter(e => e.imp), day = new Map();
+    for (const e of lines) day.set(e.imp, Math.min(placed(e), day.get(e.imp) ?? Infinity));
+    const last = b && b.on !== false ? num(b.at) - 1 : Infinity;
+    for (const e of lines.filter(e => !e.off || e.rm)) {
+      if (e.so) pick(e.imp, false, Math.min(day.get(e.imp), last));
+      else if (e.ks && b?.on !== false) pick(e.imp, true, day.get(e.imp));
     }
   }
   if (!b || num(b.at) <= Math.max(0, ...Object.values(doc.picks || {}).map(p => num(p.at)))) return picks;
   const at = num(b.at), id = k => (typeof k === 'string' ? k : 'sw');
   if (b.on === false) {
-    const first = (old && b.imp && picks[b.imp]?.at) || at;
+    const first = (old && b.imp && picks[b.imp] && Math.min(picks[b.imp].at, at)) || at;
     // (turned off by an import, with ks: the app's lines had been asked for before)
     if (old && b.imp && b.ks) pick(id(b.ks), true, first - 1, true);
     pick(b.imp || 'sw', false, first);
@@ -521,10 +543,19 @@ export function undoChange(doc, ref, base, T, now) {
     if (!e) return doc;
     const at = stamp(out.ans[ref.k], now);
     out.ans[ref.k] = e.back ? { ...e.back, back: null, at } : { ...e, off: true, at };
-    // his lines that only that move held up go with it, or the position would have two moves
-    const book = played(base, T.side, T.skip || 0), pair = ref.k + ' ' + e.san;
-    // (lines from a file stay: they answer the position by themselves, fileAnswers)
-    if (!book.has(pair)) for (const { h, e: l, P } of liveLines(doc)) if (l.src !== 'pgn' && played([P], T.side, T.skip || 0).has(pair)) out.lines[h] = { ...l, off: true, at: stamp(l, at) };
+    // the line the change brought goes with it (by), and so do his lines added since that only that move held up, or the position would
+    // have two moves. A line that was there before stays, and one he removed and brought back (rm false) is his own now
+    const book = played(base, T.side, T.skip || 0), pair = ref.k + ' ' + e.san, made = num(e.since ?? e.at);
+    const goes = l => l.src !== 'pgn' && l.rm !== false && (l.by === ref.k || (!book.has(pair) && placed(l) > made)); // (lines from a file stay: fileAnswers)
+    const lines = liveLines(doc).map(x => ({ ...x, has: played([x.P], T.side, T.skip || 0) })), gone = lines.filter(x => goes(x.e) && x.has.has(pair));
+    // another change of his may stand on such a line: it then stays up to before the move taken back
+    const held = [...answersIn(doc, lines.map(x => x.P), T.side, T.skip || 0)].map(([pos, san]) => pos + ' ' + san).filter(k => k !== pair && !lines.some(x => !gone.includes(x) && x.has.has(k)));
+    for (const { h, e: l, P, has } of gone) {
+      const m = movesOf(P), w = walkPiece(P), cut = m.findIndex((san, i) => w.pos[i] === ref.k && san === e.san) - 1, stamped = stamp(l, at);
+      if (cut > 0 && held.some(k => has.has(k) && played([pieceOfMoves(m.slice(0, cut).join(' '))], T.side, T.skip || 0).has(k))) {
+        const { by, ...rest } = l; out.lines[h] = { ...rest, m: m.slice(0, cut).join(' '), at: stamped };
+      } else out.lines[h] = { ...l, off: true, at: stamped };
+    }
     out.last = Math.max(num(out.last), at);
   } else if (ref.t === 'imp') {
     const mine = live(out.lines).filter(([, e]) => e.imp === ref.k);
