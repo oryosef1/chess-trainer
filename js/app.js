@@ -5078,7 +5078,7 @@ function ownList(onClose) {
     tr: trNow, onClose,
     rows: () => ownChanges().map(c => ({
       lines: c.t === 'ans' ? [`${OWN.plyText(c.ply, c.san)} instead of ${OWN.plyText(c.ply, c.was)}`]
-        : c.t === 'imp' ? [`${c.n} ${c.n === 1 ? 'line' : 'lines'} from a PGN file`] : c.t === 'notes' ? [`${c.n} ${c.n === 1 ? 'note' : 'notes'} from a PGN file`] : [c.name, c.removed ? 'Line removed' : 'Line added'],
+        : c.t === 'imp' ? [!c.n ? 'Lines from a PGN file' : `${c.n} ${c.n === 1 ? 'line' : 'lines'} from a PGN file`] : c.t === 'notes' ? [`${c.n} ${c.n === 1 ? 'note' : 'notes'} from a PGN file`] : [c.name, c.removed ? 'Line removed' : 'Line added'],
       sub: c.T.name,
       undo: () => {
         if (c.t === 'notes') return dropImportNotes(c.T, c.k);
@@ -5124,7 +5124,10 @@ const startersOff = T => !!(ownDoc(T).base && ownDoc(T).base.on === false);
 function starterRow(trees) {
   if (!trees.length) return '';
   const on = !trees.some(startersOff);
-  return `<div class="list"><button type="button" class="item nochev sw" id="ownbase" role="switch" aria-checked="${on}"><span class="optext"><b>Starter lines</b><small>${on ? "The app's lines are asked too." : 'Off: only your own lines are asked.'}</small></span><span class="switch"><i></i></span></button></div>`;
+  // off, one move in a position: a line of his with a second one waits, and is said (OWN.offHides)
+  const n = on ? 0 : trees.reduce((a, T) => a + OWN.offHides(ownDoc(T), T.base || T.P, T.baseOrder || T.order, T), 0);
+  const waits = !n ? '' : ` <span>${n === 1 ? `${n} of your lines plays another move and is not asked.` : `${n} of your lines play other moves and are not asked.`}</span>`;
+  return `<div class="list"><button type="button" class="item nochev sw" id="ownbase" role="switch" aria-checked="${on}"><span class="optext"><b>Starter lines</b><small>${on ? "The app's lines are asked too." : `<span>Off: only your own lines are asked.</span>${waits}`}</small></span><span class="switch"><i></i></span></button></div>`;
 }
 // "Save as PGN" in an opening's More: the lines the page shows, with his notes (js/ownpgn.js)
 const saveRow = () => '<div class="list"><button type="button" class="item nochev" id="ownpgn"><span class="optext"><b>Save as PGN</b><small>Your lines and notes, in one file.</small></span></button></div>';

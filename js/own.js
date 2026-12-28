@@ -89,19 +89,22 @@ function fileAnswers(doc, base, mine, said, side, skip, baseOn) {
   const held = new Map(said), count = (pos, san) => (also.get(pos) || also.set(pos, new Set()).get(pos)).add(san);
   const walk = (P, at) => { const m = movesOf(P), w = walkPiece(P); for (let i = first(side, skip); i < m.length; i += 2) if (!at(w.pos[i], m[i])) break; };
   // lines added by hand first, the latest first (as in build), as far as they agree with the built-in lines
+  // (base.ks: the app's lines were asked for after the import, by the switch or by Keep on a file again: every line of a file is kept,
+  // and a move added by hand while theirs were off replaces theirs, as a change by hand does: byHand)
+  const all = baseOn && !!doc.base?.ks, byHand = new Map();
   const book = played(base, side, skip), inBook = new Set([...book].map(k => k.slice(0, k.lastIndexOf(' '))));
   for (const { P } of mine.filter(x => x.e.src !== 'pgn').reverse()) walk(P, (pos, san) => {
     const a = held.get(pos);
     if (a !== undefined) return a === san;
-    if (inBook.has(pos) && !book.has(pos + ' ' + san)) return false;
+    if (inBook.has(pos) && !book.has(pos + ' ' + san)) { if (!all) return false; byHand.set(pos, san); }
     held.set(pos, san); return true;
   });
   const inFile = played(theirs.map(x => x.P), side, skip);
   const appAt = new Map(); // position -> the app's moves there
   for (const k of book) { const i = k.lastIndexOf(' '), pos = k.slice(0, i); (appAt.get(pos) || appAt.set(pos, new Set()).get(pos)).add(k.slice(i + 1)); }
   // positions where a kept import has a move (none while the app's lines are off)
-  const keeps = new Set(baseOn ? [...played(theirs.filter(x => x.e.ks).map(x => x.P), side, skip)].map(k => k.slice(0, k.lastIndexOf(' '))) : []);
-  const stays = pos => keeps.has(pos) && !said.has(pos) && appAt.has(pos), theirsBeside = new Map(); // position -> the file's move beside the app's
+  const keeps = new Set(baseOn ? [...played(theirs.filter(x => all || x.e.ks).map(x => x.P), side, skip)].map(k => k.slice(0, k.lastIndexOf(' '))) : []);
+  const stays = pos => keeps.has(pos) && !said.has(pos) && !byHand.has(pos) && appAt.has(pos), theirsBeside = new Map(); // position -> the file's move beside the app's
   // where the app's lines in force have two moves themselves (they meet by another move order) and the file has only moves of theirs there,
   // the file says nothing against them: the position stays as the app has it, with no one move in force (so what the app saved stops
   // nothing when it comes back), and a line of the file is read on through it
@@ -111,12 +114,14 @@ function fileAnswers(doc, base, mine, said, side, skip, baseOn) {
     const theirsAt = inPos(book);
     for (const [pos, keys] of inPos(inFile)) if (!said.has(pos) && keys.length > 1 && theirsAt.get(pos)?.length > 1 && keys.every(k => book.has(k))) agreed.add(pos);
   }
+  const appsOwn = []; // written down as the file's move and the app's too: it takes the place beside only when no other move of the file does
   for (const [pos, e] of live(doc.acc)) {
     const moves = [e.san, ...Object.keys(e.too || {})];
     let a;
     if (stays(pos)) {
       if (!inFile.has(pos + ' ' + e.san)) continue;
-      theirsBeside.set(pos, (a = e.san));
+      a = e.san;
+      if (book.has(pos + ' ' + a)) appsOwn.push([pos, a]); else theirsBeside.set(pos, a);
     } else {
       if (said.has(pos) || agreed.has(pos) || !inFile.has(pos + ' ' + e.san)) continue; // (a change of his replaces both)
       a = held.get(pos) ?? e.san;
@@ -127,12 +132,15 @@ function fileAnswers(doc, base, mine, said, side, skip, baseOn) {
   for (const { P } of theirs) walk(P, (pos, san) => {
     if (agreed.has(pos)) return true;
     const beside = stays(pos);
+    if (beside && book.has(pos + ' ' + san)) return true; // (the app's move: its lines stay, and this one with them. It takes no place)
     const to = beside ? theirsBeside : held, a = to.get(pos);
     if (a === undefined) { to.set(pos, san); if (!beside) file.set(pos, san); return true; }
-    if (a === san || (beside && book.has(pos + ' ' + san))) return true; // (the app's move: its lines stay, and this one with them)
+    if (a === san) return true;
     if (said.has(pos)) kept.add(pos); else { if (!beside) file.set(pos, a); count(pos, san); }
     return false; // what comes after is not reached by this line
   });
+  for (const [pos, a] of appsOwn) if (!theirsBeside.has(pos)) theirsBeside.set(pos, a);
+  for (const [pos, san] of byHand) file.set(pos, san);
   const both = new Map([...theirsBeside].map(([pos, a]) => [pos, { a, moves: new Set([a, ...appAt.get(pos)]) }]));
   return { file, also, both, kept: kept.size, agreed };
 }
@@ -435,10 +443,16 @@ export function revert(doc, before, now) {
   }
   return out;
 }
-// "Starter lines", on or off in this tree
+// "Starter lines", on or off in this tree. On is asking for both: the app's lines whole beside the file's (ks, fileAnswers)
 export function setBase(doc, on, now) {
   const at = stamp(doc.base, now);
-  return { ...next(doc), base: { on: !!on, at }, last: Math.max(num(doc.last), at) };
+  return { ...next(doc), base: { on: !!on, at, ...(on ? { ks: true } : {}) }, last: Math.max(num(doc.last), at) };
+}
+// his own lines that are asked with the app's lines on and not with them off (one move in a position then): how many
+export function offHides(doc, base, order, T) {
+  const own = on => { const r = applyOwn(base, order, setBase(doc, on, num(doc.base?.at) + 1), T); return r ? r.P.filter(P => P.own) : []; };
+  const off = own(false).map(P => P.moves + ' ');
+  return own(true).filter(P => !off.some(m => m.startsWith(P.moves + ' '))).length;
 }
 // Undo from the list (changes). ref: { t: 'ans' | 'line' | 'imp', k }. base: the tree's built-in lines.
 export function undoChange(doc, ref, base, T, now) {
@@ -455,7 +469,14 @@ export function undoChange(doc, ref, base, T, now) {
     out.last = Math.max(num(out.last), at);
   } else if (ref.t === 'imp') {
     const mine = live(out.lines).filter(([, e]) => e.imp === ref.k);
-    if (!mine.length) return doc;
+    // Keep on a file that was here already writes no line, only the choice (planImport: base.ks names the import, base.was what was there)
+    const chose = out.base && out.base.ks === ref.k;
+    if (!mine.length && !chose) return doc;
+    if (chose) { // (off again since: it stays off, and only what this import chose goes)
+      const { ks, was, ...had } = out.base, at = stamp(out.base, now);
+      out.base = had.on === false ? { ...had, ...(was?.ks ? { ks: was.ks } : {}), at } : { ...(was || { on: true }), at };
+      out.last = Math.max(num(out.last), at);
+    }
     for (const [h, e] of mine) { const at = stamp(e, now); out.lines[h] = { ...e, off: true, at }; out.last = Math.max(num(out.last), at); }
     // the moves it added as also right
     for (const [pos, e] of live(out.acc)) {
@@ -467,7 +488,10 @@ export function undoChange(doc, ref, base, T, now) {
     // the built-in lines an import turned off come back when no line is left of an import that asked for that (so; base.imp: the one that
     // turned them off), or no line from a file at all
     const b = out.base, rest = live(out.lines).map(x => x[1]).filter(e => e.src === 'pgn'), asked = e => e.so || e.imp === b.imp;
-    if (b && b.on === false && (!rest.length || (b.imp && mine.some(x => asked(x[1])) && !rest.some(asked)))) { out.base = setBase(out, true, now).base; out.last = Math.max(num(out.last), out.base.at); }
+    if (b && b.on === false && (!rest.length || (b.imp && mine.some(x => asked(x[1])) && !rest.some(asked)))) {
+      const { imp, ...had } = b, at = stamp(b, now); // (as they were before: not asked for anew, so lines of an older import stay as they were)
+      out.base = { ...had, on: true, at }; out.last = Math.max(num(out.last), at);
+    }
   } else {
     const e = out.lines[ref.k];
     if (!e) return doc;
