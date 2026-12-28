@@ -10662,7 +10662,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
   const setAll = on => { showAll = on; $('#morel').textContent = on ? 'Show one line' : 'Show 3 lines'; show(); }; // (the button and the Engine: line open and close the same thing)
   $('#morel').onclick = () => setAll(!showAll);
   $('#anext').onclick = () => { if (cur < line.length - 1) { cur++; show(); } };
-  const turnTo = o => { orient = o; evSide(); bd.destroy(); setBd(new Board($('#b'), { fen: line[cur].fen, orientation: orient, onMove: uci => moved(uci), noFlip: true })); ensureLayer(); bd.lastMove(line[cur].uci); bd.enable(null); paintMark(); keep(); };
+  const turnTo = o => { orient = o; evSide(); bd.destroy(); setBd(new Board($('#b'), { fen: line[cur].fen, orientation: orient, onMove: uci => moved(uci), noFlip: true })); ensureLayer(); bd.lastMove(line[cur].uci); bd.enable(null); paintMark(); paintOpening(); keep(); };
   $('#aflip').onclick = () => turnTo(orient === 'w' ? 'b' : 'w');
   // the set-up screen (js/setupview.js) covers this page until Analyse, a game of his, or Back
   let closeSetup = null;
