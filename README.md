@@ -600,7 +600,8 @@ the SDK's persistent cache keeps each write it is handed, so a newer version of 
 the network. Closing the app offline loses
 nothing: the next start merges the layers with what it loads (`applyJournal`, newest first) and writes the result. A layer goes only once a start has
 merged and written it (`store.journalTaken`): in the database in one transaction; in localStorage the start first writes its own key, which holds what it
-took, then cuts the other page's down to the number taken (`{ took }`, the latest 20 stay, for a page that is still open). A database that answers late
+took, then cuts the other page's down to the number taken (`{ took }`, the latest 20 stay, for a page that is still open; with localStorage full, so that
+it refuses the start's own key, the other's is cut once the database holds it: a shorter entry always fits). A database that answers late
 or never holds no start up, and until it answers, a deck write is handed to the SDK at once as well. The merge is `js/merge.js` (pure, `tests/merge.test.mjs`):
 cards and deck items go one by one to the later review (`last`; a tie: more reviews, then learned earlier; a retired item beats a live one), in place so an
 open drill holds the live item; a card or item only one side has is kept; the settings go three ways (the copy the start began from, ours, the server's).
@@ -620,7 +621,8 @@ has no numbers and is merged as before. Still possible: two tabs that start at t
 of their writes is then lost; a save the server took without answering, whose proof 16 later sessions pushed out before this device heard of it, counts
 twice; a browser killed within moments of a save, before either copy is on disk, loses it; and a browser killed seconds after a start took a kept save
 over, followed by a start whose database does not answer in time, can count it twice. `tests/journal-proof.test.mjs` runs thousands of random histories (lost writes, no answers, a late database, two tabs,
-another device, killed browsers with localStorage behind, full storage, tabs left open) over the real store, merge and `applyJournal`.
+another device, killed browsers with localStorage behind, full storage, tabs left open) over the real store, merge and `applyJournal`; the hard ones leave
+out of their check the histories with a plain write (below) and never add 16 later pages while an open page holds a save whose answer was lost.
 **An open app catches up** (`catchUp` in `js/app.js`): when the browser says it is offline, and at the first tap, key or return to the front after 10
 minutes without one, the same writes are held. A try (`readSince`) waits for the writes already on their way (`store.writesSettled`, 10 s; the server's copy
 holds them, so the base must too), then reads the settings alone, one document. As this device knows them (`merge.js equalDoc`, whatever the key order):
