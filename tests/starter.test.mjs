@@ -4,6 +4,7 @@
 // tools/check.py js/starter-white.js SW_PIECES w --sf --depth 18 --ends (and SB_E4PIECES / SB_DPIECES with b).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
 const { mask, unmaskHe } = await import('../js/i18n.js');
@@ -91,9 +92,15 @@ test('the trees\' names, subs and the Openings switch have Hebrew', () => {
     const L = RC.REPCAT[id].lines();
     for (const s of [L.name, L.sub]) { const { t } = mask(s); assert.ok(HE[t], `no Hebrew for ${t}`); }
   }
-  for (const s of ['Your repertoire', 'Starter', 'Simple, solid lines for 800 to 1400', 'My own', 'The trees made for you', 'None yet',
+  for (const s of ['Your repertoire', 'Starter', 'Simple, solid lines, from your first games up to about 1400', 'My own', 'The trees made for you', 'None yet',
     'The starter repertoire: a few simple openings, every move checked by the engine. Your own trees and their progress are kept when you switch.',
     'Your own trees. Switch to the starter repertoire any time: your progress stays.']) { const { t } = mask(s); assert.ok(HE[t], `no Hebrew for ${t}`); }
+});
+
+test('the switch does not tell a player below 800 that the starter openings are not for him', () => {
+  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes("'Simple, solid lines, from your first games up to about 1400'"));
+  assert.doesNotMatch(app, /800 to 1400/);
 });
 
 test('a profile without trees of its own has the starter ones; the legacy profiles keep theirs', () => {
