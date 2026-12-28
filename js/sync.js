@@ -124,6 +124,20 @@ export function deepAuto(g, games, queue, n = DEEP_AUTO) {
 // `queue` is newest first; `hand` (a game he brought alone and waits for) goes its own way. -> the ids, or null when not that many wait
 export const QUICK_FIRST = 10;
 export const quickBatch = (queue, games, hand = null, n = QUICK_FIRST) => (queue.length > n ? new Set(queue.slice(0, n).filter(g => g.id !== hand && deepAuto(g, games, queue)).map(g => g.id)) : null);
+// A long import: the newest FIRST_RUN games are checked first. The older ones are checked afterwards, at low priority: the threat searches go
+// before each of them, and the checks over his games (lines, surprises) do not wait for them. Nothing is dropped: they stay in the queue.
+export const FIRST_RUN = 50;
+export const pastFirstRun = (g, games, queue) => !deepAuto(g, games, queue, FIRST_RUN);
+// The threat searches of the newest QUICK_FIRST games go before any older game: `g` (next in the queue) is not one of them, and no deeper check of
+// theirs still waits (`owed`: a game has no threat search before that).
+export const threatsFirst = (g, games, queue, owed = []) => !owed.length && !deepAuto(g, games, queue, QUICK_FIRST);
+// What of a long run is ready and what waits: -> { ready: games in that are as new as the newest one waiting, later: games waiting }, or null
+// (nothing waits, or none is in yet: a game just played is waiting, say)
+export function runState(games, queue) {
+  if (!queue.length) return null;
+  const next = queue.reduce((a, g) => Math.max(a, g.end || 0), 0), ready = games.reduce((n, g) => n + ((g.end || 0) >= next ? 1 : 0), 0);
+  return ready ? { ready, later: queue.length } : null;
+}
 // the queue newest first, the game being analysed (`cur`) stays where it is (first); stable
 export function newestFirst(queue, cur = null) { return queue.sort((a, b) => (a === cur ? -1 : b === cur ? 1 : 0) || b.end - a.end); }
 // A game's time (ms), by kind ('deep': quick pass and deep check; 'quick': the quick pass alone): the mean of the last 5 of this session; a kind

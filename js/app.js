@@ -4,7 +4,7 @@ import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
 import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies, s2Of, QUICK_DEPTH, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, stopsAt, stopPlies, fixMoments, lostMiss, mistakePlies } from './review.js';
-import { quickBatch, monthUrls, olderUrls, splitPgn, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, EVERY as SYNC_EVERY, RETRY_AT, RECENT_GAME, BACK as SYNC_BACK, SITE_NAME, checkedText, failInfo, failText, relabelInChunks, splitSaved, playable, exportable, seedQueued, queuedOwn, savePendingGame, deepAuto, newestFirst, etaMs, etaText, giveName } from './sync.js';
+import { quickBatch, monthUrls, olderUrls, splitPgn, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, EVERY as SYNC_EVERY, RETRY_AT, RECENT_GAME, BACK as SYNC_BACK, SITE_NAME, checkedText, failInfo, failText, relabelInChunks, splitSaved, playable, exportable, seedQueued, queuedOwn, savePendingGame, deepAuto, newestFirst, etaMs, etaText, giveName, runState, threatsFirst, pastFirstRun } from './sync.js';
 import { lookUp, nameAll, ownName, asStored } from './oppnames.js';
 import * as LI from './sites.js'; // games from Lichess (docs/specs/2026-12-19-new-users.md D2)
 import { T as RT, LABEL_EN } from './reviewtext.js';
@@ -1250,8 +1250,12 @@ const syncPill = () => `<div id="syncslot" class="syncslot">${pillInner().html}<
 const PILL_ETA_MAX = 10 * 60000;
 const pillEta = () => { const ms = anaEta(); return ms != null && ms < PILL_ETA_MAX ? etaText(ms) : ''; };
 const etaHtml = cls => { const t = pillEta(); return t ? `<span class="${cls}">${t}</span>` : ''; };
+// A long run (more than QUICK_FIRST games waited: Y.batch) says what is ready and what waits, not one game and a percentage
+const runNow = () => (S.sync.batch ? runState(S.games, S.queue) : null);
+const runText = r => `<span>${r.ready === 1 ? 'Your newest game is ready.' : `${r.ready} newest games ready.`}</span> <span>${r.later} more later, you can start now.</span>`;
 function pillInner() {
-  const Y = S.sync;
+  const Y = S.sync, run = Y.cur && runNow();
+  if (run) return { key: `run${run.ready}.${run.later}`, html: `<div class="syncpill busy" role="status" id="syncrun"><span class="dot" aria-hidden="true"></span><span class="pt">${runText(run)}</span></div>` };
   if (Y.cur) return { key: 'busy' + Y.cur.id, html: `<div class="syncpill busy" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Analysing your game vs</span> <b data-notr>${nm(oppName(Y.cur.opp))}</b>${etaHtml('eta')}</span><span class="pct" data-notr>${Y.pct}%</span></div>` };
   if (Y.liWait) return { key: 'liwait', html: `<div class="syncpill busy" role="status" id="liwait"><span class="dot" aria-hidden="true"></span><span class="pt">${LI_WAIT_TEXT}</span></div>` };
   if (Y.ready && !S.games.some(g => g.rid === Y.ready.rid && S.reviews[g.id]?.done)) return { key: 'ready' + Y.ready.rid, html: `<a class="syncpill ready" href="#game-${esc(Y.ready.rid)}" id="syncready" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Your game vs</span> <b data-notr>${nm(oppName(Y.ready.opp))}</b> <span>is ready</span></span></a>` };
@@ -9626,6 +9630,8 @@ let thrBusy = null;
 // (on the database; in memory mode, localhost ?dev, only with ?thr or when an e2e test calls it: the other tests keep the engine to themselves)
 const thrAuto = () => store.storageMode() === 'db' || /[?&]thr\b/.test(location.search);
 const idleSlice = () => new Promise(r => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => r(), { timeout: 3000 }) : setTimeout(r, 60)));
+// all of it, before anything else goes on: a pass already under way took its list of games before the newest ones were checked
+const thrFirst = async () => { if (thrBusy) await thrBusy; await thrCatchUp(); };
 function thrCatchUp() {
   if (thrBusy || S.loadError) return thrBusy || Promise.resolve();
   return thrBusy = (async () => {
@@ -13283,7 +13289,7 @@ function pumpQueue() {
     try {
       await engine.startBackground(); // (once background work may start the engine: js/engine.js allowBackground)
       // Y.batch: the newest games of a long queue, quick pass first; Y.owed: those still to be checked deeper (left from an earlier run too)
-      Y.batch = null; Y.owed = S.games.filter(g => g.early).sort((a, b) => b.end - a.end).map(g => g.id);
+      Y.batch = null; let scanned = false; Y.owed = S.games.filter(g => g.early).sort((a, b) => b.end - a.end).map(g => g.id);
       while (S.queue.length || Y.owed.length) {
         newestFirst(S.queue, Y.cur); // (a game saved as pending by an earlier start comes back in any order)
         Y.batch ||= quickBatch(S.queue, S.games, Y.hand); // (once made it stays for the run)
@@ -13291,6 +13297,10 @@ function pumpQueue() {
         // the deeper checks the batch waits for: once all of it has had its quick pass, and before any older game (a newer arrival still goes first)
         if (Y.owed.length && !(g && (Y.batch?.has(g.id) || g.end > (S.byId[Y.owed[0]]?.end || 0)))) { await checkEarly(Y.owed.shift()); continue; }
         if (S.byId[g.id] || !playable(g)) { dropFromQueue(g); continue; }
+        // a long import (js/sync.js): the newest games' threats are searched before any older game, and past the first FIRST_RUN the checks over
+        // his games run without waiting for the rest
+        if (Y.batch && !scanned && pastFirstRun(g, S.games, S.queue)) { scanned = true; caroCheckGames(); surpriseScan(); }
+        if (thrAuto() && threatsFirst(g, S.games, S.queue, Y.owed)) { await thrFirst(); if (S.queue[0] !== g) continue; }
         setProg(g, 0, null);
         const ok = await analyseGame(g);
         if (!ok && !Y.skip.has(g.id)) { Y.err = 'the analysis was cut short'; Y.errAt = Date.now(); break; }
@@ -13303,7 +13313,8 @@ function pumpQueue() {
         finishGame(g, { scan: false }); any = true; if (thrAuto()) thrCatchUp(); // its threat searches, in the background
         if (g.early) { Y.owed.push(g.id); if (!S.queue.some(x => Y.batch?.has(x.id)) && listPage(['today', 'games'])) routeIdle(); } // (the batch is in: shown before its checks)
         if (Y.hand === g.id) { Y.hand = null; if (anaKind(g) === 'deep' && recheckPlies(g).length) restCheck(g); } // (its check: once this queue is done)
-        if (first && listPage(['today', 'games'])) routeIdle(); // the very first game shows at once, not when the whole run ends
+        // the very first game, and the newest one of a long run, show at once (its review is open), not when the whole run ends
+        if ((first || (Y.batch && g.end >= (Y.doneEnd || 0))) && listPage(['today', 'games'])) routeIdle();
         if (g.end >= (Y.doneEnd || 0)) { Y.doneEnd = g.end; Y.ready = { rid: g.rid, opp: g.opp }; } // ("ready" names the newest game of the run: they come newest first, an older one finishing later does not take its place)
       }
     } catch (e) { Y.err = e.message || String(e); Y.errAt = Date.now(); }
@@ -13385,9 +13396,11 @@ function tickImport() {
   const Y = S.sync, n = S.queue.length + (Y.owed || []).length + (Y.cur && Y.curKind === 'check' ? 1 : 0);
   if (!Y.cur || !n) { if (!Y.cur) prog.innerHTML = ''; return; }
   const line = Y.line, txt = !line ? '' : line.move ? `Move ${line.move} of ${line.of}` : line.key ? `Double-checking key moment ${line.key} of ${line.of}` : 'Checking the endgame with the tablebase';
-  if (prog.dataset.k !== Y.cur.id + ':' + n) {
-    prog.dataset.k = Y.cur.id + ':' + n;
-    prog.innerHTML = `<p><b>${n === 1 ? '1 game waiting.' : `${n} games waiting.`}</b> <span>Analysing the game vs</span> <b data-notr>${nm(oppName(Y.cur.opp))}</b>. <span>It goes on in the background: you can leave this screen.</span></p><div class="progress"><i id="pbar" style="width:${Y.pct}%"></i></div><p class="soft" id="ptext"></p><p class="soft" id="peta"></p>`;
+  const k = `${Y.cur.id}:${n}:${runNow()?.ready || 0}`;
+  if (prog.dataset.k !== k) {
+    prog.dataset.k = k;
+    const run = runNow();
+    prog.innerHTML = `<p><b>${run ? runText(run) : n === 1 ? '1 game waiting.' : `${n} games waiting.`}</b> <span>Analysing the game vs</span> <b data-notr>${nm(oppName(Y.cur.opp))}</b>. <span>It goes on in the background: you can leave this screen.</span></p><div class="progress"><i id="pbar" style="width:${Y.pct}%"></i></div><p class="soft" id="ptext"></p><p class="soft" id="peta"></p>`;
   }
   const pb = prog.querySelector('#pbar'), pt = prog.querySelector('#ptext');
   if (pb) pb.style.width = Y.pct + '%';

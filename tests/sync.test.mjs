@@ -241,7 +241,7 @@ test('G1: the same moves against the same opponent hours apart are two games (a 
 });
 
 /* ---------- many games at once: newest first, the deep check for the newest N, the time left ---------- */
-import { newestFirst, deepAuto, DEEP_AUTO, perGame, etaMs, etaText, quickBatch, QUICK_FIRST, QUICK_SHARE } from '../js/sync.js';
+import { newestFirst, deepAuto, DEEP_AUTO, perGame, etaMs, etaText, quickBatch, QUICK_FIRST, QUICK_SHARE, runState, threatsFirst, pastFirstRun, FIRST_RUN } from '../js/sync.js';
 test('the queue is analysed newest first, the game on screen stays first', () => {
   const q = [{ id: 'a', end: 10 }, { id: 'b', end: 30 }, { id: 'c', end: 20 }, { id: 'd', end: 40 }];
   assert.deepEqual(newestFirst(q.slice()).map(g => g.id), ['d', 'b', 'c', 'a']);
@@ -313,4 +313,21 @@ test('a game the parser knew by its id alone, asked with empty lists: it counts,
   const r = pickNew(month, () => ({ id: 'known' + ++n }), [], []);
   assert.equal(r.fresh.length, 2);
   assert.equal(r.read, 2);
+});
+
+test('a long import: how many are ready and how many wait; the newest ten have their threats searched before any older game', () => {
+  const all = Array.from({ length: 363 }, (_, i) => ({ id: 'g' + i, end: 10000 - i })); // (newest first)
+  const games = all.slice(0, 10), queue = all.slice(10);
+  assert.deepEqual(runState(games, queue), { ready: 10, later: 353 });
+  assert.equal(runState([], all), null, 'none is in yet');
+  assert.equal(runState(all, []), null, 'a player with everything checked sees nothing new');
+  assert.equal(runState(games, [{ id: 'new', end: 20000 }, ...queue]), null, 'a game just played waits: the older ones are not called the newest');
+  assert.equal(runState([{ id: 'old', end: 1 }, ...games], queue).ready, 10, 'older games already in are not counted as the newest');
+  assert.equal(threatsFirst(queue[0], games, queue), true);
+  assert.equal(threatsFirst(queue[0], games, queue, ['g9']), false, 'not while a deeper check of the newest ten still waits');
+  assert.equal(threatsFirst(all[9], all.slice(0, 9), all.slice(9)), false, 'the tenth newest is one of them');
+  assert.equal(threatsFirst({ id: 'new', end: 20000 }, games, queue), false, 'a game just played goes first');
+  assert.equal(FIRST_RUN, 50);
+  assert.equal(pastFirstRun(all[49], all.slice(0, 49), all.slice(49)), false);
+  assert.equal(pastFirstRun(all[50], all.slice(0, 50), all.slice(50)), true);
 });

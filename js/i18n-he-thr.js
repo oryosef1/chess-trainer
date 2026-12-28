@@ -52,7 +52,7 @@ export const HE_THR = {
   'In the game you dealt with it: ⟦0⟧.': 'במשחק טיפלת בזה: ⟦0⟧.',
   'In the game you played ⟦0⟧.': 'במשחק שיחקת ⟦0⟧.',
   'Before every move: what does his last move want?': 'לפני כל מסע: מה המסע האחרון שלו רוצה?',
-  'Your games are still being checked for threats. Come back in a few minutes.': 'המשחקים שלך עוד נבדקים לאיומים. תחזור בעוד כמה דקות.',
+  'Your games are still being checked for threats. The newest games are checked first.': 'המשחקים שלך עוד נבדקים לאיומים. המשחקים החדשים ביותר נבדקים קודם.',
   'his threat': 'האיום שלו',
   '+⟦0⟧ XP · his threat': '+⟦0⟧ XP · האיום שלו',
   'Lesson: His threats': 'שיעור: האיומים שלו',
