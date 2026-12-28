@@ -89,6 +89,7 @@ export const HE_PREP = {
   "No learned moves in these lines yet. Learn them on the opening's page first.": 'עוד אין מסעים שלמדת בווריאנטים האלה. קודם תלמד אותם בדף הפתיחה.',
   '⟦0⟧ of ⟦1⟧ right first time': '⟦0⟧ מתוך ⟦1⟧ נכון בפעם הראשונה',
   'Every move of these lines answered right today.': 'כל מסע בווריאנטים האלה נענה נכון היום.',
+  'While looking again at the ones you missed, a move was shown before yours could be checked.': 'בזמן המבט הנוסף על אלה שפספסת, מסע הוצג לפני שהיה אפשר לבדוק את שלך.',
   'Already reviewed today: this answer is not counted again.': 'כבר חזרת עליו היום: התשובה הזו לא נספרת שוב.',
   'Back to the prep': 'חזרה להכנה',
   'Spar against him': 'ספארינג נגדו',

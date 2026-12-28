@@ -101,6 +101,44 @@ export async function prep({ url, browser }) {
     check(dev, 'the gap offers Add to my surprises and Open on the board', (await page.$$('[data-gsur]')).length >= 1 && (await page.$$('[data-gan]')).length >= 1);
   };
 
+  // the drill's second look at a missed card, with no engine: the move shown there was not "answered right"
+  const drillShown = async (page, dev, phone, en, pid) => {
+    await go(page, 'today', 800); await go(page, 'prep-' + pid, 1500);
+    await page.evaluate(() => { window.__ct.PREF.leadin = 'auto'; });
+    await tap(page, '#pdrill', phone);
+    await waitFor(page, () => !!(window.__ct.run && window.__tb && window.__tb.inputOn), 30000);
+    let missed = false, shown = false;
+    for (let guard = 0; guard < 600; guard++) {
+      const s = await page.evaluate(() => {
+        if (document.querySelector('#pspar2')) return { end: true };
+        if (document.querySelector('#act #nx')) return { nx: true };
+        const r = window.__ct.run; if (!r || !window.__tb || !window.__tb.inputOn || document.querySelector('#checkshow')) return {};
+        return { san: r.moves[r.k()], fen: window.__tb.fen(), redo: r.sess.redo };
+      });
+      if (s.end) break;
+      if (s.nx) { await page.click('#act #nx'); await sleep(page, 500); continue; }
+      if (!s.san) { await sleep(page, 200); continue; }
+      if (!missed && await page.$('#hint')) { await page.click('#hint'); missed = true; await sleep(page, 300); continue; } // the first card: a miss, so it is asked again
+      if (s.redo && !shown) {
+        await page.evaluate(() => { window.__ct.retrySearch = async () => { throw new Error('dead'); }; });
+        const tries = new Chess(s.fen).moves({ verbose: true }).filter(m => m.san !== s.san && !m.captured && !/[+#]/.test(m.san)).sort((a, b) => (a.san < b.san ? -1 : 1));
+        for (const m of tries.slice(0, 6)) {
+          await playUci(page, uciOf(s.fen, m.san));
+          if (await waitFor(page, () => !!document.querySelector('#checkshow'), 5000)) { await page.click('#checkshow'); shown = true; await sleep(page, 900); break; }
+          await waitFor(page, () => window.__tb.inputOn, 5000);
+        }
+        if (!shown) break;
+        continue;
+      }
+      await playUci(page, uciOf(s.fen, s.san)); await sleep(page, 500);
+    }
+    await sleep(page, 600);
+    const end = await page.evaluate(() => document.querySelector('#view').innerText);
+    check(dev, 'drill: a move shown in the second look, and the end does not say every move was answered', shown && (en ? /a move was shown before yours could be checked/.test(end) && !/answered right today/.test(end) : /מסע הוצג לפני/.test(end) && !/נענה נכון היום/.test(end)), `shown=${shown} ${end}`);
+    if (!en) await noEnglish(dev, 'the drill end with a move shown', page, '#view');
+    await shot(page, `prep-drill-shown-${dev}`);
+  };
+
   /* ---------- phone, English: every flow ---------- */
   await session({ phone: true, lang: 'en' }, async (page, dev, phone, en, hits) => {
     const id = await fromScout(page, dev, phone);
@@ -225,6 +263,7 @@ export async function prep({ url, browser }) {
     await tap(page, '#phide', phone); await sleep(page, 800);
     await go(page, 'openings', 1500);
     check(dev, 'a prep can be hidden from Openings', (await page.$$('.prept')).length === 1);
+    await drillShown(page, dev, phone, en, id);
   });
 
   /* ---------- phone, Hebrew: the screens ---------- */
@@ -253,6 +292,7 @@ export async function prep({ url, browser }) {
     await sleep(page, 1500);
     await noEnglish(dev, 'the by-opening prep page', page, '#view');
     await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, 'prep-byopening-phone-he');
+    await drillShown(page, dev, phone, en, await page.evaluate(() => window.__ct.prep.id));
   });
 
   /* ---------- computer, English: the Lichess path ---------- */

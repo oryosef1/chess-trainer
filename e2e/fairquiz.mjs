@@ -193,6 +193,27 @@ export async function fairquiz({ url, browser }) {
       await page.click('#checkshow').catch(() => {}); await sleep(800);
       check(where, '5. Play it out: "Show me" shows the line\'s move and the way on', !!(await page.$('#b .ar-good')) && !!(await page.$('#act button')), await msg());
       await sweep('play it out not checked');
+      // 6. a surprise with no engine for his move: "Show me" answers it, and nothing is graded
+      await page.reload(); await openApp(page, 'today'); await loadBackup(page, backup); await dead();
+      await page.evaluate(() => {
+        const fen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1', g = __ct.S.games.find(x => x.san.length > 20);
+        for (const k of Object.keys(__ct.S.deck)) if (__ct.S.deck[k].kind === 'sur') delete __ct.S.deck[k];
+        __ct.S.deck['sur-fq'] = { id: 'sur-fq', kind: 'sur', fen, his: '1.e4', book: '1.d4', tree: 'dragon', gameId: g.id, opp: 'Someone', lastUci: 'e2e4', mine: null, due: '2000-01-01', step: -1, reps: 0, lapses: 0,
+          best: [{ uci: 'c7c5', w: 50, pv: ['c7c5'], ev: '+0.20' }, { uci: 'e7e5', w: 49, pv: ['e7e5'], ev: '+0.20' }] };
+        __ct.S.surScanned = true; location.hash = 'surprise';
+      });
+      const card = () => page.evaluate(() => JSON.stringify(__ct.S.deck['sur-fq']));
+      await waitFor(page, () => !!document.querySelector('#hintb') && !!window.__tb?.inputOn, 20000);
+      const was = await card();
+      await page.evaluate(() => window.__tb.handle({ type: 'validateMoveInput', squareFrom: 'a7', squareTo: 'a6' }));
+      check(where, '6. surprise, no engine: "Show me" is offered, no "Not this"', await waitFor(page, () => !!document.querySelector('#checkshow'), 8000) && !miss.test(await msg()) && !(await page.$('#b .ar-bad')), await msg());
+      await sweep('surprise not checked');
+      await page.click('#checkshow').catch(() => {}); await sleep(800);
+      check(where, '6. surprise: "Show me" gives the answer and Next, nothing graded', !!(await page.$('#nx')) && !!(await page.$('#b .ar-good')) && !miss.test(await msg()) && await card() === was, `${await msg()} ${await card()}`);
+      await page.click('#nx').catch(() => {}); await sleep(900);
+      const end = await text(page, '#view');
+      check(where, '6. surprise: the end says the move was shown', (lang === 'en' ? /shown before yours could be checked/ : /הוצג לפני/).test(end), end);
+      await sweep('surprise end');
       check(where, 'no page errors', !errs.list.length, errs.list.join(' | '));
     } catch (e) { await shot(page, `fairquiz-broke-${lang}`); check(where, 'the run finished', false, e.message); }
     await close();

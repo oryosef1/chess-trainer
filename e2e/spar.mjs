@@ -369,6 +369,37 @@ export async function spar({ url, browser }) {
     await shot(page, 'spar-shown-phone');
   });
 
+  /* ---------- a line with a slip and a move shown counts as a slip: only a line with no slip is said to count neither way ---------- */
+  for (const lang of ['en', 'he']) await session({ phone: true, lang, part: 'slow' }, async (page, dev, phone, en) => {
+    await page.evaluate(() => { window.__ct.S.meta.spar = { lines: {}, log: [], last: { scope: 'white', fmt: 'recall' } }; });
+    await go(page, 'spar-white-p-w-al-d5', 1500);
+    const ends = [];
+    // at his first moves of each round: 'slip' (the engine judges a poor move) or 'shown' (no engine: "Show me"); then the line's moves
+    for (const plan of [['slip', 'shown'], ['shown']]) {
+      let mine = 0;
+      for (let guard = 0; guard < 200; guard++) {
+        if (await page.$('#act #nx')) break;
+        if (await page.$('#cont')) { await page.click('#cont'); await sleep(page, 700); continue; }
+        if (await page.$('#checkshow')) { await page.click('#checkshow'); await sleep(page, 500); continue; }
+        const st = await page.evaluate(() => ({ input: !!(window.__tb && window.__tb.inputOn), fen: window.__tb && window.__tb.fen(), t: window.__ct.spar && window.__ct.spar.target }));
+        if (!st.input) { await sleep(page, 200); continue; }
+        const right = st.t.moves.split(' ')[plyOf(st.fen)], how = plan[mine++];
+        if (!how) { await playUci(page, uciOf(new Chess(st.fen).move(right))); await sleep(page, 350); continue; }
+        const bad = new Chess(st.fen).moves({ verbose: true }).filter(m => m.san !== right && !m.captured && !/[+#]/.test(m.san)).sort((a, b) => (a.san < b.san ? -1 : 1))[0];
+        await page.evaluate(dead => { if (dead) window.__ct.retrySearch = async () => { throw new Error('dead'); }; else delete window.__ct.retrySearch; }, how === 'shown');
+        await playUci(page, uciOf(bad)); await waitFor(page, () => !!document.querySelector('#cont, #checkshow'), 20000);
+      }
+      ends.push(await page.textContent('#msg'));
+      await page.click('#nx'); await sleep(page, 1200);
+    }
+    const sum = await page.evaluate(() => ({ head: document.querySelector('.hero h2')?.textContent || '', body: document.querySelector('#view').innerText, tags: [...document.querySelectorAll('#sprows .tag')].map(t => t.textContent), log: window.__ct.S.meta.spar.log.slice(-1)[0] }));
+    check(dev, 'a slip and a shown move: the line is a slip, the other one only shown', sum.log.slips === 1 && sum.log.shown === 1 && sum.log.clean === 0 && (en ? /^1 slip · /.test(ends[0]) && /^One move shown · /.test(ends[1]) : ends.length === 2), JSON.stringify([sum.log, ends]));
+    check(dev, '"counted neither way" is said of a line with no slip only', en ? sum.body.includes('A line with no slip, where a move was shown before yours could be checked, is counted neither way.') && !sum.body.includes('could be checked, the line is counted') : /וריאנט בלי מעידה/.test(sum.body), sum.body);
+    if (en) check(dev, 'one judged line is said in the singular', sum.head === 'One line with a slip · One line with a move shown', sum.head);
+    else await noEnglish(dev, 'the summary with a slip and a shown move', page, '.hero');
+    await shot(page, `spar-mix-${dev}`);
+  });
+
   /* ---------- the other devices: the screens, and no English in Hebrew ---------- */
   for (const [phone, lang] of [[false, 'en'], [true, 'he'], [false, 'he']]) await session({ phone, lang, part: 'screens' }, async (page, dev, ph, en) => {
     const sfx = (phone ? 'phone' : 'computer') + (en ? '' : '-he');

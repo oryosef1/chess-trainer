@@ -75,7 +75,7 @@ export const T = {
   noReview: "Couldn't review this line.",
   noReviewSub: 'Its moves did not replay cleanly, so nothing is counted. Analyse opens at the last good move.',
   // the summary
-  headClean: (c, n) => `${c} of ${n} lines clean`,
+  headClean: (c, n) => s(n, c ? 'One clean line' : 'One line with a slip', `${c} of ${n} lines clean`),
   headPlay: k => (k === 0 ? 'a mistake in every play-out' : s(k, 'no mistakes in 1 play-out', `no mistakes in ${k} play-outs`)),
   headShown: n => s(n, 'One line with a move shown', `${n} lines with moves shown`),
   rowSlip: (right, played) => `Slip: ${right} (you played ${played})`,
@@ -84,7 +84,7 @@ export const T = {
   rowStopped: 'Not played out',
   allClean: 'Every line from memory.',
   slipsBack: 'The moves you slipped on come back in your reviews tomorrow.',
-  someShown: 'Where a move was shown before yours could be checked, the line is counted neither way.',
+  someShown: 'A line with no slip, where a move was shown before yours could be checked, is counted neither way.',
   tapRow: 'Tap a line to see its game.',
   againSlipped: 'Again: the slipped lines',
   newLines: 'New lines',
@@ -107,7 +107,8 @@ export function allSamples() {
     switch (k) {
       case 'weakestSub': case 'everythingSub': case 'toLearn': case 'newMoves': case 'bookStay': case 'slips': case 'shown': case 'headShown': case 'goesOn': case 'noMistakes': case 'rowMistakes': case 'headPlay': case 'planLines': case 'poMoveFree':
         for (const n of [0, 1, 2, 12]) add(v(n)); break;
-      case 'learnedOf': case 'headClean': case 'poMove': case 'oppMany': add(v(2, 3), v(10, 10)); break;
+      case 'learnedOf': case 'poMove': case 'oppMany': add(v(2, 3), v(10, 10)); break;
+      case 'headClean': add(v(0, 1), v(1, 1), v(2, 3), v(10, 10)); break;
       case 'bookUp': case 'bookDown': add(v(2), v(3)); break;
       case 'youAre': add(v('w'), v('b')); break;
       case 'after': add(v('1.e4'), v('1.e4 c5 2.Nf3 Nc6 3.d4 cxd4 4.Nxd4 g6')); break;

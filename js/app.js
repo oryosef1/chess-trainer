@@ -4584,7 +4584,7 @@ function prepDrillRun(prep, { runs, total }) {
   const end = () => {
     cleanup(); for (const t of document.querySelectorAll('.xptoast')) t.remove();
     prep.drilled = today; prepSave(prep);
-    resultScreen(PT.drillTitle, 'prep-' + prep.id, esc(rightOf(sess, PT.drillHead)), `<p>${esc(sess.shownMoves ? shownSay(sess.shownMoves) : PT.drillAll)}</p>`,
+    resultScreen(PT.drillTitle, 'prep-' + prep.id, esc(rightOf(sess, PT.drillHead)), `<p>${esc(sess.shownMoves ? shownSay(sess.shownMoves) : sess.redoShown ? PT.drillShown : PT.drillAll)}</p>`,
       `<button type="button" class="alt" id="hub">${esc(PT.backPrep)}</button><button type="button" id="pspar2">${esc(PT.spar)}</button>`);
     $('#hub').onclick = () => go('prep-' + prep.id);
     $('#pspar2').onclick = () => prepSparStart(prep);
@@ -6098,6 +6098,7 @@ function pieceRun(run, sess, done) {
   // "Show me" after a check that ran long or failed: the line's move. The move he tried was never judged, so nothing is graded for this ask
   const look = async () => {
     if (!looked && !slipped && !sess.redo && !missed(asks.get(k))) { unjudged = true; sess.shownMoves = (sess.shownMoves || 0) + 1; if (!leadNow) sess.shown = (sess.shown || 0) + 1; }
+    if (sess.redo && !slipped) sess.redoShown = true; // (looking again at a missed card: the drill's end claims no "every move answered")
     looked = true; shownNow = true; board.disable(); board.clearMarks('hint');
     await board.set(fenAt(k), false); if (sidP !== SID) return; if (k > 0) board.lastMove(ucis[k - 1]); board.arrow(ucis[k], 'good');
     answerShown('Answer', P.why[moves[k]], null); board.enable(T.side);
@@ -6986,6 +6987,8 @@ function surStep(list, i, right, after = null) {
     };
     paint();
   }
+  // "Show me" after a check that ran long or failed: his move was never judged, nothing is graded
+  const look = () => { done = true; shownUci = null; if (!tries && !hinted) list.shown = (list.shown || 0) + 1; answer(false, null); };
   async function onMove(uci) {
     if (done || !best) return;
     if ($('#retry')) ask();
@@ -7001,9 +7004,9 @@ function surStep(list, i, right, after = null) {
         else { const r = c.isGameOver() ? null : await waited(gradeSearch()(c.fen(), { nodes: 300000, multipv: 1 })); if (r && r.shown) verdict = 'shown'; else if (r) { if (r.l.length) verdict = surVerdict(winFor(r.l[0], me) - 0.5, best[0].w); else checked = false; } } // (a shallower look than the best one's: half a point more is asked of it)
       } catch (e) { checked = false; }
       if (sid !== SID || done) return;
-      if (verdict === 'shown') { done = true; shownUci = null; if (!tries && !hinted) list.shown = (list.shown || 0) + 1; return answer(false, null); } // ("Show me" while the engine looked: the move was never judged, nothing is graded)
+      if (verdict === 'shown') return look();
       if (!checked) { // a move nobody looked at is not a wrong one: the question again, and it costs nothing
-        ask(); bsSet(view, 'ask', { msg: 'The engine did not answer. Try your move again.' });
+        ask(); bsSet(view, 'ask', { msg: 'The engine did not answer. Try your move again.' }); offerShow($('#act'), look);
         await board.set(item.fen, false); if (sid !== SID || done) return;
         board.lastMove(item.lastUci); board.enable(me); return;
       }
@@ -8269,7 +8272,7 @@ function sparSummary(sess, { again = false } = {}) {
     return `<button type="button" class="item" data-r="${k}" style="width:100%;min-width:0;margin-top:0"><span><b>${esc(r.P.name)}</b><br>${s0 ? `<small class="lb2">${esc(SPT.rowSlip(SP.plyText(s0.ply, s0.right), SP.plyText(s0.ply, s0.played)))}</small>` : ''}${mist ? `${s0 ? '<br>' : ''}<small>${esc(mist)}</small>` : ''}</span><span class="tag ${sparMark(r).tag}">${esc(sparMark(r).t)}</span></button>`;
   }).join('');
   const head = `${judged ? `<span>${esc(SPT.headClean(clean, judged))}</span>` : ''}${helped ? `${judged ? ' · ' : ''}<span>${esc(SPT.headShown(helped))}</span>` : ''}${sess.fmt === 'spar' && played.length ? ` · <span>${esc(SPT.headPlay(good))}</span>` : ''}`;
-  const said = [slipped.length ? SPT.slipsBack : rs.some(r => r.shown) ? '' : SPT.allClean, rs.some(r => r.shown) ? SPT.someShown : ''].filter(Boolean);
+  const said = [slipped.length ? SPT.slipsBack : helped ? '' : SPT.allClean, helped ? SPT.someShown : ''].filter(Boolean);
   resultScreen(SPT.title, sess.close || 'spar', head,
     `${said.map(t => `<p>${esc(t)}</p>`).join('')}<p class="note">${esc(SPT.tapRow)}</p><div class="list" id="sprows">${rows}</div>
      <div id="spshow" hidden><div class="boardwrap" style="max-width:340px;margin:12px auto 0"><div class="board" id="b"></div></div><p class="note" id="spshowt" style="text-align:center"></p><div class="row" style="justify-content:center"><button type="button" class="alt" id="spgame">${esc(SPT.analyse)}</button></div></div>`,

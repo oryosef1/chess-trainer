@@ -74,6 +74,7 @@ export const T = {
   drillNone: "No learned moves in these lines yet. Learn them on the opening's page first.",
   drillHead: (r, t) => `${r} of ${t} right first time`,
   drillAll: 'Every move of these lines answered right today.',
+  drillShown: 'While looking again at the ones you missed, a move was shown before yours could be checked.',
   reviewedToday: 'Already reviewed today: this answer is not counted again.',
   backPrep: 'Back to the prep',
   // the spar
