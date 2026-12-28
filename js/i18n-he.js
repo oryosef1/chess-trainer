@@ -170,7 +170,7 @@ Object.assign(S, HE_STATS); // one truth about him (docs/specs/2026-12-19-one-tr
 Object.assign(S, HE_SKILLS); // skill ratings and insights (docs/specs/2026-12-18-skills.md): the card, the Skills page, each skill's detail
 // opening tree names, subtitles and counts (Openings and Me pages)
 Object.assign(S, {
-  'Caro-Kann': 'קארו-קאן', 'Accelerated Dragon': 'הדרקון המואץ', 'Grünfeld': 'גרינפלד',
+  'Caro-Kann': 'קארו-קאן', 'Accelerated Dragon': 'הדרקון המואץ', 'Grünfeld': 'גרינפלד', 'White repertoire': 'הרפרטואר בלבן',
   'White with ⟦0⟧': 'לבן עם ⟦0⟧', 'Black against ⟦0⟧ and the rest': 'שחור נגד ⟦0⟧ והשאר',
   'Your answer to ⟦0⟧': 'התשובה שלך ל־⟦0⟧', 'Max Lange, Alapin, Advance': 'מקס לאנגה, אלאפין, המתקדמת', 'Slav, London, ⟦0⟧, ⟦1⟧': 'סלאבית, לונדון, ⟦0⟧, ⟦1⟧',
   'Your other answer to ⟦0⟧: trying it out': 'התשובה השנייה שלך ל־⟦0⟧: בניסיון',

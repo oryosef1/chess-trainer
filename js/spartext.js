@@ -2,7 +2,7 @@
 // allSamples() has Hebrew (js/i18n-he-spar.js) with its placeholders. Names (trees, groups, lines) are never inside a sentence here:
 // the screens put them in their own element, and their Hebrew comes from the tree dictionaries. The one exception is the tree name in a
 // must-do label (as the other must-dos do), so every tree name is a sample.
-export const TREE_NAMES = ['White with 1.e4', 'Accelerated Dragon', 'Grünfeld', 'Caro-Kann', 'Black against 1.d4 and the rest', 'Black against 1.e4', 'Grunfeld and the rest', 'Scandinavian (2...Nf6)'];
+export const TREE_NAMES = ['White with 1.e4', 'White repertoire', 'Accelerated Dragon', 'Grünfeld', 'Caro-Kann', 'Black against 1.d4 and the rest', 'Black against 1.e4', 'Grunfeld and the rest', 'Scandinavian (2...Nf6)'];
 const s = (n, one, many) => (n === 1 ? one : many);
 export const T = {
   // the setup screen

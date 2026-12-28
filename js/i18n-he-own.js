@@ -87,6 +87,8 @@ export const HE_OWN = {
   'And ⟦0⟧ more places like these.': 'ועוד ⟦0⟧ מקומות כאלה.',
   'In ⟦0⟧ position you have more than one move. The first is asked; any other counts as right when you play it.': 'בעמדה אחת יש לך יותר ממסע אחד. תישאל על הראשון, וכל מסע אחר שם ייחשב נכון.',
   'In ⟦0⟧ positions you have more than one move. The first is asked; any other counts as right when you play it.': 'ב-⟦0⟧ עמדות יש לך יותר ממסע אחד. תישאל על הראשון, וכל מסע אחר שם ייחשב נכון.',
+  'In ⟦0⟧ position you have more than one move. Each line asks its own, and any other of them counts as right when you play it.': 'בעמדה אחת יש לך יותר ממסע אחד. בכל וריאנט תישאל על המסע שלו, וכל אחד מהאחרים שם ייחשב נכון.',
+  'In ⟦0⟧ positions you have more than one move. Each line asks its own, and any other of them counts as right when you play it.': 'ב-⟦0⟧ עמדות יש לך יותר ממסע אחד. בכל וריאנט תישאל על המסע שלו, וכל אחד מהאחרים שם ייחשב נכון.',
   '⟦0⟧ of your moves is marked as a mistake. It is left out.': 'אחד מהמסעים שלך מסומן כטעות. הוא לא ייכלל.',
   '⟦0⟧ of your moves are marked as mistakes. They are left out.': '⟦0⟧ מהמסעים שלך מסומנים כטעויות. הם לא ייכללו.',
   // the names lines from a file are given (js/ownname.js): a family of data/openings.json and the moves; every family the other

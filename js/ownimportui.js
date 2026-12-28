@@ -32,6 +32,7 @@ export function things(plan) {
   }
   say(plan.bad.length - Math.min(plan.bad.length, 5), n => `And ${n} more place like these.`, n => `And ${n} more places like these.`);
   say(plan.also, n => `In ${n} position you have more than one move. The first is asked; any other counts as right when you play it.`, n => `In ${n} positions you have more than one move. The first is asked; any other counts as right when you play it.`);
+  say(plan.both, n => `In ${n} position you have more than one move. Each line asks its own, and any other of them counts as right when you play it.`, n => `In ${n} positions you have more than one move. Each line asks its own, and any other of them counts as right when you play it.`);
   say(plan.marked, n => `${n} of your moves is marked as a mistake. It is left out.`, n => `${n} of your moves are marked as mistakes. They are left out.`);
   say(plan.noPlace, n => `${n} line has no opening to go into and is left out.`, n => `${n} lines have no opening to go into and are left out.`);
   say(plan.have, n => `${n} line is here already.`, n => `${n} lines are here already.`);
@@ -115,7 +116,7 @@ export function importSheet(o) {
   const report = (chapters, cut) => {
     const imp = 'i' + Date.now().toString(36), open = chapters.filter(c => !c.skip);
     let off = null, shown = false; // off: what he chose about the starter lines (null: the plan says, js/ownimport.js)
-    const plan = () => planImport({ chapters, trees: o.trees(), docs: o.docs(), startersOff: o.starters && (off ?? 'auto'), imp });
+    const plan = () => planImport({ chapters, trees: o.trees(), docs: o.docs(), startersOff: o.starters && (off ?? 'auto'), starters: !!o.starters, imp });
     const found = c => linesOfChapter(c, c.color);
     const lineCount = n => `${num(n)} ${n === 1 ? 'line' : 'lines'}`;
     // a chosen chapter: what of it is added, and what is not; another one: what is in it

@@ -4782,9 +4782,12 @@ const linesOf = T => (T.parked ? [...T.P, ...T.parked] : T.P);
 const treeOf = P => allTrees().find(T => T.P.includes(P)) || allTrees().find(T => linesOf(T).some(x => x.id === P.id)) || activeTrees().find(T => T.side === 'b');
 const pieceById = id => { for (const T of allTrees()) { const P = linesOf(T).find(x => x.id === id); if (P) return P; } return undefined; };
 // which tree a game belongs to: by side and first move, then (when two trees answer the same move) by Black's reply
-// (his White's first move is 1.e4 until he changes it, js/own.js)
+// (his White's first move is 1.e4 until he changes it, js/own.js; with the app's lines kept beside his own there can be two)
 const whiteFirst = () => { const W = TREES.white; return (W.own && W.P.length && W.P[0].moves.split(' ')[0]) || 'e4'; };
-const slotOf = g => (g.color === 'w' ? (g.san[0] === whiteFirst() ? 'w' : null) : g.san[0] === 'e4' ? 'e4' : 'd');
+const firsts = new WeakMap(); // by the list of lines: its first moves
+const firstMoves = P => firsts.get(P) || firsts.set(P, new Set(P.map(x => x.moves.split(' ')[0]))).get(P);
+const whiteStarts = san => { const W = TREES.white; return W.own && W.P.length ? firstMoves(W.P).has(san) : san === 'e4'; };
+const slotOf = g => (g.color === 'w' ? (whiteStarts(g.san[0]) ? 'w' : null) : g.san[0] === 'e4' ? 'e4' : 'd');
 // (kept per line of first moves: the weak spots ask for 80 games a tree, and replaying them each time was a long task on a phone)
 const openingPos = memo(line => { const c = new Chess(); for (const m of line.split(' ')) c.move(m); return posKey(c); }, { max: 2000 });
 function treeForGame(g) {
@@ -4843,6 +4846,7 @@ function applyRep() {
     // the name must be true for the lines in it: none of the app's starter lines is left, or (Black) a line of his answers otherwise than the name says
     const gone = r && T.starter && r.P.length && r.P.every(P => P.own);
     if (gone && T.side === 'w') T.name = `White with 1.${r.P[0].moves.split(' ')[0]}`;
+    if (r && T === TREES.white && firstMoves(T.P).size > 1) T.name = 'White repertoire';
     if (r && T.side === 'b' && (gone || OWN.otherAnswer(T.base, r.P.filter(P => P.own), T.side))) T.name = T.slot === 'd' ? 'Black against 1.d4 and the rest' : 'Black against 1.e4';
   }
   setOwnTexts(Object.values(TREES).flatMap(T => (T.own ? T.P.filter(P => P.own).flatMap(P => (!P.file ? [P.name, P.group] : P.file.some(w => P.name === w || P.name.startsWith(w + ': ')) ? [...P.file, P.name] : P.file)) : [])));

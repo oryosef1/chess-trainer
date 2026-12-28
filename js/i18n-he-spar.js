@@ -97,6 +97,7 @@ export const HE_SPAR = {
   'Sparring:': 'ספארינג:',
   '· ⟦0⟧ lines': '· ⟦0⟧ וריאנטים',
   'White with ⟦0⟧: spar your lines after ⟦1⟧': 'לבן עם ⟦0⟧: ספארינג על הווריאנטים שלך אחרי ⟦1⟧',
+  'White repertoire: spar your lines after ⟦0⟧': 'הרפרטואר בלבן: ספארינג על הווריאנטים שלך אחרי ⟦0⟧',
   'Accelerated Dragon: spar your lines after ⟦0⟧': 'הדרקון המואץ: ספארינג על הווריאנטים שלך אחרי ⟦0⟧',
   'Grünfeld: spar your lines after ⟦0⟧': 'גרינפלד: ספארינג על הווריאנטים שלך אחרי ⟦0⟧',
   'Caro-Kann: spar your lines after ⟦0⟧': 'קארו-קאן: ספארינג על הווריאנטים שלך אחרי ⟦0⟧',

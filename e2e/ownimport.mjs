@@ -69,7 +69,7 @@ export async function ownimport({ url, browser }) {
   let fails = 0;
   const check = (name, ok, info = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ownimport: ${name}${ok ? '' : '  <= ' + String(info).slice(0, 400)}`); };
   const only = process.env.CT_ONLY ? process.env.CT_ONLY.split(',') : null, shots = process.env.CT_SHOTS || null;
-  const ign = [...opponentNames(), ...NAMES.map(cleanName), `${MARK} second`, `${MARK} study`, MARK, 'PGN'];
+  const ign = [...opponentNames(), ...NAMES.map(cleanName), `${MARK} second`, `${MARK} other first move`, `${MARK} study`, MARK, 'PGN'];
   const big = bigStudy();
 
   for (const [dev, phone, lang] of DEVICES) {
@@ -287,6 +287,36 @@ export async function ownimport({ url, browser }) {
         const bar = await page.evaluate(() => document.querySelector('#view .topbar .tt').textContent.replace(/[\u2066-\u2069]/g, ''));
         check(`${dev} a line of a chapter named as the app's lines are keeps the file's words`, k.name.startsWith('Two Knights: ') && bar.includes(k.name), JSON.stringify([k.name, bar]));
         await snap('knights');
+
+        // 10. a 1.d4 file with "Keep": every starter line stays whole beside it, and the move they share a position with is no mistake
+        await page.goto(`${url}/?dev&fresh#today`); await page.reload();
+        await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 90000 });
+        await sleep(1200);
+        const starters = (await lines()).white.map(x => x.moves);
+        await open(); await paste(D4);
+        await tap('#oithsum');
+        s = await sheet();
+        check(`${dev} keep, another first move: preselected, two moves in one position, nothing said to stop`, (await pressed()) === 'keep' && !(await page.$('#oistops:not(:empty)')) && (!en || (s.text.includes('In 1 position you have more than one move. Each line asks its own') && !/\bstops?\b|left out/.test(s.text))), s.text);
+        await snap('keep-report'); await fine('the report with another first move kept');
+        await tap('#oiadd');
+        s = await sheet();
+        check(`${dev} keep: added`, !en || s.title === '1 line added.', JSON.stringify(s));
+        await snap('keep-added'); await fine('added beside the starter lines');
+        const kept = await page.evaluate(() => ({ name: window.__ct.TREES.white.name, off: ['najdorf'].filter(x => window.__ct.TREES[x].shut) }));
+        const now = (await lines()).white;
+        check(`${dev} keep: every starter line is there and the new one, and the opening's name fits both`, starters.every(m => now.some(x => !x.own && x.moves === m)) && now.filter(x => x.own).map(x => x.moves).join() === 'd4 d5 c4' && kept.name === 'White repertoire' && !kept.off.length, JSON.stringify([kept, starters.length, now.length]));
+        await tap('#oilearn');
+        await page.waitForFunction(() => window.__ct.line && window.__ct.line.moves[0] === 'd4' && window.__tb.inputOn, null, { timeout: 60000 }); await sleep(600);
+        await mv('e4'); await sleep(900);
+        const said = await page.evaluate(() => [document.querySelector('#view #msg')?.innerText || '', window.__ct.line.k(), window.__ct.line.errors()]);
+        check(`${dev} keep: 1.e4 in the lesson of the 1.d4 line is said to be his move in another line, not a mistake`, said[1] === 0 && !said[2] && (!en || /^That is your move in .+ too\./.test(said[0])), JSON.stringify(said));
+        await snap('keep-lesson'); await fine('the lesson of the new line', '#view');
+        await mv('d4'); await sleep(1500);
+        check(`${dev} keep: and its own move goes on`, await page.evaluate(() => window.__ct.line.k() >= 1), JSON.stringify(await page.evaluate(() => window.__ct.line.k())));
+        const route2 = await page.evaluate(() => window.__ct.TREES.white.route);
+        await go(route2, 1500); await snap('keep-opening'); await fine('the opening page with both first moves', '#view');
+        await go('openings', 1500); await snap('keep-openings'); await fine('Openings with both first moves', '#view');
+        await go('today', 1500); await snap('keep-today');
         check(`${dev} no page or console error`, errs.list.length === 0, errs.list.join(' | '));
       } catch (e) { check(`${dev} the walk on a fresh profile ran`, false, e.message.split('\n')[0]); await snap('broke'); }
       await d.close();

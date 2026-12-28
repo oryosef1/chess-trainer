@@ -3,7 +3,7 @@
 //   chaptersOf(games)                -> [{ i, n, name, color: 'w'|'b', skip, root, bad, on }]
 //   linesOfChapter(chapter, color)   -> { lines: [{ m: 'e4 e5 Nf3', name }], marked, more }   more: it stopped at LINE_CAP lines
 //   readLines(chapters)              -> the same for every chapter, in slices, so the page stays alive
-//   planImport({ chapters, trees, docs, startersOff, now, imp }) -> what "Add" would write, and what the report says
+//   planImport({ chapters, trees, docs, startersOff, starters, now, imp }) -> what "Add" would write, and what the report says
 import { applyOwn, cleanName, cleanLineName, emptyDoc, heeded, leadsTo, lineKey, plyText } from './own.js';
 import { walkPiece } from './cards.js';
 import { NOTE_LEN } from './learnown.js';
@@ -260,10 +260,12 @@ function covers(app, mine, side) {
 //   rows:  { chapter index: { add, left, have, twin } }   add sums to `lines`; left: not in his lines; twin: a part of another chapter's line
 //   left:  [{ ply, san, his, path, n, cut, file }]   n lines play `san` where his move is `his` (after the moves `path`); cut: a part of
 //          each is still added; file: `his` comes from this file
+// starters: the app's lines in these trees are starter lines, which he may turn off or keep (not when they are the profile's own repertoire).
+// Kept ones stay whole: the lines written are marked (ks, fileAnswers in js/own.js).
 // startersOff: true | false as he chose, or 'auto' (he has not): off only when every opening the lines go into is covered, or off
 // already. off (in what is returned): which it was
-export function planImport({ chapters, trees: all, docs = {}, startersOff = false, now = Date.now(), imp = 'i' + now.toString(36) }) {
-  const res = { off: startersOff === true, lines: 0, chapters: 0, writes: {}, placed: [], over: null, had: 0, more: false, rows: {}, left: [], also: 0, kept: 0, stops: { n: 0, at: null }, marked: 0, have: 0, noPlace: 0, setup: 0, variant: 0, bad: [], colors: new Set() };
+export function planImport({ chapters, trees: all, docs = {}, startersOff = false, starters = true, now = Date.now(), imp = 'i' + now.toString(36) }) {
+  const res = { off: startersOff === true, lines: 0, chapters: 0, writes: {}, placed: [], over: null, had: 0, more: false, rows: {}, left: [], also: 0, both: 0, kept: 0, stops: { n: 0, at: null }, marked: 0, have: 0, noPlace: 0, setup: 0, variant: 0, bad: [], colors: new Set() };
   const by = new Map(), groups = new Map(); // tree -> Map(hash -> line)
   const trees = all.filter(t => !t.off); // (off: a gambit not started. Nothing is written to it)
   for (const ch of chapters) {
@@ -335,7 +337,7 @@ export function planImport({ chapters, trees: all, docs = {}, startersOff = fals
       if (old && !old.off && old.m === L.m) continue; // (not the same when a later "no" ends it sooner: the file's whole line replaces it)
       if (elsewhere.has(L.m)) continue;
       // (so: its import asked for the starter lines to be off; js/own.js undoChange needs to know which imports did)
-      out.lines[h] = { m: L.m, n: L.n, g: L.g, src: 'pgn', at, i: i++, imp, ...(off ? { so: true } : {}) };
+      out.lines[h] = { m: L.m, n: L.n, g: L.g, src: 'pgn', at, i: i++, imp, ...(off ? { so: true } : starters ? { ks: true } : {}) };
       last = Math.max(last, at);
     }
     // turned off, or stamped anew when another import had done it (so an Undo of that one on another device does not turn them on over
@@ -362,7 +364,7 @@ export function planImport({ chapters, trees: all, docs = {}, startersOff = fals
         const { pos } = walkPiece({ moves: L.m }), moves = seen.get(pos[miss]);
         if (!added) row.left++;
         if (!moves) continue;
-        const his = (then && then.ans.get(pos[miss])) || [...moves][0];
+        const his = (then && (then.ans.get(pos[miss]) || then.both?.get(pos[miss]))) || [...moves][0];
         leave(L, miss, his, added, !(had.get(pos[miss]) && had.get(pos[miss]).has(his)));
       } else if (!added) {
         const old = doc.lines && doc.lines[h];
@@ -376,8 +378,9 @@ export function planImport({ chapters, trees: all, docs = {}, startersOff = fals
     // two moves in one position: written down, so that no later order of lines changes which one is asked
     for (const [pos, set] of after.also || []) {
       const old = out.acc && out.acc[pos], too = { ...(old && !old.off ? old.too : null) };
-      const san = old && !old.off ? old.san : after.ans.get(pos);
-      const more = [...set].filter(m => m !== san && !too[m]);
+      // (where the app's moves stay beside the file's, they are its lines' own, not the file's to write down)
+      const san = old && !old.off ? old.san : after.ans.get(pos) ?? after.both.get(pos);
+      const more = [...set].filter(m => m !== san && !too[m] && !(after.both.has(pos) && movesAt(T.P, T.side, skip).get(pos)?.has(m)));
       if (!more.length) continue;
       for (const m of more) too[m] = imp;
       const when = Math.max(now, ((old && old.at) || 0) + 1);
@@ -387,7 +390,9 @@ export function planImport({ chapters, trees: all, docs = {}, startersOff = fals
     res.colors.add(T.side);
     stop(before ? before.P : T.P, after.P, T, !!out.base && out.base.on === false);
     // positions, not moves: "In 3 positions you have two moves"
-    res.also += Math.max(0, (after.also ? after.also.size : 0) - (before && before.also ? before.also.size : 0));
+    const counted = r => [...((r && r.also) || new Map()).keys()].filter(pos => !r.two.has(pos)).length;
+    res.also += Math.max(0, counted(after) - counted(before));
+    res.both += Math.max(0, after.two.size - (before ? before.two.size : 0)); // (where lines ask more than one move)
     if (T.key === 'white') first = after.P[0].moves.split(' ')[0];
   }
   // lines that no screen shows afterwards: with another first move than 1.e4 the Open Sicilian and the gambits are off,
