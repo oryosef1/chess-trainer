@@ -11119,11 +11119,11 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
   if (resume) { const c = new Chess(); for (const san of resume.sans) { let mv; try { mv = c.move(san); } catch (e) { break; } hist.push({ fen: c.fen(), uci: mv.lan, san: mv.san, capture: !!mv.captured, check: /[+#]/.test(mv.san) }); } }
   const keepGame = () => {
     const sans = hist.slice(1).map(h => h.san);
-    if (persona) return persona.keep({ color, mode, clock, sans, myTime, hisTime, asked, spotted }); // a bot's game is kept by js/persbotui.js, beside the coach's
-    try { localStorage.setItem(coachKey(), JSON.stringify({ color, mode, routine, clock, sans, myTime, hisTime, at: Date.now() })); } catch (e) { /* no storage */ }
+    if (persona) return persona.keep({ color, mode, clock, sans, myTime, hisTime, asked, spotted, playOn }); // a bot's game is kept by js/persbotui.js, beside the coach's
+    try { localStorage.setItem(coachKey(), JSON.stringify({ color, mode, routine, clock, sans, myTime, hisTime, playOn, at: Date.now() })); } catch (e) { /* no storage */ }
   };
   const swings = [];
-  let asked = (resume && resume.asked) || 0, spotted = (resume && resume.spotted) || 0, busy = true, ended = false, retryUsed = false, mine = null, prevW = 50, decisive = 0;
+  let asked = (resume && resume.asked) || 0, spotted = (resume && resume.spotted) || 0, busy = true, ended = false, retryUsed = false, mine = null, prevW = 50, decisive = 0, playOn = !!(resume && resume.playOn); // playOn: a beginner plays his won game to the end
   // the opening book: your own repertoire tree. The engine plays its lines, and you are corrected when you leave yours.
   let bookTree = color === 'w' && hasRep() && !persona ? slotBook('w') : null, bookHere = null, bookLeft = null, bookPlan = null, checks = 0, checksRight = 0;
   const metLines = new Set();
@@ -11206,6 +11206,12 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     if (gameOver()) return;
     await myTurn();
   }
+  function offerPlayOn(won) {
+    prompt(won); say(''); $('#exp').innerHTML = carry && carry.html ? carry.html : '';
+    $('#gact').innerHTML = '<button type="button" class="alt" id="takewin">Take the win</button><button type="button" id="playon">Play on</button>';
+    $('#takewin').onclick = () => end(1, won);
+    $('#playon').onclick = () => { playOn = true; keepGame(); resignBar(); myTurn(); };
+  }
   async function myTurn() {
     busy = true;
     const top = hist[hist.length - 1];
@@ -11214,8 +11220,13 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     if (gone()) return;
     if (!mine.l.length) return stalled(() => myTurn());
     const w = winFor(mine.l[0], color);
-    if (w >= 97 || w <= 3) decisive++; else decisive = 0;
-    if (decisive >= 3 && myMoves() >= 10) return end(w >= 97 ? 1 : 0, w >= 97 ? 'Your advantage is decisive: the game is yours.' : 'The position is lost: the game goes to him.');
+    if (w <= 3 || (w >= 97 && !playOn)) decisive++; else decisive = 0;
+    if (decisive >= 3 && myMoves() >= 10) {
+      const won = 'Your advantage is decisive: the game is yours.';
+      if (w < 97) return end(0, 'The position is lost: the game goes to him.');
+      if (!weakCoach(knownLevel() ?? myLevel())) return end(1, won);
+      return offerPlayOn(won); // (below 1000: winning the won game is the thing to practise)
+    }
     $('#exp').innerHTML = carry && carry.html ? carry.html : '';
     if (carry && carry.t) say(carry.t, carry.cls); else say('');
     carry = null;
