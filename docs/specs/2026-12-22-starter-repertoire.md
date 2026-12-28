@@ -5,9 +5,9 @@ play at 800 to 1400, checked move by move with Stockfish. The owner's own trees 
 
 ## What it is
 
-Three trees, 38 lines: `js/starter-white.js` (White with 1.e4, 21 lines), `js/starter-black.js` (Black against 1.e4, 11; against 1.d4 and the rest, 6).
-A line is 8 to 12 moves deep; the first piece of each tree is the start (3 moves). Every group has a plan in plain words (what to aim for, the typical tactic,
-the typical mistake), every line has a quiz on its key decision (the wrong options are real mistakes, checked) and a plan question; seven lines have a trap
+Three trees, 52 lines: `js/starter-white.js` (White with 1.e4, 35 lines), `js/starter-black.js` (Black against 1.e4, 11; against 1.d4 and the rest, 6).
+A line is 8 to 12 moves deep, except White's 14 short lines (5 to 7 moves, below); the first piece of each tree is the start (3 moves). Every group has a plan in plain words (what to aim for, the typical tactic,
+the typical mistake), every line has a quiz on its key decision (the wrong options are real mistakes, checked) and a plan question; eight lines have a trap
 card, each only where the line really arises.
 
 | Tree | Lines |
@@ -23,6 +23,21 @@ the 1.d4 tree has no pawn grab to remember. **Two Black trees**, because the app
 "Starter repertoire — Black vs 1.e4" and "— Black vs 1.d4". Every line ends at −0.3 or better for its side at Stockfish depth 18 (Black's lines are −0.0 to −0.25: White's
 first move is worth about 0.3, and the lines were chosen where Black is nearest to equal).
 
+## Breadth before depth (2026-12-28)
+
+At this level the opponents leave the known moves in the first few moves, so one long line helps less than a short answer to every common reply. `SW_ORDER` now
+starts with 14 lines (the start and 13 short ones, 5 or 6 moves), and the first deep line comes after them:
+
+1. the start; 2.c3 Nc6 (the Sicilian); 3...Nf6 4.d3 Bc5; 2...d6 3.d4 exd4; 1...d5 with 3...Qd8; 1...e6 with 3...c5
+2. 3...Bc5 4.c3; 3...h6 and other slow moves; 1...d5 with the check 3...Qe6+; 2.c3 d6; 1...c6 with 3...Bf5
+3. first moves that had no line at all: 1...d6, 1...Nc6 and 1...Nf6 (the plan of 1...d6 also covers 1...g6 and 1...b6)
+
+A 14th short line, 2...d6 3.d4 Bg4? 4.dxe5 with the double attack Qb3, comes just after the first deep ones. The order inside follows the reply frequencies of the explorer data
+(`data/explorer`, ratings 1000 to 1400). In that data 1...Nc6 is met about as often as 1...g6 and 1...b6, and 1...Nf6 more rarely.
+
+Nothing was taken away. The first 21 lines keep their ids, moves, start and requirements (a test holds them), so learned lines and their move cards stay, and nothing that was open is
+locked. A short line that is the beginning of a line the player already knows is still offered once, as a very short lesson, because the app counts lines and not only moves.
+
 ## How a profile gets it
 
 `S.meta.repMode` is `'starter'`, `'own'` or unset (`js/starter.js`). Unset follows the profile: a profile with picks of its own (the owner's and the second profile's `S.meta.rep`)
@@ -35,7 +50,7 @@ no new code. Their move cards are keyed by position and move, so a move the owne
 
 ## Checks
 
-`tools/check.py` (depth 18, `--ends`): 0 errors, a few warnings (one line ends before a reply it names; one move 0.87 worse than the best, and still +1.2). `tests/starter.test.mjs`:
+`tools/check.py` (depth 18, `--ends`): 0 errors, a few warnings (one line ends before a reply it names; one move 0.87 worse than the best, and still +1.2). The 14 short lines of 2026-12-28: 0 errors, 3 warnings (two moves 0.8 worse than the best, still +0.6 and +1.2; one line that stops before a trade). `tests/starter.test.mjs`:
 structure, legality, Hebrew coverage and spelling, the default and the switch. `e2e/starter.mjs`: a fresh profile sees the three trees, learns a line and gets a quiz;
 the owner profile still shows his own, the switch to Starter and back keeps his picks and progress; English and Hebrew, phone and 3440 px.
 

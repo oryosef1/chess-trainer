@@ -67,7 +67,7 @@ them. A record made before this rule has no list and took them; Undo and Bring b
 ## The starter repertoire
 
 What a profile with no trees of its own gets, and what a new player at about 1000 starts with (spec: `docs/specs/2026-12-22-starter-repertoire.md`).
-Three trees, 38 lines (`js/starter-white.js`: 21 for White with 1.e4; `js/starter-black.js`: 11 against 1.e4 and 6 against 1.d4; the shape of a piece is
+Three trees, 52 lines (`js/starter-white.js`: 35 for White with 1.e4, in `SW_ORDER` the short answers to every common reply first, then the deep lines; `js/starter-black.js`: 11 against 1.e4 and 6 against 1.d4; the shape of a piece is
 `js/starter-make.js`, the same as `PIECES` in `js/caro.js`, ids `sw-*`, `sb-*`, `sbd-*`): the Italian (c3 and d4, or the calm d3) with Legal's mate and the
 Blackburne Shilling, the Petrov and the Philidor, the Alapin against the Sicilian, the Advance against the French and the Caro-Kann, the Scandinavian;
 as Black the Two Knights (the Fried Liver danger), the Berlin, simple answers to the Scotch, the King's Gambit, 2.Bc4 and Scholar's mate, and against

@@ -510,6 +510,205 @@
     "shown": [],
     "verdict": "ok"
    }
+  },
+  "sw-tk-bc5": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d3 Bc5 c3 d6 O-O",
+   "end": 0.2,
+   "ends": {
+    "best": "a6",
+    "e0": 0.2,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "sw-gp-d4": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4",
+   "end": 0.0,
+   "ends": {
+    "best": "Bb4+",
+    "e0": 0.0,
+    "flags": [],
+    "shown": [
+     "sw-gp",
+     "sw-gp-bd2",
+     "sw-gp-nxe4"
+    ],
+    "verdict": "ok"
+   }
+  },
+  "sw-it-h6": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 h6 d4 exd4 Nxd4 Nf6 Nc3",
+   "end": 0.49,
+   "ends": {
+    "best": "Bb4",
+    "e0": 0.55,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "sw-phil-nxd4": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 d6 d4 exd4 Nxd4 Nf6 Nc3",
+   "end": 0.53,
+   "ends": {
+    "best": "Be7",
+    "e0": 0.55,
+    "flags": [],
+    "shown": [
+     "sw-phil-exd4"
+    ],
+    "verdict": "ok"
+   }
+  },
+  "sw-phil-bg4": {
+   "errors": [],
+   "warns": [
+    "Bc4 loses 0.77 (best Qb3 +2.01, played +1.24)"
+   ],
+   "moves": "e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3",
+   "end": 3.31,
+   "ends": {
+    "best": "Qe7",
+    "e0": 3.23,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "sw-al-nc6": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 c5 c3 Nc6 d4 cxd4 cxd4 e6 Nf3 d5 e5",
+   "end": 0.37,
+   "ends": {
+    "best": "Nge7",
+    "e0": 0.26,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "sw-al-d6": {
+   "errors": [],
+   "warns": [
+    "Nf3 loses 0.74 (best d5 +1.34, played +0.60)"
+   ],
+   "moves": "e4 c5 c3 d6 d4 cxd4 cxd4 Nf6 Nc3 Nc6 Nf3",
+   "end": 0.6,
+   "ends": {
+    "best": "d5",
+    "e0": 0.71,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "sw-fr-c5": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3",
+   "end": 0.24,
+   "ends": {
+    "best": "Bd7",
+    "e0": 0.18,
+    "flags": [],
+    "shown": [
+     "sw-fr-bd7"
+    ],
+    "verdict": "ok"
+   }
+  },
+  "sw-ck-bf5": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 c6 d4 d5 e5 Bf5 Nf3 e6 Be2",
+   "end": 0.26,
+   "ends": {
+    "best": "c5",
+    "e0": 0.27,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "sw-sc-qd8": {
+   "errors": [],
+   "warns": [
+    "line end +0.91, his Bxf3 is forcing (material+tricky): 6...Bxf3 7.Qxf3 c6 8.g4 Qxd4 9.Be3 Qd8 10.g5 Nd5 11.O-O-O; material -1 for you by ply 6, swing 0.16 (it wins material from you: extend the line through it to a quiet position)"
+   ],
+   "moves": "e4 d5 exd5 Qxd5 Nc3 Qd8 d4 Nf6 Nf3 Bg4 h3",
+   "end": 0.93,
+   "ends": {
+    "best": "Bxf3",
+    "e0": 0.91,
+    "flags": [
+     "material",
+     "tricky"
+    ],
+    "shown": [],
+    "verdict": "extend"
+   }
+  },
+  "sw-sc-check": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 d5 exd5 Qxd5 Nc3 Qe6+ Be2 Qg6 Nf3 Qxg2 Rg1",
+   "end": 2.01,
+   "ends": {
+    "best": "Qh3",
+    "e0": 2.59,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "sw-d6-nf6": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 d6 d4 Nf6 Nc3 g6 Nf3 Bg7 Be2",
+   "end": 0.35,
+   "ends": {
+    "best": "O-O",
+    "e0": 0.36,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "sw-nc6-nf6": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 Nc6 Nf3 Nf6 e5 Nd5 d4 d6 c4 Nb6 exd6",
+   "end": 0.67,
+   "ends": {
+    "best": "exd6",
+    "e0": 0.74,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "sw-nf6-nd5": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 Nf6 e5 Nd5 d4 d6 c4 Nb6 exd6",
+   "end": 0.58,
+   "ends": {
+    "best": "exd6",
+    "e0": 0.52,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
   }
  }
 }
