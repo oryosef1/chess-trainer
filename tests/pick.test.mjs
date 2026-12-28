@@ -154,6 +154,6 @@ test('the new files are in the service worker\'s SHELL and preloaded', () => {
   const sw = read('sw.js'), shell = sw.slice(sw.indexOf('const SHELL'), sw.indexOf('];', sw.indexOf('const SHELL')));
   for (const f of ['starter-qg', 'starter-sic', 'starter-kid', 'i18n-he-pick']) {
     assert.ok(shell.includes(`'./js/${f}.js'`), `${f} is in SHELL`);
-    assert.ok(read('index.html').includes(`<link rel="modulepreload" href="js/${f}.js">`), `${f} is preloaded`);
+    if (f !== 'i18n-he-pick') assert.ok(read('index.html').includes(`<link rel="modulepreload" href="js/${f}.js">`), `${f} is preloaded`); // (the Hebrew loads only in Hebrew)
   }
 });
