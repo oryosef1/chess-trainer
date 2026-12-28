@@ -47,6 +47,10 @@ export function pickNew(learnable, { parked = false, newMoves = 0, left = () => 
   return sic || learnable[Math.floor(newMoves / 8) % learnable.length];
 }
 
+// What an opening's result calls its own next line. The Openings button asks the same question of every opening (they take turns), so it
+// may start another: then the result says which next it means. here: the line named; plan: the one the button starts.
+export const nextLabel = (here, plan) => (plan && plan !== here ? 'Next in this opening:' : 'Next:');
+
 // the first sentence of a plan, for the one line under the board (the whole text stays under "More"); in Hebrew the stop may sit
 // inside a move's isolate. A sentence of one to three words ("The main line.", "Equal.") is a label: the next one goes with it.
 export function firstSentence(text) {

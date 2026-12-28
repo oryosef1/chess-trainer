@@ -2,7 +2,7 @@
    the :root block below holds the few look-independent fixed colours (board palettes, eval bars, roast covers) and the layout sizes.
    The board marks (markers, arrows, right-click marks, the promotion dialog) take their board's set's tokens: see "board marks" below. */
 :root{color-scheme:light dark;
---tabs-h:62px;--top-h:52px;--bar-h:76px;
+--tabs-base:62px;--tabs-h:var(--tabs-base);--top-h:52px;--bar-h:76px;
 --on-fill:#ffffff;--on-fill-ink:#14201a;--black:#000000;--dot-w:#ffffff;--dot-b:#222222;
 --bt-green-l:#eeeed2;--bt-green-d:#769656;--bt-brown-l:#f0d9b5;--bt-brown-d:#b58863;--bt-blue-l:#dee3e6;--bt-blue-d:#8ca2ad;--bt-grey-l:#e4e4e0;--bt-grey-d:#9a9a94;
 --ev-dark:#3a423c;--ev-light:#f4f4ef;--ev-area:#f1f1ec;--ev-mid:#8a948c;--ev-ring:light-dark(#3a423c,#55605a);
@@ -226,6 +226,22 @@ body.session .errbar{bottom:calc(var(--bar-h) + 10px)}
 .errbar span{flex:1}.errbar button{min-height:36px;width:36px;padding:0;background:transparent;color:var(--ink)}
 input[type=file]{width:100%;padding:12px;border-radius:12px;background:var(--surface);color:var(--soft);border:var(--line-w) dashed var(--line);font-size:calc(15px*var(--desk-scale,1))}
 input[type=file]::file-selector-button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:10px 14px;margin-right:10px;background:var(--brand);color:var(--on-fill)}.savestate:empty{display:none}.savestate.ok{color:var(--ok)}.savestate.bad{color:var(--bad)}
+/* the sync line (Syncing…, Not synced yet) never floats over the page. On a phone it is a strip of its own at the very bottom: the tab bar and every
+   bottom button stand above it (--tabs-h grows by it). On a computer it stands at the foot of the sidebar. (!important: over the toast's places) */
+body > #syncstate.savestate{max-width:none;border:0;border-radius:0;box-shadow:none}
+@media (max-width:999px){
+  body:not(.session):has(> #syncstate:not(:empty)){--note-h:24px;--tabs-h:calc(var(--tabs-base) + var(--note-h))}
+  body:not(.session):has(> #syncstate:not(:empty)) .tabs{padding-bottom:calc(env(safe-area-inset-bottom) + var(--note-h))}
+  body:not(.session):has(> #syncstate:not(:empty)) .tabs a{height:var(--tabs-base)}
+  body > #syncstate.savestate{left:0!important;right:0!important;bottom:env(safe-area-inset-bottom)!important;height:24px;padding:0 8px;line-height:24px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* the pages without the tab bar: their bottom button stands above the strip too */
+  body:has(> #syncstate:not(:empty)) main:has(> .t2.opp,> .t2[data-page=dayplay],> .t2[data-page=daydone],> .t2[data-page=weekly]){padding-bottom:calc(env(safe-area-inset-bottom) + var(--note-h))}
+  body:has(> #syncstate:not(:empty)) main > :is(.t2.opp,.t2[data-page=dayplay],.t2[data-page=daydone],.t2[data-page=weekly]) .t2act{bottom:calc(env(safe-area-inset-bottom) + var(--note-h))}
+}
+@media (min-width:1000px){
+  body > #syncstate.savestate{left:14px!important;right:auto!important;bottom:16px!important;width:204px;box-sizing:border-box;padding:0 4px;background:transparent}
+  html.rtl body > #syncstate.savestate{left:auto!important;right:14px!important}
+}
 .tgroup{margin:10px 0;border-top:var(--line-w) solid var(--line)}.tgroup summary{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px;padding:6px 2px;cursor:pointer;list-style:none}.tgroup summary::-webkit-details-marker{display:none}.tgroup summary .tag{flex:none}.tgroup summary b::before{content:'▸';display:inline-block;width:18px;color:var(--soft);transition:transform .15s}.tgroup[open] summary b::before{transform:rotate(90deg)}.tgroup .list{margin:4px 0 10px}
 .item .ok,p .ok{color:var(--ok)}.item .bad,p .bad{color:var(--bad)}
 .moves button.mk-b{color:var(--bad);font-weight:700}.moves button.mk-m{color:var(--warn);font-weight:700}.moves button.mk-i{color:var(--warn)}
@@ -510,8 +526,9 @@ body.session .actions #rv-next{flex:2 1 0}
 .rvmore .chip{background:var(--ink);color:var(--bg);border-radius:99px}
 .moves button.cur[class]{color:var(--acc-ink)}
 .moves button.l-blunder,.moves button.l-miss{color:var(--bad);font-weight:700}.moves button.l-mistake{color:var(--warn);font-weight:700}.moves button.l-inaccuracy{color:var(--warn)}
-body.session .actions button{white-space:normal;line-height:1.15;padding-inline:10px;min-height:48px}
-body.session .actions button[hidden]{display:none}
+/* (a long label takes a second line, never cut off: "Play it out" in Hebrew on a line's page) */
+body.session .actions button,body.session #act button,body.session #actions button{white-space:normal;line-height:1.15;padding-inline:10px;min-height:48px}
+body.session .actions button[hidden],body.session #act button[hidden],body.session #actions button[hidden]{display:none}
 #rv-panel{padding-bottom:100px}
 html.rtl .rvwrap,html.rtl .rvgraph,html.rtl .rvtab .cnt{direction:ltr}
 .cm-chessboard-promotion-live-region{display:none}

@@ -88,7 +88,7 @@ import * as GU from './gamesui.js';
 import * as LU from './learnui.js';
 import * as PU from './profileui.js';
 import * as SG from './settingsui.js';
-import { chaptersOf, linesIn, pickNew as pickOpening, followUp, firstSentence } from './openpage.js';
+import { chaptersOf, linesIn, pickNew as pickOpening, nextLabel, followUp, firstSentence } from './openpage.js';
 import { openingsHtml, openingHtml, moreHtml, reviewLabel, nextReason, textReason, goalHtml, findHimHtml, savedHtml, opponentHtml, rememberText, gambitStartHtml, gambitAwayHtml } from './openui.js';
 import { weekSummary, offerWeek, keepWeek, goalFirst } from './weekly.js';
 import { weeklyHtml, weekOffer, weekLink } from './weeklyui.js';
@@ -859,7 +859,7 @@ async function loadSaved() {
 // Until the merge is done the settings and the deck documents are not written (store.holdWrites), and the device keeps them (the journal).
 let refreshing = false, refreshTries = 0, syncNote = null;
 function syncShow(t) {
-  if (!syncNote) { syncNote = document.createElement('p'); syncNote.id = 'syncstate'; syncNote.className = 'savestate'; syncNote.setAttribute('role', 'status'); syncNote.style.left = 'auto'; syncNote.style.right = '10px'; document.body.appendChild(syncNote); keepOff(syncNote, BOARDS, CONTROLS); }
+  if (!syncNote) { syncNote = document.createElement('p'); syncNote.id = 'syncstate'; syncNote.className = 'savestate'; syncNote.setAttribute('role', 'status'); document.body.appendChild(syncNote); } // (css/base.css gives it a place of its own: it lies over nothing)
   syncNote.textContent = t;
 }
 // The settings and deck writes are held until `first`, then `read` every few seconds, answers: with the server's copy, which is merged in, or with null
@@ -4845,7 +4845,7 @@ function applyRep() {
     if (gone && T.side === 'w') T.name = `White with 1.${r.P[0].moves.split(' ')[0]}`;
     if (r && T.side === 'b' && (gone || OWN.otherAnswer(T.base, r.P.filter(P => P.own), T.side))) T.name = T.slot === 'd' ? 'Black against 1.d4 and the rest' : 'Black against 1.e4';
   }
-  setOwnTexts(Object.values(TREES).flatMap(T => (T.own ? T.P.filter(P => P.own).flatMap(P => P.file || [P.name, P.group]) : [])));
+  setOwnTexts(Object.values(TREES).flatMap(T => (T.own ? T.P.filter(P => P.own).flatMap(P => (!P.file ? [P.name, P.group] : P.file.some(w => P.name === w || P.name.startsWith(w + ': ')) ? [...P.file, P.name] : P.file)) : [])));
   // White no longer starts 1.e4: what belongs to 1.e4 alone (the Open Sicilian, the Alapin, the gambits, the name) goes, its progress kept
   if (!TREES.white.off && whiteFirst() !== 'e4') {
     for (const k of ['najdorf', ...RC.GAMBITS]) { TREES[k].shut ||= !TREES[k].off; TREES[k].off = true; } // shut: it was on, and may hold changes of his
@@ -5758,12 +5758,12 @@ function runPieces(queue, { onDone = null } = {}) {
     cleanup();
     const row = rowTrees(T, TREES), r = rememberedIn(row), last = queue[queue.length - 1].P;
     // the next line of this opening, the one its page marks; another opening's only when this one has none left, and then the button names it
-    const own = (nextLine(rowTrees(T, TREES), !!T.parked) || {}).P, other = own ? null : nextLine(planTrees(), !!TREES.white.parked), nx = own || (other && other.P);
+    const own = (nextLine(rowTrees(T, TREES), !!T.parked) || {}).P, plan = nextLine(planTrees(), !!TREES.white.parked), other = own ? null : plan, nx = own || (other && other.P);
     const lines = queue.map(q => ({ moves: q.P.moves, side: T.side }));
     const { sur, check } = offer ? surKnown(lines) : { sur: null };
     const surBtn = sur ? `<button type="button" class="alt" id="sursee">${surTitle(sur)}</button>` : '';
     resultScreen(row[0].name, T.route, 'Done',
-      `<p>${rememberText(r.n, r.total, r.more)}${r.more ? '' : '.'}${nx ? ` <span>Next:</span> <span>${esc(nx.name)}</span>.` : ''}</p>${goalOf(nx) ? `<p class="note" id="goal">${goalHtml(goalOf(nx))}</p>` : ''}`,
+      `<p>${rememberText(r.n, r.total, r.more)}${r.more ? '' : '.'}${nx ? ` <span>${nextLabel(nx, plan && plan.P)}</span> <span>${esc(nx.name)}</span>.` : ''}</p>${goalOf(nx) ? `<p class="note" id="goal">${goalHtml(goalOf(nx))}</p>` : ''}`,
       nx ? `${surBtn || '<button type="button" class="alt" id="sparit">Play it out</button>'}<button type="button" id="more">${own ? 'Learn the next one' : `<span>Learn next:</span> <span>${esc(other.T.name)}</span>`}</button>`
         : `${surBtn || '<button type="button" class="alt" id="totree">Back to the opening</button>'}<button type="button" id="sparit">Play it out</button>`);
     if (nx && sur) menuAdd(view, [['sparit', 'Play it out']]); // (one quiet button: the surprise has it)
@@ -12740,6 +12740,7 @@ function settingsData(sub) {
   if (sub === 'data') {
     const cur = store.currentProfile(), plist = S.profiles && S.profiles.length ? S.profiles : [{ id: '', name: 'Me' }], signedIn = store.storageMode() === 'db';
     Object.assign(o, { acct: `<bdi dir="ltr">${acctHtml()}</bdi>`, gameCount: S.games.length, importedCount: S.imported.size, email: (store.user && store.user.email) || '', delData: DELDATA,
+      online: navigator.onLine !== false, synced: navigator.onLine !== false && !S.syncing && !store.unsaved(),
       profiles: { signedIn, on: signedIn && !!S.profilesOk, addIcon: pi('wq'), acct: acctHtml('span'), list: plist.map(p => ({ id: p.id, name: p.name, active: p.id === cur, icon: pi(p.id === cur ? 'wk' : 'wp') })) } });
   }
   if (sub === 'engine') Object.assign(o, { wanted: engine.wanted(), credits: creditsCard() });

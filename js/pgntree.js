@@ -5,6 +5,7 @@
 //   game: { tags, root, plies, bad: [{ ply, san, kind: 'bad' | 'null' | 'open' }], skip: null | 'setup' | 'variant' }   'open': a comment never closed
 //   node: { san, kids: [node], note, q, line? }   line: the name a file of this app gives the line that ends here   q: the move's mark, 1 !  2 ?  3 !!  4 ??  5 !?  6 ?!  (0: none); root.san is null
 // A move that cannot be played (or written so two pieces fit) ends its line there, with everything below it.
+// A text with no header anywhere and more words than moves (outside comments) is prose or a web page that holds "1. e4": no games.
 import { Chess } from '../lib/chess.js';
 
 export const MAX_BYTES = 5 * 1024 * 1024;
@@ -37,6 +38,16 @@ const GLYPHS = /^(?:[!?+#=\-±∓⩲⩱∞□⇆→↑⌓⊕∆△▲–—/|~^&
 const MARKS = { '!': 1, '?': 2, '!!': 3, '??': 4, '!?': 5, '?!': 6 };
 const FIGURES = { '♔': 'K', '♕': 'Q', '♖': 'R', '♗': 'B', '♘': 'N', '♙': '', '♚': 'K', '♛': 'Q', '♜': 'R', '♝': 'B', '♞': 'N', '♟': '' };
 
+// a word as a move would be written: its mark apart ({ w, q }), castling and figurines the usual way
+function plain(word) {
+  let w = word.replace(/[.,:;]+$/, ''), q = 0;
+  const mark = /[!?]{1,6}/.exec(w);
+  if (mark) { q = MARKS[mark[0]] || 0; w = w.slice(0, mark.index) + w.slice(mark.index + mark[0].length); }
+  w = w.replace(/[♔-♟]/g, c => FIGURES[c]).replace(/[±∓⩲⩱∞□⇆→↑⌓⊕∆△▲†‡]+$/, '').replace(/e\.p\.$/, '').replace(/:/g, 'x').replace(/(?<=[2-7][+#]?)T?N$/, ''); // a novelty mark ("h5N"; "e8N" is a promotion)
+  w = w.replace(/^[0o]([-–—−][0o]){1,2}/i, m => (m.length === 5 ? 'O-O-O' : 'O-O')).replace(/\+{2,}$/, '+');
+  return { w, q };
+}
+
 // a comment as a note: without the clock, arrow and engine marks, one line
 function noteText(s) {
   return s.slice(0, MAX_NOTE * 4).replace(/\[%[^[\]]*\]/g, ' ').replace(/@@[A-Za-z]{1,30}@@/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_NOTE);
@@ -62,6 +73,7 @@ function* reader(source) {
   const text = String(source ?? '').replace(/^\uFEFF/, ''), n = text.length;
   const games = [], chess = new Chess();
   let g, stack, moved; // moved: something other than a tag has been read for this game
+  let tagged = false, moves = 0, junk = 0; // a header anywhere; the words written as moves, and the other words
   const fresh = () => {
     while (chess._undoMove()) { /* back to the start */ }
     g = { tags: Object.create(null), root: { san: null, kids: [], note: '', q: 0 }, plies: 0, bad: [], skip: null };
@@ -84,17 +96,13 @@ function* reader(source) {
   };
   const move = word => {
     moved = true;
+    const long = word.length > 20, { w, q } = long ? { w: '', q: 0 } : plain(word), none = NULL_MOVE.test(word) || NULL_MOVE.test(w);
+    if (none || SHAPE.test(w)) moves++; else junk++;
     if (g.skip) return;
     const f = stack[stack.length - 1];
     if (f.dead) { f.justBad = false; return; }
-    if (NULL_MOVE.test(word)) return bad(f, '--', 'null');
-    if (word.length > 20) return bad(f, word, 'bad');
-    let w = word.replace(/[.,:;]+$/, ''), q = 0;
-    const mark = /[!?]{1,6}/.exec(w);
-    if (mark) { q = MARKS[mark[0]] || 0; w = w.slice(0, mark.index) + w.slice(mark.index + mark[0].length); }
-    w = w.replace(/[♔-♟]/g, c => FIGURES[c]).replace(/[±∓⩲⩱∞□⇆→↑⌓⊕∆△▲†‡]+$/, '').replace(/e\.p\.$/, '').replace(/:/g, 'x').replace(/(?<=[2-7][+#]?)T?N$/, ''); // a novelty mark ("h5N"; "e8N" is a promotion)
-    w = w.replace(/^[0o]([-–—−][0o]){1,2}/i, m => (m.length === 5 ? 'O-O-O' : 'O-O')).replace(/\+{2,}$/, '+');
-    if (NULL_MOVE.test(w)) return bad(f, '--', 'null');
+    if (none) return bad(f, '--', 'null');
+    if (long) return bad(f, word, 'bad');
     if (f.ply >= MAX_PLIES) { f.dead = true; f.justBad = false; return; }
     const done = SHAPE.test(w) && play(chess, w);
     if (!done) return bad(f, word, 'bad');
@@ -174,6 +182,7 @@ function* reader(source) {
       TAG.lastIndex = 0;
       const m = TAG.exec(text.slice(i, i + 2000));
       if (m) {
+        tagged = true;
         if (moved) finish();
         if (Object.keys(g.tags).length < MAX_TAGS) g.tags[m[1]] = m[2].replace(/\\(["\\])/g, '$1').slice(0, 300);
         setUp();
@@ -215,7 +224,7 @@ function* reader(source) {
   }
   const cut = i < n && !!text.slice(i).trim();
   if (!cut) finish(); // (else: the game begun past the limit is left)
-  return { games, cut };
+  return !tagged && junk > moves ? { games: [], cut: false } : { games, cut };
 }
 
 export function readPgnSync(text) {

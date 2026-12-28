@@ -96,10 +96,13 @@ A Firestore document holds 1 MiB (general knowledge, not tested), so 2,000 lines
 
 Found | What happens
 ---|---
+A text with no header anywhere and more words than moves, comments aside (a web page that holds "1. e4") | Not a PGN: "No lines found in this text." A plain move list, with or without numbers, is read.
 A move that is illegal or ambiguous | The line stops before it. The report names the chapter and move.
 A chapter from a set-up position | Left out, and counted.
 An empty move (`--`) | The line stops there.
-Colour not known | Guess: the side that mostly has one move per position. Always shown, one tap to change.
+Colour not known | A set of games with one player's name in every one of them: that player's side, game by game. Else the side that mostly has one move per position. Always shown, one tap to change.
+Games that share a chapter name | The report calls each by its players and its date, else its round. Shown only: a line is not named by it, so no name of a person is stored with a line or goes out with Save as PGN.
+A name that two chapters have | The list and its warnings add the chapter's place in the file. A warning names the chapter as the list does; a number alone is not used, since the list leaves chapters out.
 Both colours in one file | Guessed and changed per chapter.
 Two answers for the player | The first is asked. The other also counts as right.
 The player's move marked `?` or `??` | Left out.
@@ -164,7 +167,7 @@ While reading: "Reading… 40%" [Cancel]
 **The report**
 > **164 lines in 12 chapters**
 > You play: [White] [Black]
-> Starter lines: [Turn off] [Keep]
+> Starter lines: [Turn off] [Keep]  (Keep, unless the file covers them: below)
 > Chapters: 12 of 12 (closed)
 > 3 things to know (closed)
 > [Add 164 lines]
@@ -172,10 +175,12 @@ While reading: "Reading… 40%" [Cancel]
 The "things to know":
 - "2 chapters start from a set-up position and are left out."
 - "Chapter 4: 12.Nf3 cannot be played there. The line stops before it."
-- "In 3 positions you have two moves. The first is asked, the other counts too."
+- "In 3 positions you have more than one move. The first is asked; any other counts as right when you play it."
 
 Too many: "3,200 lines. Choose chapters, up to 1,000."
-Nothing usable: "No lines found in this text."
+Nothing usable: "No lines found in this text." When there is nothing to add and no choice on the page would change that, the one main button is "Choose another file".
+
+**Starter lines at an import.** Keep is preselected. Turn off is preselected only when, in every opening the lines go into, the player's lines (old and new together) are no fewer than the app's and meet every first choice of the other side that the app's lines meet, or the app's lines are off already. The choice is also shown when the app's lines hold every line of the file: with them off, the lines would be added as his. Reason: the switch stops every one of the app's lines in those openings, also the ones the file says nothing against, and a few lines must not do that without a tap. Keep does not keep a line whose move the file changes (one move in a position): those stop either way, and the sentence above "Add" says how many, so a short file with another early move can still stop most of them. With Turn off shown, the sentence under it is "In the openings these lines go into, the app's lines stop. Their progress is kept." (a file can hold both colours, and openings it does not touch stay).
 File too large: "This file is over 5 MB. Split it and try again."
 After: "164 lines added." [Learn the next line]
 
@@ -197,6 +202,7 @@ Import a file | 5 and the phone's file picker
 
 **After an import**
 - When the import ends lines early, one sentence shows above "Add", not folded: "12 of your lines stop at 4.c3. Their progress is kept." The number is what really stops. No sentence when nothing stops.
+- An opening's result names its own next line as "Next:". The Openings button takes the openings in turn, so it may start another one: then the result says "Next in this opening:".
 - "Learn the next line" opens the first line just added that has something to learn. If all are known: "You know these lines already." and "Open the opening".
 
 ## 6. Copyright and privacy
@@ -238,7 +244,7 @@ Can go wrong: keeping a bad habit. The engine warning comes first.
 Question | My advice
 ---|---
 Which step first? | Step 1.
-After an import, are the starter lines on? | Off for that colour. One tap keeps them.
+After an import, are the starter lines on? | On ("Keep"), unless his lines cover them (section 5). One tap changes it. Before, they went off by default, and a one-move import replaced all of them.
 Two answers in one position? | Ask the first, accept both.
 Largest import? | 1,000 lines a tree, until the cards document is split.
 Weak moves? | Warn at 10 points, never forbid.

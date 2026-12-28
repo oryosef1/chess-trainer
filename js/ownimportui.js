@@ -13,21 +13,25 @@ const TITLE = 'Bring your own lines';
 const TOO_BIG = 'This file is over 5 MB. Split it and try again.';
 const MOVE = /^(?:O-O(?:-O)?|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=?[QRBN])?)[+#]?[!?]{0,2}$/;
 const pause = () => new Promise(r => setTimeout(r, 0));
+// a chapter's name, as its list row and its warnings show it (the player's own words are never translated; "Chapter 2" is the app's)
+const nameAttr = name => (/^Chapter \d+$/.test(name) ? '' : ' data-notr');
 
-// the "things to know" of a plan, each a sentence
-function things(plan) {
+export const STOPS = "In the openings these lines go into, the app's lines stop. Their progress is kept.";
+
+// the "things to know" of a plan, each a sentence; one about a chapter is { name, text }: its name (as the list shows it) and what of it
+export function things(plan) {
   const out = [], say = (n, one, many) => { if (n) out.push((n === 1 ? one : many)(num(n))); };
   say(plan.setup, n => `${n} chapter starts from a set-up position and is left out.`, n => `${n} chapters start from a set-up position and are left out.`);
   say(plan.variant, n => `${n} chapter is another kind of chess and is left out.`, n => `${n} chapters are another kind of chess and are left out.`);
   for (const b of plan.bad.slice(0, 5)) {
     const move = `${Math.floor(b.ply / 2) + 1}`;
-    out.push(b.kind === 'open' ? `Chapter ${b.n}: a note is not closed. The rest of that chapter is not read.`
-      : b.kind === 'null' ? `Chapter ${b.n}: a move is passed at move ${move}. The line stops there.`
-      : MOVE.test(b.san) ? `Chapter ${b.n}: ${plyText(b.ply, b.san)} cannot be played there. The line stops before it.`
-        : `Chapter ${b.n}: a move cannot be read at move ${move}. The line stops before it.`);
+    out.push({ name: b.name, text: b.kind === 'open' ? 'a note is not closed. The rest of that chapter is not read.'
+      : b.kind === 'null' ? `a move is passed at move ${move}. The line stops there.`
+      : MOVE.test(b.san) ? `${plyText(b.ply, b.san)} cannot be played there. The line stops before it.`
+        : `a move cannot be read at move ${move}. The line stops before it.` });
   }
   say(plan.bad.length - Math.min(plan.bad.length, 5), n => `And ${n} more place like these.`, n => `And ${n} more places like these.`);
-  say(plan.also, n => `In ${n} position you have two moves. The first is asked, the other counts too.`, n => `In ${n} positions you have two moves. The first is asked, the other counts too.`);
+  say(plan.also, n => `In ${n} position you have more than one move. The first is asked; any other counts as right when you play it.`, n => `In ${n} positions you have more than one move. The first is asked; any other counts as right when you play it.`);
   say(plan.marked, n => `${n} of your moves is marked as a mistake. It is left out.`, n => `${n} of your moves are marked as mistakes. They are left out.`);
   say(plan.noPlace, n => `${n} line has no opening to go into and is left out.`, n => `${n} lines have no opening to go into and are left out.`);
   say(plan.have, n => `${n} line is here already.`, n => `${n} lines are here already.`);
@@ -110,8 +114,8 @@ export function importSheet(o) {
 
   const report = (chapters, cut) => {
     const imp = 'i' + Date.now().toString(36), open = chapters.filter(c => !c.skip);
-    let off = true, shown = false;
-    const plan = () => planImport({ chapters, trees: o.trees(), docs: o.docs(), startersOff: o.starters && off, imp });
+    let off = null, shown = false; // off: what he chose about the starter lines (null: the plan says, js/ownimport.js)
+    const plan = () => planImport({ chapters, trees: o.trees(), docs: o.docs(), startersOff: o.starters && (off ?? 'auto'), imp });
     const found = c => linesOfChapter(c, c.color);
     const lineCount = n => `${num(n)} ${n === 1 ? 'line' : 'lines'}`;
     // a chosen chapter: what of it is added, and what is not; another one: what is in it
@@ -135,10 +139,10 @@ export function importSheet(o) {
       <details id="oichs"${open.length > 1 ? '' : ' hidden'}><summary><span id="oichsum"></span></summary>
         <div class="chips"><button type="button" id="oiall">Choose all</button><button type="button" id="oinone">Choose none</button></div>
         <div class="list" id="oichlist">${open.map((c, i) => `<div class="item nochev oich"><label><input type="checkbox" data-c="${i}"${c.on ? ' checked' : ''}>
-          <span><b${/^Chapter \d+$/.test(c.name) ? '' : ' data-notr'}>${esc(c.name)}</b><small></small></span></label><button type="button" class="alt" data-k="${i}">${colorName(c.color)}</button></div>`).join('')}</div></details>
+          <span><b${nameAttr(c.label)}>${esc(c.label)}</b><small></small></span></label><button type="button" class="alt" data-k="${i}">${colorName(c.color)}</button></div>`).join('')}</div></details>
       <details id="oithings" hidden><summary><span id="oithsum"></span></summary><div id="oithlist"></div></details>
       <p class="oinote" id="oistops" hidden></p>
-      <div class="shacts"><button type="button" id="oiadd" hidden></button></div>`);
+      <div class="shacts"><button type="button" id="oiadd" hidden></button><button type="button" id="oiagain" hidden>Choose another file</button></div>`);
 
     const set = (el, t) => { if (el.textContent !== t) el.textContent = t; };
     // (compared with what was written, not with what is on the page: there it may stand in Hebrew)
@@ -171,10 +175,12 @@ export function importSheet(o) {
       if (p.over && !shown) { shown = true; $('oichs').open = true; }
       const colors = new Set(open.filter(c => c.on).map(c => c.color));
       press('oicolor', colors.size === 1 ? [...colors][0] : '');
-      $('oistartrow').hidden = !(o.starters && (p.lines || p.over));
-      $('oistartsay').hidden = $('oistartrow').hidden || !off;
-      set($('oistartsay'), "The app's own lines for this colour stop. Their progress is kept.");
-      press('oistart', off ? 'off' : 'keep');
+      // the choice stays on a file whose lines the app's already hold: with the app's off, they would be added as his
+      const could = !!o.starters && !p.lines && !p.over && !p.off && p.have > 0 && planImport({ chapters, trees: o.trees(), docs: o.docs(), startersOff: true, imp }).lines > 0;
+      $('oistartrow').hidden = !(o.starters && (p.lines || p.over || could));
+      $('oistartsay').hidden = $('oistartrow').hidden || !p.off;
+      set($('oistartsay'), STOPS);
+      press('oistart', p.off ? 'off' : 'keep');
       set($('oichsum'), `Chapters: ${on} of ${open.length}`);
       open.forEach((c, i) => html($('oichlist').children[i].querySelector('small'), spans(rowText(c, p))));
       const out = leftOut(p);
@@ -185,11 +191,13 @@ export function importSheet(o) {
       if (list.length && !p.lines && !told) { told = true; $('oithings').open = true; } // (the reason nothing is added is not folded away)
       $('oithings').hidden = !list.length;
       set($('oithsum'), list.length === 1 ? '1 thing to know' : `${list.length} things to know`);
-      $('oithlist').innerHTML = list.map(t => `<p>${esc(t)}</p>`).join('');
+      $('oithlist').innerHTML = list.map(t => (t.name ? `<p><bdi${nameAttr(t.name)}>${esc(t.name)}</bdi><span>: ${esc(t.text)}</span></p>` : `<p>${esc(t)}</p>`)).join('');
       const stops = p.lines ? stopsHtml(p.stops) : '';
       $('oistops').hidden = !stops;
       html($('oistops'), stops);
       $('oiadd').hidden = !p.lines && !alone;
+      // nothing to add as the page stands: the way on is another file (or a choice above)
+      $('oiagain').hidden = !$('oiadd').hidden || (open.length > 0 && !on) || (!!p.over && open.length > 1);
       if (p.lines) set($('oiadd'), p.lines === 1 ? `Add ${n} line` : `Add ${n} lines`);
       else if (alone) set($('oiadd'), alone === 1 ? `Add ${num(alone)} note` : `Add ${num(alone)} notes`);
     };
@@ -205,6 +213,7 @@ export function importSheet(o) {
     const every = v => { open.forEach((c, i) => { if (c.on !== v) { c.on = v; row(i); } }); update(); };
     $('oiall').onclick = () => every(true);
     $('oinone').onclick = () => every(false);
+    $('oiagain').onclick = () => { text = ''; start(); $('oiinput').click(); }; // (the text that gave nothing does not come back)
     $('oiadd').onclick = () => {
       const p = plan(), add = notesOf(p); // (again: his changes may have arrived from another device meanwhile)
       if (!p.lines && !add.count) return update();

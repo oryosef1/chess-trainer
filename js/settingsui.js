@@ -81,14 +81,14 @@ function language(o) {
 const actionRow = (id, title, sub) => rowHtml({ attrs: `id="${id}"`, title, sub });
 function data(o) {
   const p = o.profiles;
-  const profiles = !p.on ? note(p.signedIn ? 'Profiles could not be loaded right now. Reopen the app to manage them.' : 'Profiles need you to be signed in.')
+  const profiles = !p.on ? note(!p.signedIn ? 'Profiles need you to be signed in.' : o.online === false ? 'Profiles need a connection. Open the app again once you are online.' : 'Profiles could not be loaded right now. Reopen the app to manage them.')
     : card(`<h2>Profiles</h2><div class="list" id="profs">
       ${p.list.map(x => `<button type="button" class="item nochev" data-prof="${esc(x.id)}">${x.icon}<span><b>${esc(x.name)}</b>${x.active ? ' <span class="tag win">Active</span>' : ''}<br><small>${x.active ? p.acct : 'Tap to switch'}</small></span></button>`).join('')}
       <button type="button" class="item nochev" id="addprof">${p.addIcon}<span><b>Add a profile</b><br><small>For someone else using this Google account</small></span></button>
     </div>
     <div id="profform"></div>
     ${under("Each profile has its own games, progress and settings for openings. Anyone signed in with this Google account can open every profile. Someone with their own Google account doesn't need a profile: they sign in with their own.")}`, 'id="profcard"');
-  const yours = card(`<h2>Your data</h2>${note(`${o.acct}. ${o.gameCount} games, ${o.importedCount} imported here. Progress is saved ${p.signedIn ? 'to your Google account' : 'only until you close this page'}.`)}
+  const yours = card(`<h2>Your data</h2>${note(`${o.acct}. ${o.gameCount} games, ${o.importedCount} imported here. ${!p.signedIn ? 'Progress is saved only until you close this page.' : o.synced === false ? 'The latest progress is on this device and goes to your Google account once it syncs.' : 'Progress is saved to your Google account.'}`)}
     ${listHtml([
       actionRow('exp', 'Save backup file', 'Everything here, in one file'),
       actionRow('cp', 'Copy backup', 'The same, to paste somewhere safe'),
@@ -96,7 +96,7 @@ function data(o) {
     ])}
     <p class="msg" id="emsg" role="status"></p>
     <details class="p5fold" id="restore"><summary><b>Bring over progress from a backup file</b></summary>${note("Replaces this profile's progress with the backup's.")}<div id="bkin2"></div></details>`, 'id="datacard"');
-  const account = card(`<h2>Account</h2>${note(`Signed in as <b data-notr>${esc(o.email)}</b>. These settings are kept on this device; your training progress is in your Google account.`)}
+  const account = card(`<h2>Account</h2>${note(`Signed in as <b data-notr>${esc(o.email)}</b>. These settings are kept on this device; your training progress ${o.synced === false ? 'goes to your Google account once it syncs' : 'is in your Google account'}.`)}
     ${listHtml([actionRow('sout', 'Sign out', 'On this device only')])}`, 'id="accountcard"');
   const del = o.delData ? card(`<h2>Delete my data</h2>${note("Deletes this profile's games, reviews and opening cards from your account and signs you out. Backup files you saved stay where you put them.")}<div class="row"><button type="button" class="alt" id="deldata">Delete my data</button></div><div id="delbox"></div>`, 'id="delcard"') : '';
   return profiles + yours + account + del;
