@@ -25,7 +25,7 @@ export const SQ_PIECES = [
     },
     plan: {
       text: 'This is your set-up in most games: pawns on d4, c4 and e3, knights on c3 and f3, a bishop on d3, and then you castle. Next you want to push the pawn from e3 to e4. A push like this, which opens the centre for your pieces, is called a pawn break. When the moves you know end, do three things in this order: castle, guard e4 with Qe2 or Qc2, and push e4. The typical mistake is to push e4 before you have castled.',
-      q: 'You have castled and the moves you know have ended. What is your plan?', a: ['Prepare the pawn break e4', 'Push the pawns that guard your king', 'Trade queens as fast as you can'],
+      q: 'The moves you know have ended. What is your plan?', a: ['Prepare the pawn break e4', 'Push the pawns that guard your king', 'Trade queens as fast as you can'],
     },
   }),
   P({

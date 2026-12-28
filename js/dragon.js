@@ -2379,7 +2379,7 @@ export const DRPIECES = [
   "from": 2,
   "why": {
    "Nc6": "Develop and watch d4.",
-   "g6": "The Dragon bishop again. White's bishop on g2 meets yours on g7.",
+   "g6": "The Dragon set-up again. Your bishop will go to g7 and meet White's bishop from g2.",
    "Bg7": "Same plan as always.",
    "d6": "Take away e5 from White's pieces.",
    "e6": "Take d5 away from White's knight and make room for the other knight.",

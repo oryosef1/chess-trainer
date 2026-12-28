@@ -285,7 +285,7 @@ export const HE_DRAGON = {
  "It would be locked in by ...⟦0⟧": "הוא ייסגר על ידי ...⟦0⟧",
  "To hit the ⟦0⟧": "כדי לתקוף את ה⟦0⟧",
  "Closed Sicilian: ⟦0⟧": "סיציליאנית סגורה: ⟦0⟧",
- "The Dragon ⟦0⟧ again. White's ⟦1⟧ on ⟦2⟧ meets yours on ⟦3⟧.": "שוב ה⟦0⟧ הדרקוני. ה⟦1⟧ של הלבן ב־⟦2⟧ פוגש את שלך ב־⟦3⟧.",
+ "The Dragon set-up again. Your ⟦0⟧ will go to ⟦1⟧ and meet White's ⟦2⟧ from ⟦3⟧.": "שוב המבנה הדרקוני. ה⟦0⟧ שלך ילך ל־⟦1⟧ ויפגוש את ה⟦2⟧ של הלבן מ־⟦3⟧.",
  "Same plan as always.": "אותה תוכנית כמו תמיד.",
  "Take away ⟦0⟧ from White's pieces.": "תיקח את ⟦0⟧ מהכלים של הלבן.",
  "Take ⟦0⟧ away from White's ⟦1⟧ and make room for the other ⟦2⟧.": "תיקח את ⟦0⟧ מה⟦1⟧ של הלבן ותעשה מקום ל⟦2⟧ השני.",

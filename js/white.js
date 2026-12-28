@@ -2389,7 +2389,7 @@ export const WPIECES = [
   "why": {
    "d4": "Take the centre.",
    "Nf3": "Develop.",
-   "g3": "Fianchetto. The bishop on g2 hits b7, and Bf4 can hit the queen on d6.",
+   "g3": "Fianchetto. From g2 the bishop will hit b7, and Bf4 can hit the queen on d6.",
    "h3": "Ask the bishop: take on f3 or retreat.",
    "Qxf3": "Take back. You have the two bishops and a lead in development."
   },
@@ -2767,7 +2767,7 @@ export const WPIECES = [
   "from": 9,
   "why": {
    "c4": "Keep the d5 pawn. The bishop went back, and your pawns on g4 and c4 are a big space advantage.",
-   "dxe6": "Open the f-file before Black can play ...exd5. His pawn on e6 is weak.",
+   "dxe6": "Take before Black can play ...exd5. After ...fxe6 his pawn on e6 is weak.",
    "g5": "Hit the knight and gain space. Here g5 is safe, because Black's bishop went back to c8 (engine: White about +1.7).",
    "Nc3": "Develop and cover d5 and e4. Black's ...Bb4 pin is not dangerous yet.",
    "Ne2": "Guard the c3 knight, so the pin does not matter (engine: White about +1.8)."
@@ -5382,7 +5382,7 @@ export const WPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "You have the centre and Black has not castled. Keep e5 and d4 guarded, play Re1 and Nc3, and use the space. If Black plays ...f6, take on f6 and open the e-file.",
+   "text": "You have the centre. Keep e5 and d4 guarded, play Nc3, and use the space. If Black plays ...f6, take on f6 and open the e-file.",
    "q": "What does Re1 do here?",
    "options": [
     "It backs up the e5 pawn",

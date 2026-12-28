@@ -89,7 +89,7 @@ export const SS_PIECES = [
     },
     plan: {
       text: 'You won time, and your set-up is almost ready: play ...Nf6 and castle. If the queen goes to c3, she still looks at your rook on h8: then play ...Nf6 before ...g6. If White plays 3.c3 and gives a pawn, take it: the line about that comes later. The typical mistake is to play ...g6 while the queen still stands on d4.',
-      q: 'The queen stands on d4. What do you do before ...g6?', a: ['Chase her away with ...Nc6', 'Push a pawn with ...h5', 'Bring your own queen to a5'],
+      q: 'When the queen is on d4, what do you do before ...g6?', a: ['Chase her away with ...Nc6', 'Push a pawn with ...h5', 'Bring your own queen to a5'],
     },
   }),
   P({
