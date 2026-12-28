@@ -448,7 +448,7 @@ export const HE_OPENINGS2 = {
  "Castle. You have a ⟦0⟧ in the centre, and White's ⟦1⟧ stands badly on ⟦2⟧.": "תצריח. יש לך ⟦0⟧ במרכז, וה⟦1⟧ של הלבן עומדת רע ב־⟦2⟧.",
  "The ⟦0⟧ went to ⟦1⟧. Which move takes the centre with an attack?": "ה⟦0⟧ הלכה אל ⟦1⟧. איזה מסע תופס את המרכז עם התקפה?",
  "Right. The ⟦0⟧ on ⟦1⟧ guards ⟦2⟧, and the ⟦3⟧ has to move.": "נכון. ה⟦0⟧ ב־⟦1⟧ שומר על ⟦2⟧, וה⟦3⟧ חייב לזוז.",
- "The ⟦0⟧ on ⟦1⟧ guards ⟦2⟧ along the row. She takes your ⟦3⟧.": "ה⟦0⟧ ב־⟦1⟧ שומרת על ⟦2⟧ לאורך השורה. היא לוקחת את ה⟦3⟧ שלך.",
+ "Nothing guards that square: White's ⟦0⟧ takes your ⟦1⟧.": "שום דבר לא שומר על המשבצת הזאת: ה⟦0⟧ של הלבן לוקח את ה⟦1⟧ שלך.",
  "You are ahead: the ⟦0⟧ on ⟦1⟧ holds the centre, and White moved the ⟦2⟧ twice. Next bring the ⟦3⟧ from ⟦4⟧ to ⟦5⟧ or ⟦6⟧, and a ⟦7⟧ to ⟦8⟧. Look every move whether your ⟦9⟧ on ⟦10⟧ can jump away and let the ⟦11⟧ on ⟦12⟧ attack the ⟦13⟧ on ⟦14⟧. The typical mistake is to trade queens too quickly: White's ⟦15⟧ has few good squares.": "אתה לפניו: ה⟦0⟧ ב־⟦1⟧ מחזיק את המרכז, והלבן הזיז את ה⟦2⟧ פעמיים. אחר כך תביא את ה⟦3⟧ מ־⟦4⟧ אל ⟦5⟧ או ⟦6⟧, ו⟦7⟧ אל ⟦8⟧. תבדוק בכל מסע אם ה⟦9⟧ שלך ב־⟦10⟧ יכול לקפוץ ולתת ל⟦11⟧ ב־⟦12⟧ לתקוף את ה⟦13⟧ ב־⟦14⟧. הטעות הטיפוסית היא להחליף מלכות מהר מדי: ל⟦15⟧ של הלבן יש מעט משבצות טובות.",
  "Your ⟦0⟧ leaves ⟦1⟧. What happens to the ⟦2⟧ on ⟦3⟧?": "ה⟦0⟧ שלך עוזב את ⟦1⟧. מה קורה ל⟦2⟧ ב־⟦3⟧?",
  "The ⟦0⟧ on ⟦1⟧ attacks her": "ה⟦0⟧ ב־⟦1⟧ תוקף אותה",

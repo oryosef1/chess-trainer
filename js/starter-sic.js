@@ -237,7 +237,7 @@ export const SS_PIECES = [
       before: 'd5', q: 'The queen went to h4. Which move takes the centre with an attack?', mark: ['c4', 'd5', 'h4'],
       ok: ['...d5, attacking the bishop', 'Right. The pawn on e6 guards d5, and the bishop has to move.'],
       bad: [['b5', '...b5, attacking the bishop', 'Nothing guards that pawn: White\'s bishop takes it.'],
-        ['Nxe4', '...Nxe4, taking the pawn', 'The queen on h4 guards e4 along the row. She takes your knight.']],
+        ['Ne5', '...Ne5, attacking the bishop', 'Nothing guards that square: White\'s knight takes your knight.']],
     },
     plan: {
       text: 'You are ahead: the pawn on d5 holds the centre, and White moved the queen twice. Next bring the bishop from c8 to f5 or g4, and a rook to e8. Look every move whether your knight on f6 can jump away and let the bishop on e7 attack the queen on h4. The typical mistake is to trade queens too quickly: White\'s queen has few good squares.',
