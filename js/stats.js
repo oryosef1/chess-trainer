@@ -178,11 +178,14 @@ export function calWeeks(save, max = 8) {
 /* ---------- the focus: 3 weak spots, picked on Sunday and kept all week ---------- */
 // spots: the weak spots ranked (app.js weakSpots, with the material they need); saved: S.meta.focus. At most one opening spot.
 // -> { week, keys } (the same object when nothing changes)
+// A pick of this week stands. So does one of a later week (another device's clock is ahead). A spot of it that this device has nothing for is
+// replaced in the answer, the others keep their places; only the week's first pick is saved (app.js focusSpots).
 export function pickFocus(spots, saved, weekKey) {
-  if (saved && saved.week === weekKey && saved.keys.every(k => spots.some(x => x.key === k))) return saved;
-  const picked = [];
-  for (const x of spots) { if (picked.length >= 3) break; if (x.key.startsWith('op:') && picked.some(p => p.key.startsWith('op:'))) continue; picked.push(x); }
-  return { week: weekKey, keys: picked.map(x => x.key) };
+  const mine = !!saved && saved.week >= weekKey, has = k => spots.some(x => x.key === k);
+  if (mine && saved.keys.length <= 3 && saved.keys.every(has)) return saved;
+  const keys = mine ? saved.keys.filter(has).slice(0, 3) : [];
+  for (const x of spots) { if (keys.length >= 3) break; if (keys.includes(x.key) || (x.key.startsWith('op:') && keys.some(k => k.startsWith('op:')))) continue; keys.push(x.key); }
+  return { week: mine ? saved.week : weekKey, keys };
 }
 
 /* ---------- every label at once ---------- */

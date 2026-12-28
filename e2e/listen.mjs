@@ -7,6 +7,7 @@
 //   lagging   the computer's listener hears nothing: its save reads the server all the same and carries the phone's
 //   offline   the computer goes offline, answers, the phone answers, the computer comes back: both are kept
 //   shown     a list page left open shows what the other device did, untouched, with its folds and its place as they were
+//   untouched two devices with different games, left open on Today, on the week's page or on the roast: the writes stop
 //   CT_E2E=listen node e2e/run.mjs
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -151,6 +152,47 @@ export async function listen({ url, browser: given } = {}) {
     check(was.folds.length > 0 && was.y > 0 && JSON.stringify(now.folds) === JSON.stringify(was.folds) && Math.abs(now.y - was.y) < 2, `its folds and its place are as they were (${JSON.stringify([was.folds, was.y, now.folds, now.y])})`);
     await p.screenshot({ path: join(dir, 'listen-shown.png') });
     await A.close();
+  });
+
+  // What a page works out from its own games while it is drawn (the week's focus, the pool counts) must not be written over the other's: each
+  // write draws the other page again, which would write its own back, for ever. A Monday; each device has a third of the seed games before it.
+  const MONDAY = new Date(2026, 10, 30, 9).getTime();
+  for (const hash of ['today', 'weekly', 'roast']) await run('untouched', async () => {
+    const data = buildDb(200), open = [];
+    data.meta = { ...data.meta, introDone: true, roastSeen: ['2026-11-22'] }; // (the roast would open by itself over Today)
+    data.games = {}; data.deck = {}; // (only the seed's games: each device's own third)
+    const db = await dbServer(0, data);
+    const device = async (phone, third) => {
+      const L = await launch({ phone, baseURL: url, browser }), D = { ...L, writes: 0, errs: errors(L.page) };
+      open.push(D);
+      await L.ctx.route(/^https?:\/\/([^/]*\.)?(chess\.com|lichess\.org|lichess\.ovh)\//, r => r.abort());
+      await L.ctx.route(/games-seed\.json/, async r => {
+        const x = await r.fetch(), all = (await x.json()).filter(g => g.end * 1000 < MONDAY).sort((a, b) => b.end - a.end);
+        await r.fulfill({ response: x, json: all.filter((g, i) => i % 3 === third) });
+      });
+      await installFake(L.ctx);
+      await L.ctx.addInitScript(() => { try { localStorage.setItem('ctUid', 'u1'); } catch (e) { /* none */ } });
+      L.page.on('request', r => { if (r.method() === 'POST' && /\/__(set|cas)\/meta$/.test(r.url())) D.writes++; });
+      await L.page.clock.install({ time: MONDAY });
+      await L.page.goto(`${url}/?fscache=1&fsfresh=1&xdev=1&fsurl=${encodeURIComponent(db.url)}#${hash}`, { waitUntil: 'commit' });
+      await L.page.waitForFunction(() => window.__ct && window.__ct.S.games.length > 20, null, { timeout: 90000 });
+      await booted(L.page);
+      return D;
+    };
+    try {
+      const phone = await device(true, 0), pc = await device(false, 1), writes = () => phone.writes + pc.writes;
+      await sleep(8000);
+      // (one save of the phone's own, so that the computer hears something and draws its page again)
+      const before = writes();
+      await phone.page.evaluate(() => { const c = window.__ct; c.addXP(5); c.store.saveMeta(c.S.meta); });
+      await sleep(10000); const half = writes();
+      await sleep(10000); const end = writes();
+      check(end - before <= 3 && end === half, `untouched, two devices on #${hash}: ${end - before} writes in 20 s, ${end - half} in the second half`);
+      for (const d of open) { const at = await d.page.evaluate(() => location.hash); check(at === `#${hash}`, `untouched: still on #${hash} (${at})`); }
+    } finally {
+      for (const d of open) { const list = d.errs.list.filter(e => !/Failed to load resource/.test(e)); check(!list.length, `no page errors (${list.slice(0, 2).join(' | ')})`); await d.close(); }
+      db.close();
+    }
   });
 
   if (!given) await browser.close();

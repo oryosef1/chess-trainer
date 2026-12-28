@@ -29,19 +29,24 @@ export function makeReplyUI(env) {
   };
   const pool = () => S.games.flatMap(itemsOf).sort((a, b) => b.cost - a.cost || (a.id < b.id ? -1 : 1));
   // the size of the pool is kept in the profile (S.meta.rcPoolN): Today asks it at once; a background pass of a few games per slice brings it up to date
-  let warming = false;
+  // counted: this device's own count, and what it counted it from. The stored one is shared: another device with other games writes its own there,
+  // and counting and writing again each time that arrives (Today is drawn again then) would never stop.
+  let warming = false, counted = null;
   const key = () => `${R.RC_V}:${S.games.length}:${S.games[0] ? S.games[0].id : ''}:${S.games.reduce((a, g) => a + (g.ev ? g.ev.length : 0), 0)}:${S.thrVer || 0}`;
   function warm(after) {
-    if (warming || S.meta.rcPoolKey === key() || !S.games.length) return; warming = true;
-    const games = [...S.games], k = key(); let i = 0, n = 0;
+    const k = key();
+    if (warming || (counted ? counted.k : S.meta.rcPoolKey) === k || !S.games.length) return; warming = true;
+    const games = [...S.games]; let i = 0, n = 0;
     const step = () => {
       for (let c = 0; c < 6 && i < games.length; c++, i++) n += itemsOf(games[i]).filter(x => taken(x) || !otherDeck(x)).length;
       if (i < games.length) return void setTimeout(step, 8);
-      warming = false; S.meta.rcPoolKey = k; S.meta.rcPoolN = n; env.saveMeta(); if (after) after();
+      warming = false; counted = { k, n };
+      if (S.meta.rcPoolKey !== k || S.meta.rcPoolN !== n) { S.meta.rcPoolKey = k; S.meta.rcPoolN = n; env.saveMeta(); }
+      if (after) after();
     };
     setTimeout(step, 400);
   }
-  const poolN = () => (Number.isFinite(S.meta.rcPoolN) ? S.meta.rcPoolN : 0);
+  const poolN = () => (counted ? counted.n : Number.isFinite(S.meta.rcPoolN) ? S.meta.rcPoolN : 0);
   const taken = x => !!S.deck[x.id];
   const otherDeck = x => !!(S.deck[bcId(x.gameId, x.ply)] || S.deck[`p-${x.gameId}-${x.ply}`] || env.deckHas(`pun-${x.gameId}-${x.ply}`) || S.deck[`thr-${x.gameId}-${x.ply}`]);
   // a record whose position is no longer offered (the rules changed, or a deeper analysis) is kept, and counted nowhere
@@ -58,7 +63,7 @@ export function makeReplyUI(env) {
   // (fewer than asked: the pool is dry, so the kept size is put right and Today stops offering new ones)
   const pickNew = (n, skip = new Set()) => {
     const out = R.rcPickNew(pool().filter(x => !taken(x) && !otherDeck(x)), n, skip);
-    if (out.length < n) { const real = records() + out.length; if (S.meta.rcPoolN !== real) { S.meta.rcPoolN = real; env.saveMeta(); } }
+    if (out.length < n) { const real = records() + out.length; if (poolN() !== real) { counted = { k: key(), n: real }; S.meta.rcPoolN = real; env.saveMeta(); } }
     return out;
   };
 

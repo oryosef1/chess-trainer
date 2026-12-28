@@ -45,9 +45,9 @@ export function mistakes(games, cls) {
 }
 // the costliest kind that came in 2 games or more. Ties: more games, then more moves, then the order of KINDS.
 // top: no kind (repeating or not) lost more
-export function costliest(week, cls) {
+export function costliest(week, cls, only = null) {
   const all = Object.values(mistakes(week, cls)), max = Math.max(0, ...all.map(x => x.loss));
-  const k = all.filter(x => x.games.size >= 2)
+  const k = all.filter(x => x.games.size >= 2 && (!only || x.kind === only))
     .sort((a, b) => b.loss - a.loss || b.games.size - a.games.size || b.moves - a.moves || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind))[0];
   return k ? { kind: k.kind, games: k.games.size, top: k.loss >= max } : null;
 }
@@ -70,12 +70,13 @@ export function improved(week, base, cls, not = null) {
 // games: his rated games, analysed or not. cls: id -> classifyGame(). learnDays: S.meta.learnDays. canDrill(kind): is there something to
 // practise for it? -> null when the last finished week has no game, else
 // { key, from, last, learned: { n, m }, better: kind | null, cost: { kind, games, top } | null, focus: kind | null }
-export function weekSummary({ games, cls, learnDays = {}, now, canDrill = () => true }) {
+export function weekSummary({ games, cls, learnDays = {}, now, canDrill = () => true, goal = null }) {
   const w = lastWeek(now), week = weekGames(games, w.key);
   if (!week.length) return null;
   const done = g => !g.pending && !!cls[g.id];
   const analysed = week.filter(done), enough = analysed.length >= week.length * MIN_ANALYSED;
-  const cost = enough ? costliest(analysed, cls) : null;
+  // goal: this week's, when it is already set. It is the kind named while this device's games bear it out, so the line and Today's plan agree
+  const cost = enough ? (goal && canDrill(goal) && costliest(analysed, cls, goal)) || costliest(analysed, cls) : null;
   const from = weekAt(w.key, -BASE_WEEKS).start;
   const base = games.filter(g => done(g) && g.end * 1000 >= from && g.end * 1000 < w.start);
   const better = enough ? improved(analysed, base, cls, cost && cost.kind) : null;
@@ -143,8 +144,10 @@ export function allWeekTexts() {
 export function keepWeek(meta, s, thisWeek) {
   let changed = false;
   if ((meta.weekSeen || 0) < weekNumber(s.key)) { meta.weekSeen = weekNumber(s.key); changed = true; }
+  // the week's goal is set once. This runs while the page is drawn: two devices with different games would each write their own kind over the
+  // other's, for ever (and the same for a device whose clock is a week behind)
   const g = meta.weekGoal;
-  if (s.focus && !(g && g.week === thisWeek && g.kind === s.focus)) { meta.weekGoal = { week: thisWeek, kind: s.focus }; changed = true; }
+  if (s.focus && !(g && g.week >= thisWeek)) { meta.weekGoal = { week: thisWeek, kind: s.focus }; changed = true; }
   return changed;
 }
 

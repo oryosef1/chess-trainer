@@ -1537,9 +1537,11 @@ function positionCandidates({ any = false } = {}) {
 // is there any? (Today and Train ask only that: the scan stops at the first)
 const hasPositionCandidate = () => positionCandidates({ any: true }).length > 0;
 function daily() {
-  const d = localDate();
-  if (!S.meta.daily || S.meta.daily.date !== d) {
-    const old = S.meta.daily;
+  const d = localDate(), rec = S.meta.daily;
+  // A record dated tomorrow is another device's, a few hours ahead (time zone or clock): counted on. Replacing it would write the older date over
+  // it, and that device would write its own back, at every redraw.
+  if (!rec || (rec.date !== d && rec.date !== addDays(d, 1))) {
+    const old = rec;
     if (old && old.date) { const { boss, bossDone, newMoves, ...keep } = old; S.meta.hist = { ...(S.meta.hist || {}), [old.date]: keep }; const ks = Object.keys(S.meta.hist).sort(); while (ks.length > 60) delete S.meta.hist[ks.shift()]; }
     S.meta.daily = { date: d, newPos: 0, newMoves: 0, boss: null, bossDone: false, rt: drillRatings() }; // rt: the drill ratings at the start of the day (a skill's detail shows their change)
   }
@@ -1741,7 +1743,8 @@ const busyAtPage = () => !!document.activeElement?.matches('input, textarea, sel
 function routeIdle() {
   if (!routed || inSession || S.guard) return; // (not before the start draws the first screen: it has the data then)
   if (SPLIT && SPLIT.hash === curHash()) return deskRefreshSoon(); // a computer's list beside its detail: the list alone, in place
-  if (view.querySelector('.topbar, .t2[data-page="opening"], .t2[data-page^="settings"], .t2[data-page="import"]')) return; // (nor a page he types in, or an opening's: a redraw would lose his place)
+  // (nor the roast: a redraw starts its cards over and counts another opening)
+  if (view.querySelector('.roast, .topbar, .t2[data-page="opening"], .t2[data-page^="settings"], .t2[data-page="import"]')) return; // (nor a page he types in, or an opening's: a redraw would lose his place)
   // (he may be reading down the list: the same place and the same folds, not the top of a page shut again)
   route(undefined, { y: window.scrollY, folds: foldsNow() });
 }
@@ -2346,7 +2349,8 @@ function weekDrill(kind) {
 }
 function vWeekly() {
   if (!configured()) return vWelcome();
-  const s = weekSummary({ games: weekPool(), cls: S.cls, learnDays: S.meta.learnDays || {}, now: Date.now(), canDrill: k => !!weekDrill(k) });
+  const g = S.meta.weekGoal;
+  const s = weekSummary({ games: weekPool(), cls: S.cls, learnDays: S.meta.learnDays || {}, now: Date.now(), canDrill: k => !!weekDrill(k), goal: g && g.week >= weekKey() ? g.kind : null });
   if (!s) return swapTo('#today');
   if (keepWeek(S.meta, s, weekKey())) saveMeta();
   view.innerHTML = weeklyHtml(s, { lang: getLang(), backLabel: trNow('Back') });
@@ -7284,8 +7288,10 @@ const weekKey = () => weekOf(Date.now()).key;
 function focusSpots(all = weakSpots()) { // (a caller that has the weak spots already passes them: counting them twice is a long task)
   if (!all.length) return [];
   const f = SX.pickFocus(all, S.meta.focus, weekKey()); // the 3, at most one opening spot, kept all week (js/stats.js)
-  if (f !== S.meta.focus) { S.meta.focus = f; saveMeta(); }
-  return S.meta.focus.keys.map(k => all.find(x => x.key === k)).filter(Boolean);
+  // This runs while pages are drawn, and a page is drawn again when another device's settings arrive. So only the first pick of a week is written:
+  // two devices with different games would each write their own over the other's, for ever. Both then show the stored one.
+  if (!(S.meta.focus && S.meta.focus.week >= f.week)) { S.meta.focus = f; saveMeta(); }
+  return f.keys.map(k => all.find(x => x.key === k)).filter(Boolean);
 }
 const treeTouchedToday = T => Object.values(cardsOf(T)).filter(c => (c.last && localDate(c.last) === localDate()) || (c.learnedAt && localDate(c.learnedAt) === localDate())).length;
 function focusDone(x) {
@@ -12319,7 +12325,7 @@ const skillStatus = R => (SKQ.running || SKQ.q.length ? KT.reading(R.read, R.tot
 function skillWeekCheck() {
   if (!S.roast.sync || S.loadError || !S.games.length || SKQ.running || SKQ.q.length) return;
   const W = weekOf(Date.now()), had = S.meta.skillWeek;
-  if (had && had.week === W.key) return;
+  if (had && had.week >= W.key) return; // (a later one: another device's clock is ahead)
   const prev = weekAt(W.key, -1);
   if (unfinished().some(g => g.end * 1000 >= prev.start && g.end * 1000 < prev.end)) return;
   const save = saveOf(), sw = SX.skillWeek(save, had, { book: skillBook });

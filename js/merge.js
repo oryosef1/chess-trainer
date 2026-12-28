@@ -106,7 +106,8 @@ function mg(path, b, o, t, apart, zero) {
     return o.undone || t.undone ? { ...o, undone: true } : o;
   }
   if (path === 'daily' && isObj(o) && isObj(t) && o.date !== t.date) return String(o.date) > String(t.date) ? o : t; // (another day: the later day's record is the day)
-  if (path === 'weekGoal' && isObj(o) && isObj(t) && o.week !== t.week) return String(o.week) > String(t.week) ? o : t; // (the later week's goal, whole)
+  // one week's choice, whole (the goal, the three focus spots, the skill of the week): the later week's, and for the same week the server's
+  if ((path === 'weekGoal' || path === 'focus' || path === 'skillWeek') && isObj(o) && isObj(t)) return String(o.week) > String(t.week) ? o : t;
   if (Array.isArray(o) && Array.isArray(t)) return union(o, t);
   if (isObj(o) && isObj(t)) {
     const out = {}, B = isObj(b) && !(path === 'daily' && b.date !== o.date) ? b : {}; // (a base of another day says nothing about this one)
