@@ -130,11 +130,12 @@ export function quizPly(moves, from, mine, quiz) {
 }
 
 // A move that answers this very position in another opening of mine: a gambit next to my White lines (2.Nc3 or 4.b4 where those play 2.Nf3 or 4.O-O),
-// or my White lines while a gambit is asked. It is no miss. -> the other tree, or null. One of the two must be a gambit (`gambit: true`).
+// or my White lines while a gambit is asked, or my other first move (1.d4 next to 1.e4). It is no miss. -> the other tree, or null. One of the
+// two must be a gambit (`gambit: true`) or the second White opening (`alt: true`).
 export function otherOpening(trees, T, fen, san) {
   const key = posKey(fen);
   for (const U of trees) {
-    if (U === T || U.key === T.key || U.side !== T.side || !(T.gambit || U.gambit)) continue;
+    if (U === T || U.key === T.key || U.side !== T.side || !(T.gambit || U.gambit || T.alt || U.alt)) continue;
     for (const P of U.P) {
       const i = walkPiece(P).pos.indexOf(key);
       if (i >= 0 && P.moves.split(' ')[i] === san) return U;

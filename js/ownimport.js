@@ -219,7 +219,12 @@ export async function readLines(chapters, { cancelled = () => false, pause = () 
 /* ---------- where they go ---------- */
 // trees: the player's openings, [{ key, id (its document), side: 'w'|'b', slot: 'w'|'e4'|'d', skip, gambit, P, order }] (P: without his changes; off: not shown now)
 function treeFor(trees, color, m) {
-  if (color === 'w') return (m.startsWith('e4 c5 ') && trees.find(t => t.key === 'najdorf')) || trees.find(t => t.key === 'white') || null;
+  if (color === 'w') {
+    // two White openings can be on (js/app.js vChoose): another first move than 1.e4 belongs to the Queen's Gambit when it is on
+    const e4 = trees.find(t => t.key === 'white' && !t.off), qg = trees.find(t => t.key === 'qg' && !t.off);
+    if (qg && (!e4 || !m.startsWith('e4 '))) return qg;
+    return (m.startsWith('e4 c5 ') && trees.find(t => t.key === 'najdorf')) || trees.find(t => t.key === 'white') || null;
+  }
   const slot = m.startsWith('e4 ') ? 'e4' : 'd';
   return trees.find(t => t.side === 'b' && t.slot === slot && !t.gambit) || null;
 }

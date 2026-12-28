@@ -86,7 +86,11 @@ Three trees, 38 lines (`js/starter-white.js`: 21 for White with 1.e4; `js/starte
 Blackburne Shilling, the Petrov and the Philidor, the Alapin against the Sicilian, the Advance against the French and the Caro-Kann, the Scandinavian;
 as Black the Two Knights (the Fried Liver danger), the Berlin, simple answers to the Scotch, the King's Gambit, 2.Bc4 and Scholar's mate, and against
 1.d4 the Queen's Gambit Declined and a London-proof set-up. Each line is 8 to 12 moves, every group has a plan, every line a quiz, about a third a trap
-card. Names: "Starter repertoire — White", "— Black vs 1.e4", "— Black vs 1.d4" (the app keeps one slot per tree, so Black has two). Checked like the others:
+card. Names: "Starter repertoire — White", "— Black vs 1.e4", "— Black vs 1.d4" (the app keeps one slot per tree, so Black has two).
+
+Openings > Choose your openings (`docs/specs/2026-12-28-choose-openings.md`, `#choose`) adds three sets a starter player can pick: the Queen's Gambit
+(`js/starter-qg.js`, White, beside 1.e4 or instead of it), the Sicilian (`js/starter-sic.js`) and the King's Indian (`js/starter-kid.js`). The choice is
+`S.meta.gambits` by catalogue id; a set switched off keeps its cards. The first three trees are checked like the others:
 
     ~/chess-trainer-tools/.venv/bin/python tools/check.py js/starter-white.js SW_PIECES w --sf --depth 18 --ends
     ~/chess-trainer-tools/.venv/bin/python tools/check.py js/starter-black.js SB_E4PIECES b --sf --depth 18 --ends   (and SB_DPIECES)

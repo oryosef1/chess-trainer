@@ -41,4 +41,4 @@ the owner profile still shows his own, the switch to Starter and back keeps his 
 
 ## Not done
 
-A picker that lets a new user choose among all the catalogue's trees (D4 of `2026-12-19-new-users.md`) and a Black tree against 1.c4 and 1.Nf3 (they leave the book at move 1).
+A starter player chooses between the starter's own sets (`2026-12-28-choose-openings.md`). Not done: a picker that lets a new user choose among all the catalogue's trees (D4 of `2026-12-19-new-users.md`) and a Black tree against 1.c4 and 1.Nf3 (they leave the book at move 1).

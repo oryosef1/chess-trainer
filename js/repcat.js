@@ -11,6 +11,9 @@ import { BINI_DRPIECES, BINI_DRORDER } from './dragon.js';
 import { binifyRep } from './rep_bini.js';
 import { SW_PIECES, SW_ORDER } from './starter-white.js';
 import { SB_E4PIECES, SB_E4ORDER, SB_DPIECES, SB_DORDER } from './starter-black.js';
+import { SQ_PIECES, SQ_ORDER } from './starter-qg.js';
+import { SS_PIECES, SS_ORDER } from './starter-sic.js';
+import { SK_PIECES, SK_ORDER } from './starter-kid.js';
 
 // his lines are made once, so every walk, registry and index of them is of the same pieces
 let BINI = null;
@@ -31,6 +34,10 @@ export const REPCAT = {
   'starter-w': { slot: 'w', tree: 'white', lines: () => ({ P: SW_PIECES, order: SW_ORDER, name: 'Starter repertoire — White', sub: 'Italian, Petrov, Alapin, Advance', starter: true }) },
   'starter-e4': { slot: 'e4', tree: 'caro', lines: () => ({ P: SB_E4PIECES, order: SB_E4ORDER, name: 'Starter repertoire — Black vs 1.e4', sub: 'Two Knights, Berlin, Scotch', starter: true }) },
   'starter-d': { slot: 'd', tree: 'd', lines: () => ({ P: SB_DPIECES, order: SB_DORDER, name: 'Starter repertoire — Black vs 1.d4', sub: 'Queen\'s Gambit Declined, London-proof', starter: true }) },
+  // the other sets a starter player can choose (js/starter.js CHOICES, docs/specs/2026-12-28-choose-openings.md)
+  'starter-qg': { slot: 'w', tree: 'qg', lines: () => ({ P: SQ_PIECES, order: SQ_ORDER, name: 'Starter repertoire — Queen\'s Gambit', sub: '1.d4 and 2.c4', starter: true }) },
+  'starter-sic': { slot: 'e4', tree: 'dragon', lines: () => ({ P: SS_PIECES, order: SS_ORDER, name: 'Starter repertoire — Sicilian', sub: 'Your answer to 1.e4', starter: true }) },
+  'starter-kid': { slot: 'd', tree: 'kid', lines: () => ({ P: SK_PIECES, order: SK_ORDER, name: 'Starter repertoire — King\'s Indian', sub: 'Your answer to 1.d4, 1.c4 and 1.Nf3', starter: true }) },
 };
 export const SLOTS = ['w', 'e4', 'd'];
 // Gambits to try (docs/specs/2026-12-24-gambits.md): two small White openings next to a 1.e4 repertoire, each off until he starts it and put
@@ -57,6 +64,7 @@ export function repTrees(rep) {
   };
   for (const id of rep.kept || []) put(id, false);
   for (const s of SLOTS) if (rep[s]) put(rep[s], true);
+  for (const id of rep.also || []) put(id, true); // a second White opening, next to the slot's (the starter's 1.d4)
   // (only preps: a saved rep may still list 'najdorf' there, which now comes with White and is switched off with it)
   for (const id of rep.prep || []) if (REPCAT[id] && REPCAT[id].slot === 'prep') put(id, true);
   return out;

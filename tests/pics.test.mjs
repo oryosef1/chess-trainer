@@ -65,9 +65,10 @@ test('the crest of every tree: the owner\'s, the second profile\'s swapped ones,
   // the keys and names of TREES in js/app.js, and the second profile's names from js/rep_bini.js
   const app = read('js/app.js'), T = {};
   for (const m of app.matchAll(/^\s+(\w+): \{ key: '(\w+)', name: '([^']+)'[^\n]*?side: '([wb])'[^\n]*$/gm)) T[m[2]] = { key: m[2], name: m[3], side: m[4], prep: /prep: true/.test(m[0]), slot: (/slot: '(\w+)'/.exec(m[0]) || [])[1] };
-  assert.deepEqual(Object.keys(T).sort(), ['caro', 'd', 'dragon', 'evans', 'gr', 'najdorf', 'vienna', 'white']);
+  assert.deepEqual(Object.keys(T).sort(), ['caro', 'd', 'dragon', 'evans', 'gr', 'kid', 'najdorf', 'qg', 'vienna', 'white']);
   const want = { white: 'e4', dragon: 'dragon', gr: 'grunfeld', d: 'slav', caro: 'caro', najdorf: 'e4', evans: 'e4', vienna: 'e4' };
   for (const [k, id] of Object.entries(want)) assert.equal(crestOf(T[k]), id, k);
+  assert.equal(crestOf(T.qg), null); assert.equal(crestOf(T.kid), null); // (no picture of their own yet)
   const bini = read('js/rep_bini.js'), bn = k => (new RegExp(`${k}: \\{ name: '([^']+)'`).exec(bini) || [])[1];
   assert.equal(crestOf({ ...T.caro, name: bn('caro') }), 'scandi', "the second profile's caro tree is its Scandinavian");
   assert.equal(crestOf({ ...T.d, name: bn('d') }), 'grunfeld', "the second profile's d tree is its Grünfeld");

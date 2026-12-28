@@ -53,6 +53,8 @@ import { HE_FP } from './i18n-he-fp.js';
 import { HE_PREP } from './i18n-he-prep.js';
 import { HE_STATS } from './i18n-he-stats.js';
 import { HE_STARTER } from './i18n-he-starter.js';
+import { HE_PICK } from './i18n-he-pick.js';
+import { HE_OPENINGS2 } from './i18n-he-openings2.js';
 import { HE_SKILLS } from './i18n-he-skills.js';
 import { HE_HEBREW } from './i18n-he-hebrew.js';
 import { HE_HUMAN } from './i18n-he-human.js';
@@ -168,6 +170,7 @@ Object.assign(S, HE_GAMBITS); // the Evans and Vienna gambits (2026-12-24)
 Object.assign(S, HE_SCANDI); // the Scandinavian 2...Nf6 tree
 S['After ⟦0⟧:'] = 'אחרי ⟦0⟧:'; // the heading of a wrong move's box on a line's page (two nodes: this and the move's own text)
 Object.assign(S, HE_STARTER); // the starter repertoire and its switch on Openings (2026-12-22)
+Object.assign(S, HE_OPENINGS2); // the Queen's Gambit, the Sicilian and the King's Indian for beginners (2026-12-28)
 Object.assign(S, HE_STATS); // one truth about him (docs/specs/2026-12-19-one-truth.md): the glossary's names, Me, the report
 Object.assign(S, HE_SKILLS); // skill ratings and insights (docs/specs/2026-12-18-skills.md): the card, the Skills page, each skill's detail
 // opening tree names, subtitles and counts (Openings and Me pages)
@@ -196,4 +199,5 @@ Object.assign(S, HE_OPENINGS); // the Openings pages (step 4)
 Object.assign(S, HE_GAPS);
 Object.assign(S, HE_OWN); // your own openings (js/own.js)
 Object.assign(S, HE_MAIL); // sign-in with an email address (js/mailsign.js)
+Object.assign(S, HE_PICK);
 export const HE = S;

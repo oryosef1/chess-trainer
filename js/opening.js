@@ -53,10 +53,10 @@ export function repAt(trees, moves, startFen, color) {
   // never a tree of the other colour: in a game he played as Black, "In your White repertoire ... your move here" is somebody else's move
   return repIn(color ? trees.filter(T => T.side === color) : trees, moves, startFen);
 }
-// A gambit (`gambit: true`) sits beside the repertoire: where both answer a position, the repertoire's line is the one shown and the gambit's
-// different move is listed in `also`: [{ tree, piece, ourMove }].
+// A gambit (`gambit: true`), or a second White opening (`alt: true`), sits beside the repertoire: where both answer a position, the repertoire's line
+// is the one shown and the other's different move is listed in `also`: [{ tree, piece, ourMove }].
 function repIn(trees, moves, startFen) {
-  const own = trees.filter(T => !T.gambit), extra = trees.filter(T => T.gambit);
+  const own = trees.filter(T => !T.gambit && !T.alt), extra = trees.filter(T => T.gambit || T.alt);
   if (!extra.length) return bestIn(trees, moves, startFen);
   const main = bestIn(own, moves, startFen), side = extra.map(T => bestIn([T], moves, startFen)).filter(Boolean);
   const r = (main && (!main.mine || main.ourMove) ? main : null) || side.find(x => !x.mine || x.ourMove) || main;
@@ -103,14 +103,14 @@ export function leftAt(trees, moves, color, startFen) {
       if (!e) break; // never in this tree (or no move left to judge)
       if (i >= moves.length || !e.next.size) { stayed = true; break; }
       // the move of my other opening from this position (a gambit beside my lines): in book there, so this tree has nothing to say
-      if (!e.next.has(moves[i]) && trees.some(U => U !== T && U.side === T.side && (U.gambit || T.gambit) && indexOf(U).get(posKey(c))?.next.has(moves[i]))) break;
+      if (!e.next.has(moves[i]) && trees.some(U => U !== T && U.side === T.side && (U.gambit || T.gambit || U.alt || T.alt) && indexOf(U).get(posKey(c))?.next.has(moves[i]))) break;
       if (!e.next.has(moves[i])) { found = { ply: i, tree: T, piece: e.at[e.at.length - 1].P, played: moves[i], book: [...e.next.keys()].slice(0, 3), mine: c.turn() === T.side }; break; }
       try { c.move(moves[i]); } catch (err) { break; }
     }
     if (stayed) return null;
     if (found && found.ply >= (color ? 0 : 1) && (!best || found.ply > best.ply)) best = found;
     // left both openings at the same move: the book there is both of their moves, the repertoire's first
-    else if (found && best && found.ply === best.ply && (T.gambit || best.tree.gambit)) best = { ...best, book: [...new Set([...best.book, ...found.book])].slice(0, 3) };
+    else if (found && best && found.ply === best.ply && (T.gambit || best.tree.gambit || T.alt || best.tree.alt)) best = { ...best, book: [...new Set([...best.book, ...found.book])].slice(0, 3) };
   }
   return best;
 }

@@ -43,7 +43,8 @@ const awayHtml = (away, open) => (away && away.length ? moreHtml(`<div class="li
 // g: { key, route, name, line, row (an openingRow's data, when started) }
 const gambitRow = g => (g.row ? openingRow(g.row) : `<a class="item opgambit" href="#${g.route}" data-gambit="${g.key}"><span class="optext"><b>${esc(g.name)}</b><small>${esc(g.line)}</small></span></a>`);
 const gambitsHtml = list => (list && list.length ? `<section id="opgambits"><h3>Gambits to try</h3>${list.map(gambitRow).join('')}</section>` : '');
-const rowsHtml = (rows, gambits) => { const at = rows.findIndex(r => r.key === 'white') + 1; return rows.slice(0, at).map(openingRow).join('') + gambitsHtml(gambits) + rows.slice(at).map(openingRow).join(''); };
+// (the gambits sit after the White openings, both of a starter player's: after the last of them, not between them)
+const rowsHtml = (rows, gambits) => { const at = Math.max(...['white', 'qg'].map(k => rows.findIndex(r => r.key === k))) + 1; return rows.slice(0, at).map(openingRow).join('') + gambitsHtml(gambits) + rows.slice(at).map(openingRow).join(''); };
 
 // a gambit not started (or put away): what it is, and the one button that starts it
 // o: { key, title, backLabel, line (its first moves), about: [sentences], lines (how many), kept (the sentence about his saved progress, or ''), main }
@@ -54,16 +55,27 @@ export const gambitStartHtml = o => `<div class="t2 op" data-page="gambit" data-
 // (in an opening's More) putting a gambit away
 export const gambitAwayHtml = about => `<section id="gambitaway">${about.map(t => `<p class="note">${esc(t)}</p>`).join('')}<div class="list"><button type="button" class="item" id="gaway"><span class="optext"><b>Put it away</b><small>It leaves your plan. Your progress is kept.</small></span></button></div></section>`;
 
-// o: { profileLabel, notices (HTML), ask, away, awayOpen, rows, gambits, preps, main: {id,label}|null, quiet, reason (HTML), more (HTML), moreOpen }
+// o: { profileLabel, notices (HTML), ask, away, awayOpen, rows, gambits, preps, choose (a starter player: the row to #choose), main: {id,label}|null, quiet, reason (HTML), more (HTML), moreOpen }
 export function openingsHtml(o) {
   return `<div class="t2 op" data-page="openings"><div class="t2head"><h1>Openings</h1>${profileButton(o.profileLabel)}</div>
     <div class="t2one">${o.notices || ''}${askHtml(o.ask)}
     <div class="list" id="oprows">${rowsHtml(o.rows, o.gambits)}</div>
+    ${o.choose ? '<div class="list" id="opchoose"><a class="item oprow" href="#choose"><span class="optext"><b>Choose your openings</b></span></a></div>' : ''}
     <div class="list" id="opopp">${o.preps.map(prepRow).join('')}<a class="item oprow" id="opnext" href="#scout"><span class="optext"><b>Next opponent</b><small>Scout him, or pick a saved one</small></span></a><button type="button" class="item oprow" id="opfind"><span class="optext"><b>Find a position</b><small>Play the moves to see your move</small></span></button></div>
     ${awayHtml(o.away, o.awayOpen)}
     ${moreHtml(o.more, { open: o.moreOpen })}
     ${act(o.main, o.reason, o.quiet)}</div></div>`;
 }
+
+/* ---------- which openings a starter player learns (docs/specs/2026-12-28-choose-openings.md) ---------- */
+// groups: [{ key, title, many (any of them, at least one; else one of them), choices: [{ id, name, moves, line, on }] }]
+const choiceRow = (g, c) => {
+  const held = g.many && c.on && g.choices.filter(x => x.on).length === 1; // the only one on stays on
+  return `<button type="button" class="item nochev${g.many ? ' sw' : ''}" role="${g.many ? 'switch' : 'radio'}" aria-checked="${c.on}"${held ? ' aria-disabled="true"' : ''} data-pick="${c.id}"><span class="optext"><b>${esc(c.name)}</b><small><bdi dir="ltr" data-notr>${esc(c.moves)}</bdi></small><small>${esc(c.line)}</small></span>${g.many ? '<span class="switch"><i></i></span>' : '<i class="rdot"></i>'}</button>`;
+};
+export const chooseHtml = o => `<div class="t2 op" data-page="choose"><div class="t2head">${backButton(o.backLabel)}<h1>Choose your openings</h1></div>
+  <div class="t2one"><p class="opline">An opening you switch off keeps its lines and progress.</p>
+  ${o.groups.map(g => `<section class="opgroup" data-group="${g.key}"><h3 id="pick-${g.key}">${esc(g.title)}</h3><div class="list"${g.many ? '' : ` role="radiogroup" aria-labelledby="pick-${g.key}"`}>${g.choices.map(c => choiceRow(g, c)).join('')}</div>${g.many ? '<p class="note">At least one stays on.</p>' : ''}</section>`).join('')}</div></div>`;
 
 /* ---------- one opening ---------- */
 // row: { id, route, name, sub (HTML), tag, tone ('acc'|'win'|''), depth }

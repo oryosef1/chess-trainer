@@ -13,6 +13,9 @@ import { DRPIECES, BINI_DRPIECES } from '../js/dragon.js';
 import { NPIECES } from '../js/najdorf.js';
 import { SW_PIECES } from '../js/starter-white.js';
 import { SB_E4PIECES, SB_DPIECES } from '../js/starter-black.js';
+import { SQ_PIECES } from '../js/starter-qg.js';
+import { SS_PIECES } from '../js/starter-sic.js';
+import { SK_PIECES } from '../js/starter-kid.js';
 import { EPIECES } from '../js/evans.js';
 import { VPIECES } from '../js/vienna.js';
 import { binifyRep } from '../js/rep_bini.js';
@@ -22,6 +25,7 @@ const bini = binifyRep({ WPIECES, WORDER });
 export const TREES = [
   ['caro', 'b', PIECES], ['white', 'w', WPIECES], ['slav', 'b', DPIECES], ['dragon', 'b', DRPIECES], ['bini-dragon', 'b', BINI_DRPIECES],
   ['sicilian', 'w', NPIECES], ['starter-white', 'w', SW_PIECES], ['starter-e4', 'b', SB_E4PIECES], ['starter-d4', 'b', SB_DPIECES],
+  ['starter-qg', 'w', SQ_PIECES], ['starter-sic', 'b', SS_PIECES], ['starter-kid', 'b', SK_PIECES],
   ['evans', 'w', EPIECES], ['vienna', 'w', VPIECES], ['bini-scandi', 'b', bini.caro.P], ['bini-white', 'w', bini.white.P], ['bini-grunfeld', 'b', bini.d.P],
 ];
 

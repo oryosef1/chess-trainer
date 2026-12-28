@@ -18,7 +18,8 @@ TREES = [('white', 'js/white.js', 'WPIECES', 'w'), ('evans', 'js/evans.js', 'EPI
          ('starter-white', 'js/starter-white.js', 'SW_PIECES', 'w'), ('caro', 'js/caro.js', 'PIECES', 'b'), ('dragon', 'js/dragon.js', 'DRPIECES', 'b'),
          ('dragon-b', 'js/dragon.js', 'BINI_DRPIECES', 'b'), ('slav', 'js/dtree.js', 'DPIECES', 'b'), ('grunfeld', 'js/grunfeld.js', 'GPIECES', 'b'),
          ('najdorf', 'js/najdorf.js', 'NPIECES', 'b'), ('starter-e4', 'js/starter-black.js', 'SB_E4PIECES', 'b'),
-         ('starter-d4', 'js/starter-black.js', 'SB_DPIECES', 'b'), ('rep-s', 'js/rep_bini.js', 'BINI_PIECES.S_PIECES', 'b'), ('rep-w', 'js/rep_bini.js', 'BINI_PIECES.W_NEW', 'w')]
+         ('starter-d4', 'js/starter-black.js', 'SB_DPIECES', 'b'),
+         ('starter-qg', 'js/starter-qg.js', 'SQ_PIECES', 'w'), ('starter-sic', 'js/starter-sic.js', 'SS_PIECES', 'b'), ('starter-kid', 'js/starter-kid.js', 'SK_PIECES', 'b'), ('rep-s', 'js/rep_bini.js', 'BINI_PIECES.S_PIECES', 'b'), ('rep-w', 'js/rep_bini.js', 'BINI_PIECES.W_NEW', 'w')]
 only = set(x for x in a.only.split(',') if x)
 VAL = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
 CLAIM = re.compile(r'\b(wins?|takes?|covers?|loses?|lose|mates?|checkmate|trap\w*|falls?|forks?|pins?|hangs?|free|for nothing|cannot|can not|refut\w*|trapped|just)\b', re.I)

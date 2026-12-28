@@ -5,7 +5,7 @@ import { Chess } from '../lib/chess.js';
 import { namedFine, alsoGood } from '../js/openfair.js';
 import { askMarks } from '../js/truth.js';
 
-const MODS = ['caro', 'dragon', 'dtree', 'evans', 'najdorf', 'rep_bini', 'grunfeld', 'vienna', 'white', 'starter-black', 'starter-white'];
+const MODS = ['caro', 'dragon', 'dtree', 'evans', 'najdorf', 'rep_bini', 'grunfeld', 'vienna', 'white', 'starter-black', 'starter-white', 'starter-qg', 'starter-sic', 'starter-kid'];
 const pieces = [];
 for (const m of MODS) {
   const M = await import(`../js/${m}.js`);
