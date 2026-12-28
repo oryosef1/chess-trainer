@@ -233,3 +233,34 @@ test('the rating a site has for him: rapid, else blitz, bullet, daily; none is 0
   assert.equal(SL.siteRating({ perfs: { rapid: { games: 0, rating: 1500 }, blitz: { games: 3, rating: 1420 } } }, true), 1420);
   assert.equal(SL.siteRating({ perfs: { rapid: { games: 0, rating: 1500 } } }, true), 0);
 });
+
+test('a beginner\'s warm-up: only mates in 1 or 2 and pieces that hang, five of them, at his level', () => {
+  const short = p => p.themes.includes('mateIn1') || p.themes.includes('mateIn2') || (p.themes.includes('hangingPiece') && p.moves.length <= 4);
+  for (let d = 1; d <= 30; d++) {
+    const set = SL.chooseSet({ date: `2026-12-${String(d).padStart(2, '0')}`, puzzles: PUZZLES, level: 900, weights, easy: true });
+    assert.equal(set.length, 5);
+    for (const e of set) {
+      const p = byId.get(e.id);
+      assert.ok(short(p) && !p.themes.includes('mateIn3') && !p.themes.includes('veryLong'), `${p.id} ${p.themes}`);
+      assert.ok(p.rating >= 800 && p.rating <= 1350, `${p.id} ${p.rating}`);
+    }
+  }
+  const set = choose({ easy: true, level: 900, own: [{ id: 'p-g1-9', g: 'g1', ply: 9, line: 'd2d5' }] });
+  assert.equal(set.find(e => e.k === 'p').line, 'd2d5');
+});
+
+test('his own position in that warm-up: a short mate or a piece to take, else not', () => {
+  const free = '4k3/8/8/3n4/8/8/3Q4/4K3 w - - 0 1';
+  assert.equal(SL.easyOwn(free, 'd2d5', { t: 'c', v: 500, pv: ['d2d5'] }), 'take');
+  assert.equal(SL.easyOwn(free, 'd2d4', { t: 'c', v: 500, pv: ['d2d4'] }), null);
+  const mate = '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1';
+  assert.equal(SL.easyOwn(mate, 'd1d8', { t: 'm', v: 1, pv: ['d1d8'] }), 'mate');
+  assert.equal(SL.easyOwn(mate, 'd1d7', { t: 'm', v: 6, pv: ['d1d7'] }), null);
+  assert.equal(SL.easyOwn(mate, 'd1d7', { t: 'm', v: -2, pv: ['d1d7'] }), null, 'the mate is against him');
+});
+
+test('the app: the warm-up goes by the known level', () => {
+  const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  assert.match(read('js/slowpzui.js'), /easy = easyWarm\(knownLevel\(\)\)/);
+  assert.match(read('js/app.js'), /makeSlowUI\(\{ knownLevel,/);
+});

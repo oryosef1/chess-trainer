@@ -209,6 +209,7 @@ export function temptStored(g, it) {
    A puzzle's FEN is the position before the opponent's move moves[0]; moves[0] is a mistake that the solver punishes with moves[1].
    So moves[0] is an "unsafe" item from the side that plays it: "Is it safe to play moves[0]?", and moves[1] is the refutation.
    His own games keep the safe items (and some of the unsafe ones), so the answer is not always "unsafe". */
+export const PZ_EASY = 400; // for a beginner (js/level.js) the window opens down to here: `min` below
 export const PZ_BC = { min: 1300, max: 2000 };   // natural-looking mistakes at his level (the puzzle rating is how hard the refutation is to see)
 export const pzBcId = pid => `bc-pz-${pid}`;
 export const isPzBc = d => !!d && (!!d.pid || /^bc-pz-/.test(d.id || ''));
@@ -218,10 +219,10 @@ const rowOf = p => Array.isArray(p) ? { id: p[0], fen: p[1], moves: String(p[2])
 // Kept on purpose: mates in one ("does my move allow a mate?" is the first question of the blunder check, and at 1300+ solvers missed
 // the mate often), answers to a check with 3 or more legal moves, and recaptures (the automatic recapture is what the check should stop;
 // Lichess makes a puzzle only where moves[0] turned a position that was not lost into a lost one, so something else was playable).
-export function pzSkip(p) {
+export function pzSkip(p, min = PZ_BC.min) {
   const r = rowOf(p);
   if (!r || !Array.isArray(r.moves) || r.moves.length < 2) return 'bad';
-  if (!(r.rating >= PZ_BC.min && r.rating <= PZ_BC.max)) return 'rating';
+  if (!(r.rating >= min && r.rating <= PZ_BC.max)) return 'rating';
   if ((r.themes || []).includes('veryLong')) return 'long';
   let c; try { c = new Chess(r.fen); } catch (e) { return 'bad'; }
   const legal = c.moves({ verbose: true }); if (legal.length < 3) return 'forced';
@@ -233,8 +234,8 @@ export function pzSkip(p) {
 }
 // The drill A item of a puzzle (a row of data/puzzles*.json or a loaded puzzle { id, fen, moves, rating, themes }), or null (see pzSkip).
 // It is always unsafe: kind 'blunder', src 'pz'; `color` is the side that plays moves[0] (the side he plays here).
-export function puzzleItem(p) {
-  if (pzSkip(p)) return null;
+export function puzzleItem(p, min) {
+  if (pzSkip(p, min)) return null;
   const r = rowOf(p), c = new Chess(r.fen), u = r.moves[0];
   const m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }), fenAfter = c.fen();
   return { id: pzBcId(r.id), kind: 'blunder', src: 'pz', pid: r.id, rating: r.rating, fen: r.fen, fenAfter, color: m.color, mine: m.from + m.to + (m.promotion || ''), san: m.san,
@@ -261,14 +262,14 @@ export function pzConsequence(it) {
 }
 // n puzzle items for a new session: unseen puzzles (`skip(id)` true for seen ones and those in the deck) near `target` (his drill rating),
 // widening the band until n are found. `pool` is the loaded puzzle list; `rnd` makes the order testable.
-export function pzPick(pool, n, { target = 1500, skip = () => false, rnd = Math.random } = {}) {
-  const inWin = pool.filter(p => p.rating >= PZ_BC.min && p.rating <= PZ_BC.max && !skip(p.id));
-  const t = Math.max(PZ_BC.min, Math.min(PZ_BC.max, target)), out = [], used = new Set();
+export function pzPick(pool, n, { target = 1500, skip = () => false, rnd = Math.random, min = PZ_BC.min } = {}) {
+  const inWin = pool.filter(p => p.rating >= min && p.rating <= PZ_BC.max && !skip(p.id));
+  const t = Math.max(min, Math.min(PZ_BC.max, target)), out = [], used = new Set();
   for (const band of [150, 300, 700]) {
     if (out.length >= n) break;
     const c = inWin.filter(p => !used.has(p.id) && Math.abs(p.rating - t) <= band);
     for (let i = c.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [c[i], c[j]] = [c[j], c[i]]; }
-    for (const p of c) { if (out.length >= n) break; used.add(p.id); const it = puzzleItem(p); if (it) out.push(it); }
+    for (const p of c) { if (out.length >= n) break; used.add(p.id); const it = puzzleItem(p, min); if (it) out.push(it); }
   }
   return out;
 }

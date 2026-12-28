@@ -55,5 +55,7 @@ export const PLAYED_TEXT = {
   lessonMove: (mine, theirs) => `${mine} is good too. The move of this lesson is ${theirs}.`,
   planMove: (mine, theirs) => `${mine} is good too. The move of the plan is ${theirs}.`,
   askMate: mine => `${mine} is good too, but there is a mate here. Find it.`,
+  nearWins: (mine, theirs) => `${mine} keeps a winning position. ${theirs} was even stronger.`, // (a beginner: js/level.js nearEnough)
+  nearFine: (mine, theirs) => `${mine} is nearly as good. ${theirs} was a little better.`,
   unsure: "Couldn't check that move.",
 };
