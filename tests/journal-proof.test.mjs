@@ -15,6 +15,7 @@ const ROOT = process.env.CT_JOURNAL_TREE ? pathToFileURL(resolve(process.env.CT_
 const read = f => readFileSync(new URL(f, ROOT), 'utf8');
 const MG = await import(new URL('js/merge.js', ROOT));
 const PS = await import(new URL('js/pagesize.js', ROOT));
+const OR = await import(new URL('js/openreset.js', ROOT)).catch(() => null);
 const { mergeOwn } = await import(new URL('js/own.js', ROOT)).catch(() => ({})); // (store.js merges an own document in its transaction)
 const { keepDays } = await import(new URL('js/day.js', ROOT)); // (applyJournal keeps an earlier day's record; an older tree has none and asks none)
 
@@ -42,10 +43,21 @@ const appJournal = (() => {
 const appHeard = (() => {
   const app = read('js/app.js'), a = app.indexOf('store.onMetaMoved(');
   if (a < 0) return null;
-  return new Function('S', 'MG', 'store', 'keepDays', `let routed = true, idleTimer = null; const applyResets = () => {}, applyConfig = () => {}, busyAtPage = () => true, routeIdle = () => {}, setTimeout = () => 0, clearTimeout = () => {};
+  return new Function('S', 'MG', 'store', 'keepDays', `let routed = true, idleTimer = null; const applyResets = () => {}, heardCards = () => {}, applyConfig = () => {}, busyAtPage = () => true, routeIdle = () => {}, setTimeout = () => 0, clearTimeout = () => {};
 const unproven = m => { const { acks, dels, ...r } = m || {}; return r; };
 const keepInPlace = (into, from) => { if (into === from) return; const c = JSON.parse(JSON.stringify(from)); for (const k of Object.keys(into)) delete into[k]; Object.assign(into, c); };
 ${app.slice(a, app.indexOf('}, keepDays);', a) + '}, keepDays);'.length)}`);
+})();
+
+// app.js's own taking in of a tree's cards (an older tree has none). Trees `t` and `u`, each of the cards c1 to c3
+const appCards = (() => {
+  const app = read('js/app.js');
+  if (!app.includes('function learnCards(')) return null;
+  const cut = name => { const a = app.indexOf(`function ${name}(`); return app.slice(a, app.indexOf('\n}\n', a) + 3); };
+  return new Function('S', 'MG', 'OR', `const hasRep = () => true, allTrees = () => [{ key: 't' }, { key: 'u' }], takenBy = () => ({ lines: [], ids: ['c1', 'c2', 'c3'] });
+const resetOf = T => { const r = (S.meta.opReset || {})[T.key]; return r && !r.undone ? r : null; };
+const replaceInPlace = (into, from) => { const c = JSON.parse(JSON.stringify(from)); for (const k of Object.keys(into)) delete into[k]; Object.assign(into, c); };
+${cut('pruneCards')}\n${cut('learnCards')}\nreturn { pruneCards, learnCards };`);
 })();
 
 const clone = x => (x === undefined ? undefined : structuredClone(x));
@@ -142,13 +154,16 @@ function page(W, db) {
   const ref = path => ({
     path,
     set: b => {
+      if (/\/cards-/.test(path)) W.blindCards = true; // (a card document written without reading it)
       if (path === APP) { W.blind = true; if (!W.everFull || p.db === 'on') W.blindOddly = true; }
       return write(path, b);
     },
     delete: () => write(path, null),
     collection: c => ({ doc: id => ref(`${path}/${c}/${id}`) }),
     // (his own opening changes are written in a server transaction: not kept by the SDK's queue, so a page gone before it loses the write)
-    transact: decide => new Promise(done => {
+    transact: decide => new Promise((done, fail) => {
+      // (off: no server: the transaction says so, as the SDK's does)
+      if (W.off) return void setTimeout(() => fail(Object.assign(new Error('offline'), { code: 'unavailable' })));
       if (p.db === 'on' && W.rnd() < (W.pLost ?? 0.15)) { W.log.push(`lost transaction of p${p.id}`); return; }
       setTimeout(() => {
         const data = clone(W.server.get(path)) ?? null, body = decide(data);
@@ -207,6 +222,8 @@ async function open(W, db) {
   S.meta = all.meta;
   const sp = store.splitCards(all.deck); S.deck = Object.fromEntries(sp.deck.map(d => [d.id, d])); S.cards = sp.cards;
   store.onDeckSave(p.stampDeck);
+  p.late = [];
+  if (appCards) { const C = appCards(S, MG, OR); store.onCards({ prune: C.pruneCards, merged: C.learnCards, late: k => p.late.push(k) }); }
   J.rewriteJournal(rewrite);
   store.journalTaken?.(); // (the old code has none)
   if (appHeard) { appHeard(S, MG, store, keepDays); store.listen(); }
@@ -333,8 +350,9 @@ async function settle(W) {
   return got;
 }
 const sorted = o => ({ ...o, cards: Object.fromEntries(Object.entries(o.cards).sort()), items: Object.fromEntries(Object.entries(o.items).sort()), own: Object.fromEntries(Object.entries(o.own).sort()) });
-async function history(seed, own, hard, lostAnswers) {
+async function history(seed, own, hard, lostAnswers, two) {
   const W = start(seed, own);
+  W.two = two; // (another device answers cards while pages are open here; pages have their database: without it a card document is written blind)
   if (lostAnswers) { let s = (seed * 2654435761) >>> 0 || 1; W.mute = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
   let p = await open(W, 'on');
   const steps = 8 + Math.floor(W.rnd() * 18);
@@ -349,6 +367,7 @@ async function history(seed, own, hard, lostAnswers) {
       else if (h < 0.3 && !p.closed && p.db === 'on' && !kept(W) && !W.pages.some(x => !x.closed && x.unheard)) await manyLater(W, p);
       if (p.closed) p = await open(W, W.pick(['on', 'on', 'late', 'never']));
     }
+    if (W.two && W.rnd() < 0.12) { phoneCards(W, W.pick(['t', 'u']), [W.pick(['c1', 'c2', 'c3'])]); await W.run(100); }
     const r = W.rnd(), live = W.pages.filter(x => !x.closed);
     if (r < 0.4 && !p.closed) await act(W, p);
     else if (r < 0.57) { W.deliver(); await W.run(100); }
@@ -358,9 +377,9 @@ async function history(seed, own, hard, lostAnswers) {
     else {
       if (p.closed === false && live.length >= 2) close(W, live[0]);
       else if (!p.closed && W.rnd() < 0.6) close(W, p); // (mostly one tab at a time)
-      p = await open(W, W.pick(['on', 'on', 'on', 'late', 'late', 'never']));
+      p = await open(W, two ? 'on' : W.pick(['on', 'on', 'on', 'late', 'late', 'never']));
     }
-    if (p.closed) { const db = W.pick(['on', 'on', 'late', 'never']); p = await open(W, db); }
+    if (p.closed) { const db = two ? 'on' : W.pick(['on', 'on', 'late', 'never']); p = await open(W, db); }
   }
   return { W, got: sorted(await settle(W)), want: sorted(W.did) };
 }
@@ -445,4 +464,101 @@ test('changes kept by an older version of the app (no proof of delivery) are mer
   assert.equal(all.meta.xp.total, 115);
   assert.deepEqual(Object.fromEntries(all.deck.map(d => [d.id, d.last])), { x: 20, y: 15 });
   assert.deepEqual(rewrite.map(j => j.key), ['meta', 'deck/y', 'deck/z']);
+});
+
+// ---- a tree's move cards, answered on two devices: one document, merged card by card in a transaction (js/store.js cardsRef) ----
+const cardsPath = tree => `${APP}/deck/cards-${tree}`;
+const serverCards = (W, tree = 't') => { const d = W.server.get(cardsPath(tree)); return d ? JSON.parse(d.__json).cards : {}; };
+const shown = map => Object.fromEntries(Object.entries(map).sort().map(([k, c]) => [k, c.reps]));
+function writeCards(W, tree, map, n) {
+  W.server.set(cardsPath(tree), { id: `cards-${tree}`, kind: 'cards', tree, v: 1, wt: n, __json: JSON.stringify({ id: `cards-${tree}`, kind: 'cards', tree, cards: map }) });
+}
+function saveElsewhere(W, change) {
+  const meta = clone(W.server.get(APP)), n = W.now;
+  meta.acks = { ...meta.acks, 'phone.1': n }; meta.deckAt = n; change(meta, n);
+  W.server.set(APP, meta); W.changed(APP);
+}
+// the other device answers: it reads the document and writes it with its cards on top, as this app does, then its settings
+function phoneCards(W, tree, ids) {
+  const n = W.now += 5, map = serverCards(W, tree);
+  for (const id of ids) { const c = map[id]; map[id] = { learnedAt: c ? c.learnedAt : n, last: n, reps: (c ? c.reps : 0) + 1, lapses: 0 }; W.did.cards[tree + '.' + id] = n; }
+  writeCards(W, tree, map, n);
+  saveElsewhere(W, m => { m.cardsAt = { ...m.cardsAt, [tree]: n }; });
+  W.log.push(`phone answers ${tree} ${ids}`);
+}
+// an answer on this device, as the app saves it
+function answer(W, p, id) {
+  const n = W.now += 5, map = (p.S.cards.t ||= {}), c = map[id];
+  map[id] = { learnedAt: c ? c.learnedAt : n, last: n, reps: (c ? c.reps : 0) + 1, lapses: 0 };
+  W.did.cards['t.' + id] = n;
+  p.store.putCards('t', map);
+}
+async function cardsWorld() {
+  const W = start(1); W.pLost = 0; W.two = true;
+  writeCards(W, 't', Object.fromEntries(['c1', 'c2', 'c3'].map(id => [id, { learnedAt: 1, last: 2, reps: 1, lapses: 0 }])), 2);
+  const p = await open(W, 'on');
+  return { W, p };
+}
+const run = async (W, ms = 3000) => { await W.run(ms); while (W.queue.length) { W.deliver(1); await W.run(100); } };
+
+test('cards of one tree answered on two devices are all kept, in either order, and the open page learns the other\'s', async () => {
+  const { W, p } = await cardsWorld();
+  phoneCards(W, 't', ['c1', 'c2']); // (the page here has not heard of it)
+  answer(W, p, 'c3'); await run(W);
+  assert.deepEqual(shown(serverCards(W)), { c1: 2, c2: 2, c3: 2 });
+  assert.deepEqual(shown(p.S.cards.t), { c1: 2, c2: 2, c3: 2 });
+  phoneCards(W, 't', ['c1']); await run(W);
+  assert.deepEqual(shown(serverCards(W)), { c1: 3, c2: 2, c3: 2 });
+  answer(W, p, 'c2'); await run(W); // (a page that has not learned c1's answer still keeps it on the server)
+  assert.deepEqual(shown(serverCards(W)), { c1: 3, c2: 3, c3: 2 });
+});
+
+test('an answer given offline goes out later, once, on top of what the other device did meanwhile: with the page open, or closed at once', async () => {
+  for (const closed of [false, true]) {
+    const { W, p } = await cardsWorld();
+    W.off = true;
+    answer(W, p, 'c3');
+    if (closed) { await W.run(5); close(W, p); } else await W.run(20000); // (closed: killed right after the answer)
+    assert.deepEqual(shown(serverCards(W)), { c1: 1, c2: 1, c3: 1 });
+    phoneCards(W, 't', ['c1', 'c2']);
+    W.off = false; W.queue.length = 0;
+    const q = closed ? await open(W, 'on') : p;
+    await run(W, 130000);
+    assert.deepEqual(shown(serverCards(W)), { c1: 2, c2: 2, c3: 2 }, `closed ${closed}\n${W.log.join('\n')}`);
+    assert.deepEqual(shown(q.S.cards.t), { c1: 2, c2: 2, c3: 2 });
+    if (!closed) assert.deepEqual(q.late, ['t']); // (it arrived long after the settings named it: said again)
+  }
+});
+
+test('an opening started over on one device: the other\'s old cards do not come back, one learned after it stays', async () => {
+  const { W, p } = await cardsWorld();
+  const at = W.now += 100, n = W.now += 100;
+  // the phone starts the tree over and learns c1 again; this page has not heard of it
+  writeCards(W, 't', { c1: { learnedAt: n, last: n, reps: 1, lapses: 0 } }, n);
+  saveElsewhere(W, m => { m.opReset = { t: { at, undone: false } }; m.cardsAt = { t: n }; });
+  answer(W, p, 'c2'); // (an old card, answered here after the reset)
+  await run(W);
+  assert.deepEqual(shown(serverCards(W)), { c1: 1 });
+  assert.equal(serverCards(W).c1.learnedAt, n);
+  assert.deepEqual(Object.keys(p.S.cards.t), ['c1']);
+  answer(W, p, 'c3'); await run(W); // (learned here, after the reset)
+  assert.deepEqual(shown(serverCards(W)), { c1: 1, c3: 1 });
+});
+
+test('random histories with a second device answering cards while pages are open here: every answer is there', async () => {
+  const one = async seed => {
+    const { W, got, want } = await history(seed, false, false, false, true);
+    assert.ok(!W.blindCards, `seed ${seed}: a card document written without reading it\n${W.log.join('\n')}`);
+    assert.deepEqual(got, want, `seed ${seed} (two devices): CT_TWO_SEED=${seed} node --test tests/journal-proof.test.mjs\n${W.log.join('\n')}`);
+  };
+  if (process.env.CT_TWO_SEED) return one(Number(process.env.CT_TWO_SEED));
+  const runs = Number(process.env.CT_RUNS || 800), t0 = performance.now(), bad = [];
+  let done = 0, first = null;
+  for (let seed = FROM; seed < FROM + runs; seed++) {
+    try { await one(seed); } catch (e) { bad.push(seed); first ||= e; }
+    done++;
+    if (!process.env.CT_RUNS && performance.now() - t0 > 3500) break;
+  }
+  assert.ok(done >= 40, `only ${done} histories`);
+  if (bad.length) { first.message = `${bad.length} of ${done} histories failed (seeds ${bad.slice(0, 12).join(', ')}); the first: ${first.message}`; throw first; }
 });

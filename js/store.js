@@ -599,6 +599,7 @@ async function pump(key) {
     q.tries = 0; q.err = null; lastError = null;
     if (inTx) {
       if (got.doc) meet(got.doc);
+      metaDone = Math.max(metaDone, got.n);
       hist = hist.filter(h => h.n > got.n);
       const j = journal.get(key); if (j && j.n <= got.n && !holding) { journal.delete(key); if (q.body === j.body) q.body = null; }
       persistSoon();
@@ -614,7 +615,7 @@ async function pump(key) {
     }
   } catch (e) {
     // a transaction that found no server is tried again and says nothing: the screen shows Saving, as for a plain write that has not arrived
-    if (!inTx || !e || !e.code || fatal(e)) lastError = q.err = e;
+    if (!(inTx || q.ref.quiet) || !e || !e.code || fatal(e)) lastError = q.err = e;
     keep(key, q, body);
     q.tries++;
     if (!fatal(e)) q.timer = setTimeout(() => pump(key), Math.min(60000, 2000 * 2 ** q.tries));
@@ -622,6 +623,7 @@ async function pump(key) {
   q.running = false;
   if (q.body && q.tries === 0) pump(key);
   if (!q.body && !q.running) queue.delete(key);
+  if (key === 'meta') wakeMeta();
   emit();
 }
 // a write that did not go: kept, unless a newer body already replaced it (the journal's is the one merged onto what was heard meanwhile)
@@ -748,7 +750,7 @@ export const onNewEpoch = f => { reloadPage = f; };
 function dropWrites() {
   deferred.clear(); clearTimeout(flushTimer); flushTimer = null;
   for (const q of queue.values()) { q.body = null; clearTimeout(q.timer); }
-  queue.clear(); journal.clear(); hist = []; dels = {}; claims = []; taken = []; holding = false; keptN = 0; clearTimeout(jTimer); jTimer = null; emit();
+  queue.clear(); journal.clear(); hist = []; dels = {}; claims = []; taken = []; holding = false; keptN = 0; clearTimeout(jTimer); jTimer = null; wakeMeta(); emit();
 }
 function newEpoch() {
   if (leaving) return;
@@ -805,6 +807,61 @@ const ownRef = (ref, id, quiet = false) => ({ // (quiet: a restore, which writes
     if (merged !== mine) ownMerged(id, merged);
   },
 });
+// A tree's move cards are one document two devices write to. It is written in a transaction that keeps the later state of every card the server
+// has (js/merge.js mergeCards), so one device's reviews never replace the other's. The settings go first (every card write stamps them, onDeckSave):
+// their transaction is what finds an erase or a restore made elsewhere, and brings the openings started over there, whose old cards `prune` takes
+// out of both sides. Offline the write fails, stays in the journal (written at once with the settings' stamp), and is tried again. -> a write costs
+// two reads more than a plain one.
+let cardHooks = { prune: (tree, map) => map, merged: () => {}, late: () => {} };
+export const onCards = hooks => { cardHooks = { ...cardHooks, ...hooks }; }; // merged(tree, map): the server held cards the app does not have yet
+// Another open page reads the document a moment after the settings say it was saved (js/app.js heardCards). One that arrives later than this is said again.
+const LATE_MS = 3000;
+let metaDone = 0; // this page's latest write that a settings transaction has taken to the server
+let metaTried = []; // woken after each try of a settings write
+const wakeMeta = () => { for (const f of metaTried.splice(0)) f(); };
+// resolves when the settings stamped with a card write have gone (put() stamps them right after it handed the document over)
+function settingsFirst(n) {
+  return new Promise((done, fail) => {
+    let timer = null;
+    const look = () => {
+      const q = queue.get('meta');
+      if (leaving || shut || metaDone > n || !q || (!q.running && !q.body)) { clearTimeout(timer); return done(); }
+      metaTried.push(look);
+      timer ??= setTimeout(() => { metaTried = metaTried.filter(f => f !== look); fail({ code: 'unavailable', message: 'the settings are not saved yet' }); }, TX_MS);
+    };
+    Promise.resolve().then(look);
+  });
+}
+const cardsRef = (ref, key) => ({
+  quiet: true, // (no server: said as "saving", not as an error, as for the settings)
+  delete: () => ref.delete(),
+  async set(body) {
+    if (!idbWorks || !ref.transact) return ref.set(body); // (no database on the device: only the SDK's queue can keep it, as before)
+    const mine = unpackDoc(body), tree = mine.tree;
+    const gone = () => { if (leaving || shut) throw { code: 'unavailable', message: 'the profile is being erased or restored' }; }; // (kept until the page loads again, where the new epoch drops it)
+    await settingsFirst(mine.wt);
+    gone();
+    let merged = mine.cards || {};
+    const r = await withTimeout(ref.transact(cur => {
+      gone();
+      const theirs = cur ? unpackDoc(cur).cards || {} : null;
+      merged = mergeCards(cardHooks.prune(tree, mine.cards || {}), cardHooks.prune(tree, theirs || {}));
+      return theirs && equalDoc(merged, theirs) ? null : { ...packCards(tree, merged), v: SCHEMA, wt: mine.wt };
+    }), TX_MS, 'Saving your cards');
+    // (a transaction leaves the SDK's local copy as it was, and the next start would take the server to be ahead and read everything)
+    if (!(queue.get(key) || {}).body) try { await ref.get?.(); } catch (e) { /* the next read brings it */ }
+    if (leaving || shut) return;
+    if (r.wrote && Date.now() - mine.wt > LATE_MS) cardHooks.late(tree);
+    if (!equalDoc(merged, mine.cards || {})) cardHooks.merged(tree, merged);
+  },
+});
+// one tree's cards as the server has them now (null: none, or no answer): another device said it saved them
+export async function readCards(tree) {
+  if (!ready || mode !== 'db') return null;
+  const s = await withTimeout(base.collection('deck').doc(cardsDocId(tree)).get(), 30000, 'Loading your cards');
+  if (!s.exists || (s.metadata && s.metadata.fromCache)) return null;
+  return unpackCards(adopt(s.data())).cards || {};
+}
 export function put(coll, id, body) {
   if (!ready) return Promise.resolve();
   const b = JSON.parse(JSON.stringify({ ...body, v: SCHEMA }));
@@ -812,7 +869,8 @@ export function put(coll, id, body) {
   removed.delete(coll + '/' + id);
   if (!b.pending) deferred.delete(coll + '/' + id); // (a checkpoint kept here is older than this)
   const n = writeNo(); if (coll === 'deck') b.wt = n;
-  const ref = base.collection(coll).doc(id), p = enqueue(coll + '/' + id, isOwnDoc(b) ? ownRef(ref, id) : ref, packDoc(b), [coll, id], n);
+  const key = coll + '/' + id, ref = base.collection(coll).doc(id);
+  const p = enqueue(key, isOwnDoc(b) ? ownRef(ref, id) : b.kind === 'cards' ? cardsRef(ref, key) : ref, packDoc(b), [coll, id], n);
   if (STAMPED.includes(coll)) deckSaved(); // (after the document: a stamp that came first would tell another device it has everything)
   return p;
 }

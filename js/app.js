@@ -952,7 +952,33 @@ window.addEventListener('offline', () => catchUp(true));
 // written for it. A list screen is drawn again (routeIdle), a drill never.
 let idleTimer = null;
 const unproven = ({ acks, dels, ...rest }) => rest; // (the settings without the proofs of delivery)
+// Which card documents another device saved since (S.meta.cardsAt), read one by one, a moment after its settings (the document follows them)
+const cardsBehind = new Set();
+let cardsTimer = null;
+function heardCards(theirs, base) {
+  for (const [k, at] of Object.entries(theirs.cardsAt || {})) if (at !== (base.cardsAt || {})[k] && at !== (S.meta.cardsAt || {})[k]) cardsBehind.add(k);
+  if (cardsBehind.size) readCardsSoon(4000);
+}
+function readCardsSoon(ms) {
+  clearTimeout(cardsTimer);
+  cardsTimer = setTimeout(async () => {
+    let news = false;
+    for (const k of [...cardsBehind]) {
+      if (document.visibilityState === 'hidden') break; // (read when the page is shown)
+      cardsBehind.delete(k);
+      try { const map = await store.readCards(k); if (map && learnCards(k, map)) news = true; } catch (e) { cardsBehind.add(k); }
+    }
+    if (news && routed && !busyAtPage()) routeIdle();
+  }, ms);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cardsBehind.size) readCardsSoon(500); });
+store.onCards({
+  prune: pruneCards,
+  merged: (k, map) => { if (learnCards(k, map) && routed) { clearTimeout(idleTimer); idleTimer = setTimeout(() => { if (!busyAtPage()) routeIdle(); }, 1500); } },
+  late: k => { if (routed && !S.loadError) { (S.meta.cardsAt ||= {})[k] = Date.now(); stampDeck(); } },
+});
 store.onMetaMoved((rebase, { theirs, base }) => {
+  heardCards(theirs, base);
   if (theirs.deckAt && theirs.deckAt !== base.deckAt && theirs.deckAt !== S.meta.deckAt) S.deckBehind = true;
   const merged = rebase(S.meta), changed = !MG.equalDoc(unproven(merged), unproven(S.meta));
   keepInPlace(S.meta, merged);
@@ -5247,7 +5273,8 @@ const knownOf = T => knownMoves([...new Set([T, ...activeTrees().filter(U => U.s
 const regCache = new WeakMap(); // by the tree's piece list, so swapped trees get their own registry
 const regOf = T => { let r = regCache.get(T.P); if (!r || r.key !== T.key) regCache.set(T.P, r = CD.buildRegistry(T)); return r; };
 const cardsOf = T => (S.cards[T.key] ||= {});
-const saveCards = T => { store.putCards(T.key, cardsOf(T)).catch(() => {}); };
+// (cardsAt: another open page reads this one card document when it hears of the settings, heardCards)
+const saveCards = T => { (S.meta.cardsAt ||= {})[T.key] = Date.now(); store.putCards(T.key, cardsOf(T)).catch(() => {}); };
 const nowCtx = () => ({ today: localDate(), now: Date.now() });
 const treeDue = T => CD.dueIds(regOf(T), cardsOf(T), nowCtx());
 const allDueN = () => planTrees().reduce((a, T) => a + treeDue(T).length, 0);
@@ -5269,6 +5296,19 @@ function applyResets() {
     for (const P of lines) if (OR.isOld(S.deck['k-' + P.id], r.at)) delete S.deck['k-' + P.id];
     const m = cardsOf(T); for (const id of Object.keys(OR.splitOld(m, ids, r.at).gone)) delete m[id];
   }
+}
+// one tree's card map as the server has it, without what a reset took
+function pruneCards(key, map) {
+  if (!S.meta.opReset || !hasRep()) return map;
+  for (const T of allTrees()) { const r = T.key === key && resetOf(T); if (r) map = OR.splitOld(map, takenBy(T, r).ids, r.at).map; }
+  return map;
+}
+// cards the other device saved go into this page's, card by card. Nothing is written for it -> did anything change
+function learnCards(key, theirs) {
+  const mine = (S.cards[key] ||= {}), m = pruneCards(key, MG.mergeCards(mine, theirs));
+  if (MG.equalDoc(m, mine)) return false;
+  replaceInPlace(mine, m);
+  return true;
 }
 // the same for what the server sent ({ deck, cards }: js/store.js splitCards)
 function pruneResets(spl) {
@@ -13630,7 +13670,7 @@ async function bootWarm(rep, url) {
   }
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { store, addXP, setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, leftOwnLine, bossCandidates, reviewMoves, PREF, engineRequests: () => engine.requests(), ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, startOver, bringBack, resetOf, oldLeft, dayLimit, mergeServer, startLearn, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), ingest: ingestGames, thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { store, addXP, setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, gradeCard, treeDue, nowCtx, daily, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, leftOwnLine, bossCandidates, reviewMoves, PREF, engineRequests: () => engine.requests(), ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, startOver, bringBack, resetOf, oldLeft, dayLimit, mergeServer, startLearn, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), ingest: ingestGames, thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { RC: RCD, resultScreen, lessonList: () => LESSONS, navState: () => ({ inSession, guard: !!S.guard, ana: !!ANA, depth: S.navDepth || 0 }) }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
   // dev only (e2e/todaywork.mjs): Today counted again from nothing: every game at once, as before the slices, or all of it in slices; keep: the page shown stays
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { weakSpots, todayAgain: ({ sliced = false, keep = false } = {}) => { punCache = swapCache = todayJob = null; matchCache.clear(); for (const g of S.games) thrKept.delete((S.cls[g.id] || {}).events); if (!sliced) { swapPoolNow(); convPoolNow(); } else todayBudget = 0; if (!keep) view.innerHTML = ''; route(); todayBudget = TODAY_MS; } });

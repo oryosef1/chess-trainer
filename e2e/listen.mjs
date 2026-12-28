@@ -8,6 +8,8 @@
 //   offline   the computer goes offline, answers, the phone answers, the computer comes back: both are kept
 //   shown     a list page left open shows what the other device did, untouched, with its folds and its place as they were
 //   untouched two devices with different games, left open on Today, on the week's page or on the roast: the writes stop
+//   cards     the move cards of one opening answered on both devices are all kept (also offline, closed at once, after a start over), and the other
+//             open page reads that one document
 //   CT_E2E=listen node e2e/run.mjs
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -189,6 +191,84 @@ export async function listen({ url, browser: given } = {}) {
       await sleep(10000); const end = writes();
       check(end - before <= 3 && end === half, `untouched, two devices on #${hash}: ${end - before} writes in 20 s, ${end - half} in the second half`);
       for (const d of open) { const at = await d.page.evaluate(() => location.hash); check(at === `#${hash}`, `untouched: still on #${hash} (${at})`); }
+    } finally {
+      for (const d of open) { const list = d.errs.list.filter(e => !/Failed to load resource/.test(e)); check(!list.length, `no page errors (${list.slice(0, 2).join(' | ')})`); await d.close(); }
+      db.close();
+    }
+  });
+
+  await run('cards', async () => {
+    const data = buildDb(200), db = await dbServer(0, data), open = [];
+    const at = `${url}/?fscache=1&fsfresh=1&xdev=1&fsurl=${encodeURIComponent(db.url)}#today`;
+    const ready = async page => { await page.waitForFunction(() => window.__boot === '' && window.__ct && window.__ct.gradeCard && window.__ct.activeTrees().length > 0, null, { timeout: 90000 }); await booted(page); };
+    const device = async phone => {
+      const L = await launch({ phone, baseURL: url, browser }), D = { ctx: L.ctx, page: L.page, close: L.close, errs: errors(L.page) };
+      open.push(D);
+      await L.ctx.route(/^https?:\/\/([^/]*\.)?(chess\.com|lichess\.org|lichess\.ovh)\//, r => r.abort());
+      await installFake(L.ctx);
+      await L.ctx.addInitScript(() => { try { localStorage.setItem('ctUid', 'u1'); } catch (e) { /* none */ } });
+      await D.page.goto(at, { waitUntil: 'commit' });
+      await ready(D.page);
+      return D;
+    };
+    try {
+      const phone = await device(true), { k, ids } = await phone.page.evaluate(async () => {
+        const c = window.__ct, T = c.activeTrees()[0], ids = [...c.regOf(T).cards.keys()].slice(0, 4), m = c.cardsOf(T);
+        for (const id of ids) m[id] = c.CD.learningCard(c.nowCtx());
+        await c.store.putCards(T.key, m);
+        return { k: T.key, ids };
+      });
+      await sleep(3000);
+      const pc = await device(false); await sleep(3000);
+      const server = () => read(db.data.deck['cards-' + k]).cards || {};
+      const local = d => d.page.evaluate(k => window.__ct.S.cards[k] || {}, k);
+      const of = m => ids.map(i => (m[i] ? `${m[i].reps}@${m[i].last || 0}` : '-')).join(' ');
+      // one answer on a device -> the card as that device has it then
+      const grade = async (d, i, wait = 2500) => { const c = await d.page.evaluate(({ k, id }) => { const c = window.__ct, T = c.activeTrees().find(t => t.key === k); c.gradeCard(T, id, 3); return c.S.cards[k][id]; }, { k, id: ids[i] }); await sleep(wait); return c; };
+      const has = (i, c) => !!server()[ids[i]] && server()[ids[i]].last === c.last && server()[ids[i]].reps === c.reps;
+      const flag = (d, name, v) => d.page.evaluate(([name, v]) => { window[name] = v; if (name === '__fsOffline') window.dispatchEvent(new Event(v ? 'offline' : 'online')); }, [name, v]);
+      const calls = d => d.page.evaluate(() => window.__fsCalls.splice(0));
+      const count = list => ({ writes: list.filter(c => /^(set|delete) /.test(c)).length, reads: list.filter(c => /^(tget|get|heard) /.test(c)).length, full: list.filter(c => /^docs /.test(c)).length });
+
+      const a = await grade(phone, 0), b = await grade(phone, 1);
+      check(has(0, a) && has(1, b), `cards: the phone's two answers are on the server (${of(server())})`);
+      await sleep(6000);
+      check(of(await local(pc)) === of(server()), `cards: the computer, open and untouched, has them too (${of(await local(pc))})`);
+      await calls(phone); await calls(pc);
+      await grade(phone, 2, 9000);
+      const one = await calls(phone), other = await calls(pc);
+      console.log(`       one answered card: this device ${JSON.stringify(count(one))} (${one.map(c => c.replace('users/u1/data/app', 'meta')).join(', ')}); the other open device ${JSON.stringify(count(other))}`);
+      check(count(one).writes === 2 && count(one).full + count(other).full === 0 && count(other).writes === 0, 'cards: an answer is two writes, the other device writes nothing and reads no whole collection');
+
+      // the computer hears nothing for a while
+      await flag(pc, '__fsDeaf', true);
+      const c0 = await grade(phone, 0), c3 = await grade(pc, 3);
+      check(has(0, c0) && has(3, c3), `cards: a computer that had not heard of the phone's answer keeps it (${of(server())})`);
+      const p1 = await grade(pc, 1), p2 = await grade(phone, 2);
+      check(has(0, c0) && has(1, p1) && has(2, p2) && has(3, c3), `cards: and the other way round (${of(server())})`);
+      await flag(pc, '__fsDeaf', false); await sleep(6000);
+
+      await flag(pc, '__fsOffline', true); await sleep(500);
+      const off = await grade(pc, 0), meanwhile = await grade(phone, 1);
+      check(!has(0, off) && has(1, meanwhile), 'cards: offline, the computer\'s answer waits on it');
+      await flag(pc, '__fsOffline', false); await sleep(8000);
+      check(has(0, off) && has(1, meanwhile), `cards: online again, both are there, the offline one once (${of(server())})`);
+
+      await flag(pc, '__fsOffline', true); await sleep(500);
+      const killed = await grade(pc, 2, 0); await sleep(50);
+      pc.errs.list.length = 0; await pc.page.close();
+      const later = await grade(phone, 3);
+      pc.page = await pc.ctx.newPage(); pc.errs = errors(pc.page);
+      await pc.page.goto(at, { waitUntil: 'commit' }); await ready(pc.page); await sleep(8000);
+      check(has(2, killed) && has(3, later), `cards: closed right after an offline answer, the next start sends it, on top of the phone's (${of(server())})`);
+      check(of(await local(pc)) === of(server()), 'cards: and that page has what the server has');
+
+      await flag(pc, '__fsDeaf', true);
+      await phone.page.evaluate(k => window.__ct.startOver([k]), k); await sleep(4000);
+      const gone = ids.map((id, i) => i).filter(i => !server()[ids[i]]); // (a known start move stays, as a start over says)
+      await grade(pc, 3, 5000);
+      check(gone.includes(3) && gone.length >= 3 && gone.every(i => !server()[ids[i]]), `cards: started over on the phone, an old card answered on the computer does not bring the old ones back (${gone}; ${of(server())})`);
+      check(!(await local(pc))[ids[3]], 'cards: and it goes from the computer');
     } finally {
       for (const d of open) { const list = d.errs.list.filter(e => !/Failed to load resource/.test(e)); check(!list.length, `no page errors (${list.slice(0, 2).join(' | ')})`); await d.close(); }
       db.close();
