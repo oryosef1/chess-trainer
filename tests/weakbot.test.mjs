@@ -93,6 +93,6 @@ test('the app: the coach and the play-outs use it for a weak player; the files a
   assert.match(app, /weakMove\(\{/);
   for (const f of ['js/level.js', 'js/weakbot.js']) {
     assert.ok(read('sw.js').includes(`'./${f}'`), `${f} in SHELL`);
-    assert.ok(read('index.html').includes(`<link rel="modulepreload" href="${f}">`), `${f} preloaded`);
+    assert.match(read('index.html'), new RegExp(`<link rel="modulepreload" href="${f}(\\?v=ct-v\\d+)?">`), `${f} preloaded`);
   }
 });
