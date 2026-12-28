@@ -81,6 +81,19 @@ test('a Miss in a game he had already lost (under the lost band before his move 
   assert.deepEqual(mistakePlies(g, HAND), [4, 6, 8, 10, 12]);
   assert.equal(reviewState(g, HAND, { seen: [4, 6, 8, 10, 12] }).done, true, 'reviewed without the lost Misses');
 });
+test('a won game thrown away is asked about, however lost it looked before the slip that handed it to him', () => {
+  // made up: 12% before the opponent's slip, 87% before his move, 17% after it; with three smaller mistakes of his own
+  const L = [lab(0, 'blunder', 60, 40), lab(1, 'good', 60, 62), lab(2, 'mistake', 55, 40), lab(3, 'good', 60, 62), lab(4, 'mistake', 45, 32),
+    lab(5, 'blunder', 88, 13), lab(6, 'miss', 87, 17), lab(7, 'good', 83, 83)].map((e, i) => ({ ...e, color: i % 2 ? 'b' : 'w' }));
+  const g = lined(L);
+  assert.equal(R.lostMiss(L[6], L), false, 'he stood clearly better just before his move');
+  assert.ok(R.mistakePlies(g, L).includes(6));
+  assert.equal(R.keyOrder(g, L).top[0].ply, 6, 'the biggest drop comes first');
+  assert.equal(R.keyOrder(g, L).top.length, 3, 'still three');
+  // under level before his move and lost before the slip: left out as before
+  const low = [{ ply: 0, color: 'b', label: 'good', wb: 90, wa: 90 }, { ...lab(1, 'miss', 49, 20), color: 'w' }];
+  assert.equal(R.lostMiss(low[1], low), true);
+});
 test('key moments: the 3 biggest drops first, then the rest in move order; Fix my mistakes retries the 1 or 2 biggest', () => {
   const g = lined(HAND), o = R.keyOrder(g, HAND);
   assert.deepEqual(o.top.map(e => e.ply), [6, 8, 4], 'the 3 biggest drops, largest first');
