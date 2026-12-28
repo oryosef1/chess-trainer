@@ -105,6 +105,8 @@ function mg(path, b, o, t, apart) {
   if (isObj(o) && isObj(t)) {
     const out = {}, B = isObj(b) ? b : {};
     for (const k of new Set([...Object.keys(o), ...Object.keys(t)])) { const v = mg(path ? path + '.' + k : k, B[k], o[k], t[k], apart); if (v !== undefined) out[k] = v; }
+    // a drill's record with no rated answer is a default the page made for itself (js/app.js puzState, drillState): it does not stand against a real one
+    if (o.games === 0 && !num(B.games) && num(t.games) > 0) for (const k of ['rating', 'games', 'solved', 'right']) if (t[k] !== undefined && (k === 'rating' || !num(o[k]))) out[k] = t[k];
     return out;
   }
   if (typeof o === 'number' && typeof t === 'number') {
@@ -115,6 +117,12 @@ function mg(path, b, o, t, apart) {
   }
   if (o === undefined) return t; // (only the other side has it, and it changed it: kept)
   return o;
+}
+// May two equal counts be taken for two pieces of work? Yes when this page (`sid`) saved something since the base, theirs holds none of it, and
+// theirs holds nothing that ours took in from a third page since the base (`acks`: the number of each page's latest write, js/store.js)
+export function apartFrom(base, ours, theirs, sid) {
+  const b = (base && base.acks) || {}, t = (theirs && theirs.acks) || {};
+  return (((ours && ours.acks) || {})[sid] || 0) > (b[sid] || 0) && (t[sid] || 0) <= (b[sid] || 0) && !Object.entries((ours && ours.acks) || {}).some(([s, n]) => s !== sid && n > (b[s] || 0) && (t[s] || 0) >= n);
 }
 // base: the settings the start began from (null: none known); ours: the open app's; theirs: the server's -> the merged settings (a new object)
 export function mergeMeta(base, ours, theirs, apart = false) { return mg('', base || {}, ours || {}, theirs || {}, apart); }

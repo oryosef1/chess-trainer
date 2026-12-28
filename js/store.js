@@ -174,6 +174,7 @@ async function readMeta() {
   setPart(mark);
   const m = await withTimeout(base.get(), 30000, 'Loading your progress');
   if (m.metadata && m.metadata.fromCache) throw { code: 'unavailable', message: 'only an old copy of your progress was available' };
+  if (live && !(m.metadata && m.metadata.pending)) live.at = Date.now(); // (the server's word, to be merged: the writes held for it need not ask again)
   return { meta: m.exists ? adopt(m.data()) : null, own: !!(m.metadata && m.metadata.pending), mark, was };
 }
 const setPart = v => { const r = fullRec(); if (!r) return; if (v) r.part = v; else delete r.part; putRec(r); };
@@ -337,7 +338,7 @@ let dels = {}; // the deck documents this page deleted: id -> the write's number
 export function holdWrites(baseMeta) { holding = true; journalBase = baseMeta ? JSON.parse(JSON.stringify(baseMeta)) : null; persistSoon(); emit(); }
 export const holdingWrites = () => holding;
 // the settings as the server last had them (what this device's changes to them are measured against, in the next start's three-way merge)
-export function setBase(meta) { journalBase = meta ? JSON.parse(JSON.stringify(meta)) : null; persistSoon(); }
+export function setBase(meta) { journalBase = meta ? JSON.parse(JSON.stringify(meta)) : null; if (journalBase) know(journalBase); persistSoon(); }
 export const serverBase = () => (journalBase ? unpackDoc(journalBase) : null);
 export const heldDeck = () => [...queue].some(([k, q]) => STAMPED.includes(k.split('/')[0]) && q.body);
 // Waits until no settings or deck write is on its way to the server (held ones are not). Rejects after `ms`: offline, a write is not acknowledged
@@ -366,12 +367,13 @@ export function releaseWrites(fix) {
   }
   for (const key of keys) { const q = queue.get(key); if (q && !q.body && !q.running) queue.delete(key); else pump(key); }
   persistSoon(); emit();
+  if (live && live.skipped) { live.skipped = false; watchOff(); watchOn(); } // (something was saved elsewhere during the merge: asked for again, as it stands now)
 }
 // ('journal:' is the record older versions of the app kept: one for all tabs, { base, docs, older })
 const jKeys = () => { const u = user ? user.uid : ''; return [cacheKey('journal2:' + u), cacheKey('journal:' + u)]; };
 function persistSoon() { clearTimeout(jTimer); jTimer = setTimeout(persistNow, 300); }
 let claims = [], claimed = false; // the layers journalLoad gave to the app; claimed: the app has merged them (journalTaken)
-const remember = (n, raw) => { hist = [...hist.filter(h => h.sent).slice(-4), { n, raw, sent: false }]; };
+const remember = (n, raw) => { hist = [...hist.filter(h => h.sent).slice(-4), { n, raw, sent: false }]; know(unpackDoc(raw)); };
 let written = Promise.resolve();
 function persistNow() {
   clearTimeout(jTimer); jTimer = null;
@@ -433,7 +435,12 @@ async function pump(key) {
   if (!q || q.running || !q.body) return;
   if (holding && heldKey(key)) return;
   q.running = true; clearTimeout(q.timer);
-  const body = q.body; q.body = null; emit();
+  let body = q.body; q.body = null; emit();
+  if (key === 'meta' && !body.__delete && live && idbWorks && Date.now() - live.at > LOOK_AFTER) {
+    await look(q.ref);
+    if (q.body) { body = q.body; q.body = null; } // (what was heard is merged and saved: that goes in this one's place)
+    if (holding) { q.body = body; q.running = false; return; } // (a merge began meanwhile: it releases this)
+  }
   if (key === 'meta') for (const h of hist) if (h.raw === body) h.sent = true;
   try {
     if (body.__delete) await q.ref.delete(); else await q.ref.set(body);
@@ -486,12 +493,69 @@ export function saveMeta(meta) {
   if (!ready) return Promise.resolve();
   if (mode !== 'db') { mem.meta = JSON.parse(JSON.stringify({ ...meta, v: SCHEMA })); return Promise.resolve(); }
   const n = writeNo();
+  metaN = n;
   meta.acks = pruneAcks({ ...meta.acks, [SESSION]: n });
   if (meta.dels || Object.keys(dels).length) meta.dels = Object.fromEntries(latest({ ...meta.dels, ...dels }, DELS_KEPT));
   const raw = pack(JSON.parse(JSON.stringify({ ...meta, v: SCHEMA })));
   remember(n, raw);
   return enqueue('meta', base, raw, [null, 'meta'], n);
 }
+// ---- the settings are listened to ----
+// They are written whole, so a page that has not seen what another device saved would replace it with its next save. An open page therefore listens
+// to them (app.js listen): a version this page has neither written nor merged goes to the app, which merges it three ways against the newest
+// version both grew from, so the next save carries both. That version is found by `acks`: the newest one here whose writes the heard one all holds.
+// A write of the settings by a page that has heard nothing for LOOK_AFTER (just woken, a poor link) asks the server first, one read. A link that
+// gives no answer within LOOK_MS does not hold the write back: offline writing, the journal and held writes are as without all this. Without the
+// device's database (idbWorks) it does not ask: there the SDK's queue is all that keeps a write, so it is handed over at once, as ever.
+export const LOOK_AFTER = 60000, LOOK_MS = 4000;
+const KNOWN = 24;
+let known = []; // settings versions this page has had (read, merged or written), oldest first; the first one stays
+let live = null; // { heard(theirs, base, info), off, at (the server's word last came), skipped }
+let metaN = 0; // the number (acks) of this page's latest settings write
+let shut = false; // unlisten: an erase or a restore is under way, and the page loads again after it
+function know(doc) { known.push(doc); if (known.length > KNOWN) known.splice(1, 1); }
+const acksOf = d => (d && d.acks) || {};
+// does a version with the proofs `t` hold every write that one with the proofs `v` holds? (a full list has dropped its oldest)
+const covers = (t, v) => {
+  const floor = Object.keys(t).length >= ACK_SESSIONS ? Math.min(...Object.values(t)) : 0;
+  return Object.entries(v).every(([s, n]) => (t[s] !== undefined ? t[s] >= n : s !== SESSION && n < floor));
+};
+// a version from the server (not from the device's copy, none of this page's writes still on their way)
+function hear(data) {
+  const t = unpackDoc(data), acks = acksOf(t);
+  if (known.some(k => equalDoc(acksOf(k), acks) && equalDoc(k, t))) return; // (this page's own write coming back, or nothing new)
+  if (holding || !ready) { live.skipped = true; return; } // (a merge is on its way and reads the server itself)
+  let from = null;
+  for (let i = known.length - 1; i >= 0 && !from; i--) if (covers(acks, acksOf(known[i]))) from = known[i];
+  from = from || known[0] || null;
+  const info = { behind: (acks[SESSION] || 0) < metaN }; // (it lacks a write of ours: written over, or not there yet. The merged settings are to be saved)
+  journalBase = t; know(t); persistSoon();
+  setPart('heard' + Date.now().toString(36)); // (the settings in this device's copy are now newer than its games and cards: the next start reads all)
+  live.heard(JSON.parse(JSON.stringify(t)), from, info);
+}
+const fresh = s => !(s.metadata && (s.metadata.fromCache || s.metadata.pending));
+function watchOn() {
+  if (!live || live.off || !base.watch || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+  live.at = 0;
+  live.off = base.watch(s => {
+    if (!live) return;
+    if (!fresh(s)) { if (s.metadata.fromCache) live.at = 0; return; }
+    live.at = Date.now();
+    if (s.exists) try { hear(s.data()); } catch (e) { console.error('heard', e); }
+  }, () => { if (live) { live.off = null; live.at = 0; } }); // (the listener ended: each write looks first; asked again when the page is shown)
+}
+function watchOff() { if (live && live.off) { live.off(); live.off = null; } }
+async function look(ref) {
+  const s = await within(ref.get().catch(() => null), LOOK_MS, null);
+  if (s && live && fresh(s)) { live.at = Date.now(); if (s.exists) try { hear(s.data()); } catch (e) { console.error('heard', e); } }
+}
+export function listen(heard) {
+  if (shut || mode !== 'db' || !base || !base.watch || live) return;
+  live = { heard, off: null, at: 0, skipped: false };
+  watchOn();
+}
+export function unlisten() { shut = true; watchOff(); live = null; }
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') watchOff(); else watchOn(); });
 // A player's own opening changes (js/own.js) are one document two devices write to. It is written in a transaction that keeps what the server has
 // and this write lacks, so neither device's change is lost. Offline the transaction fails and is tried again, as any write is.
 let ownMerged = () => {};
@@ -617,7 +681,7 @@ export async function saveProfiles(list) {
 // list and other profiles are not touched. -> how many documents went, per collection. Throws when a delete fails (the rest may be gone: run it again).
 export async function eraseProfile(onStep) {
   const COLLS = ['games', 'reviews', 'deck'];
-  ready = false;
+  ready = false; unlisten(); // (what is erased here is not heard as another device's)
   deferred.clear(); clearTimeout(flushTimer); flushTimer = null;
   for (const q of queue.values()) { q.body = null; clearTimeout(q.timer); }
   for (let i = 0; i < 100 && [...queue.values()].some(q => q.running); i++) await new Promise(r => setTimeout(r, 50));
@@ -645,6 +709,7 @@ export async function eraseProfile(onStep) {
 const unproven = d => { const { acks, dels: gone, wt, ...rest } = d; return rest; };
 export async function importBackup(data, onStep) {
   if (mode !== 'db') throw new Error('Sign in first');
+  unlisten(); // (the page reloads after: the restored settings are not merged with this page's)
   const root = base.path;
   const clean = o => packDoc(JSON.parse(JSON.stringify({ ...o, v: SCHEMA })));
   const games = (data.games || []).map(g => [g.id, clean(g)]);

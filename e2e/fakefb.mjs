@@ -54,7 +54,32 @@ const send = async (path, body, n) => { while (window.__fsOffline) await sleep(5
 const refuse = (x, at) => { const bad = m => { const e = new Error('Function setDoc() called with invalid data. ' + m + ' (found in ' + at + ')'); e.code = 'invalid-argument'; window.__fsRefused = [...(window.__fsRefused || []), e.message]; console.error('fake Firestore: ' + e.message); throw e; };
   if (x === undefined) bad('Unsupported field value: undefined'); if (Array.isArray(x)) { for (const y of x) { if (Array.isArray(y)) bad('Nested arrays are not supported'); refuse(y, at); } return; }
   if (x && typeof x === 'object') for (const [k, y] of Object.entries(x)) { if (!k) bad('Document fields must not be empty'); if (/^__.*__$/.test(k)) bad('Document fields cannot begin and end with "__"'); refuse(y, at + '.' + k); } };
-export const setDoc = async (ref, body) => { refuse(body, ref.path); await authReady(); const n = pend(ref.path, body); cput(ref.path, body); await send(ref.path, body, n); };
+export const setDoc = async (ref, body) => { refuse(body, ref.path); await authReady(); const n = pend(ref.path, body); cput(ref.path, body); inflight[ref.path] = (inflight[ref.path] || 0) + 1; for (const w of WATCH) if (w.path === ref.path) w.emit(body, !!window.__fsOffline, true); try { await send(ref.path, body, n); } finally { inflight[ref.path]--; } };
+// a listener, as the real SDK's with includeMetadataChanges: first what the local copy holds (fromCache), then the server's version and each change of it;
+// this page's own write is told at once (hasPendingWrites) and again once the server has it; offline it says fromCache.
+// window.__fsDeaf (a test sets it): no news from the server reaches the listener (a machine just woken, a poor link). __fsCalls: 'heard path' = one billed read
+const WATCH = new Set(), inflight = {};
+export const onSnapshot = (ref, options, next) => {
+  const p = ref.path.split('/'), at = FSURL + '/' + (p.length === 4 ? 'meta' : p[4] + '/' + encodeURIComponent(p[5])) + '.json';
+  const w = { path: ref.path, on: true, emit: (d, fromCache, pending) => { if (w.on) next({ ...snap(d), metadata: { fromCache, hasPendingWrites: pending } }); } };
+  WATCH.add(w);
+  (async () => {
+    await authReady(); window.__fsCalls.push('listen ' + ref.path);
+    const c = cget()[ref.path]; if (c != null) w.emit(c, true, !!inflight[ref.path]);
+    let synced = false, last = '';
+    while (w.on) {
+      if (window.__fsOffline) { if (synced) { synced = false; w.emit(JSON.parse(last || 'null'), true, !!inflight[ref.path]); } }
+      else if (!window.__fsDeaf && !inflight[ref.path]) {
+        try {
+          const r = await fetch(at), t = r.ok ? await r.text() : 'null';
+          if (w.on && !window.__fsDeaf && !inflight[ref.path] && (!synced || t !== last)) { if (t !== last) { window.__fsCalls.push('heard ' + ref.path); last = t; const d = JSON.parse(t); if (d != null) cput(ref.path, d); } synced = true; w.emit(JSON.parse(t), false, false); }
+        } catch (e) { /* asked again */ }
+      }
+      await sleep(150);
+    }
+  })();
+  return () => { w.on = false; WATCH.delete(w); };
+};
 export const deleteDoc = async ref => { await authReady(); const n = pend(ref.path, null); cput(ref.path, null); await send(ref.path, null, n); };
 // (writes an earlier page left: sent once the sign-in is known and the stream is open, so a read of the copy at the start still finds them unsent)
 if (CACHE) { const left = Object.entries(pget()); if (left.length) authReady().then(() => sleep(300)).then(() => { for (const [path, w] of left) if ((pget()[path] || {}).n === w.n) send(path, w.body, w.n); }); }
