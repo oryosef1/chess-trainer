@@ -671,14 +671,18 @@ layer keeps a list of what it took over (`taken`), so that work is counted once 
 and takes in another session's version by the same rule, filling the objects already there (`keepInPlace`), so a drill goes on with the same ones and
 is never drawn again. It drops the cards of an opening started over elsewhere. It never writes; it stops while the page is hidden. A heard `deckAt`
 means cards or items changed too: at the next touch here, not within 10 minutes of the last full read, the page catches up as above.
+**Move cards are merged when written** (`cardsRef` in `js/store.js`). A tree's cards are one document, so it is written in a transaction that merges
+card by card with the server's (`merge.js mergeCards`: the later answer), after the settings, whose start-over records take the old cards out. The
+answer waits in the journal while there is no connection. The settings say which documents changed (`meta.cardsAt`), and an open page reads just those.
+An answered card costs 2 writes and 3 or 4 reads, and 1 more read on each other open page. A page without its database still writes the document whole.
 **Erase and restore** stamp the settings with a new `epoch`, a time, but always later than the one there (a device's clock can be ahead). A page that meets a newer one (in a save or by the listener) drops what it has not saved,
 its journal too, and loads again; nothing is merged across epochs.
 
 What a merge of two devices' answers gives: XP (total and today), the puzzle, calculation and rush totals and the day's counts (`DAY_COUNT` in
 `js/merge.js`) add the work of both, where the common version has that total (the day's counts: a day record); other `daily`, best and streak values
 keep the larger number; a rating both changed is this device's, except that a record with no rated answer (made by opening a drill) gives way to a
-real one. Cards, deck items, reviews, games and own openings are not listened to: two devices in use within the same 10 minutes can still replace
-those documents. An older version of the app writes the settings without reading them and does not know `epoch`: what it writes over comes back only
+real one. Deck items, reviews and games are not listened to, and each is written whole: when two devices save the same one, the one that reaches the
+server last stays. An older version of the app writes the settings without reading them and does not know `epoch`: what it writes over comes back only
 with the next save of a newer page that had it, and after an erase or a restore it can put its old state back, as before.
 `tests/listen.test.mjs` and `tests/settings-sim.test.mjs` (random histories of 2 to 4 pages: every answer counted once, and the writing stops).
 
