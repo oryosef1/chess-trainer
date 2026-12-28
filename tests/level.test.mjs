@@ -2,7 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { drillStart, nextDrillRating, nearEnough, DRILL_MIN } from '../js/level.js';
+import { drillStart, nextDrillRating, nearEnough, askThreat, NOTHING_ASK, DRILL_MIN } from '../js/level.js';
+import { atOnce } from '../js/weakbot.js';
+import { Chess } from '../lib/chess.js';
 import { PLAYED_TEXT } from '../js/played.js';
 import { drillRate, pzPick, puzzleItem } from '../js/bc.js';
 
@@ -64,4 +66,26 @@ test('the app: puzzles, the punish drill, refutations and Rush pass such a move 
   assert.match(app, /passedSay\(j, san, theirs\)/);
   const he = readFileSync(new URL('../js/i18n-he-level.js', import.meta.url), 'utf8');
   for (const f of [PLAYED_TEXT.nearWins, PLAYED_TEXT.nearFine]) assert.ok(he.includes(f('⟦0⟧', '⟦1⟧')), f('a', 'b'));
+});
+
+test('"What is he threatening?": a beginner is asked for every threat and seldom when there is none', () => {
+  let i = 0; const rnd = () => (i++ % 100) / 100;
+  assert.ok(askThreat(440, { sq: 'd2' }, () => 0.99));
+  let none = 0; for (let k = 0; k < 100; k++) if (askThreat(440, null, rnd)) none++;
+  assert.equal(none, 10);
+  // with a threat in one move of five, most questions have one
+  assert.ok(0.2 / (0.2 + 0.8 * NOTHING_ASK) > 0.6);
+  for (const level of [1300, null]) assert.ok(askThreat(level, null, () => 0.99), 'as before');
+});
+
+test('what he has at once: a piece to take and a mate in one, read off the board', () => {
+  assert.equal(atOnce('4k3/8/8/3n4/8/8/3Q4/4K3 w - - 0 1').takes[0].to, 'd5');
+  assert.equal(atOnce('6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1').mate.san, 'Rd8#');
+  assert.deepEqual(atOnce(new Chess().fen()), { takes: [], mate: null });
+});
+
+test('the app asks by it, and looks at every move of a beginner', () => {
+  assert.match(app, /if \(!askThreat\(knownLevel\(\), threat\)\) return;/);
+  assert.match(app, /isLow\(knownLevel\(\)\) \|\| last\.capture \|\| last\.check \|\| Math\.random\(\) < 0\.25/);
+  assert.match(app, /also\.includes\(sq\)/);
 });

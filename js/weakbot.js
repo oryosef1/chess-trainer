@@ -40,6 +40,12 @@ export function takes(c) {
 }
 const mateIn1 = c => c.moves().some(s => s.endsWith('#'));
 
+// what the side to move has at once: the pieces it can win by one capture, and a mate in one (a move, or null)
+export function atOnce(fen) {
+  const c = new Chess(fen);
+  return { takes: takes(c), mate: c.moves({ verbose: true }).find(m => m.san.endsWith('#')) || null };
+}
+
 // what move `m` of the position `fen` leaves to the other side: the most it can win by one capture, and whether it has a mate
 export function leaves(fen, m) {
   const c = new Chess(fen); c.move({ from: m.from, to: m.to, promotion: m.promotion });

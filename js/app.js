@@ -117,8 +117,8 @@ import { T as TT } from './thrtext.js';
 import { makeReplyUI } from './replyui.js';
 import { makeSlowUI } from './slowpzui.js'; // Slow puzzles (#slow): 5 a day, no clock (docs/specs/2026-12-22-slow-puzzles.md)
 import { slowStatus, siteRating, NEW_LEVEL } from './slowpz.js';
-import { ratedLevel, playerLevel, isLow, weakCoach, weakStart, weakNext, drillStart, nextDrillRating, nearEnough } from './level.js';
-import { weakMove } from './weakbot.js';
+import { ratedLevel, playerLevel, isLow, weakCoach, weakStart, weakNext, drillStart, nextDrillRating, nearEnough, askThreat } from './level.js';
+import { atOnce, weakMove } from './weakbot.js';
 import { T as RCT } from './replytext.js';
 import { makeStructUI } from './structui.js';
 import { judgePlayed, provenWhy, uciOf, PLAYED_TEXT } from './played.js';
@@ -10946,7 +10946,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
       if (w - prevW >= 15 && w >= 60) say('Did he just blunder? Look for the punishment.', 'warn');
       else if (mine.l.length > 1 && w >= 20 && w - winFor(mine.l[1], color) >= 20) say('Critical moment: before you move, check his checks, captures and threats at the end of your line.', 'warn');
       const last = hist[hist.length - 1];
-      if (asked < 8 && hist.length >= 8 && (last.capture || last.check || Math.random() < 0.25)) await threatQuestion(top.fen);
+      if (asked < 8 && hist.length >= 8 && (isLow(knownLevel()) || last.capture || last.check || Math.random() < 0.25)) await threatQuestion(top.fen); // (a beginner: every move is looked at, js/level.js askThreat decides)
     }
     prompt(bookHere ? (bookHere.teach && bookHere.teach.some(P => pieceItem(P)) ? 'Your move: you know this line.' : 'Your move: this is in your repertoire.') : 'Your move.');
     busy = false; retryUsed = false;
@@ -10954,8 +10954,9 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
   }
   // "What is he threatening?": let him move twice and see whether that wins something.
   async function threatQuestion(fen) {
-    const nf = nullMoveFen(fen);
-    let threat = null;
+    const nf = nullMoveFen(fen), low = isLow(knownLevel());
+    let threat = null, also = [];
+    if (low && !nf) return; // in check: "Nothing" would be false
     if (nf) {
       const r = await safe(engine.search(nf, { nodes: 80000, multipv: 1 })); // (no answer: no question; the game goes on)
       if (gone()) return;
@@ -10963,12 +10964,23 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
       const u = r.l[0].pv[0];
       let mv = null; try { mv = new Chess(nf).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { /* no move */ }
       const mateThreat = r.l[0].t === 'm' && winFor(r.l[0], color) < 50;
-      if (mv && winFor(mine.l[0], color) - winFor(r.l[0], color) >= 12) {
+      // for a beginner the board is read too: a piece he can take is a threat even where the game is decided already
+      const now = low ? atOnce(nf) : null;
+      let quiet = false;
+      if (now && now.mate) threat = { uci: now.mate.from + now.mate.to + (now.mate.promotion || ''), san: now.mate.san, sq: kingSq(), mate: true };
+      else if (mv && winFor(mine.l[0], color) - winFor(r.l[0], color) >= 12) {
         if (mateThreat) threat = { uci: u, san: mv.san, sq: kingSq(), mate: true };
         else if (mv.captured && captureNet(nf, u) >= 1) threat = { uci: u, san: mv.san, sq: mv.to, piece: mv.captured, more: takesMore(nf, u) }; // only a capture that really wins (a trade is no threat)
-        else return; // a quiet threat: too vague for a tap question, so skip it
+        else quiet = true; // a quiet threat: too vague for a tap question, so skip it
       }
+      if (now && !threat && now.takes.length) {
+        const t = now.takes[0], m = new Chess(nf).move({ from: t.uci.slice(0, 2), to: t.uci.slice(2, 4), promotion: t.uci[4] || 'q' });
+        threat = { uci: t.uci, san: m.san, sq: m.to, piece: m.captured, more: takesMore(nf, t.uci) };
+      }
+      if (now) also = now.takes.map(t => t.to); // any piece he can take is a right tap
+      if (!threat && (quiet || (now && mv && mv.captured && captureNet(nf, u) >= 1))) return;
     }
+    if (!askThreat(knownLevel(), threat)) return;
     asked++;
     await new Promise(resolve => {
       prompt('What is he threatening? Tap the piece in danger.');
@@ -10977,7 +10989,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
       $('#nothing').onclick = () => answer(null);
       function answer(sq) {
         off();
-        const right = threat ? sq === threat.sq : sq === null;
+        const right = threat ? sq === threat.sq || (!threat.mate && also.includes(sq)) : sq === null;
         if (right) { spotted++; sfx.good(); } else sfx.bad();
         if (threat) board.arrow(threat.uci, 'bad');
         if (threat && threat.sq) board.mark(threat.sq, 'hint');

@@ -50,6 +50,11 @@ export function nextDrillRating(rate, level, D, itemR, ok, mult = 1, real = fals
 export const EASY_WARM_UNDER = 800; // below: only mates in 1 or 2 and pieces that hang
 export const easyWarm = level => level != null && level < EASY_WARM_UNDER;
 
+// ---------- "What is he threatening?" (the coach's game) ----------
+export const NOTHING_ASK = 0.1; // for a beginner, how often it is asked when there is nothing
+// whether to ask now. A beginner is asked whenever there is a threat and seldom when there is none, so the question gives nothing away.
+export const askThreat = (level, threat, rnd = Math.random) => !isLow(level) || !!threat || rnd() < NOTHING_ASK;
+
 // ---------- verdicts ----------
 export const KEEPS_WIN = 75, LOSES_LITTLE = 10, WINNING = 70, NOT_WINNING = 60; // win %
 // For a player under 1000, is a move that is not the best good enough? best, tried: the chances after the best move and after his;
