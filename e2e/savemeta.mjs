@@ -37,8 +37,9 @@ export async function savemeta({ url, browser }) {
     } else {
       check(!!err && err[1] === 'invalid-argument' && !before.convOk, `${name}: the old code is refused, as on the affected phone (${JSON.stringify(err)})`);
       const xp0 = (before.xp || {}).total || 0;
+      await page.goto('about:blank'); // (closed first: an open page hears the other device and saves its own settings again)
       db.data.meta = { ...open1(db.data.meta), otherDevice: 'kept' }; // (another device saved meanwhile)
-      await ctx.unroute('**/js/store.js', patch); await page.goto('about:blank'); await page.goto(go, { waitUntil: 'commit' }); await ready(page);
+      await ctx.unroute('**/js/store.js', patch); await page.goto(go, { waitUntil: 'commit' }); await ready(page);
       let m = {}; for (let i = 0; i < 40; i++) { m = open1(db.data.meta); if (m.convOk) break; await page.waitForTimeout(500); }
       check(JSON.stringify(m.convOk) === JSON.stringify(REC), `${name}: the update sends what was refused`);
       check((m.xp || {}).total === xp0 + 70, `${name}: with the XP earned meanwhile (${xp0} -> ${(m.xp || {}).total})`);

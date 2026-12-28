@@ -800,7 +800,8 @@ function applyJournal(all, prior) {
       const theirs = all.meta || {}, acks = theirs.acks || {}, has = (j.sid && acks[j.sid]) || 0;
       if (j.sid && has >= j.n) continue; // the server has this write, or a later one of the same page
       const got = has && (prior.sent || []).filter(x => x.n <= has).pop(); // an earlier one of that page arrived: only what came after it counts
-      const base = got ? got.body : prior.base, ours = store.unpackDoc(j.body);
+      // (the page took over another's changes that have arrived since: what it started from holds them too)
+      const from = got ? got.body : prior.base, base = prior.taken && prior.taken.length ? store.withTaken(from || {}, acks, prior.taken) : from, ours = store.unpackDoc(j.body);
       const newer = j.sid && Object.entries(acks).some(([s, n]) => s !== j.sid && n > j.n); // another page wrote since: of two settings its are the later
       // (ours and theirs are apart, unless both took over the same third page's writes since the base: then equal counts may be the same work)
       const apart = !!j.sid && !Object.entries(ours.acks || {}).some(([s, n]) => s !== j.sid && n > (((base || {}).acks || {})[s] || 0) && (acks[s] || 0) >= n);
@@ -853,7 +854,8 @@ async function loadSaved() {
     S.returning = store.returning(); // (this device read the whole profile before: its start does not wait on the network for the seed)
     const all = await store.loadAll(metaEarly, bootProgress, () => Object.keys(TREES));
     S.loadError = null;
-    const prior = await store.journalLoad(); // (writes this device made and the server never acknowledged)
+    const prior = ((await store.journalLoad()) || []).filter(l => store.layerEpoch(l) >= ((all.meta || {}).epoch || 0)); // (writes this device made and the server never acknowledged; not those from before an erase or a restore)
+    all.meta = store.newestMeta(all.meta, prior);
     const baseMeta = jcopy(all.meta || {}); // (what the server or this device's copy had: the settings' changes since are measured against it)
     store.setBase(baseMeta);
     const rewrite = (prior || []).slice().reverse().flatMap(layer => applyJournal(all, layer)); // (a layer per page that left changes, the newest first: what an older one holds is measured against it)
@@ -926,7 +928,7 @@ function catchUp(offline = false) {
 }
 function stampDeck() { S.meta.deckAt = Date.now(); saveMeta(); }
 store.onDeckSave(() => { if (routed && !S.loadError) stampDeck(); }); // (before the first screen only the start's own upkeep writes, over a copy not yet held)
-// A deck or review write heard of (heardMeta) is read at the next touch here, not as it arrives, and not within AWAY_MS of the last full read: a full
+// A deck or review write heard of (store.onMetaMoved) is read at the next touch here, not as it arrives, and not within AWAY_MS of the last full read: a full
 // read is every document there is, too much for each answer given on the other device
 let wholeAt = 0;
 function backAfterAway() {
@@ -936,31 +938,30 @@ function backAfterAway() {
 for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, backAfterAway, true); // (capture: before the tap's own handler writes)
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') backAfterAway(); });
 window.addEventListener('offline', () => catchUp(true));
-// What another device saves while this page is open (store.listen; route() starts it): merged into the settings three ways against the version both grew
-// from, so the next save carries both. Nothing is written for it, unless what was heard lacks a save of this page (written over, or still on its way):
-// then the merged settings are saved. The other device finds its own in them and writes nothing back. A list screen is drawn again (routeIdle), a drill never.
+// The server's settings moved: another device saved (store.listen, which route() starts; or our own save found it) or a full read brought them. The
+// open page's settings go on top (in place: a drill holds parts of them), and an opening started over there drops its old cards here. Nothing is
+// written for it. A list screen is drawn again (routeIdle), a drill never.
 let idleTimer = null;
 const unproven = ({ acks, dels, ...rest }) => rest; // (the settings without the proofs of delivery)
-function heardMeta(theirs, base, { behind }) {
-  const merged = keepDays(MG.mergeMeta(base, S.meta, theirs, MG.apartFrom(base, S.meta, theirs, store.SESSION)), [S.meta, theirs]);
-  const changed = !MG.equalDoc(unproven(merged), unproven(S.meta));
-  if (theirs.deckAt && theirs.deckAt !== (base || {}).deckAt && theirs.deckAt !== S.meta.deckAt) S.deckBehind = true;
+store.onMetaMoved((rebase, { theirs, base }) => {
+  if (theirs.deckAt && theirs.deckAt !== base.deckAt && theirs.deckAt !== S.meta.deckAt) S.deckBehind = true;
+  const merged = rebase(S.meta), changed = !MG.equalDoc(unproven(merged), unproven(S.meta));
   keepInPlace(S.meta, merged);
+  if (!changed) return;
   S.behind = true;
-  if (behind) store.saveMeta(S.meta).catch(() => {});
-  if (changed) {
-    try { applyConfig(); } catch (e) { /* the screens read S.meta as it is */ }
-    clearTimeout(idleTimer); idleTimer = setTimeout(() => { if (!busyAtPage()) routeIdle(); }, 1500); // (once for a burst of answers over there)
-  }
-}
+  if (!routed) return; // (the start is still putting the deck together: it applies the resets itself)
+  applyResets();
+  try { applyConfig(); } catch (e) { /* the screens read S.meta as it is */ }
+  clearTimeout(idleTimer); idleTimer = setTimeout(() => { if (!busyAtPage()) routeIdle(); }, 1500); // (once for a burst of answers over there)
+}, keepDays);
 window.addEventListener('online', () => { if (S.refreshNow) S.refreshNow(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.refreshNow) S.refreshNow(); });
 function mergeServer(srv) {
   const theirsMeta = srv.meta || {}, spack = body => store.packDoc(jcopy({ ...body, v: store.SCHEMA }));
-  // settings: three ways (the copy the start began from, ours, the server's). apart: an answer here and one there leave equal counts, which are two
-  const apart = MG.apartFrom(S.metaBase, S.meta, theirsMeta, store.SESSION);
-  const mergedMeta = keepDays(MG.mergeMeta(S.metaBase, S.meta, theirsMeta, apart), [S.meta, theirsMeta]), metaChanged = !MG.same(mergedMeta, S.meta);
-  if (metaChanged) keepInPlace(S.meta, mergedMeta);
+  // settings: ours go on top of the server's (store.meetServer: the same merge as for a save and for what the listener hears)
+  const metaWas = JSON.stringify(S.meta);
+  store.meetServer(srv.meta);
+  const metaChanged = JSON.stringify(S.meta) !== metaWas;
   // games: the ones this device lacks (and a game still being analysed that is not in our queue)
   const gone = d => store.wasRemoved('games', d.id);
   const sp = splitSaved(srv.games.filter(g => !gone(g)), { queue: S.queue, cur: S.sync.cur, byId: S.byId });
@@ -986,12 +987,11 @@ function mergeServer(srv) {
     if (m !== mine && !MG.same(m, mine)) { replaceInPlace(mine, m); ownNews ||= d.kind === 'own'; }
   }
   for (const [k, theirs] of Object.entries(spl.cards)) { const mine = (S.cards[k] ||= {}); replaceInPlace(mine, MG.mergeCards(mine, theirs)); }
-  S.metaBase = jcopy(theirsMeta);
-  store.setBase(theirsMeta);
+  S.metaBase = store.serverBase();
   // the writes that were held go out now, as the merge left them; one the server already has is dropped
   if (store.heldDeck()) stampDeck(); // (the merge may have left the other device's later stamp: it must see ours change)
   store.releaseWrites((coll, id, body) => {
-    if (coll === null) return MG.same(S.meta, theirsMeta) ? null : spack(S.meta);
+    if (coll === null) return MG.equalDoc(S.meta, theirsMeta) ? null : spack(S.meta);
     if (body && body.__delete && !(coll === 'deck' && S.deck[id])) return body; // (a line dropped here with a reset and learned again on the other device is back in S.deck: it stays)
     if (/^cards-/.test(id)) { const k = id.slice(6), map = S.cards[k], th = spl.cards[k]; if (!map) return null; return th && MG.same(map, th) ? null : spack(store.packCards(k, map)); }
     const it = S.deck[id], th = srvDeck.get(id); if (!it) return null;
@@ -1658,7 +1658,7 @@ function placeEnter(nav) {
 let HERE = '', FROM = '';
 function route(nav) {
   routed = true; LIVE_SESS = null; // (a session's history entry belongs to the session that pushed it: see pushSess)
-  if (!S.loadError) store.listen(heardMeta); // (once; what another device saves is heard from the first screen on)
+  if (!S.loadError) store.listen(); // (once; what another device saves is heard from the first screen on)
   closeShare(); // (a Share sheet opened from the Games list: Back or another page takes it away with the page)
   anaShut(); // leaving for another page from the analysis board: the screen under it goes too (its pace counted up to when it was left)
   FLIPPED = false; // a new page: its boards in their own orientation

@@ -257,7 +257,7 @@ async function comingBack({ check, db, device }) {
   };
 
   // (the settings alone do not prove the cards: js/store.js holdsCards reads one small document per opening, by its name)
-  const littleRead = r => r[0] === 'get users/u1/data/app' && r.length > 1 && r.slice(1).every(x => /^get users\/u1\/data\/app\/deck\/cards-\w+$/.test(x)) && new Set(r).size === r.length;
+  const littleRead = r => /^t?get users\/u1\/data\/app$/.test(r[0]) && r.length > 1 && r.slice(1).every(x => /^get users\/u1\/data\/app\/deck\/cards-\w+$/.test(x)) && new Set(r).size === r.length;
   await run('nothing saved elsewhere', [0], async d => {
     await d.open(); await sleep(1500);
     db.data.meta = reversed(db.data.meta); // (a database may hand a map's keys back in another order)
@@ -273,8 +273,8 @@ async function comingBack({ check, db, device }) {
     await d.open(); await sleep(1500);
     await watch(d); await d.net(false); await earn(d, 10); await sleep(600); await d.net(true);
     await settled('a short network drop', d, { xp: 910, solved: 4, cards: '' });
-    const c = await cost(d);
-    check(littleRead(c.reads) && !c.said.includes('Syncing…') && c.same, `coming back, a short network drop: the settings and the card maps read once, no "Syncing…", no redraw (${JSON.stringify(c)})`);
+    const c = await cost(d), last = c.reads.pop(); // (last: the transaction of the save that had waited, which reads the settings before it writes)
+    check(/^tget users\/u1\/data\/app$/.test(last) && littleRead(c.reads) && !c.said.includes('Syncing…') && c.same, `coming back, a short network drop: the settings and the card maps read once, no "Syncing…", no redraw (${JSON.stringify(c)}, last ${last})`);
   });
   await run('a save still on its way', [1500], async d => {
     await d.open();

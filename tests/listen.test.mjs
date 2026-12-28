@@ -1,155 +1,258 @@
-// The settings are written whole, so an open page listens to them (js/store.js listen): what another device saves is merged in before the next save,
-// and a write of a page that has heard nothing lately asks the server first. store.js itself runs here, one copy per device, with a stand-in for
-// js/fb.js; what app.js does with a heard version is the few lines of `device` below (heardMeta).
+// The settings are one document, written whole. A save is a server transaction that merges onto what is there (js/store.js), and an open page listens,
+// to show what another device did; it never writes because of what it heard. store.js itself runs here, one copy and one device database per page,
+// with a stand-in for js/fb.js that behaves as the SDK does: a plain read of a listened document is answered from the listener's view, a transaction
+// reads the server, commits only over what it read and leaves the local copy alone. app.js's own handler of a heard version runs too.
+// CT_LISTEN_TREE=<another tree> runs the same histories over an older version of the app.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { mergeMeta, apartFrom } from '../js/merge.js';
-import { keepDays } from '../js/day.js';
+
+const ROOT = process.env.CT_LISTEN_TREE ? pathToFileURL(resolve(process.env.CT_LISTEN_TREE) + '/') : new URL('../', import.meta.url);
+const read = f => readFileSync(new URL(f, ROOT), 'utf8');
+const MG = await import(new URL('js/merge.js', ROOT));
+const { mergeMeta, apartFrom } = MG;
+const { keepDays } = await import(new URL('js/day.js', ROOT));
 
 const dir = mkdtempSync(join(tmpdir(), 'listen-'));
-const code = readFileSync(new URL('../js/store.js', import.meta.url), 'utf8')
-  .replace("import * as fb from './fb.js';", 'const fb = globalThis.__fb;')
-  .replace(/from '\.\/([^']+)'/g, (m, f) => `from '${new URL('../js/' + f, import.meta.url)}'`);
+const code = read('js/store.js')
+  .replace("import * as fb from './fb.js';", 'const fb = globalThis.__fb; const indexedDB = globalThis.__idb;')
+  .replace(/from '\.\/([^']+)'/g, (m, f) => `from '${new URL('js/' + f, ROOT)}'`);
 writeFileSync(join(dir, 'store.mjs'), code);
 process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
 
 // (store.js's long time limits are not waited for once the tests are over)
 const later = globalThis.setTimeout;
 globalThis.setTimeout = (f, ms, ...args) => { const t = later(f, ms, ...args); if (ms >= 1000) t.unref(); return t; };
-// the device's database, as far as store.js needs it (the look before a write is only made where the journal can keep the write meanwhile)
-const disk = new Map();
-globalThis.indexedDB = { open: () => {
+const clone = x => (x === undefined ? undefined : structuredClone(x));
+const tick = () => new Promise(r => setTimeout(r, 30));
+// a device's database, as far as store.js needs it
+const idbFor = disk => ({ open: () => {
   const req = {};
   setTimeout(() => {
     req.result = { transaction: () => {
       const tx = {};
-      tx.objectStore = () => ({ get: k => { const q = {}; setTimeout(() => { q.result = disk.get(k); q.onsuccess?.(); }); return q; }, put: (v, k) => { disk.set(k, structuredClone(v)); } });
+      tx.objectStore = () => ({ get: k => { const q = {}; setTimeout(() => { q.result = clone(disk.get(k)); q.onsuccess?.(); }); return q; }, put: (v, k) => { disk.set(k, clone(v)); } });
       setTimeout(() => setTimeout(() => tx.oncomplete?.()));
       return tx;
     } };
     req.onsuccess();
   });
   return req;
-} };
+} });
+
 const APP = 'users/u1/data/app';
-const clone = x => structuredClone(x);
-const tick = () => new Promise(r => setTimeout(r, 20));
-// the server: documents, the listeners on them, and (hold) writes on their way, delivered one by one
+// the server: documents and the listeners on them
 const server = new Map(), watchers = new Set();
-let queue = [], hold = false, writes = 0, reads = 0, deafReads = false;
-const snap = (path, d, pending = false, fromCache = false) => ({ exists: d !== undefined, data: () => clone(d), metadata: { pending, fromCache } });
-function deliver(w) {
-  server.set(w.path, w.body); writes++;
-  for (const x of watchers) if (x.path === w.path && !x.who.deaf) x.next(snap(w.path, server.get(w.path), queue.some(q => q.who === x.who && q.path === w.path)));
-  w.done();
+let queue = [], writes = 0;
+const snap = (d, pending = false, fromCache = false) => ({ exists: d !== undefined, data: () => clone(d), metadata: { pending, fromCache } });
+function write(path, body) {
+  if (body === undefined) server.delete(path); else server.set(path, clone(body));
+  writes++;
+  for (const x of watchers) if (x.path === path && !x.who.deaf && !x.who.offline) { x.view = clone(body); x.next(snap(body, queue.some(q => q.who === x.who && q.path === path))); }
 }
-const flush = async () => { while (queue.length) { deliver(queue.shift()); await tick(); } };
+const unavailable = () => Object.assign(new Error('offline'), { code: 'unavailable' });
 const fbFor = who => {
   const ref = path => ({
     path,
-    get: async () => { if (who.noGet) throw Object.assign(new Error('offline'), { code: 'unavailable' }); reads++; return snap(path, server.get(path)); },
+    get: async () => {
+      if (who.offline) throw unavailable();
+      const w = [...watchers].find(x => x.who === who && x.path === path && x.view !== undefined);
+      if (w) return snap(w.view);
+      who.reads++;
+      return snap(server.get(path));
+    },
     getCached: async () => { throw new Error('no copy'); },
-    set: body => new Promise(done => { const w = { path, body: clone(body), done, who }; if (hold) queue.push(w); else queueMicrotask(() => deliver(w)); }),
-    delete: async () => { server.delete(path); },
-    watch: next => { const x = { path, next, who }; watchers.add(x); if (!who.deaf && server.has(path)) queueMicrotask(() => next(snap(path, server.get(path)))); return () => watchers.delete(x); },
+    set: body => new Promise(done => { const w = { path, body: clone(body), done, who }; if (who.offline) queue.push(w); else setTimeout(() => { write(w.path, w.body); w.done(); }, 5); }), // (a timer: writing without end must not starve the test's clock)
+    delete: async () => { write(path, undefined); },
+    watch: next => { const x = { path, next, who, view: undefined }; watchers.add(x); if (!who.deaf && server.has(path)) queueMicrotask(() => { x.view = clone(server.get(path)); next(snap(x.view)); }); return () => watchers.delete(x); },
+    transact: async decide => {
+      for (let i = 0; i < 9; i++) {
+        await tick();
+        if (who.offline) throw unavailable();
+        const was = JSON.stringify(server.get(path) ?? null);
+        who.reads++;
+        const data = JSON.parse(was), body = decide(data);
+        if (!body) return { data, wrote: false };
+        await tick();
+        if (JSON.stringify(server.get(path) ?? null) !== was) continue;
+        write(path, body);
+        if (who.lose > 0) { who.lose--; await who.between?.(); throw unavailable(); }
+        return { data, wrote: true };
+      }
+      throw Object.assign(new Error('contention'), { code: 'aborted' });
+    },
     collection: c => { const q = { doc: id => ref(`${path}/${c}/${id}`), where: () => q, orderBy: () => q, limit: () => q, get: async () => ({ docs: [] }) }; return q; },
   });
-  return { currentUser: async () => ({ uid: 'u1' }), db: { doc: ref } };
+  return { currentUser: async () => ({ uid: 'u1' }), db: { doc: ref }, waitForPendingWrites: async () => { while (queue.some(w => w.who === who)) await tick(); }, bulkSet: async () => {} };
 };
-function reset() {
-  server.clear(); watchers.clear(); disk.clear(); queue = []; hold = false; writes = 0; reads = 0;
-  server.set(APP, { v: 1, xp: { total: 100 }, puz: { rating: 1200, games: 10, solved: 5 } });
-}
+const START = { v: 1, xp: { total: 100, day: 'd', today: 0 }, puz: { rating: 1200, games: 10, solved: 5 } };
+function reset() { server.clear(); watchers.clear(); queue = []; writes = 0; server.set(APP, clone(START)); }
+
 let n = 0;
-// one open page: the settings it holds (meta) and what it does with a heard version
-async function device({ deaf = false, listen = true } = {}) {
-  const who = { deaf, noGet: false, heard: 0 };
+// what app.js does with a heard version, its own code: store.onMetaMoved, or in an older version heardMeta
+function appHandler(S, d) {
+  const app = read('js/app.js');
+  const cut = (start, end) => { const a = app.indexOf(start); assert.ok(a >= 0, start); return app.slice(a, app.indexOf(end, a) + end.length); };
+  const names = { S: d.app, MG, keepDays, store: S, unproven: m => { const { acks, dels, ...r } = m || {}; return r; },
+    keepInPlace: (into, from) => { if (into === from) return; const c = clone(from); for (const k of Object.keys(into)) delete into[k]; Object.assign(into, c); },
+    routed: true, applyResets: () => { d.resets++; }, applyConfig: () => {}, busyAtPage: () => true, routeIdle: () => {}, saveMeta: () => S.saveMeta(d.app.meta) };
+  const body = S.onMetaMoved ? cut('store.onMetaMoved(', '}, keepDays);') : `${cut('function heardMeta(', '\n}\n')}\nstore.listen(heardMeta);`;
+  new Function(...Object.keys(names), `let idleTimer = null;\n${body}`)(...Object.values(names));
+}
+// one open page
+async function device() {
+  const who = { deaf: false, offline: false, reads: 0, lose: 0, between: null };
   globalThis.__fb = fbFor(who);
+  globalThis.__idb = idbFor(new Map());
   const S = await import(pathToFileURL(join(dir, 'store.mjs')).href + '?n=' + ++n);
   await S.open();
   const all = await S.loadAll();
-  const d = { S, who, meta: clone(all.meta) };
+  const d = { S, who, resets: 0, reloads: 0, app: { meta: clone(all.meta) } };
   await S.journalLoad();
-  S.setBase(d.meta);
-  if (listen) S.listen((theirs, base, { behind }) => {
-    who.heard++;
-    d.meta = keepDays(mergeMeta(base, d.meta, theirs, apartFrom(base, d.meta, theirs, S.SESSION)), [d.meta, theirs]);
-    if (behind) S.saveMeta(d.meta);
-  });
+  S.setBase(d.app.meta);
+  S.onNewEpoch?.(() => { d.reloads++; });
+  appHandler(S, d);
+  S.listen?.();
   await tick();
   return d;
 }
 // one puzzle answered
 const answer = (d, rating = 5) => {
-  const m = d.meta;
+  const m = d.app.meta;
   m.xp.total += 10; m.puz.games++; m.puz.solved++; m.puz.rating += rating;
   return d.S.saveMeta(m);
 };
 const stored = d => d.S.unpackDoc(clone(server.get(APP)));
 const counts = m => ({ xp: m.xp.total, games: m.puz.games, solved: m.puz.solved });
+const after = k => ({ xp: 100 + 10 * k, games: 10 + k, solved: 5 + k });
+const quiet = async () => { for (let i = 0; i < 40; i++) { const w = writes; for (let k = 0; k < 6; k++) await tick(); if (writes === w) return; } assert.fail('the writing does not stop'); };
 
-test('this page\'s own save coming back is not heard, and hearing writes nothing', async () => {
+test('this page\'s own save is not merged twice, and hearing writes nothing', async () => {
   reset();
   const phone = await device(), pc = await device();
-  await answer(phone); await tick();
-  assert.equal(phone.who.heard, 0);
-  assert.equal(pc.who.heard, 1);
+  await answer(phone); await quiet();
   assert.equal(writes, 1, 'the computer only took it in');
-  assert.deepEqual(counts(pc.meta), counts(phone.meta));
+  assert.deepEqual(counts(pc.app.meta), after(1));
+  assert.deepEqual(counts(phone.app.meta), after(1));
 });
 
 test('a snapshot from the device\'s copy, or with a write still on its way, is not heard', async () => {
   reset();
   const pc = await device();
   const other = { ...clone(server.get(APP)), xp: { total: 500 } };
-  for (const x of watchers) { x.next(snap(APP, other, true)); x.next(snap(APP, other, false, true)); }
-  assert.equal(pc.who.heard, 0);
-  assert.equal(pc.meta.xp.total, 100);
+  for (const x of watchers) { x.next(snap(other, true)); x.next(snap(other, false, true)); }
+  assert.equal(pc.app.meta.xp.total, 100);
 });
 
 for (const [first, second] of [['phone', 'computer'], ['computer', 'phone']]) {
   test(`${first} answers three, then ${second} one: the save carries all four`, async () => {
     reset();
     const a = await device(), b = await device();
-    for (let i = 0; i < 3; i++) { await answer(a); await tick(); }
-    await answer(b, -7); await tick();
-    assert.deepEqual(counts(stored(a)), { xp: 140, games: 14, solved: 9 });
+    for (let i = 0; i < 3; i++) { await answer(a); await quiet(); }
+    await answer(b, -7); await quiet();
+    assert.deepEqual(counts(stored(a)), after(4));
     assert.equal(stored(a).puz.rating, 1208);
-    assert.deepEqual(counts(a.meta), counts(b.meta));
+    assert.deepEqual(counts(a.app.meta), counts(b.app.meta));
     assert.equal(writes, 4, 'no answer to an answer');
   });
 }
 
-test('both at once, the writes crossing: both are kept, and the writing stops', async () => {
+for (const [name, visible] of [['all three save at once', 3], ['two save at once, the third only listens', 2]]) {
+  test(`three pages, ${name}: exact totals, and one write each`, async () => {
+    for (let round = 0; round < 3; round++) {
+      reset();
+      const ds = [await device(), await device(), await device()];
+      for (let k = 0; k < 3; k++) { await Promise.all(ds.slice(0, visible).map(d => answer(d))); await quiet(); }
+      assert.deepEqual(counts(stored(ds[0])), after(3 * visible));
+      for (const d of ds) assert.deepEqual(counts(d.app.meta), after(3 * visible), `page ${ds.indexOf(d)}`);
+      assert.equal(writes, 3 * visible);
+    }
+  });
+}
+
+test('a listener that hears nothing any more: the save still reads the server and carries the other device\'s', async () => {
   reset();
-  const a = await device(), b = await device();
-  hold = true;
-  answer(a); answer(b); await tick();
-  hold = false;
-  await flush(); await tick(); await tick();
-  assert.deepEqual(counts(stored(a)), { xp: 120, games: 12, solved: 7 });
-  assert.deepEqual(counts(a.meta), { xp: 120, games: 12, solved: 7 });
-  assert.deepEqual(counts(b.meta), { xp: 120, games: 12, solved: 7 });
-  assert.equal(writes, 3, 'the two saves, and one putting back what the second wrote over');
+  const pc = await device(), phone = await device();
+  pc.who.deaf = true; // (its view stays the one it loaded)
+  for (let i = 0; i < 3; i++) { await answer(phone); await quiet(); }
+  await answer(pc); await quiet();
+  assert.deepEqual(counts(stored(pc)), after(4));
+  assert.deepEqual(counts(pc.app.meta), after(4));
+  assert.equal(writes, 4);
 });
 
-test('an answer each on top of two writes that crossed: nothing is counted twice', async () => {
+for (const between of [false, true]) {
+  test(`a save whose answer was lost is counted once${between ? ', also with the other device\'s in between' : ''}`, async () => {
+    reset();
+    const pc = await device(), phone = await device();
+    pc.who.deaf = true;
+    let gone; const lost = new Promise(r => { gone = r; });
+    pc.who.between = async () => { if (between) { await answer(phone); await quiet(); } setTimeout(gone, 100); };
+    pc.who.lose = 1;
+    await answer(pc); await lost; // (the save has failed: now it is tried again)
+    pc.S.retryAll?.(); await quiet();
+    assert.deepEqual(counts(stored(pc)), after(between ? 2 : 1));
+    assert.deepEqual(counts(pc.app.meta), after(between ? 2 : 1));
+    await answer(pc); await quiet(); // (and the next answer builds on it)
+    assert.deepEqual(counts(stored(pc)), after(between ? 3 : 2));
+  });
+}
+
+test('offline: the answers wait, the other device\'s are kept, and nothing is counted twice', async () => {
+  reset();
+  const pc = await device(), phone = await device();
+  pc.who.offline = true;
+  await answer(pc); await answer(pc); await quiet();
+  await answer(phone); await quiet();
+  assert.deepEqual(counts(stored(pc)), after(1));
+  pc.who.offline = false;
+  pc.S.retryAll(); await quiet();
+  assert.deepEqual(counts(stored(pc)), after(3));
+  assert.deepEqual(counts(pc.app.meta), after(3));
+});
+
+for (const how of ['erase', 'restore']) {
+  for (const hearing of [true, false]) {
+    test(`${how} on one device while another is open${hearing ? '' : ' and hears nothing'}: it does not write its old state back`, async () => {
+      reset();
+      const a = await device(), b = await device();
+      await answer(b); await quiet();
+      b.who.deaf = !hearing;
+      if (how === 'erase') await a.S.eraseProfile();
+      else await a.S.importBackup({ app: 'chess-trainer', meta: { ...START, xp: { total: 7 } }, games: [], reviews: [], deck: [] });
+      await quiet();
+      const left = clone(server.get(APP));
+      await answer(b); await quiet(); // (an answer in the drill that was open)
+      assert.deepEqual(clone(server.get(APP)), left, 'what the erase or restore left stays');
+      assert.equal(b.reloads, 1, 'and the other page loads again');
+    });
+  }
+}
+
+test('an opening reset on another device is applied by the page that hears it', async () => {
   reset();
   const a = await device(), b = await device();
-  hold = true;
-  answer(a); answer(b); await tick();
-  deliver(queue.shift()); await tick(); // (the first save lands)
-  deliver(queue.shift()); await tick(); // (the second, made without it, lands on top)
-  answer(a); answer(b); await tick();
-  hold = false;
-  await flush(); await tick(); await tick();
-  assert.deepEqual(counts(stored(a)), { xp: 140, games: 14, solved: 9 });
-  assert.deepEqual(counts(a.meta), { xp: 140, games: 14, solved: 9 });
-  assert.deepEqual(counts(b.meta), { xp: 140, games: 14, solved: 9 });
+  a.app.meta.opReset = { london: 5 };
+  await a.S.saveMeta(a.app.meta); await quiet();
+  assert.deepEqual(b.app.meta.opReset, { london: 5 });
+  assert.ok(b.resets >= 1);
+});
+
+test('a save written over by a page that never had it (an older app) is not answered with a write; the next save carries both', async () => {
+  reset();
+  const loaded = clone(server.get(APP));
+  const pc = await device();
+  await answer(pc); await quiet();
+  write(APP, { ...loaded, xp: { total: 125 }, acks: { 'old.page': Date.now() } });
+  await quiet();
+  assert.equal(writes, 2);
+  assert.equal(pc.app.meta.xp.total, 135);
+  await answer(pc); await quiet();
+  assert.equal(stored(pc).xp.total, 145);
+  assert.equal(stored(pc).puz.games, 12);
 });
 
 test('the merge after being offline adds two equal counts, and not one that arrived', () => {
@@ -162,56 +265,14 @@ test('the merge after being offline adds two equal counts, and not one that arri
   assert.equal(apartFrom(base, { ...ours, acks: { pc: 2, phone: 1, old: 3 } }, { ...theirs, acks: { pc: 1, phone: 2, old: 3 } }, 'pc'), false);
 });
 
-test('a listener that lags: the save asks the server first, one read, and carries both', async () => {
-  reset();
-  const phone = await device(), pc = await device({ deaf: true });
-  for (let i = 0; i < 3; i++) { await answer(phone); await tick(); }
-  reads = 0;
-  await answer(pc); await tick();
-  assert.equal(reads, 1);
-  assert.deepEqual(counts(stored(pc)), { xp: 140, games: 14, solved: 9 });
-  assert.equal(writes, 4);
-});
-
-test('a page that has just heard from the server does not ask before it writes', async () => {
-  reset();
-  const pc = await device();
-  reads = 0;
-  for (let i = 0; i < 5; i++) { await answer(pc); await tick(); }
-  assert.equal(reads, 0);
-});
-
-test('a catch-up has just read the settings: the writes it lets go do not read them again', async () => {
-  reset();
-  const pc = await device({ deaf: true });
-  pc.S.holdWrites(pc.S.serverBase());
-  answer(pc);
-  reads = 0;
-  await pc.S.nothingNew(pc.S.serverBase(), {});
-  pc.S.releaseWrites((coll, id, body) => body); await tick();
-  assert.equal(reads, 1);
-  assert.equal(stored(pc).puz.games, 11);
-});
-
-test('offline, the write goes as before: the look that fails does not hold it', async () => {
-  reset();
-  const pc = await device({ deaf: true });
-  pc.who.noGet = true;
-  await answer(pc); await tick();
-  assert.equal(stored(pc).puz.games, 11);
-});
-
-test('a save written over by a page that never had it (an older app) is put back, once', async () => {
-  reset();
-  const loaded = clone(server.get(APP));
-  const pc = await device();
-  await answer(pc); await tick();
-  // the older app: loaded before that save, writes its own answer over the whole document, with proofs of its own
-  deliver({ path: APP, who: {}, done: () => {}, body: { ...loaded, xp: { total: 125 }, acks: { 'old.page': Date.now() } } });
-  await tick(); await tick();
-  assert.equal(stored(pc).xp.total, 135);
-  assert.equal(stored(pc).puz.games, 11);
-  assert.equal(writes, 3);
+test('the day\'s counts of two devices add up: each what it did since they were one', () => {
+  const day = (puzzles, ref, extra = {}) => ({ daily: { date: '2026-01-02', puzzles, ref, ...extra } });
+  const got = mergeMeta(day(2, 1), day(5, 1, { blockSecs: { a: 30 } }), day(4, 3, { newBy: { x: 2 } }), true).daily;
+  assert.deepEqual(got, { date: '2026-01-02', puzzles: 7, ref: 3, blockSecs: { a: 30 }, newBy: { x: 2 } });
+  assert.equal(mergeMeta(day(0, 0), day(1, 0), day(1, 0), true).daily.puzzles, 2); // (both equal and apart: two, not one)
+  assert.equal(mergeMeta({ daily: { date: '2026-01-01', puzzles: 9 } }, day(1, 0), day(2, 0), true).daily.puzzles, 3); // (a day that began since the base)
+  assert.equal(mergeMeta(null, day(5, 0), day(4, 0)).daily.puzzles, 5); // (no base known: the shared part must not be counted twice)
+  assert.equal(mergeMeta({ xp: { total: 1 } }, day(5, 0), day(4, 0), true).daily.puzzles, 5);
 });
 
 test('a drill\'s record with no answer in it (made by opening the drill) does not stand against the other device\'s', () => {

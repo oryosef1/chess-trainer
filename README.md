@@ -619,24 +619,28 @@ repeated. So that the settings tell of a deck change too (a wrong answer or a ca
 `store.onDeckSave`). Without the catch-up the next write of the settings or of a card map replaced what another device had saved meanwhile
 (`e2e/gaps.mjs`, two devices and coming back).
 
-**Two devices open at once** (`store.listen`, started by the first screen; `heardMeta` in `js/app.js`). The settings (today's counts, ratings, preferences)
-are one document, written whole, so an open page listens to it. A version it has neither written nor merged (never its own write coming back, never a
-snapshot from the device's copy or with a write still on its way) is merged in three ways, against the newest version this page has had whose writes
-(`acks`) it all holds, so the next save carries both. Hearing alone writes nothing. When what was heard lacks a save of this page (written over, or
-still on its way), the merged settings are saved; the other page then finds its own in them and writes nothing back. The merge fills the objects
-already there (`keepInPlace`), so a drill goes on with the same ones; it is never drawn again (`routeIdle`). The listener stops while the page is
-hidden. A save by a page that has heard nothing for 60 s asks the server first (one read, at most 4 s; offline and without the device's database, the
-write goes as before). This is a look, not a transaction: two writes within that moment can still cross, and the page whose save is missing puts it
-back if it is open. A heard `deckAt` means cards or items changed too: at the next touch here, not within 10 minutes of the last full read, the page
-catches up as above. A device that has heard another one reads its whole profile at its next start.
+**The settings are saved in a transaction.** They (today's counts, ratings, preferences) are one document, written whole, so every save reads the
+server's version first (`commitMeta` in `js/store.js`): the version this page last had is written over as it is, any other is merged with ours three
+ways, from the version both grew from, and the result is this page's new base. A save whose answer was lost finds its number in `acks` and is not
+counted again. Writes the SDK still holds (an older version's, a page's without its database) are waited for first. A transaction does not work
+offline or without an answer (15 s): the save stays in the journal and goes the same way later. Where the device's database does not work it is a
+plain write, as only the SDK's queue can keep it there; such a page can replace a save it has not heard of yet. A transaction leaves the SDK's local
+copy as it was, so the listener brings it up to date, or the document is read. Tabs of one device take over each other's kept saves at a start: a
+layer keeps a list of what it took over (`taken`), so that work is counted once whichever tab's save arrives.
+**Two devices open at once** (`store.listen`, started by the first screen; `store.onMetaMoved` in `js/app.js`): an open page listens to the settings
+and takes in another session's version by the same rule, filling the objects already there (`keepInPlace`), so a drill goes on with the same ones and
+is never drawn again. It drops the cards of an opening started over elsewhere. It never writes; it stops while the page is hidden. A heard `deckAt`
+means cards or items changed too: at the next touch here, not within 10 minutes of the last full read, the page catches up as above.
+**Erase and restore** stamp the settings with a new `epoch`. A page that meets a newer one (in a save or by the listener) drops what it has not saved,
+its journal too, and loads again; nothing is merged across epochs.
 
-What a merge of two devices' answers gives: XP (total and today) and the puzzle, calculation and rush totals add the work of both (where the common
-version has that total and, for today's XP, that day); the day's counts (`daily.*`) keep the larger number, so of answers given before either page
-heard the other, the smaller side's are not in today's counts; a rating both changed is this device's, except that a record with no rated answer (made
-by opening a drill) gives way to a real one. Two equal totals count as two pieces of work when the server's copy holds none of this page's writes
-since the common version (`apartFrom`, `js/merge.js`). Cards, deck items, reviews, games and own openings are not listened to: two devices in use within the same 10 minutes can
-still replace those documents. An older version of the app does not listen, and writes over what it has not seen; an open newer page that had saved
-something puts its own back.
+What a merge of two devices' answers gives: XP (total and today), the puzzle, calculation and rush totals and the day's counts (`DAY_COUNT` in
+`js/merge.js`) add the work of both, where the common version has that total (the day's counts: a day record); other `daily`, best and streak values
+keep the larger number; a rating both changed is this device's, except that a record with no rated answer (made by opening a drill) gives way to a
+real one. Cards, deck items, reviews, games and own openings are not listened to: two devices in use within the same 10 minutes can still replace
+those documents. An older version of the app writes the settings without reading them and does not know `epoch`: what it writes over comes back only
+with the next save of a newer page that had it, and after an erase or a restore it can put its old state back, as before.
+`tests/listen.test.mjs` and `tests/settings-sim.test.mjs` (random histories of 2 to 4 pages: every answer counted once, and the writing stops).
 
 `CT_E2E=slownet npm run e2e` (slow 4G, lossy, Firestore hanging, the sign-in check hanging, a fresh device and the way out; a stale start where the
 other device saved newer cards and settings; an offline session closed and reopened; a partial copy; the sign-in answers).

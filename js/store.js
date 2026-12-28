@@ -16,7 +16,7 @@ export const currentProfile = () => { try { return localStorage.getItem('profile
 export function switchProfile(id) { try { localStorage.setItem('profile1', id); } catch (e) { /* no storage */ } }
 import * as fb from './fb.js';
 import { PAGE_START, nextPageSize } from './pagesize.js';
-import { equalDoc, mergeCards, same } from './merge.js';
+import { apartFrom, equalDoc, mergeCards, mergeMeta, same } from './merge.js';
 import { mergeOwn, isOwnDoc } from './own.js';
 export let user = null;
 // Signed in with Google: progress lives in Firestore under users/<uid>/data/...
@@ -172,9 +172,10 @@ async function fromServer(onMeta, onProgress, asked) {
 async function readMeta() {
   const was = (fullRec() || {}).part, mark = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   setPart(mark);
-  const m = await withTimeout(base.get(), 30000, 'Loading your progress');
+  // (while the settings are listened to, a plain read is answered by the listener, also by one that hears nothing: a transaction asks the server)
+  const ask = live && live.off && base.transact ? base.transact(() => null).then(r => ({ exists: r.data !== null, data: () => r.data })) : base.get();
+  const m = await withTimeout(ask, 30000, 'Loading your progress');
   if (m.metadata && m.metadata.fromCache) throw { code: 'unavailable', message: 'only an old copy of your progress was available' };
-  if (live && !(m.metadata && m.metadata.pending)) live.at = Date.now(); // (the server's word, to be merged: the writes held for it need not ask again)
   return { meta: m.exists ? adopt(m.data()) : null, own: !!(m.metadata && m.metadata.pending), mark, was };
 }
 const setPart = v => { const r = fullRec(); if (!r) return; if (v) r.part = v; else delete r.part; putRec(r); };
@@ -373,7 +374,8 @@ export function releaseWrites(fix) {
 const jKeys = () => { const u = user ? user.uid : ''; return [cacheKey('journal2:' + u), cacheKey('journal:' + u)]; };
 function persistSoon() { clearTimeout(jTimer); jTimer = setTimeout(persistNow, 300); }
 let claims = [], claimed = false; // the layers journalLoad gave to the app; claimed: the app has merged them (journalTaken)
-const remember = (n, raw) => { hist = [...hist.filter(h => h.sent).slice(-4), { n, raw, sent: false }]; know(unpackDoc(raw)); };
+// (a few that were never sent stay too: another page may have taken one over, persistNow)
+const remember = (n, raw) => { hist = [...[...hist.filter(h => h.sent).slice(-8), ...hist.filter(h => !h.sent).slice(-8)].sort((a, b) => a.n - b.n), { n, raw, sent: false }]; };
 let written = Promise.resolve();
 function persistNow() {
   clearTimeout(jTimer); jTimer = null;
@@ -386,8 +388,9 @@ function persistNow() {
         if (c.old !== undefined) { if (JSON.stringify(old) === c.old) out.push([oldKey, null]); continue; } // (an older version's tab wrote it since: it stays)
         const l = rec.layers[c.sid]; if (!l) continue;
         l.docs = l.docs.filter(d => d.n > c.n); // (that page is still open and wrote again meanwhile)
-        if (l.docs.length) { l.base = c.base || l.base; l.sent = (l.sent || []).filter(x => x.n > c.n); } else delete rec.layers[c.sid];
-        rec.took[c.sid] = { n: c.n, base: c.base };
+        // (its base stays the server version it was: the server may not have the taken work yet. What was taken counts as a save of that page's)
+        if (l.docs.length) l.sent = [...(c.base && same(l.base, c.from) ? [{ n: c.n, body: c.base }] : []), ...(l.sent || []).filter(x => x.n > c.n)]; else delete rec.layers[c.sid];
+        rec.took[c.sid] = { n: c.n };
       }
       claims = []; claimed = false;
     }
@@ -395,11 +398,15 @@ function persistNow() {
     const took = rec.took[SESSION];
     if (took) {
       for (const [k, d] of journal) if (d.n <= took.n) journal.delete(k);
-      if (took.base && !(((journalBase || {}).acks || {})[SESSION] > took.n)) journalBase = took.base;
+      // What was taken counts as sent: the server may get it (from the other page), `acks` in its version say when, and this page's next changes
+      // are then measured from it (hist, kept on top of the base by meet). The base stays: until then these changes are in what this page writes.
+      for (const h of hist) if (h.n === took.n) h.sent = true;
       delete rec.took[SESSION];
     }
     const docs = [...journal.values()];
-    if (docs.length) rec.layers[SESSION] = { n: Math.max(...docs.map(d => d.n)), base: journalBase, docs, sent: hist.filter(h => h.sent).map(h => ({ n: h.n, body: unpackDoc(h.raw) })) };
+    // (`taken`: a page that merges this layer must know which saves of pages before this one it holds, as long as the base does not)
+    const held = taken.filter(c => (acksOf(journalBase)[c.sid] || 0) < c.saves[c.saves.length - 1].n).slice(-TAKEN);
+    if (docs.length) rec.layers[SESSION] = { n: Math.max(...docs.map(d => d.n)), base: journalBase, docs, sent: hist.filter(h => h.sent).map(h => ({ n: h.n, body: unpackDoc(h.raw) })), ...(held.length ? { taken: held } : {}) };
     else delete rec.layers[SESSION];
     rec.took = Object.fromEntries(Object.entries(rec.took).sort((a, b) => b[1].n - a[1].n).slice(0, 20));
     out.push([key, Object.keys(rec.layers).length || Object.keys(rec.took).length ? rec : null]);
@@ -415,45 +422,99 @@ export async function journalLoad(ms = IDB_MS) {
   const got = await within(dbRead(jKeys()).catch(() => null), ms, null);
   if (!got) return null;
   const [rec, old] = got, found = [];
-  claims = []; claimed = false;
+  claims = []; claimed = false; taken = [];
   if (old) {
     for (const l of [...(old.older || []), old]) if (l.docs && l.docs.length) found.push({ base: l.base, docs: l.docs });
     claims.push({ old: JSON.stringify(old) });
   }
   for (const [sid, l] of Object.entries((rec && rec.layers) || {}).sort((a, b) => a[1].n - b[1].n)) {
     if (sid === SESSION || !l.docs || !l.docs.length) continue;
-    found.push({ base: l.base, docs: l.docs, sent: l.sent || [] });
+    found.push({ base: l.base, docs: l.docs, sent: l.sent || [], taken: l.taken || [] });
     const m = l.docs.find(d => d.key === 'meta' && !d.body.__delete);
-    claims.push({ sid, n: l.n, base: m ? unpackDoc(m.body) : null });
+    claims.push({ sid, n: l.n, base: m ? unpackDoc(m.body) : null, from: l.base });
+    const saves = [...(l.sent || []).filter(x => !m || x.n < m.n), ...(m ? [{ n: m.n, body: unpackDoc(m.body) }] : [])];
+    taken.push(...(l.taken || []), ...(saves.length ? [{ sid, base: l.base || {}, saves }] : [])); // (what it took over is in its saves too)
   }
   return found.length ? found : null;
 }
+// The newest server version there is: the one the start loaded, or one a layer stands on. This device's copy can be the older of the two (a
+// transaction does not update it), and a kept change merged onto that would be counted again when the server's version is heard.
+export function newestMeta(meta, layers) {
+  let out = meta;
+  for (const l of layers || []) if (l.base && covers(acksOf(l.base), acksOf(out)) && !covers(acksOf(out), acksOf(l.base))) out = l.base;
+  return out;
+}
 // called by the app right after it has merged the layers and written the result (the same turn)
 export function journalTaken() { if (claims.length) { claimed = true; persistSoon(); } }
+// ---- the settings are saved in a transaction ----
+// They are one document, written whole, so a write made without seeing what another device saved would replace it. Every save therefore reads the
+// server's settings T in the same transaction: T the version this page last had (`journalBase`) -> ours are written as they are; else ours are merged
+// onto T (js/merge.js, three ways from the version both grew from). The server's settings are one line of versions and nothing has to be put back.
+// An answer that was lost does not count the write twice: T's `acks` say that it is there. Offline, or with no answer, the save stays in the journal
+// and in the queue and goes the same way later. Without the device's database (idbWorks) it is a plain write: only the SDK's queue can keep it there.
+const TX_MS = 15000, SDK_MS = 5000;
+const json = o => JSON.parse(JSON.stringify(o));
+// writes the SDK still has (an older version's, or a page's without its database) land first, else they would land on top of ours. Until they have,
+// nothing goes (no answer in SDK_MS -> tried again; the journal has ours meanwhile). Twice: also what came in during the first wait
+async function sdkFlushed() {
+  if (!fb.waitForPendingWrites) return;
+  for (let i = 0; i < 2; i++) await withTimeout(fb.waitForPendingWrites(), SDK_MS, 'Sending your progress');
+}
+// -> null: not now (a merge holds the writes). Else { n: this page's latest write the server has, doc: the server's settings as read or written }
+async function commitMeta(ref) {
+  await sdkFlushed();
+  let wrote = null, there = null;
+  const r = await withTimeout(ref.transact(cur => { // (runs again when the document was written meanwhile)
+    wrote = there = null;
+    if (!ready || holding) return null;
+    const mine = hist[hist.length - 1], t = cur ? unpackDoc(cur) : null;
+    if (!mine) { there = { n: lastN, doc: t }; return null; } // (nothing of ours is left to send)
+    if (t && (epochOf(t) > epochOf(journalBase) || (acksOf(t)[SESSION] || 0) >= mine.n)) { there = { n: acksOf(t)[SESSION] || 0, doc: t }; return null; }
+    let out = unpackDoc(mine.raw);
+    // (a version of an older epoch is what a page that does not know of the erase or restore wrote back: ours replace it, unmerged)
+    if (t && epochOf(t) === epochOf(out) && !(journalBase && equalDoc(t, journalBase))) out = rebaser(t, commonOf(t))(out);
+    if (out.acks) out.acks = pruneAcks(out.acks);
+    if (out.dels) out.dels = Object.fromEntries(latest(out.dels, DELS_KEPT));
+    mine.sent = true; persistNow();
+    wrote = { n: mine.n, doc: json(out) };
+    return pack(wrote.doc);
+  }), TX_MS, 'Saving your progress');
+  return (r.wrote && wrote) || there;
+}
 async function pump(key) {
   const q = queue.get(key);
   if (!q || q.running || !q.body) return;
   if (holding && heldKey(key)) return;
   q.running = true; clearTimeout(q.timer);
-  let body = q.body; q.body = null; emit();
-  if (key === 'meta' && !body.__delete && live && idbWorks && Date.now() - live.at > LOOK_AFTER) {
-    await look(q.ref);
-    if (q.body) { body = q.body; q.body = null; } // (what was heard is merged and saved: that goes in this one's place)
-    if (holding) { q.body = body; q.running = false; return; } // (a merge began meanwhile: it releases this)
-  }
-  if (key === 'meta') for (const h of hist) if (h.raw === body) h.sent = true;
+  const body = q.body; q.body = null; emit();
+  const inTx = key === 'meta' && !body.__delete && !!q.ref.transact && idbWorks;
+  if (key === 'meta' && !inTx) for (const h of hist) if (h.raw === body) h.sent = true;
+  const at = moves;
   try {
-    if (body.__delete) await q.ref.delete(); else await q.ref.set(body);
+    let got = null;
+    if (inTx) got = await commitMeta(q.ref);
+    else if (body.__delete) await q.ref.delete(); else await q.ref.set(body);
+    if (inTx && !got) { keep(key, q, body); q.running = false; emit(); return; } // (releaseWrites sends it)
     q.tries = 0; q.err = null; lastError = null;
-    const j = journal.get(key); if (j && j.body === body) { journal.delete(key); persistSoon(); }
-    if (key === 'meta' && !body.__delete) {
-      const sent = unpackDoc(body), n = (sent.acks || {})[SESSION] || 0;
-      if (!(((journalBase || {}).acks || {})[SESSION] > n)) journalBase = sent; // (only forward)
-      hist = hist.filter(h => h.n > n); persistSoon();
+    if (inTx) {
+      if (got.doc) meet(got.doc);
+      hist = hist.filter(h => h.n > got.n);
+      const j = journal.get(key); if (j && j.n <= got.n && !holding) { journal.delete(key); if (q.body === j.body) q.body = null; }
+      persistSoon();
+      // a transaction leaves the SDK's local copy as it was: the listener brings it up to date, without one it is read
+      if (!(live && live.off) && ready) q.ref.get?.().catch(() => {});
+    } else {
+      const j = journal.get(key); if (j && j.body === body) { journal.delete(key); persistSoon(); }
+      if (key === 'meta' && !body.__delete) {
+        const sent = unpackDoc(body), n = (sent.acks || {})[SESSION] || 0;
+        if (moves === at && !(((journalBase || {}).acks || {})[SESSION] > n)) { journalBase = sent; know(sent); } // (only forward)
+        hist = hist.filter(h => h.n > n); persistSoon();
+      }
     }
   } catch (e) {
-    lastError = q.err = e;
-    if (!q.body) q.body = body; // keep it, unless a newer body already replaced it
+    // a transaction that found no server is tried again and says nothing: the screen shows Saving, as for a plain write that has not arrived
+    if (!inTx || !e || !e.code || fatal(e)) lastError = q.err = e;
+    keep(key, q, body);
     q.tries++;
     if (!fatal(e)) q.timer = setTimeout(() => pump(key), Math.min(60000, 2000 * 2 ** q.tries));
   }
@@ -462,8 +523,10 @@ async function pump(key) {
   if (!q.body && !q.running) queue.delete(key);
   emit();
 }
+// a write that did not go: kept, unless a newer body already replaced it (the journal's is the one merged onto what was heard meanwhile)
+function keep(key, q, body) { if (!q.body) { const j = key === 'meta' && journal.get(key); q.body = j ? j.body : body; } }
 function enqueue(key, ref, body, jr, n) {
-  if (jr && heldKey(key)) { journal.set(key, { key, coll: jr[0], id: jr[1], body, sid: SESSION, n }); persistSoon(); }
+  if (jr && heldKey(key)) { journal.set(key, { key, coll: jr[0], id: jr[1], body, sid: SESSION, n }); if (key === 'meta') persistNow(); else persistSoon(); }
   let q = queue.get(key);
   if (!q) queue.set(key, q = { ref, body: null, running: false, tries: 0, timer: null });
   // The SDK keeps a write it was handed (its persistent cache outlives the page), not one still waiting here behind another; offline that other one
@@ -493,26 +556,21 @@ export function saveMeta(meta) {
   if (!ready) return Promise.resolve();
   if (mode !== 'db') { mem.meta = JSON.parse(JSON.stringify({ ...meta, v: SCHEMA })); return Promise.resolve(); }
   const n = writeNo();
-  metaN = n;
   meta.acks = pruneAcks({ ...meta.acks, [SESSION]: n });
   if (meta.dels || Object.keys(dels).length) meta.dels = Object.fromEntries(latest({ ...meta.dels, ...dels }, DELS_KEPT));
   const raw = pack(JSON.parse(JSON.stringify({ ...meta, v: SCHEMA })));
   remember(n, raw);
   return enqueue('meta', base, raw, [null, 'meta'], n);
 }
-// ---- the settings are listened to ----
-// They are written whole, so a page that has not seen what another device saved would replace it with its next save. An open page therefore listens
-// to them (app.js listen): a version this page has neither written nor merged goes to the app, which merges it three ways against the newest
-// version both grew from, so the next save carries both. That version is found by `acks`: the newest one here whose writes the heard one all holds.
-// A write of the settings by a page that has heard nothing for LOOK_AFTER (just woken, a poor link) asks the server first, one read. A link that
-// gives no answer within LOOK_MS does not hold the write back: offline writing, the journal and held writes are as without all this. Without the
-// device's database (idbWorks) it does not ask: there the SDK's queue is all that keeps a write, so it is handed over at once, as ever.
-export const LOOK_AFTER = 60000, LOOK_MS = 4000;
-const KNOWN = 24;
-let known = []; // settings versions this page has had (read, merged or written), oldest first; the first one stays
-let live = null; // { heard(theirs, base, info), off, at (the server's word last came), skipped }
-let metaN = 0; // the number (acks) of this page's latest settings write
-let shut = false; // unlisten: an erase or a restore is under way, and the page loads again after it
+// ---- what the server has, and ours on top of it ----
+// `journalBase` is the server version that everything of ours (the app's settings, the queued write, the journal's, the saves not yet answered) stands
+// on. meet(T) moves it to a version T the server has: from a transaction, from the listener, from a full read. Ours are merged over from the version
+// both grew from: our own write when T holds it, else the base, when T holds every write the base does (`acks`). Only a version written without
+// reading (an older version of the app, a plain write the SDK had kept) does not: then the newest version here that it holds all of.
+const KNOWN = 24, TAKEN = 6;
+let known = []; // server versions this page has had, oldest first; the first one stays
+let taken = []; // the saves of other pages of this device that this one (or one it took over) merged at its start: [{ sid, base, saves: [{ n, body }] }]
+let moves = 0; // how often meet moved the base
 function know(doc) { known.push(doc); if (known.length > KNOWN) known.splice(1, 1); }
 const acksOf = d => (d && d.acks) || {};
 // does a version with the proofs `t` hold every write that one with the proofs `v` holds? (a full list has dropped its oldest)
@@ -520,38 +578,94 @@ const covers = (t, v) => {
   const floor = Object.keys(t).length >= ACK_SESSIONS ? Math.min(...Object.values(t)) : 0;
   return Object.entries(v).every(([s, n]) => (t[s] !== undefined ? t[s] >= n : s !== SESSION && n < floor));
 };
-// a version from the server (not from the device's copy, none of this page's writes still on their way)
-function hear(data) {
-  const t = unpackDoc(data), acks = acksOf(t);
-  if (known.some(k => equalDoc(acksOf(k), acks) && equalDoc(k, t))) return; // (this page's own write coming back, or nothing new)
-  if (holding || !ready) { live.skipped = true; return; } // (a merge is on its way and reads the server itself)
-  let from = null;
-  for (let i = known.length - 1; i >= 0 && !from; i--) if (covers(acks, acksOf(known[i]))) from = known[i];
-  from = from || known[0] || null;
-  const info = { behind: (acks[SESSION] || 0) < metaN }; // (it lacks a write of ours: written over, or not there yet. The merged settings are to be saved)
-  journalBase = t; know(t); persistSoon();
-  setPart('heard' + Date.now().toString(36)); // (the settings in this device's copy are now newer than its games and cards: the next start reads all)
-  live.heard(JSON.parse(JSON.stringify(t)), from, info);
+// a save of another page that this one took over and the server (proofs `has`) has too: ours and theirs both hold it, so the common version does
+export function withTaken(doc, has, list = taken) {
+  for (const c of list || []) {
+    const t = has[c.sid] || 0, had = acksOf(doc)[c.sid] || 0;
+    const s = t > had && c.saves.filter(x => x.n <= t).pop();
+    if (!s || s.n <= had) continue;
+    if (covers(acksOf(s.body), acksOf(doc))) { doc = s.body; continue; }
+    // what both hold already: that save of c, and the saves of yet other pages that the two took over
+    const from = c.saves.filter(x => x.n <= had).pop(), mine = acksOf(doc);
+    const both = Object.fromEntries(Object.entries(acksOf(s.body)).filter(([k]) => k !== c.sid && mine[k]).map(([k, n]) => [k, Math.min(n, mine[k])]));
+    doc = mergeMeta(withTaken(from ? from.body : c.base, both, list.filter(x => x !== c)), doc, s.body, true);
+  }
+  return doc;
 }
+// -> { doc: the version ours and `t` grew from, exact: every write it lacks is one side's only }
+function commonOf(t) {
+  const b = journalBase, has = acksOf(t), mine = has[SESSION] || 0;
+  if (mine > (acksOf(b)[SESSION] || 0)) { const h = hist.find(x => x.n === mine); if (h) return { doc: unpackDoc(h.raw), exact: true }; }
+  if (!b) return { doc: {}, exact: false };
+  if (covers(has, acksOf(b))) return { doc: withTaken(b, has), exact: true };
+  for (let i = known.length - 1; i >= 0; i--) if (covers(has, acksOf(known[i]))) return { doc: withTaken(known[i], has), exact: false };
+  return { doc: withTaken(known[0] || b, has), exact: false };
+}
+let movedHook = null, tidy = m => m;
+// f(rebase, { theirs, base }): the base moved, rebase(settings) -> the app's settings on top of the new one. fix(merged, sides): applied to every such merge
+export const onMetaMoved = (f, fix) => { movedHook = f; if (fix) tidy = fix; };
+// (a copy of t goes in: the merge may hand it back as it is, and tidy changes what it is given)
+const rebaser = (t, common) => local => (equalDoc(t, common.doc) ? local : tidy(mergeMeta(common.doc, local, json(t), common.exact || apartFrom(common.doc, local, t, SESSION)), [local, t]));
+function meet(t) {
+  if (!ready) return;
+  const b = journalBase;
+  if (epochOf(t) > epochOf(b)) return newEpoch();
+  if (epochOf(t) < epochOf(b) || (b && equalDoc(t, b))) return;
+  if (b && covers(acksOf(b), acksOf(t)) && !covers(acksOf(t), acksOf(b))) return; // (older than what we have)
+  const common = commonOf(t), rebase = rebaser(t, common), done = acksOf(t)[SESSION] || 0, moved = new Map();
+  const over = raw => { if (!moved.has(raw)) moved.set(raw, pack(json(rebase(unpackDoc(raw))))); return moved.get(raw); };
+  hist = hist.filter(h => h.n > done);
+  for (const h of hist) h.raw = over(h.raw);
+  const q = queue.get('meta'), j = journal.get('meta');
+  if (j && j.body && !j.body.__delete) {
+    if (j.n <= done && !holding) { journal.delete('meta'); if (q && q.body === j.body) q.body = null; }
+    else { const body = over(j.body); if (q && q.body === j.body) q.body = body; j.body = body; }
+  }
+  journalBase = t; know(t); moves++; persistSoon();
+  const { acks: a1, dels: d1, ...was } = common.doc, { acks: a2, dels: d2, ...now } = t;
+  if (!equalDoc(was, now)) setPart('heard' + Date.now().toString(36)); // (the settings are now newer than this device's games and cards: the next start reads all)
+  if (movedHook) try { movedHook(rebase, { theirs: json(t), base: json(common.doc) }); } catch (e) { console.error('merge', e); }
+}
+export const meetServer = meta => { if (meta) meet(unpackDoc(meta)); };
+// ---- erase and restore ----
+// They stamp the settings with a new `epoch`. A page that meets a newer one than its base's holds progress that was erased or replaced: it drops what
+// it has not saved (its journal too) and loads again. Nothing is merged across epochs. (An older version of the app does not know the stamp.)
+const epochOf = d => (d && d.epoch) || 0;
+export const layerEpoch = l => Math.max(epochOf(l.base), ...l.docs.filter(d => d.key === 'meta' && !d.body.__delete).map(d => epochOf(unpackDoc(d.body))));
+let leaving = false, reloadPage = () => globalThis.location?.reload?.();
+export const onNewEpoch = f => { reloadPage = f; };
+// nothing more of this page is written (-> the journal's layers of this page are the caller's to remove)
+function dropWrites() {
+  deferred.clear(); clearTimeout(flushTimer); flushTimer = null;
+  for (const q of queue.values()) { q.body = null; clearTimeout(q.timer); }
+  queue.clear(); journal.clear(); hist = []; dels = {}; claims = []; taken = []; holding = false; clearTimeout(jTimer); jTimer = null; emit();
+}
+function newEpoch() {
+  if (leaving) return;
+  leaving = true; ready = false; unlisten(); dropWrites();
+  try { localStorage.removeItem(fullKey()); } catch (e) { /* no storage */ } // (the copy on this device is of what was erased: the server is read)
+  const [key] = jKeys();
+  written = dbUpdate([key], ([rec]) => { if (!rec) return []; delete rec.layers[SESSION]; return [[key, rec]]; }).catch(() => false);
+  within(written, IDB_MS, false).then(() => reloadPage());
+}
+// ---- the settings are listened to, to show what another device did ----
+// The listener never writes: what it hears is merged into the page (meet), and the page's next save is measured against it.
+let live = null; // { off, skipped }
+let shut = false; // unlisten: an erase or a restore is under way, and the page loads again after it
 const fresh = s => !(s.metadata && (s.metadata.fromCache || s.metadata.pending));
+function hear(data) {
+  if (holding) { live.skipped = true; return; } // (a merge is on its way and reads the server itself)
+  meet(unpackDoc(data));
+}
 function watchOn() {
   if (!live || live.off || !base.watch || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
-  live.at = 0;
-  live.off = base.watch(s => {
-    if (!live) return;
-    if (!fresh(s)) { if (s.metadata.fromCache) live.at = 0; return; }
-    live.at = Date.now();
-    if (s.exists) try { hear(s.data()); } catch (e) { console.error('heard', e); }
-  }, () => { if (live) { live.off = null; live.at = 0; } }); // (the listener ended: each write looks first; asked again when the page is shown)
+  live.off = base.watch(s => { if (live && fresh(s) && s.exists) try { hear(s.data()); } catch (e) { console.error('heard', e); } },
+    () => { if (live) live.off = null; }); // (the listener ended: asked again when the page is shown)
 }
 function watchOff() { if (live && live.off) { live.off(); live.off = null; } }
-async function look(ref) {
-  const s = await within(ref.get().catch(() => null), LOOK_MS, null);
-  if (s && live && fresh(s)) { live.at = Date.now(); if (s.exists) try { hear(s.data()); } catch (e) { console.error('heard', e); } }
-}
-export function listen(heard) {
+export function listen() {
   if (shut || mode !== 'db' || !base || !base.watch || live) return;
-  live = { heard, off: null, at: 0, skipped: false };
+  live = { off: null, skipped: false };
   watchOn();
 }
 export function unlisten() { shut = true; watchOff(); live = null; }
@@ -676,29 +790,32 @@ export async function saveProfiles(list) {
   try { localStorage.setItem('profiles1', JSON.stringify(list)); } catch (e) { /* no storage */ }
 }
 
-// Delete everything saved for this profile: every game, review and deck document (the opening cards too), then the profile's meta document.
+// Delete everything saved for this profile: every game, review and deck document (the opening cards too); of the profile's meta document only the
+// new epoch stays.
 // Pending writes are dropped first and nothing is saved after (ready = false), so a late write cannot bring a document back. The account's profile
 // list and other profiles are not touched. -> how many documents went, per collection. Throws when a delete fails (the rest may be gone: run it again).
 export async function eraseProfile(onStep) {
   const COLLS = ['games', 'reviews', 'deck'];
   ready = false; unlisten(); // (what is erased here is not heard as another device's)
-  deferred.clear(); clearTimeout(flushTimer); flushTimer = null;
   for (const q of queue.values()) { q.body = null; clearTimeout(q.timer); }
   for (let i = 0; i < 100 && [...queue.values()].some(q => q.running); i++) await new Promise(r => setTimeout(r, 50));
-  queue.clear(); journal.clear(); hist = []; dels = {}; claims = []; holding = false; clearTimeout(jTimer); jTimer = null; emit();
+  dropWrites();
   written = dbUpdate(jKeys(), () => jKeys().map(k => [k, null])).catch(() => false);
   if (mode !== 'db') {
     const n = Object.fromEntries(COLLS.map(c => [c, Object.keys((mem && mem[c]) || {}).length])); n.meta = mem && mem.meta ? 1 : 0;
     mem = { meta: null, games: {}, reviews: {}, deck: {} };
     return n;
   }
+  // the settings stay, empty, with a new epoch: written first, so that other open pages let go, and again at the end for one that loaded meanwhile
+  const stamp = () => base.set(packDoc({ v: SCHEMA, epoch: Date.now() })), had = (await base.get()).exists;
+  if (had) await stamp();
   const n = { meta: 0 };
   for (const c of COLLS) {
     const ids = (await readColl(c)).map(d => d.id).filter(id => id !== undefined && id !== null);
     n[c] = ids.length;
     for (let i = 0; i < ids.length; i += 10) { await Promise.all(ids.slice(i, i + 10).map(id => base.collection(c).doc(String(id)).delete())); if (onStep) onStep(c, Math.min(ids.length, i + 10), ids.length); }
   }
-  const m = await base.get(); if (m.exists) { await base.delete(); n.meta = 1; }
+  if (had) { await stamp(); n.meta = 1; }
   // what the cloud job keeps beside the profile (tools/cloud/analyze.mjs seenOf): the month's game ids and its failure counts
   if (cloudDoc) { const c = await cloudDoc.get(); if (c.exists) { await cloudDoc.delete(); n.cloud = 1; } }
   return n;
@@ -723,7 +840,7 @@ export async function importBackup(data, onStep) {
   await fb.bulkSet(root + '/games', games, n => step(n)); done += games.length;
   await fb.bulkSet(root + '/reviews', reviews, n => step(n)); done += reviews.length;
   await fb.bulkSet(root + '/deck', deck, n => step(n)); done += deck.length;
-  await base.set(clean({ ...unproven(data.meta || {}), movedIn: Date.now() }));
+  await base.set(clean({ ...unproven(data.meta || {}), movedIn: Date.now(), epoch: Date.now() })); // (a new epoch: open pages load again, unmerged)
 }
 // dev only (localhost ?dev, memory mode): put a backup into the in-memory store, so a page can load it without Firestore
 export function importBackupMemory(data) {

@@ -36,6 +36,16 @@ const appJournal = (() => {
   return (...own) => f(keepDays, ...own);
 })();
 
+// app.js's own taking in of what the listener heard (an older tree has none)
+const appHeard = (() => {
+  const app = read('js/app.js'), a = app.indexOf('store.onMetaMoved(');
+  if (a < 0) return null;
+  return new Function('S', 'MG', 'store', 'keepDays', `let routed = true, idleTimer = null; const applyResets = () => {}, applyConfig = () => {}, busyAtPage = () => true, routeIdle = () => {}, setTimeout = () => 0, clearTimeout = () => {};
+const unproven = m => { const { acks, dels, ...r } = m || {}; return r; };
+const keepInPlace = (into, from) => { if (into === from) return; const c = JSON.parse(JSON.stringify(from)); for (const k of Object.keys(into)) delete into[k]; Object.assign(into, c); };
+${app.slice(a, app.indexOf('}, keepDays);', a) + '}, keepDays);'.length)}`);
+})();
+
 const clone = x => (x === undefined ? undefined : structuredClone(x));
 const APP = 'users/u1/data/app';
 const tick = () => new Promise(r => setImmediate(r));
@@ -63,10 +73,19 @@ function world(seed) {
   };
   const apply = (map, w) => { if (w.body === null) map.delete(w.path); else map.set(w.path, w.body); };
   W.read = () => { const m = new Map(W.server); for (const w of W.queue) apply(m, w); return m; };
+  // a change of the server's document is heard by the pages that listen (marked as not yet the server's while a write of it is on its way)
+  W.watchers = [];
+  W.tell = w => {
+    const data = W.server.get(w.path); if (w.page.closed || w.page.old || data === undefined) return;
+    const snap = { exists: true, data: () => clone(data), metadata: { fromCache: false, pending: W.queue.some(x => x.path === w.path) } };
+    W.timers.push({ id: ++W.nTimer, at: W.now, f: () => w.next(snap), page: w.page });
+  };
+  W.changed = path => { for (const w of W.watchers) if (w.path === path) W.tell(w); };
   // the head of the queue reaches the server; its page hears of it, or not (ack: chance)
   W.deliver = (ack = 0.7) => {
     const w = W.queue.shift(); if (!w) return false;
     apply(W.server, w);
+    W.changed(w.path);
     const heard = !w.page.closed && !w.page.old && rnd() < ack;
     if (heard) W.timers.push({ id: ++W.nTimer, at: W.now, f: w.done, page: w.page });
     W.log.push(`deliver ${w.path.split('/').pop()} of p${w.page.id}${heard ? '' : ' (no answer)'}`);
@@ -110,11 +129,17 @@ function page(W, db) {
     // (his own opening changes are written in a server transaction: not kept by the SDK's queue, so a page gone before it loses the write)
     transact: decide => new Promise(done => {
       if (p.db === 'on' && W.rnd() < (W.pLost ?? 0.15)) { W.log.push(`lost transaction of p${p.id}`); return; }
-      setTimeout(() => { const data = clone(W.server.get(path)) ?? null, body = decide(data); if (body) W.server.set(path, clone(body)); done({ data, wrote: !!body }); });
+      setTimeout(() => { const data = clone(W.server.get(path)) ?? null, body = decide(data); if (body) { W.server.set(path, clone(body)); W.changed(path); } done({ data, wrote: !!body }); });
     }),
+    watch: next => { const w = { path, next, page: p }; W.watchers.push(w); W.tell(w); return () => { W.watchers = W.watchers.filter(x => x !== w); }; },
   });
   const localStorage = { getItem: k => (W.local.has(k) ? W.local.get(k) : null), setItem: (k, v) => W.local.set(k, String(v)), removeItem: k => W.local.delete(k) };
-  const fb = { currentUser: async () => ({ uid: 'u1' }), db: { doc: ref } };
+  // resolves when the server has every write the SDK holds now, its own or an earlier page's
+  const waitForPendingWrites = () => new Promise(done => {
+    const held = [...W.queue], look = () => { if (held.some(w => W.queue.includes(w))) setTimeout(look, 100); else done(); };
+    look();
+  });
+  const fb = { currentUser: async () => ({ uid: 'u1' }), db: { doc: ref }, waitForPendingWrites };
   p.env = { fb, setTimeout, clearTimeout, Date: Clock, indexedDB: idb, localStorage };
   return p;
 }
@@ -140,6 +165,7 @@ async function open(W, db) {
   store.onDeckSave(p.stampDeck);
   J.rewriteJournal(rewrite);
   store.journalTaken?.(); // (the old code has none)
+  if (appHeard) { appHeard(S, MG, store, keepDays); store.listen(); }
   await W.run(1000);
   return p;
 }
@@ -229,6 +255,8 @@ async function settle(W) {
   for (const p of W.pages) close(W, p);
   W.pLost = 0;
   const p = await open(W, 'on');
+  for (let i = 0; i < 40 && W.queue.length; i++) { W.deliver(1); await W.run(100); }
+  await W.run(70000); // (what waited for those is tried again)
   for (let i = 0; i < 40 && W.queue.length; i++) { W.deliver(1); await W.run(100); }
   close(W, p);
   const at = W.read(), meta = p.store.unpackDoc(clone(at.get(APP)));

@@ -1,10 +1,10 @@
-// Two devices open at once (js/store.js listen, js/app.js heardMeta): the settings are one document, written whole, so each open page listens to it and
-// merges what the other saved. On the real load path with the fake Firestore; a phone and a computer of one account, both in a tactics drill.
+// Two devices open at once (js/store.js): the settings are one document, written whole, so every save is a transaction that merges onto the server's
+// version, and each open page listens, to show what the other saved. On the real load path with the fake Firestore; a phone and a computer of one account, both in a tactics drill.
 //   turns     the phone answers three, then the computer one, and the other order: the server has every answer, the computer's drill keeps its
 //             board, its counter and the very same elements while it hears
 //   both      both answer at the same moment: both are kept
 //   idle      nothing is touched for a minute: nobody writes
-//   lagging   the computer's listener hears nothing: its answer asks the server first and carries the phone's
+//   lagging   the computer's listener hears nothing: its save reads the server all the same and carries the phone's
 //   offline   the computer goes offline, answers, the phone answers, the computer comes back: both are kept
 //   CT_E2E=listen node e2e/run.mjs
 import { chromium } from 'playwright';
@@ -52,7 +52,7 @@ export async function listen({ url, browser: given } = {}) {
       await installFake(L.ctx);
       await L.ctx.addInitScript(d => { try { localStorage.setItem('ctUid', 'u1'); } catch (e) { /* none */ } if (d) window.__fsDeaf = true; }, deaf);
       const D = { ...L, writes: 0, errs: errors(L.page) };
-      L.page.on('request', r => { if (r.method() === 'POST' && /\/__set\/meta$/.test(r.url())) D.writes++; });
+      L.page.on('request', r => { if (r.method() === 'POST' && /\/__(set|cas)\/meta$/.test(r.url())) D.writes++; });
       await L.page.goto(`${url}/?fscache=1&fsfresh=1&fsurl=${encodeURIComponent(db.url)}#patterns`, { waitUntil: 'commit' });
       await booted(L.page); await sleep(1500);
       await L.page.click('#view [data-t]'); await inputOn(L.page); await sleep(500);
@@ -115,8 +115,6 @@ export async function listen({ url, browser: given } = {}) {
     for (let i = 0; i < 3; i++) await phone.answer();
     await settled(A, [phone]);
     await phone.close();
-    // the computer wakes: two minutes on its clock with nothing heard from the server
-    await pc.page.evaluate(() => { const now = Date.now.bind(Date); Date.now = () => now() + 120000; });
     await pc.answer();
     const s = await settled(A, [pc]);
     check(s.games === 4 && s.solved === 4, `a lagging listener: the computer's answer carries the phone's three (${JSON.stringify(s)})`);
