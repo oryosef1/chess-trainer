@@ -214,6 +214,16 @@ test('Undo of an import that turned the starter lines off turns them on again, a
   assert.equal(undoChange(tapped, { t: 'imp', k: 'i2' }, WHITE.P, WHITE, 3000).base.on, false);
 });
 
+test('White with the Queen\'s Gambit on: 1.d4 lines go there, 1.e4 lines to the 1.e4 opening when that is on too', () => {
+  const QG = { key: 'qg', id: 'own-qg-s', side: 'w', slot: 'w', skip: 0, P: [L('q', 'd4 d5 c4')] };
+  const to = (text, trees) => Object.keys(planImport({ chapters: chapters(game(text)), trees, now: 5, imp: 'x' }).writes);
+  assert.deepEqual(to('1. d4 d5 2. c4 e6 3. Nc3', [WHITE, QG]), ['qg']);
+  assert.deepEqual(to('1. e4 e5 2. Nc3', [WHITE, QG]), ['white']);
+  assert.deepEqual(to('1. d4 d5 2. c4 e6 3. Nc3', [QG]), ['qg']);
+  assert.deepEqual(to('1. d4 d5 2. c4 e6 3. Nc3', [WHITE]), ['white']); // (as before: no second opening)
+  assert.deepEqual(to('1. d4 d5 2. c4 e6 3. Nc3', [WHITE, { ...QG, off: true }]), ['white']);
+});
+
 test('starter lines: one tap back on, and off again', () => {
   const doc = plan(game('1. e4 e5 2. Nc3'), { startersOff: true }).writes.white;
   assert.deepEqual(lines(WHITE, setBase(doc, true, 2000)), ['e4 c6 d4 d5 e5', 'e4 e5 Nc3']); // (1.e4, what is left of line a, is in his line)
