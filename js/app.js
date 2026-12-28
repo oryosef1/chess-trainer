@@ -117,7 +117,7 @@ import { T as TT } from './thrtext.js';
 import { makeReplyUI } from './replyui.js';
 import { makeSlowUI } from './slowpzui.js'; // Slow puzzles (#slow): 5 a day, no clock (docs/specs/2026-12-22-slow-puzzles.md)
 import { slowStatus, siteRating, NEW_LEVEL } from './slowpz.js';
-import { ratedLevel, playerLevel, isLow, weakCoach, weakStart, weakNext, drillStart, nextDrillRating } from './level.js';
+import { ratedLevel, playerLevel, isLow, weakCoach, weakStart, weakNext, drillStart, nextDrillRating, nearEnough } from './level.js';
 import { weakMove } from './weakbot.js';
 import { T as RCT } from './replytext.js';
 import { makeStructUI } from './structui.js';
@@ -7625,7 +7625,7 @@ async function rushRun(mode) {
       // another move that is just as good counts (as in normal puzzles, js/played.js); the clock runs, so a shorter search
       busy = true; board.disable();
       const b0 = new Chess(p.fen); b0.move({ from: setup.slice(0, 2), to: setup.slice(2, 4), promotion: setup[4] || 'q' }); for (let j = 0; j < k; j++) b0.move({ from: sol[j].slice(0, 2), to: sol[j].slice(2, 4), promotion: sol[j][4] || 'q' });
-      const jd = await judgeNow(b0.fen(), uci, [sol[k]], { depth: 14, floor: 12, movetime: 800, total: 1500, search: engine.search }); // (short on purpose: the clock runs. No answer in time: "couldn't check", no strike)
+      const jd = await judgeNow(b0.fen(), uci, [sol[k]], { depth: 14, floor: 12, movetime: 800, total: 1500, search: engine.search, ease: true }); // (short on purpose: the clock runs. No answer in time: "couldn't check", no strike)
       if (sid !== SID || over) return;
       if (jd.ok) { score++; sfx.good(); $('#msg').className = 'msg ok'; $('#msg').textContent = jd.tried >= CLEAR_WIN ? '✓ Another winning move' : '✓ Another good move'; head(); setTimeout(next, 600); return; }
       if (jd.ok == null) { await board.set(b0.fen(), false); if (sid !== SID || over) return; $('#msg').className = 'msg'; $('#msg').textContent = PLAYED_TEXT.unsure; busy = false; board.enable(me); return; }
@@ -8604,7 +8604,7 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext, task = '', auto =
     moveSound(mv);
     bsSet(view, 'checking', { msg: 'Checking your move…', prompt: '', say: '', act: '' });
     const sid = SID;
-    const j = await waited(judgeNow(posFen, uci, [expected], { played: k ? null : own }));
+    const j = await waited(judgeNow(posFen, uci, [expected], { played: k ? null : own, ease: true }));
     if (sid !== SID) return;
     if (j.shown) return peek();
     const restore = async () => { wrong.u = null; board.clearArrows(); await board.set(posFen, false); board.lastMove(lastUci); board.enable(me); };
@@ -8616,7 +8616,7 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext, task = '', auto =
       if (mateWas && !stillMate) { busy = false; await restore(); ask(PLAYED_TEXT.askMate(san)); $('#msg').classList.add('ok'); return; }   // the mate is the task: not a miss
       // another good move: it counts
       played.push(uci); wrong.u = null; busy = false;
-      return finish(true, PLAYED_TEXT.also(san, theirs));
+      return finish(true, passedSay(j, san, theirs));
     }
     busy = false;
     sfx.bad(); fail();
@@ -9136,22 +9136,22 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
     clearOffer($('#act'));
     if (it.kind !== 'blunder' || right(uci)) return finish(it.kind === 'blunder', false, uci);
     judging = true; board.disable(); $('#msg').className = 'msg'; $('#msg').textContent = T.checking;
-    const j = await waited(judgeNow(fenAfter, uci, [pz ? it.answer : pv[0]]));
+    const j = await waited(judgeNow(fenAfter, uci, [pz ? it.answer : pv[0]], { ease: true }));
     judging = false; if (sid !== SID || done) return;
     if (j.shown) return peek();
-    if (j.ok != null) return finish(j.ok, false, uci);
+    if (j.ok != null) return finish(j.ok, false, uci, j);
     offerShow($('#act'), peek);
     $('#msg').textContent = PLAYED_TEXT.unsure;
     await board.set(fenAfter, false); if (sid !== SID || done) return; board.lastMove(it.mine); board.arrow(it.mine, 'warning'); board.enable(him);
   };
-  async function finish(ok, saidSafe, uci) {
+  async function finish(ok, saidSafe, uci, J = null) {
     if (done) return; done = true; board.disable();
     const delta = onGraded(ok, saidSafe); ok ? sfx.good() : sfx.bad();
     const best = F.replySan, rows = [], R = it.kind === 'blunder' ? bcRows(pz ? null : g, it) : null;
     let tv = null;
     if (it.kind === 'safe') { $('#msg').className = 'msg'; $('#msg').textContent = T.checking; }
     if (it.kind === 'blunder') {
-      $('#msg').textContent = ok ? (uci && !sameMove(uci, it.answer) ? PLAYED_TEXT.also(uciToSan(fenAfter, uci), best) : T.rightBlunder(best)) : (saidSafe ? T.wrongSafe(best) : T.wrongTap(best));
+      $('#msg').textContent = ok ? (uci && !sameMove(uci, it.answer) ? passedSay(J, uciToSan(fenAfter, uci), best) : T.rightBlunder(best)) : (saidSafe ? T.wrongSafe(best) : T.wrongTap(best));
       rows.push(...bcUnder(R.rows, best, it.label)); // what his reply is, the story of the refutation, what it wins and the line (js/bc.js)
       const ev0 = !pz && g ? ((S.cls[g.id] || {}).events || []).find(x => x.ply === it.ply) : null;
       if (ev0 && ev0.prep && ev0.thr !== 'missed' && it.ply > 0) rows.push(TT.revPrep(g.san[it.ply - 1], best)); // his last move set it up (His threats)
@@ -10292,6 +10292,8 @@ function punAsk(it, g, rec, { header, replay, onGraded, onNext }) {
     clearOffer($('#act'));
     if (it.kind !== 'punish') return finish(!sameMove(uci, it.tempt) && judgeMove(lines, uci), false, uci);
     if (judgeMove(lines, uci)) return finish(true, false, uci);
+    const listed = lines.find(l => sameMove(l.uci, uci)), N = listed && punNear(lines, listed.win);
+    if (N) return finish(true, false, uci, N);
     if (!mayWin(rec, fen, uci)) return finish(false, false, uci);
     // not one of the accepted moves, but it may win as well, and a winning move is not refused (js/punwin.js): a quick look
     judging = true; board.disable(); $('#nothing').disabled = true; $('#msg').textContent = CT.checking;
@@ -10303,7 +10305,8 @@ function punAsk(it, g, rec, { header, replay, onGraded, onNext }) {
       await board.set(fen, false); if (sid !== SID || done) return;
       judging = false; board.enable(me); $('#nothing').disabled = false; $('#msg').textContent = PLAYED_TEXT.unsure; return;
     }
-    finish(J.ok, false, uci, J);
+    const near = !J.ok && J.win != null && punNear(lines, J.win, J.gap);
+    finish(J.ok || !!near, false, uci, near ? { ...J, ...near } : J);
   };
   async function finish(ok, saidNothing, uci, J = null) {
     if (done) return; done = true; board.disable();
@@ -10324,7 +10327,9 @@ function punAsk(it, g, rec, { header, replay, onGraded, onNext }) {
       const listed = lines.find(l => sameMove(l.uci, uci)), gap = J && J.gap != null ? J.gap : listed ? lines[0].win - listed.win : 0;
       good = ok && !isBest && !own && gap > 2;
       const again = !ok && sameMove(uci, it.mine);   // the move he played in the game: say so, it may look good
-      msg = again ? (W.words ? CT.fromGameWins(mv, bestSan, W.words) : CT.fromGame(mv, bestSan)) : !ok ? W.lead : also ? also(bestSan) : good ? RT.evenStronger(bestSan) : weaker ? CT.stronger(bestSan) : fact || W.lead;
+      const near = !!J && !!J.near;              // passed for a beginner (punNear): the one sentence says how good it is and names the better move
+      good = good || near;
+      msg = again ? (W.words ? CT.fromGameWins(mv, bestSan, W.words) : CT.fromGame(mv, bestSan)) : !ok ? W.lead : near ? passedSay(J, mv, bestSan) : also ? also(bestSan) : good ? RT.evenStronger(bestSan) : weaker ? CT.stronger(bestSan) : fact || W.lead;
       if (weaker && fact) rows.push(fact); else if (ok && !isBest && !weaker && fact) rows.push(CT.bestWas(bestSan));
       rows.push(...W.rows.filter((r, k) => r !== msg && (k > 0 || (!ok && !(again && W.words)) || weaker || good))); demo = { start: fen, moves: W.pv }; // ("The punishment: X." once, after a miss)
     } else {
@@ -10357,6 +10362,13 @@ function punAsk(it, g, rec, { header, replay, onGraded, onNext }) {
     if (it.kind !== 'punish') { if (uci) whyWrong(fen, uci, me).then(say); return; }
     if (uci) whyNotMove(fen, uci, me).catch(() => '').then(say);
   }
+}
+// a punishment answer that passes for a beginner although it is not an accepted one (js/level.js nearEnough). A best move worth 99.5 and up
+// may be a forced mate, so nothing but its equal stands in for it. gap: how far his move is below the best, when a search has said
+function punNear(lines, win, gap = null) {
+  const top = lines[0].win, best = gap != null ? win + gap : top;
+  const near = nearEnough(knownLevel(), { best, tried: win, bestMate: top >= 99.5, triedMate: win >= 99.5 });
+  return near ? { near, best, tried: win, gap: best - win } : null;
 }
 // the lesson "Finishing a won game": the steps come from data/conv-lesson.json (tools/make_conv_lesson.py)
 async function finishCourse(L) {
@@ -11471,7 +11483,20 @@ async function whyWrong(before, uci, me, mine = null) {
 }
 
 // Is the move he played in an exercise good enough (js/played.js)? accept: the stored answers as UCI, the best first. The answer comes in 3 s.
-const judgeNow = (fen, uci, accept, o = {}) => judgePlayed({ fen, uci, accept, search: gradeSearch(), ...engine.retryDepth(), ...o });
+// ease: where the screen's sentence only calls his move good and names the other one, a beginner's verdict is wider (eased)
+const judgeNow = async (fen, uci, accept, { ease = false, ...o } = {}) => {
+  const j = await judgePlayed({ fen, uci, accept, search: gradeSearch(), ...engine.retryDepth(), ...o });
+  return ease ? eased(fen, j) : j;
+};
+// a move that keeps the win or loses little counts for him (js/level.js nearEnough): near: 'wins' | 'fine'
+function eased(fen, j) {
+  if (j.ok !== false) return j;
+  const me = fen.split(' ')[1], mates = l => !!l && l.t === 'm' && winFor(l, me) > 50;
+  const near = nearEnough(knownLevel(), { best: j.best, tried: j.tried, bestMate: mates(j.bestLine), triedMate: mates(j.after) });
+  return near ? { ...j, ok: true, near } : j;
+}
+// the one sentence for a move that passed without being the solution's
+const passedSay = (j, mine, theirs) => (j && j.near && j.best - j.tried > 2 ? (j.near === 'wins' ? PLAYED_TEXT.nearWins : PLAYED_TEXT.nearFine)(mine, theirs) : PLAYED_TEXT.also(mine, theirs));
 // The searches of one grade, dropped when "Show me" lets the check go or the screen is left (js/engine.js grading). ?dev:
 // window.__ct.retrySearch stands in for the engine, so the e2e can make a check slow or fail.
 const gradeSearch = () => engine.grading(window.__ct && window.__ct.retrySearch);

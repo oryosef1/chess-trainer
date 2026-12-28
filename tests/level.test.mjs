@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { drillStart, nextDrillRating, DRILL_MIN } from '../js/level.js';
+import { drillStart, nextDrillRating, nearEnough, DRILL_MIN } from '../js/level.js';
+import { PLAYED_TEXT } from '../js/played.js';
 import { drillRate, pzPick, puzzleItem } from '../js/bc.js';
 
 const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -42,4 +43,25 @@ test('the app: all four drills start and move by js/level.js', () => {
   assert.equal(app.match(/return drillRating\(D, 1[24]00\);/g).length, 4);
   assert.equal(app.match(/nextDrillRating\(drillRate, knownLevel\(\)/g).length, 4);
   assert.match(app, /if \(!D\.games\) D\.rating = drillStart\(knownLevel\(\), S\.meta\.puz, usual\)/);
+});
+
+test('a beginner\'s verdict: a move that keeps the win or loses little counts; never a lost win or a missed mate', () => {
+  assert.equal(nearEnough(440, { best: 83, tried: 76 }), 'wins');       // +3.1 where +4.4 was there
+  assert.equal(nearEnough(440, { best: 67, tried: 59 }), 'fine');
+  assert.equal(nearEnough(440, { best: 72, tried: 59 }), null, 'the win is gone');
+  assert.equal(nearEnough(440, { best: 78, tried: 68 }), 'fine');
+  assert.equal(nearEnough(440, { best: 75, tried: 50 }), null);
+  assert.equal(nearEnough(440, { best: 40, tried: 25 }), null);
+  assert.equal(nearEnough(440, { best: 100, tried: 90, bestMate: true }), null, 'the mate is missed');
+  assert.equal(nearEnough(440, { best: 100, tried: 100, bestMate: true, triedMate: true }), 'wins');
+  for (const level of [1000, 1100, 1800, null]) assert.equal(nearEnough(level, { best: 83, tried: 82 }), null);
+});
+
+test('the app: puzzles, the punish drill, refutations and Rush pass such a move and say what was better', () => {
+  assert.equal(app.match(/judgeNow\([^\n]*ease: true/g).length, 3);
+  assert.match(app, /search: engine\.search, ease: true/);
+  assert.match(app, /punNear\(lines, listed\.win\)/);
+  assert.match(app, /passedSay\(j, san, theirs\)/);
+  const he = readFileSync(new URL('../js/i18n-he-level.js', import.meta.url), 'utf8');
+  for (const f of [PLAYED_TEXT.nearWins, PLAYED_TEXT.nearFine]) assert.ok(he.includes(f('⟦0⟧', '⟦1⟧')), f('a', 'b'));
 });

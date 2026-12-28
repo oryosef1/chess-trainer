@@ -45,3 +45,14 @@ export function nextDrillRating(rate, level, D, itemR, ok, mult = 1, real = fals
   const r = rate(D.rating, D.games, real ? itemR : Math.min(itemR, D.rating), ok, mult * (D.games < QUICK_ANSWERS ? 2 : 1));
   return Math.max(DRILL_MIN, r);
 }
+
+// ---------- verdicts ----------
+export const KEEPS_WIN = 75, LOSES_LITTLE = 10, WINNING = 70, NOT_WINNING = 60; // win %
+// For a player under 1000, is a move that is not the best good enough? best, tried: the chances after the best move and after his;
+// bestMate, triedMate: each mates by force. -> 'wins' (it keeps a clearly winning position) | 'fine' (it loses little) | null (as before).
+// Never a move that throws a win away or misses a forced mate.
+export function nearEnough(level, { best, tried, bestMate = false, triedMate = false }) {
+  if (!weakCoach(level) || best == null || tried == null || (bestMate && !triedMate)) return null;
+  if (tried >= KEEPS_WIN) return 'wins';
+  return best - tried <= LOSES_LITTLE && !(best >= WINNING && tried < NOT_WINNING) ? 'fine' : null;
+}
