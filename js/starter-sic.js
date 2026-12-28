@@ -105,7 +105,7 @@ export const SS_PIECES = [
     },
     plan: {
       text: 'The queen has to move again. Next push ...d5, which attacks the bishop on c4, then play ...Be7 and castle. In this line your bishop goes to e7 and not to g7. Remember the order against an early queen: guard first, and then develop with an attack on her. The typical mistake is to attack the queen at once with ...g6.',
-      q: 'What do you do first when the queen comes out early?', a: ['Look what she attacks, and guard it', 'Bring out your own queen', 'Push the pawns in front of your king'],
+      q: 'What do you do first when the queen comes out early?', a: ['Look what she attacks, and guard it', 'Bring out your own queen', 'Push the pawns that guard your king'],
     },
     trap: {
       start: 'e4 c5 Qh5', moves: 'g6 Qxc5',
@@ -152,7 +152,7 @@ export const SS_PIECES = [
     },
     plan: {
       text: 'You are castled, your pawn on d5 took space, and White lost time with the knight. Bring out the bishop from c8, and bring a rook to e8. Do not be afraid of an early attack on f7: ...e6 stops it. The typical mistake is to panic and to move the king.',
-      q: 'What did White\'s early attack on f7 give him?', a: ['Nothing: he lost time and you took the centre', 'A pawn', 'An open line to your king'],
+      q: 'What did White\'s early attack on f7 give him?', a: ['Nothing: he lost time and you took the centre', 'An extra pawn', 'An open line to your king'],
     },
     trap: {
       start: 'e4 c5 Bc4 Nc6 Nf3 g6 Ng5 e6', moves: 'Qf3 Qxg5',
@@ -281,7 +281,7 @@ export const SS_PIECES = [
     },
     plan: {
       text: 'You are a pawn up, and White has faster pieces. If White takes on d7, take back with the queen. Then play ...Nf6, castle, and trade pieces: the more pieces are traded, the more your extra pawn counts. The typical mistake is to grab a second pawn or to forget f7 while the bishop looks at it.',
-      q: 'You are a pawn up. What helps you?', a: ['Castle and trade pieces', 'Take one more pawn with the queen', 'Push the pawns in front of your king'],
+      q: 'You are a pawn up. What helps you?', a: ['Castle and trade pieces', 'Take one more pawn with the queen', 'Push the pawns that guard your king'],
     },
   }),
   P({
@@ -307,7 +307,7 @@ export const SS_PIECES = [
     },
     trap: {
       start: 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nxc6 bxc6 Nc3 Bg7 Bc4 Nf6', moves: 'e5 Ng4 Qxg4 d5',
-      text: 'If White chases your knight with 8.e5, do not go back: play ...Ng4. The knight attacks e5. If the queen takes it, ...d5 attacks the queen with your bishop and White\'s bishop with your pawn, and you win a piece back.',
+      text: 'If White chases your knight with 8.e5, do not go back: play ...Ng4. The knight attacks e5. If White answers Qxg4, ...d5 attacks the queen with your bishop and White\'s bishop with your pawn, and you win a piece back.',
     },
   }),
   P({

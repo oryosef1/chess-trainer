@@ -330,7 +330,7 @@ export const SK_PIECES = [
         ['Nxe4', '...Nxe4, taking the pawn', 'The knight on c3 guards e4 and takes yours. The fork trick does not work here, because a white pawn stands on d5.']],
     },
     plan: {
-      text: 'The pawns point where you should play. Your pawns on d6 and e5 point at White\'s king, so your plan is there: move the knight from f6 away, to d7 or h5, and push ...f5. White plays on the other side. The typical mistake is to push ...f5 while your own knight still stands in the way on f6.',
+      text: 'The pawns show where you should play. Your pawns on d6 and e5 aim at White\'s king, so your plan is there: move the knight from f6 away, to d7 or h5, and push ...f5. White plays on the other side. The typical mistake is to push ...f5 while your own knight still stands in the way on f6.',
       q: 'Which push do you prepare, after the knight leaves f6?', a: ['...f5', '...b6', '...h6'],
     },
   }),

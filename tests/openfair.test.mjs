@@ -228,7 +228,7 @@ test('letsTake: only a capture that comes out ahead, and that the line\'s move d
 
 test('Hebrew: every built-in line name keeps a run of consecutive moves, with numbers and marks, in one left-to-right unit', async () => {
   const names = new Set();
-  for (const f of ['caro', 'white', 'dtree', 'dragon', 'grunfeld', 'najdorf', 'evans', 'vienna', 'rep_bini', 'starter-white', 'starter-black']) {
+  for (const f of ['caro', 'white', 'dtree', 'dragon', 'grunfeld', 'najdorf', 'evans', 'vienna', 'rep_bini', 'starter-white', 'starter-black', 'starter-qg', 'starter-sic', 'starter-kid']) {
     for (const v of Object.values(await import(`../js/${f}.js`))) if (Array.isArray(v)) for (const p of v) if (p && typeof p.name === 'string') { names.add(p.name); if (p.group) names.add(p.group); }
   }
   assert.ok(names.size > 300, `${names.size} names`);
