@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const MODS = ['caro', 'dragon', 'dtree', 'evans', 'najdorf', 'rep_bini', 'starter-black', 'starter-white', 'vienna', 'white', 'grunfeld'];
+const MODS = ['caro', 'dragon', 'dtree', 'evans', 'najdorf', 'rep_bini', 'starter-black', 'starter-white', 'starter-qg', 'starter-sic', 'starter-kid', 'vienna', 'white', 'grunfeld'];
 const pieces = [];
 for (const m of MODS) {
   const M = await import(`../js/${m}.js`);

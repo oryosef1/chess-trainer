@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from '../lib/chess.js';
 
-const MODS = ['caro', 'dragon', 'dtree', 'evans', 'najdorf', 'rep_bini', 'grunfeld', 'vienna', 'white', 'starter-black', 'starter-white'];
+const MODS = ['caro', 'dragon', 'dtree', 'evans', 'najdorf', 'rep_bini', 'grunfeld', 'vienna', 'white', 'starter-black', 'starter-white', 'starter-qg', 'starter-sic', 'starter-kid'];
 const TYPE = { pawn: 'p', knight: 'n', bishop: 'b', rook: 'r', queen: 'q', king: 'k' };
 
 // "id piece on square": read, and about something other than what stands there now
