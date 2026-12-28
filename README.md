@@ -2,7 +2,21 @@
 
 A personal chess-training web app: game review with Stockfish 19, puzzles, calculation, endgames, step-by-step lessons and opening trees.
 
-Progress is saved per Google account in Firebase. Sign-in is limited to approved accounts.
+Progress is saved per account in Firebase (Google, or an email address and a password). Sign-in is limited to approved addresses.
+
+## Sign-in with email and password (what the owner switches on)
+
+The code is `js/mailsign.js`. It works only after this is set in the Firebase console; until then the form says "Email sign-in is not switched on yet."
+
+1. Authentication > Sign-in method: enable **Email/Password** (not "Email link"). Leave new sign-ups allowed (Authentication > Settings > User actions), or nobody can create an account.
+2. Keep one account per email address (Authentication > Settings > User account linking, the default).
+3. Project settings > General > Public-facing name: a name people will recognise, for it is what the emails are signed with.
+4. Authentication > Templates: look at "Email address verification" and "Password reset". The app sets the language (`auth.languageCode`).
+5. Authentication > Settings > Authorized domains: the live host is listed.
+
+The rules do not change: an address must be on their list and confirmed. An account by itself opens nothing.
+
+**Before you add an address to the list**, look in Authentication > Users for an account with that address which the invited person did not make. Anyone can create an unconfirmed account with anyone's address. If there is one and it has no data, delete it; never delete an account with data. Tell the invited person to open a confirmation email only after they created the account themselves.
 
 ## Opening trees
 

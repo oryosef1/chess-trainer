@@ -554,17 +554,25 @@ async function loadSeed2() {
   S.seedOpp = new Map(seed.map(g => [g.end, g.opp])); S.gamesV = (S.gamesV || 0) + 1; // (the lessons' own-game positions: oppOfEnd)
   clsLater(later);
 }
-// ---- web version: Google sign-in ----
+// ---- web version: sign-in (Google; or an email address and a password, js/mailsign.js, loaded only for that) ----
 const fbUser = () => store.bootUser(hintUid());
+const passOnly = u => !!u && !!u.providerData && u.providerData.some(p => p.providerId === 'password') && !u.providerData.some(p => p.providerId === 'google.com');
+const mailSign = () => import('./mailsign.js');
+// true to go on into the app; an account whose address is not confirmed gets the confirm screen instead
+const mailReady = u => mailSign().then(M => M.ready(u, { view })).catch(() => {
+  view.innerHTML = '<p class="banner stop"><span>No connection. Try again.</span></p>';
+  return false;
+});
 function signInScreen(msg = '') {
   // Google's sign-in popup can't report back to an isolated page: sign in on the plain page (?signin)
   if (self.crossOriginIsolated && !/[?&]signin\b/.test(location.search)) { location.replace('./?signin' + (msg ? '&why=' + encodeURIComponent(msg) : '') + location.hash); return; }
   if (!msg) { const m = /[?&]why=([^&#]*)/.exec(location.search); if (m) msg = decodeURIComponent(m[1]); }
   document.body.classList.add('setup');
-  view.innerHTML = `<section class="hero next" style="margin-top:40px"><div class="nx">${ic('board', 'var(--brand)', 'big')}<div><h2>Chess trainer</h2><p>Sign in with Google. Your progress is saved to your account, on your phone and your computer.</p></div></div>
-    <button type="button" id="gsign">Sign in with Google</button><p class="msg bad" id="smsg">${esc(msg)}</p>
+  view.innerHTML = `<section class="hero next" style="margin-top:40px"><div class="nx">${ic('board', 'var(--brand)', 'big')}<div><h2>Chess trainer</h2><p>Your progress is saved to your account, on your phone and your computer.</p></div></div>
+    <button type="button" id="gsign">Sign in with Google</button><button type="button" class="ghost" id="esign">Use email instead</button><p class="msg bad" id="smsg">${esc(msg)}</p>
     <div class="langsw" id="slang" role="group" aria-label="Language" data-notr>${[['en', 'English'], ['he', 'עברית']].map(([l, n]) => `<button type="button" class="ghost" data-l="${l}" aria-pressed="${getLang() === l}">${n}</button>`).join('')}</div></section>`;
   for (const b of view.querySelectorAll('#slang [data-l]')) b.onclick = () => { setLang(b.dataset.l); applyDir(); for (const x of view.querySelectorAll('#slang [data-l]')) x.setAttribute('aria-pressed', x === b); };
+  $('#esign').onclick = () => mailSign().then(M => M.openForm({ view, back: () => signInScreen(msg) })).catch(() => { $('#smsg').textContent = 'No connection. Try again.'; });
   $('#gsign').onclick = async () => {
     $('#gsign').disabled = true; $('#smsg').textContent = '';
     try { const u = await store.signIn(); if (u) location.replace('./' + location.hash); }
@@ -13510,7 +13518,9 @@ async function bootWarm(rep, url) {
   step('your account');
   if (/[?&]signin\b/.test(location.search) && (await fbUser())) { location.replace('./' + location.hash); return; }
   // (on this computer only, ?dev opens the app without signing in, for testing; nothing is saved)
-  if (!(await fbUser()) && !(location.hostname === 'localhost' && /dev/.test(location.search))) { await signInScreen(); return; }
+  const who = await fbUser();
+  if (!who && !(location.hostname === 'localhost' && /dev/.test(location.search))) { await signInScreen(); return; }
+  if (passOnly(who) && !(await mailReady(who))) return; // (the database wants a confirmed address: firestore.rules)
   step('your saved games');
   try { await load(); }
   catch (e) { view.innerHTML = `<p class="banner stop"><span>Could not load your games:</span> <bdi data-notr>${esc(e.message)}</bdi></p>`; return; }
@@ -13626,7 +13636,10 @@ async function bootWarm(rep, url) {
 // If saved progress didn't load, nothing may be saved (it would overwrite the real progress).
 // Offer to try again; training without saving is allowed, with a reminder on screen.
 function loadFailedScreen() {
-  if (/permission/.test(String(S.loadError))) { signInScreen("This Google account can't use the app yet. Ask the person who invited you to add it, or sign in with another account."); store.signOut(); return Promise.resolve(false); }
+  if (/permission/.test(String(S.loadError))) { // (a provisional user has no providers to tell by: the sentence about the address is true of any account)
+    const u = store.user, google = !!u && !u.provisional && !passOnly(u);
+    signInScreen(google ? "This Google account can't use the app yet. Ask the person who invited you to add it, or sign in with another account."
+      : "This address can't use the app yet. Ask the person who invited you to add it, or sign in with another account."); store.signOut(); return Promise.resolve(false); }
   return new Promise(resolve => {
     const draw = (msg, code) => {
       view.innerHTML = `<section class="hero" style="margin-top:24px"><h2>Your saved progress didn't load</h2>
