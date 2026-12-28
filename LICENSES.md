@@ -60,3 +60,10 @@ checked in the primary licence text of its source repository, and a line here an
   stated for either, so the app names none; only the moves, players and event are used.
 - Links, checked 2026-12-26 with scripted requests: the pgnmentor and masters links answered. lichess.org refused the request (403, a browser check), so the
   broadcast links have not been opened by us since; open one by hand before relying on them.
+
+## The board reader of "From a photo" (`models/photo/`)
+
+- A small network trained by us (`tools/photo-train/`). No picture it learned from is shipped.
+- Learned from pictures of: our own sets and boards, the cburnett shapes (above), and from lichess-org/lila's `public/piece`:
+  merida (GPLv2+), celtic and fantasy (MIT), firi, totoy, papercut and kiwen-suwi (CC BY 4.0). The full table, with the sets used only
+  for testing, is in `tools/photo-train/README.md`.
