@@ -196,6 +196,7 @@ for (const between of [false, true]) {
     pc.S.retryAll?.(); await quiet();
     assert.deepEqual(counts(stored(pc)), after(between ? 2 : 1));
     assert.deepEqual(counts(pc.app.meta), after(between ? 2 : 1));
+    assert.equal(writes, between ? 2 : 1, 'the try finds its number in `acks` and writes nothing');
     await answer(pc); await quiet(); // (and the next answer builds on it)
     assert.deepEqual(counts(stored(pc)), after(between ? 3 : 2));
   });
@@ -230,6 +231,24 @@ for (const how of ['erase', 'restore']) {
       assert.equal(b.reloads, 1, 'and the other page loads again');
     });
   }
+}
+
+// (an epoch is a time: one stamped by a device whose clock is ahead must not hide the next erase or restore)
+for (const how of ['erase', 'restore']) {
+  test(`${how} after an epoch from a clock that was ahead is still newer`, async () => {
+    reset();
+    const ahead = Date.now() + 86400000;
+    server.set(APP, { ...clone(START), epoch: ahead });
+    const a = await device(), b = await device();
+    if (how === 'erase') await a.S.eraseProfile();
+    else await a.S.importBackup({ app: 'chess-trainer', meta: { ...START, xp: { total: 7 } }, games: [], reviews: [], deck: [] });
+    await quiet();
+    assert.ok(stored(b).epoch > ahead);
+    const left = clone(server.get(APP));
+    await answer(b); await quiet();
+    assert.deepEqual(clone(server.get(APP)), left);
+    assert.equal(b.reloads, 1);
+  });
 }
 
 test('an opening reset on another device is applied by the page that hears it', async () => {

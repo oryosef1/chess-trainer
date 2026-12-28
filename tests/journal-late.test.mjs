@@ -17,7 +17,7 @@ const file = join(dir, 'store.mjs');
 writeFileSync(file, code);
 process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
 
-const ref = () => ({ set: async () => {}, delete: async () => {}, collection: () => ({ doc: ref }) });
+const ref = () => ({ get: async () => ({ exists: false }), set: async () => {}, delete: async () => {}, collection: () => ({ doc: ref }) });
 globalThis.__fb = { currentUser: async () => ({ uid: 'u1' }), db: { doc: ref } };
 const KEY = 'app:journal:u1', KEY2 = 'app:journal2:u1'; // (KEY: the one record older versions of the app kept)
 const mine = disk => Object.values((disk.get(KEY2) || { layers: {} }).layers);

@@ -133,7 +133,7 @@ function page(W, db) {
     }),
     watch: next => { const w = { path, next, page: p }; W.watchers.push(w); W.tell(w); return () => { W.watchers = W.watchers.filter(x => x !== w); }; },
   });
-  const localStorage = { getItem: k => (W.local.has(k) ? W.local.get(k) : null), setItem: (k, v) => W.local.set(k, String(v)), removeItem: k => W.local.delete(k) };
+  const localStorage = { getItem: k => (W.local.has(k) ? W.local.get(k) : null), setItem: (k, v) => W.local.set(k, String(v)), removeItem: k => W.local.delete(k), get length() { return W.local.size; }, key: i => [...W.local.keys()][i] ?? null };
   // resolves when the server has every write the SDK holds now, its own or an earlier page's
   const waitForPendingWrites = () => new Promise(done => {
     const held = [...W.queue], look = () => { if (held.some(w => W.queue.includes(w))) setTimeout(look, 100); else done(); };
@@ -292,11 +292,16 @@ const check = async seed => {
   assert.deepEqual(got, want, `seed ${seed}: CT_SEED=${seed} node --test tests/journal-proof.test.mjs\n${W.log.join('\n')}`);
 };
 
+// (histories that once failed: a page whose database was late or silent wrote the settings plainly, over what another tab had saved. Run first, always)
+const FAILED_ONCE = [3863, 6604, 7310, 7597, 10207, 10757], FAILED_ONCE_OWN = [3997, 5741, 5856, 6203, 13534, 13541, 15675];
+const FROM = Number(process.env.CT_FROM || 1);
+
 test('random histories: every change he made is there once, and nothing went back', async () => {
   if (process.env.CT_SEED) return check(Number(process.env.CT_SEED));
+  for (const seed of FAILED_ONCE) await check(seed);
   const runs = Number(process.env.CT_RUNS || 3000), t0 = performance.now(), bad = [];
   let done = 0, first = null;
-  for (let seed = 1; seed <= runs; seed++) {
+  for (let seed = FROM; seed < FROM + runs; seed++) {
     try { await check(seed); } catch (e) { bad.push(seed); first ||= e; }
     done++;
     if (!process.env.CT_RUNS && performance.now() - t0 > 9000) break; // (a loaded machine: fewer histories rather than a slow suite)
@@ -306,15 +311,17 @@ test('random histories: every change he made is there once, and nothing went bac
 });
 
 // his own opening changes are one document, packed, written in a transaction and merged entry by entry (js/own.js)
+const checkOwn = async seed => {
+  const { W, got, want } = await history(seed, true);
+  assert.deepEqual(got, want, `seed ${seed} (with own lines)\n${W.log.join('\n')}`);
+  return Object.keys(want.own).length;
+};
 test('random histories with his own lines: every line added on either device is there, packed or not', async () => {
+  for (const seed of FAILED_ONCE_OWN) await checkOwn(seed);
   const runs = Number(process.env.CT_RUNS || 800), t0 = performance.now(), bad = [];
   let done = 0, first = null, added = 0;
-  for (let seed = 1; seed <= runs; seed++) {
-    try {
-      const { W, got, want } = await history(seed, true);
-      added += Object.keys(want.own).length;
-      assert.deepEqual(got, want, `seed ${seed} (with own lines)\n${W.log.join('\n')}`);
-    } catch (e) { bad.push(seed); first ||= e; }
+  for (let seed = FROM; seed < FROM + runs; seed++) {
+    try { added += await checkOwn(seed); } catch (e) { bad.push(seed); first ||= e; }
     done++;
     if (!process.env.CT_RUNS && performance.now() - t0 > 2500) break;
   }
