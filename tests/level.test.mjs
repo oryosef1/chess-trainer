@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { drillStart, nextDrillRating, nearEnough, askThreat, NOTHING_ASK, DRILL_MIN } from '../js/level.js';
+import { drillStart, nextDrillRating, nearEnough, askThreat, NOTHING_ASK, missRun, EASIER, TAKE_TIME, DRILL_MIN } from '../js/level.js';
 import { atOnce } from '../js/weakbot.js';
 import { Chess } from '../lib/chess.js';
 import { PLAYED_TEXT } from '../js/played.js';
@@ -88,4 +88,35 @@ test('the app asks by it, and looks at every move of a beginner', () => {
   assert.match(app, /if \(!askThreat\(knownLevel\(\), threat\)\) return;/);
   assert.match(app, /isLow\(knownLevel\(\)\) \|\| last\.capture \|\| last\.check \|\| Math\.random\(\) < 0\.25/);
   assert.match(app, /also\.includes\(sq\)/);
+});
+
+test('five misses in a row: a beginner gets an easier question next, with one sentence that is true of it', () => {
+  const q = [900, 880, 860, 840, 820, 800, 950, 600, 700].map(r => ({ r })), rate = x => x.r;
+  const m = missRun(440);
+  for (let k = 0; k < 4; k++) m.answered(false, 900 - k * 20);
+  assert.equal(m.ease(q, 4, rate), '', 'four are not five');
+  m.answered(false, 820);
+  assert.equal(m.ease(q, 5, rate), EASIER);
+  assert.equal(q[5].r, 600);
+  assert.equal(m.ease(q, 6, rate), '', 'said once');
+  for (let k = 0; k < 5; k++) m.answered(false, 500);
+  assert.equal(m.ease(q, 6, rate), TAKE_TIME, 'nothing easier is left: it is not called easier');
+  const r = missRun(440);
+  for (const ok of [false, false, true, false, false, false, false]) r.answered(ok, 900);
+  assert.ok(!r.due(), 'a right answer ends the run');
+  const high = missRun(1500);
+  for (let k = 0; k < 9; k++) high.answered(false, 900);
+  assert.equal(high.ease(q, 0, rate), '');
+  const again = [{ r: 900 }, { r: 400, replay: true }], a = missRun(440);
+  for (let k = 0; k < 5; k++) a.answered(false, 900);
+  a.ease(again, 0, rate);
+  assert.equal(again[0].r, 900, 'a missed one waiting to be asked again stays at the end');
+});
+
+test('the app: puzzles and the four drills count the misses and say it, in Hebrew too', () => {
+  assert.equal(app.match(/misses\.ease\(/g).length, 5);
+  assert.equal(app.match(/misses\.answered\(/g).length, 5);
+  assert.equal(app.match(/sayRun\(note\);/g).length, 5);
+  const he = readFileSync(new URL('../js/i18n-he-level.js', import.meta.url), 'utf8');
+  for (const s of [EASIER, TAKE_TIME]) assert.ok(he.includes(`'${s}':`), s);
 });

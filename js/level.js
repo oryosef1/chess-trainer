@@ -50,6 +50,29 @@ export function nextDrillRating(rate, level, D, itemR, ok, mult = 1, real = fals
 export const EASY_WARM_UNDER = 800; // below: only mates in 1 or 2 and pieces that hang
 export const easyWarm = level => level != null && level < EASY_WARM_UNDER;
 
+// ---------- a run of misses (puzzles and the drills) ----------
+export const MISS_RUN = 5;
+export const EASIER = 'That was a hard run. Here is an easier one.', TAKE_TIME = 'That was a hard run. Take your time here.';
+// Misses in a row, for a beginner. answered(ok, r): r is how hard the question was. ease(q, i, rate): call before q[i] is asked; after
+// MISS_RUN misses it brings the easiest of what is left to q[i] and returns the sentence to show (true of it), else ''. Entries marked
+// `replay` (a missed one asked once more) stay where they are.
+export function missRun(level) {
+  let run = 0, last = 0;
+  const due = () => isLow(level) && run >= MISS_RUN;
+  return {
+    due,
+    answered(ok, r) { run = ok ? 0 : run + 1; last = r; },
+    ease(q, i, rate) {
+      if (!due()) return '';
+      run = 0;
+      let best = i;
+      for (let k = i + 1; k < q.length; k++) if (!q[k].replay && rate(q[k]) < rate(q[best])) best = k;
+      [q[i], q[best]] = [q[best], q[i]];
+      return rate(q[i]) < last ? EASIER : TAKE_TIME;
+    },
+  };
+}
+
 // ---------- "What is he threatening?" (the coach's game) ----------
 export const NOTHING_ASK = 0.1; // for a beginner, how often it is asked when there is nothing
 // whether to ask now. A beginner is asked whenever there is a threat and seldom when there is none, so the question gives nothing away.

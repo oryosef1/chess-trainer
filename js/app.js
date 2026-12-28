@@ -117,7 +117,7 @@ import { T as TT } from './thrtext.js';
 import { makeReplyUI } from './replyui.js';
 import { makeSlowUI } from './slowpzui.js'; // Slow puzzles (#slow): 5 a day, no clock (docs/specs/2026-12-22-slow-puzzles.md)
 import { slowStatus, siteRating, NEW_LEVEL } from './slowpz.js';
-import { ratedLevel, playerLevel, isLow, weakCoach, weakStart, weakNext, drillStart, nextDrillRating, nearEnough, askThreat } from './level.js';
+import { ratedLevel, playerLevel, isLow, weakCoach, weakStart, weakNext, drillStart, nextDrillRating, nearEnough, askThreat, missRun } from './level.js';
 import { atOnce, weakMove } from './weakbot.js';
 import { T as RCT } from './replytext.js';
 import { makeStructUI } from './structui.js';
@@ -8463,6 +8463,7 @@ async function drill({ title, themes, n = 10, showTheme, review = false, preset 
   if (!list.length) { view.innerHTML = `${topbar(title, { close: 'train' })}<section class="hero" style="margin-top:12px">${emptyFig()}<h2>Nothing left here right now</h2><p>${review ? 'No missed puzzles are due. They come back on their own schedule.' : 'You have seen every puzzle near your rating for this pattern.'}</p></section>`; return; }
   const start = P.rating; let right = kept ? kept.right : 0, i = kept ? kept.at : 0, answered = 0; const missed = {};
   if (!onFinish || paceKind) paceCount(() => answered); // a lesson's puzzles are counted by the lesson's own timer, not as puzzles
+  const misses = missRun(onFinish ? null : knownLevel()); // (a lesson's and the placement test's order is their own)
   const next = () => {
     cleanup();
     if (i >= list.length) {
@@ -8475,12 +8476,17 @@ async function drill({ title, themes, n = 10, showTheme, review = false, preset 
       $('#hub').onclick = () => go(here());
       return;
     }
+    if (misses.due() && !review && !preset) { // a fresh puzzle well under the last one, if the files have it
+      const e = PZ.pick({ themes, n: 1, target: list[i - 1].rating - 200, seen: new Set([...P.seen, ...list.map(x => x.id)]) })[0];
+      if (e && e.rating < list[i].rating) list[i] = e;
+    }
+    const note = misses.ease(list, i, x => x.rating);
     const p = list[i];
     solvePuzzle(p, {
       header: topbar(title, { sub: `Puzzle rating ${P.rating}`, cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: here() }),
       showTheme,
       onResult: ok => {
-        answered++;
+        answered++; misses.answered(ok, p.rating);
         if (ok) { right++; addXP(p.rating > P.rating ? 8 : 5); } else for (const w of PZ.themeWords(p).slice(0, 1)) missed[w] = (missed[w] || 0) + 1;
         const before = P.rating;
         const replay = P.seen.includes(p.id) || !!S.deck['z-' + p.id]; // read before markSeen: a puzzle seen before does not move the rating
@@ -8499,6 +8505,7 @@ async function drill({ title, themes, n = 10, showTheme, review = false, preset 
       },
       onNext: () => { i++; next(); },
     });
+    sayRun(note);
   };
   next();
 }
@@ -9061,6 +9068,8 @@ function replyRateLine() {
 }
 // the counter and the bar of the drills that ask a missed one once more: "3 / 10", then "Again: 1 of 4" (js/core.js askedAt)
 function drillCount(q, i) { const a = askedAt(q, i); return { cnt: a.again ? `Again: ${a.at} of ${a.of}` : `${a.at} / ${a.of}`, pct: (a.at - 1) / a.of * 100 }; }
+// the sentence after a run of misses (js/level.js missRun), above the next question's explanation; the answer replaces it
+const sayRun = note => { if (note) $('#why')?.insertAdjacentHTML('afterbegin', `<p class="soft" id="easier">${esc(note)}</p>`); };
 // A drill keeps its place for the day (js/resume.js), as punRun does: a reload, or a phone that closed the app, comes back to the same question
 // with what was already counted. A session with no o.flow (the warm-up's, a test's own list) keeps nothing.
 const drillFlow = () => 'drill:' + location.hash;
@@ -9086,6 +9095,7 @@ function bcRun(o) {
   const D = drillState(), t = drillSession(o, D.rating), { q, start, repeated } = t; let { i, right, firsts } = t;
   const keep = step => { Object.assign(t, { right, firsts }); t.keep(step); };
   paceStart(o.paceKind || 'bc', t.asked); paceCount(() => firsts - t.before);
+  const misses = missRun(knownLevel()), hard = x => itemRating(x.it);
   const next = () => {
     cleanup();
     if (i >= q.length) {
@@ -9097,14 +9107,15 @@ function bcRun(o) {
       $('#hub').onclick = () => go(o.close); $('#again').onclick = o.again;
       return;
     }
-    const { it, replay } = q[i], g = isPzBc(it) ? null : S.byId[it.gameId];
+    const note = misses.ease(q, i, hard), { it, replay } = q[i], g = isPzBc(it) ? null : S.byId[it.gameId];
     keep(i);
     bcAsk(it, g, {
       header: topbar(o.title, { sub: T.drillRating(D.rating), ...drillCount(q, i), close: o.close }),
       replay,
-      onGraded: (ok, saidSafe) => { if (replay) { keep(i + 1); return 0; } firsts++; if (ok) right++; if (o.focusKey) fzAdd(o.focusKey); const d = bcGrade(it, ok, saidSafe && it.kind === 'blunder'); if (!ok && !repeated.has(it.id)) { repeated.add(it.id); q.push({ it, replay: true }); } keep(i + 1); paceTick(); return d; },
+      onGraded: (ok, saidSafe) => { misses.answered(ok, itemRating(it)); if (replay) { keep(i + 1); return 0; } firsts++; if (ok) right++; if (o.focusKey) fzAdd(o.focusKey); const d = bcGrade(it, ok, saidSafe && it.kind === 'blunder'); if (!ok && !repeated.has(it.id)) { repeated.add(it.id); q.push({ it, replay: true }); } keep(i + 1); paceTick(); return d; },
       onNext: () => { i++; next(); },
     });
+    sayRun(note);
   };
   next();
 }
@@ -9409,6 +9420,7 @@ function thrRun(o) {
   const D = thrState(), t = drillSession(o, D.rating), { q, start, repeated } = t; let { i, right, firsts } = t;
   const keep = step => { Object.assign(t, { right, firsts }); t.keep(step); };
   paceStart('thr', t.asked); paceCount(() => firsts - t.before);
+  const misses = missRun(knownLevel());
   const next = () => {
     cleanup();
     if (i >= q.length) {
@@ -9418,7 +9430,7 @@ function thrRun(o) {
       $('#hub').onclick = () => go(o.close); $('#again').onclick = o.again;
       return;
     }
-    const cur = q[i], { it, replay } = cur, g = S.byId[it.gameId];
+    const note = misses.ease(q, i, x => x.it.rating), cur = q[i], { it, replay } = cur, g = S.byId[it.gameId];
     keep(i);
     thrAsk(it, g, {
       header: topbar(o.title, { sub: TT.drillRating(D.rating), ...drillCount(q, i), close: o.close }),
@@ -9426,6 +9438,7 @@ function thrRun(o) {
       // step 1 of two answered: a reload from here on opens step 2
       onHalf: first => { cur.first = first; keep(i); },
       onGraded: (ok, mult, log) => {
+        misses.answered(ok, it.rating);
         if (replay) return keep(i + 1);
         firsts++; if (ok) right++; thrGrade(it, ok, mult, log); if (o.fz) fzAdd('ignored');
         // a miss of one of the two steps comes back as that step alone (half 1 or 2; 0 = the whole question)
@@ -9435,6 +9448,7 @@ function thrRun(o) {
       },
       onNext: () => { i++; next(); },
     });
+    sayRun(note);
   };
   next();
 }
@@ -9773,6 +9787,7 @@ function swapRun(o) {
   const D = swapState(), t = drillSession(o, D.rating), { q, start, repeated } = t; let { i, right, firsts } = t;
   const keep = step => { Object.assign(t, { right, firsts }); t.keep(step); };
   paceStart('swap', t.asked); paceCount(() => firsts - t.before);
+  const misses = missRun(knownLevel());
   const next = () => {
     cleanup();
     if (i >= q.length) {
@@ -9782,13 +9797,14 @@ function swapRun(o) {
       $('#hub').onclick = () => go(o.close); $('#again').onclick = o.again;
       return;
     }
-    const { it, replay } = q[i];
+    const note = misses.ease(q, i, x => swapRating(x.it)), { it, replay } = q[i];
     keep(i);
     swapAsk(it, {
       header: topbar(o.title, { sub: ST.rating(D.rating), ...drillCount(q, i), close: o.close }), replay,
-      onGraded: (ok, said) => { if (replay) { keep(i + 1); return 0; } firsts++; if (ok) right++; if (o.fz) fzAdd('miscount'); const d = swapGrade(it, ok, said); if (!ok && !repeated.has(it.id)) { repeated.add(it.id); q.push({ it, replay: true }); } keep(i + 1); paceTick(); return d; },
+      onGraded: (ok, said) => { misses.answered(ok, swapRating(it)); if (replay) { keep(i + 1); return 0; } firsts++; if (ok) right++; if (o.fz) fzAdd('miscount'); const d = swapGrade(it, ok, said); if (!ok && !repeated.has(it.id)) { repeated.add(it.id); q.push({ it, replay: true }); } keep(i + 1); paceTick(); return d; },
       onNext: () => { i++; next(); },
     });
+    sayRun(note);
   };
   next();
 }
@@ -10209,6 +10225,7 @@ function punRun(o) {
   let i = at ? at.step : 0, right = at ? at.right : 0, firsts = at ? at.firsts : 0;
   const flow = 'pun:' + location.hash, before = firsts, keep = step => AT.save(flow, PUN_AT, step, { q: q.map(x => [x.it, x.replay]), start, right, firsts, repeated: [...repeated] });
   paceStart('pun', o.list.length - before); paceCount(() => firsts - before);   // the pace sample is of what is asked now
+  const misses = missRun(knownLevel());
   const next = async () => {
     cleanup();
     if (i >= q.length) {
@@ -10229,6 +10246,7 @@ function punRun(o) {
       return;
     }
     const sid1 = SID;
+    const note = misses.ease(q, i, x => convRating(x.it));
     keep(i);
     const header = topbar(o.title, { sub: CT.rating(D.rating), ...drillCount(q, i), close: o.close });
     let rec = convRecSync(q[i].it);
@@ -10242,9 +10260,10 @@ function punRun(o) {
     punAsk(it, g, rec, {
       header, replay,
       // answered: a reload from here on opens the next one, so nothing is graded or counted twice
-      onGraded: (ok, said) => { if (replay) { keep(i + 1); return 0; } if (o.newMode && !daily().punNew) { daily().punNew = true; saveMeta(); } firsts++; if (ok) right++; if (o.fz) fzAdd('punish'); const d = punGrade(it, ok, said && it.kind === 'punish'); if (!ok && !repeated.has(it.id)) { repeated.add(it.id); q.push({ it, replay: true }); } keep(i + 1); paceTick(); return d; },
+      onGraded: (ok, said) => { misses.answered(ok, convRating(it)); if (replay) { keep(i + 1); return 0; } if (o.newMode && !daily().punNew) { daily().punNew = true; saveMeta(); } firsts++; if (ok) right++; if (o.fz) fzAdd('punish'); const d = punGrade(it, ok, said && it.kind === 'punish'); if (!ok && !repeated.has(it.id)) { repeated.add(it.id); q.push({ it, replay: true }); } keep(i + 1); paceTick(); return d; },
       onNext: () => { i++; next(); },
     });
+    sayRun(note);
     if (q[i + 1]) punSettle(q, i + 1, o, 0);   // the next one is checked while he solves this one
   };
   next();
