@@ -6,6 +6,7 @@
 //   w d l = white wins, draws, black wins; totals = all games through the position, rare moves left out of the list included.
 // No DOM at import: the node tests and the build tools use the pure parts (cyrb53, keyOf, shardOf, decode, lookup with setLoader).
 
+import { fetchIdle } from './neterr.js';
 export const SHARDS = 1024;
 export const BANDS = [[1000, 1400], [1400, 1800], [1800, 2300]];
 export const ALL = 3; // the band index of "all ratings"
@@ -49,7 +50,7 @@ export function decode(entry, band = ALL) {
 
 // ---- the shards: fetched once, kept; a failed fetch is forgotten so that the next look tries again ----
 const cache = new Map();
-let loader = file => fetch(new URL('data/explorer/' + file, document.baseURI)).then(r => { if (!r.ok) throw new Error('explorer shard ' + file + ': ' + r.status); return r.json(); });
+let loader = file => fetchIdle(new URL('data/explorer/' + file, document.baseURI)).then(r => { if (!r.ok) throw new Error('explorer shard ' + file + ': ' + r.status); return r.json(); });
 export const setLoader = f => { loader = f; cache.clear(); };
 export const loaded = () => cache.size;
 const shard = file => { let p = cache.get(file); if (!p) { p = loader(file); cache.set(file, p); p.catch(() => { if (cache.get(file) === p) cache.delete(file); }); } return p; };
@@ -61,7 +62,7 @@ export async function lookup(fen, { band = ALL } = {}) {
 }
 // the manifest (month, counts, licence), for the panel's footer
 let manifest = null;
-export const meta = () => manifest || (manifest = fetch(new URL('data/explorer/manifest.json', document.baseURI)).then(r => r.json()).catch(e => { manifest = null; return null; }));
+export const meta = () => manifest || (manifest = fetchIdle(new URL('data/explorer/manifest.json', document.baseURI)).then(r => r.json()).catch(e => { manifest = null; return null; }));
 
 // ---- the panel: a block for the analysis board, the game review and the opening line screen ----
 let picked = null; // the band he chose (kept across positions and screens until the app reloads)

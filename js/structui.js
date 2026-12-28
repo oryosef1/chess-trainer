@@ -9,6 +9,7 @@ import { listHtml, rowHtml, PAGE } from './gamesui.js';
 import { gamesWith } from './gamestruct.js';
 import * as OWN from './ownstruct.js';
 import { slicer, idleWait } from './idle.js';
+import { fetchIdle } from './neterr.js';
 import { oppName } from './i18n.js';
 
 export function makeStructUI(env) {
@@ -16,7 +17,7 @@ export function makeStructUI(env) {
   const dev = f => { if (window.__ct) f(window.__ct); };   // dev only: the e2e reads what the screen is asking
   const DATA = {};
   const load = async id => {
-    if (!DATA[id]) { const r = await fetch(ST.STRUCTS.find(s => s.id === id).file); if (!r.ok) throw new Error('struct ' + r.status); DATA[id] = await r.json(); }
+    if (!DATA[id]) { const r = await fetchIdle(ST.STRUCTS.find(s => s.id === id).file); if (!r.ok) throw new Error('struct ' + r.status); DATA[id] = await r.json(); }
     return DATA[id];
   };
   // the structures of this player, the one on screen, and its words

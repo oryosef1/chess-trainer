@@ -13,9 +13,9 @@ export async function probe(fen) {
     try {
       const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 5000);
       const r = await fetch('https://tablebase.lichess.ovh/standard?fen=' + encodeURIComponent(key.replace(/ /g, '_')).replace(/%2F/g, '/'), { signal: ctl.signal });
-      clearTimeout(t);
       if (!r.ok) return null;
       const d = await r.json();
+      clearTimeout(t); // (the limit covers the body too)
       const cat = norm(d.category); if (!cat) return null;
       // the moves come from the mover's point of view after the move: his 'loss' is our 'win'
       const flip = { win: 'loss', loss: 'win', draw: 'draw' };

@@ -4,12 +4,14 @@
 // it the username, the speed setting and the clock.
 import { Chess } from '../lib/chess.js';
 import { winFor, fensOf } from './core.js';
+import { fetchIdle, gamesText } from './neterr.js';
 
 export const LI = 'https://lichess.org';
 export const FIRST_DAYS = 90;  // the first import asks for the last 90 days...
 export const FIRST_MAX = 100;  // ...and 100 games at most, newest first
 export const SYNC_MAX = 30;    // a later sync: 30 games at most after the newest one here, oldest first (the next sync goes on from there)
 export const WAIT_429 = 60000; // Lichess's rule: after a 429, wait a minute
+export const PAUSE_429 = 10 * 60000; // after a second 429 in a row: nothing is sent for ten minutes
 export const TIMEOUT = 20000;  // no answer, or no new bytes, for this long: give up
 const DAY = 86400000;
 // The headers of a request. A browser sends its own User-Agent (a page may not set one); node tools say who they are, with a contact, as
@@ -90,7 +92,7 @@ const timed = (p, ms, onTimeout) => {
 // stays whole); a line that is not JSON is skipped. No new bytes for `idle` ms: an error. -> { n (objects read), clean }: clean when the body ended
 // right after a line's newline (Lichess ends every line with one) or was empty; a body cut short ends inside a line, or after one without its newline.
 export async function readNdjson(res, each, { idle = TIMEOUT } = {}) {
-  const sp = lineSplitter(); let n = 0, last = '';
+  const sp = lineSplitter(); let n = 0, last = '', head = '';
   const one = line => { let o; try { o = JSON.parse(line); } catch (e) { return; } n++; each(o); };
   const body = res && res.body;
   if (body && typeof body.getReader === 'function') {
@@ -98,45 +100,44 @@ export async function readNdjson(res, each, { idle = TIMEOUT } = {}) {
     for (;;) {
       const { value, done } = await timed(rd.read(), idle, () => { try { rd.cancel(); } catch (e) { /* gone */ } });
       if (done) break;
-      const txt = typeof value === 'string' ? value : dec.decode(value, { stream: true }); if (txt) last = txt;
+      const txt = typeof value === 'string' ? value : dec.decode(value, { stream: true }); if (txt) last = txt; if (!head) head = txt.trim().slice(0, 1);
       for (const l of sp.push(txt)) one(l);
     }
     const tail = dec.decode(); if (tail) last = tail;
     for (const l of sp.push(tail)) one(l);
-  } else { const txt = await res.text(); last = txt; for (const l of sp.push(txt)) one(l); }
+  } else { const txt = await res.text(); last = txt; head = txt.trim().slice(0, 1); for (const l of sp.push(txt)) one(l); }
   const rest = sp.end();
   for (const l of rest) one(l);
+  if (!n) gamesText(head, 'lichess'); // (a web page is not an export with no games)
   return { n, clean: !rest.length && (!last || last.endsWith('\n')) };
 }
 
 /* ---------- one request at a time ---------- */
-// Lichess's rules: one request at a time; after a 429, wait a minute (`wait`), ask once more, and after a second 429 stop asking for the rest
-// of the session. run(url, init, use): `use(res)` reads the answer inside its turn (a stream is part of its request); -> what use returns.
-// No answer within `timeout` ms: an error. fetchFn and sleep are for the tests; `wait` can be shortened (?dev&li429=ms).
-export function liQueue({ fetchFn = null, sleep = ms => new Promise(r => setTimeout(r, ms)), wait = WAIT_429, timeout = TIMEOUT } = {}) {
-  let tail = Promise.resolve(), stopped = false, asked = 0;
-  const Q = { wait, timeout, onWait: null }; // onWait(ms): the pause after a 429 starts (ms), and ends (0): the screens say so
+// Lichess's rules: one request at a time; after a 429, wait a minute (`wait`) and ask once more; after a second 429 send nothing for `pause`
+// ms. Then one request goes, and another 429 starts the pause again. run(url, init, use): `use(res)` reads the answer inside its turn (a stream
+// is part of its request); -> what use returns. No answer, or nothing more of it, within `timeout` ms: an error, and the queue goes on.
+// fetchFn, sleep and now are for the tests; `wait` can be shortened (?dev&li429=ms).
+export function liQueue({ fetchFn = null, sleep = ms => new Promise(r => setTimeout(r, ms)), wait = WAIT_429, timeout = TIMEOUT, pause = PAUSE_429, now = Date.now } = {}) {
+  let tail = Promise.resolve(), since = null, asked = 0; // since: when the last answer was a second 429; null again once one is let through
+  const Q = { wait, timeout, pause, onWait: null }; // onWait(ms): the pause after a 429 starts (ms), and ends (0): the screens say so
   const stopErr = () => Object.assign(new Error('Lichess asked the app to slow down. Try again later.'), { code: 'li-429' });
-  const ask = async (url, init) => {
-    const f = fetchFn || ((u, i) => globalThis.fetch(u, i));
-    const ac = typeof AbortController === 'function' ? new AbortController() : null;
-    asked++;
-    return timed(f(url, ac ? { ...init, signal: ac.signal } : init), Q.timeout, () => ac && ac.abort());
-  };
+  const stopped = () => since !== null && now() - since >= 0 && now() - since < Q.pause; // (a clock set back ends the pause)
+  const ask = (url, init) => { asked++; return fetchIdle(url, init, { idle: Q.timeout, fetchFn }); };
   async function once(url, init, use) {
-    if (stopped) throw stopErr();
+    if (stopped()) throw stopErr();
     let r = await ask(url, init);
-    if (r.status === 429) {
+    if (r.status === 429 && since === null) {
       const say = ms => { try { if (Q.onWait) Q.onWait(ms); } catch (e) { /* a screen's problem */ } };
       say(Q.wait); await sleep(Q.wait); say(0);
       r = await ask(url, init);
-      if (r.status === 429) { stopped = true; throw stopErr(); }
     }
+    if (r.status === 429) { since = now(); throw stopErr(); }
+    since = null;
     return use(r);
   }
   return Object.assign(Q, {
     run(url, init, use) { const p = tail.then(() => once(url, init, use)); tail = p.catch(() => {}); return p; },
-    stopped: () => stopped, asked: () => asked,
+    stopped, asked: () => asked,
   });
 }
 export const LIQ = liQueue(); // the app's one queue to Lichess

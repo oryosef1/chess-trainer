@@ -11,6 +11,7 @@ import * as PB from './persbot.js';
 import * as HU from './human.js';
 import * as LEG from './legacy.js';
 import { T } from './persbottext.js';
+import { fetchIdle } from './neterr.js';
 
 export const CACHE = 'persbot1', KEEP = 8, RECENT = 8, WINDOW = 183 * 86400; // the profiles kept on this device; the last 6 months of a player's games
 export const NAME = /^[A-Za-z0-9_-]{2,30}$/;
@@ -77,8 +78,10 @@ export function makePersonUI(env) {
   }
   async function gamesFor(kind, user, onStep) {
     if (kind === 'bini') {
-      const r = await fetch(LEG.seedUrl('bini')); if (!r.ok) throw new Error('Could not read his games (' + r.status + ')');
-      const seed = await r.json(); return { rows: withAcc(seed.map(PB.fromRecord), seed), source: 'seed' };
+      let seed;
+      try { const r = await fetchIdle(LEG.seedUrl('bini')); if (!r.ok) throw new Error('Could not read his games (' + r.status + ')'); seed = await r.json(); }
+      catch (e) { if (e.code === 'li-idle') throw Object.assign(new Error(T.failed), { plain: true }); throw e; } // (not Chess.com: a file of the app)
+      return { rows: withAcc(seed.map(PB.fromRecord), seed), source: 'seed' };
     }
     if (kind === 'me') { const recs = ownRows(); return { rows: withAcc(recs.map(PB.fromRecord), recs), source: 'own' }; }
     let games = await env.scoutGames('chesscom', user, onStep);
@@ -103,7 +106,7 @@ export function makePersonUI(env) {
     await keep(key, p);
     return p;
   }
-  const errText = e => (e && e.plain ? e.message : /No Chess\.com player/.test(e && e.message) ? T.noPlayer : /Chess\.com answered (\d+)/.test(e && e.message) ? T.chessAnswered(RegExp.$1) : /Failed to fetch|NetworkError|Load failed/i.test(e && e.message) ? T.offline : (e && e.message) || T.failed);
+  const errText = e => (e && e.plain ? e.message : /No Chess\.com player/.test(e && e.message) ? T.noPlayer : /Chess\.com answered (\d+)/.test(e && e.message) ? T.chessAnswered(RegExp.$1) : /Failed to fetch|NetworkError|Load failed/i.test(e && e.message) ? T.offline : e && e.code === 'li-idle' ? T.slow : (e && e.message) || T.failed);
   const remember = (kind, user, p) => {
     if (kind !== 'cc') return;
     const list = (S.meta.persons || []).filter(x => x.user.toLowerCase() !== user.toLowerCase());
