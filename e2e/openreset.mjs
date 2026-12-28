@@ -114,7 +114,9 @@ export async function openreset({ url, browser }) {
       const MEMORY = en ? 'You learned this line before: play it from memory.' : 'למדת את הווריאנט הזה בעבר. תשחק אותו מהזיכרון.';
       const guided = x => x.round === 'guided' && x.phase === STEP1;
       const oldIds = new Set(saved.deck.filter(d => d.kind === 'caro2').map(d => d.piece));
-      const nextId = () => page.evaluate(k => { const c = window.__ct; return c.treeNext(c.TREES[k]).id; }, K);
+      // the next line, among those learned before the reset: the app's own next line can be a new one (a line his last days' games left comes
+      // first, so on the clock the same backup gives another line)
+      const nextId = () => page.evaluate(([k, old]) => { const c = window.__ct, T = c.TREES[k], n = c.treeNext(T).id; return old.includes(n) ? n : (T.P.find(P => old.includes(P.id) && !c.pieceItem(P) && (P.requires || []).every(r => c.pieceItem(T.P.find(x => x.id === r)))) || { id: n }).id; }, [K, [...oldIds]]);
 
       // a line never learned: no such item
       const never = await page.evaluate(([k, old]) => window.__ct.TREES[k].P.find(P => !old.includes(P.id))?.id, [K, [...oldIds]]);
