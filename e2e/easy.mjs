@@ -36,7 +36,7 @@ export async function easy({ url, browser: given } = {}) {
         const it = await page.evaluate(() => { const a = window.__ct.asking; return { net: a.net, kind: a.kind, move: a.move, answer: a.answer }; });
         if (key === 'swap') return page.evaluate(([net, ok]) => [...document.querySelectorAll('#view button[data-n]')].find(b => (+b.dataset.n === net) === ok).click(), [it.net, right]);
         if (key === 'thr') return !right && it.kind === 'threat' ? page.click('#nothr') : it.kind === 'none' ? page.click('#nothr') : move(it.move);
-        return move(it.answer);
+        return it.kind === 'control' ? page.click('#nothing') : move(it.answer); // (a quiet position from his games stays among them)
       };
       try {
         await openApp(page, 'today', { wait: 1500 });
@@ -44,10 +44,16 @@ export async function easy({ url, browser: given } = {}) {
         for (const [key, route] of DRILLS) {
           await page.evaluate(x => { location.hash = x; }, route);
           await page.waitForFunction(k => !!document.body.dataset[k], key, { timeout: 90000 }); await sleep(900);
-          const q = await page.evaluate(() => { const a = window.__ct.asking; return { id: a.id, easy: !!(a.level || a.easy || a.src === 'easy'), rating: a.level || a.rating, kind: a.kind }; });
-          console.log(`${dev} ${elo} ${key}: ${JSON.stringify(q)}`);
-          check(q.easy === (elo === 450), `${key}: the question`, JSON.stringify(q));
-          if (elo === 450) check(q.rating < 1000, `${key}: near his level`, JSON.stringify(q));
+          // the question shown: at 450 an easy one (a quiet position of "Punish his mistake" from his games, a control, stays among them)
+          let easyOnes = 0;
+          const look = async () => {
+            const q = await page.evaluate(() => { const a = window.__ct.asking; return { id: a.id, easy: !!(a.level || a.easy || a.src === 'easy'), rating: a.level || a.rating, kind: a.kind }; });
+            console.log(`${dev} ${elo} ${key}: ${JSON.stringify(q)}`);
+            if (q.kind === 'control') return;
+            check(q.easy === (elo === 450), `${key}: the question`, JSON.stringify(q));
+            if (elo === 450) { check(q.rating < 1000, `${key}: near his level`, JSON.stringify(q)); easyOnes += q.easy ? 1 : 0; }
+          };
+          await look();
           await rules(`${key}-1`);
           if (elo !== 450) continue;
           for (let n = 1; n <= 3; n++) { // two right answers and one wrong: each shows its verdict and Next, and another question follows
@@ -59,7 +65,9 @@ export async function easy({ url, browser: given } = {}) {
             if (n === 3) break;
             await page.waitForFunction(([k, x]) => document.body.dataset[k] && document.body.dataset[k] !== x, [key, id], { timeout: 90000 }); await sleep(900);
             await rules(`${key}-${n + 1}`);
+            await look();
           }
+          check(easyOnes > 0, `${key}: an easy question among the three`);
         }
         if (elo === 1500) check(!asked.length, 'no easy file is asked for', asked.join(' '));
         if (errs.list.length) fail('page errors', errs.list.slice(0, 3).join(' | '));
