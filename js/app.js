@@ -117,6 +117,8 @@ import { T as TT } from './thrtext.js';
 import { makeReplyUI } from './replyui.js';
 import { makeSlowUI } from './slowpzui.js'; // Slow puzzles (#slow): 5 a day, no clock (docs/specs/2026-12-22-slow-puzzles.md)
 import { slowStatus, siteRating, NEW_LEVEL } from './slowpz.js';
+import { ratedLevel, playerLevel, weakCoach, weakStart, weakNext } from './level.js';
+import { weakMove } from './weakbot.js';
 import { T as RCT } from './replytext.js';
 import { makeStructUI } from './structui.js';
 import { judgePlayed, provenWhy, uciOf, PLAYED_TEXT } from './played.js';
@@ -3560,8 +3562,14 @@ function playView(head) {
 const LEVELS = { 1500: { label: '1500', window: 120 }, 1800: { label: '1800', window: 60 }, 2100: { label: '2100', window: 25 }, full: { label: 'Full', window: 0 }, club: { label: 'Like your opponents', window: 1, multipv: SP.MULTIPV } };
 for (const l of HU.HUMAN_LEVELS) LEVELS[HU.humanKey(l)] = { label: 'Human ' + l, window: 0, multipv: 5, human: l }; // h1100 .. h1900: Maia's move, the engine only judges (js/human.js)
 const levelMpv = k => LEVELS[k].multipv || (LEVELS[k].window ? 5 : 1);
-const level = () => LEVELS[S.meta.oppLevel] ? S.meta.oppLevel : '1800';
+// for a player under 1000 (js/level.js) 'mine' is there too, a weak player at his level (js/weakbot.js), and it is the default
+const level = () => {
+  const e = weakElo();
+  if (e) LEVELS.mine = { label: String(e), window: 0, multipv: 5, weak: e }; else delete LEVELS.mine;
+  return LEVELS[S.meta.oppLevel] ? S.meta.oppLevel : e ? 'mine' : '1800';
+};
 function pickReply(res, fen, lvKey = level()) {
+  if (LEVELS[lvKey].weak) return weakMove({ fen, level: LEVELS[lvKey].weak, lines: res.l }).uci;
   if (lvKey === 'club') return SP.clubPick(res.l, fen.split(' ')[1]) || res.l[0].pv[0];
   const lv = LEVELS[lvKey];
   const side = fen.split(' ')[1];
@@ -3586,7 +3594,8 @@ function pickReply(res, fen, lvKey = level()) {
 // reply(fen, res) -> uci | null: the opponent's move from elsewhere first (a prep's spar: his own moves), else the level's. limit(rec) -> the
 // exam's end as a count of his moves, asked after each of them (a prep's spar: 8 after the game leaves the prep's lines); maxMoves still caps it.
 function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExit, goal = null, strength = null, exitLabel = 'Done', skipLabel = null, exam = false, maxMoves = Infinity, onDone = null, countText = null, from = null, reply: replyFn = null, limit = null, saved = [], onMoves = null, onTry = null, held = null }) {
-  const lvk = () => strength || level();
+  // (a weak player's play-out is played at his level too, where the screen would have said full strength or his own opponents)
+  const lvk = () => (strength && !(weakElo() && (strength === 'full' || strength === 'club')) ? strength : level());
   const maxNow = () => (limit && maxMoves !== Infinity ? Math.min(maxMoves, limit(rec)) : maxMoves);
   const f0 = startFen.split(' '), rec = { color, startPly: (Math.max(1, parseInt(f0[5], 10) || 1) - 1) * 2 + (f0[1] === 'b' ? 1 : 0), plies: [] };
   let examDone = false, unlimited = false, keptAt = 0, judged = false; // judged: there was a result, so leaving is no longer a skip (skipLabel)
@@ -3621,7 +3630,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     <p class="msg warn" id="fifty" hidden></p>
     ${goal && goal.type === 'hold' ? '<p class="note" id="holdinfo"></p>' : ''}<p class="soft" id="pmoves"></p>
     <details class="rvfold oppfold" ${strength ? 'hidden' : ''}><summary><span>Opponent:</span> <b id="oppnow">${LEVELS[level()].label}</b> <span class="rvfa" aria-hidden="true">▾</span></summary>
-    <div class="chips" role="group" aria-label="Opponent strength">${Object.entries(LEVELS).filter(([k]) => k !== 'coach' && k !== 'club' && !HU.isHuman(k)).map(([k, v]) => `<button type="button" data-lv="${k}" class="${k === level() ? 'on' : ''}">${v.label}</button>`).join('')}</div>
+    <div class="chips" role="group" aria-label="Opponent strength">${Object.entries(LEVELS).filter(([k]) => k !== 'coach' && k !== 'club' && !HU.isHuman(k)).sort(([a], [b]) => (b === 'mine') - (a === 'mine')).map(([k, v]) => `<button type="button" data-lv="${k}" class="${k === level() ? 'on' : ''}">${v.label}</button>`).join('')}</div>
     <div class="chips" role="group" aria-label="Plays like a human"><small class="soft" style="align-self:center">Plays like a human:</small>${HU.HUMAN_CHIPS.map(l => `<button type="button" data-lv="${HU.humanKey(l)}" class="${HU.humanKey(l) === level() ? 'on' : ''}">${l}</button>`).join('')}</div></details>`;
   $('#actions').innerHTML = exam ? `<button type="button" id="exit">${esc(exitLabel)}</button>` : `${goal && goal.type === 'hold' ? '' : '<button type="button" class="alt" id="undo">Undo</button>'}<button type="button" class="alt" id="restart">Restart</button><button type="button" ${skipLabel ? 'class="alt" ' : ''}id="exit">${esc(skipLabel || exitLabel)}</button>`;
   // one main button: while "Try another move" stands under the board, leaving the position is the quiet one
@@ -10761,10 +10770,14 @@ const lerp = (x, pts) => { if (x <= pts[0][0]) return pts[0][1]; for (let i = 1;
 const winForElo = e => Math.round(lerp(e, WIN_ELO));
 const eloForWin = w => lerp(-w, WIN_ELO.map(([e, x]) => [-x, e]));
 // your own level: the middle of your recent game ratings, else what you said at setup
-const myLevel = () => { const e = SX.onSite(resGames(S.games), mainSite()).slice(0, 30).map(g => g.myElo).filter(Boolean).sort((a, b) => a - b); return e.length ? e[e.length >> 1] : S.meta.selfRating || null; };
+const myLevel = () => ratedLevel(SX.onSite(resGames(S.games), mainSite()).slice(0, 30).map(g => g.myElo), S.meta.selfRating);
 // the coach starts a little above your level, then moves with your results
 const coachWindow = () => S.meta.coachWindow ?? (myLevel() ? winForElo(myLevel() + 100) : 60);
-const coachStrength = () => { const w = coachWindow(); return w <= 3 ? 'near full strength' : `about ${Math.round(eloForWin(w) / 50) * 50}`; };
+// his level where it is known (js/level.js), and the weak coach's rating when he is under 1000 (else null): it follows his games
+const myElos = () => SX.onSite(resGames(S.games), mainSite()).slice(0, 30).map(g => g.myElo);
+const knownLevel = () => playerLevel({ elos: myElos(), self: S.meta.selfRating, unrated: S.meta.unrated, puz: S.meta.puz });
+const weakElo = () => { const l = knownLevel(); return weakCoach(l) ? S.meta.coachWeak || weakStart(l) : null; };
+const coachStrength = () => { const e = weakElo(); if (e) return `about ${e}`; const w = coachWindow(); return w <= 3 ? 'near full strength' : `about ${Math.round(eloForWin(w) / 50) * 50}`; };
 // an unfinished coach game is kept on this device, so leaving (or the phone closing the app) doesn't lose it
 const coachKey = () => 'coachSave:' + store.currentProfile();
 const coachSaved = () => { try { const x = JSON.parse(localStorage.getItem(coachKey()) || 'null'); return x && x.sans && Date.now() - x.at < 7 * 86400000 ? x : null; } catch (e) { return null; } };
@@ -10774,7 +10787,7 @@ function vPlay() {
   const rec = S.meta.coach || { games: 0, wins: 0, draws: 0, losses: 0, asked: 0, spotted: 0 };
   view.innerHTML = `${topbar('Play the coach', { close: 'tr-play' })}
     <section class="hero" style="margin-top:8px"><h2>A full game against the engine</h2>
-      <p><span>It plays ${coachStrength()} now and adjusts after each game so you win about half.</span>${rec.games ? ` <span>Your record: ${rec.wins} won, ${rec.draws} drawn, ${rec.losses} lost.</span>` : ''}</p></section>
+      <p><span>It plays ${coachStrength()} now and adjusts after each game so you win about half.</span>${weakElo() ? ' <span id="estimate">The rating is a rough estimate.</span>' : ''}${rec.games ? ` <span>Your record: ${rec.wins} won, ${rec.draws} drawn, ${rec.losses} lost.</span>` : ''}</p></section>
     ${coachSaved() ? `<section class="card next"><h2>Unfinished game</h2><p>You play ${coachSaved().color === 'w' ? 'White' : 'Black'}, ${Math.ceil(coachSaved().sans.length / 2)} move${Math.ceil(coachSaved().sans.length / 2) === 1 ? '' : 's'} played.</p><div class="row"><button type="button" id="resume" data-key="enter">Continue it</button><button type="button" class="alt" id="drop">Discard</button></div></section>` : ''}
     <section class="card"><h2>Your colour</h2><div class="chips" data-g="color">${[['w', 'White'], ['b', 'Black'], ['r', 'Random']].map(([k, t]) => `<button type="button" data-v="${k}" class="${pref.color === k ? 'on' : ''}">${t}</button>`).join('')}</div></section>
     <section class="card"><h2>Coaching</h2><div class="chips" data-g="mode">${[['coached', 'Coached'], ['exam', 'Exam']].map(([k, t]) => `<button type="button" data-v="${k}" class="${pref.mode === k ? 'on' : ''}">${t}</button>`).join('')}</div>
@@ -10800,7 +10813,8 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
   enterSession(); cleanup(); paceStart('coach', 1);
   S.guard = { msg: persona ? PBT.leaveMsg : 'Leave this game? You can continue it later from Play the coach.', idle: () => !hist.slice(1).some((h, k) => new Chess(hist[k].fen).turn() === color) }; holdEngine(); // (idle: none of HIS moves made yet (a Black player's game begins with the engine's), so nothing to lose: Back leaves without asking)
   const coached = mode === 'coached';
-  LEVELS.coach = { label: 'adaptive', window: coachWindow() };
+  const weak = persona ? null : weakElo(); // (the rating he plays this game against)
+  LEVELS.coach = weak ? { label: 'adaptive', window: 0, multipv: 5, weak } : { label: 'adaptive', window: coachWindow() };
   const startFen = new Chess().fen();
   const hist = [{ fen: startFen, uci: null, san: null }];
   if (resume) { const c = new Chess(); for (const san of resume.sans) { let mv; try { mv = c.move(san); } catch (e) { break; } hist.push({ fen: c.fen(), uci: mv.lan, san: mv.san, capture: !!mv.captured, check: /[+#]/.test(mv.san) }); } }
@@ -11088,7 +11102,8 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     ended = true; busy = true; board.disable(); board.onMove = null;
     if (persona) persona.forget(); else coachForget(); // (only this game's place: a bot's game leaves the coach's unfinished game alone)
     if (score === 1) sfx.good(); else if (score === 0) sfx.bad();
-    if (!persona) S.meta.coachWindow = Math.max(0, Math.min(260, coachWindow() + (score === 1 ? -15 : score === 0 ? 20 : 0))); // (the coach's strength follows games against the coach only)
+    if (weak) S.meta.coachWeak = weakNext(weak, score); // (the coach's strength follows games against the coach only)
+    else if (!persona) S.meta.coachWindow = Math.max(0, Math.min(260, coachWindow() + (score === 1 ? -15 : score === 0 ? 20 : 0)));
     const rec = S.meta.coach || { games: 0, wins: 0, draws: 0, losses: 0, asked: 0, spotted: 0 };
     if (!persona) { rec.games++; if (score === 1) rec.wins++; else if (score === 0) rec.losses++; else rec.draws++; }
     rec.asked += asked; rec.spotted += spotted; S.meta.coach = rec;
