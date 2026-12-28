@@ -129,8 +129,9 @@ export function pinsOn(fen, color) {
   }
   return out;
 }
-// Is the capture on `to` free: the piece taken is not defended (he cannot take back)? fen: before the reply.
-const takenFree = (fen, reply, me) => { const c = new Chess(fen), m = mv(c, reply); if (!m || !m.captured) return false; return !c.moves({ verbose: true }).some(x => x.to === m.to && x.captured); };
+// "and nothing guards it": after the capture no man of mine even sees the square. A guard that may not take back just now (the capture gave
+// check, or the guard is pinned) is still a guard on the board, so then the sentence only says what was taken. fen: before the reply.
+const takenFree = (fen, reply, me) => { const c = new Chess(fen), m = mv(c, reply); return !!m && !!m.captured && !m.flags.includes('e') && !c.attackers(m.to, me).length; };
 
 // What his quiet reply really threatens, read on the board: the position after it with him to move again (passFen). The third move of the engine's
 // line is named only when he can play it right now and it mates, checks or wins material there: in the line it is played after my answer, and
@@ -165,9 +166,11 @@ export function replyMotif(fenAfter, pv, me, credit = '') {
   if (r) {
     const was = pinsOn(fenAfter, me).map(p => p.sq), now = pinsOn(c.fen(), me).filter(p => !was.includes(p.sq) && p.by === r.to);
     if (now.length && !r.captured) return { type: 'pin', san, piece: now[0].piece, sq: now[0].sq, byPiece: now[0].byPiece, win };
-    if (r.captured && takenFree(fenAfter, pv[0], me)) return { type: 'hanging', san, piece: r.captured, sq: r.to, win };
+    const sq = r.flags.includes('e') ? r.to[0] + r.from[1] : r.to, check = /[+#]/.test(r.san); // (en passant: the pawn stood beside)
+    if (r.captured && takenFree(fenAfter, pv[0], me)) return { type: 'hanging', san, piece: r.captured, sq, win };
+    if (r.captured && check) return { type: 'capture', san, piece: r.captured, sq, check, win };
     if (T.type === 'discovered attack') return { type: 'discovered', san, win };
-    if (r.captured) return { type: 'capture', san, piece: r.captured, sq: r.to, win };
+    if (r.captured) return { type: 'capture', san, piece: r.captured, sq, win };
     if (/[+#]/.test(r.san)) return { type: 'check', san, win };
   }
   const t = replyThreat(fenAfter, pv);

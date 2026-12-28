@@ -56,6 +56,16 @@ test('the motifs: hanging piece, mate, fork, pin, mate threat, discovered', () =
   const pin = R.replyMotif('4k3/4b3/8/8/8/8/3N4/4K3 b - - 0 1', ['e7b4', 'e1f1'], 'w');
   assert.equal(pin.type, 'pin'); assert.equal(pin.piece, 'n'); assert.equal(pin.sq, 'd2');
 });
+test('"nothing guards it" only when no man of mine sees the square, and a capture with check says so', () => {
+  // the knight on d5 is guarded by the bishop and the rook; they may not take back only because the capture is check
+  const nd5 = R.replyMotif('r1b2r2/pp2k3/4ppQp/q1bN4/1nB4P/4P3/PP3PP1/3RK2R b K - 0 18', ['b4d5'], 'w');
+  assert.deepEqual([nd5.type, nd5.check, nd5.sq], ['capture', true, 'd5'], JSON.stringify(nd5));
+  assert.equal(T.captureCheck(nd5.san, 'knight', nd5.sq), 'Nxd5+ takes your knight on d5 and gives check.');
+  // a pinned guard is still a guard
+  assert.equal(R.replyMotif('3rk3/8/8/3P4/1b6/2N5/8/4K3 b - - 0 1', ['d8d5'], 'w').type, 'capture');
+  // en passant: the pawn taken stood beside, not on the square the capture lands on
+  assert.equal(R.replyMotif('4k3/8/8/8/3Pp3/8/8/4K3 b - d3 0 1', ['e4d3'], 'w').sq, 'd4');
+});
 test('a threat is named only when he can carry it out now: never a follow-up that needs my answer first', () => {
   // Bb6, then in the line I take on g5 and he takes back: my bishop is on h4, not g5, so nothing "takes your bishop on g5"
   const fen = 'r2q1rk1/pp3p2/4pn1p/2b3p1/1PBn3B/2N1Q2P/P4PP1/3R1RK1 b - - 0 16';
