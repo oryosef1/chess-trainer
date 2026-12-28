@@ -18,7 +18,8 @@ def init(pieces, boards):
     fams = list(C.TRAIN_FAMILIES)
     STATE['fams'] = fams
     STATE['p'] = np.array([C.TRAIN_FAMILIES[f] for f in fams]) / sum(C.TRAIN_FAMILIES.values())
-    STATE['sets'] = {f: [C.load_set(pieces, n) for n in C.family_sets(pieces, f) if n not in C.HELD_SETS] for f in fams}
+    STATE['sets'] = {f: [] if f == 'drawn' else [C.load_set(pieces, n) for n in C.family_sets(pieces, f) if n not in C.HELD_SETS]
+                     for f in fams}
     STATE['boards'] = C.load_boards(boards, skip=C.HELD_BOARDS)
 
 
@@ -26,7 +27,7 @@ def one(seed):
     rng = np.random.default_rng(seed)
     fam = STATE['fams'][rng.choice(len(STATE['fams']), p=STATE['p'])]
     sets = STATE['sets'][fam]
-    pieces = sets[rng.integers(len(sets))]
+    pieces = C.drawn_set(rng) if fam == 'drawn' else sets[rng.integers(len(sets))]
     s = int(round(np.exp(rng.uniform(np.log(16), np.log(100)))))
     r = rng.random()
     style = 'print' if r < 0.13 else 'theme' if r < 0.40 else 'flat'

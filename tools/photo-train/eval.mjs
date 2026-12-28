@@ -16,8 +16,9 @@ const net = readNet(file.buffer.slice(file.byteOffset, file.byteOffset + file.le
 let tests = JSON.parse(readFileSync(join(dir, 'tests.json')));
 if (limit) tests = tests.filter((_, i) => i % Math.ceil(tests.length / limit) === 0);
 
+const AT = [0.9, 0.98, 0.99, 0.995, 0.998];   // other places the "sure" line could be drawn
 const tally = new Map();
-const of = (k) => { if (!tally.has(k)) tally.set(k, { n: 0, squares: 0, right: 0, full: 0, wrong: 0, marked: 0, marks: 0, found: 0, turned: 0, ms: 0 }); return tally.get(k); };
+const of = (k) => { if (!tally.has(k)) tally.set(k, { n: 0, squares: 0, right: 0, full: 0, wrong: 0, marked: 0, marks: 0, found: 0, turned: 0, ms: 0, at: AT.map(() => [0, 0]) }); return tally.get(k); };
 const near = (a, b, tol) => a.every((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1]) < tol);
 const confusion = new Map();
 
@@ -29,6 +30,7 @@ function score(t, res, T) {
     const truth = CLASSES[t.cells[i]], unsure = res.conf[i] < net.unsure;
     T.squares++;
     if (unsure) T.marks++;
+    AT.forEach((line, k) => { if (res.conf[i] < line) { T.at[k][0]++; if (c !== truth) T.at[k][1]++; } });
     if (c === truth) T.right++;
     else { bad++; T.wrong++; if (unsure) T.marked++; const k = (truth || '--') + '>' + (c || '--') + ' ' + t.set; confusion.set(k, (confusion.get(k) || 0) + 1); }
   });
@@ -71,5 +73,6 @@ for (const [cat, T] of tally) {
     ` (of all pictures ${pct(T.full, T.n)}), wrong squares marked ${pct(T.marked, T.wrong)} (${T.marked}/${T.wrong}), squares marked ${pct(T.marks, T.squares)},` +
     ` side at the bottom right ${pct(T.turned, T.squares / 64)}` + (cat.includes('hand') ? '' : `, finder found ${pct(T.found, T.n)}, ${(T.ms / T.n).toFixed(0)} ms`));
 }
+for (const [cat, T] of tally) console.log(`${cat}, the line at ` + AT.map((line, k) => `${line}: ${pct(T.at[k][1], T.wrong)} of wrong, ${pct(T.at[k][0], T.squares)} marked`).join('; '));
 for (const [cat, k] of refused) console.log(`${cat}: ${k.n}; corner screen ${k.corners}, no board ${k.noboard}, empty ${k.empty}, FILLED ${k.ok}, filled if pressed on ${k.forced}`);
 if (wrong) console.log([...confusion].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, v]) => k + ' x' + v).join('\n'));

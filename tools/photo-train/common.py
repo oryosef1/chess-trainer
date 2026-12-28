@@ -19,6 +19,8 @@ TRAIN_FAMILIES = {
     'studio': 0.20,     # the app's own sets, one outline in many materials
     'classic': 0.24,    # the cburnett outlines (the app's classic sets and standard)
     'li-merida': 0.16, 'li-celtic': 0.07, 'li-fantasy': 0.09, 'li-totoy': 0.09, 'li-papercut': 0.10, 'li-firi': 0.05,
+    'li-kiwen-suwi': 0.08,
+    'drawn': 0.45,      # sets made up on the spot (drawn_set): a king is what carries a cross, whatever its body
 }
 
 
@@ -36,6 +38,155 @@ def load_set(folder, name):
     for p in PIECES:
         im = cv2.imread(os.path.join(folder, name, p + '.png'), cv2.IMREAD_UNCHANGED)
         out.append(im.astype(np.float32))
+    return out
+
+
+def drawn_set(rng, size=160):
+    """Twelve pieces nobody designed: random bodies, and on each the sign that says which piece it is."""
+    big = size * 2
+    u = big / 100                                   # everything below is in hundredths of a square
+    R = rng.uniform
+    body_kind = [int(rng.integers(4)) for _ in range(6)]
+    line = R(1.6, 4.2)                              # outline
+    light = np.array([R(225, 255)] * 3, np.float32) - np.array([R(0, 45), R(0, 20), 0], np.float32)
+    dark = np.array([R(0, 75)] * 3, np.float32)
+    if rng.random() < 0.3:                          # coloured sides
+        dark = rand_color(rng, 0, 190)
+        while lum(dark) > 115:
+            dark *= 0.85
+    ink = np.array([R(0, 45)] * 3, np.float32)
+    band = rng.random() < 0.4                       # a second tone along the lower part
+    grad = R(0, 45) if rng.random() < 0.35 else 0
+
+    def pts(*xy):
+        return (np.array(xy, np.float32).reshape(-1, 2) * u).round().astype(np.int32)
+
+    def disc(m, x, y, r):
+        cv2.circle(m, (round(x * u), round(y * u)), max(1, round(r * u)), 255, -1, cv2.LINE_AA)
+
+    def box(m, x0, y0, x1, y1):
+        cv2.fillPoly(m, [pts(x0, y0, x1, y0, x1, y1, x0, y1)], 255, cv2.LINE_AA)
+
+    def oval(m, x, y, a, b):
+        cv2.ellipse(m, (round(x * u), round(y * u)), (round(a * u), round(b * u)), 0, 0, 360, 255, -1, cv2.LINE_AA)
+
+    def poly(m, *xy):
+        cv2.fillPoly(m, [pts(*xy)], 255, cv2.LINE_AA)
+
+    def body(m, kind, top, w):
+        """From `top` down to the base, `w` half-wide at its widest."""
+        if kind == 0:                                # a flared trunk
+            poly(m, 50 - w * 0.55, top, 50 + w * 0.55, top, 50 + w * 0.8, 80, 50 - w * 0.8, 80)
+        elif kind == 1:                              # a bulb on a neck
+            oval(m, 50, top + (80 - top) * 0.38, w, (80 - top) * 0.4)
+            poly(m, 50 - w * 0.4, top + 20, 50 + w * 0.4, top + 20, 50 + w * 0.7, 80, 50 - w * 0.7, 80)
+        elif kind == 2:                              # an open crown shape
+            poly(m, 50 - w, top, 50 - w * 0.4, top + 9, 50, top, 50 + w * 0.4, top + 9, 50 + w, top, 50 + w * 0.65, 80, 50 - w * 0.65, 80)
+        else:                                        # two shoulders
+            oval(m, 50 - w * 0.42, top + 11, w * 0.6, 12)
+            oval(m, 50 + w * 0.42, top + 11, w * 0.6, 12)
+            poly(m, 50 - w * 0.9, top + 14, 50 + w * 0.9, top + 14, 50 + w * 0.6, 80, 50 - w * 0.6, 80)
+
+    base_w, base_y = R(22, 34), R(77, 82)
+
+    def shape(k):
+        """The filled outline of piece k (0 K, 1 Q, 2 R, 3 B, 4 N, 5 P) and the lines drawn inside it."""
+        m = np.zeros((big, big), np.uint8)
+        marks = []
+        if k == 0:
+            top = R(30, 40)
+            body(m, body_kind[0], top, R(19, 33))
+            t, h = R(2.4, 5.5), R(13, 24)
+            arm, at = R(6, 12), R(0.3, 0.55)
+            box(m, 50 - t, top - h, 50 + t, top + 6)
+            box(m, 50 - arm, top - h + h * at - t, 50 + arm, top - h + h * at + t)
+        elif k == 1:
+            if rng.random() < 0.7:                   # points, each with or without its bead
+                n = int(rng.integers(3, 8))
+                w, top, deep = R(27, 40), R(16, 30), R(46, 58)
+                bead = R(2.6, 5.5) if rng.random() < 0.75 else 0
+                xs = np.linspace(50 - w, 50 + w, n)
+                ys = [top + abs(x - 50) / w * R(0, 9) for x in xs]
+                zig = [50 - w * 0.55, 80]
+                for i, (x, y) in enumerate(zip(xs, ys)):
+                    zig += [x, y]
+                    if i < n - 1:
+                        zig += [(x + xs[i + 1]) / 2, deep]
+                zig += [50 + w * 0.55, 80]
+                poly(m, *zig)
+                if bead:
+                    for x, y in zip(xs, ys):
+                        disc(m, x, y, bead)
+            else:                                    # one bead over a round crown
+                top = R(32, 42)
+                body(m, int(rng.integers(1, 4)), top, R(24, 36))
+                disc(m, 50, top - R(3, 8), R(6, 11))
+        elif k == 2:
+            w, top = R(17, 27), R(24, 36)
+            box(m, 50 - w * 0.8, top + 12, 50 + w * 0.8, 80)
+            box(m, 50 - w, top + 8, 50 + w, top + 18)
+            n = int(rng.integers(3, 5))
+            step = 2 * w / (2 * n - 1)
+            for i in range(n):
+                box(m, 50 - w + 2 * i * step, top - 2, 50 - w + (2 * i + 1) * step, top + 9)
+        elif k == 3:
+            w, top = R(13, 22), R(22, 34)
+            poly(m, 50, top, 50 + w * 0.8, top + 14, 50 + w, top + 28, 50 + w * 0.45, 66, 50 + w * 0.7, 80,
+                 50 - w * 0.7, 80, 50 - w * 0.45, 66, 50 - w, top + 28, 50 - w * 0.8, top + 14)
+            oval(m, 50, top + 26, w, R(17, 24))
+            disc(m, 50, top - 2, R(3.5, 6))
+            if rng.random() < 0.7:
+                marks.append((50 + w * 0.55, top + 14, 50 - w * 0.2, top + 30) if rng.random() < 0.5 else (50, top + 16, 50, top + 32))
+                if len(marks) and marks[-1][0] == 50:
+                    marks.append((43, top + 23, 57, top + 23))
+        elif k == 4:
+            jit = lambda x, y: (x + R(-3, 3), y + R(-3, 3))
+            head = [jit(*q) for q in ((28, 80), (33, 63), (48, 50), (36, 53), (27, 60), (17, 55), (19, 46), (32, 30), (38, 25),
+                                      (40, 14), (48, 22), (56, 15), (58, 24), (72, 36), (78, 56), (76, 80))]
+            flip = rng.random() < 0.5
+            poly(m, *[c for x, y in head for c in (100 - x if flip else x, y)])
+            eye = (38, 34) if not flip else (62, 34)
+            marks.append((eye[0] - 1.5, eye[1], eye[0] + 1.5, eye[1]))
+        else:
+            r, y = R(10, 16), R(34, 46)
+            disc(m, 50, y, r)
+            oval(m, 50, y + r + 2, r * R(0.9, 1.3), 4)
+            w = R(14, 24)
+            poly(m, 50 - r * 0.55, y + r, 50 + r * 0.55, y + r, 50 + w, 80, 50 - w, 80)
+        bw = base_w * (0.82 if k == 5 else 1)
+        box(m, 50 - bw, base_y - R(0, 2), 50 + bw, base_y + R(5, 11))
+        return m, marks
+
+    shapes = [shape(k) for k in range(6)]
+    ring = max(1, round(line * u))
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * ring + 1, 2 * ring + 1))
+    yy = np.linspace(-1, 1, big, dtype=np.float32)[:, None, None]
+    out = []
+    for fill in (light, dark):
+        is_dark = fill is dark
+        for m, marks in shapes:
+            outer = cv2.dilate(m, kernel)
+            rgb = np.tile(ink, (big, big, 1)).astype(np.float32)
+            inner = np.clip(fill - yy * grad, 0, 255) + np.zeros((big, big, 3), np.float32)
+            if band:
+                inner[round(66 * u):] = np.clip(inner[round(66 * u):] * (0.75 if not is_dark else 0.7), 0, 255)
+            a = (m.astype(np.float32) / 255)[..., None]
+            rgb = rgb * (1 - a) + inner * a
+            detail = ink if not is_dark else np.clip(fill * 1.5 + 90, 0, 255)
+            col = tuple(float(c) for c in detail)
+            for x0, y0, x1, y1 in marks:
+                mask = np.zeros((big, big), np.uint8)
+                cv2.line(mask, tuple(pts(x0, y0)[0]), tuple(pts(x1, y1)[0]), 255, max(1, round(u * 2.6)), cv2.LINE_AA)
+                t = (mask.astype(np.float32) / 255)[..., None]
+                rgb = rgb * (1 - t) + np.array(col, np.float32) * t
+            if is_dark and grad == 0 and not band and lum(dark) < 70:    # the white rim some black sets have
+                thin = cv2.dilate(outer, np.ones((3, 3), np.uint8), iterations=1) if line < 2.4 else outer
+                if line < 2.4:
+                    t = (np.clip(thin.astype(np.float32) - outer, 0, 255) / 255)[..., None]
+                    rgb = rgb * (1 - t) + 235 * t
+                    outer = thin
+            im = np.concatenate([rgb, outer[..., None].astype(np.float32)], axis=2)
+            out.append(cv2.resize(im.astype(np.float32), (size, size), interpolation=cv2.INTER_AREA))
     return out
 
 

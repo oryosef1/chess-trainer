@@ -9,46 +9,41 @@ import struct
 import numpy as np
 import torch
 
-import common as C
-from train import CHANNELS, Net, patches
+from train import CHANNELS, PATCH, Net, patches
 
 
 def fold(net):
-    """Batch norm folded into the convolution before it; weights quantised to int8, one scale per output."""
-    layers = []
-    for (i, o, pool), conv, norm in zip(CHANNELS, net.convs, net.norms):
-        g = norm.weight / torch.sqrt(norm.running_var + norm.eps)
-        w = conv.weight * g[:, None, None, None]
-        b = norm.bias - norm.running_mean * g
-        layers.append(({'t': 'c', 'i': i, 'o': o, 'p': int(pool)}, w.reshape(o, -1), b))
-    layers.append(({'t': 'd', 'i': 384, 'o': 96, 'r': 1}, net.f1.weight, net.f1.bias))
-    layers.append(({'t': 'd', 'i': 96, 'o': 13, 'r': 0}, net.f2.weight, net.f2.bias))
+    """The layers in the order the app runs them: (head, module, batch norm or None). Batch norm is folded into the
+    convolution before it; weights are quantised to int8, one scale per output."""
+    plan = [({'t': 'c', 'i': i, 'o': o, 'p': int(pool)}, conv, norm) for (i, o, pool), conv, norm in zip(CHANNELS, net.convs, net.norms)]
+    plan += [({'t': t, 'i': m.in_features, 'o': m.out_features, 'r': r}, m, None)
+             for t, m, r in (('d', net.f1, 1), ('q', net.q, 0), ('k', net.k, 0), ('v', net.v, 0), ('d', net.m, 1), ('d', net.f2, 0))]
     out = []
-    for head, w, b in layers:
+    for head, module, norm in plan:
+        w, b = module.weight, module.bias
+        if norm is not None:
+            g = norm.weight / torch.sqrt(norm.running_var + norm.eps)
+            w = (w * g[:, None, None, None]).reshape(head['o'], -1)
+            b = norm.bias - norm.running_mean * g
         w = w.detach().cpu().numpy().astype(np.float32)
         scale = np.maximum(np.abs(w).max(axis=1), 1e-8) / 127
         q = np.clip(np.round(w / scale[:, None]), -127, 127).astype(np.int8)
-        out.append((head, scale.astype(np.float32), b.detach().cpu().numpy().astype(np.float32), q))
+        out.append((head, module, norm, scale.astype(np.float32), b.detach().cpu().numpy().astype(np.float32), q))
     return out
 
 
-def load_quantised(net, layers):
+def load_quantised(layers):
     """Put the rounded weights back into the torch model, so what is measured is what the app runs."""
     with torch.no_grad():
-        for k, (head, scale, bias, q) in enumerate(layers):
-            w = torch.from_numpy(q.astype(np.float32) * scale[:, None])
-            b = torch.from_numpy(bias)
-            if head['t'] == 'c':
-                net.convs[k].weight.copy_(w.reshape(net.convs[k].weight.shape))
-                n = net.norms[k]
-                n.weight.fill_(1)
-                n.bias.copy_(b)
-                n.running_mean.zero_()
-                n.running_var.fill_(1 - n.eps)
+        for head, module, norm, scale, bias, q in layers:
+            module.weight.copy_(torch.from_numpy(q.astype(np.float32) * scale[:, None]).reshape(module.weight.shape))
+            if norm is None:
+                module.bias.copy_(torch.from_numpy(bias))
             else:
-                f = net.f1 if head['o'] == 96 else net.f2
-                f.weight.copy_(w)
-                f.bias.copy_(b)
+                norm.weight.fill_(1)
+                norm.bias.copy_(torch.from_numpy(bias))
+                norm.running_mean.zero_()
+                norm.running_var.fill_(1 - norm.eps)
 
 
 def write(path, layers, temperature, unsure):
@@ -57,7 +52,7 @@ def write(path, layers, temperature, unsure):
     out = bytearray(b'CTPQ' + struct.pack('<I', len(head)) + head)
     pad = lambda: out.extend(b'\0' * ((4 - len(out) % 4) % 4))
     pad()
-    for _, scale, bias, q in layers:
+    for *_, scale, bias, q in layers:
         out.extend(scale.tobytes())
         out.extend(bias.tobytes())
         out.extend(q.tobytes())
@@ -71,14 +66,14 @@ def main():
     ap.add_argument('model')
     ap.add_argument('out')
     ap.add_argument('--calib', help='boards the model did not train on, to set how sure "sure" is')
-    ap.add_argument('--unsure', type=float, default=0.9)
+    ap.add_argument('--unsure', type=float, default=0.99)
     ap.add_argument('--check')
     a = ap.parse_args()
     net = Net()
     net.load_state_dict(torch.load(a.model, map_location='cpu'))
     net.eval()
     layers = fold(net)
-    load_quantised(net, layers)
+    load_quantised(layers)
     temperature = 1.0
     if a.calib:
         X, Y = np.load(a.calib + '-x.npy'), np.load(a.calib + '-y.npy')
@@ -90,22 +85,21 @@ def main():
     size = write(a.out, layers, temperature, a.unsure)
     print('wrote', a.out, size, 'bytes, temperature', round(temperature, 2))
     if a.check:
+        # one made-up "board": 64 blocky squares (small, so that the file stays small)
         rng = np.random.default_rng(7)
-        cases = []
-        # smooth blobs rather than noise, so that the file stays small and the values are of the usual size
-        for _ in range(6):
-            board = np.zeros((1, C.SIDE, C.SIDE, 3), np.uint8)
-            small = rng.integers(0, 256, (16, 16, 3), dtype=np.uint8)
-            tile = np.repeat(np.repeat(small, 2, 0), 2, 1)          # 32 x 32, one square's input
-            board[0, :C.PATCH, :C.PATCH] = tile
-            x = tile[:, :, ::-1].astype(np.float32).transpose(2, 0, 1) / 255
+        squares, inputs = [], []
+        for _ in range(64):
+            small = rng.integers(0, 256, (8, 8, 3), dtype=np.uint8)     # R G B
+            tile = np.repeat(np.repeat(small, PATCH // 8, 0), PATCH // 8, 1)
+            x = tile.astype(np.float32).transpose(2, 0, 1) / 255
             mean, std = float(rng.uniform(0.3, 0.7)), float(rng.uniform(0.15, 0.3))
-            x = (x - mean) / (std + 0.05)
-            with torch.no_grad():
-                z = net(torch.from_numpy(x.copy())[None])[0]
-            cases.append({'rgb': base64.b64encode(small[:, :, ::-1].tobytes()).decode(), 'mean': mean, 'std': std,
-                          'logits': [round(float(v), 4) for v in z]})
-        json.dump({'cases': cases}, open(a.check, 'w'), separators=(',', ':'))
+            inputs.append(torch.from_numpy((x - mean) / (std + 0.05)))
+            squares.append({'rgb': base64.b64encode(small.tobytes()).decode(), 'mean': mean, 'std': std})
+        with torch.no_grad():
+            z = net(torch.stack(inputs))
+        for sq, row in zip(squares, z):
+            sq['logits'] = [round(float(v), 3) for v in row]
+        json.dump({'squares': squares}, open(a.check, 'w'), separators=(',', ':'))
 
 
 if __name__ == '__main__':
