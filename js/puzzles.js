@@ -1,5 +1,6 @@
 // Lichess puzzle subset (CC0): [id, fen, moves (uci, first is the opponent's), rating, themes]
 import { slicer } from './idle.js';
+import { fetchIdle, getJson } from './neterr.js';
 let all = null, byTheme = null, loading = null;
 
 export const THEME_NAMES = {
@@ -37,7 +38,7 @@ export function load(onProgress, { background = false } = {}) {
   if (loading) return loading;
   const sl = background ? slicer(25) : null, pause = () => (urgent || !sl ? null : sl());
   loading = (async () => {
-    const res = await fetch('data/puzzles.json');
+    const res = await fetchIdle('data/puzzles.json');
     if (res.ok === false) throw new Error(`puzzles.json answered ${res.status}`);
     let text = '';
     if (res.body && res.body.getReader) {
@@ -77,7 +78,7 @@ export function loadExtra(which) {
   if (extras[which]) return extras[which];
   extras[which] = (async () => {
     await load();
-    const rows = await (await fetch(`data/puzzles-${which}.json`)).json();
+    const rows = await getJson(`data/puzzles-${which}.json`);
     const have = new Set(all.map(p => p.id));
     for (const r of rows) {
       if (have.has(r[0])) continue;

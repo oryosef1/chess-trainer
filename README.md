@@ -2,7 +2,21 @@
 
 A personal chess-training web app: game review with Stockfish 19, puzzles, calculation, endgames, step-by-step lessons and opening trees.
 
-Progress is saved per Google account in Firebase. Sign-in is limited to approved accounts.
+Progress is saved per account in Firebase (Google, or an email address and a password). Sign-in is limited to approved addresses.
+
+## Sign-in with email and password (what the owner switches on)
+
+The code is `js/mailsign.js`. It works only after this is set in the Firebase console; until then the form says "Email sign-in is not switched on yet."
+
+1. Authentication > Sign-in method: enable **Email/Password** (not "Email link"). Leave new sign-ups allowed (Authentication > Settings > User actions), or nobody can create an account.
+2. Keep one account per email address (Authentication > Settings > User account linking, the default).
+3. Project settings > General > Public-facing name: a name people will recognise, for it is what the emails are signed with.
+4. Authentication > Templates: look at "Email address verification" and "Password reset". The app sets the language (`auth.languageCode`).
+5. Authentication > Settings > Authorized domains: the live host is listed.
+
+The rules do not change: an address must be on their list, in small letters, and confirmed. An account by itself opens nothing.
+
+**Before you add an address to the list** (and, once, for every address already on it that has no account), look in Authentication > Users for an account with that address which the invited person did not make. Anyone can create an unconfirmed account with anyone's address. If there is one and it has no data, delete it; never delete an account with data. Tell the invited person to open a confirmation email only after they created the account themselves.
 
 ## Opening trees
 
@@ -306,7 +320,7 @@ name is checked with `GET /api/user/<name>` first). Spec: `docs/specs/2026-12-19
 (`gamesUrl`: the first import asks for the last 90 days, 100 games, newest first; a sync asks `since` the cursor, 30 games, oldest first; `pgnInJson`,
 `clocks`, `evals`, `accuracy`, `opening`, `perfType` from the speed setting), the NDJSON body read as it arrives (`readNdjson`, which also says whether
 the body came whole), one request to Lichess at a time shared with the scout (`LIQ`: a 429 waits a minute, Today and Import say "Lichess asked us to
-slow down", then one more ask; a second 429 stops it for the session; `?dev&li429=ms` shortens the wait), a game mapped to the app's shape (`gameOf`
+slow down", then one more ask; a second 429 stops it for 10 minutes, then one ask goes and another 429 stops it again; an answer that brings nothing for 20 s ends, `js/neterr.js` `fetchIdle`; `?dev&li429=ms` shortens the wait), a game mapped to the app's shape (`gameOf`
 from the export, `gameOfPgn` from a pasted or downloaded PGN: id `li-<id>`, `createdAt`, `site: 'lichess'` so fair play leaves it alone, the
 termination in Chess.com's words, Lichess's opening name in `g.opening`) and Lichess's own evaluations (`evalsOf` -> `g.lev`, the app's line format:
 centipawns and mates from White's side, one position later than Lichess numbers them). The cursor is by creation time, as Lichess's `since` is
@@ -434,7 +448,7 @@ be played to its end with the cached moves alone, the Philidor hint holds when f
 ## The service worker (sw.js): one complete version
 
 The rule: an installed app starts from one complete saved version, never from a mix of old and new files, and never from the network.
-(`tests/swnet.test.mjs`, `tests/stamp.test.mjs`, `e2e/boot72.mjs`.)
+(`tests/swnet.test.mjs`, `tests/stamp.test.mjs`, `e2e/boot72.mjs`, `e2e/relmix.mjs`.)
 
 - **The page and code** (every `SHELL` file and every navigation) come from the cache of the worker's version, `ct-vN`, at once. A file the
   cache does not hold comes from the network, the whole body under a limit (20 s without a byte, 120 s in all).
@@ -466,6 +480,17 @@ The rule: an installed app starts from one complete saved version, never from a 
   most), so an offline start right after an update has them. One that does not arrive does not fail the update: the page fetches it again when
   idle.
 
+**One page, one release** (`e2e/relmix.mjs`, in WebKit). Safari hands a page the modules it still has in memory, by address, without asking
+the worker: after an update a reload ran the old `js/app.js` beside new files. So every release asks for its modules under its own addresses.
+`tools/stamp.mjs` writes into `index.html` and `game.html` the release (`window.__page`), an import map (`./js/x.js` to `./js/x.js?v=ct-vN`,
+every `js/` and `lib/` module of `SHELL`) and `?v=ct-vN` on the preloads and the entry script. It needs nothing of the page that reloads, so it
+holds for every older release. The caches keep their files without the query. A mix that happens all the same is noticed three ways: the worker
+answers `?v=` only with that release's bytes and else marks the file (`self.__ctMix()`), the start compares `js/version.js` with `__page`, and
+an import that does not fit is caught by its message in each browser's words. The page repairs itself once a tab (`sessionStorage ctFixed`), then
+shows the card. Safari before 16.4 has no import maps: there the page fetches its modules again before a repair or a start after a change.
+Never load a module by an address the map cannot see (a query of its own, a path built as a string). Workers get no import map: they ask for
+plain addresses.
+
 | State | What a page gets | Changing version | Offline |
 |---|---|---|---|
 | No worker (first visit, a reload past it, a browser without one) | the server's files (the browser may keep one for 10 minutes). The worker is registered after the first screen | a reload reads the server | does not open. A stylesheet or script that never answers: after 8 s a card with a button, in his language |
@@ -492,8 +517,9 @@ a read 3 s at most (the unsent changes stay in it, and a later start merges them
 **Release**, in this order:
 
 1. Bump `V` in `sw.js` and `js/version.js` (every release: an installed app takes new files only with a new `V`).
-2. `node tools/stamp.mjs` writes `shell.json` (the hash of every `SHELL` and data file). Commit it with the release. Any later change to a
-   listed file needs a new stamp.
+2. `node tools/stamp.mjs` writes the release into the two pages and then `shell.json` (the hash of every `SHELL` and data file). Commit them
+   with the release. Any later change to a listed file needs a new stamp. After adding a module to `SHELL`, `node tools/stamp.mjs --pages`
+   writes the pages alone (`tests/shell.test.mjs` fails until it is run).
 3. `node tools/stamp.mjs --check`, the last thing before the push. It reads the commit (`HEAD`), not the files on disk, and fails when
    `origin/main` is missing, `V` is not newer than its `V`, `sw.js` and `js/version.js` differ, `shell.json` is not what the commit's files are,
    or anything is uncommitted.

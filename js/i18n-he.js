@@ -61,6 +61,7 @@ import { HE_EXPLORER } from './i18n-he-explorer.js';
 import { HE_POLISH } from './i18n-he-polish.js';
 import { HE_ROOKC } from './i18n-he-rookc.js';
 import { HE_OWN } from './i18n-he-own.js';
+import { HE_MAIL } from './i18n-he-mail.js';
 // Hebrew for the game-review explanations, translated once and kept here (no translation service needed).
 // Keys are the English sentences with moves, numbers and piece names replaced by ⟦n⟧ (see mask() in i18n.js).
 const S = {
@@ -170,7 +171,7 @@ Object.assign(S, HE_STATS); // one truth about him (docs/specs/2026-12-19-one-tr
 Object.assign(S, HE_SKILLS); // skill ratings and insights (docs/specs/2026-12-18-skills.md): the card, the Skills page, each skill's detail
 // opening tree names, subtitles and counts (Openings and Me pages)
 Object.assign(S, {
-  'Caro-Kann': 'קארו-קאן', 'Accelerated Dragon': 'הדרקון המואץ', 'Grünfeld': 'גרינפלד',
+  'Caro-Kann': 'קארו-קאן', 'Accelerated Dragon': 'הדרקון המואץ', 'Grünfeld': 'גרינפלד', 'White repertoire': 'הרפרטואר בלבן',
   'White with ⟦0⟧': 'לבן עם ⟦0⟧', 'Black against ⟦0⟧ and the rest': 'שחור נגד ⟦0⟧ והשאר',
   'Your answer to ⟦0⟧': 'התשובה שלך ל־⟦0⟧', 'Max Lange, Alapin, Advance': 'מקס לאנגה, אלאפין, המתקדמת', 'Slav, London, ⟦0⟧, ⟦1⟧': 'סלאבית, לונדון, ⟦0⟧, ⟦1⟧',
   'Your other answer to ⟦0⟧: trying it out': 'התשובה השנייה שלך ל־⟦0⟧: בניסיון',
@@ -192,4 +193,5 @@ Object.assign(S, HE_PAGES); // Games, Learn and Profile (step 5)
 Object.assign(S, HE_OPENINGS); // the Openings pages (step 4)
 Object.assign(S, HE_GAPS);
 Object.assign(S, HE_OWN); // your own openings (js/own.js)
+Object.assign(S, HE_MAIL); // sign-in with an email address (js/mailsign.js)
 export const HE = S;

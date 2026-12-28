@@ -28,6 +28,7 @@ export const T = {
   noPlayer: 'No Chess.com player with that username',
   chessAnswered: n => `Chess.com answered ${n}`,
   offline: 'Could not reach Chess.com. Check the connection and try again.',
+  slow: 'Chess.com did not answer. Try again.',
   noGames: 'No games found for this player (bullet and variants are left out).',
   failed: 'Could not build the bot.',
   retry: 'Try again',

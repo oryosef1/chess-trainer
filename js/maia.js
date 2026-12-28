@@ -4,6 +4,7 @@
 // It knows nothing of chess.js: the caller gives the game's positions (FENs) and the legal moves (UCI) and gets a probability for each.
 //   const net = await loadMaia(1500, { fetch })      // or parseNet(bytes) for the raw .pb
 //   moveProbs(net, fens, legalUcis, { temperature }) // -> [{ uci, p }] sorted by p, summing to 1
+import { fetchIdle } from './neterr.js';
 export const LEVELS = [1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900];
 export const nearestLevel = elo => LEVELS.reduce((b, l) => (Math.abs(l - elo) < Math.abs(b - elo) ? l : b), LEVELS[4]);
 
@@ -55,7 +56,7 @@ export function parseNet(bytes) {
   return net;
 }
 export async function loadMaia(level, { fetch: f = globalThis.fetch, base = 'models/maia1/' } = {}) {
-  const r = await f(`${base}maia-${nearestLevel(level)}.pb.gz`);
+  const r = await fetchIdle(`${base}maia-${nearestLevel(level)}.pb.gz`, undefined, { fetchFn: f }); // (a download that stops ends; the next move asks again)
   if (!r.ok) throw new Error('maia ' + r.status);
   const gz = new Uint8Array(await r.arrayBuffer());
   // a server that sends Content-Encoding: gzip has the browser unzip it already: unzip only what still starts with the gzip magic bytes 1f 8b

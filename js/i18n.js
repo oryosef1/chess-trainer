@@ -183,6 +183,9 @@ function apply(node) {
   }
   const el = node.parentElement; if (!el || el.closest(SKIP)) return;
   if (!orig.has(node)) orig.set(node, raw);
+  // the name of a line or chapter of the player's own file stays as written, also where the app has the same words ("Two Knights: 4...Bc5"): one
+  // name, the same beside the chapter's ("Two Knights: 1 of 2 lines learned")
+  if (ownTexts.includes(s) && s !== 'Other lines') { if (s.search(SAN) >= 0) setv(node, raw.replace(s, oneName(s))); return; }
   if (DICT[s]) { setv(node, raw.replace(s, DICT[s])); return; }
   const { t, keep } = mask(s);
   if (!/[A-Za-z]{2}/.test(t)) { if (keep.some(heDate)) setv(node, raw.replace(s, unmask(t, keep))); else setv(node, node.nodeValue); return; } // only moves and numbers (and dates, which are written the Hebrew way); setv isolates the moves (once: it leaves isolated text alone)
@@ -247,7 +250,8 @@ const SET_HE = { club: 'ליל מועדון', arcade: 'ארקייד', study: 'ח
 export const setName = (id, en) => lang === 'he' && SET_HE[id] ? SET_HE[id] : en;
 export const getLang = () => lang;
 // One string in the current language, for text the page walk does not reach (an aria-label): the word list, else the dictionary by its key.
-export function trNow(s) { if (lang !== 'he') return s; if (movesName(s)) return oneName(s); if (DICT[s]) return DICT[s]; const { t, keep } = mask(s); return HE[t] ? unmaskHe(HE[t], keep) : s; }
+export function trNow(s) { if (lang !== 'he' || (ownTexts.includes(s) && s !== 'Other lines')) return s; // (a name of his, written whole: a board's title, js/bscreen.js)
+  if (movesName(s)) return oneName(s); if (DICT[s]) return DICT[s]; const { t, keep } = mask(s); return HE[t] ? unmaskHe(HE[t], keep) : s; }
 export function setLang(l) {
   lang = l === 'he' ? 'he' : 'en';
   try { localStorage.setItem('lang', lang); } catch (e) { /* none */ }

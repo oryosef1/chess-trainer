@@ -53,18 +53,25 @@ Not planned: a tree editor, fetching a study by link, sharing lines.
 
 ```
 { id: 'own-white-s', kind: 'own', last,
-  base:  { on: true, at },
-  lines: { <hash of moves>: { m: 'd4 d5 c4', n: 'Main line', g: 'Chapter 3', src: 'pgn', at, off } },
+  base:  { on: true, at, ks, imp },  // worked out from picks
+  picks: { "<imp>" | "sw": { on, whole, plain, at, off } },
+  lines: { <hash of moves>: { m: 'd4 d5 c4', n: 'Main line', g: 'Chapter 3', src: 'pgn', at, since, off, ks, bare } },
   ans:   { <position>: { san: 'h3', at, off } },
   acc:   { <position>: { san: 'Nc3', too: { Bc4: <import> }, at, off } } }
 ```
 
-- `base`: are the built-in or starter lines on? They are never copied. An imported line says whether its import asked for them to be off (`so`): Undo of an import turns them on when no line of such an import is left. The player's own tap on the switch after an import stays.
+- `base`: are the built-in or starter lines on? They are never copied. **One rule:** the switch is what the latest choice still standing chose (an import's Turn off or Keep, or a tap on the switch; none: on). `picks` lists the choices, one entry each, merged like every other entry; `base` is worked out from them after every write and merge. Undo of an import takes its own choice out, so what a later one chose stays, and what stood before it comes back. When the last line of a file is undone, the switch is on again (it is on the page only while there is one). The app's lines are asked whole beside the file's (`base.ks`) after a tap on, a Keep on a file whose lines are here already, or a Keep that came after a Turn off still standing; a later tap off ends it. With `base.ks`, a line added by hand while the app's lines were off (`bare` on the line) replaces theirs where it has another move, as a change does, but only at a move of its own: where the file plays that move too, the file's rule decides. A line added by hand while theirs were asked never takes one of them away.
+- After Undo of X the switch and the lines are those of the history without X, with these exceptions. The document keeps what each action wrote, not the file or the tap: a later import or change by hand that would have written something else without X (lines it left out because of X, lines it shared with X, a Keep that found nothing to bring back, a move he could play only while X held the app's lines off) stays as it was written; importing that file again adds its lines. And a tap off stays his choice although without X there may have been no switch to tap then.
+- A document saved before `picks` keeps its meaning until something is chosen or an import is undone; its choices are then read from `base` and the lines (`so`, `ks`), and the time of an old tap is known only from `base`. The day of an old import is the earliest of its lines (one removed or brought back since is dated later), and while the app's lines are on every old Turn off counts as before what turned them on. An "on" read from a document without `base.ks` asked the app's lines beside the file's but not whole; it is marked `plain` and stays so until something is chosen again, so Undo gives back the lines that were asked.
+- In "Your changes" a Keep on a file that was here already has its own row while taking it back would change something.
+- `ks`: the line came with an import made with "Keep". Where such a line has a move and the app's lines have another, the app's lines stay whole: no one move is asked there. Each line asks its own, and a move of either counts as right (`also`, the rule of two answers in a file), so neither is a mistake in a lesson, a review, sparring or a game. Between the file's own moves (in one file, or one import and a later one) the rule above holds: a move the app's lines play takes no place (its lines are never stopped), and the first other move goes on beside the app's, whether the app's move stands before it in the file or came with an earlier import. A second move that is not the app's only counts as right, its line left out, and the report says so. So a file that lists 1.e4 first and then 1.d4 keeps both, and after 1.d4 a 1.c4 line is left out. A change by hand in that position (`ans`) replaces them all, as before. An app version that does not know the mark reads such a line as before it: the file's move is asked there and the app's line stops; nothing is lost. A line saved before the mark has none and means what it meant.
 - `ans`: the player's answer in one position.
 - `acc`: a file had more than one move in a position. `san` is asked, the moves in `too` count as right and have no card. It is written at the import, so the order of lines and of devices cannot change which move is asked. A change by the player in that position replaces them all.
 - Where the app's lines themselves have two moves in one position (they meet by another move order) and a file has only those moves there, nothing changes: both stand, no `acc` is written. So a saved opening brought back stops none of the app's lines.
 - A line that another opening of the same colour already shows (kept from the board by another move order) is not added a second time.
 - `off`: removed, but kept for undo.
+- `since`: the line's place among the lines where two disagree (the latest first) is when it was written. A line written again by a later change, or put back by Undo, keeps that place; `at` says when the writing was done, for merging.
+- **Undo of a change** (in the list and right after) takes back the line the change brought (`by`), and his lines added since that only that move held up. A line that was there before stays, and one he removed and brought back is his own. Where another change of his has since come to stand on the line, it stays up to before the move taken back.
 - PGN comments go in separate documents, `own-<treeKey>-c1` and so on, up to 300 KB each; words are kept once, with every import that brought them, and a copy merged from several devices stays under 900 KB (the newest notes go first). They are not stored before step 3.
 - The document is written as one text (`__json`), with its id and kind beside it, as the move cards are: field by field, each entry would get index entries of its own, and one document may have 40,000. Both forms are read.
 
@@ -90,18 +97,21 @@ Own lines | Moves | Cards | Cards when all learned
 
 A Firestore document holds 1 MiB (general knowledge, not tested), so 2,000 lines would break the cards document.
 
-**Export.** "Save as PGN" uses `js/pgn.js`, one chapter per group. The last move of a line of his carries the name it is shown with (`[%ctline ...]` in its comment), so bringing the file back gives the same name whatever other lines are there. Another program may show that mark in the comment. Each chapter also has the app's key of its opening (`CtOpening`), used only for a gambit: its moves are White's too, so without it they would be read as White's. A gambit's lines go back into the gambit; while it is not started, what the file brings back of it counts as here, and only new lines go to White. An unknown key, or a line that does not start as the gambit does, is read as without it.
+**Export.** "Save as PGN" uses `js/pgn.js`, one chapter per group. A move that only counts as right is written as a bare variation; one that a line plays is in the file with that line. Where a line of the player's plays another move than an app line, the chapters with that line go first (the one that has it earliest before the others), so a file brought back keeps his move beside the app's, and without the app's lines asks his. The last move of a line of his carries the name it is shown with (`[%ctline ...]` in its comment), so bringing the file back gives the same name whatever other lines are there. Another program may show that mark in the comment. Each chapter also has the app's key of its opening (`CtOpening`), used only for a gambit: its moves are White's too, so without it they would be read as White's. A gambit's lines go back into the gambit; while it is not started, what the file brings back of it counts as here, and only new lines go to White. An unknown key, or a line that does not start as the gambit does, is read as without it.
 
 ## 3. Checks at import
 
 Found | What happens
 ---|---
+A text with no header anywhere and more words than moves, comments aside (a web page that holds "1. e4") | Not a PGN: "No lines found in this text." A plain move list, with or without numbers, is read.
 A move that is illegal or ambiguous | The line stops before it. The report names the chapter and move.
 A chapter from a set-up position | Left out, and counted.
 An empty move (`--`) | The line stops there.
-Colour not known | Guess: the side that mostly has one move per position. Always shown, one tap to change.
+Colour not known | A set of games with one player's name in every one of them: that player's side, game by game. Else the side that mostly has one move per position. Always shown, one tap to change.
+Games that share a chapter name | The report calls each by its players and its date, else its round. Shown only: a line is not named by it, so no name of a person is stored with a line or goes out with Save as PGN.
+A name that two chapters have | The list and its warnings add the chapter's place in the file. A warning names the chapter as the list does; a number alone is not used, since the list leaves chapters out.
 Both colours in one file | Guessed and changed per chapter.
-Two answers for the player | The first is asked. The other also counts as right.
+Two answers for the player | The first is asked. The other also counts as right. The app's move and the file's, with "Keep": both lines stay (section 2, `ks`).
 The player's move marked `?` or `??` | Left out.
 A line that ends on the opponent's move | That move is cut.
 Over 1,000 lines | The player picks chapters. A chapter is read to 2,000 lines at most, and the sheet says "Over 2000 lines".
@@ -164,7 +174,7 @@ While reading: "Reading… 40%" [Cancel]
 **The report**
 > **164 lines in 12 chapters**
 > You play: [White] [Black]
-> Starter lines: [Turn off] [Keep]
+> Starter lines: [Turn off] [Keep]  (Keep, unless the file covers them: below)
 > Chapters: 12 of 12 (closed)
 > 3 things to know (closed)
 > [Add 164 lines]
@@ -172,14 +182,17 @@ While reading: "Reading… 40%" [Cancel]
 The "things to know":
 - "2 chapters start from a set-up position and are left out."
 - "Chapter 4: 12.Nf3 cannot be played there. The line stops before it."
-- "In 3 positions you have two moves. The first is asked, the other counts too."
+- "In 3 positions you have more than one move. The first is asked; any other counts as right when you play it."
+- "In 2 positions you have more than one move. Each line asks its own, and any other of them counts as right when you play it." (with "Keep")
 
 Too many: "3,200 lines. Choose chapters, up to 1,000."
-Nothing usable: "No lines found in this text."
+Nothing usable: "No lines found in this text." When there is nothing to add and no choice on the page would change that, the one main button is "Choose another file".
+
+**Starter lines at an import.** Keep is preselected. Turn off is preselected only when it leaves out no line of the file that Keep holds (a file saved here and brought back has the app's lines and the player's, two moves in some positions) and, in every opening the lines go into, the player's lines (old and new together) are no fewer than the app's and meet every first choice of the other side that the app's lines meet, or the app's lines are off already. The choice is also shown when the app's lines hold every line of the file: with them off, the lines would be added as his. Reason: the switch stops every one of the app's lines in those openings, also the ones the file says nothing against, and a few lines must not do that without a tap. Keep keeps every one of the app's lines, also where the file has another move (section 2, `ks`): the app's lines and the file's are both learned, and the report says in how many positions there is more than one move. A White opening whose lines then start with more than one move is called "White repertoire". A file whose lines are here already adds none, but Keep may bring the app's lines back beside them (turned off, or stopped by an import saved before): the button then reads "Bring back the app's lines", and nothing is written without that tap (an opening the player switched off stays off until Keep is chosen). With Turn off shown, the sentence under it is "In the openings these lines go into, the app's lines stop. Their progress is kept." (a file can hold both colours, and openings it does not touch stay).
 File too large: "This file is over 5 MB. Split it and try again."
 After: "164 lines added." [Learn the next line]
 
-**An opening's page, More.** "Starter lines", an on/off row, and "Save as PGN".
+**An opening's page, More.** "Starter lines", an on/off row, and "Save as PGN". On is both: the app's lines whole beside the file's. Off, a position has one move, so where the player's own lines have two, the row also says how many of them are not asked. In "Your changes" an import none of whose lines is listed (a change by hand covers them) reads "Lines from a PGN file".
 
 Task | Taps
 ---|---
@@ -197,6 +210,7 @@ Import a file | 5 and the phone's file picker
 
 **After an import**
 - When the import ends lines early, one sentence shows above "Add", not folded: "12 of your lines stop at 4.c3. Their progress is kept." The number is what really stops. No sentence when nothing stops.
+- An opening's result names its own next line as "Next:". The Openings button takes the openings in turn, so it may start another one: then the result says "Next in this opening:".
 - "Learn the next line" opens the first line just added that has something to learn. If all are known: "You know these lines already." and "Open the opening".
 
 ## 6. Copyright and privacy
@@ -238,8 +252,8 @@ Can go wrong: keeping a bad habit. The engine warning comes first.
 Question | My advice
 ---|---
 Which step first? | Step 1.
-After an import, are the starter lines on? | Off for that colour. One tap keeps them.
-Two answers in one position? | Ask the first, accept both.
+After an import, are the starter lines on? | On ("Keep"), unless his lines cover them (section 5). One tap changes it. Before, they went off by default, and a one-move import replaced all of them.
+Two answers in one position? | Ask the first, accept both. The app's move and an imported one with "Keep": each line asks its own, accept both.
 Largest import? | 1,000 lines a tree, until the cards document is split.
 Weak moves? | Warn at 10 points, never forbid.
 Show PGN comments? | Yes, as "Your note", only to that player.

@@ -29,7 +29,7 @@ import { NPIECES, NORDER } from './najdorf.js';
 import { EPIECES, EORDER, EABOUT } from './evans.js'; // the two gambits to try (docs/specs/2026-12-24-gambits.md)
 import { VPIECES, VORDER, VABOUT } from './vienna.js';
 import * as SC from './scout.js';
-import { NO_NET, busyText, failKind, scoutFailHtml, signInFail } from './neterr.js';
+import { NO_NET, busyText, failKind, gamesText, getJson, scoutFailHtml, signInFail } from './neterr.js';
 import * as PR from './prep.js';
 import { T as PT } from './preptext.js';
 import * as RC from './repcat.js';
@@ -88,7 +88,7 @@ import * as GU from './gamesui.js';
 import * as LU from './learnui.js';
 import * as PU from './profileui.js';
 import * as SG from './settingsui.js';
-import { chaptersOf, linesIn, pickNew as pickOpening, followUp, firstSentence } from './openpage.js';
+import { chaptersOf, linesIn, pickNew as pickOpening, nextLabel, followUp, firstSentence } from './openpage.js';
 import { openingsHtml, openingHtml, moreHtml, reviewLabel, nextReason, textReason, goalHtml, findHimHtml, savedHtml, opponentHtml, rememberText, gambitStartHtml, gambitAwayHtml } from './openui.js';
 import { weekSummary, offerWeek, keepWeek, goalFirst } from './weekly.js';
 import { weeklyHtml, weekOffer, weekLink } from './weeklyui.js';
@@ -554,17 +554,26 @@ async function loadSeed2() {
   S.seedOpp = new Map(seed.map(g => [g.end, g.opp])); S.gamesV = (S.gamesV || 0) + 1; // (the lessons' own-game positions: oppOfEnd)
   clsLater(later);
 }
-// ---- web version: Google sign-in ----
+// ---- web version: sign-in (Google; or an email address and a password, js/mailsign.js, loaded only for that) ----
 const fbUser = () => store.bootUser(hintUid());
+const passOnly = u => !!u && !!u.providerData && u.providerData.some(p => p.providerId === 'password') && !u.providerData.some(p => p.providerId === 'google.com');
+const mailSign = () => import('./mailsign.js');
+// true to go on into the app; an account whose address is not confirmed gets the confirm screen instead
+const mailReady = u => mailSign().then(M => M.ready(u, { view })).catch(() => {
+  view.innerHTML = '<p class="banner stop">Could not load this page. Check the connection and try again.</p><p class="row"><button type="button" id="mailretry">Try again</button></p>';
+  $('#mailretry').onclick = () => location.reload();
+  return false;
+});
 function signInScreen(msg = '') {
   // Google's sign-in popup can't report back to an isolated page: sign in on the plain page (?signin)
   if (self.crossOriginIsolated && !/[?&]signin\b/.test(location.search)) { location.replace('./?signin' + (msg ? '&why=' + encodeURIComponent(msg) : '') + location.hash); return; }
   if (!msg) { const m = /[?&]why=([^&#]*)/.exec(location.search); if (m) msg = decodeURIComponent(m[1]); }
   document.body.classList.add('setup');
-  view.innerHTML = `<section class="hero next" style="margin-top:40px"><div class="nx">${ic('board', 'var(--brand)', 'big')}<div><h2>Chess trainer</h2><p>Sign in with Google. Your progress is saved to your account, on your phone and your computer.</p></div></div>
-    <button type="button" id="gsign">Sign in with Google</button><p class="msg bad" id="smsg">${esc(msg)}</p>
+  view.innerHTML = `<section class="hero next" style="margin-top:40px"><div class="nx">${ic('board', 'var(--brand)', 'big')}<div><h2>Chess trainer</h2><p>Your progress is saved to your account, on your phone and your computer.</p></div></div>
+    <button type="button" id="gsign">Sign in with Google</button><button type="button" class="ghost" id="esign">Use email instead</button><p class="msg bad" id="smsg">${esc(msg)}</p>
     <div class="langsw" id="slang" role="group" aria-label="Language" data-notr>${[['en', 'English'], ['he', 'עברית']].map(([l, n]) => `<button type="button" class="ghost" data-l="${l}" aria-pressed="${getLang() === l}">${n}</button>`).join('')}</div></section>`;
   for (const b of view.querySelectorAll('#slang [data-l]')) b.onclick = () => { setLang(b.dataset.l); applyDir(); for (const x of view.querySelectorAll('#slang [data-l]')) x.setAttribute('aria-pressed', x === b); };
+  $('#esign').onclick = () => mailSign().then(M => M.openForm({ view, back: () => signInScreen(msg) })).catch(() => { $('#smsg').textContent = 'No connection. Try again.'; });
   $('#gsign').onclick = async () => {
     $('#gsign').disabled = true; $('#smsg').textContent = '';
     try { const u = await store.signIn(); if (u) location.replace('./' + location.hash); }
@@ -878,7 +887,7 @@ async function loadSaved() {
 // Until the merge is done the settings and the deck documents are not written (store.holdWrites), and the device keeps them (the journal).
 let refreshing = false, refreshTries = 0, syncNote = null;
 function syncShow(t) {
-  if (!syncNote) { syncNote = document.createElement('p'); syncNote.id = 'syncstate'; syncNote.className = 'savestate'; syncNote.setAttribute('role', 'status'); syncNote.style.left = 'auto'; syncNote.style.right = '10px'; document.body.appendChild(syncNote); keepOff(syncNote, BOARDS, CONTROLS); }
+  if (!syncNote) { syncNote = document.createElement('p'); syncNote.id = 'syncstate'; syncNote.className = 'savestate'; syncNote.setAttribute('role', 'status'); document.body.appendChild(syncNote); } // (css/base.css gives it a place of its own: it lies over nothing)
   syncNote.textContent = t;
 }
 // The settings and deck writes are held until `first`, then `read` every few seconds, answers: with the server's copy, which is merged in, or with null
@@ -4345,7 +4354,7 @@ async function vScout(site, ...rest) {
       const games = await scoutGames(pick, user, t => { const el = $('#scstep'); if (el) el.textContent = t; });
       if (location.hash !== h0) return;
       if (!games.length) { out.innerHTML = `<p class="msg warn">No games found for ${esc(user)} (bullet and variants are left out).</p>`; return; }
-      A = SC.analyze(games); scoutCache.set(key, A);
+      A = SC.analyze(games); if (games.part) A.part = true; else scoutCache.set(key, A); // (a report with months missing is read again at the next opening)
     }
   } catch (e) { if (location.hash === h0) out.innerHTML = `<p class="msg bad" id="scfail">${scoutFailHtml(pick, user, e, navigator.onLine)}</p>`; return; }
   if (location.hash !== h0) return;
@@ -4365,8 +4374,10 @@ async function vScout(site, ...rest) {
   }
   if (!firsts.length) blocks.push(`<p class="soft">Not enough games with White to see a pattern.</p>`);
   const weak = A.weak.length ? moreHtml(`<p class="soft">Lines he played at least 3 times and scored 40% or less. Steer the game there if you can.</p><div class="list">${A.weak.map(w => `<div class="item nochev"><span><b>${esc(lineText(w.san))}</b><br><small>He was ${w.color === 'w' ? 'White' : 'Black'} · ${Math.round(w.pts / w.n * 100)}% in ${w.n} games</small></span></div>`).join('')}</div>`, { id: '', cls: 'opmore opblock', summary: 'Where he scores badly' }) : '';
-  out.innerHTML = head + kept + prepForHtml() + `<div class="opblocks">${blocks.join('')}${weak}</div><a class="opelse" href="#scout">Scout someone else</a>`;
+  const part = A.part ? `<p class="msg warn" id="scpart">Some of his months could not be read, so this report is not complete.</p><div class="row"><button type="button" class="alt" id="scagain">Try again</button></div>` : '';
+  out.innerHTML = head + part + kept + prepForHtml() + `<div class="opblocks">${blocks.join('')}${weak}</div><a class="opelse" href="#scout">Scout someone else</a>`;
   prepForWire(pick, user);
+  if (A.part) $('#scagain').onclick = () => go(location.hash.slice(1));
   for (const b of out.querySelectorAll('[data-an]')) b.onclick = () => { S.analysisFen = b.dataset.an; S.analysisColor = b.dataset.color; S.analysisBack = location.hash.slice(1); go('analysis'); };
 }
 
@@ -4383,17 +4394,23 @@ const scoutKeep = (site, user, games = null) => (scoutChain = scoutChain.then(as
   const k = scoutKey(site, user), c = (await store.cacheGet(SCOUT_C)) || { order: [], users: {} };
   if (!games && !c.users[k]) return false;
   const order = [k, ...c.order.filter(x => x !== k && c.users[x])].slice(0, SCOUT_KEEP), users = {};
-  for (const x of order) users[x] = x !== k ? c.users[x] : games ? { at: Date.now(), games: games.map(g => ({ color: g.color, score: g.score, san: g.san, speed: g.speed, end: g.end, hisElo: g.hisElo, oppElo: g.oppElo })) } : c.users[k];
+  for (const x of order) users[x] = x !== k ? c.users[x] : games ? { at: Date.now(), ...(games.part ? { part: true } : {}), games: games.map(g => ({ color: g.color, score: g.score, san: g.san, speed: g.speed, end: g.end, hisElo: g.hisElo, oppElo: g.oppElo })) } : c.users[k];
   return store.cachePut(SCOUT_C, { order, users });
 }).catch(() => false));
 async function scoutGames(site, user, onStep) {
   const kept = await scoutKept(site, user);
-  if (kept && Date.now() - kept.at < SCOUT_TTL) { scoutKeep(site, user); return kept.games; }
-  try { const games = await SC.fetchGames(site, user, onStep); if (games.length) await scoutKeep(site, user, games); return games; }
-  catch (e) { if (kept) { scoutKeep(site, user); return kept.games; } throw e; }
+  const old = () => { scoutKeep(site, user); return kept.part ? Object.assign(kept.games.slice(), { part: true }) : kept.games; };
+  if (kept && !kept.part && Date.now() - kept.at < SCOUT_TTL) return old();
+  try {
+    const games = await SC.fetchGames(site, user, onStep);
+    if (games.part && kept && !kept.part) return old(); // (the older whole report stays, and is asked about again next time)
+    if (games.length) await scoutKeep(site, user, games);
+    return games;
+  }
+  catch (e) { if (kept) return old(); throw e; }
 }
 let OPLINES = null; // data/opening-lines.json, loaded when first needed
-async function loadOpeningLines() { if (!OPLINES) OPLINES = (await (await fetch('./data/opening-lines.json')).json()).l; return OPLINES; }
+async function loadOpeningLines() { if (!OPLINES) OPLINES = (await getJson('./data/opening-lines.json')).l; return OPLINES; }
 
 // S.meta.preps: [{ id, mode: 'games' | 'opening', name, site, user, color, date, openings, at, dismissed, parts: [{ side, lines, gaps, book, style, habit, prepTree, n, slow, all, why }], wrong }]
 const prepsAll = () => (S.meta.preps ||= []);
@@ -4845,9 +4862,12 @@ const linesOf = T => (T.parked ? [...T.P, ...T.parked] : T.P);
 const treeOf = P => allTrees().find(T => T.P.includes(P)) || allTrees().find(T => linesOf(T).some(x => x.id === P.id)) || activeTrees().find(T => T.side === 'b');
 const pieceById = id => { for (const T of allTrees()) { const P = linesOf(T).find(x => x.id === id); if (P) return P; } return undefined; };
 // which tree a game belongs to: by side and first move, then (when two trees answer the same move) by Black's reply
-// (his White's first move is 1.e4 until he changes it, js/own.js)
+// (his White's first move is 1.e4 until he changes it, js/own.js; with the app's lines kept beside his own there can be two)
 const whiteFirst = () => { const W = TREES.white; return (W.own && W.P.length && W.P[0].moves.split(' ')[0]) || 'e4'; };
-const slotOf = g => (g.color === 'w' ? (g.san[0] === whiteFirst() ? 'w' : null) : g.san[0] === 'e4' ? 'e4' : 'd');
+const firsts = new WeakMap(); // by the list of lines: its first moves
+const firstMoves = P => firsts.get(P) || firsts.set(P, new Set(P.map(x => x.moves.split(' ')[0]))).get(P);
+const whiteStarts = san => { const W = TREES.white; return W.own && W.P.length ? firstMoves(W.P).has(san) : san === 'e4'; };
+const slotOf = g => (g.color === 'w' ? (whiteStarts(g.san[0]) ? 'w' : null) : g.san[0] === 'e4' ? 'e4' : 'd');
 // (kept per line of first moves: the weak spots ask for 80 games a tree, and replaying them each time was a long task on a phone)
 const openingPos = memo(line => { const c = new Chess(); for (const m of line.split(' ')) c.move(m); return posKey(c); }, { max: 2000 });
 function treeForGame(g) {
@@ -4906,9 +4926,10 @@ function applyRep() {
     // the name must be true for the lines in it: none of the app's starter lines is left, or (Black) a line of his answers otherwise than the name says
     const gone = r && T.starter && r.P.length && r.P.every(P => P.own);
     if (gone && T.side === 'w') T.name = `White with 1.${r.P[0].moves.split(' ')[0]}`;
+    if (r && T === TREES.white && firstMoves(T.P).size > 1) T.name = 'White repertoire';
     if (r && T.side === 'b' && (gone || OWN.otherAnswer(T.base, r.P.filter(P => P.own), T.side))) T.name = T.slot === 'd' ? 'Black against 1.d4 and the rest' : 'Black against 1.e4';
   }
-  setOwnTexts(Object.values(TREES).flatMap(T => (T.own ? T.P.filter(P => P.own).flatMap(P => P.file || [P.name, P.group]) : [])));
+  setOwnTexts(Object.values(TREES).flatMap(T => (T.own ? T.P.filter(P => P.own).flatMap(P => (!P.file ? [P.name, P.group] : P.file.some(w => P.name === w || P.name.startsWith(w + ': ')) ? [...P.file, P.name] : P.file)) : [])));
   // White no longer starts 1.e4: what belongs to 1.e4 alone (the Open Sicilian, the Alapin, the gambits, the name) goes, its progress kept
   if (!TREES.white.off && whiteFirst() !== 'e4') {
     for (const k of ['najdorf', ...RC.GAMBITS]) { TREES[k].shut ||= !TREES[k].off; TREES[k].off = true; } // shut: it was on, and may hold changes of his
@@ -5137,7 +5158,7 @@ function ownList(onClose) {
     tr: trNow, onClose,
     rows: () => ownChanges().map(c => ({
       lines: c.t === 'ans' ? [`${OWN.plyText(c.ply, c.san)} instead of ${OWN.plyText(c.ply, c.was)}`]
-        : c.t === 'imp' ? [`${c.n} ${c.n === 1 ? 'line' : 'lines'} from a PGN file`] : c.t === 'notes' ? [`${c.n} ${c.n === 1 ? 'note' : 'notes'} from a PGN file`] : [c.name, c.removed ? 'Line removed' : 'Line added'],
+        : c.t === 'imp' ? [c.back ? "The app's lines, brought back by a PGN file" : !c.n ? 'Lines from a PGN file' : `${c.n} ${c.n === 1 ? 'line' : 'lines'} from a PGN file`] : c.t === 'notes' ? [`${c.n} ${c.n === 1 ? 'note' : 'notes'} from a PGN file`] : [c.name, c.removed ? 'Line removed' : 'Line added'],
       sub: c.T.name,
       undo: () => {
         if (c.t === 'notes') return dropImportNotes(c.T, c.k);
@@ -5183,7 +5204,12 @@ const startersOff = T => !!(ownDoc(T).base && ownDoc(T).base.on === false);
 function starterRow(trees) {
   if (!trees.length) return '';
   const on = !trees.some(startersOff);
-  return `<div class="list"><button type="button" class="item nochev sw" id="ownbase" role="switch" aria-checked="${on}"><span class="optext"><b>Starter lines</b><small>${on ? "The app's lines are asked too." : 'Off: only your own lines are asked.'}</small></span><span class="switch"><i></i></span></button></div>`;
+  // off, one move in a position: a line of his with a second one waits, and is said (OWN.offHides)
+  const n = on ? 0 : trees.reduce((a, T) => a + OWN.offHides(ownDoc(T), T.base || T.P, T.baseOrder || T.order, T), 0);
+  // (a file saved by an older version, the switch turned on since: its lines stand where the app's would, none of which is asked)
+  const instead = on && trees.every(T => T.P.every(P => P.own));
+  const waits = !n ? '' : ` <span>${n === 1 ? `${n} of your lines plays another move and is not asked.` : `${n} of your lines play other moves and are not asked.`}</span>`;
+  return `<div class="list"><button type="button" class="item nochev sw" id="ownbase" role="switch" aria-checked="${on}"><span class="optext"><b>Starter lines</b><small>${instead ? "Your file's lines are asked instead of the app's." : on ? "The app's lines are asked too." : `<span>Off: only your own lines are asked.</span>${waits}`}</small></span><span class="switch"><i></i></span></button></div>`;
 }
 // "Save as PGN" in an opening's More: the lines the page shows, with his notes (js/ownpgn.js)
 const saveRow = () => '<div class="list"><button type="button" class="item nochev" id="ownpgn"><span class="optext"><b>Save as PGN</b><small>Your lines and notes, in one file.</small></span></button></div>';
@@ -5821,12 +5847,12 @@ function runPieces(queue, { onDone = null } = {}) {
     cleanup();
     const row = rowTrees(T, TREES), r = rememberedIn(row), last = queue[queue.length - 1].P;
     // the next line of this opening, the one its page marks; another opening's only when this one has none left, and then the button names it
-    const own = (nextLine(rowTrees(T, TREES), !!T.parked) || {}).P, other = own ? null : nextLine(planTrees(), !!TREES.white.parked), nx = own || (other && other.P);
+    const own = (nextLine(rowTrees(T, TREES), !!T.parked) || {}).P, plan = nextLine(planTrees(), !!TREES.white.parked), other = own ? null : plan, nx = own || (other && other.P);
     const lines = queue.map(q => ({ moves: q.P.moves, side: T.side }));
     const { sur, check } = offer ? surKnown(lines) : { sur: null };
     const surBtn = sur ? `<button type="button" class="alt" id="sursee">${surTitle(sur)}</button>` : '';
     resultScreen(row[0].name, T.route, 'Done',
-      `<p>${rememberText(r.n, r.total, r.more)}${r.more ? '' : '.'}${nx ? ` <span>Next:</span> <span>${esc(nx.name)}</span>.` : ''}</p>${goalOf(nx) ? `<p class="note" id="goal">${goalHtml(goalOf(nx))}</p>` : ''}`,
+      `<p>${rememberText(r.n, r.total, r.more)}${r.more ? '' : '.'}${nx ? ` <span>${nextLabel(nx, plan && plan.P)}</span> <span>${esc(nx.name)}</span>.` : ''}</p>${goalOf(nx) ? `<p class="note" id="goal">${goalHtml(goalOf(nx))}</p>` : ''}`,
       nx ? `${surBtn || '<button type="button" class="alt" id="sparit">Play it out</button>'}<button type="button" id="more">${own ? 'Learn the next one' : `<span>Learn next:</span> <span>${esc(other.T.name)}</span>`}</button>`
         : `${surBtn || '<button type="button" class="alt" id="totree">Back to the opening</button>'}<button type="button" id="sparit">Play it out</button>`);
     if (nx && sur) menuAdd(view, [['sparit', 'Play it out']]); // (one quiet button: the surprise has it)
@@ -5869,12 +5895,12 @@ function reviewSession({ runs, total }) {
   const endScreen = (offer = true) => {
     cleanup();
     for (const t of document.querySelectorAll('.xptoast')) t.remove();
-    const groups = new Map();
-    for (const x of sess.slips) { const g = groups.get(x.P.id) || groups.set(x.P.id, { P: x.P, labels: [] }).get(x.P.id); g.labels.push(plyLabel(x.ply, regOf(x.T).cards.get(x.id).san)); }
-    const tomorrow = sess.slips.length;
+    const groups = new Map(), back = [...sess.slips, ...(sess.back ? sess.back.values() : [])]; // (back: right as a card, then missed in a later lead-in)
+    for (const x of back) { const g = groups.get(x.P.id) || groups.set(x.P.id, { P: x.P, labels: [] }).get(x.P.id); g.labels.push(plyLabel(x.ply, regOf(x.T).cards.get(x.id).san)); }
+    const tomorrow = back.length;
     const left = allDueN(), { sur, check } = offer ? surKnown(done) : { sur: null };
     resultScreen('Opening moves', 'openings', rightOf(sess, (r, n) => `${r} of ${n} right first time`),
-      `${sess.slips.length ? `<p>${sess.slips.length === 1 ? 'This one comes' : 'These come'} back tomorrow:</p>${[...groups.values()].map(g => `<p class="endmoves"><b>${esc(g.P.name)}</b><br>${esc(g.labels.join(', '))}</p>`).join('')}` : sess.shownMoves ? '' : '<p>Every move came to you first time.</p>'}
+      `${back.length ? `<p>${back.length === 1 ? 'This one comes' : 'These come'} back tomorrow:</p>${[...groups.values()].map(g => `<p class="endmoves"><b>${esc(g.P.name)}</b><br>${esc(g.labels.join(', '))}</p>`).join('')}` : sess.shownMoves || sess.leadSlips ? '' : '<p>Every move came to you first time.</p>'}
        ${sess.shownMoves ? `<p>${shownSay(sess.shownMoves)}</p>` : ''}
        ${tomorrow ? `<p>Tomorrow: ${tomorrow} move${tomorrow === 1 ? '' : 's'} come${tomorrow === 1 ? 's' : ''} back.</p>` : ''}`,
       `${sur ? `<button type="button" class="alt" id="sursee">${surTitle(sur)}</button>` : ''}${sur && left ? '' : `<button type="button" ${sur ? '' : 'class="alt" '}id="hub">Done</button>`}${left ? `<button type="button" id="more">Review ${left} more</button>` : ''}`);
@@ -6124,11 +6150,21 @@ function pieceRun(run, sess, done) {
   const missed = id => !!sess.missed && sess.missed.has(id);
   const leadSlip = () => {
     const id = CD.cardIdAt(reg, CD.posKey(fenAt(k)), moves[k]), c = id && cardsOf(T)[id];
-    if (!c || (c.last && CD.localDate(c.last) === nowCtx().today)) return;
+    if (!c) return;
+    if (sess.rightCards?.has(T.key + ':' + id)) return backTomorrow(id, c);
+    if (c.last && CD.localDate(c.last) === nowCtx().today) return;
     (sess.missed ||= new Set()).add(id);
     grade(T, id, 1);
     const x = { T, P: run.P, id, ply: k };
     sess.slips.push(x); if (sess.redo) (sess.redoSlips ||= []).push(x);
+  };
+  // Right as a card earlier in this review, then forgotten: it comes back tomorrow. Only its date moves (no miss is counted). `last` moves by
+  // a millisecond, so that this is the later state of the card where two devices' copies meet (js/merge.js cardWins: a tie keeps the other's).
+  const backTomorrow = (id, c) => {
+    (sess.back ||= new Map()).set(T.key + ':' + id, { T, P: run.P, id, ply: k });
+    const day = CD.addDays(nowCtx().today, 1);
+    if (c.due <= day) return;
+    cardsOf(T)[id] = { ...c, due: day, last: c.last ? c.last + 1 : Date.now() }; saveCards(T);
   };
   // a slip in the lead-in: the right move and its reason, a slip of its card; he plays it to go on
   const leadMiss = word => {
@@ -6205,7 +6241,7 @@ function pieceRun(run, sess, done) {
     if (uci === ucis[k]) {
       sfx.move(); board.disable();
       if (sess.redo) sess.redoDone++; else sess.answered++;
-      if (!slipped && !looked && !sess.redo && !missed(id)) { grade(T, id, 3); sess.right++; addXP(3, 'opening moves'); }
+      if (!slipped && !looked && !sess.redo && !missed(id)) { grade(T, id, 3); (sess.rightCards ||= new Set()).add(T.key + ':' + id); sess.right++; addXP(3, 'opening moves'); }
       paceTick();
       { const dn = sess.redo ? sess.redoDone : sess.answered, pb = view.querySelector('.topbar .progress i'); if (pb) pb.style.width = Math.round(dn / total * 100) + '%'; }   // the counter and the bar move with each answer
       k++; paint(); board.clearArrows(); board.clearMarks('hint');
@@ -6821,7 +6857,7 @@ function convertPlay(x) {
 
 /* ---- trade or keep? deciding whether to go into a pawn ending ---- */
 let TRADES = null;
-async function loadTrades() { if (!TRADES) TRADES = await (await fetch('data/trades.json')).json(); return TRADES; }
+async function loadTrades() { if (!TRADES) TRADES = await getJson('data/trades.json'); return TRADES; }
 const cpWords = (cp) => cp >= 9000 ? 'a forced win' : cp >= 400 ? `winning (+${(cp / 100).toFixed(1)})` : cp >= 150 ? `better (+${(cp / 100).toFixed(1)})` : cp > -150 ? 'a draw' : `lost (${(cp / 100).toFixed(1)})`;
 async function vTrades() {
   const h0 = location.hash; const all = await loadTrades(); if (location.hash !== h0) return;
@@ -7361,7 +7397,7 @@ function focusStep(list, i, right, title, kind) {
 
 /* ---- master model games: replay a game and guess the winner's move at the key moments ---- */
 let MODELS = null;
-async function loadModels() { if (!MODELS) MODELS = await (await fetch('data/models.json')).json(); return MODELS; }
+async function loadModels() { if (!MODELS) MODELS = await getJson('data/models.json'); return MODELS; }
 const MODEL_KINDS = {
   'iqp-with': { name: 'Playing with the isolated d-pawn', idea: 'Your isolated d-pawn gives your pieces open files and the squares e5 and c5. Keep pieces on, attack the king, and push d4-d5 when it opens lines. Every trade helps him.' },
   'iqp-against': { name: 'Playing against the isolated d-pawn', idea: 'Block the square in front of the pawn with a knight, trade pieces (minor pieces first), then win the pawn in the endgame. The fewer pieces, the weaker the pawn.' },
@@ -7557,7 +7593,7 @@ const structUI = () => STRUCT_UI || (STRUCT_UI = makeStructUI({
 
 /* ---- practical rook endings from real games: win them or hold them ---- */
 let ROOKEND = null;
-async function loadRookEnd() { if (!ROOKEND) ROOKEND = await (await fetch('data/rookend.json')).json(); await seedOppReady(); return ROOKEND; }
+async function loadRookEnd() { if (!ROOKEND) ROOKEND = await getJson('data/rookend.json'); await seedOppReady(); return ROOKEND; }
 const ROOK_RULES = 'Rook behind passed pawns, yours and his. An active rook is worth a pawn. Cut his king off along a file or rank. Bring your king up. When defending, keep checking from far away.';
 async function vRookEnd(idArg) {
   const all = await loadRookEnd(); if (!location.hash.startsWith('#rookend')) return;
@@ -11525,7 +11561,7 @@ function peekAnswer(fen, uci, onNext) {
 
 /* ---- is it safe to take? ---- */
 let L2 = null;
-async function loadL2() { if (!L2) L2 = await (await fetch('data/lessons2.json')).json(); await seedOppReady(); return L2; }
+async function loadL2() { if (!L2) L2 = await getJson('data/lessons2.json'); await seedOppReady(); return L2; }
 function lessonIntro(L, ex, start, label) {
   view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
@@ -11662,7 +11698,7 @@ function threatStep(L, list, i, right) {
 
 // Positional lessons: positions from your own games
 let POSITIONAL = null;
-async function loadPositional() { if (!POSITIONAL) POSITIONAL = await (await fetch('data/positional.json')).json(); await seedOppReady(); return POSITIONAL; }
+async function loadPositional() { if (!POSITIONAL) POSITIONAL = await getJson('data/positional.json'); await seedOppReady(); return POSITIONAL; }
 const CONCEPT_HINT = { openfile: 'Which file has none of your pawns on it?', break: 'Which pawn move would attack one of his pawns?', isolated: 'Which of his pawns has no pawns next to it?', chain: 'Which of his chain pawns has no pawn protecting it?', storm: 'Which pawn or piece goes towards his king?', develop: 'Which piece is still at home, or is your king still in the middle?', outpost: 'Which square can his pawns never attack?', rook7: 'Can a rook reach your 7th rank (his second)?', simplify: 'You are ahead: which trade makes the win easier?' };
 async function vGameLesson(L) {
   const all = (await loadPositional()).filter(x => x.concept === L.concept);
@@ -12803,6 +12839,7 @@ function settingsData(sub) {
   if (sub === 'data') {
     const cur = store.currentProfile(), plist = S.profiles && S.profiles.length ? S.profiles : [{ id: '', name: 'Me' }], signedIn = store.storageMode() === 'db';
     Object.assign(o, { acct: `<bdi dir="ltr">${acctHtml()}</bdi>`, gameCount: S.games.length, importedCount: S.imported.size, email: (store.user && store.user.email) || '', delData: DELDATA,
+      online: navigator.onLine !== false, synced: navigator.onLine !== false && !S.syncing && !store.unsaved(),
       profiles: { signedIn, on: signedIn && !!S.profilesOk, addIcon: pi('wq'), acct: acctHtml('span'), list: plist.map(p => ({ id: p.id, name: p.name, active: p.id === cur, icon: pi(p.id === cur ? 'wk' : 'wp') })) } });
   }
   if (sub === 'engine') Object.assign(o, { wanted: engine.wanted(), credits: creditsCard() });
@@ -12968,6 +13005,7 @@ function vImport() {
     } catch (e) {
       const kind = failKind(e, navigator.onLine), one = t => `<p class="msg bad" id="ccerr">${t}</p>`;
       errs.push(kind === 'offline' ? one(NO_NET) : kind === 'busy' ? one(busyText('chesscom')) : kind === 'slow' ? one('Chess.com did not answer. Try again, or use a downloaded file.')
+        : kind === 'page' ? one('Chess.com did not send the games. Try again, or use a downloaded file.')
         : one(`<span>Couldn't reach Chess.com:</span> <bdi data-notr>${esc(e.message)}</bdi>. <span>Try again, or use a downloaded file.</span>`));
     }
     if (li) try {
@@ -13177,7 +13215,7 @@ async function ccText(now = new Date(), kept = null) { // kept: the month files 
   const read = async u => { if (!months.has(u)) months.set(u, await get(u)); return months.get(u); };
   const get = async u => {
     const ac = new AbortController(), t = setTimeout(() => ac.abort(), S.fetchMs || 20000);
-    try { const r = await fetch(u, { signal: ac.signal }); if (r.ok) return await r.text(); if (r.status !== 404) throw Object.assign(new Error('Chess.com answered ' + r.status), { status: r.status }); return ''; }
+    try { const r = await fetch(u, { signal: ac.signal }); if (r.ok) return gamesText(await r.text(), 'chesscom'); if (r.status !== 404) throw Object.assign(new Error('Chess.com answered ' + r.status), { status: r.status }); return ''; }
     finally { clearTimeout(t); }
   };
   let text = '';
@@ -13221,6 +13259,7 @@ function liErrHtml(e) {
   if (kind === 'busy' && c !== 'li-429') return `<span>${busyText('lichess')}</span>`;
   if (c === 'li-404') return `<span>No Lichess player called</span> <b data-notr>${esc(e.user)}</b>. <span>Check your username in Settings.</span>`;
   if (c === 'li-429') return '<span>Lichess asked the app to slow down. Try again later.</span>';
+  if (kind === 'page') return '<span>Lichess did not send the games. Try again, or use a downloaded file.</span>';
   if (c === 'li-status') return `<span>Lichess answered ${+e.status}. Try again, or use a downloaded file.</span>`;
   return '<span>Lichess did not answer. Try again, or use a downloaded file.</span>';
 }
@@ -13410,7 +13449,7 @@ async function namesKick() {
       fetchText: async u => {
         NAMES.asked = who; // (once a start: a failure waits for the next one)
         const ac = new AbortController(), t = setTimeout(() => ac.abort(), S.fetchMs || 20000);
-        try { const r = await fetch(u, { signal: ac.signal }); if (r.ok) return await r.text(); if (r.status !== 404) throw new Error('Chess.com answered ' + r.status); return ''; }
+        try { const r = await fetch(u, { signal: ac.signal }); if (r.ok) return gamesText(await r.text(), 'chesscom'); if (r.status !== 404) throw new Error('Chess.com answered ' + r.status); return ''; }
         finally { clearTimeout(t); }
       },
       keep: k => { same(); try { localStorage.setItem(key, JSON.stringify(k)); } catch (e) { /* no storage: asked again next start */ } },
@@ -13568,7 +13607,9 @@ async function bootWarm(rep, url) {
   step('your account');
   if (/[?&]signin\b/.test(location.search) && (await fbUser())) { location.replace('./' + location.hash); return; }
   // (on this computer only, ?dev opens the app without signing in, for testing; nothing is saved)
-  if (!(await fbUser()) && !(location.hostname === 'localhost' && /dev/.test(location.search))) { await signInScreen(); return; }
+  const who = await fbUser();
+  if (!who && !(location.hostname === 'localhost' && /dev/.test(location.search))) { await signInScreen(); return; }
+  if (passOnly(who) && !(await mailReady(who))) return; // (the database wants a confirmed address: firestore.rules)
   step('your saved games');
   try { await load(); }
   catch (e) { view.innerHTML = `<p class="banner stop"><span>Could not load your games:</span> <bdi data-notr>${esc(e.message)}</bdi></p>`; return; }
@@ -13684,7 +13725,10 @@ async function bootWarm(rep, url) {
 // If saved progress didn't load, nothing may be saved (it would overwrite the real progress).
 // Offer to try again; training without saving is allowed, with a reminder on screen.
 function loadFailedScreen() {
-  if (/permission/.test(String(S.loadError))) { signInScreen("This Google account can't use the app yet. Ask the person who invited you to add it, or sign in with another account."); store.signOut(); return Promise.resolve(false); }
+  if (/permission/.test(String(S.loadError))) { // (a provisional user has no providers to tell by: the sentence about the address is true of any account)
+    const u = store.user, google = !!u && !u.provisional && !passOnly(u);
+    signInScreen(google ? "This Google account can't use the app yet. Ask the person who invited you to add it, or sign in with another account."
+      : "This address can't use the app yet. Ask the person who invited you to add it, or sign in with another account."); store.signOut(); return Promise.resolve(false); }
   return new Promise(resolve => {
     const draw = (msg, code) => {
       view.innerHTML = `<section class="hero" style="margin-top:24px"><h2>Your saved progress didn't load</h2>

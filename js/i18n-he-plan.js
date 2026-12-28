@@ -77,6 +77,7 @@ export const HE_PLAN = {
   'Calculation: see the whole line first': 'חישוב: ראה קודם את כל הווריאנט',
   'Puzzle Rush: fast and accurate': 'מרוץ חידות: מהר ומדויק',
   'Caro-Kann: learn or review a line': 'קארו-קאן: למד או חזור על וריאנט',
+  'White repertoire: learn or review a line': 'הרפרטואר בלבן: למד או חזור על וריאנט',
   'Accelerated Dragon: learn or review a line': 'הדרקון המואץ: למד או חזור על וריאנט',
   'Grünfeld: learn or review a line': 'גרינפלד: למד או חזור על וריאנט',
   'White with ⟦0⟧: learn or review a line': 'לבן עם ⟦0⟧: למד או חזור על וריאנט',

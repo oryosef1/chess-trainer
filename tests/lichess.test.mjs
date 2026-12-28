@@ -291,7 +291,7 @@ test('dedupe: by id across both ways in (the export, a pasted PGN), and Chess.co
 });
 
 /* ---------- 6. one request at a time, and the 429 rule ---------- */
-test('429: wait a minute and ask once more; a second 429 stops asking for the session', async () => {
+test('429: wait a minute and ask once more; a second 429 stops asking for a while', async () => {
   const waits = [];
   let n = 0;
   const ok = { status: 200, ok: true, text: async () => 'fine' };
@@ -308,6 +308,37 @@ test('429: wait a minute and ask once more; a second 429 stops asking for the se
   assert.equal(Q2.asked(), 2, 'stopped: nothing more is asked');
   const Q3 = LI.liQueue({ fetchFn: async () => ({ status: 429 }), sleep: async ms => { waits.push(ms); } }); Q3.wait = 5;
   await assert.rejects(Q3.run('u', {}, r => r)); assert.equal(waits[waits.length - 1], 5, 'the wait can be shortened (?dev&li429)');
+});
+test('429: ten minutes after the second one a single request goes; another 429 starts the pause again, an answer ends it', async () => {
+  let t = 1e12, status = 429, sent = 0;
+  const waits = [], Q = LI.liQueue({ fetchFn: async () => { sent++; return { status, ok: status === 200, text: async () => 'fine' }; }, sleep: async ms => { waits.push(ms); }, now: () => t });
+  const run = () => Q.run('u', {}, r => r.text()), slowDown = e => e.code === 'li-429';
+  await assert.rejects(run(), slowDown); assert.equal(sent, 2); assert.deepEqual(waits, [60000]);
+  t += LI.PAUSE_429 - 1;
+  await assert.rejects(run(), slowDown); assert.equal(sent, 2, 'while it is paused nothing is sent'); assert.equal(Q.stopped(), true);
+  t += 1;
+  assert.equal(Q.stopped(), false, 'the pause ends after ten minutes');
+  const a = run(), b = run(); // two wait: one request goes, its 429 pauses the other
+  await assert.rejects(a, slowDown); await assert.rejects(b, slowDown);
+  assert.equal(sent, 3, 'one request after the pause, no second try'); assert.deepEqual(waits, [60000]);
+  assert.equal(Q.stopped(), true);
+  t += LI.PAUSE_429; status = 200;
+  assert.equal(await run(), 'fine'); assert.equal(sent, 4);
+  status = 429;
+  await assert.rejects(run(), slowDown);
+  assert.deepEqual(waits, [60000, 60000], 'after an answer the rule starts over: a minute, then once more'); assert.equal(sent, 6);
+});
+test('an answer that stalls midway ends, and the queue is free again; a slow one that keeps arriving is read whole', async () => {
+  const bytes = x => new TextEncoder().encode(x), later = ms => new Promise(r => setTimeout(r, ms));
+  const stalls = () => ({ status: 200, ok: true, body: new ReadableStream({ start(c) { c.enqueue(bytes('[Event "x"]')); } }) });
+  const slow = () => { let n = 0; return { status: 200, ok: true, body: new ReadableStream({ async pull(c) { if (n === 6) { c.close(); return; } await later(15); c.enqueue(bytes(String(n++))); } }) }; };
+  const Q = LI.liQueue({ fetchFn: async u => (u === 'stall' ? stalls() : u === 'slow' ? slow() : { status: 200, ok: true, text: () => new Promise(() => {}) }) });
+  Q.timeout = 60;
+  const a = assert.rejects(Q.run('stall', {}, r => r.text()), e => e.code === 'li-idle', 'a body that stops midway');
+  const b = Q.run('slow', {}, r => r.text());
+  await a;
+  assert.equal(await b, '012345', '90 ms in all, never 60 without a piece: not cut');
+  await assert.rejects(Q.run('silent', {}, r => r.text()), e => e.code === 'li-idle');
 });
 test('one request at a time: the next waits until the one before has read its answer, even when that one fails', async () => {
   const log = [], gate = {};
@@ -396,4 +427,9 @@ test("the source and the Lichess username are the profile's config: a Lichess na
   const c = PF.cfgCopy({ ...m, mainSite: 'lichess' });
   assert.deepEqual([c.source, c.liUser, c.mainSite], ['lichess', 'penguingim1', 'lichess']);
   assert.equal(PF.cfgRestore({}, c).liUser, 'penguingim1', 'a start whose saved data did not load keeps his Lichess name');
+});
+
+test('a web page instead of the games is a failure, never an empty answer', async () => {
+  await assert.rejects(LI.readNdjson(new Response('<!doctype html><title>Sign in</title>'), () => {}), e => e.code === 'web-page');
+  assert.equal((await LI.readNdjson(new Response('\n'), () => {})).n, 0); // (no games: an empty answer, not a failure)
 });

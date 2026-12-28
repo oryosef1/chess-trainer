@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { dbServer, buildDb, FAKES } from './fakefb.mjs';
 import { shot } from './helpers.mjs';
-import { readWorker, fileOf, sha, text } from '../tools/stamp.mjs';
+import { readWorker, fileOf, sha, text, pageText, PAGES } from '../tools/stamp.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 // the released workers before this one (network first, skipWaiting at once), each with the commit it was released from
@@ -45,6 +45,7 @@ export function release(v, { ref = null, patch = {} } = {}) {
     else { if (ref) b = fromGit(ref, p); else try { b = readFileSync(join(ROOT, p)); } catch (e) { /* not there */ } }
     const edit = f => { if (b) b = Buffer.from(f(String(b))); };
     if (p === 'sw.js' || p === 'js/version.js') edit(s => s.replace(/V = 'ct-v\d+'/, `V = '${v}'`));
+    if (PAGES.includes(p)) edit(s => pageText(s, v, readWorker(String(body('sw.js'))).shell));
     if (p === 'sw.js' && !ref) edit(s => {
       s = swap(s, "const LENIENT = /^(localhost|127\\.0\\.0\\.1)$/.test(location.hostname);", 'const LENIENT = false;');
       s = swap(s, 'const PAGE_STALL = 20000, PAGE_TOTAL = 120000;', 'const PAGE_STALL = 4000, PAGE_TOTAL = 20000;');
