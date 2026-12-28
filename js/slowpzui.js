@@ -6,12 +6,13 @@ import * as PZ from './puzzles.js';
 import { explainBetter } from './explain.js';
 import { moveSay, solveSay, oneSentence, concrete } from './bscreen.js';
 import * as SL from './slowpz.js';
+import { easyWarm } from './level.js';
 
 const TITLE = 'Slow puzzles';
 const LINE_MS = 8000; // a line of his own position that the engine has not found by then: the first move is the line
 
 export function makeSlowUI(d) {
-  const { S, view, $, esc, topbar, go, cleanup, sfx, saveMeta, addXP, resultScreen, skeleton, ensurePuzzles, solvePuzzle, puzState, markSeen, grade, store, daily, dueItems, positionCandidates, myLevel, villains, localDate, addDays, engine, sid, setTab, paceStart, paceCount, paceStop } = d;
+  const { S, view, $, esc, topbar, go, cleanup, sfx, saveMeta, addXP, resultScreen, skeleton, ensurePuzzles, solvePuzzle, puzState, markSeen, grade, store, daily, dueItems, positionCandidates, myLevel, knownLevel, villains, localDate, addDays, engine, sid, setTab, paceStart, paceCount, paceStop } = d;
 
   // a position of his games as the deck and the game keep it; null when the game or its analysis is gone, or nothing is left to play for
   function moment(gameId, ply) {
@@ -34,8 +35,13 @@ export function makeSlowUI(d) {
       missed: waiting.map(x => ({ themes: (PZ.byId(x.pid) || {}).themes || [], lapses: x.lapses })),
       villains: villains(), skill: S.meta.skillWeek && S.meta.skillWeek.pick,
     });
-    const level = SL.levelOf(P, myLevel()), beginner = !!S.meta.unrated && level < SL.BEGINNER_UNDER;
-    const set = SL.chooseSet({ date, round, puzzles: PZ.allPuzzles(), level, weights, skip, own: ownWanted(), beginner });
+    const level = SL.levelOf(P, myLevel()), beginner = !!S.meta.unrated && level < SL.BEGINNER_UNDER, easy = easyWarm(knownLevel());
+    // a beginner's own positions: only a short mate, or a piece to take (then that one move is the whole answer)
+    const own = !easy ? ownWanted() : ownWanted().flatMap(o => {
+      const m = moment(o.g, o.ply), kind = SL.easyOwn(fensOf(m.g)[o.ply], m.e.best, m.g.ev[o.ply]?.l?.[0]);
+      return kind ? [kind === 'take' ? { ...o, line: m.e.best } : o] : [];
+    });
+    const set = SL.chooseSet({ date, round, puzzles: PZ.allPuzzles(), level, weights, skip, own, beginner, easy });
     const day = SL.setDay(S.meta, date, set);
     saveMeta();
     return day;

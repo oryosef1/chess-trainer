@@ -8,6 +8,7 @@ import { Chess } from '../lib/chess.js';
 import { winFor, goodMoves } from './core.js';
 import { alreadyLost } from './review.js';
 import { VILLAIN_THEMES, DRILL_THEMES } from './puzzles.js';
+import { captureNet } from './core.js';
 
 export const SIZE = 5, OWN_MAX = 2, REST_DAYS = 60, HREF = '#slow';
 const CALM = ['quietMove', 'defensiveMove'];
@@ -97,19 +98,31 @@ export function siteRating(data, li = false) {
   return r ? Math.max(300, Math.min(3200, r)) : 0;
 }
 const firstSteps = p => !p.themes.includes('mateIn3') && !p.themes.includes('veryLong') && p.moves.length <= 6;
-// The set of one round. own: his positions that are due or never retried, the most wanted first ({ id, g, ply }).
+// The warm-up of a beginner (js/level.js easyWarm): a mate in 1 or 2, or a piece that hangs (won in two moves of his at most).
+const EASY_THEMES = ['mateIn1', 'mateIn2', 'hangingPiece'];
+export const easyPuzzle = p => !p.themes.includes('mateIn3') && !p.themes.includes('veryLong') &&
+  (p.themes.includes('mateIn1') || p.themes.includes('mateIn2') || (p.themes.includes('hangingPiece') && p.moves.length <= 4));
+// A position of his own for that warm-up: null unless the best move there mates in 2 or less, or takes a piece that hangs.
+// -> 'mate' | 'take'. fen: the position before his move; top: the engine's best line there ({ t, v, pv }), its v from White's side.
+export function easyOwn(fen, best, top) {
+  const white = fen.split(' ')[1] === 'w';
+  if (top && top.t === 'm' && top.pv && top.pv[0] === best && (top.v > 0) === white && Math.abs(top.v) <= 2) return 'mate';
+  return captureNet(fen, best) >= 2 ? 'take' : null;
+}
+// The set of one round. own: his positions that are due or never retried, the most wanted first ({ id, g, ply, line? }).
+// easy: only what easyPuzzle allows (the own ones are the caller's to filter).
 // skip: ids that must not come (solved in the last 60 days, seen, waiting in the deck, used earlier today). -> entries, in the order shown.
-export function chooseSet({ date, round = 0, puzzles, level, weights, skip = new Set(), own = [], size = SIZE, beginner = false }) {
+export function chooseSet({ date, round = 0, puzzles, level, weights, skip = new Set(), own = [], size = SIZE, beginner = false, easy = false }) {
   const seed = `${date}|${round}`, taken = new Set(skip), out = [];
   for (const o of own) {
     if (out.length >= Math.min(OWN_MAX, size) || taken.has(o.id)) continue;
-    taken.add(o.id); out.push({ k: 'p', id: o.id, g: o.g, ply: o.ply, r: null, done: false });
+    taken.add(o.id); out.push({ k: 'p', id: o.id, g: o.g, ply: o.ply, ...(o.line && { line: o.line }), r: null, done: false });
   }
-  const usable = puzzles.filter(p => !taken.has(p.id) && (beginner ? firstSteps(p) : slowEnough(p)));
+  const usable = puzzles.filter(p => !taken.has(p.id) && (easy ? easyPuzzle(p) : beginner ? firstSteps(p) : slowEnough(p)));
   // two moves of his or more, unless the files have none left
-  const long = beginner ? usable : usable.filter(p => p.moves.length >= 4);
+  const long = beginner || easy ? usable : usable.filter(p => p.moves.length >= 4);
   // the themes in today's order: a heavier weight comes first more often
-  const themes = Object.keys(weights).map(t => [t, hash(`${seed}|theme|${t}`) ** (1 / weights[t])]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  const themes = (easy ? EASY_THEMES : Object.keys(weights)).map(t => [t, hash(`${seed}|theme|${t}`) ** (1 / (weights[t] || 1))]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
   const rank = list => list.map(p => [p, hash(`${seed}|${p.id}`)]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
   const find = (theme, test = null) => {
     for (const [lo, hi] of BANDS) for (const pool of [long, usable]) {
@@ -122,7 +135,7 @@ export function chooseSet({ date, round = 0, puzzles, level, weights, skip = new
   };
   const push = p => { taken.add(p.id); out.push({ k: 'z', id: p.id, r: null, done: false }); };
   // one quiet or defensive position whose first move is calm, when the files hold one
-  if (out.length < size) {
+  if (out.length < size && !easy) {
     const calm = themes.filter(t => CALM.includes(t));
     const p = find([calm[0] || CALM[0]], calmFirst) || find(CALM, calmFirst);
     if (p) push(p);

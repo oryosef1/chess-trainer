@@ -46,6 +46,10 @@ export function nextDrillRating(rate, level, D, itemR, ok, mult = 1, real = fals
   return Math.max(DRILL_MIN, r);
 }
 
+// ---------- the warm-up (the day's 5 slow puzzles) ----------
+export const EASY_WARM_UNDER = 800; // below: only mates in 1 or 2 and pieces that hang
+export const easyWarm = level => level != null && level < EASY_WARM_UNDER;
+
 // ---------- verdicts ----------
 export const KEEPS_WIN = 75, LOSES_LITTLE = 10, WINNING = 70, NOT_WINNING = 60; // win %
 // For a player under 1000, is a move that is not the best good enough? best, tried: the chances after the best move and after his;
