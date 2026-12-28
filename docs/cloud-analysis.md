@@ -1,6 +1,6 @@
 # Cloud analysis of new games
 
-Your games are analysed even when the app is closed. A job on GitHub runs every 30 minutes, fetches the new Chess.com games of the
+Your games are analysed even when the app is closed. A job on GitHub runs up to every 15 minutes, fetches the new Chess.com games of the
 app's users, analyses them with Stockfish and saves them in the database exactly as the app does. When you open the app they are
 already there, analysed. Nothing about the app changes for you: a game the cloud has analysed is a game like any other: the document carries `cloud: 1`, but nothing in the app shows it (there is no mark on the game or its review).
 
@@ -14,11 +14,11 @@ already there, analysed. Nothing about the app changes for you: a game the cloud
 3. **Delete the downloaded file** (also from the Trash). The key now lives only in the GitHub secret.
 4. **Try it.** Actions tab, "Analyze games" in the list on the left, **Run workflow**. A run with games to analyse takes a few
    minutes; open its log: it says how many games it read, how many were new and how many it wrote. The first run of a profile can
-   have up to 40 games; the next runs bring the rest.
+   have up to 150 games; the next runs bring the rest.
 
 Until the secret exists the job runs, prints `FIREBASE_SA not set: skipping` and ends green. Nothing is touched.
 
-## What it does, every 30 minutes
+## What it does, up to every 15 minutes
 
 - Lists the app's users and their profiles (`users/<uid>/data/app` and `p-<profile>`), reads each profile's Chess.com username
   (`ccUser`), its "games to bring in" setting (rapid, or rapid and blitz) and, for the owner's and the second profile's profiles, their seed file.
@@ -44,7 +44,7 @@ Until the secret exists the job runs, prints `FIREBASE_SA not set: skipping` and
   log says only counts (`failed`, `waiting after failures`, `given up`). Deleting the profile in the app deletes this document too.
 - A game waiting in the queue whose moves do not play from its start (saved from an arena's set-up position before the import left those out) is not
   tried, here or in the app (`playable` in `js/sync.js`): it stays stored, and the games behind it go on.
-- At most 40 games a run and no new game after 17 minutes; what is left waits for the next run, newest games first.
+- At most 150 games a run and no new game after 17 minutes; what is left waits for the next run, newest games first.
 
 ## What the app does with them
 
