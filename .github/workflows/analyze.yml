@@ -1,11 +1,13 @@
-# Analyze games: every 30 minutes, fetch the new Chess.com games of the app's users, analyse them with Stockfish and save them in Firestore, so
+# Analyze games: every 15 minutes when GitHub is not busy, fetch the new Chess.com games of the app's users, analyse them with Stockfish and save them in Firestore, so
 # they are there, analysed, when the app opens. What it does and how to set it up (one secret): docs/cloud-analysis.md.
 # This repo and its logs are public: tools/cloud/analyze.mjs prints counts only (no uid, email, username, game id or key).
 name: Analyze games
 
 on:
   schedule:
-    - cron: '*/30 * * * *'
+    # four odd minutes an hour: GitHub starts a scheduled run late, or not at all, when it is busy (measured 2026-12-26 to 28 at every hour
+    # and half hour: 4 to 6 runs a day). A run with nothing to do costs about three database reads a profile.
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
 
 # one run at a time: a run that is still going is not started over

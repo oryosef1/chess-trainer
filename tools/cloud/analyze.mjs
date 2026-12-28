@@ -7,7 +7,7 @@
 //   FIREBASE_SA                 the service account key (JSON) of the Firebase project, from a GitHub secret. Not set: "skipping", exit 0.
 //   FIRESTORE_EMULATOR_HOST     host:port of the Firestore emulator (tests): used instead of the key, which is then never read.
 //   CT_STOCKFISH                the native Stockfish (default /opt/homebrew/bin/stockfish; the workflow: /usr/games/stockfish)
-//   CT_CLOUD_MAX_GAMES (40)     games analysed per run          CT_CLOUD_MAX_MIN (17)   no new game is started after this many minutes
+//   CT_CLOUD_MAX_GAMES (150)    games analysed per run          CT_CLOUD_MAX_MIN (17)   no new game is started after this many minutes
 //   CT_CLOUD_RETRY_MS (6 h)     how long a game that failed 3 times waits before it is tried again (after 6 failures it is never tried again)
 //   CT_CLOUD_PARALLEL (3)       games analysed at once          CT_CLOUD_NODES / CT_CLOUD_DEEP_NODES (100000 / 2000000)  the app's budgets
 //   CT_CLOUD_CC_BASE, CT_CLOUD_NOW, CT_CLOUD_BACKOFF_MS, CT_CLOUD_PAUSE_MS   tests: a local Chess.com, a fixed date, the 429 wait, the pause between requests
@@ -68,7 +68,7 @@ export async function run(env = process.env, log = console.log) {
   if (!emu && !(env.FIREBASE_SA || '').trim()) { log('FIREBASE_SA not set: skipping'); return { skipped: true, failed: 0 }; }
   const db = openDb(env);
   const num = (k, d) => (+env[k] > 0 ? +env[k] : d);
-  const cap = num('CT_CLOUD_MAX_GAMES', 40), deadline = Date.now() + num('CT_CLOUD_MAX_MIN', 17) * 60000, par = num('CT_CLOUD_PARALLEL', 3);
+  const cap = num('CT_CLOUD_MAX_GAMES', 150), deadline = Date.now() + num('CT_CLOUD_MAX_MIN', 17) * 60000, par = num('CT_CLOUD_PARALLEL', 3);
   const nodes = num('CT_CLOUD_NODES', 100000), deepNodes = num('CT_CLOUD_DEEP_NODES', 2000000);
   const base = (env.CT_CLOUD_CC_BASE || 'https://api.chess.com').replace(/\/$/, ''), backoff = num('CT_CLOUD_BACKOFF_MS', 5000), pause = env.CT_CLOUD_PAUSE_MS != null ? +env.CT_CLOUD_PAUSE_MS : 400, retryWait = num('CT_CLOUD_RETRY_MS', 6 * 3600e3);
   const now = env.CT_CLOUD_NOW ? new Date(env.CT_CLOUD_NOW) : new Date();
