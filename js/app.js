@@ -12254,7 +12254,7 @@ function focusCard(m, id = 'me-focus') {
     ${id === 'me-focus' ? '' : `<p class="note" style="margin-top:6px">${esc(SX.MUST_NOTE)}</p>`}</section>`;
 }
 function wireFocus(m) { for (const b of view.querySelectorAll('[data-fz]')) b.onclick = () => { const x = m.find(y => y.key === b.dataset.fz); if (x) x.task.start(); }; }
-// This week (the last 7 days, its dates shown) in three facts; it opens the report and the latest roast
+// This week (Sunday to Saturday, its dates shown) in three facts; it opens the report and the latest roast
 function weekCard(sn) {
   const a = sn.week, b = sn.prev, r = a.rating, f = SX.perGameText, rk = roastLatest();
   return PU.weekHtml({ range: rangeHtml(a.from, a.last), n: a.n, games: gamesWord(a.n), won: a.wins, drawn: a.draws, lost: a.losses0, pct: a.pct, from: r.from, to: r.to,
@@ -12778,7 +12778,7 @@ function vSkills(redraw = false) {
 }
 // the minutes a skill trained this week (daily().ss, kept in S.meta.hist), and a drill rating's change over 4 weeks (daily().rt)
 function skillMinutes(id) {
-  const w = SX.rollingWeek(Date.now(), 0), at = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
+  const w = SX.weekWindow(Date.now()), at = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
   let s = 0;
   for (const [k, h] of Object.entries(S.meta.hist || {})) if (h && h.ss && at(k) >= w.from && at(k) < w.to) s += h.ss[id] || 0;
   s += (daily().ss || {})[id] || 0;

@@ -12,7 +12,6 @@ export const RECENT = 40; // "your last 40 games": the focus, the weak spots and
 /* ---------- the windows ---------- */
 const pad = n => String(n).padStart(2, '0');
 export const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const midnight = (t, n = 0) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime(); };
 // A calendar week, Sunday 00:00 to Saturday 23:59 local time (the roast and Past weeks; always named by its dates):
 // { key: 'yyyy-mm-dd' of its Sunday, start, end (the next Sunday 00:00, exclusive), last (its Saturday 00:00) } in ms.
 export function weekOf(t = Date.now()) {
@@ -25,11 +24,11 @@ export const weekAt = (key, n = 0) => { const d = parseKey(key); d.setDate(d.get
 export const argOfKey = key => key.replace(/-/g, '');                       // '2026-12-06' -> '20261206' (the route roast-20261206)
 export const keyOfArg = a => (/^\d{8}$/.test(a || '') ? `${a.slice(0, 4)}-${a.slice(4, 6)}-${a.slice(6)}` : null);
 export const weekGames = (games, key) => { const w = weekAt(key); return games.filter(g => g.end * 1000 >= w.start && g.end * 1000 < w.end); };
-// "This week" (back 0) is today and the 6 days before it, local days; "Last week" (back 1) the 7 days before those.
-// -> { id, from, to (exclusive), last (the midnight of its last day) }
-export function rollingWeek(now, back = 0) {
-  const to = midnight(now, 1 - 7 * back), from = midnight(to, -7);
-  return { id: back ? 'prev' : 'week', from, to, last: midnight(to, -1) };
+// "This week" (back 0) is the calendar week of `now`, "Last week" (back 1) the one before: the one week of the app (weekOf), the same as the
+// weekly summary's and the saved keys'. -> { id, from, to (exclusive), last (the midnight of its last day) }
+export function weekWindow(now, back = 0) {
+  const w = weekAt(weekOf(now).key, -back);
+  return { id: back ? 'prev' : 'week', from: w.start, to: w.end, last: w.last };
 }
 export const inWin = (g, w) => g.end * 1000 >= w.from && g.end * 1000 < w.to;
 // a date, "Dec 15" ("15 בדצמ׳" in Hebrew), and a window as its dates, "Dec 11–Dec 17": one format for every week the app names
@@ -149,7 +148,7 @@ export const VILLAIN_MIN = 5; // under this many games this week nothing is call
 // -> [{ k, name, you, total, rec (this week), rate (a game this week), base (usually: a game before this week), trend, last, retired, games, few }],
 // the worst rate first
 export function villains(save) {
-  const now = save.now ?? Date.now(), W = rollingWeek(now, 0), all = save.games, recent = all.filter(g => inWin(g, W)), older = all.length - recent.length, few = recent.length < VILLAIN_MIN;
+  const now = save.now ?? Date.now(), W = weekWindow(now, 0), all = save.games, recent = all.filter(g => inWin(g, W)), older = all.length - recent.length, few = recent.length < VILLAIN_MIN;
   const by = Object.fromEntries(KINDS.map(k => [k, { total: 0, rec: 0, last: 0 }]));
   for (const g of all) {
     const now7 = inWin(g, W);
@@ -191,7 +190,7 @@ export function pickFocus(spots, saved, weekKey) {
 /* ---------- every label at once ---------- */
 // -> { now, week, prev (window + numbers), recent (the rating line), villains, weeks (Past weeks) }; the screens format from this one object
 export function snapshot(save) {
-  const now = save.now ?? Date.now(), s = { ...save, now }, wk = rollingWeek(now, 0), pv = rollingWeek(now, 1);
+  const now = save.now ?? Date.now(), s = { ...save, now }, wk = weekWindow(now, 0), pv = weekWindow(now, 1);
   return { now, week: { ...wk, ...weekStats(s, wk) }, prev: { ...pv, ...weekStats(s, pv) }, recent: ratingRecent(s), villains: villains(s), weeks: calWeeks(s, 8) };
 }
 
