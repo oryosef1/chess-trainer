@@ -4,7 +4,7 @@
 //   linesOfChapter(chapter, color)   -> { lines: [{ m: 'e4 e5 Nf3', name }], marked, more }   more: it stopped at LINE_CAP lines
 //   readLines(chapters)              -> the same for every chapter, in slices, so the page stays alive
 //   planImport({ chapters, trees, docs, startersOff, starters, now, imp }) -> what "Add" would write, and what the report says
-import { applyOwn, cleanName, cleanLineName, emptyDoc, heeded, leadsTo, lineKey, plyText } from './own.js';
+import { applyOwn, choose, cleanName, cleanLineName, emptyDoc, heeded, leadsTo, lineKey, plyText } from './own.js';
 import { walkPiece } from './cards.js';
 import { NOTE_LEN } from './learnown.js';
 
@@ -349,23 +349,24 @@ function planned({ chapters, trees: all, docs = {}, startersOff = false, starter
       out.lines[h] = { m: L.m, n: L.n, g: L.g, src: 'pgn', at, i: i++, imp, ...(off ? { so: true } : starters ? { ks: true } : {}) };
       last = Math.max(last, at);
     }
-    // turned off, or stamped anew when another import had done it (so an Undo of that one on another device does not turn them on over
-    // this one). Off by his own switch (no imp): left as he set it
-    const was = doc.base && doc.base.on === false;
-    if (i && off && !(was && !doc.base.imp)) {
-      const at = Math.max(now, ((doc.base && doc.base.at) || 0) + 1);
-      out.base = { on: false, at, imp: was ? doc.base.imp : imp, ...(doc.base?.ks ? { ks: doc.base.ks, ...(doc.base.was ? { was: doc.base.was } : {}) } : {}) };
-      last = Math.max(last, at);
+    // Turn off: this import's choice (js/own.js baseFrom: the latest one still standing says where the switch is)
+    if (i && off) {
+      Object.assign(out, choose(raw, imp, false, false, now));
+      last = Math.max(last, out.base.at);
     }
-    // Keep, over lines of a file that are here: the app's lines whole again beside all of them
+    // Keep: its choice too. Over lines of a file that are here, the app's lines whole again beside all of them (whole: on a file again, or
+    // beside lines an old version saved unmarked; js/own.js baseFrom adds the Turn off before it). With new lines only, it is listed when
+    // something was chosen before (a later Undo of that needs it)
     let back = 0;
-    if (starters && !off && (chosen || (!i && out.base?.on !== false)) && Object.values(doc.lines || {}).some(e => !e.off && e.src === 'pgn')) {
-      const at = Math.max(now, ((out.base && out.base.at) || 0) + 1), { at: t, was: w, ...had } = doc.base || { on: true };
-      const kept = { ...out, base: { on: true, at, ks: imp, was: had } };
-      const whole = d => new Set((applyOwn(T.P, T.order, d, T)?.P || T.P).filter(P => !P.own && !P.cut).map(P => P.id));
-      const have = whole(out);
-      back = [...whole(kept)].filter(id => !have.has(id)).length;
-      if (back) { out.base = kept.base; last = Math.max(last, at); }
+    if (starters && !off && (chosen || out.base?.on !== false)) {
+      const old = Object.values(doc.lines || {}).filter(e => !e.off && e.src === 'pgn'), here = old.length > 0;
+      const kept = { ...out, ...choose(raw, imp, true, !i || old.some(e => !e.ks && !e.so), now) };
+      if (here) {
+        const whole = d => new Set((applyOwn(T.P, T.order, d, T)?.P || T.P).filter(P => !P.own && !P.cut).map(P => P.id));
+        const have = whole(out);
+        back = [...whole(kept)].filter(id => !have.has(id)).length;
+      }
+      if (back || (i && (raw.base || raw.picks))) { Object.assign(out, { picks: kept.picks, base: kept.base }); last = Math.max(last, kept.base.at); }
     }
     out.last = last;
     if (bytesOf(out) > MAX_DOC) { Object.assign(res, { over: liveCount(out.lines), writes: {}, lines: 0 }); return res; }

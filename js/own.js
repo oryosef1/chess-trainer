@@ -7,7 +7,9 @@
 //   acc:   { <position>: { san, too: { <move>: imp }, at, off } }  a file gave more than one move there: san is asked, those in `too` count as
 //     right too and have no card. Written by the import, so that no order of lines or of devices changes which one is asked
 //   keep:  { <move>: { at, yes, seen, off } }  his answer to "You often play 6.h3 here. Keep it?" (js/keepmove.js); off: taken back
-//   base:  { on, at, imp }  false: the built-in lines are off in this tree while it has a line from a file (they are never deleted)
+//   base:  { on, at, ks, imp }  on false: the built-in lines are off in this tree while it has a line from a file (they are never deleted);
+//     ks: asked whole beside the file's (fileAnswers). Worked out from `picks` (baseFrom)
+//   picks: { <imp> | 'sw': { on, whole, at, off } }  the choices about them: each import's Turn off or Keep, and the last tap on the switch
 // An entry that is taken back stays, with `off`, so the later of two devices' writes can tell (mergeOwn).
 import { walkPiece, isMine, fnv } from './cards.js';
 import { mergeNotes, moveKey } from './learnown.js';
@@ -405,7 +407,7 @@ export function stops(trees, docs, p, now) {
 
 /* ---------- writing the document ---------- */
 const stamp = (old, now) => Math.max(num(now), num(old && old.at) + 1); // (the entry it replaces must lose on every device, whatever its clock said)
-const next = doc => ({ ...doc, lines: { ...doc.lines }, ans: { ...doc.ans }, ...(doc.acc ? { acc: { ...doc.acc } } : {}), ...(doc.keep ? { keep: { ...doc.keep } } : {}) });
+const next = doc => ({ ...doc, lines: { ...doc.lines }, ans: { ...doc.ans }, ...(doc.acc ? { acc: { ...doc.acc } } : {}), ...(doc.keep ? { keep: { ...doc.keep } } : {}), ...(doc.picks ? { picks: { ...doc.picks } } : {}) });
 // the change or the new line of `p` (propose)
 export function record(doc, p, now) {
   const out = next(doc), h = lineKey(p.m), was = out.ans[p.pos], held = (heeded(doc).ans || {})[p.pos];
@@ -428,31 +430,88 @@ export function removeLine(doc, h, now) {
 // a later "no" had turned off must not come back by being written again)
 export function revert(doc, before, now) {
   const out = next(doc), held = before && heeded(before);
-  for (const f of ['lines', 'ans', 'acc', 'keep']) for (const [k, e] of Object.entries(doc[f] || {})) {
-    const old = before && before[f] && before[f][k];
+  for (const f of ['lines', 'ans', 'acc', 'keep', 'picks']) for (const [k, e] of Object.entries(doc[f] || {})) {
+    const old = before && (f === 'picks' ? picksOf(before) : before[f])?.[k];
     if (old && canon(old) === canon(e)) continue;
     const at = stamp(e, now);
-    out[f][k] = old ? { ...held[f][k], at } : { ...e, off: true, at };
+    out[f][k] = old ? { ...(f === 'picks' ? old : held[f][k]), at } : { ...e, off: true, at };
     out.last = Math.max(num(out.last), at);
   }
   const was = before && before.base;
   if (doc.base && canon(doc.base) !== canon(was)) {
     const at = stamp(doc.base, now);
-    out.base = was ? { ...was, at } : { on: true, at };
+    out.base = out.picks ? baseFrom(out.picks) : was ? { ...was, at } : { on: true, at };
     out.last = Math.max(num(out.last), at);
   }
   return out;
 }
+/* ---------- the switch ---------- */
+// ONE RULE: the switch is what the latest choice still standing chose (an import's Turn off or Keep, a tap on the switch; none: on).
+// Undo of an import takes its own choice out, and what a later one chose stays. The app's lines are asked whole beside the file's (ks) after a
+// tap on, a Keep on a file again (whole), or a Keep that came after a Turn off still standing; a later tap off ends it. Only the last tap is kept: a tap is never undone, so an earlier one can decide nothing
+export function baseFrom(picks) {
+  const all = entries(picks), sw = picks.sw, at = Math.max(0, ...all.map(([, p]) => num(p.at)));
+  const stand = all.filter(([, p]) => !p.off).sort((a, b) => num(a[1].at) - num(b[1].at) || (a[0] < b[0] ? -1 : 1));
+  const top = stand[stand.length - 1], on = !top || !!top[1].on, since = sw && !sw.on ? num(sw.at) : -1;
+  const off = stand.findIndex(([, p]) => !p.on);
+  const whole = stand.filter(([, p], i) => p.on && (p.whole || (off >= 0 && i > off)) && num(p.at) > since).map(x => x[0]);
+  return { on, at, ...(whole.length ? { ks: whole.includes('sw') ? true : whole[whole.length - 1] } : {}), ...(!on && top[0] !== 'sw' ? { imp: top[0] } : {}) };
+}
+// The choices of a document; of one saved before they were listed, what its base and its lines say (also a base such a version wrote since)
+export function picksOf(doc) {
+  const picks = { ...doc.picks }, b = doc.base, old = !doc.picks;
+  const pick = (k, on, at, whole) => { picks[k] = { on, at, ...(whole ? { whole: true } : {}) }; };
+  if (old) {
+    const from = entries(doc.lines).map(x => x[1]).filter(e => e.imp && (!e.off || e.rm)).sort((a, b) => num(a.at) - num(b.at));
+    for (const e of from) {
+      if (e.so) pick(e.imp, false, num(e.at));
+      else if (e.ks && b?.on !== false) pick(e.imp, true, num(e.at));
+    }
+  }
+  if (!b || num(b.at) <= Math.max(0, ...Object.values(doc.picks || {}).map(p => num(p.at)))) return picks;
+  const at = num(b.at), id = k => (typeof k === 'string' ? k : 'sw');
+  if (b.on === false) {
+    const first = (old && b.imp && picks[b.imp]?.at) || at;
+    // (turned off by an import, with ks: the app's lines had been asked for before)
+    if (old && b.imp && b.ks) pick(id(b.ks), true, first - 1, true);
+    pick(b.imp || 'sw', false, first);
+  } else if (typeof b.ks === 'string') { // (Keep on a file that was here: was, what it found)
+    if (b.was?.on === false && !b.was.imp) pick('sw', false, at - 1);
+    else if (b.was?.ks) pick(id(b.was.ks), true, at - 1, true);
+    pick(b.ks, true, at, true);
+  } else pick('sw', true, at, !!b.ks);
+  return picks;
+}
+// a choice made now. -> { picks, base }
+export function choose(doc, key, on, whole, now) {
+  const picks = picksOf(doc), at = Math.max(stamp(doc.base, now), ...Object.values(picks).map(p => stamp(p, now)));
+  picks[key] = { on: !!on, at, ...(on && whole ? { whole: true } : {}) };
+  return { picks, base: baseFrom(picks) };
+}
+// an import's choice taken back. -> { picks, base }, or null when it made none
+function unchoose(doc, key, now) {
+  const picks = picksOf(doc);
+  if (!picks[key] || picks[key].off) return null;
+  picks[key] = { ...picks[key], off: true, at: Math.max(stamp(doc.base, now), ...Object.values(picks).map(p => stamp(p, now))) };
+  return { picks, base: baseFrom(picks) };
+}
 // "Starter lines", on or off in this tree. On is asking for both: the app's lines whole beside the file's (ks, fileAnswers)
 export function setBase(doc, on, now) {
-  const at = stamp(doc.base, now);
-  return { ...next(doc), base: { on: !!on, at, ...(on ? { ks: true } : {}) }, last: Math.max(num(doc.last), at) };
+  const made = choose(doc, 'sw', on, true, now);
+  return { ...next(doc), ...made, last: Math.max(num(doc.last), made.base.at) };
 }
-// his own lines that are asked with the app's lines on and not with them off (one move in a position then): how many
+// his own lines that are asked with the app's lines on and not with them off (one move in a position then): how many.
+// Two trees are built for it, so once for what the document holds
+const hidden = new WeakMap(); // base -> { sig, n }
 export function offHides(doc, base, order, T) {
-  const own = on => { const r = applyOwn(base, order, setBase(doc, on, num(doc.base?.at) + 1), T); return r ? r.P.filter(P => P.own) : []; };
+  const sig = JSON.stringify([T.key, T.side, T.skip || 0, doc.lines, doc.ans, doc.acc || null, doc.keep || null, order || null, namesVersion()]), hit = hidden.get(base);
+  if (hit && hit.sig === sig) return hit.n;
+  const copy = [...base]; // (the tree in force stays in applyOwn's memory)
+  const own = on => { const r = applyOwn(copy, order, setBase(doc, on, num(doc.base?.at) + 1), T); return r ? r.P.filter(P => P.own) : []; };
   const off = own(false).map(P => P.moves + ' ');
-  return own(true).filter(P => !off.some(m => m.startsWith(P.moves + ' '))).length;
+  const n = own(true).filter(P => !off.some(m => m.startsWith(P.moves + ' '))).length;
+  hidden.set(base, { sig, n });
+  return n;
 }
 // Undo from the list (changes). ref: { t: 'ans' | 'line' | 'imp', k }. base: the tree's built-in lines.
 export function undoChange(doc, ref, base, T, now) {
@@ -469,28 +528,23 @@ export function undoChange(doc, ref, base, T, now) {
     out.last = Math.max(num(out.last), at);
   } else if (ref.t === 'imp') {
     const mine = live(out.lines).filter(([, e]) => e.imp === ref.k);
-    // Keep on a file that was here already writes no line, only the choice (planImport: base.ks names the import, base.was what was there)
-    const chose = out.base && out.base.ks === ref.k;
-    if (!mine.length && !chose) return doc;
-    if (chose) { // (off again since: it stays off, and only what this import chose goes)
-      const { ks, was, ...had } = out.base, at = stamp(out.base, now);
-      out.base = had.on === false ? { ...had, ...(was?.ks ? { ks: was.ks } : {}), at } : { ...(was || { on: true }), at };
-      out.last = Math.max(num(out.last), at);
-    }
+    // (Keep on a file that was here already wrote no line, only the choice)
+    const gone = unchoose(out, ref.k, now);
+    if (!mine.length && !gone) return doc;
+    if (gone) { Object.assign(out, gone); out.last = Math.max(num(out.last), gone.base.at); }
     for (const [h, e] of mine) { const at = stamp(e, now); out.lines[h] = { ...e, off: true, at }; out.last = Math.max(num(out.last), at); }
+    // no line of a file left: the switch leaves the page with them, and what was chosen on it: on again
+    if (out.base?.on === false && !live(out.lines).some(([, e]) => e.src === 'pgn')) {
+      const picks = picksOf(out), at = Math.max(stamp(out.base, now), ...Object.values(picks).map(p => stamp(p, now)));
+      for (const [k, p] of entries(picks)) if (!p.off) picks[k] = { ...p, off: true, at };
+      Object.assign(out, { picks, base: baseFrom(picks) }); out.last = Math.max(num(out.last), out.base.at);
+    }
     // the moves it added as also right
     for (const [pos, e] of live(out.acc)) {
       const all = Object.entries(e.too || {}), too = all.filter(([, k]) => k !== ref.k);
       if (too.length === all.length) continue;
       const at = stamp(e, now);
       out.acc[pos] = { ...e, too: Object.fromEntries(too), off: !too.length, at }; out.last = Math.max(num(out.last), at);
-    }
-    // the built-in lines an import turned off come back when no line is left of an import that asked for that (so; base.imp: the one that
-    // turned them off), or no line from a file at all
-    const b = out.base, rest = live(out.lines).map(x => x[1]).filter(e => e.src === 'pgn'), asked = e => e.so || e.imp === b.imp;
-    if (b && b.on === false && (!rest.length || (b.imp && mine.some(x => asked(x[1])) && !rest.some(asked)))) {
-      const { imp, ...had } = b, at = stamp(b, now); // (as they were before: not asked for anew, so lines of an older import stay as they were)
-      out.base = { ...had, on: true, at }; out.last = Math.max(num(out.last), at);
     }
   } else {
     const e = out.lines[ref.k];
@@ -532,6 +586,14 @@ export function changes(written, base, order, T) {
     out.push({ t: 'line', k: h, m: e.m, name: there ? there.name : (e.n && cleanLineName(e.n)) || lineName(P, known, T.side, T.skip || 0), at: num(e.at), removed: !!e.off });
   }
   out.push(...imports.values());
+  // a Keep on a file that was here already brought no line, only the app's lines back: its row, while taking it back would change that
+  if (lines.some(x => x.e.src === 'pgn')) {
+    const picks = picksOf(written), have = new Set(entries(doc.lines).map(x => x[1].imp)), said = b => `${b.on} ${!!b.ks}`;
+    for (const [k, p] of entries(picks)) {
+      if (k === 'sw' || p.off || !p.whole || have.has(k)) continue;
+      if (said(baseFrom(picks)) !== said(baseFrom({ ...picks, [k]: { ...p, off: true } }))) out.push({ t: 'imp', k, n: 0, at: num(p.at), back: true });
+    }
+  }
   return out.sort((a, b) => b.at - a.at || (a.k < b.k ? -1 : 1));
 }
 
@@ -548,8 +610,8 @@ export function mergeOwn(a, b) {
   if (!b) return a;
   const top = num(a.last) !== num(b.last) ? (num(a.last) > num(b.last) ? a : b) : said(a) >= said(b) ? a : b;
   const out = { ...(top === a ? b : a), ...top, last: Math.max(num(a.last), num(b.last)) };
-  for (const f of top.kind === 'ownnote' ? [] : top.kind === 'ownseen' ? ['checks'] : ['lines', 'ans', 'acc', 'keep']) {
-    if ((f === 'acc' || f === 'keep') && !a[f] && !b[f]) continue;
+  for (const f of top.kind === 'ownnote' ? [] : top.kind === 'ownseen' ? ['checks'] : ['lines', 'ans', 'acc', 'keep', 'picks']) {
+    if ((f === 'acc' || f === 'keep' || f === 'picks') && !a[f] && !b[f]) continue;
     out[f] = {};
     for (const k of new Set([...Object.keys(a[f] || {}), ...Object.keys(b[f] || {})])) out[f][k] = later((a[f] || {})[k], (b[f] || {})[k]);
   }
@@ -559,6 +621,8 @@ export function mergeOwn(a, b) {
     if (a.gone || b.gone) out.gone = n.gone;
   }
   if (a.base || b.base) out.base = later(a.base, b.base);
+  // (the choices of both say where the switch is, unless a version that lists none wrote it later)
+  if (out.picks) { const base = baseFrom(out.picks); if (base.at >= num(out.base?.at)) out.base = base; }
   const all = said(out);
   return all === said(a) ? a : all === said(b) ? b : out;
 }

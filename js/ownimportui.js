@@ -16,6 +16,8 @@ const pause = () => new Promise(r => setTimeout(r, 0));
 // a chapter's name, as its list row and its warnings show it (the player's own words are never translated; "Chapter 2" is the app's)
 const nameAttr = name => (/^Chapter \d+$/.test(name) ? '' : ' data-notr');
 
+// would the choice about the starter lines that `p` does not show add lines, or bring the app's back? args: planImport's
+export const otherAdds = (p, args) => { const q = planImport({ ...args, startersOff: !p.off }); return q.lines > 0 || q.back > 0; };
 export const STOPS = "In the openings these lines go into, the app's lines stop. Their progress is kept.";
 
 // the "things to know" of a plan, each a sentence; one about a chapter is { name, text }: its name (as the list shows it) and what of it
@@ -177,10 +179,9 @@ export function importSheet(o) {
       if (p.over && !shown) { shown = true; $('oichs').open = true; }
       const colors = new Set(open.filter(c => c.on).map(c => c.color));
       press('oicolor', colors.size === 1 ? [...colors][0] : '');
-      // the choice stays on a file whose lines the app's already hold: with the app's off, they would be added as his
-      // and with Turn off shown, where Keep would bring the app's lines back
-      const could = !!o.starters && !p.lines && !p.over && p.have > 0 && (p.off ? planImport({ chapters, trees: o.trees(), docs: o.docs(), startersOff: false, imp }).back > 0
-        : planImport({ chapters, trees: o.trees(), docs: o.docs(), startersOff: true, imp }).lines > 0);
+      // the choice is there whenever the other one would add something: a file whose lines the app's already hold (with the app's off they
+      // would be added as his), or one that only the other choice has a place for
+      const could = !!o.starters && !p.lines && !p.over && otherAdds(p, { chapters, trees: o.trees(), docs: o.docs(), imp });
       $('oistartrow').hidden = !(o.starters && (p.lines || p.over || p.back || could));
       $('oistartsay').hidden = $('oistartrow').hidden || !p.off || !(p.lines || p.over);
       set($('oistartsay'), STOPS);

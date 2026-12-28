@@ -352,6 +352,30 @@ export async function ownimport({ url, browser }) {
         await snap('brought-back'); await fine('the app\'s lines brought back');
         const all = (await lines()).white;
         check(`${dev} and they are whole beside his`, starters.every(m => all.some(x => !x.own && x.moves === m)) && all.some(x => x.own), JSON.stringify([starters.length, all.length]));
+        await tap('#ownx');
+
+        // 13. Turn off a 1.d4 file, then a 1.e4 file: nothing to add with the app's lines off, and Keep is still offered, which adds
+        await fresh();
+        await open(); await paste(D4); await tap('#oistart [data-v="off"]'); await tap('#oiadd'); await tap('#ownx');
+        await open(); await paste(VIENNA);
+        s = await sheet();
+        check(`${dev} another first move than his file's, the app's off: nothing to add, and the choice is there`, !(await addLabel()) && (await pressed()) === 'off' && await page.evaluate(() => !document.querySelector('#oistartrow').hidden), JSON.stringify([await pressed(), s.title]));
+        await snap('other-choice'); await fine('the choice where only Keep adds');
+        await tap('#oistart [data-v="keep"]');
+        check(`${dev} Keep there: a button that adds`, !!(await addLabel()), JSON.stringify(await sheet()));
+        await snap('other-choice-keep'); await fine('Keep chosen where only it adds');
+        await tap('#ownx');
+
+        // 14. a file kept by an older version (nothing marked), the switch on: none of the app's lines is asked, and the row does not say they are
+        await fresh();
+        await open(); await paste(D4); await tap('#oiadd'); await tap('#ownx');
+        await page.evaluate(() => { const d = window.__ct.S.deck['own-white-s']; delete d.picks; d.base = { on: true, at: Date.now() }; for (const e of Object.values(d.lines)) delete e.ks; });
+        // (starting a gambit works every tree out again; a fresh profile is not kept over a reload)
+        await go(await page.evaluate(() => window.__ct.TREES.evans.route), 1200); await tap('#gstart'); await sleep(900);
+        await go(await page.evaluate(() => window.__ct.TREES.white.route), 1500);
+        const said3 = await row();
+        check(`${dev} an older file in place of the app's lines: the row says so`, (await lines()).white.every(x => x.own) && (!en || said3.includes("Your file's lines are asked instead of the app's.")), JSON.stringify([said3, (await lines()).white]));
+        await snap('instead'); await fine('the switch on with the file instead', '#view');
         check(`${dev} no page or console error`, errs.list.length === 0, errs.list.join(' | '));
       } catch (e) { check(`${dev} the walk on a fresh profile ran`, false, e.message.split('\n')[0]); await snap('broke'); }
       await d.close();

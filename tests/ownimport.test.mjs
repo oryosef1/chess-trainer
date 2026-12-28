@@ -910,3 +910,103 @@ test('an import whose lines a change by hand covers is still listed, to be undon
   const hand = record(doc, { kind: 'change', key: 'white', ply: 0, san: 'h4', was: 'e4', pos: posAt(''), m: 'h4' }, 4000);
   assert.deepEqual(changes(hand, WHITE.P, WHITE.order, WHITE).filter(c => c.t === 'imp').map(c => [c.k, c.n]), [['i1', 0]]);
 });
+
+// ---- Undo takes back one choice (docs/specs/2026-12-27-own-openings.md, "the switch") ----
+const APP3 = { key: 'white', id: 'own-white-s', side: 'w', slot: 'w', skip: 0, P: [L('a', 'e4 e5 Nf3 Nc6 Bc4'), L('b', 'e4 c6 d4 d5 e5', 1), L('c', 'e4 d6 d4', 2)] };
+const FILES = { A: '1. e4 e5 2. Nc3', B: '1. e4 c6 2. Nc3', C: '1. e4 c5 2. c3', D: '1. e4 e6 2. Qe2', E: '1. e4 d6 2. c4' };
+const HAND = ['e4 d5 exd5', 'e4 e5 Bc4', 'e4 c6 Nf3'];
+// one action on a document: ['imp', file, off, id] | ['sw', on] | ['hand', moves]; -> the document after it (the same one when nothing is written)
+const act = (doc, a, now) => {
+  if (a[0] === 'sw') return setBase(doc, a[1], now);
+  if (a[0] === 'hand') return record(doc, { kind: 'add', m: a[1] }, now);
+  const r = planImport({ chapters: chapters(game(FILES[a[1]], W)), trees: [APP3], docs: doc.last ? { white: doc } : {}, startersOff: a[2], now, imp: a[3] });
+  return r.writes.white || doc;
+};
+const fromFile = doc => Object.values(doc.lines).some(e => !e.off && e.src === 'pgn');
+// (with no line of a file the switch is not on the page and says nothing: on. The orders where the two can differ: the spec)
+const state = doc => ({ on: !fromFile(doc) || doc.base?.on !== false, lines: (applyOwn(APP3.P, APP3.order, doc, APP3)?.P || APP3.P).map(P => P.moves).sort() });
+const run = steps => steps.reduce((doc, [a, now]) => act(doc, a, now), emptyDoc(APP3.id));
+const undo = (doc, id, now) => undoChange(doc, { t: 'imp', k: id }, APP3.P, APP3, now);
+
+test('Undo of an older import takes back only what it did: a later Keep stands', () => {
+  const steps = [[['imp', 'A', true, 'i1'], 1000], [['imp', 'B', false, 'i2'], 2000], [['imp', 'C', false, 'i3'], 3000]];
+  const got = undo(run(steps), 'i2', 4000);
+  assert.deepEqual(state(got), state(run([steps[0], steps[2]])));
+  assert.equal(got.base.on, true);
+});
+
+test('Undo of a Turn off gives back the switch as it was before it, also after his own tap', () => {
+  const steps = [[['imp', 'A', true, 'i1'], 1000], [['sw', true], 2000], [['imp', 'B', true, 'i2'], 3000]];
+  const got = undo(run(steps), 'i2', 4000);
+  assert.deepEqual(state(got), state(run(steps.slice(0, 2))));
+  assert.equal(got.base.on, true);
+  // the same from a document saved before choices were listed: its turned-off base says the app's lines had been asked for (ks)
+  const { picks, ...old } = run(steps);
+  assert.deepEqual(state(undo(old, 'i2', 4000)), state(run(steps.slice(0, 2))));
+});
+
+test('random histories: after Undo of an import the switch and the lines are those of the history without it', () => {
+  const bad = [];
+  for (let seed = 1; seed <= 400; seed++) {
+    let n = seed * 2654435761 >>> 0;
+    const rnd = k => { n = (Math.imul(n, 1664525) + 1013904223) >>> 0; return (n >>> 16) % k; };
+    let doc = emptyDoc(APP3.id), steps = [], id = 0, now = 0;
+    const log = [];
+    for (let i = 0; i < 9; i++) {
+      now += 1000;
+      const standing = steps.filter(s => s[0][0] === 'imp'), what = rnd(10);
+      if (what < 4) { // a file not imported now
+        const free = Object.keys(FILES).filter(f => !standing.some(s => s[0][1] === f));
+        if (!free.length) continue;
+        const a = ['imp', free[rnd(free.length)], !!rnd(2), 'i' + ++id], after = act(doc, a, now);
+        if (after === doc) continue;
+        doc = after; steps.push([a, now]); log.push(a.join(' '));
+      } else if (what < 6) { // the switch: there while a file has a line in the tree
+        if (!fromFile(doc)) continue;
+        const a = ['sw', !!rnd(2)];
+        doc = act(doc, a, now); steps.push([a, now]); log.push(a.join(' '));
+      } else if (what < 7) {
+        const a = ['hand', HAND[rnd(HAND.length)]];
+        if (steps.some(s => s[0][0] === 'hand' && s[0][1] === a[1])) continue;
+        doc = act(doc, a, now); steps.push([a, now]); log.push(a.join(' '));
+      } else if (standing.length) { // Undo of the newest or of an older one
+        const s = standing[rnd(2) ? standing.length - 1 : rnd(standing.length)];
+        doc = undo(doc, s[0][3], now); steps = steps.filter(x => x !== s); log.push('undo ' + s[0][3]);
+        const want = state(run(steps)), got = state(doc);
+        if (JSON.stringify(want) !== JSON.stringify(got)) { bad.push({ seed, log: log.join(', '), want, got }); break; }
+      }
+    }
+  }
+  assert.deepEqual(bad.slice(0, 3), [], `${bad.length} of 400 histories differ`);
+});
+
+test('with no line of a file left the switch is on again, also one he had tapped off', () => {
+  const tapped = run([[['imp', 'A', false, 'i1'], 1000], [['sw', false], 2000]]);
+  assert.equal(tapped.base.on, false);
+  assert.equal(undo(tapped, 'i1', 3000).base.on, true);
+});
+
+test('two devices: an Undo and a later Keep made apart end with the Keep, in either order', () => {
+  const start = run([[['imp', 'A', true, 'i1'], 1000], [['imp', 'B', false, 'i2'], 2000]]);
+  const here = act(start, ['imp', 'C', false, 'i3'], 3000), there = undo(start, 'i2', 4000);
+  const ab = mergeOwn(here, there), ba = mergeOwn(there, here);
+  assert.deepEqual(ab, ba);
+  assert.equal(ab.base.on, true);
+  assert.deepEqual(mergeOwn(ab, here), ab);
+});
+
+test('a Keep on a file already here has its own row in Your changes, and its Undo takes it back', () => {
+  const off = run([[['imp', 'A', true, 'i1'], 1000]]), kept = act(off, ['imp', 'A', false, 'i2'], 2000);
+  const row = changes(kept, APP3.P, undefined, APP3).find(c => c.k === 'i2');
+  assert.deepEqual([row?.t, row?.n, row?.back], ['imp', 0, true]);
+  assert.deepEqual(state(undo(kept, 'i2', 3000)), state(off));
+  assert.ok(!changes(undo(kept, 'i2', 3000), APP3.P, undefined, APP3).some(c => c.k === 'i2'));
+});
+
+test('the Keep / Turn off choice is shown when the other one would add something', () => {
+  const d = plan(game('1. d4 d5 2. c4', W), { trees: [APP3], startersOff: true }).writes.white;
+  const args = { chapters: chapters(game('1. e4 e5 2. Nc3', W)), trees: [APP3], docs: { white: d }, now: 2000, imp: 'i2' };
+  const p = planImport({ ...args, startersOff: 'auto' });
+  assert.deepEqual([p.off, p.lines, p.back], [true, 0, 0]);
+  assert.equal(SHEET.otherAdds(p, args), true);
+});
