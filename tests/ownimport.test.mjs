@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readPgnSync } from '../js/pgntree.js';
 import { chaptersOf, linesOfChapter, readLines, planImport, bytesOf, MAX_LINES, LINE_CAP } from '../js/ownimport.js';
-import { setOpenings, addedToLearn, applyOwn, changes, undoChange, revert, record, propose, mergeOwn, setBase, emptyDoc, cleanName, lineKey } from '../js/own.js';
+import { setOpenings, addedToLearn, applyOwn, changes, undoChange, revert, record, propose, mergeOwn, setBase, emptyDoc, cleanName, lineKey, otherAnswer } from '../js/own.js';
 import { buildRegistry, ensureCards, gradeGame, posKey, walkPiece } from '../js/cards.js';
 import { openingPgn } from '../js/ownpgn.js';
 import { dress } from '../js/ownname.js';
@@ -557,4 +557,16 @@ test('his change behind a position where the app’s lines have two moves comes 
   const mine = { ...emptyDoc('own-white-s'), last: 3000, lines: { [lineKey(m)]: { m, src: 'add', at: 3000 } }, ans: { [pos]: { san: 'Re1', at: 3000, back: null } } };
   const back = plan(exported(APP, mine), { trees: [APP] }).writes.white;
   assert.ok(applied(APP, back).P.some(x => (x.moves + ' ').startsWith(m + ' ')), 'the line with his move');
+});
+
+test('a line that answers otherwise than the opening\'s name says is told apart', () => {
+  const base = [L('d', 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7'), L('a', 'e4 c5 c3 d5')];
+  const says = m => otherAnswer(base, [L('m', m)], 'b');
+  assert.equal(says('e4 e5 Nf3 d6 d4'), true);
+  assert.equal(says('e4 c6 d4 d5'), true);
+  assert.equal(says('e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6'), true);
+  // more of the same opening: further on, another try of White's, or a move deep in a line
+  assert.equal(says('e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6'), false);
+  assert.equal(says('e4 c5 b3 b6'), false);
+  assert.equal(otherAnswer(base, [], 'b'), false);
 });

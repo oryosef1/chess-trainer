@@ -81,6 +81,7 @@ export const HE_PLAN = {
   'Grünfeld: learn or review a line': 'גרינפלד: למד או חזור על וריאנט',
   'White with ⟦0⟧: learn or review a line': 'לבן עם ⟦0⟧: למד או חזור על וריאנט',
   'Black against ⟦0⟧ and the rest: learn or review a line': 'שחור נגד ⟦0⟧ והשאר: תלמד או תחזור על וריאנט',
+  'Black against ⟦0⟧: learn or review a line': 'שחור נגד ⟦0⟧: תלמד או תחזור על וריאנט',
   // Today as a plan, not a wall (docs/specs/2026-12-19-today-plan.md)
   '⟦0⟧ h': '⟦0⟧ ש׳',
   '⟦0⟧ tasks · ⟦1⟧ min': '⟦0⟧ משימות · ⟦1⟧ דק׳',

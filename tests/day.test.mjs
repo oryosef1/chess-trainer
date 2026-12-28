@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SHAPE, ENOUGH, shapeOf, day, followOn, learnedFirst, gameStart, wantsReview, dayFacts, dayParts, keepDays } from '../js/day.js';
 import { mergeMeta } from '../js/merge.js';
-import { todayHtml, playHtml } from '../js/todayui.js';
+import { todayHtml, playHtml, doneHtml } from '../js/todayui.js';
 import * as PL from '../js/plan.js';
 
 const queues = () => ({
@@ -216,6 +216,10 @@ test('the rated-game rules', () => {
   const g = [game('a', 10, true), game('b', 11, true)];
   const stop = run({ done: full2, games: g, gate: PL.ratedGate({ lossRun: 2 }) });
   assert.equal(stop.next.label, 'See your day');
+  // the game not played is not ticked: the step says it stopped
+  const html = todayHtml(stop, { alone: false, notices: '', learned: 0, focus: '', tc: '15+10', stopped: true }), box = html.match(/<li class="([^"]*)" data-step="games2">[\s\S]*?<\/h2>(.*?)<\/div>/);
+  assert.deepEqual([box[1], box[2]], ['t2step off', '<span class="t2side">stopped for today</span>']);
+  assert.match(html, /<li class="t2step done" data-step="games1">/);
   const brk = { gate: PL.ratedGate({ breakUntil: at(23), now: at(12) }), breakUntil: at(23) };
   assert.equal(run({ done: full, games: [g[0]], ...brk }).next.label, 'Start Learn 2');
   assert.equal(run({ done: full2, games: [g[0]], ...brk }).next.kind, 'break');
@@ -382,4 +386,51 @@ test('yesterday: on Today it stands where the streak line does, and a rule note 
   assert.ok(page().includes('<span>Yesterday:</span> <span>2 puzzles</span>.') && !page().includes('t2streak'));
   assert.ok(page({ yesterday: [] }).includes('t2streak') && !page({ yesterday: [] }).includes('t2yest'));
   assert.ok(page({ stopped: true }).includes('t2streak') && !page({ stopped: true }).includes('t2yest'));
+});
+
+test('"this ends Learn 2" is said only when the session started really ends it', () => {
+  const g = [game('a', 10, true), game('b', 11, true)];
+  // 74 and 45 minutes left: a 25-minute lesson does not end the step
+  for (const done of [{ ...full, endgames: 60 }, { ...full, endgames: 30 * 60 }]) {
+    const d = run({ done, games: g });
+    assert.equal(d.next.step, 'learn2');
+    assert.equal(d.next.why, '', d.next.label);
+  }
+  // 15 minutes left and a 25-minute lesson: it does
+  const d = run({ done: { ...full, endgames: 35 * 60, lesson: 25 * 60 }, games: g, queues: { ...queues(), endgames: [] } });
+  assert.deepEqual([d.next.label, d.next.why], ['Continue lessons', 'this ends Learn 2.']);
+  // the only thing left to do ends it too, whatever the minutes say
+  const one = run({ done: { ...full, lesson: 5 * 60 }, games: g, queues: { ...queues(), endgames: [] } });
+  assert.deepEqual([one.next.label, one.next.why], ['Continue lessons', 'this ends Learn 2.']);
+});
+
+test('Day done: the number is days in a row, and the card says so', () => {
+  const o = { learned: 1, early: false, five: false, items: [], alone: false };
+  assert.ok(doneHtml(o).includes('<h2>Days in a row you learned first</h2>'));
+  assert.ok(doneHtml({ ...o, alone: true }).includes('<h2>Days in a row you trained</h2>'));
+});
+
+test('"last game" is the newest one, and the highlighted row is the game the button opens', () => {
+  const d = run({ done: full, learnedAt: at(9), games: [game('a', 10), game('b', 11), game('c', 12, true)] });
+  assert.deepEqual([d.next.label, d.next.game.id], ['Review game 2', 'b']);
+  assert.notEqual(d.next.why, 'you remember it best.');
+  const html = todayHtml(d, { alone: false, notices: '', learned: 0, focus: '', tc: '15+10' });
+  assert.deepEqual([...html.matchAll(/<li class="cur"><span>(.*?)<\/span>/g)].map(m => m[1]), ['Game 2']);
+  // one game waits and a newer one is reviewed: not "last" either
+  assert.equal(run({ done: full, learnedAt: at(9), games: [game('a', 10), game('b', 11, true)] }).next.label, 'Review game 1');
+});
+
+test('"Not there yet" is not said once the game is in', () => {
+  const o = { n: 1, total: 3, tc: '15+10', auto: true, site: 'Chess.com', url: '#', msg: 'Not there yet. It can take a few minutes.' };
+  assert.ok(playHtml({ ...o, state: 'waiting' }).includes('Not there yet.'));
+  for (const state of ['review', 'checking']) assert.ok(!playHtml({ ...o, state }).includes('Not there yet.'), state);
+});
+
+test('the placement test is called by its name, before Learn 2 is started and after', () => {
+  const g = [game('a', 10, true), game('b', 11, true)];
+  const q = { ...queues(), endgames: [], lesson: [{ id: 'place', kind: 'place', n: 10, act: 'place' }, { id: 'lesson', kind: 'lesson', n: 1, href: '#lesson-a' }] };
+  for (const done of [full, { ...full, lesson: 5 * 60 }]) {
+    const d = run({ done, games: g, queues: q });
+    assert.deepEqual([d.next.step, d.next.label, d.next.entry.id], ['learn2', 'Start placement test', 'place']);
+  }
 });

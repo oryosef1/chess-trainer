@@ -198,7 +198,11 @@ export async function today2({ url, browser }) {
       await reviewGame(0);
       v = await screen('12-game-2');
       check(v.main[0] === L('Play game 2', 'שחק את משחק 2') && !v.note, `after a reviewed game: game 2 (${v.main[0]} ${v.note})`);
-      await later(30); await played(1); await arrived(2); await reviewGame(1);
+      await later(30); await played(1);
+      await page.evaluate(() => __ct.fetchNew({ force: true })); await sleep(150);   // the game comes in while Today is open
+      v = await look();
+      check(v.main[0] === L('Checking your game', 'בודק את המשחק שלך') && v.rows.some(r => r.includes(L('Checking', 'בודק'))), `a game arrives: the row and the button say checking at once (${v.main[0]} / ${v.rows})`);
+      await arrived(2); await reviewGame(1);
       v = await screen('13-learn-2');
       check(v.now.join() === 'learn2' && v.mins === L('75 min', '75 דק׳'), `after two games: Learn 2 (${v.now} ${v.mins})`);
       await page.click('#daygo'); await sleep(1500);
@@ -211,7 +215,7 @@ export async function today2({ url, browser }) {
       check(v.note === L('Day done. Good work.', 'סיימת את היום. כל הכבוד.') && v.main[0] === L('See your day', 'ראה את היום שלך'), `the end: day done (${v.note} / ${v.main[0]})`);
       await page.click('#daygo'); await sleep(700);
       v = await screen('16-day-done');
-      check(v.page === 'daydone' && v.card === L('Days you learned first', 'ימים שבהם למדת קודם'), `Day done shows the streak (${v.page} ${v.card})`);
+      check(v.page === 'daydone' && v.card === L('Days in a row you learned first', 'ימים ברצף שבהם למדת קודם'), `Day done shows the streak (${v.page} ${v.card})`);
       await reload();
       v = await look();
       check(v.note === L('Day done. Good work.', 'סיימת את היום. כל הכבוד.'), `a reload still shows the day done (${v.note})`);
@@ -272,7 +276,11 @@ export async function today2({ url, browser }) {
       await later(30); await played(2); await arrived(3);
       v = await screen('18b-three-unreviewed');
       check(v.note === L('3 games need a review.', '3 משחקים מחכים לסקירה.'), `three not reviewed: called three (${v.note})`);
-      await reviewGame(2); await reviewGame(1);
+      await reviewGame(2);
+      v = await screen('18c-newest-reviewed');
+      const cur = await page.$$eval('#view .t2parts li.cur', x => x.map(e => e.querySelector('span').textContent));
+      check(v.main[0] === L('Review game 2', 'סקור את משחק 2') && cur.join() === L('Game 2', 'משחק 2'), `the newest reviewed: the button and the highlighted row are the same game (${v.main[0]} / ${cur})`);
+      await reviewGame(1);
       v = await look();
       check(v.main[0] === L('Review game 1', 'סקור את משחק 1'), `then the other one (${v.main[0]})`);
 

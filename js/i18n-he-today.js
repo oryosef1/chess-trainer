@@ -12,7 +12,7 @@ export const HE_TODAY = {
   'Only ⟦0⟧ minutes today': 'רק ⟦0⟧ דקות היום',
   'Full day': 'יום מלא',
   'See your day': 'ראה את היום שלך',
-  'Waiting': 'מחכה', 'Checking': 'בודק', 'Reviewed': 'נסקר', 'To review': 'לסקירה', 'done': 'בוצע',
+  'Waiting': 'מחכה', 'Checking': 'בודק', 'Reviewed': 'נסקר', 'To review': 'לסקירה', 'done': 'בוצע', 'stopped for today': 'עצרנו להיום',
   'Warm-up': 'חימום', 'Warm-up, tactics': 'חימום וטקטיקה', 'Endgames, lessons': 'סיומים ושיעורים',
   '⟦0⟧ game': 'משחק אחד', '⟦0⟧ games': '⟦0⟧ משחקים', 'Game ⟦0⟧': 'משחק ⟦0⟧', 'Learn ⟦0⟧': 'לימוד ⟦0⟧', '⟦0⟧ min': '⟦0⟧ דק׳',
 
@@ -71,6 +71,7 @@ export const HE_TODAY = {
   'Play your game': 'תשחק את המשחק',
   'Waiting for your game': 'מחכה למשחק שלך',
   'Checking your game': 'בודק את המשחק שלך',
+  'Start placement test': 'התחל מבחן מיון', 'it shows which lessons you already know.': 'זה מראה אילו שיעורים אתה כבר מכיר.',
   'Your game is in': 'המשחק שלך הגיע',
   'Rated, on Chess.com': 'מדורג, ב-Chess.com',
   'Rated, on Lichess': 'מדורג, ב-Lichess',
@@ -96,8 +97,8 @@ export const HE_TODAY = {
   // Day done
   'All done': 'סיימת הכול',
   'Tomorrow, learn before you play.': 'מחר תלמד לפני שתשחק.',
-  'Days you learned first': 'ימים שבהם למדת קודם',
-  'Days you trained': 'ימים שהתאמנת',
+  'Days in a row you learned first': 'ימים ברצף שבהם למדת קודם',
+  'Days in a row you trained': 'ימים ברצף שבהם התאמנת',
   'Trained: ⟦0⟧ day': 'התאמנת: יום אחד',
   'Trained: ⟦0⟧ days': 'התאמנת: ⟦0⟧ ימים',
   'No games yet': 'עוד אין משחקים',

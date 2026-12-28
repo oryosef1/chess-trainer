@@ -142,6 +142,15 @@ function cutPiece(P, kept) {
   return { ...rest, moves: kept.join(' '), why: Object.fromEntries(Object.entries(why || {}).filter(([s, t]) => has.has(s) && fine(t))), cut: true };
 }
 
+// A tree's name ("Accelerated Dragon", "Caro-Kann") says how he answers. A line of his that answers otherwise, in one of his first four moves
+// and in a position the app's lines have, makes the name untrue. -> true when there is one
+export function otherAnswer(base, lines, side) {
+  const early = P => movesOf(P).slice(0, 8).map((san, i) => [walkPiece(P).pos[i], san, i]).filter(x => isMine(side, x[2]));
+  const book = new Map();
+  for (const P of base) for (const [pos, san] of early(P)) (book.get(pos) || book.set(pos, new Set()).get(pos)).add(san);
+  return lines.some(P => early(P).some(([pos, san]) => book.has(pos) && !book.get(pos).has(san)));
+}
+
 // The built-in sentences for his own line: a move keeps one only when a built-in line says it for the same move in the same position (they are
 // stored by the move alone, so a move written twice needs the same sentence both times).
 function whyFor(m, w, book) {

@@ -16,7 +16,7 @@ const quietBtn = (label, id) => `<button type="button" class="alt t2quiet" id="$
 
 /* ---------- the steps ---------- */
 const STATE = { waiting: 'Waiting', checking: 'Checking', reviewed: 'Reviewed', 'to review': 'To review' };
-const row = (label, done, side = '') => `<li class="${done ? 'done' : ''}"><span>${esc(label)}</span>${done ? tick : side ? `<small>${esc(side)}</small>` : ''}</li>`;
+const row = (label, done, side = '', cur = false) => `<li class="${done ? 'done' : cur ? 'cur' : ''}"><span>${esc(label)}</span>${done ? tick : side ? `<small>${esc(side)}</small>` : ''}</li>`;
 
 // the rows of a learning step: Learn 1 is "warm-up, tactics" and "openings"; Learn 2 is what its blocks hold
 function learnRows(step, D, week) {
@@ -32,10 +32,11 @@ function learnRows(step, D, week) {
   return first + (o ? one('Openings', o) : '');
 }
 
-// the first row of the open step that is not done is the one in hand
-const current = body => body.replace('<li class="">', '<li class="cur">');
-const stepBox = ({ id, n, title, side, body, done, now }) => `<li class="t2step${now ? ' now' : ''}${done ? ' done' : ''}" data-step="${id}"${now ? ' aria-current="step"' : ''}>
-  <span class="t2n" data-notr>${done ? TICK : n}</span><div class="t2b"><div class="t2t"><h2>${title}</h2>${done ? '<span class="t2side">done</span>' : now && side ? side : ''}</div>${now && body ? `<ul class="t2parts">${current(body)}</ul>` : ''}</div></li>`;
+// the row in hand: the game the button reviews, else the first row of the open step that is not done
+const current = body => (body.includes('<li class="cur">') ? body : body.replace('<li class="">', '<li class="cur">'));
+// off: over for today without being done (no tick)
+const stepBox = ({ id, n, title, side, body, done, now, off }) => `<li class="t2step${now ? ' now' : ''}${done ? ' done' : ''}${off ? ' off' : ''}" data-step="${id}"${now ? ' aria-current="step"' : ''}>
+  <span class="t2n" data-notr>${done ? TICK : n}</span><div class="t2b"><div class="t2t"><h2>${title}</h2>${done ? '<span class="t2side">done</span>' : off ? '<span class="t2side">stopped for today</span>' : now && side ? side : ''}</div>${now && body ? `<ul class="t2parts">${current(body)}</ul>` : ''}</div></li>`;
 
 // a learning step before it is started: its length. After: the parts done, or (one part) the minutes left.
 const progress = s => (!s.started ? `${s.min} min` : s.parts.length > 1 ? `${s.parts.filter(p => p.done).length} of ${s.parts.length} done` : `${s.left} min left`);
@@ -43,9 +44,9 @@ const progress = s => (!s.started ? `${s.min} min` : s.parts.length > 1 ? `${s.p
 function stepsHtml(D, { tc, week }) {
   let learn = 0;
   return D.steps.map((s, i) => {
-    const now = !loose(D) && D.next.step === s.id && !s.done, base = { id: s.id, n: i + 1, done: s.done, now };
+    const now = !loose(D) && D.next.step === s.id && !s.done, base = { id: s.id, n: i + 1, done: s.done && !s.stopped, off: !!s.stopped, now };
     if (s.kind === 'games') return stepBox({ ...base, title: esc(s.count === 1 ? '1 game' : `${s.count} games`), side: `<span class="t2side" data-notr>${esc(tc)}</span>`,
-      body: s.slots.map((g, k) => row(`Game ${(s.id === 'games2' ? D.shape.games1 : 0) + k + 1}`, g.state === 'reviewed', STATE[g.state] || '')).join('') });
+      body: s.slots.map((g, k) => { const n = (s.id === 'games2' ? D.shape.games1 : 0) + k + 1; return row(`Game ${n}`, g.state === 'reviewed', STATE[g.state] || '', D.next.kind === 'review' && D.next.slot === n); }).join('') });
     return stepBox({ ...base, title: esc(`Learn ${++learn}`), side: `<span class="t2side">${esc(progress(s))}</span>`, body: learnRows(s, D, week) });
   }).join('');
 }
@@ -108,7 +109,8 @@ export function playHtml(o) {
     ${o.state === 'checking' ? o.pill || '' : ''}</section>`;
   const how = o.state === 'ready' ? `<ol class="t2how"><li>${esc(`Open ${o.site}.`)}</li><li><span>Play one game:</span> <b data-notr>${esc(o.tc)}</b></li><li>After the game, come back here to fix your mistakes.</li></ol>`
     : o.state === 'waiting' ? '<p class="t2hint">Finish your game, then come back here.</p>' : '';
-  const msg = `<p class="note t2msg" id="dpmsg" role="status">${esc(o.msg || '')}</p>`;
+  // a "not there yet" answer is dropped once the game is in
+  const msg = `<p class="note t2msg" id="dpmsg" role="status">${esc(o.state === 'review' || o.state === 'checking' ? '' : o.msg || '')}</p>`;
   const main = o.state === 'checking' ? mainBtn('Back to Today', 'dpback')
     : o.state === 'review' ? mainBtn(o.n ? `Review game ${o.n}` : 'Review last game', 'dpreview')
     : o.state === 'ready' && o.auto ? mainBtn('I am going to play', 'dpgo')
@@ -123,7 +125,7 @@ export function playHtml(o) {
 // o: { learned (days), early, five, items: [..what was done], extra (HTML), backLabel }
 export function doneHtml(o) {
   const big = o.early ? `<section class="t2card" id="plandone"><h2>All done</h2><p>Tomorrow, learn before you play.</p></section>`
-    : `<section class="t2card" id="plandone"><h2>${o.alone ? 'Days you trained' : 'Days you learned first'}</h2><p class="t2big" data-notr>${o.learned}</p></section>`;
+    : `<section class="t2card" id="plandone"><h2>${o.alone ? 'Days in a row you trained' : 'Days in a row you learned first'}</h2><p class="t2big" data-notr>${o.learned}</p></section>`;
   return `<div class="t2" data-page="daydone"><div class="t2head">${backButton(o.backLabel, true)}<h1>Day done</h1></div>
     <div class="t2one">${big}
     <ul class="t2ticks">${o.items.map(t => `<li>${tick}<span>${esc(t)}</span></li>`).join('')}</ul>

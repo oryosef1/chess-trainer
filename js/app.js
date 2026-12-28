@@ -4816,8 +4816,10 @@ function applyRep() {
     if (T.off) continue;
     const r = OWN.applyOwn(T.P, T.order, ownDoc(T), T);
     if (r) Object.assign(T, { base: T.P, baseOrder: T.order, P: r.P, order: r.order, own: r, also: r.also });
-    // none of the app's lines is left in it: it is not the starter repertoire any more
-    if (r && T.starter && r.P.length && r.P.every(P => P.own)) T.name = T.side === 'w' ? `White with 1.${r.P[0].moves.split(' ')[0]}` : T.slot === 'd' ? 'Black against 1.d4 and the rest' : 'Black against 1.e4';
+    // the name must be true for the lines in it: none of the app's starter lines is left, or (Black) a line of his answers otherwise than the name says
+    const gone = r && T.starter && r.P.length && r.P.every(P => P.own);
+    if (gone && T.side === 'w') T.name = `White with 1.${r.P[0].moves.split(' ')[0]}`;
+    if (r && T.side === 'b' && (gone || OWN.otherAnswer(T.base, r.P.filter(P => P.own), T.side))) T.name = T.slot === 'd' ? 'Black against 1.d4 and the rest' : 'Black against 1.e4';
   }
   setOwnTexts(Object.values(TREES).flatMap(T => (T.own ? T.P.filter(P => P.own).flatMap(P => P.file || [P.name, P.group]) : [])));
   // White no longer starts 1.e4: what belongs to 1.e4 alone (the Open Sicilian, the Alapin, the gambits, the name) goes, its progress kept
@@ -12960,9 +12962,11 @@ async function takeStored(fresh) {
   return todo;
 }
 function enqueue(fresh) {
-  for (const g of fresh) { if (S.byId[g.id] || S.queue.some(x => x.id === g.id) || seedCovers(g)) continue; g.pending = true; S.queue.push(g); savePending(g); }
+  let added = 0;
+  for (const g of fresh) { if (S.byId[g.id] || S.queue.some(x => x.id === g.id) || seedCovers(g)) continue; g.pending = true; S.queue.push(g); savePending(g); added++; }
   newestFirst(S.queue, S.sync.cur); // the newest game is analysed first: the one he just played is there at once, the older ones follow
   if (fresh.length) pumpQueue();
+  if (added && listPage(['today', 'dayplay'])) routeIdle(); // Today says "Checking" from the start, as the pill does (not "Waiting" until the end)
 }
 // Fetch the new games of the profile's sites and queue the ones not seen yet: Chess.com's month file (this month, and last month in a month's
 // first days) and Lichess's export (js/sites.js: the games after the newest one here). -> how many.

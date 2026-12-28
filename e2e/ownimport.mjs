@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { read } from '../js/gamelink.js';
 import { cleanName } from '../js/own.js';
-import { launch, errors, visibleEnglish, opponentNames, noHorizontalScroll, tapMore, openFold, barClick } from './helpers.mjs';
+import { launch, errors, visibleEnglish, opponentNames, noHorizontalScroll, tapMore, openFold, barClick, loadBackup } from './helpers.mjs';
 import { dbServer, installFake } from './fakefb.mjs';
 
 const DEVICES = [['phone-en', true, 'en'], ['phone-he', true, 'he'], ['wide-en', false, 'en']];
@@ -25,6 +25,9 @@ const STUDY = [
   tags(`${MARK} ending`, '[SetUp "1"]\n[FEN "8/8/8/8/8/8/4k3/4K2R w - - 0 1"]\n') + '1. Rh2+ *',
 ].join('\n\n');
 const D4 = tags(`${MARK} other first move`, '[Orientation "white"]\n') + '1. d4 d5 2. c4 *';
+// 1.e4 e5 as Black, into a profile whose answer to 1.e4 is the Accelerated Dragon (a made-up backup: that opening and nothing else)
+const PHILIDOR = tags(`${MARK} e5`, '[Orientation "black"]\n') + '1. e4 e5 2. Nf3 d6 3. d4 *';
+const DRAGON = { name: 'dragon.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'chess-trainer', meta: { v: 1, ccUser: 'own_fixture', games: 'rapid', cfg: 1, rep: { w: 'white', e4: 'dragon' }, rules: false, xp: { total: 10 }, introDone: true }, games: [], reviews: [], deck: [] })) };
 const SECOND = tags(`${MARK} second`, '[Orientation "white"]\n') + '1. e4 e5 2. Bc4 Nc6 3. Qf3 *';
 
 // two chapters of some 600 lines each, more than 1000 together: Black's answers branch (10, then every one, then three), White plays one move
@@ -290,6 +293,32 @@ export async function ownimport({ url, browser }) {
       } catch (e) { check(`${dev} the walk on a database ran`, false, e.message.split('\n')[0]); if (A) await A.snap('broke-db'); }
       for (const d of [A, B]) if (d) await d.close();
       await db.close();
+    }
+
+    /* ---- an opening's name stays true for the lines in it ---- */
+    {
+      const d = await device(), { page, go, tap, more, snap, fine, open, paste, errs } = d;
+      try {
+        await page.goto(`${url}/?dev&fresh#openings`);
+        await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 90000 });
+        await loadBackup(page, DRAGON); await go('openings'); errs.clear();
+        const tree = () => page.evaluate(() => { const T = window.__ct.TREES.dragon; return { name: T.name, off: T.off, mine: T.P.filter(P => P.own).map(P => P.moves) }; });
+        const card = () => page.evaluate(() => document.querySelector('#view .oprow[data-tree="dragon"]').innerText); // (his card only: the White one may name the Dragon he faces)
+        const dragon = en ? 'Accelerated Dragon' : 'הדרקון המואץ', black = en ? 'Black against 1.e4' : 'שחור נגד';
+        const was = await tree();
+        await open(); await paste(PHILIDOR); await tap('#oiadd'); await tap('#ownx'); await go('openings');
+        let t = await tree(), text = await card();
+        check(`${dev} a 1.e4 e5 line in the Accelerated Dragon: the opening is named for what it holds`, !was.off && was.name === 'Accelerated Dragon' && t.mine.length === 1 && t.name === 'Black against 1.e4' && text.includes(black) && !text.includes(dragon), JSON.stringify([was.name, t, text.slice(0, 200)]));
+        await snap('renamed'); await fine('the renamed opening', '#view');
+        await go('dragon'); await snap('renamed-page'); await fine('the renamed opening\'s page', '#view');
+        await go('openings'); await more('#ownlist', 'opmore');
+        for (let i = 0; i < 6 && await page.$('#ownrows [data-u="0"]'); i++) await tap('#ownrows [data-u="0"]');
+        await tap('#ownx'); await go('openings');
+        t = await tree(); text = await card();
+        check(`${dev} after Undo it is the Accelerated Dragon again`, !t.mine.length && t.name === 'Accelerated Dragon' && text.includes(dragon), JSON.stringify([t, text.slice(0, 200)]));
+        check(`${dev} no page or console error (names)`, !errs.list.length, errs.list.join(' | '));
+      } catch (e) { check(`${dev} the walk of the names ran`, false, e.message.split('\n')[0]); await snap('broke-names'); }
+      await d.close();
     }
 
     /* ---- the openings table (data/openings.json) is slow or does not come: nothing waits for it, the names fill in after ---- */
