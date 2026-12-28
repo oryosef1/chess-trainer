@@ -14,8 +14,9 @@ let seq = 0, live = null, skip = false;
 if (typeof window !== 'undefined') window.addEventListener('popstate', e => { // (the tests load this module without a window)
   if (skip) { skip = false; e.stopImmediatePropagation(); return; }
   const st = history.state || {};
-  if (live && live.sheet) { // the photo sheet has its own entry: Back closes it and nothing else
-    if (st.setup === live.token && !st.sheet) { e.stopImmediatePropagation(); live.sheet.hide(); live.sheet = null; return; }
+  if (live && st.setup === live.token) { // the photo sheet has its own entry: Back closes it and nothing else
+    if (live.sheet && !st.sheet) { e.stopImmediatePropagation(); live.sheet.hide(); live.sheet = null; live.closing = false; return; }
+    if (!live.sheet && st.sheet) { e.stopImmediatePropagation(); skip = true; history.back(); return; } // Forward into a sheet already closed
   }
   if (live) {
     const s = live;
@@ -143,7 +144,7 @@ export function openSetup(root, o) {
     onOpen: () => { s.sheet = sheet; try { history.pushState({ ...history.state, sheet: true }, '', location.href); } catch (e) { /* not allowed here */ } },
     onClose: () => {
       if (!s.sheet) return;
-      if (history.state && history.state.sheet) return history.back();
+      if (history.state && history.state.sheet) { if (!s.closing) { s.closing = true; history.back(); } return; } // (once: Esc pressed twice)
       s.sheet = null; sheet.hide();
     },
     onRead: async r => {

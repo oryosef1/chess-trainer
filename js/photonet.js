@@ -1,13 +1,15 @@
-// The square reader of "Position from a photo": a small convolutional network run in plain JavaScript on typed
-// arrays. Trained offline by tools/photo-train (train.py, export.py), which also writes the weight file read here.
-// Input: one square with a little around it, 32 x 32 RGB; output: 13 probabilities.
+// The square reader of "Position from a photo": a small network run in plain JavaScript on typed arrays. Trained
+// offline by tools/photo-train (train.py, export.py), which also writes the weight file read here. Each square (with a
+// little around it, 32 x 32 RGB) goes through the convolutions on its own; then every square looks once at all the
+// others (which pieces are the light ones shows best against the rest of the board) and gets 13 probabilities.
 import { CELL, EDGE, SIDE } from './photogrid.js';
 
 export const CLASSES = ['', 'wk', 'wq', 'wr', 'wb', 'wn', 'wp', 'bk', 'bq', 'br', 'bb', 'bn', 'bp'];
 export const PATCH = CELL + 2 * EDGE;   // 32
 
 /** The weight file: "CTPQ", the length of a JSON header, the header, then for every layer its scales and biases
- *  (float32) and its weights (int8, one scale per output), each block on a 4-byte boundary. */
+ *  (float32) and its weights (int8, one scale per output), each block on a 4-byte boundary. Layer types: 'c' (3 x 3
+ *  convolution) and 'd' (dense) before and after the look at the other squares, 'q' 'k' 'v' for the look itself. */
 export function readNet(buffer) {
   const bytes = new Uint8Array(buffer);
   if (String.fromCharCode(...bytes.subarray(0, 4)) !== 'CTPQ') throw new Error('not a board reader');
@@ -25,7 +27,9 @@ export function readNet(buffer) {
     for (let o = 0; o < l.o; o++) for (let k = 0; k < per; k++) w[o * per + k] = q[o * per + k] * scale[o];
     return { ...l, w, bias };
   });
-  return { layers, temperature: head.temperature || 1, unsure: head.unsure || 0.9 };
+  const q = layers.findIndex((l) => l.t === 'q');
+  return { square: layers.slice(0, q), q: layers[q], k: layers[q + 1], v: layers[q + 2], after: layers.slice(q + 3),
+    temperature: head.temperature || 1, unsure: head.unsure || 0.9 };
 }
 
 // 3 x 3, one pixel of zeros around, then bias and ReLU
@@ -74,14 +78,29 @@ function dense(x, { i: ci, o: co, w, bias, r }) {
   return out;
 }
 
-/** Raw scores for one 3 x 32 x 32 input. */
-export function logits(net, input) {
+/** What one 3 x 32 x 32 input says about its own square. */
+export function features(net, input) {
   let x = input, n = PATCH;
-  for (const l of net.layers) {
+  for (const l of net.square) {
     if (l.t === 'c') { x = conv(x, n, l); if (l.p) n >>= 1; }
     else x = dense(x, l);
   }
   return x;
+}
+
+/** All 64 squares' features -> their raw scores (64 arrays of 13): each square's own features beside a weighted look
+ *  at everyone's. */
+export function together(net, feats) {
+  const Q = feats.map((e) => dense(e, net.q)), K = feats.map((e) => dense(e, net.k)), V = feats.map((e) => dense(e, net.v));
+  const scale = 1 / Math.sqrt(net.q.o);
+  return feats.map((e, i) => {
+    const weights = softmax(K.map((k) => k.reduce((sum, v, n) => sum + v * Q[i][n], 0) * scale));
+    let x = new Float32Array(e.length + net.v.o);
+    x.set(e);
+    weights.forEach((w, j) => { for (let n = 0; n < net.v.o; n++) x[e.length + n] += w * V[j][n]; });
+    for (const l of net.after) x = dense(x, l);
+    return x;
+  });
 }
 
 export function softmax(v, t = 1) {
@@ -118,10 +137,10 @@ export function patchOf(board, i, { mean, std }) {
 /** All 64 squares: 64 arrays of 13 probabilities. `pause` (async) is awaited now and then, so a page stays alive
  *  when there is no worker. */
 export async function classify(net, board, pause) {
-  const lv = levels(board), out = [];
+  const lv = levels(board), feats = [];
   for (let i = 0; i < 64; i++) {
-    out.push(softmax(logits(net, patchOf(board, i, lv)), net.temperature));
+    feats.push(features(net, patchOf(board, i, lv)));
     if (pause && i % 4 === 3) await pause(i + 1);
   }
-  return out;
+  return together(net, feats).map((z) => softmax(z, net.temperature));
 }
