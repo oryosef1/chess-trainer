@@ -160,6 +160,7 @@ body.session #act > a,body.session #actions > a{display:flex}body.session #act >
 .cm-chessboard .markers use.marker.mk-zone{fill:var(--mk-zone);opacity:var(--mk-zone-op)}
 /* the endgame lessons say "the blue squares": one fixed blue with a white frame, on every set (hint and last-move tints have no frame) */
 .cm-chessboard .markers use.marker.mk-key{fill:var(--key-blue);opacity:.6;stroke:var(--key-frame);stroke-width:2.5px;paint-order:fill stroke}
+.cm-chessboard .markers use.marker.mk-unsure{fill:var(--warn,#f5a623);fill-opacity:.28;stroke:var(--warn,#c77700);stroke-width:3px;stroke-dasharray:6 3}
 .cm-chessboard .markers use.marker.mk-check{fill:var(--mk-check);opacity:var(--mk-check-op);shape-rendering:var(--mk-render)}
 .cm-chessboard .markers use.marker:is(.mk-dot,.mk-cap,.marker-circle-success,.marker-circle-danger,.marker-circle-info,.marker-circle-warning){fill:var(--k);color:var(--k);stroke:var(--mk-halo);stroke-width:calc(var(--mk-halo-w) * 1px);paint-order:stroke fill;stroke-linejoin:round;shape-rendering:var(--mk-render)}
 /* the glow (--mk-fx, one drop-shadow in the mark's own colour) on rings and the check only: never on move dots (a queen shows 27 of them) */
