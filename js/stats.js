@@ -118,7 +118,7 @@ export function ratingSpan(games, from, to, voided = null, site = null) {
 }
 // your last 40 games: the line of their ratings (counted games, oldest first), "rating now" and "+N in your last 40 games" (the A → B rule)
 export function ratingRecent(save, n = RECENT) {
-  const all = onSite([...save.games], save.site).sort((a, b) => b.end - a.end), gs = all.slice(0, n);
+  const all = onSite(save.games.filter(g => !g.otb), save.site).sort((a, b) => b.end - a.end), gs = all.slice(0, n); // (a game typed by hand has no rating)
   const pts = gs.filter(g => g.myElo && countsOf(save, g)).reverse();
   if (!pts.length) return { n: gs.length, elo: [], now: null, from: null, diff: null, lo: null, hi: null };
   const elo = pts.map(g => g.myElo), oldest = gs[gs.length - 1];

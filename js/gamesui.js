@@ -56,7 +56,7 @@ export const FILTERS = [['all', 'All'], ['loss', 'Losses'], ['unrev', 'Losses no
 
 const STATUS = { reviewed: 'Reviewed', review: 'To review' };
 // o: { rid, res 'win'|'loss'|'draw', letter, opp, elo, color 'w'|'b', opening, tc, status, badge }
-export const gameRow = o => `<a class="item p5row p5game" href="#game-${esc(o.rid)}"><span class="p5res ${o.res}" data-res="${o.res}">${esc(o.letter)}</span><span class="p5tx"><b><bdi data-notr>${esc(o.opp)}</bdi> <i data-notr>${esc(o.elo)}</i></b><small><span>${o.color === 'w' ? 'White' : 'Black'}</span>${o.tc ? ` · <span>Blitz</span> <span data-notr>${esc(o.tc)}</span>` : ''}${o.opening ? ` · <bdi data-notr>${esc(o.opening)}</bdi>` : ''}</small>${o.badge || ''}</span>${o.status ? `<span class="p5side ${o.status}">${STATUS[o.status]}</span>` : ''}</a>`;
+export const gameRow = o => `<a class="item p5row p5game" href="#game-${esc(o.rid)}"><span class="p5res ${o.res}" data-res="${o.res}">${esc(o.letter)}</span><span class="p5tx"><b><bdi data-notr>${esc(o.opp)}</bdi>${o.elo ? ` <i data-notr>${esc(o.elo)}</i>` : ''}</b><small><span>${o.color === 'w' ? 'White' : 'Black'}</span>${o.otb ? ' · <span>Over the board</span>' : ''}${o.tc ? ` · <span>Blitz</span> <span data-notr>${esc(o.tc)}</span>` : ''}${o.opening ? ` · <bdi data-notr>${esc(o.opening)}</bdi>` : ''}</small>${o.badge || ''}</span>${o.status ? `<span class="p5side ${o.status}">${STATUS[o.status]}</span>` : ''}</a>`;
 
 // m: { days: [{ name (HTML), pts, n, rows: [gameRow()] }], more, empty (no games at all) }
 export function daysHtml(m) {

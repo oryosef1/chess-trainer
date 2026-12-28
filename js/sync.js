@@ -52,6 +52,7 @@ export const gameKey = g => g.san.join(' ');
 // name (the files are public), so when a side has none the game must say more: both end times, his colour and the opponent's rating.
 export const SAME_GAME_S = 3600;
 const sameGame = (a, b) => {
+  if (!a.otb !== !b.otb) return false; // (a game entered by hand, js/otb.js, is never taken for one a site brought: it would hide that one's clock and rating)
   const near = a.end && b.end ? Math.abs(a.end - b.end) < SAME_GAME_S : null;
   if (a.opp && b.opp) return a.opp === b.opp && near !== false;
   return near === true && a.color === b.color && (!a.oppElo || !b.oppElo || a.oppElo === b.oppElo);
