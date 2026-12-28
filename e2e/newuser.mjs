@@ -129,7 +129,7 @@ export async function newuser({ url, browser }) {
     // (his queen left for the knight to take and not taken: a position to come back to in every game)
     const one = i => `[Event "Live Chess"]\n[Site "Chess.com"]\n[Date "${ym}.01"]\n[White "newfriend_demo"]\n[Black "demo_opp_${i}"]\n[Result "0-1"]\n[WhiteElo "600"]\n[BlackElo "610"]\n[TimeControl "600"]\n[EndDate "${ym}.01"]\n[EndTime "10:${10 + i}:00"]\n[Termination "demo_opp_${i} won by resignation"]\n[Link "https://www.chess.com/game/live/${9200 + i}"]\n\n1. e4 e5 2. Nf3 Qg5 3. d3 Qg4 4. Nc3 Nc6 5. h3 Qg6 6. Be3 Nf6 0-1`;
     const pgn = Array.from({ length: 12 }, (_, i) => one(i)).join('\n\n');   // (a long queue: the newest ten join on their quick pass)
-    const d = await device(u => (u.endsWith(`/games/${ym.replace('.', '/')}/pgn`) ? { status: 200, body: pgn } : /\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync');
+    const d = await device(u => (u.endsWith(`/games/${ym.replace('.', '/')}/pgn`) ? { status: 200, body: pgn } : /\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync', undefined, process.env.CT_NULANG || 'en');
     await d.page.evaluate(() => { window.__ct.deepSearch = () => new Promise(() => {}); }); // (the deeper checks never end: the state of the first minutes)
     await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo');
     await d.page.waitForFunction(() => window.__ct.S.games.length === 10, null, { timeout: 120000 }).catch(() => {});
@@ -175,6 +175,16 @@ export async function newuser({ url, browser }) {
     check('day one: the plan of a beginner holds 10 safety questions at most', size.safety <= 10, JSON.stringify(size));
     if (process.env.CT_SHOTS) await d.page.screenshot({ path: `${process.env.CT_SHOTS}/day-one-today.png` });
     check(`day one: no step of the day opens an empty page (${walked.size} steps)`, walked.size >= 8 && !empty.length, `${[...walked].join()} | ${empty.join(' | ')}`);
+    // below 1000: a calculation line is two moves of his; the warm-up's puzzles are near his games' 600, with no zugzwang
+    const shot = name => (process.env.CT_SHOTS ? d.page.screenshot({ path: `${process.env.CT_SHOTS}/${name}-${process.env.CT_NULANG || 'en'}.png` }) : null);
+    await d.go('calc', 3000);
+    const calc = await d.page.evaluate(() => ({ plies: window.__ct.calcLine?.sol.length, level: window.__ct.S.meta.calc.rating, id: document.body.dataset.puzzle }));
+    check('day one: calculation is two moves of his, from his own level', calc.plies === 3 && calc.level === 600, JSON.stringify(calc));
+    await shot('beginner-calc');
+    await d.go('today', 600); await d.go('slow', 3000);
+    const slow = await d.page.evaluate(() => { const p = window.__ct.slowNow; return p && { rating: p.rating, themes: p.themes }; });
+    check('day one: the warm-up puzzle is near his level', !!slow && (slow.rating === null || (slow.rating <= 800 && !slow.themes.includes('zugzwang'))), JSON.stringify(slow));
+    await shot('beginner-slow');
     const other = d.errs.list.filter(e => !/Failed to load resource/.test(e));
     check('day one: no errors', other.length === 0, other.join(' | '));
     await d.close();

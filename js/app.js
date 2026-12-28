@@ -8624,7 +8624,9 @@ function puzState() {
   S.meta.puz ||= { rating: start(), games: 0, solved: 0, seen: [] };
   S.meta.calc ||= { rating: start(), games: 0, solved: 0 };
   // a rating no answer has moved yet follows his games: the first visit may come before they are in; with nothing to go on, a beginner's
-  for (const r of [S.meta.puz, S.meta.calc]) if (!r.games) r.rating = start();
+  if (!S.meta.puz.games) S.meta.puz.rating = start();
+  // calculation: below 1000 it starts at his own level (the files start near 500), not at the puzzles' floor of 700
+  if (!S.meta.calc.games) S.meta.calc.rating = weakCoach(myLevel()) ? Math.max(500, Math.round(myLevel() / 50) * 50) : start();
   return S.meta.puz;
 }
 function markSeen(id) { const P = puzState(); P.seen.push(id); if (P.seen.length > 3000) P.seen.splice(0, P.seen.length - 3000); }
@@ -8925,7 +8927,7 @@ async function calcSession(n, onlyId = null, dueOnly = false) {
   if (!onlyId) { const cap = planTake('calc'); if (cap) n = cap.n; } // from Today's plan: its planned due puzzles
   // missed calculation puzzles that are due come first, then new ones
   const dueCalc = onlyId ? [] : dueItems('calc').map(it => PZ.byId(it.pid)).filter(Boolean).slice(0, n);
-  const list = onlyId ? [PZ.byId(onlyId)].filter(Boolean) : [...dueCalc, ...(!dueOnly && n - dueCalc.length > 0 ? PZ.pick({ n: n - dueCalc.length, target: C.rating, seen: new Set(puzState().seen), long: true }) : [])];
+  const list = onlyId ? [PZ.byId(onlyId)].filter(Boolean) : [...dueCalc, ...(!dueOnly && n - dueCalc.length > 0 ? PZ.pick({ n: n - dueCalc.length, target: C.rating, seen: new Set(puzState().seen), long: true, short: weakCoach(knownLevel() ?? myLevel()) }) : [])]; // (below 1000: two moves of his, not three)
   let i = 0, right = 0; const start = C.rating;
   if (list.length) paceStart('calc', list.length);
   let answered = 0; paceCount(() => answered);

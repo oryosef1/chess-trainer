@@ -9,6 +9,7 @@ import { winFor, goodMoves } from './core.js';
 import { alreadyLost } from './review.js';
 import { VILLAIN_THEMES, DRILL_THEMES } from './puzzles.js';
 import { captureNet } from './core.js';
+import { WEAK_UNDER } from './level.js'; // below it the puzzles stay near his games' level, and none turns on zugzwang
 
 export const SIZE = 5, OWN_MAX = 2, REST_DAYS = 60, HREF = '#slow';
 const CALM = ['quietMove', 'defensiveMove'];
@@ -52,6 +53,7 @@ export function slowStatus(meta, date) {
 // the puzzle rating once it has 10 answers, else the higher of it and his game rating
 export function levelOf(puz, gameLevel) {
   if (puz && puz.games >= 10) return puz.rating;
+  if (gameLevel && gameLevel < WEAK_UNDER) return gameLevel;   // a beginner: a new puzzle rating starts at 700, whatever he is
   return Math.max((puz && puz.rating) || 0, gameLevel || 0) || 1500;
 }
 // theme -> weight. Every theme has 1 (variety); his missed puzzles, his games' weak spots and the skill of the week add to it.
@@ -118,7 +120,7 @@ export function chooseSet({ date, round = 0, puzzles, level, weights, skip = new
     if (out.length >= Math.min(OWN_MAX, size) || taken.has(o.id)) continue;
     taken.add(o.id); out.push({ k: 'p', id: o.id, g: o.g, ply: o.ply, ...(o.line && { line: o.line }), r: null, done: false });
   }
-  const usable = puzzles.filter(p => !taken.has(p.id) && (easy ? easyPuzzle(p) : beginner ? firstSteps(p) : slowEnough(p)));
+  const usable = puzzles.filter(p => !taken.has(p.id) && !(level < WEAK_UNDER && p.themes.includes('zugzwang')) && (easy ? easyPuzzle(p) : beginner ? firstSteps(p) : slowEnough(p)));
   // two moves of his or more, unless the files have none left
   const long = beginner || easy ? usable : usable.filter(p => p.moves.length >= 4);
   // the themes in today's order: a heavier weight comes first more often

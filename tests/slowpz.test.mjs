@@ -67,6 +67,9 @@ test('the level: the puzzle rating after 10 answers, else the higher of it and t
   assert.equal(SL.levelOf({ rating: 1820, games: 40 }, 1600), 1820);
   assert.equal(SL.levelOf({ rating: 1500, games: 2 }, 1750), 1750);
   assert.equal(SL.levelOf(null, null), 1500);
+  // below 1000 his games count, not the 700 a new puzzle rating starts at; ten puzzles settle it
+  assert.equal(SL.levelOf({ rating: 700, games: 2 }, 450), 450);
+  assert.equal(SL.levelOf({ rating: 640, games: 12 }, 450), 640);
 });
 
 test('a solved puzzle does not come back within 60 days', () => {
@@ -263,4 +266,22 @@ test('the app: the warm-up goes by the known level', () => {
   const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
   assert.match(read('js/slowpzui.js'), /easy = easyWarm\(knownLevel\(\)\)/);
   assert.match(read('js/app.js'), /makeSlowUI\(\{ knownLevel,/);
+});
+
+test('below 1000: near his level, and no zugzwang', () => {
+  for (let d = 0; d < 40; d++) {
+    const date = new Date(Date.UTC(2026, 11, 1) + d * 864e5).toISOString().slice(0, 10);
+    for (const easy of [true, false]) for (const e of SL.chooseSet({ date, puzzles: PUZZLES, level: 650, weights: SL.themeWeights({}), easy })) {
+      assert.ok(!byId.get(e.id).themes.includes('zugzwang'), `${date} ${e.id}`);
+    }
+  }
+});
+
+test('a short calculation line is two moves of his, with no zugzwang', async () => {
+  const PZ = await import('../js/puzzles.js');
+  globalThis.fetch = async () => ({ ok: true, text: async () => JSON.stringify(rows) });
+  await PZ.load();
+  const got = PZ.pick({ n: 20, target: 1100, long: true, short: true });
+  assert.equal(got.length, 20);
+  for (const p of got) assert.ok(p.moves.length === 4 && !p.themes.includes('zugzwang') && Math.abs(p.rating - 1100) <= 150, `${p.id} ${p.rating}`);
 });
