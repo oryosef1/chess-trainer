@@ -1,7 +1,7 @@
 // The rook-endgame course screens (Endgames > Rook endgames): the course list, a lesson (idea + demos) and its practice positions, played out
 // against the engine until the result is reached. The logic is js/rookc.js (pure), the lessons js/rookcdata.js, the words js/rookctext.js.
 // app.js gives this file what it needs (makeRookCUI(env)): the store (S), the shell (topbar, resultScreen, go, enterSession, cleanup, sfx, addXP,
-// saveMeta, paceStart), a board (makeBoard/board), the demo stepper (demo) and the engine (search). Nothing else of app.js is used.
+// saveMeta, paceStart, paceCount, paceTick), a board (makeBoard/board), the demo stepper (demo) and the engine (search). Nothing else of app.js is used.
 //
 // Who plays the other side: the cache (data/rookc-tb.json) has the tablebase's best reply for the positions the lesson's own lines reach, and the
 // result of every move of the player's. A position it does not hold (a move off the main lines) goes to the app's Stockfish at full strength,
@@ -60,7 +60,7 @@ export function makeRookCUI(env) {
   async function lesson(id) {
     const L = lessonOf(id); if (!L) return env.go('rookc');
     await loadDb(); const sid = env.sid();
-    env.paceStart('rookc', L.practice.length);
+    env.paceStart('rookc', 0);
     R.markSeen(prog(), L.id); env.saveMeta();
     // a reload while a position was on the board opens that position (the page is not drawn under it: its demo's board would still be drawing)
     const kept = env.at.page(flowOf(L), contentOf(L), env.fresh());
@@ -95,7 +95,9 @@ export function makeRookCUI(env) {
     env.cleanup(); env.enterSession();
     await loadDb();
     const sid = env.sid(), P = L.practice[k], me = P.me, goal = R.goalOf(P), n = L.practice.length, isSf = P.src === 'sf', hold = goal.moves || R.HOLD_MOVES;
-    env.paceStart('rookc', n);
+    // a position counts for the day when its result is in (once: a result is kept, js/resume.js, and never asked again)
+    const had = results[k] != null;
+    env.paceStart('rookc', 0); env.paceCount(() => (!had && results[k] != null ? 1 : 0));
     view.innerHTML = bsHtml(env.topbar(L.bar || L.name, { sub: T.vs, cnt: `${k + 1} / ${n}`, pct: k / n * 100, close: 'rookc-' + L.id }), { extra: '<div class="linemoves" id="pmoves" data-notr hidden></div>' });
     const board = env.makeBoard($('#b'), { fen: P.fen, orientation: me });
     const task = P.task || L.task || (goal.type === 'promote' ? (me === 'w' ? T.taskWinW : T.taskWinB) : (me === 'w' ? T.taskHoldW : T.taskHoldB)(hold));
@@ -283,7 +285,7 @@ export function makeRookCUI(env) {
     env.cleanup(); env.enterSession(); await loadDb();
     const sid = env.sid(), C = L.practice[k], n = L.practice.length, own = !!S.meta.owner, best = C.ok[0], ok = new Set(C.ok), why = CARD_WHY[C.fen] || {};
     const winning = C.src === 'tb' ? C.verdict === 'win' : C.cp >= 250;
-    env.paceStart('rookc', n);
+    env.paceStart('rookc', 0); env.paceCount(() => (over ? 1 : 0)); // (a card counts when it is over: solved, or the move shown)
     view.innerHTML = bsHtml(env.topbar(L.bar || L.name, { sub: T.cardTitle, cnt: `${k + 1} / ${n}`, pct: k / n * 100, close: 'rookc-' + L.id }));
     const board = env.makeBoard($('#b'), { fen: C.fen, orientation: C.me });
     let tries = at ? at.tries : 0, over = false, busy = false, hints = at ? at.hints : 0;
@@ -299,7 +301,7 @@ export function makeRookCUI(env) {
     const end = won => {
       over = true; board.disable(); state(won ? 'won' : 'lost');
       if (won) { const first = tries === 0, again = ((prog()[L.id] || {}).ok || []).includes(k); results[k] = first; R.markSolved(prog(), L.id, k, first); { const dl = env.daily(); dl.rookc = (dl.rookc || 0) + 1; } if (!again) env.addXP(first ? 12 : 6, 'rook ending'); env.saveMeta(); }
-      keep();
+      keep(); env.paceTick();
     };
     const verdict = (won, sentence, uci) => {
       bsSet(view, won ? 'right' : 'wrong', { say: sentence, why: '', small: spans(played()), act: btns(['showme', 'Show me', 'alt'], ['exit', label()]) });

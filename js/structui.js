@@ -275,8 +275,10 @@ export function makeStructUI(env) {
   function runReview(list) {
     if (!list.length) return go('structure');
     const names = new Set(list.map(q => q.it.struct));
+    let answered = 0; env.paceCount(() => answered); // each counts when he answers it (the course keeps its place: after a reload only the new ones)
     env.course({
       name: T.review, track: names.size === 1 ? PER[list[0].it.struct].name : T.title, close: 'structure', steps: list.map((q, i) => checkStep(q.x, i, list.length)),
+      onAnswer: () => { answered++; env.paceTick(); },
       onFinish: score => {
         let right = 0, skipped = 0;   // (one the engine could not judge is not graded: it stays due)
         list.forEach((q, i) => { const s = score.by[i]; if (!s) return; if (s.skip) { skipped++; return; } if (s.f) right++; env.grade(q.it, !!s.f); });
@@ -310,7 +312,7 @@ export function makeStructUI(env) {
     catch (e) { if (location.hash === hash) view.innerHTML = `${topbar(T.title, { close: 'structure' })}<p class="soft">${esc(T.load)}</p>`; return; }
     if (location.hash !== hash) return;
     ended = false;
-    if (arg === 'review') { env.paceStart('structrev', list.length); return runReview(list); }
+    if (arg === 'review') { env.paceStart('structrev', 0); return runReview(list); }
     began = startOf(day);
     env.paceStart('struct', 1); env.paceCount(() => (ended ? 1 : 0));   // a day left halfway counts its time only
     if (day === 1) return day1(D);

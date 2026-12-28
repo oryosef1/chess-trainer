@@ -86,8 +86,8 @@ export function makeReplyUI(env) {
     return list.map((it, i) => ({ it, mode: modes[i], cand: modes[i] === 'safe' ? R.candOf() : 'blunder' }));
   }
   function session(o) {
-    const q = plan(o.list); let i = 0, right = 0;
-    env.paceStart('rc', q.length); env.paceCount(() => i);
+    const q = plan(o.list); let i = 0, right = 0, answered = 0; // (answered: an answer counts for the day when it is given, not at Next)
+    env.paceStart('rc', q.length); env.paceCount(() => answered);
     const next = () => {
       env.cleanup();
       if (i >= q.length) {
@@ -99,7 +99,7 @@ export function makeReplyUI(env) {
       const x = q[i], g = S.byId[x.it.gameId];
       ask(x.it, g, x, {
         header: env.topbar(T.drill, { cnt: `${i + 1} / ${q.length}`, pct: i / q.length * 100, close: o.close }),
-        onGraded: ok => { if (ok) right++; gradeItem(x.it, ok); },
+        onGraded: ok => { if (ok) right++; answered++; gradeItem(x.it, ok); },
         onNext: () => { i++; next(); },
       });
     };

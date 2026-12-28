@@ -34,6 +34,27 @@ export const ewma = (old, sample, a = 0.2) => Math.round((old * (1 - a) + sample
 export const SAMPLE_FLOOR = 60;
 export const sampleOk = (kind, secs, items) => items > 0 && secs / items >= Math.min(START_PACE[kind] * 0.15, SAMPLE_FLOOR) && secs / items <= START_PACE[kind] * 6;
 
+// What a running session has earned goes into the day's record as he goes (js/app.js paceCredit), so a reload, a closed tab or a killed app
+// loses none of it. Only what `paid` does not hold yet is added, and `paid` is brought up to date: nothing is added twice.
+// dayOf: the day's record; s: the session so far { kind, secs, items, skill, at }. -> { secs, items } added now
+export function creditDay(dayOf, s, paid) {
+  const secs = Math.max(0, Math.round(s.secs) - paid.secs), items = Math.max(0, (s.items || 0) - paid.items);
+  if (!secs && !items) return { secs, items };
+  const dl = dayOf(), b = KIND_BLOCK[s.kind], review = s.kind === 'review';
+  if (secs) {
+    (dl.blockSecs ||= {})[b] = (dl.blockSecs[b] || 0) + secs;
+    if (review) dl.reviewSecs = (dl.reviewSecs || 0) + secs;
+    if (s.skill) (dl.ss ||= {})[s.skill] = (dl.ss[s.skill] || 0) + secs;
+  }
+  if (items) {
+    (dl.blockItems ||= {})[b] = (dl.blockItems[b] || 0) + items;
+    if (review) dl.reviewItems = (dl.reviewItems || 0) + items;
+  }
+  if (!review) dl.lastAt = s.at;
+  paid.secs += secs; paid.items += items;
+  return { secs, items };
+}
+
 // minutes for display: "about 25 min" (steps of 5 from 10 up)
 export const roundMin = m => (m >= 10 ? Math.round(m / 5) * 5 : Math.max(m > 0 ? 1 : 0, Math.round(m)));
 
