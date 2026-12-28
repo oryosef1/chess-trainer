@@ -4,6 +4,8 @@
 import { Board } from './board.js';
 import { START_FEN, readFen, fenOf, placementOf, castlingOf, problemOf, readPaste, badMove } from './setup.js';
 import { trNow } from './i18n.js';
+import { photoSheet } from './photoview.js';
+import { rotate180, turned } from './photosquares.js';
 
 const NOT_VALID = 'That isn\'t a valid position or game.';
 const NONCE = Math.random().toString(36).slice(2);
@@ -12,6 +14,10 @@ let seq = 0, live = null, skip = false;
 if (typeof window !== 'undefined') window.addEventListener('popstate', e => { // (the tests load this module without a window)
   if (skip) { skip = false; e.stopImmediatePropagation(); return; }
   const st = history.state || {};
+  if (live && st.setup === live.token) { // the photo sheet has its own entry: Back closes it and nothing else
+    if (live.sheet && !st.sheet) { e.stopImmediatePropagation(); live.sheet.hide(); live.sheet = null; live.closing = false; return; }
+    if (!live.sheet && st.sheet) { e.stopImmediatePropagation(); skip = true; history.back(); return; } // Forward into a sheet already closed
+  }
   if (live) {
     const s = live;
     s.drop();
@@ -29,6 +35,7 @@ export function openSetup(root, o) {
   if (live) return live.drop;
   const tb = window.__tb, y = window.scrollY, first = fenOf(readFen(o.fen) || readFen(START_FEN));
   let state = readFen(first), pgn = null, invalid = false, said = '', tool = null, from = null, drag = null, fresh = false; // fresh: he asked for the start position: a new board, whatever was on it
+  let unsure = new Set(), photo = false; // a board read from a photo: the squares the reader was not sure of, until he touches them
   const el = document.createElement('section'); el.className = 'su';
   el.innerHTML = `<header class="topbar su-top"><button type="button" class="x" data-esc aria-label="${trNow('Back')}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="tt"><b>Set up a position</b></div></header>
     <div class="su-bw"><div class="board su-board"></div></div>
@@ -36,8 +43,9 @@ export function openSetup(root, o) {
       <div class="su-pal" dir="ltr"></div>
       <div class="chips su-turn" role="group"><button type="button" data-turn="w">White to move</button><button type="button" data-turn="b">Black to move</button></div>
       <div class="su-tools"><button type="button" class="alt" id="suclear">Clear</button><button type="button" class="alt" id="pstart">Start position</button><button type="button" class="alt" id="suflip">Flip</button></div>
+      <div class="su-photo" hidden><button type="button" class="alt" id="surot">Rotate the pieces</button><button type="button" class="alt" id="sucorners">Fix the corners</button></div>
       <textarea id="pfen" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
-      <div class="su-more">${o.games ? '<button type="button" class="ghost" id="sugames" aria-expanded="false">Open one of my games</button>' : ''}<button type="button" class="ghost" id="pcopy">Copy position</button></div>
+      <div class="su-more">${o.games ? '<button type="button" class="ghost" id="sugames" aria-expanded="false">Open one of my games</button>' : ''}<button type="button" class="ghost" id="suphoto">From a photo</button><button type="button" class="ghost" id="pcopy">Copy position</button></div>
       ${o.games ? `<div class="list su-games" hidden>${o.games}</div>` : ''}
     </div>
     <div class="su-bar"><p class="msg" id="pmsg" role="status"></p><button type="button" id="pset" data-key="enter">Analyse</button></div>`;
@@ -54,12 +62,15 @@ export function openSetup(root, o) {
   const paint = () => {
     board.cb.setPosition(placementOf(state.pieces), false);
     board.clearMarks('sel'); if (from) board.mark(from, 'sel');
+    board.clearMarks('unsure'); for (const sq of unsure) board.mark(sq, 'unsure');
+    el.dataset.unsure = [...unsure].sort().join(' ');
+    el.classList.toggle('su-has-photo', photo); $('.su-photo').hidden = !photo;
     el.dataset.fen = fenOf(state);
     for (const b of pal.querySelectorAll('[data-p]')) b.setAttribute('aria-pressed', String(tool === b.dataset.p));
     for (const b of el.querySelectorAll('[data-turn]')) b.setAttribute('aria-pressed', String(state.turn === b.dataset.turn));
     const broken = invalid ? badMove(paste.value) : null; // (a game with a move that cannot be played says which)
     const bad = broken ? `Move ${broken} cannot be played there.` : invalid ? NOT_VALID : problemOf(state);
-    const note = bad || said || (pgn ? (pgn.vars.length ? 'A game with side lines: it opens at its last move.' : 'A game: it opens at its last move.') : '');
+    const note = bad || said || (unsure.size ? 'Check the marked squares.' : '') || (pgn ? (pgn.vars.length ? 'A game with side lines: it opens at its last move.' : 'A game: it opens at its last move.') : '');
     const msg = $('#pmsg'); msg.textContent = note; msg.className = 'msg' + (bad ? ' bad' : '');
     $('#pset').disabled = !!bad;
   };
@@ -67,8 +78,10 @@ export function openSetup(root, o) {
   const change = next => { state = next; fresh = false; pgn = null; invalid = false; said = ''; paste.value = ''; paste.dir = ''; paint(); };
   const setPieces = pieces => change({ pieces, turn: state.turn, castling: castlingOf(pieces), ep: '-', half: 0, full: 1 });
   const move = (a, b) => { const p = { ...state.pieces }, x = p[a]; delete p[a]; if (b) p[b] = x; from = null; setPieces(p); };
+  const forget = () => { unsure = new Set(); photo = false; }; // another board altogether
   const tapSquare = sq => {
     const p = { ...state.pieces };
+    unsure.delete(sq);
     if (tool === 'x') { if (!p[sq]) return; delete p[sq]; setPieces(p); return; }
     if (tool) { if (p[sq] === tool) delete p[sq]; else p[sq] = tool; setPieces(p); return; }
     // nothing picked under the board: a piece on the board, then the square it goes to
@@ -107,6 +120,7 @@ export function openSetup(root, o) {
     if (!d.moved) { if (d.sq) tapSquare(d.sq); else pick(d.p); return; }
     if (!d.p || d.p === 'x') return;
     const to = squareAt(e.clientX, e.clientY);
+    unsure.delete(d.sq); unsure.delete(to);
     if (d.sq) { if (to !== d.sq) move(d.sq, to); return; } // (off the board: it is taken off)
     if (to) { from = null; setPieces({ ...state.pieces, [to]: d.p }); }
   });
@@ -117,16 +131,33 @@ export function openSetup(root, o) {
     const text = paste.value.trim(), x = readPaste(text);
     paste.dir = paste.value ? 'ltr' : ''; said = ''; from = null; tool = null;
     invalid = !!text && !x; pgn = null; fresh = false;
+    if (x) forget();
     if (x && x.kind === 'fen') state = x.state;
     else if (x) { state = readFen(x.end); if (x.moves.length) pgn = x; }
     paint();
   };
 
-  const s = { href: location.href, base: (history.state && history.state.d) || 0, after: null, drop: null };
-  const token = NONCE + ':' + (++seq);
+  const s = { href: location.href, base: (history.state && history.state.d) || 0, after: null, drop: null, token: NONCE + ':' + (++seq), sheet: null };
+  const token = s.token;
+  // a picture of a board (js/photoview.js): what is read goes on the board, seen from the side the picture was
+  const sheet = photoSheet(el, {
+    onOpen: () => { s.sheet = sheet; try { history.pushState({ ...history.state, sheet: true }, '', location.href); } catch (e) { /* not allowed here */ } },
+    onClose: () => {
+      if (!s.sheet) return;
+      if (history.state && history.state.sheet) { if (!s.closing) { s.closing = true; history.back(); } return; } // (once: Esc pressed twice)
+      s.sheet = null; sheet.hide();
+    },
+    onRead: async r => {
+      tool = null; from = null; said = '';
+      unsure = new Set(r.unsure); photo = true;
+      setPieces(r.pieces);
+      if ((r.blackBottom ? 'b' : 'w') !== board.orient) await board.flip();
+      paint(); window.scrollTo(0, 0);
+    },
+  });
   s.drop = () => {
     if (live !== s) return;
-    live = null; endDrag(); board.destroy(); el.remove(); root.classList.remove('su-on'); window.__tb = tb; window.scrollTo(0, y);
+    live = null; endDrag(); sheet.destroy(); board.destroy(); el.remove(); root.classList.remove('su-on'); window.__tb = tb; window.scrollTo(0, y);
   };
   // every way out: one step back in history, then what was asked for
   const leave = after => {
@@ -139,8 +170,12 @@ export function openSetup(root, o) {
 
   $('.su-top .x').onclick = e => { e.stopPropagation(); leave(); }; // (not the app's own top-bar back)
   for (const b of el.querySelectorAll('[data-turn]')) b.onclick = () => { if (state.turn !== b.dataset.turn) change({ ...state, turn: b.dataset.turn, ep: '-' }); };
-  $('#suclear').onclick = () => { from = null; setPieces({}); };
-  $('#pstart').onclick = () => { from = null; change(readFen(START_FEN)); fresh = true; };
+  $('#suclear').onclick = () => { from = null; forget(); setPieces({}); };
+  $('#pstart').onclick = () => { from = null; forget(); change(readFen(START_FEN)); fresh = true; };
+  $('#suphoto').onclick = () => sheet.open();
+  $('#sucorners').onclick = () => sheet.again();
+  // the picture was taken from the other side than it was read as: every piece turns half a circle (Flip only turns the view)
+  $('#surot').onclick = () => { from = null; unsure = new Set([...unsure].map(turned)); setPieces(rotate180(state.pieces)); };
   $('#suflip').onclick = async () => { await board.flip(); paint(); };
   $('#pcopy').onclick = async () => { const fen = fenOf(state); try { await navigator.clipboard.writeText(fen); said = 'Copied.'; } catch (e) { said = fen; } paint(); };
   if (o.games) {

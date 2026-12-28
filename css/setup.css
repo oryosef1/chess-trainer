@@ -43,3 +43,25 @@ html.rtl .su-pal{direction:ltr}
   .su-bar .msg{min-height:2.6em}
 }
 @media (min-width:1600px) and (min-height:760px){.su{--su-bw:min(900px,100vh - 90px,100vw - 520px)}}
+/* a board read from a photo (js/photoview.js, docs/specs/2026-12-28-position-from-photo.md): its two corrections, the sheet and the corner screen */
+.su-photo{display:flex;gap:8px}
+.su-photo[hidden]{display:none}
+.su-photo button{flex:1 1 0;min-width:0;padding:0 8px;line-height:1.2;font-size:calc(15px*var(--desk-scale,1));min-height:calc(40px*var(--desk-scale,1))}
+.su.su-has-photo .board.su-board{width:min(100%,560px,max(280px,100svh - 504px))}
+.su-ph .sheet h2{margin-bottom:8px}
+.su-ph .sheet .note,.su-ph-say{margin:0 0 10px}
+.su-ph .sheet .su-ph-main{width:100%;margin-top:6px;min-height:var(--bt-h-lg)}
+.su-ph progress{width:100%;height:6px;margin:4px 0 10px}
+.su-ph-pic{display:flex;justify-content:center;padding:14px 10px;direction:ltr}
+.su-ph-fit{position:relative;touch-action:none;user-select:none;-webkit-user-select:none}
+.su-ph-fit canvas:not(.su-ph-loupe){display:block;width:100%;height:100%}
+.su-ph-fit svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.su-ph-fit path{fill:none;vector-effect:non-scaling-stroke}
+.su-ph-halo{stroke:rgba(0,0,0,.55);stroke-width:3px}
+.su-ph-grid{stroke:#ff4d7a;stroke-width:1.25px}
+.su-ph-fit button.su-ph-h{position:absolute;width:44px;height:44px;min-width:0;min-height:0;margin:-22px 0 0 -22px;padding:0;display:grid;place-items:center;background:none;border:0;box-shadow:none;touch-action:none;cursor:grab}
+.su-ph-h i{width:20px;height:20px;border-radius:50%;background:rgba(255,77,122,.45);border:3px solid #fff;box-shadow:0 0 0 1px #000;pointer-events:none}
+.su-ph-loupe{position:absolute;top:4px;left:4px;width:120px;height:120px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #000,0 4px 12px rgba(0,0,0,.4);pointer-events:none;z-index:2}
+.su-ph-loupe.su-ph-right{left:auto;right:4px}
+.su-ph-loupe[hidden]{display:none}
+@media (min-width:760px),(orientation:landscape) and (min-width:560px){.su.su-has-photo .board.su-board{width:100%}}

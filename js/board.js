@@ -62,6 +62,7 @@ const MK = {
   check: { class: 'mk-check', slice: 'markerCircleFilled' },
   hint: { class: 'mk-hint', slice: 'markerSquare' },
   zone: { class: 'mk-zone', slice: 'markerSquare' },
+  unsure: { class: 'mk-unsure', slice: 'markerSquare' }, // a square read from a photo that may be wrong (js/setupview.js)
   key: { class: 'mk-key', slice: 'markerSquare' }, // the endgame lessons' squares: their words say blue, so blue on every set
 };
 const ARROWS = {
