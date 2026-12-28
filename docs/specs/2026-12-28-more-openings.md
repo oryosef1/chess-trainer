@@ -67,6 +67,11 @@ Result (2026-12-28, Stockfish at depth 18, 59 lines): 0 errors, 8 warnings. The 
 `tests/starter2.test.mjs`: structure and legality, the first six lines short and covering the common replies, one answer in each position of a set, every move taught by an earlier line or by this one, Hebrew for every string with every move and square kept, the files in `SHELL`, and the engine
 results (`tests/fixtures/starter2-check.json`). The general tests on opening texts (`plantruth`, `fairquiz`, `quiz-answerable`, `openfair`) and `tools/check_opening_texts.mjs` and `tools/check_claims.py` read the three files too.
 
+Two checks cover the three sets and the 1.e4 set for White (`tests/opening-texts.test.mjs`):
+
+- **Who attacks and guards what.** `aimProblems` reads "attacks the knight on c6", "looks at f7", "nothing guards e5" and tests them on the board, with no piece in between. A sentence about a position a move or two later needs a row with those moves.
+- **What happens after the last move.** `tools/plan_ends.py` plays each sensible reply at the end of a line and tries castling and the first move the plan names (depth 18, `tests/fixtures/plan-ends.json`). Where one of them costs 1.0 or more and leaves the player below +0.5, the plan has to say what to do, or the test lists the reason why not. After a plan changes, run the tool again with the id.
+
 **The limit for the end of a line is −0.3 pawns for the player's side, and −0.8 for the King's Indian set-up.** That opening gives White the centre and more space at first; engines like White there by nature (about +0.5 after 5...O-O), and at this level it does not decide a game.
 
 ## Not done

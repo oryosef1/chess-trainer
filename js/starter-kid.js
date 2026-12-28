@@ -131,7 +131,7 @@ export const SK_PIECES = [
         ['d5', '...d5, hitting the centre', 'White takes with cxd5, and you have lost a pawn: two white pawns and a knight guard that square.']],
     },
     plan: {
-      text: 'White has pawns on c4, d4 and e4, and you have not lost anything: your set-up is ready. Next push ...e5 and attack the pawn on d4. If White\'s bishop goes to d3 first, play ...Bg4 before ...e5. If White never plays e4, use ...c5 as in the quiet lines. The typical mistake is to be afraid of the big centre and to wait: you must hit it.',
+      text: 'White has pawns on c4, d4 and e4, and you have not lost anything: your set-up is ready. Next push ...e5 and attack the pawn on d4. If White plays Bg5, chase the bishop first: ...h6, and after Bh4 play ...g5 and ...Nh5. If White\'s bishop goes to d3 first, play ...Bg4 before ...e5. If White never plays e4, use ...c5 as in the quiet lines. The typical mistake is to be afraid of the big centre and to wait: you must hit it.',
       q: 'White has the big centre. What is your next push?', a: ['...e5', '...a5', '...g5'],
     },
   }),
@@ -174,7 +174,7 @@ export const SK_PIECES = [
         ['O-O', '...O-O, castling', 'White takes your knight on f6, and you get only a pawn for it.']],
     },
     plan: {
-      text: 'Two of your pieces attack the pawn on e5, the bishop on g7 and the knight on c6, and the bishop on g4 attacks one of its guards. Take on f3 when it wins the pawn, and castle. If White takes back on d1 with the king, play ...Ng4: it attacks e5 and f2 together. If White takes on e5 with the knight on move 6, castle and then play ...c5. The typical mistake is to move the knight before you have taken on e5.',
+      text: 'Two of your pieces attack the pawn on e5, the bishop on g7 and the knight on c6, and the bishop on g4 attacks one of its guards. Take on f3 when it wins the pawn, and castle. If White takes back on d1 with the king, play ...Ng4: it attacks e5 and f2 together. If he answers Nd5, play ...Kd8 to guard c7. If the knight on f3 moves away, take the knight on d1 with your bishop. If White pushes e6, take that pawn with the bishop. If White takes on e5 with the knight on move 6, castle and then play ...c5.',
       q: 'Which white pawn are your pieces attacking?', a: ['The pawn on e5', 'The pawn on a2', 'The pawn on h2'],
     },
   }),
@@ -218,7 +218,7 @@ export const SK_PIECES = [
         ['b5', '...b5, taking space', 'White\'s bishop or knight takes the pawn for nothing.']],
     },
     plan: {
-      text: 'Your knight, your bishop and your pawn all attack d4. If White pushes d5, jump to b4 with your knight and trade it for the bishop on d3. After that your plan is ...f5. If White holds the centre with c3, bring a rook to e8 and keep attacking d4. The typical mistake is to push ...e5 on move 6, before ...Bg4 and ...Nc6.',
+      text: 'Your knight, your bishop and your pawn all attack d4. If White pushes d5, jump to b4 with your knight and trade it for the bishop on d3. After that your plan is ...f5. If he plays something else, take with ...exd4. After c3 and cxd4 play ...Nde5: if White takes that knight, take back with the other one, and it attacks the queen and the bishop. The typical mistake is to push ...e5 on move 6, before ...Bg4 and ...Nc6.',
       q: 'White has a bishop on d3. What do you play before ...e5?', a: ['...Bg4 and ...Nc6', '...a6 and ...h6', '...Nh5 and ...Nf4'],
     },
   }),
@@ -242,7 +242,7 @@ export const SK_PIECES = [
         ['Bxd4', '...Bxd4, taking the pawn', 'The knight on f3 and the queen guard that pawn. White takes your bishop.']],
     },
     plan: {
-      text: 'The bishop on g3 is trapped. If White checks with Bc4+, move your king to h8 and count what you can take: his bishop is still caught. After that develop your pieces that are still at home, because your king has few pawns around him. If White takes your knight with Bxf6 earlier, take back with the bishop. The typical mistake is to push ...g5 in every game: here it works because it traps a bishop.',
+      text: 'The bishop on g3 is trapped. If White checks with Bc4+, move your king to h8: his bishop is still caught. If his knight then takes on g5, do not take it: Qh5+ would lead to mate. Play ...Qxd4. If White takes your knight with Bxf6 earlier, take back with the bishop. The typical mistake is to push ...g5 in every game: here it works because it traps a bishop.',
       q: 'Why may you push the pawns in front of your king here?', a: ['They trap a bishop', 'The king never needs pawns', 'White has no queen'],
     },
   }),
@@ -350,7 +350,7 @@ export const SK_PIECES = [
         ['Rd4', '...Rd4, attacking c4 and e4', 'White\'s knight goes back to f3 and attacks your rook. White keeps the extra pawn.']],
     },
     plan: {
-      text: 'Both sides have the same number of pawns, and there are no queens. Your bishop on e5 is active, and it attacks b2. Bring a rook to e8 against the knight on e4, bring out the other pieces, and then your king can walk to the centre. The typical mistake is to be afraid of dxe5: remember ...Nxe4, and you lose nothing.',
+      text: 'Both sides have the same number of pawns, and there are no queens. Your bishop on e5 is active, and it attacks b2. Bring your rook to e8, where it guards the bishop. If White plays Bg5, do it at once, because he attacks the rook on d8. Then bring out the other pieces, and your king can walk to the centre. The typical mistake is to be afraid of dxe5: remember ...Nxe4, and you lose nothing.',
       q: 'Which white pawn does your bishop attack now?', a: ['The pawn on b2', 'The pawn on a2', 'The pawn on g2'],
     },
   }),
@@ -370,7 +370,7 @@ export const SK_PIECES = [
         ['Nxe4', '...Nxe4, taking the pawn', 'White guards e4 twice and simply takes your knight.']],
     },
     plan: {
-      text: 'Your knight on d4 stands in the middle of White\'s position. Together with the bishop on g4 it attacks the knight on f3. If White takes with Bxd4, take back with the pawn: ...exd4 attacks the knight on c3. Later move the knight from f6 and push ...f5. The typical mistake is to push ...e5 before ...Nc6 when White has a bishop on d3.',
+      text: 'Your knight on d4 stands in the middle of White\'s position. Together with the bishop on g4 it attacks the knight on f3. If White takes with Bxd4, take back with the pawn: ...exd4 attacks the knight on c3. Later move the knight from f6 and push ...f5. The typical mistake is to take on e4 with the knight: White guards that pawn twice.',
       q: 'White takes your knight on d4 with the bishop. How do you answer?', a: ['...exd4, attacking the knight on c3', 'Put the king in the corner, on h8', 'Give the bishop on g4 for a pawn'],
     },
   }),
@@ -395,7 +395,7 @@ export const SK_PIECES = [
         ['Nxe4', '...Nxe4, taking the pawn', 'White guards e4 twice and takes your knight.']],
     },
     plan: {
-      text: 'You play in front of White\'s king: bring the knight to f6 or c5, and push ...f4 when it attacks the bishop on e3. If White plays d4 later, you are back in the lines after 1.d4. The typical mistake is to push ...f4 and then to attack with only two pieces: bring the others first.',
+      text: 'You play in front of White\'s king: bring the knight to f6 or c5, and push ...f4 when it attacks the bishop on e3. If White plays Bg5, that bishop attacks your queen: play ...Nf6. If White plays d4 later, you are back in the lines after 1.d4. The typical mistake is to push ...f4 and then to attack with only two pieces: bring the others first.',
       q: 'Where do you attack in this position?', a: ['In front of White\'s king, with the f-pawn', 'On the a-file', 'Nowhere, you trade queens'],
     },
   }),

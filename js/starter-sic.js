@@ -31,7 +31,7 @@ export const SS_PIECES = [
     },
   }),
   P({
-    id: 'ss-bc4', group: G_SET, name: '2.Bc4: close the bishop\'s line with ...e6', req: ['ss-trunk'],
+    id: 'ss-bc4', group: G_SET, name: '2.Bc4 (or 2.Nf3 Nc6 3.Bc4): close the bishop\'s line with ...e6', req: ['ss-trunk'],
     moves: 'e4 c5 Bc4 Nc6 Nf3 g6 O-O Bg7 c3 e6 d3 Nge7', from: 2,
     why: {
       Nc6: 'Develop. This is your second move against almost everything.',
@@ -47,7 +47,7 @@ export const SS_PIECES = [
         ['b5', '...b5, attacking the bishop', 'Nothing guards b5. White simply takes the pawn.']],
     },
     plan: {
-      text: 'Next castle and push ...d5: it attacks the bishop on c4. In this set-up the knight goes to e7 and not to f6. If White brings the queen to f3 or h5 on move 3, play ...e6 at once: that stops the mate on f7. The typical mistake is to let the bishop look at f7 and to forget about it.',
+      text: 'Next castle and push ...d5: it attacks the bishop on c4. If White plays Be3 or d4 first, push ...d5 at once. In this set-up the knight goes to e7 and not to f6. If White brings the queen to f3 or h5 on move 3, play ...e6 at once: that stops the mate on f7. The typical mistake is to let the bishop look at f7 and to forget about it.',
       q: 'White plays an early Bc4. Which two pawn moves answer it?', a: ['...e6 and then ...d5', '...f6 and then ...g5', '...a5 and then ...h5'],
     },
   }),
@@ -201,7 +201,7 @@ export const SS_PIECES = [
         ['b5', '...b5, attacking the bishop', 'White\'s knight or bishop takes the pawn on b5.']],
     },
     plan: {
-      text: 'Your pawn on d4 attacks two pieces. White can save one and take a pawn, but you win the other one. Then castle and trade pieces. If White does not play Be3, castle and push ...d5 all the same. If White plays Bg5, ask the bishop with ...h6: when it goes back to e3, the same fork works. The typical mistake is to jump to d4 with a knight: your pawn needs that square.',
+      text: 'Your pawn on d4 attacks two pieces. White can save one and take a pawn, but you win the other one. Then castle and trade pieces. If he plays Ng5 and attacks f7, castle first: both pieces are still attacked. If White does not play Be3, castle and push ...d5 all the same. If White plays Bg5, ask the bishop with ...h6: when it goes back to e3, the same fork works.',
       q: 'What does your pawn on d4 do?', a: ['It attacks a knight and a bishop together', 'It guards the pawn on c5', 'It stops White from castling'],
     },
   }),
@@ -220,7 +220,7 @@ export const SS_PIECES = [
         ['c4', '...c4, attacking the bishop', 'White takes the pawn with dxc4, and after ...dxc4 the bishop takes the second one.']],
     },
     plan: {
-      text: 'You have a pawn on d5, two knights and two bishops in the game. White has only the queen and one bishop. Castle and bring a rook to e8, opposite the queen on e3. If the queen goes to f4 or g3 instead, attack her again with ...Bd6. The typical mistake is to play slowly now: use your lead before White castles.',
+      text: 'You have a pawn on d5, two knights and two bishops in the game. White has only the queen and one bishop. Castle and bring a rook to e8, opposite the queen on e3. If the queen goes to f4 or g3 instead, attack her again with ...Bd6. If White plays h3, first move the bishop back to h5. The typical mistake is to play slowly now: use your lead before White castles.',
       q: 'What do you do next?', a: ['Castle, and then bring a rook to e8', 'Trade the bishop on g4 for a pawn', 'Push pawns with ...g5 and ...h5'],
     },
   }),
@@ -251,12 +251,12 @@ export const SS_PIECES = [
       Nf6: 'Develop and attack e4.',
       'O-O': 'Castle. Your king is safe, and your rook guards f7.',
       d6: 'Stop White from pushing e5, and open the way for your bishop on c8.',
-      b6: 'Make a square for the bishop on b7. From there it attacks e4.',
+      b6: 'Make a square for the bishop on b7. It will look at e4 when your knight leaves c6.',
     },
     quiz: {
       before: 'd6', q: 'White castled. What is your next quiet move?', mark: ['c8', 'd6', 'e5'],
       ok: ['...d6, guarding e5', 'Right. White cannot push e5 now, and your bishop on c8 gets a way out.'],
-      bad: [['Nxe4', '...Nxe4, the fork trick', 'After Nxe4 d5 the bishop takes on d5, and the queen on d1 guards it. You lose a knight for a pawn.'],
+      bad: [['Nxe4', '...Nxe4, the fork trick', 'After Nxe4 d5 the bishop takes on d5, and the queen on d1 guards it. You are a whole knight down.'],
         ['b5', '...b5, attacking the bishop', 'Nothing guards that pawn: White\'s bishop or knight takes it.']],
     },
     plan: {
@@ -283,7 +283,7 @@ export const SS_PIECES = [
         ['Ne5', '...Ne5, attacking the bishop', 'White takes your knight with his. After you take back, Bxf7+ wins a pawn, and your king cannot castle any more.']],
     },
     plan: {
-      text: 'You are a pawn up, and White has faster pieces. If White takes on d7, take back with the queen. Then play ...Nf6, castle, and trade pieces: the more pieces are traded, the more your extra pawn counts. The typical mistake is to grab a second pawn or to forget f7 while the bishop looks at it.',
+      text: 'You are a pawn up, and White has faster pieces. If White takes on d7, take back with the queen. Then play ...Nf6, castle, and trade pieces. If White plays 9.Bxf7+, answer ...Kf8, not ...Kd7: your knight still attacks the queen and your king attacks the bishop. The typical mistake is to grab a second pawn.',
       q: 'You are a pawn up. What helps you?', a: ['Castle and trade pieces', 'Take one more pawn with the queen', 'Push the pawns that guard your king'],
     },
   }),
@@ -310,7 +310,7 @@ export const SS_PIECES = [
     },
     trap: {
       start: 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nxc6 bxc6 Nc3 Bg7 Bc4 Nf6', moves: 'e5 Ng4 Qxg4 d5',
-      text: 'If White chases your knight with 8.e5, do not go back: play ...Ng4. The knight attacks e5. If White answers Qxg4, ...d5 attacks the queen with your bishop and White\'s bishop with your pawn, and you win a piece back.',
+      text: 'If White chases your knight with 8.e5, do not go back: play ...Ng4. The knight attacks e5: after 9.O-O or 9.Bf4 take the pawn with ...Nxe5. If White answers Qxg4, ...d5 attacks the queen with your bishop and White\'s bishop with your pawn, and you win a piece back.',
     },
   }),
   P({
@@ -321,7 +321,7 @@ export const SS_PIECES = [
       Nxe4: 'The fork trick. You give the knight for a moment, and your pawn goes to d5 and attacks two pieces.',
       bxc6: 'Take the knight. Your other knight is still attacked, but you win a piece back next.',
       d5: 'The fork: one pawn attacks the bishop on c4 and the knight on e4.',
-      dxe4: 'Take the knight. The material is equal again, and White\'s centre pawn is gone.',
+      dxe4: 'Take the knight. White takes the pawn back with his bishop, and then the material is equal.',
       Be6: 'Develop. The bishop looks at a2, and your queen and rooks get open lines.',
     },
     quiz: {
@@ -331,7 +331,7 @@ export const SS_PIECES = [
         ['b5', '...b5, attacking the bishop', 'White takes the pawn, and you have nothing for it.']],
     },
     plan: {
-      text: 'The centre is open and all your pieces have lines. White can take the pawn with Bxc6: then play ...Rb8, and your rook and your bishops attack White\'s pawns. The same trick works in many openings: White has played Bc4, and only a knight guards e4. The typical mistake is to play it after White has played f3: then a pawn guards e4.',
+      text: 'The centre is open and all your pieces have lines. White can take the pawn with Bxc6: then play ...Rb8, and your rook and your bishops attack White\'s pawns. The trick can work when White has played Bc4 and only a knight guards e4. First check that the bishop cannot simply take on d5. The typical mistake is to play it after White has played f3: then a pawn guards e4.',
       q: 'What makes the fork trick work?', a: ['The push ...d5 attacks a bishop and a knight', 'The knight on e4 gives check', 'White\'s king cannot castle'],
     },
   }),
@@ -386,7 +386,7 @@ export const SS_PIECES = [
     why: {
       d5: 'White wants d4 with two centre pawns. Break the centre first.',
       Qxd5: 'Take back. White cannot chase your queen with Nc3: his own pawn stands on c3.',
-      Nc6: 'Develop and attack d4 a second time.',
+      Nc6: 'Develop and attack d4 once more.',
       Nf6: 'Develop. In this line you do not play ...g6: you attack d4 with quick pieces.',
       e6: 'Open the way for the bishop on f8 and guard your queen on d5.',
       cxd4: 'Now trade. White takes back with the c-pawn.',
@@ -400,7 +400,7 @@ export const SS_PIECES = [
         ['c4', '...c4, taking space', 'You stop attacking d4. White\'s centre is safe now, and he attacks your pawn on c4 with b3.']],
     },
     plan: {
-      text: 'White\'s d4 pawn is an isolated pawn: no white pawn stands on the files beside it, so only pieces can guard it. Castle, play ...b6 and ...Bb7, and bring a rook to d8 against it. If White pushes 3.e5, play ...Nc6 and ...Bf5, and only then ...e6. If White plays 2.Nf3 Nc6 3.c3, answer with ...d5 too. The typical mistake is to go on with ...g6 against everything: here ...d5 is quicker.',
+      text: 'White\'s d4 pawn is an isolated pawn: no white pawn stands on the files beside it, so only pieces can guard it. Castle, play ...b6 and ...Bb7, and bring a rook to d8 against it. If Nb5 attacks your queen, go back to d8 with her. If White pushes 3.e5, play ...Nc6 and ...Bf5, and only then ...e6. If White plays 2.Nf3 Nc6 3.c3, answer with ...d5 too. The typical mistake is to go on with ...g6 against everything: here ...d5 is quicker.',
       q: 'What is an isolated pawn?', a: ['A pawn with no friendly pawn on the files beside it', 'A pawn that has not moved yet', 'A pawn that stands next to the king'],
     },
   }),
@@ -423,7 +423,7 @@ export const SS_PIECES = [
         ['Ng4', '...Ng4, attacking the bishop', 'The bishop leaves with a pawn: Bxc5.']],
     },
     plan: {
-      text: 'You have a good share of the centre. Next play ...h6, bring the bishop from c8 to e6, and prepare the push ...d5 or ...f5. Against 2.c4, or against g3 and Bg2, build the same set-up. The typical mistake is to forget the c5 pawn when a bishop comes to e3.',
+      text: 'You have a good share of the centre. Next bring the bishop from c8 to e6, and guard the pawn on c5 with ...b6. Then prepare the push ...d5 or ...f5. Against 2.c4, or against g3 and Bg2, build the same set-up. The typical mistake is to forget the c5 pawn when a bishop comes to e3.',
       q: 'Which pawn must you guard when White\'s bishop comes to e3?', a: ['The c5 pawn', 'The h7 pawn', 'The b7 pawn'],
     },
   }),

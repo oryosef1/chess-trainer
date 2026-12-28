@@ -326,6 +326,95 @@ async function sheets(dir, cacheFile) {
   }
 }
 
+/* ---- who attacks and guards what ---- */
+// "Attack the knight on c6", "it looks at d4", "your queen guards e4", "nothing guards that pawn", "only the king guards f7", "guards it twice":
+// true on the board, with no piece in between (a bishop and a queen of one side behind each other count as one line). Only clauses that name
+// their square, or say "that pawn" of the move itself, are read; a clause about what can or will happen is not. -> [{ ...text, sentence, words }]
+const PIECE = { pawn: 'p', knight: 'n', bishop: 'b', rook: 'r', queen: 'q', king: 'k' };
+const AIM = /\b(attack(?:s|ing)?|looks? at|looking at|hit(?:s|ting)?|guard(?:s|ing)?|defend(?:s|ing)?|cover(?:s|ing)?|aims? at|aiming at|supports?|supporting|points? at)\b(?! of\b)/gi;
+const NOTYET = /\b(can|could|will|would|to|not|never|cannot|may|must|if|when|once|until|next|wants?|nothing|no|stop)\b/i;
+const SUBJECT = /\b(?:the|your|his|its|this|that|White's|Black's|a|one)\s+(?:(?:black|white|own|last|other|new|centre)\s+)*(pawn|knight|bishop|rook|queen|king)\b(?:\s+(?:on|from)\s+([a-h][1-8]))?/gi;
+const CLAUSE = /[.,:;?!](?=\s|$)|\b(?:so|but|while|with|when|if|because|before|after|that|which|and (?!(?:the |your |his |White's |Black's )?(?:(?:pawn|knight|bishop|rook|queen|king)s? on )?[a-h][1-8]))\b/i;
+const NOGUARD = /\b(nothing|no (?:(?:white|black) )?(?:pawn|piece)s?(?: of yours)?)(?: (?:but|except) the (pawn|knight|bishop|rook|queen|king))?(?: [a-z]+)? (?:guards?|defends?|protects?)\b([^.,:;!?]*)/gi;
+const onBoard = (c, type) => c.board().flat().filter(p => p && (!type || p.type === type)).map(p => p.square);
+// the square's attackers of one colour, a slider behind a slider of its own side on the same line included
+function reach(c, square, color) {
+  const direct = c.attackers(square, color), out = new Set(direct);
+  for (const a of direct) {
+    const p = c.get(a);
+    if (!'bqr'.includes(p.type)) continue;
+    c.remove(a);
+    for (const b of c.attackers(square, color)) if ('bqr'.includes(c.get(b).type)) out.add(b);
+    c.put(p, a);
+  }
+  return [...out];
+}
+export function aimProblems(texts) {
+  const out = [];
+  out.read = 0;
+  for (const t of texts) {
+    if (/^plan\.(opt|q)|^quiz\.q/.test(t.field)) continue;
+    // the positions the text is about: its own (a trap: every one of the trap), and where the moves it names lead
+    const fens = t.field === 'trap.text' ? t.path.slice(t.start - 1).map((_, i) => lineFen(t.path.slice(0, t.start + i))) : [t.fen];
+    const rs = runs(t.text), here = fens.length;
+    for (const f of fens.slice()) { for (const r of rs) fens.push(...follow(f, r)); if (rs.length > 1) fens.push(...follow(f, rs.flat())); }
+    const before = t.path.length ? new Chess(lineFen(t.path.slice(0, -1))) : null, last = before && t.move ? play(before, t.path[t.path.length - 1]) : null;
+    before?.undo();
+    // a man that began to see the square with this move: the one that moved, or the one whose line it opened
+    const fresh = (c, q) => !last ? onBoard(c) : [last.to, ...reach(c, q, last.color).filter(a => !reach(before, q, last.color).includes(a))];
+    const add = (sentence, words, targets) => out.push({ ...t, sentence, words: words.trim(), targets });
+    for (const written of sentences(t.text)) {
+      const s = written.replace(/([a-h][1-8][+#]?)[!?]+(?= )/g, '$1'); // "...Qg5! attacks"
+      for (const m of s.matchAll(AIM)) {
+        const cut = [...s.slice(0, m.index).matchAll(/[.,:;?!](?=\s)|\b(?:that|which|because)\b/g)].pop();
+        const head = s.slice(cut ? cut.index + cut[0].length : 0, m.index), rel = cut && /\w/.test(cut[0]) && cut[0] !== 'because';
+        let tail = s.slice(m.index + m[0].length);
+        const e = tail.match(CLAUSE); if (e) tail = tail.slice(0, e.index);
+        const targets = /^ (?:a|the) guards? of\b/.test(tail) ? [] : [...tail.matchAll(/\b[a-h][1-8]\b/g)].map(x => x[0]);
+        if (!targets.length || NOTYET.test(head)) continue;
+        out.read++;
+        const doer = /^\W*(?:(?:Now|Then|Here|and|so|From there|From here)\b\W*)*(?:only |both )?(?:the|your|his|its|this|that|a|one|two|you|it|she|he|White|Black)\b/i.test(head) || rel;
+        const subj = doer && [...head.matchAll(SUBJECT)].pop(), named = [...head.matchAll(SAN)].pop();
+        const count = /\btwice\b/.test(tail) ? 2 : 1;
+        const holds = f => {
+          const c = new Chess(f);
+          return targets.every(q => {
+            let men;
+            if (subj && subj[2]) men = [subj[2]];
+            else if (subj) men = onBoard(c, PIECE[subj[1].toLowerCase()]);
+            else if (named && !doer) men = [bare(named[0]).slice(-2), ...fresh(c, q)]; // "...Qxg2 wins a pawn and attacks h1"
+            else if (rel || (doer && !/^\W*(?:Now |Then )?it\b/i.test(head))) men = onBoard(c);
+            else men = fresh(c, q);
+            const got = men.filter(a => { const p = c.get(a); return p && reach(c, q, p.color).includes(a); });
+            if (count > 1) return ['w', 'b'].some(k => reach(c, q, k).length >= count);
+            // "only the king guards f7": nobody else of that side does
+            if (/\bonly (?:the|your|his|Black's|White's|a)\b/i.test(head)) return got.some(a => reach(c, q, c.get(a).color).length === 1);
+            return got.length > 0;
+          });
+        };
+        if (!fens.some(holds)) add(s, m[0] + tail, targets);
+      }
+      for (const m of [...s.matchAll(NOGUARD), ...s.matchAll(/\b()()(?:is not|isn't) (?:protected|guarded)\b()/gi)]) {
+        const who = m[1] || '', square = (m[3] || '').match(/\b[a-h][1-8]\b/) || s.slice(0, m.index).match(/\b[a-h][1-8]\b(?=[^a-h]*$)/);
+        const q = square ? square[0] : last && last.to;
+        if (!q || /\bany ?more\b/.test(s) && !last) continue;
+        out.read++;
+        const holds = f => {
+          const c = new Chess(f), man = c.get(q), color = /white/i.test(who) ? 'w' : /black/i.test(who) ? 'b' : man ? man.color : t.side;
+          return c.attackers(q, color).every(a => { const ty = c.get(a).type; return (m[2] && ty === PIECE[m[2].toLowerCase()]) || (/pawn/i.test(who) && ty !== 'p'); });
+        };
+        if (!fens.slice(0, here).some(holds)) add(s, m[0], []);
+      }
+    }
+  }
+  return out;
+}
+// a proof position for a clause about later moves: the man on that square sees every square the clause names
+export const aimSeen = (p, fen, from) => {
+  const c = new Chess(fen), man = c.get(from);
+  return !!man && p.targets.length > 0 && p.targets.every(q => reach(c, q, man.color).includes(from));
+};
+
 /* ---- check and mate ---- */
 // A move written with + or #, and a quiz option that says it is a check, must be one on the board.
 const MARKED = /(O-O-O|O-O|[KQRBN][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?|(?:[a-h]x)?[a-h][1-8](?:=[QRBN])?)([+#])/g;
