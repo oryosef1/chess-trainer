@@ -171,7 +171,7 @@ export function replyMotif(fenAfter, pv, me, credit = '') {
     if (r.captured && check) return { type: 'capture', san, piece: r.captured, sq, check, win };
     if (T.type === 'discovered attack') return { type: 'discovered', san, win };
     if (r.captured) return { type: 'capture', san, piece: r.captured, sq, win };
-    if (/[+#]/.test(r.san)) return { type: 'check', san, win };
+    if (/[+#]/.test(r.san)) return { type: 'check', san, win, promo: r.promotion || null }; // (a promotion is named, not told as a bare check)
   }
   const t = replyThreat(fenAfter, pv);
   if (t && t.mate) return { type: 'mateThreat', san, follow: t.follow };

@@ -141,3 +141,9 @@ test('real games: the pool is not empty, every item is legal with a reply of its
   const types = new Set(pool.map(it => { const g = by.get(it.gameId); return R.replyMotif(fensOf(g)[it.ply + 1], g.ev[it.ply + 1].l[0].pv, g.color, '').type; }));
   assert.ok(['hanging', 'fork', 'capture'].every(t => types.has(t)), [...types].join());
 });
+
+test('a promotion that only gives check names the new piece', () => {
+  const M = R.replyMotif('4k3/8/8/8/8/8/2p5/7K b - - 0 1', ['c2c1q', 'h1g2'], 'w', '');
+  assert.deepEqual([M.type, M.san, M.promo], ['check', 'c1=Q+', 'q']);
+});
+

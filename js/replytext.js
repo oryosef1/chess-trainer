@@ -31,6 +31,7 @@ export const T = {
   capture: (san, piece, sq) => `${san} takes your ${piece} on ${sq}.`,
   captureCheck: (san, piece, sq) => `${san} takes your ${piece} on ${sq} and gives check.`,
   check: san => `${san} gives check.`,
+  promoCheck: (san, piece) => `${san} makes a ${piece} and gives check.`, // (its Hebrew: js/i18n-he-explain.js)
   threatTake: (san, follow, piece, sq) => `${san} threatens ${follow}, which takes your ${piece} on ${sq}.`,
   threat: (san, follow) => `${san} threatens ${follow}.`,
   wins: a => `It wins ${a}.`,
@@ -56,6 +57,7 @@ export function allSamples() {
     if (k === 'pin' || k === 'hanging' || k === 'capture' || k === 'captureCheck') { for (const p of PIECES) out.push(v('Bxc3', p, 'c3')); continue; }
     if (k === 'threatTake') { for (const p of PIECES) out.push(v('Qd5', 'Qxd4', p, 'd4')); continue; }
     if (k === 'threat') { out.push(v('Qd5', 'Qxd4')); continue; }
+    if (k === 'promoCheck') { for (const p of PIECES.slice(1, 5)) out.push(v('c1=Q+', p)); continue; }
     if (k === 'wins') { for (const a of AMOUNTS) out.push(v(a)); continue; }
     out.push(v(...(one[k] || [])));
   }
