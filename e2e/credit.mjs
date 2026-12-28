@@ -167,6 +167,28 @@ export async function credit({ url, browser: given } = {}) {
       check(after.cards !== before.cards, 'endgame: and its card is graded');
       check(lang === 'he' ? /0\D+1/.test(await head()) : /0 of 1 done on the first try/.test(await head()), `endgame: of the played one only (${await head()})`);
       await look(page, 'eg-mixed');
+      // "Your endgames" (moments made up on two of the games): skipped is not done and not counted; a played one counts
+      await page.goto(`${url}/?dev#endgames`); await page.reload(); await booted(page); await page.waitForSelector('#mine', { timeout: 60000 });
+      await page.evaluate(() => {
+        const S = window.__ct.S; let n = 0;
+        for (const g of S.games) { const ply = g.color === 'w' ? 20 : 21; S.cls[g.id].events = n < 2 && g.uci.length > ply ? [{ endgame: true, kind: 'mistake', ply, wb: 50, wa: 20, moveNo: 11, san: 'Kf1' }] : []; if (S.cls[g.id].events.length) n++; }
+      });
+      const done = () => page.evaluate(() => window.__ct.daily().blockItems?.endgames || 0);
+      const mine = async () => { await page.click('#mine'); await page.waitForSelector('#exit'); await page.waitForTimeout(800); };
+      const zero = await done();
+      await mine();
+      b = await button();
+      check(b.quiet && b.text === skip('דלג'), `your endgames: an unplayed position has a quiet Skip (${b.text})`);
+      await page.click('#exit'); await page.waitForTimeout(900); await page.click('#exit'); await page.waitForTimeout(1200);
+      check(await done() === zero, `your endgames: two skips count nothing (${zero} -> ${await done()})`);
+      check(lang === 'he' ? /לא שיחקת/.test(await head()) : /Nothing played/.test(await head()), `your endgames: nothing played (${await head()})`);
+      await look(page, 'eg-mine-nothing');
+      await page.click('#view #b'); await page.waitForSelector('#mine'); await mine(); await inputOn(page);
+      await tap(page, await anyMove(page)); await page.waitForTimeout(900);
+      await page.click('#exit'); await page.waitForTimeout(900);
+      check(await done() === zero + 1, `your endgames: a played one counts when he moves on, the run not over (${await done()})`);
+      await page.click('#exit'); await page.waitForTimeout(1200);
+      check(await done() === zero + 1, `your endgames: once, the skipped one not at all (${await done()})`);
       check(!errs.list.length, `endgame: no errors (${errs.list.slice(0, 2).join(' | ')})`);
       await L.close();
     });

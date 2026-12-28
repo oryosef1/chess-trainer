@@ -177,9 +177,12 @@ export async function dayflow({ url, browser }) {
     });
 
     if (lang === 'he') await part('ends', async () => {
-      // an endgame lesson, every position left without a try: the end screen's count and its button to the next lesson
+      // an endgame lesson, one move in the first position and the rest skipped: the end screen's count and its button to the next lesson
+      // (with no move at all nothing is graded and there is no next lesson: e2e/credit.mjs)
       await page.evaluate(() => { location.hash = 'eg-opposition'; }); await sleep(page, 1200);
       await page.click('#view #start'); await sleep(page, 1200);
+      await page.waitForFunction(() => window.__tb?.inputOn, null, { timeout: 60000 });
+      await page.evaluate(() => { const tb = window.__tb, m = tb.chess.move(tb.chess.moves({ verbose: true })[0].lan); tb.onMove(m.lan, m.san, m); }); await sleep(page, 1500);
       for (let k = 0; k < 8 && !(await page.$('#view #back')); k++) { await page.click('#view #exit'); await sleep(page, 1200); }
       await page.waitForSelector('#view #nxl', { timeout: 20000 }); await sleep(page, 600);
       const text = await page.evaluate(() => document.querySelector('#view').innerText);
