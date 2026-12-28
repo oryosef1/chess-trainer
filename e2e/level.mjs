@@ -72,6 +72,30 @@ export async function level({ url, browser: given } = {}) {
       }
       await shot('play-game');
 
+      // below 1000 a won game is not taken from him: "Play on" lets him win it (a queen and two pieces up, ten moves in)
+      await hash('today');
+      await page.evaluate(() => {
+        const key = Object.keys(localStorage).find(k => k.startsWith('coachSave:'));
+        const sans = 'e4 d5 exd5 Qxd5 Nc3 Qxd2+ Bxd2 Bh3 gxh3 Nc6 Nf3 Nd4 Nxd4 e6 Bg2 a6 Qe2 h6 O-O-O b6'.split(' ');
+        localStorage.setItem(key, JSON.stringify({ color: 'w', mode: 'exam', routine: false, clock: null, sans, myTime: 0, hisTime: 0, at: Date.now() }));
+      });
+      await hash('play');
+      await page.click('#resume');
+      const turn = () => page.waitForFunction(() => (window.__tb && window.__tb.inputOn) || document.querySelector('#playon, #again'), null, { timeout: 90000 });
+      const quiet = () => page.evaluate(() => {
+        const tb = window.__tb, ms = tb.chess.moves({ verbose: true });
+        const m = ['a3', 'h4', 'b3', 'a4', 'Kb1', 'h5'].map(w => ms.find(x => x.san === w)).find(Boolean) || ms[0];
+        tb.handle({ type: 'validateMoveInput', squareFrom: m.from, squareTo: m.to, promotion: 'q' });
+      });
+      for (let k = 0; k < 4; k++) { await turn(); if (await page.$('#playon, #again')) break; await quiet(); await sleep(1500); }
+      check(!!(await page.$('#playon')) && !!(await page.$('#takewin')), 'a won game offers to play on', (await text()).slice(-300));
+      if (await page.$('#playon')) {
+        await rules('play-on', true);
+        await page.click('#playon'); await sleep(500);
+        for (let k = 0; k < 4; k++) { await turn(); if (await page.$('#playon, #again')) break; await quiet(); await sleep(1500); }
+        check(!(await page.$('#playon, #again')), 'after "Play on" the game goes on to the end', (await text()).slice(-300));
+      }
+
       await hash('bcdrill');
       await page.waitForFunction(() => !!document.body.dataset.bc, null, { timeout: 90000 });
       await rules('bc-first');

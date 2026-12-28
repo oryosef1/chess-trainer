@@ -89,15 +89,15 @@ export async function flow({ url, browser }) {
     await page.unroute('https://api.chess.com/**');
   }
 
-  // T10, T12: Me's "This week" is today and the 6 days before, its dates shown; a blitz profile never sees "rapid" alone.
-  // Changed 2026-12-19 (docs/specs/2026-12-19-one-truth.md D2): it was the Sunday week; the Sunday weeks are now Past weeks, named only by their dates.
+  // T10, T12: Me's "This week" is the Sunday-to-Saturday week, its dates shown; a blitz profile never sees "rapid" alone.
+  // (docs/specs/2026-12-19-one-truth.md D2: the one week of the app, the same as the weekly summary's.)
   if ((on('T10') || on('T12')) && backup) {
     await go(page, 'me', 1500);
     const card = () => page.evaluate(() => { const c = document.querySelector('#me-week'); return c ? c.innerText.replace(/\s+/g, ' ') : ''; });
-    const want = await page.evaluate(() => { const d = new Date(), s = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 6).getTime(); return __ct.S.games.filter(g => g.end * 1000 >= s && g.end * 1000 < s + 7 * 864e5).length; });
+    const want = await page.evaluate(() => { const d = new Date(), s = new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay()).getTime(); return __ct.S.games.filter(g => g.end * 1000 >= s && g.end * 1000 < s + 7 * 864e5).length; });
     const t = await card();
-    const dates = await page.evaluate(() => { const d = new Date(), f = x => x.toLocaleDateString('en-US', { day: 'numeric', month: 'short' }); return `${f(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 6))}–${f(d)}`; });
-    check(`T10: This week counts today and the 6 days before (${want} games, ${dates})`, new RegExp(`\\b${want} rapid games`).test(t) && t.includes(dates), t);
+    const dates = await page.evaluate(() => { const d = new Date(), f = x => x.toLocaleDateString('en-US', { day: 'numeric', month: 'short' }); return `${f(new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay()))}–${f(new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay() + 6))}`; });
+    check(`T10: This week counts the Sunday week (${want} games, ${dates})`, new RegExp(`\\b${want} rapid games`).test(t) && t.includes(dates), t);
     await page.evaluate(() => { __ct.S.meta.games = 'blitz'; }); await go(page, 'today', 1200); await go(page, 'me', 1200);
     const t2 = await card(), me = await page.evaluate(() => document.querySelector('#view').innerText);
     check('T12: Me says rapid and blitz games for a blitz profile', /\d+ rapid and blitz games/.test(t2) && !/\brapid games\b/.test(t2), t2);

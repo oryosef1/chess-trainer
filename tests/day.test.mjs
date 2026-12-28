@@ -1,7 +1,7 @@
 // js/day.js: the day in four steps (docs/specs/2026-12-22-ui-plan.md)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SHAPE, ENOUGH, shapeOf, day, followOn, learnedFirst, gameStart, wantsReview, dayFacts, dayParts, keepDays } from '../js/day.js';
+import { SHAPE, ENOUGH, shapeOf, day, followOn, learnedFirst, gameStart, wantsReview, dayFacts, dayParts, keepDays, beginnerDay, safetyCap } from '../js/day.js';
 import { mergeMeta } from '../js/merge.js';
 import { todayHtml, playHtml, doneHtml } from '../js/todayui.js';
 import * as PL from '../js/plan.js';
@@ -196,6 +196,7 @@ test('a waiting review is highlighted where it is: its games step, or a row of i
 test('three games waiting are called three', () => {
   const d = run({ done: full, games: [game('a', 10), game('b', 11), game('c', 12)] });
   assert.equal(d.note, '3 games need a review.');
+  assert.equal(run({ low: true, done: full, games: [game('a', 10), game('b', 11), game('c', 12)] }).note, 'Some games need a review.', 'below 1000 a pile is not counted out');
 });
 
 test('which game asks for a review: one rule, for Today and the Games list', () => {
@@ -445,4 +446,26 @@ test('the placement test is called by its name, before Learn 2 is started and af
     const d = run({ done, games: g, queues: q });
     assert.deepEqual([d.next.step, d.next.label, d.next.entry.id], ['learn2', 'Start placement test', 'place']);
   }
+});
+
+test('below 1000 the day holds less: safety questions capped, one new opening line, short counts', () => {
+  const q = () => ({
+    calc: [{ id: 'bc', kind: 'bc', n: 7 }, { id: 'bcnew', kind: 'bc', n: 10 }, { id: 'thr', kind: 'thr', n: 6 }, { id: 'thrnew', kind: 'thr', n: 10 }, { id: 'rcnew', kind: 'rc', n: 10 }, { id: 'bforce', kind: 'bforce', n: 5 }, { id: 'bclesson', kind: 'calc', n: 1 }],
+    openings: [{ id: 'cards', kind: 'card', n: 29 }, { id: 'new', kind: 'newmove', n: 10 }],
+  });
+  const n = out => Object.fromEntries(Object.values(out).flat().map(e => [e.id, e.n]));
+  assert.deepEqual([0, 20, 45, 90, 210].map(safetyCap), [10, 10, 23, 30, 30]);
+  // the due ones first; lessons and opening cards are not cut
+  assert.deepEqual(n(beginnerDay(q(), { minutes: 20 })), { bc: 7, bcnew: 0, thr: 3, thrnew: 0, rcnew: 0, bforce: 0, bclesson: 1, cards: 29, new: 10 });
+  // what was answered today and a must-do's own questions count; a line learnt today: no other one is asked
+  const before = q(), out = n(beginnerDay(before, { minutes: 20, answered: 4, mustDos: [{ block: 'calc', kind: 'swap', n: 3 }], newMoves: 5 }));
+  assert.deepEqual([out.bc, out.thr, out.new], [3, 0, 0]);
+  assert.deepEqual(before, q(), 'the queues given are not changed');
+  // one answer a minute ends a part (three cards): 20 minutes are not 10 warm-up answers, 30 of tactics and 40 cards
+  const low = (items, done = {}) => run({ hours: 1, low: true, items, done }).parts;
+  assert.equal(low({ games: 5 }, { games: 60 }).warm.done, true);
+  assert.equal(run({ hours: 1, items: { games: 5 }, done: { games: 60 } }).parts.warm.done, false, 'from 1000 nothing changes');
+  const budget = low({}).openings.budget;
+  assert.equal(low({ openings: budget * 3 - 1 }, { openings: 60 }).openings.done, false);
+  assert.equal(low({ openings: budget * 3 }, { openings: 60 }).openings.done, true);
 });

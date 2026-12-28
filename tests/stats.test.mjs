@@ -34,39 +34,39 @@ function mini(list, extra = {}) {
 }
 const ev = (kind, o = {}) => ({ kind, sev: 'blunder', ...o });
 
-test('the windows: This week is today and the 6 days before (local days), Last week the 7 before those; a calendar week is Sunday to Saturday', () => {
-  const now = at(15, 22), w = SX.rollingWeek(now, 0), p = SX.rollingWeek(now, 1);
-  assert.equal(w.from, new Date(2026, 11, 9).getTime()); assert.equal(w.to, new Date(2026, 11, 16).getTime()); assert.equal(w.last, new Date(2026, 11, 15).getTime());
-  assert.equal(p.from, new Date(2026, 11, 2).getTime()); assert.equal(p.to, w.from);
-  assert.equal(SX.rangeText(w.from, w.last), 'Dec 9–Dec 15'); // the one format every week is named in (the roast's too)
+test('the windows: This week and Last week are calendar weeks, Sunday to Saturday (local), the weekly summary\'s', () => {
+  const now = at(15, 22), w = SX.weekWindow(now), p = SX.weekWindow(now, 1); // (a Tuesday)
+  assert.equal(w.from, new Date(2026, 11, 13).getTime()); assert.equal(w.to, new Date(2026, 11, 20).getTime()); assert.equal(w.last, new Date(2026, 11, 19).getTime());
+  assert.equal(p.from, new Date(2026, 11, 6).getTime()); assert.equal(p.to, w.from);
+  assert.equal(SX.rangeText(w.from, w.last), 'Dec 13–Dec 19'); // the one format every week is named in (the roast's too)
   assert.equal(SX.weekOf(at(15)).key, '2026-12-13'); assert.equal(SX.weekAt('2026-12-13', -1).key, '2026-12-06');
-  // the first minute of today and the last of 6 days ago are in; 7 days ago is last week
-  const s = mini([['a', 9, { hour: 0 }], ['b', 8, { hour: 23 }], ['c', 15, { hour: 21 }]]);
+  // the first minute of Sunday and the last of Saturday are in; the Saturday before is last week
+  const s = mini([['a', 13, { hour: 0 }], ['b', 12, { hour: 23 }], ['c', 19, { hour: 23 }]]);
   assert.deepEqual(s.games.filter(g => SX.inWin(g, w)).map(g => g.id).sort(), ['a', 'c']);
   assert.deepEqual(s.games.filter(g => SX.inWin(g, p)).map(g => g.id), ['b']);
 });
 
 test('a window\'s numbers: games, score, blunders a game, blunder-free games, losses reviewed, rating A → B', () => {
-  const s = mini([['p', 7, { elo: 1500, score: 0 }], ['a', 10, { elo: 1510, score: 1, bl: 2 }], ['b', 11, { elo: 1505, score: 0, bl: 1 }], ['c', 12, { elo: 1499, score: 0.5 }], ['d', 14, { elo: 1520, score: 1 }]],
+  const s = mini([['p', 7, { elo: 1500, score: 0 }], ['a', 13, { elo: 1510, score: 1, bl: 2 }], ['b', 14, { elo: 1505, score: 0, bl: 1 }], ['c', 14, { elo: 1499, score: 0.5, hour: 15 }], ['d', 15, { elo: 1520, score: 1 }]],
     { reviews: { b: { done: true } } });
-  const w = SX.weekStats(s, SX.rollingWeek(s.now));
+  const w = SX.weekStats(s, SX.weekWindow(s.now));
   assert.equal(w.n, 4); assert.equal(w.pct, Math.round(2.5 / 4 * 100)); assert.equal(w.perGame, 3 / 4); assert.equal(w.clean, 2);
   assert.equal(w.losses, 1); assert.equal(w.reviewed, 1); assert.equal(w.wins, 2); assert.equal(w.draws, 1); assert.equal(w.losses0, 1);
   // A is the rating after the last game before the week (p: 1500), not after its first game (a: 1510); B after its last game
   assert.deepEqual(w.rating, { from: 1500, to: 1520, diff: 20 });
   // no game before the window: A is its first game's
-  assert.deepEqual(SX.ratingSpan(s.games.filter(g => g.id !== 'p'), SX.rollingWeek(s.now).from, SX.rollingWeek(s.now).to), { from: 1510, to: 1520, diff: 10 });
+  assert.deepEqual(SX.ratingSpan(s.games.filter(g => g.id !== 'p'), SX.weekWindow(s.now).from, SX.weekWindow(s.now).to), { from: 1510, to: 1520, diff: 10 });
   assert.equal(SX.perGameText(w.perGame), '0.75'); assert.equal(SX.perGameText(null), '–');
 });
 
 test('fair play: a game against a closed account loses its result and its rating, never its blunders (D8)', () => {
-  const s = mini([['p', 7, { elo: 1500, score: 0 }], ['a', 10, { elo: 1510, score: 1, bl: 2 }], ['x', 14, { elo: 1540, score: 1, bl: 1, events: [ev('hung')] }]]);
+  const s = mini([['p', 7, { elo: 1500, score: 0 }], ['a', 13, { elo: 1510, score: 1, bl: 2 }], ['x', 14, { elo: 1540, score: 1, bl: 1, events: [ev('hung')] }]]);
   const all = SX.snapshot(s), v = SX.snapshot({ ...s, voided: new Set(['x']) });
   assert.equal(v.week.n, all.week.n); assert.equal(v.week.perGame, all.week.perGame); assert.equal(v.week.clean, all.week.clean); // games and blunders keep it
   assert.equal(all.week.wins, 2); assert.equal(v.week.wins, 1); assert.equal(v.week.pct, 100);                                  // its result is left out
   assert.equal(all.week.rating.to, 1540); assert.equal(v.week.rating.to, 1510); assert.equal(v.recent.now, 1510);              // and its rating
   assert.equal(v.villains.find(x => x.k === 'hung').rec, 1);                                                                     // its mistakes still count
-  assert.equal(v.weeks.find(x => x.key === '2026-12-13').wins, 0); assert.equal(all.weeks.find(x => x.key === '2026-12-13').wins, 1);
+  assert.equal(v.weeks.find(x => x.key === '2026-12-13').wins, 1); assert.equal(all.weeks.find(x => x.key === '2026-12-13').wins, 2);
 });
 
 test('your last 40 games: the line, rating now and +N follow the A → B rule over the 40 newest games', () => {
@@ -79,7 +79,7 @@ test('your last 40 games: the line, rating now and +N follow the A → B rule ov
 test('the weak-spot kinds: costly moves (15% or more, not deep) by FIX_KEY, the same count for the focus, the villains and the roast', () => {
   const evs = [ev('missed', { oppJustBlundered: true }), ev('missed'), ev('trade'), ev('miscount'), ev('tactic', { thr: 'missed' }), ev('hung', { sev: 'mistake' }), ev('deep')];
   assert.deepEqual(SX.kindCounts([{ id: 'a' }], { a: { events: evs } }), { punish: 1, missed: 1, miscount: 2, ignored: 1 });
-  const s = mini([['old', 1, { events: [ev('hung'), ev('hung')] }], ['new', 14, { events: [ev('hung'), ev('missed', { oppJustBlundered: true })] }], ['n2', 13], ['n3', 13], ['n4', 12], ['n5', 12]]);
+  const s = mini([['old', 1, { events: [ev('hung'), ev('hung')] }], ['new', 14, { events: [ev('hung'), ev('missed', { oppJustBlundered: true })] }], ['n2', 13], ['n3', 13], ['n4', 15], ['n5', 15]]);
   const v = SX.villains(s), hung = v.find(x => x.k === 'hung'), pun = v.find(x => x.k === 'punish');
   assert.deepEqual(v.map(x => x.k).sort(), [...SX.KINDS].sort()); // one row per glossary kind: no 'trade', 'punish' apart from 'missed'
   assert.equal(hung.total, 3); assert.equal(hung.rec, 1); assert.equal(hung.rate, 1 / 5); assert.equal(hung.base, 2); assert.equal(hung.trend, 'better');
@@ -130,7 +130,7 @@ function realSave(withBackup) {
 const SEED = realSave(false);
 
 test('every label is computed once: the snapshot is the module\'s functions on the save, and the screens\' models are its fields', () => {
-  const s = SEED, sn = SX.snapshot(s), wk = SX.rollingWeek(s.now), pv = SX.rollingWeek(s.now, 1);
+  const s = SEED, sn = SX.snapshot(s), wk = SX.weekWindow(s.now), pv = SX.weekWindow(s.now, 1);
   assert.deepEqual(sn.week, { ...wk, ...SX.weekStats(s, wk) }); assert.deepEqual(sn.prev, { ...pv, ...SX.weekStats(s, pv) });
   assert.deepEqual(sn.recent, SX.ratingRecent(s)); assert.deepEqual(sn.villains, SX.villains(s)); assert.deepEqual(sn.weeks, SX.calWeeks(s, 8));
   // brute force: the week's games and blunders a game
@@ -166,12 +166,14 @@ test('app.js counts nothing itself: no window, rating series or per-game rate of
 test('the private save on Tuesday Dec 15, 22:00: This week, Last week, the rating, Past weeks and the roast agree', { skip: !BACKUP && 'CT_BACKUP not set' }, () => {
   const s = realSave(true), sn = SX.snapshot(s);
   assert.equal(s.games.length, 228); // 219 seed games and 9 of the backup's 15 (6 are seed games under another id)
-  // This week = Dec 9 to Dec 15 (it was the Sunday week on Me and the last 7 x 24 hours on the report)
-  assert.equal(SX.rangeText(sn.week.from, sn.week.last), 'Dec 9–Dec 15');
-  assert.equal(sn.week.n, 35); assert.equal(SX.perGameText(sn.week.perGame), '1.34'); assert.equal(sn.week.pct, 51); assert.deepEqual(sn.week.rating, { from: 1650, to: 1710, diff: 60 });
-  assert.equal(sn.prev.n, 94); assert.equal(SX.perGameText(sn.prev.perGame), '1.10');
+  // This week = the Sunday week of Dec 13 (so far), Last week the one of Dec 6: the weeks of Past weeks and of the weekly summary
+  assert.equal(SX.rangeText(sn.week.from, sn.week.last), 'Dec 13–Dec 19');
+  assert.equal(sn.week.n, 16); assert.equal(SX.perGameText(sn.week.perGame), '0.81'); assert.deepEqual(sn.week.rating, { from: 1662, to: 1710, diff: 48 });
+  const inWeek = s.games.filter(g => SX.inWin(g, SX.weekWindow(s.now)));
+  assert.equal(sn.week.pct, Math.round(inWeek.reduce((a, g) => a + s.cls[g.id].score, 0) / inWeek.length * 100));
+  assert.equal(sn.prev.n, 74); assert.equal(SX.perGameText(sn.prev.perGame), '1.28');
   assert.equal(sn.recent.now, 1710); assert.equal(sn.recent.n, 40); assert.equal(sn.recent.diff, 95);
-  // the review's numbers (Me 0.81, last week 1.28, 16 games) were the Sunday weeks: now Past weeks rows, named by their dates
+  // Past weeks: the same two weeks, named by their dates
   const [w13, w6] = sn.weeks;
   assert.deepEqual([w13.key, w13.n, w13.wins, SX.perGameText(w13.perGame)], ['2026-12-13', 16, 9, '0.81']);
   assert.deepEqual([w6.key, w6.n, w6.wins, SX.perGameText(w6.perGame)], ['2026-12-06', 74, 29, '1.28']);
@@ -182,7 +184,8 @@ test('the private save on Tuesday Dec 15, 22:00: This week, Last week, the ratin
   // the focus counts (your last 40 games) and the villains (this week against usually) share the kinds
   const K = SX.kindCounts(s.games.slice(0, 40), s.cls);
   assert.deepEqual(K, { slip: 8, punish: 12, tactic: 12, miscount: 4, endgame: 6, ignored: 9, hung: 1, missed: 1 });
-  assert.deepEqual(sn.villains.slice(0, 3).map(v => [v.k, v.rec]), [['tactic', 10], ['punish', 9], ['ignored', 9]]);
+  const W = SX.kindCounts(inWeek, s.cls);
+  for (const v of sn.villains) assert.equal(v.rec, W[v.k] || 0, v.k);
 });
 
 test('mainTc: the time control played most; games without clock times count only when asked', () => {

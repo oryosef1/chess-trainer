@@ -207,7 +207,7 @@ Object.assign(HE_SYNC, {
   'No help during the game, like a real one. Everything is shown after it.': 'בלי עזרה בזמן המשחק, כמו במשחק אמיתי. הכול מוצג אחריו.',
   'Leave this game? You can continue it later from Play the coach.': 'לצאת מהמשחק? תוכל להמשיך אותו אחר כך ממשחק מול המאמן.',
   'Tap again to resign': 'לחץ שוב כדי להיכנע',
-  'Your advantage is decisive: the game is yours.': 'היתרון שלך מכריע: המשחק שלך.',
+  'Your advantage is decisive: the game is yours.': 'היתרון שלך מכריע: המשחק שלך.', 'Take the win': 'סיים בניצחון',
   'The position is lost: the game goes to him.': 'העמדה מפסידה: המשחק שלו.',
   'Critical moment: before you move, check his checks, captures and threats at the end of your line.': 'רגע קריטי: לפני שתזיז, תבדוק את השחים, הלקיחות והאיומים שלו בסוף הווריאנט שלך.',
   'What is he threatening? Tap the piece in danger.': 'על מה הוא מאיים? תלחץ על הכלי שבסכנה.',

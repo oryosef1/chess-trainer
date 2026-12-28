@@ -95,11 +95,12 @@ let index = null;
 export const byId = id => { if (!all) return null; if (!index) index = new Map(all.map(p => [p.id, p])); return index.get(id); };
 
 // Pick n puzzles having any of `themes`, near `target` rating, skipping ones in `seen`.
-export function pick({ themes = null, n = 10, target = 1500, spread = 150, seen = new Set(), long = false }) {
+// short: lines of exactly two moves of his, with no zugzwang (a beginner's calculation).
+export function pick({ themes = null, n = 10, target = 1500, spread = 150, seen = new Set(), long = false, short = false }) {
   const pool = themes ? [...new Set(themes.flatMap(t => byTheme[t] || []))] : all;
   for (let s = spread; s <= 800; s += 150) {
     const c = pool.filter(p => !seen.has(p.id) && Math.abs(p.rating - target) <= s &&
-      (long ? (p.themes.includes('long') || p.themes.includes('veryLong')) : !p.themes.includes('veryLong')));
+      (short ? p.moves.length === 4 && !p.themes.includes('zugzwang') : long ? (p.themes.includes('long') || p.themes.includes('veryLong')) : !p.themes.includes('veryLong')));
     if (c.length >= n || s >= 800) {
       for (let i = c.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [c[i], c[j]] = [c[j], c[i]]; }
       return c.slice(0, n);

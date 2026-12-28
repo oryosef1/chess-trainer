@@ -86,7 +86,7 @@ window.__appStarted = true;
 import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, resolveSet, classicBoard, LOOK_SET, skinOf, skinFontHref, skinBg } from './looks.js';
 import { initI18n, setLang, getLang, setNames, setOwnTexts, trNow, heHours, setName, oppName } from './i18n.js';
 import { initWords, WORDS_TO } from './words.js';
-import { day as planDay, followOn, shapeOf, weekFocus, learnedFirst, gameStart, wantsReview, FIVE_ITEMS, dayFacts, dayParts, keepDays } from './day.js';
+import { day as planDay, followOn, shapeOf, beginnerDay, weekFocus, learnedFirst, gameStart, wantsReview, FIVE_ITEMS, dayFacts, dayParts, keepDays } from './day.js';
 import { todayHtml, todayWaitHtml, playHtml, doneHtml, profileButton, backButton } from './todayui.js';
 import { poolSteps } from './todaywork.js';
 import * as GU from './gamesui.js';
@@ -2204,6 +2204,9 @@ function dayState() {
   goalFirst(queues, S.meta.weekGoal, weekKey()); // Your week's focus (js/weekly.js)
   const mustAll = must.map(x => { const [block, kind, mult] = MUST_AT[x.task.spar ? 'opspar' : x.key.startsWith('op:') ? 'op' : x.key] || ['tactics', 'puzzle', 1], todo = Math.max(0, x.task.target - focusDone(x)); return { x, id: 'must:' + x.key, block, kind, mult, n: todo * mult, todo, act: 'fz:' + x.key, label: x.task.label }; });
   const mustOpen = mustAll.filter(m => m.todo > 0);
+  // below 1000 the day holds less: fewer safety questions and one new opening line (js/day.js beginnerDay; Learn and Openings stay open)
+  const low = weakCoach(knownLevel() ?? myLevel()), shape = shapeOf(hours);
+  if (low) Object.assign(queues, beginnerDay(queues, { mustDos: mustOpen, minutes: noOnline() ? hours * 60 : shape.learn1 + shape.learn2, answered: ['bc', 'thr', 'rc', 'swap', 'bforce'].reduce((a, k) => a + (dl[k] || 0), 0), newMoves: newC }));
   // a dated prep may need more than Openings' share: the step grows to its new moves plus 10 minutes for the due cards (within Learn 1)
   const prepNeed = prepT && prepB.prep && !prepReview ? prepB.left * PL.paceOf(pace, 'newmove') / 60 : 0;
   // the day's rated games, the one to review, and the game rules (stop after 2 losses, a break after a loss): a choice per profile
@@ -2212,7 +2215,7 @@ function dayState() {
   const lg = S.games.find(g => !g.otb && !beforeProfile(g)), breakUntil = RULES && lg && S.cls[lg.id] && S.cls[lg.id].score === 0 && Date.now() - lg.end * 1000 < 3600e3 ? lg.end * 1000 + 3600e3 : 0;
   const gate = PL.ratedGate({ rules: RULES, lossRun: lossRunToday(), breakUntil, mustLeft: 0, lastUnreviewed: !!unrev });
   const skill = skillPlanEntry(must);
-  const input = () => ({ hours, queues, pace, mustDos: mustOpen, done: dl.blockSecs || {}, items: dl.blockItems || {}, reviewSecs: dl.reviewSecs || 0, reviewItems: dl.reviewItems || 0, prepNeed, skill,
+  const input = () => ({ hours, low, queues, pace, mustDos: mustOpen, done: dl.blockSecs || {}, items: dl.blockItems || {}, reviewSecs: dl.reviewSecs || 0, reviewItems: dl.reviewItems || 0, prepNeed, skill,
     games, last: unrev ? { ...dayGame(unrev), reviewed: false } : null, gate, breakUntil, learnedAt: (S.meta.learnDays || {})[today] || null,
     five: { on: (dl.five || 0) > (dl.full || 0), from: dl.fiveFrom || 0, items: itemsToday(dl) },
     waitFrom: (dl.waitFrom || 0) > (dl.waitStop || 0) && !games.some(g => g.end >= dl.waitFrom) ? dl.waitFrom : 0,   // (two stamps: daily counters merge by max)
@@ -8709,7 +8712,9 @@ function puzState() {
   S.meta.puz ||= { rating: start(), games: 0, solved: 0, seen: [] };
   S.meta.calc ||= { rating: start(), games: 0, solved: 0 };
   // a rating no answer has moved yet follows his games: the first visit may come before they are in; with nothing to go on, a beginner's
-  for (const r of [S.meta.puz, S.meta.calc]) if (!r.games) r.rating = start();
+  if (!S.meta.puz.games) S.meta.puz.rating = start();
+  // calculation: below 1000 it starts at his own level (the files start near 500), not at the puzzles' floor of 700
+  if (!S.meta.calc.games) S.meta.calc.rating = weakCoach(myLevel()) ? Math.max(500, Math.round(myLevel() / 50) * 50) : start();
   return S.meta.puz;
 }
 function markSeen(id) { const P = puzState(); P.seen.push(id); if (P.seen.length > 3000) P.seen.splice(0, P.seen.length - 3000); }
@@ -9010,7 +9015,7 @@ async function calcSession(n, onlyId = null, dueOnly = false) {
   if (!onlyId) { const cap = planTake('calc'); if (cap) n = cap.n; } // from Today's plan: its planned due puzzles
   // missed calculation puzzles that are due come first, then new ones
   const dueCalc = onlyId ? [] : dueItems('calc').map(it => PZ.byId(it.pid)).filter(Boolean).slice(0, n);
-  const list = onlyId ? [PZ.byId(onlyId)].filter(Boolean) : [...dueCalc, ...(!dueOnly && n - dueCalc.length > 0 ? PZ.pick({ n: n - dueCalc.length, target: C.rating, seen: new Set(puzState().seen), long: true }) : [])];
+  const list = onlyId ? [PZ.byId(onlyId)].filter(Boolean) : [...dueCalc, ...(!dueOnly && n - dueCalc.length > 0 ? PZ.pick({ n: n - dueCalc.length, target: C.rating, seen: new Set(puzState().seen), long: true, short: weakCoach(knownLevel() ?? myLevel()) }) : [])]; // (below 1000: two moves of his, not three)
   let i = 0, right = 0; const start = C.rating;
   if (list.length) paceStart('calc', list.length);
   let answered = 0; paceCount(() => answered);
@@ -11214,11 +11219,11 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
   if (resume) { const c = new Chess(); for (const san of resume.sans) { let mv; try { mv = c.move(san); } catch (e) { break; } hist.push({ fen: c.fen(), uci: mv.lan, san: mv.san, capture: !!mv.captured, check: /[+#]/.test(mv.san) }); } }
   const keepGame = () => {
     const sans = hist.slice(1).map(h => h.san);
-    if (persona) return persona.keep({ color, mode, clock, sans, myTime, hisTime, asked, spotted }); // a bot's game is kept by js/persbotui.js, beside the coach's
-    try { localStorage.setItem(coachKey(), JSON.stringify({ color, mode, routine, clock, sans, myTime, hisTime, at: Date.now() })); } catch (e) { /* no storage */ }
+    if (persona) return persona.keep({ color, mode, clock, sans, myTime, hisTime, asked, spotted, playOn }); // a bot's game is kept by js/persbotui.js, beside the coach's
+    try { localStorage.setItem(coachKey(), JSON.stringify({ color, mode, routine, clock, sans, myTime, hisTime, playOn, at: Date.now() })); } catch (e) { /* no storage */ }
   };
   const swings = [];
-  let asked = (resume && resume.asked) || 0, spotted = (resume && resume.spotted) || 0, busy = true, ended = false, retryUsed = false, mine = null, prevW = 50, decisive = 0;
+  let asked = (resume && resume.asked) || 0, spotted = (resume && resume.spotted) || 0, busy = true, ended = false, retryUsed = false, mine = null, prevW = 50, decisive = 0, playOn = !!(resume && resume.playOn); // playOn: a beginner plays his won game to the end
   // the opening book: your own repertoire tree. The engine plays its lines, and you are corrected when you leave yours.
   let bookTree = color === 'w' && hasRep() && !persona ? slotBook('w') : null, bookHere = null, bookLeft = null, bookPlan = null, checks = 0, checksRight = 0;
   const metLines = new Set();
@@ -11301,6 +11306,12 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     if (gameOver()) return;
     await myTurn();
   }
+  function offerPlayOn(won) {
+    prompt(won); say(''); $('#exp').innerHTML = carry && carry.html ? carry.html : '';
+    $('#gact').innerHTML = '<button type="button" class="alt" id="takewin">Take the win</button><button type="button" id="playon">Play on</button>';
+    $('#takewin').onclick = () => end(1, won);
+    $('#playon').onclick = () => { playOn = true; keepGame(); resignBar(); myTurn(); };
+  }
   async function myTurn() {
     busy = true;
     const top = hist[hist.length - 1];
@@ -11309,8 +11320,13 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     if (gone()) return;
     if (!mine.l.length) return stalled(() => myTurn());
     const w = winFor(mine.l[0], color);
-    if (w >= 97 || w <= 3) decisive++; else decisive = 0;
-    if (decisive >= 3 && myMoves() >= 10) return end(w >= 97 ? 1 : 0, w >= 97 ? 'Your advantage is decisive: the game is yours.' : 'The position is lost: the game goes to him.');
+    if (w <= 3 || (w >= 97 && !playOn)) decisive++; else decisive = 0;
+    if (decisive >= 3 && myMoves() >= 10) {
+      const won = 'Your advantage is decisive: the game is yours.';
+      if (w < 97) return end(0, 'The position is lost: the game goes to him.');
+      if (!weakCoach(knownLevel() ?? myLevel())) return end(1, won);
+      return offerPlayOn(won); // (below 1000: winning the won game is the thing to practise)
+    }
     $('#exp').innerHTML = carry && carry.html ? carry.html : '';
     if (carry && carry.t) say(carry.t, carry.cls); else say('');
     carry = null;
@@ -12338,7 +12354,7 @@ function focusCard(m, id = 'me-focus') {
     ${id === 'me-focus' ? '' : `<p class="note" style="margin-top:6px">${esc(SX.MUST_NOTE)}</p>`}</section>`;
 }
 function wireFocus(m) { for (const b of view.querySelectorAll('[data-fz]')) b.onclick = () => { const x = m.find(y => y.key === b.dataset.fz); if (x) x.task.start(); }; }
-// This week (the last 7 days, its dates shown) in three facts; it opens the report and the latest roast
+// This week (Sunday to Saturday, its dates shown) in three facts; it opens the report and the latest roast
 function weekCard(sn) {
   const a = sn.week, b = sn.prev, r = a.rating, f = SX.perGameText, rk = roastLatest();
   return PU.weekHtml({ range: rangeHtml(a.from, a.last), n: a.n, games: gamesWord(a.n), won: a.wins, drawn: a.draws, lost: a.losses0, pct: a.pct, from: r.from, to: r.to,
@@ -12862,7 +12878,7 @@ function vSkills(redraw = false) {
 }
 // the minutes a skill trained this week (daily().ss, kept in S.meta.hist), and a drill rating's change over 4 weeks (daily().rt)
 function skillMinutes(id) {
-  const w = SX.rollingWeek(Date.now(), 0), at = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
+  const w = SX.weekWindow(Date.now()), at = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
   let s = 0;
   for (const [k, h] of Object.entries(S.meta.hist || {})) if (h && h.ss && at(k) >= w.from && at(k) < w.to) s += h.ss[id] || 0;
   s += (daily().ss || {})[id] || 0;
