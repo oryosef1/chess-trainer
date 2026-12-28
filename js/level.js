@@ -28,3 +28,20 @@ export const weakCoach = level => level != null && level < WEAK_UNDER;
 export const weakStart = level => clamp(to50(level), WEAK_MIN, WEAK_UNDER);
 // after a game: score 1 = he won, 0 = he lost
 export const weakNext = (elo, score) => clamp(elo + (score === 1 ? 50 : score === 0 ? -50 : 0), WEAK_MIN, WEAK_MAX);
+
+// ---------- the drills ("Is it safe?", "His threats", "Count the swap", "Punish his mistake") ----------
+export const DRILL_MIN = 400, QUICK_ANSWERS = 12;
+// the rating a drill with no answers yet starts from: his puzzle rating once ten puzzles settled it, else his level; never above the usual
+export function drillStart(level, puz, usual) {
+  if (!isLow(level)) return usual;
+  const from = puz && puz.games >= 10 && puz.rating ? puz.rating : level;
+  return clamp(to50(from), DRILL_MIN, usual);
+}
+// The rating after an answer (`rate` is js/bc.js drillRate; D: { rating, games }). For a beginner: double steps for the first answers, and
+// a hand-made item, whose scale starts at about 1250, never counts as harder than he is (a miss would cost next to nothing and a right
+// answer lift him past what he can do). `real`: the item is a puzzle with a measured rating, which counts as it is.
+export function nextDrillRating(rate, level, D, itemR, ok, mult = 1, real = false) {
+  if (!isLow(level)) return rate(D.rating, D.games, itemR, ok, mult);
+  const r = rate(D.rating, D.games, real ? itemR : Math.min(itemR, D.rating), ok, mult * (D.games < QUICK_ANSWERS ? 2 : 1));
+  return Math.max(DRILL_MIN, r);
+}
