@@ -115,7 +115,7 @@ add(`${ph(0)} is checkmate.`, `${ph(0)} הוא מט.`);
 add(`Then ${ph(0)}.`, `אחר כך ${ph(0)}.`);
 add(`You must answer the check: ${ph(0)}.`, `אתה חייב לענות על השח: ${ph(0)}.`);
 add(`You take it: ${ph(0)}.`, `אתה לוקח אותו: ${ph(0)}.`);
-add(`You have to move it: ${ph(0)}.`, `אתה חייב להזיז אותו: ${ph(0)}.`);
+add(`You have to move it: ${ph(0)}.`, `אתה חייב להזיז את הכלי: ${ph(0)}.`);
 add(`You play ${ph(0)}.`, `אתה משחק ${ph(0)}.`);
 {
   // his move: [takes your P] and [gives check and also hits your ... | gives check | attacks your ...]

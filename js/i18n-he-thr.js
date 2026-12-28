@@ -28,7 +28,7 @@ export const HE_THR = {
   '⟦0⟧ is not a capture or a check, but after it he wins a piece.': '⟦0⟧ הוא לא לקיחה ולא שח, אבל אחריו הוא זוכה בכלי.',
   "⟦0⟧ is not a capture or a check, but after it he wins a rook's worth of material.": '⟦0⟧ הוא לא לקיחה ולא שח, אבל אחריו הוא זוכה בחומר בשווי צריח.',
   "⟦0⟧ is not a capture or a check, but after it he wins a queen's worth of material.": '⟦0⟧ הוא לא לקיחה ולא שח, אבל אחריו הוא זוכה בחומר בשווי מלכה.',
-  'His last move brought his ⟦0⟧ to ⟦1⟧. From there it hits your ⟦2⟧ on ⟦3⟧.': 'המסע האחרון שלו הביא את ה⟦0⟧ שלו ל־⟦1⟧. משם הוא תוקף את ה⟦2⟧ שלך ב־⟦3⟧.',
+  'His last move brought his ⟦0⟧ to ⟦1⟧. From there it hits your ⟦2⟧ on ⟦3⟧.': 'המסע האחרון שלו הביא את ה⟦0⟧ שלו ל־⟦1⟧. משם יש תקיפה על ה⟦2⟧ שלך ב־⟦3⟧.',
   'His last move opened a line for his ⟦0⟧ on ⟦1⟧.': 'המסע האחרון שלו פתח קו ל⟦0⟧ שלו ב־⟦1⟧.',
   'His last move took a piece that guarded your ⟦0⟧ on ⟦1⟧.': 'המסע האחרון שלו לקח כלי ששמר על ה⟦0⟧ שלך ב־⟦1⟧.',
   'The threat was there before his last move too.': 'האיום היה שם גם לפני המסע האחרון שלו.',

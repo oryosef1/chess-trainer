@@ -738,7 +738,7 @@ export const HE_STARTER = {
  "Black's ⟦0⟧ on ⟦1⟧ attacks your ⟦2⟧ on ⟦3⟧. Which move is right?": "ה⟦0⟧ של השחור ב־⟦1⟧ תוקף את ה⟦2⟧ שלך ב־⟦3⟧. איזה מסע נכון?",
  "Right. The ⟦0⟧ is guarded, and a new piece is out.": "נכון. ה⟦0⟧ מוגן, והוצאת כלי חדש.",
  "A good square, but the ⟦0⟧ does not guard ⟦1⟧ from there: ...⟦2⟧ wins the ⟦3⟧.": "משבצת טובה, אבל ה⟦0⟧ לא שומר משם על ⟦1⟧: ...⟦2⟧ זוכה ב⟦3⟧.",
- "...⟦0⟧, and your ⟦1⟧ has to take back. Then ...⟦2⟧ attacks your ⟦3⟧ on ⟦4⟧ and wins it.": "...⟦0⟧, וה⟦1⟧ שלך חייב לקחת בחזרה. אחר כך ...⟦2⟧ תוקף את ה⟦3⟧ שלך ב־⟦4⟧ וזוכה בו.",
+ "...⟦0⟧, and your ⟦1⟧ has to take back. Then ...⟦2⟧ attacks your ⟦3⟧ on ⟦4⟧ and wins it.": "...⟦0⟧, וה⟦1⟧ שלך חייב לקחת בחזרה. אחר כך ...⟦2⟧ תוקף את ה⟦3⟧ שלך ב־⟦4⟧ וזוכה בכלי.",
  "You have two pawns in the centre and more space. Next come ⟦0⟧ and castling. If Black attacks ⟦1⟧ with ...⟦2⟧, push past him with ⟦3⟧. Before that, keep the ⟦4⟧ on ⟦5⟧: a ⟦6⟧ that runs ahead alone gets lost.": "יש לך שני רגלים במרכז ויותר מקום. עכשיו באים ⟦0⟧ והצרחה. אם השחור תוקף את ⟦1⟧ עם ...⟦2⟧, תעקוף אותו עם ⟦3⟧. עד אז תשאיר את ה⟦4⟧ ב־⟦5⟧: ⟦6⟧ שרץ קדימה לבד הולך לאיבוד.",
  "Black plays ...⟦0⟧. What do you ask yourself first?": "השחור משחק ...⟦0⟧. מה תשאל את עצמך קודם?",
  "Is my ⟦0⟧ on ⟦1⟧ guarded?": "האם ה⟦0⟧ שלי ב־⟦1⟧ מוגן?",

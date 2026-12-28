@@ -365,7 +365,7 @@ export const HE_DRAGON = {
  "Castle. Your ⟦0⟧ is safe and the dragon ⟦1⟧ is ready.": "תצריח. ה⟦0⟧ שלך בטוח וה⟦1⟧ הדרקוני מוכן.",
  "Bring the ⟦0⟧ to ⟦1⟧, where it hits ⟦2⟧. This is the main way to fight the bind.": "תביא את ה⟦0⟧ ל־⟦1⟧, שם הוא תוקף את ⟦2⟧. זו הדרך העיקרית להילחם בכבל.",
  "Stop ⟦0⟧-⟦1⟧ and take space on the queenside.": "תעצור את ⟦0⟧־⟦1⟧ ותיקח מקום באגף המלכה.",
- "A great square for the ⟦0⟧. It hits ⟦1⟧ and is hard to move away.": "משבצת מצוינת ל⟦0⟧. הוא תוקף את ⟦1⟧ וקשה להזיז אותו משם.",
+ "A great square for the ⟦0⟧. It hits ⟦1⟧ and is hard to move away.": "משבצת מצוינת ל⟦0⟧: יש משם תקיפה על ⟦1⟧, וקשה לגרש משם את ה⟦0⟧.",
  "White castled and holds the bind. How do you free your game?": "הלבן הצריח ומחזיק את הכבל. איך משחררים את המשחק?",
  "Right. The ⟦0⟧ goes to ⟦1⟧ and hits ⟦2⟧, and your ⟦3⟧ gets the long diagonal.": "נכון. ה⟦0⟧ הולך ל־⟦1⟧ ותוקף את ⟦2⟧, וה⟦3⟧ שלך מקבל את האלכסון הארוך.",
  "This loses a piece. After ⟦0⟧ White is far ahead.": "זה מפסיד כלי. אחרי ⟦0⟧ הלבן מקדים בהרבה.",

@@ -33,6 +33,7 @@ export const HE_CALC = {
   'Before every move, ask: what are his checks and captures after my move?': 'לפני כל מסע תשאל: מהם השחים והלקיחות שלו אחרי המסע שלי?',
   'Done': 'סיום',
   'Another ⟦0⟧': 'עוד ⟦0⟧',
+  '⟦0⟧ mixed puzzles': '⟦0⟧ חידות מעורבות',
   'Next': 'הבא',
   'Forcing moves first': 'קודם מסעים כופים',
   'Find every check and capture': 'מצא כל שח וכל לקיחה',

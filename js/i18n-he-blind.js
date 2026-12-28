@@ -43,7 +43,7 @@ export const HE_BLIND = {
   'Bishop from ⟦0⟧ to ⟦1⟧: the fewest moves?': 'רץ מ־⟦0⟧ ל־⟦1⟧: מהו מספר המסעים הקטן ביותר?',
   'Can the ⟦0⟧ on ⟦1⟧ reach ⟦2⟧ in one move?': 'האם ה⟦0⟧ ב־⟦1⟧ יכול להגיע ל־⟦2⟧ במסע אחד?',
   'Can the ⟦0⟧ on ⟦1⟧ reach ⟦2⟧ in two moves?': 'האם ה⟦0⟧ ב־⟦1⟧ יכול להגיע ל־⟦2⟧ בשני מסעים?',
-  'Which of these squares can the ⟦0⟧ on ⟦1⟧ reach in exactly two moves?': 'לאילו מהמשבצות האלה יכול ה⟦0⟧ ב־⟦1⟧ להגיע בדיוק בשני מסעים?',
+  'Which of these squares can the ⟦0⟧ on ⟦1⟧ reach in exactly two moves?': 'לאילו מהמשבצות האלה אפשר להגיע עם ה⟦0⟧ מ־⟦1⟧ בדיוק בשני מסעים?',
   'What is on ⟦0⟧?': 'מה נמצא ב־⟦0⟧?',
   'Which piece can take on ⟦0⟧?': 'איזה כלי יכול לקחת ב־⟦0⟧?',
   'White Pawn': 'רגלי לבן', 'White Knight': 'פרש לבן', 'White Bishop': 'רץ לבן', 'White Rook': 'צריח לבן', 'White Queen': 'מלכה לבנה', 'White King': 'מלך לבן',
