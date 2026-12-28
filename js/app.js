@@ -10807,12 +10807,11 @@ const lerp = (x, pts) => { if (x <= pts[0][0]) return pts[0][1]; for (let i = 1;
 const winForElo = e => Math.round(lerp(e, WIN_ELO));
 const eloForWin = w => lerp(-w, WIN_ELO.map(([e, x]) => [-x, e]));
 // your own level: the middle of your recent game ratings, else what you said at setup
-const myLevel = () => ratedLevel(SX.onSite(resGames(S.games), mainSite()).slice(0, 30).map(g => g.myElo), S.meta.selfRating);
+const myLevel = (self = S.meta.selfRating) => ratedLevel(SX.onSite(resGames(S.games), mainSite()).slice(0, 30).map(g => g.myElo), self);
 // the coach starts a little above your level, then moves with your results
 const coachWindow = () => S.meta.coachWindow ?? (myLevel() ? winForElo(myLevel() + 100) : 60);
 // his level where it is known (js/level.js), and the weak coach's rating when he is under 1000 (else null): it follows his games
-const myElos = () => SX.onSite(resGames(S.games), mainSite()).slice(0, 30).map(g => g.myElo);
-const knownLevel = () => playerLevel({ elos: myElos(), self: S.meta.selfRating, unrated: S.meta.unrated, puz: S.meta.puz });
+const knownLevel = () => playerLevel({ elos: [myLevel(null)], self: S.meta.selfRating, unrated: S.meta.unrated, puz: S.meta.puz });   // (myLevel(null): what his games alone say)
 const weakElo = () => { const l = knownLevel(); return weakCoach(l) ? S.meta.coachWeak || weakStart(l) : null; };
 const coachStrength = () => { const e = weakElo(); if (e) return `about ${e}`; const w = coachWindow(); return w <= 3 ? 'near full strength' : `about ${Math.round(eloForWin(w) / 50) * 50}`; };
 // an unfinished coach game is kept on this device, so leaving (or the phone closing the app) doesn't lose it
