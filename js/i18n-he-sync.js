@@ -82,6 +82,7 @@ export const HE_SYNC = {
   '⟦0⟧ of ⟦1⟧ without a clear blunder.': '⟦0⟧ מתוך ⟦1⟧ בלי טעות גסה ברורה.', 'Blunders to fix: ⟦0⟧.': 'טעויות גסות לתיקון: ⟦0⟧.',
   'The engine stopped.': 'המנוע נעצר.',
   '⟦0⟧ of ⟦1⟧ games are added; the rest are waiting and go on when it is back.': '⟦0⟧ מתוך ⟦1⟧ משחקים נוספו; השאר מחכים וימשיכו כשהמנוע יחזור.',
+  'The game is not added yet; it is waiting and goes on when it is back.': 'המשחק עוד לא נוסף; הוא מחכה וימשיך כשהמנוע יחזור.',
   'Review the newest game': 'סקור את המשחק החדש ביותר',
   'Learn the answer': 'למד את התשובה', 'Learn the answers': 'למד את התשובות',
   "Your opponent played a move your lines don't cover.": 'היריב שלך שיחק מסע שהווריאנטים שלך לא מכסים.',

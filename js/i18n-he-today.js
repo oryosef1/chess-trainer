@@ -88,7 +88,7 @@ export const HE_TODAY = {
   'Back to Today': 'חזרה להיום',
   'Review:': 'חזרה:', 'Lucena': "לוצ'נה", 'Philidor': 'פילידור',
   '⟦0⟧ of ⟦1⟧ done on the first try': '⟦0⟧ מתוך ⟦1⟧ הצליחו בניסיון הראשון',
-  '⟦0⟧ of ⟦1⟧ found': '⟦0⟧ מתוך ⟦1⟧ נמצאו', '⟦0⟧ of ⟦1⟧ lines right': '⟦0⟧ מתוך ⟦1⟧ וריאנטים נכונים',
+  '⟦0⟧ of ⟦1⟧ found': '⟦0⟧ מתוך ⟦1⟧ נמצאו', '⟦0⟧ of ⟦1⟧ lines right': '⟦0⟧ מתוך ⟦1⟧ וריאנטים נכונים', 'The one line: ⟦0⟧ of ⟦1⟧ right': 'הווריאנט היחיד: ⟦0⟧ מתוך ⟦1⟧ נכון',
   'when the check ends, tap to review it.': 'כשהבדיקה תסתיים, תלחץ כדי לסקור אותו.',
   'review it before your next game.': 'תסקור אותו לפני המשחק הבא.',
   'the review comes next.': 'אחר כך מגיעה הסקירה.',

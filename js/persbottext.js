@@ -24,7 +24,7 @@ export const T = {
   badName: 'Type a Chess.com username: letters, numbers, - and _ only.',
   // building
   getting: 'Getting his games…',
-  building: n => `Building his book from ${n} games…`,
+  building: n => (n === 1 ? 'Building his book from one game…' : `Building his book from ${n} games…`),
   noPlayer: 'No Chess.com player with that username',
   chessAnswered: n => `Chess.com answered ${n}`,
   offline: 'Could not reach Chess.com. Check the connection and try again.',

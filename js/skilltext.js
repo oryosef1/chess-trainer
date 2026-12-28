@@ -19,14 +19,15 @@ export const K = {
   reading: (k, n) => `Reading your games: ${k} of ${n}`,
   // Me's compact card
   sumLevel: 'Every skill at your level', sumBelow: 'Below your level:', sumAbove: 'Above your level:', sumFew: 'Not enough games yet',
-  sumConv: (w, n) => `Converting: won ${w} of ${n} winning games`,
+  sumConv: (w, n) => (n === 1 ? (w ? 'Converting: you won your one winning game' : 'Converting: you did not win your one winning game') : `Converting: won ${w} of ${n} winning games`),
   meOpen: 'Every skill, its trend and the games behind it',
   // the day plan
   weekChip: 'Skill of the week:', weekWhy: 'Your skill of the week comes first.', weekTag: 'Skill of the week',
   // the detail
   gap: (D, se) => `${gapWords(D)}, ±${Math.round(se)}`,
   playsLike: r => `plays like ${r}`,
-  winConv: (w, n, d) => `Won ${w} of ${n} winning games (drew ${d})`,
+  winConv: (w, n, d) => (n === 1 ? (w ? 'You won your one winning game' : d ? 'You drew your one winning game' : 'You did not win your one winning game')
+    : `Won ${w} of ${n} winning games (drew ${d})`),
   thrownN: (n, l, d) => `${n} thrown ${P(n, 'win', 'wins')}: ${l} lost, ${d} drawn`,
   chartT: 'The gap at each week end', chartConv: 'Won at each week end', chartLevel: 'your level', chartNone: 'The trend starts once a week end has 15 games of this skill.',
   howT: 'How it is measured',
@@ -142,6 +143,7 @@ export function allSamples() {
     K.chartT, K.chartConv, K.chartLevel, K.chartNone, K.howT, K.gamesT, K.gamesSub, K.thrownSub, K.noGames, K.movesT, K.movesGames, K.trainNone, K.trainers, K.insT, K.train, K.noTask,
     ...Object.values(WORD), ...Object.values(SKILL_NAMES), ...Object.values(HOW), ...Object.values(TRAINERS).flat(), ...Object.values(RATING_OF).map(x => x[1]), ...Object.values(THROWN_KIND), ...Object.values(K.res)];
   for (const n of [1, 7]) out.push(K.convRow(n, 9), K.recheck(n), K.reading(n, 12), K.sumConv(n, 9), K.winConv(n, 9, 2), K.thrownN(n, 3, 2), K.record(n, 5, 2), K.trainMin(n), K.playsLike(1636), ...Object.values(WINDOW).map(f => f(n)));
+  out.push(K.sumConv(0, 1), K.sumConv(1, 1), K.winConv(1, 1, 0), K.winConv(0, 1, 1), K.winConv(0, 1, 0)); // (one winning game has its own words)
   out.push(K.gap(-74, 49), K.gap(40, 30), K.gap(0.2, 30), K.lossVs(23.4, 4), K.rateCh(40), K.rateCh(-12));
   out.push(K.sumRating(1710), K.fewHint(15, 4), K.steady, K.noise, K.noTrend, K.evT, K.evNone, K.evSub, K.evSubConv, K.evSlip, K.trainThis, K.trainsLine, K.todayNone, K.fullPic, K.helpAria, K.openAria,
     ...Object.values(K.conf), ...Object.values(MEAN), ...Object.values(EV_TAG));

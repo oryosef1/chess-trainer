@@ -36,3 +36,31 @@ test('a queen sentence leaves what is about another piece alone', async () => {
   assert.equal(q('ה⟦0⟧ שלך שוב חופשי.'), 'ה⟦0⟧ שלך שוב חופשית.');
   assert.equal(q('ה⟦0⟧ שלך מצטרף.'), 'ה⟦0⟧ שלך מצטרפת.');
 });
+
+test('after "עומד" the word for how she stands is an adverb and stays as it is', async () => {
+  const { queenFix } = await import('../js/i18n.js');
+  const q = t => queenFix(t, ['queen']);
+  assert.equal(q('ה⟦0⟧ של השחור עומדת מצוין במרכז.'), 'ה⟦0⟧ של השחור עומדת מצוין במרכז.');
+  assert.equal(q('ה⟦0⟧ עומד מצוין.'), 'ה⟦0⟧ עומדת מצוין.');
+  assert.equal(q('ה⟦0⟧ מצוין.'), 'ה⟦0⟧ מצוינת.');
+  const bad = Object.values(HE).filter(v => /⟦\d+⟧/.test(v)).map(v => queenFix(v, Array(12).fill('queen'))).filter(v => /עומדת (?:מצוינת|טובה|גרועה|רעה|חזקה)(?![א-ת])/.test(v));
+  assert.deepEqual(bad, []);
+});
+
+// Sentences with a count that can be one: one has words of its own, never "1" before a plural noun.
+test('a count of one has its own sentence, in English and in Hebrew', async () => {
+  const { K } = await import('../js/skilltext.js');
+  const { T } = await import('../js/persbottext.js');
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const inApp = ['One endgame position you misplayed: win or hold it now', 'one move left to make a capture or a pawn move', 'Prep: one new move today',
+    'Prep: one new move today (game in ${d} days)', "won't fit before the game: ${", 'The one line: ${right} of 1 right',
+    'The game is not added yet; it is waiting and goes on when it is back.', 'Your one costly move:'];
+  assert.deepEqual(inApp.filter(s => !app.includes(s)), []);
+  const lines = ['One endgame position you misplayed: win or hold it now', '50-move rule: one move left to make a capture or a pawn move, or the game is a draw.',
+    'Prep: one new move today', 'Prep: one new move today (game in 3 days)', "Prep: new today: 1; won't fit before the game: 4. Learn the main lines first.",
+    'The one line: 1 of 1 right', 'The one line: 0 of 1 right', 'The game is not added yet; it is waiting and goes on when it is back.', 'Your one costly move:',
+    K.sumConv(1, 1), K.sumConv(0, 1), K.winConv(1, 1, 0), K.winConv(0, 1, 1), K.winConv(0, 1, 0), T.building(1)];
+  for (const en of lines) assert.ok(!/(?:^|[^\d-])1 (?:\w+ )?(?:games|lines|positions|moves)/.test(en), en);
+  for (const he of lines.map(say)) assert.ok(!/(?:^|[^\d])1 (?:ה)?(?:מסעים|משחקים|עמדות|ימים|וריאנטים)|(?:אחת|אחד) (?:סיום|חדשים|לעשות משחקים|מנצחים)/.test(he), he);
+});

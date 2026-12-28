@@ -7,6 +7,7 @@ export const HE_GAPS = {
   "Loading your progress: ⟦0⟧ games, ⟦1⟧ reviews, ⟦2⟧ deck…": "טוען את ההתקדמות שלך: משחקים ⟦0⟧, סקירות ⟦1⟧, חפיסה ⟦2⟧…",
   "Playing on after ⟦0⟧": "ממשיכים לשחק אחרי ⟦0⟧",
   "⟦0⟧-move rule: ⟦1⟧ moves left to make a capture or a ⟦2⟧ move, or the game is a draw.": "חוק ⟦0⟧ המסעים: נשארו ⟦1⟧ מסעים לעשות לקיחה או מסע ⟦2⟧, אחרת המשחק תיקו.",
+  "⟦0⟧-move rule: one move left to make a capture or a ⟦1⟧ move, or the game is a draw.": "חוק ⟦0⟧ המסעים: נשאר מסע אחד לעשות לקיחה או מסע ⟦1⟧, אחרת המשחק תיקו.",
   "Endgame tablebase (perfect play): before your move this was winning. After ⟦0⟧ it is a draw.": "טבלת הסיומים (משחק מושלם): לפני המסע שלך זה היה מנצח. אחרי ⟦0⟧ זה תיקו.",
   "Endgame tablebase (perfect play): before your move this was winning. After ⟦0⟧ it is lost.": "טבלת הסיומים (משחק מושלם): לפני המסע שלך זה היה מנצח. אחרי ⟦0⟧ זה מפסיד.",
   "Endgame tablebase (perfect play): before your move this was a draw. After ⟦0⟧ it is lost.": "טבלת הסיומים (משחק מושלם): לפני המסע שלך זה היה תיקו. אחרי ⟦0⟧ זה מפסיד.",
