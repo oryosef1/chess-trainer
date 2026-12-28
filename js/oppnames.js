@@ -19,7 +19,7 @@ export function nameAll(games, names) {
   return n;
 }
 
-export const wanting = g => !g.opp && !!g.end && !g.pending && g.site !== 'lichess' && !String(g.id).startsWith('li-');
+export const wanting = g => !g.opp && !g.otb && !!g.end && !g.pending && g.site !== 'lichess' && !String(g.id).startsWith('li-'); // (otb: he left the name empty; no site knows it)
 const ym = t => { const d = new Date(t * 1000); return `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`; };
 const EDGE_S = 36 * 3600; // (a month file may go by another time zone's date: a game near the turn of a month is looked for on both sides)
 export const monthsOf = g => [ym(g.end), ym(g.end - EDGE_S), ym(g.end + EDGE_S)];

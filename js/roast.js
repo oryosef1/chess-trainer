@@ -228,20 +228,20 @@ export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book =
 
   /* 6. tilt: games that started within 30 minutes after the end of a loss (the loss may be last week's) */
   {
-    const idx = new Map(allR.map((g, i) => [g.id, i])), tilt = [];
+    const sited = allR.filter(g => !g.otb), idx = new Map(sited.map((g, i) => [g.id, i])), tilt = []; // (a game typed by hand has no time of play)
     let quick = null;
     for (const g of rgs) {
-      const i = idx.get(g.id), prev = i > 0 ? allR[i - 1] : null, st = startOf(g);
+      const i = idx.get(g.id), prev = i > 0 ? sited[i - 1] : null, st = startOf(g);
       if (!prev || st == null || scoreOf(prev, cls) !== 0) continue;
       const gap = st - prev.end;
       if (gap <= 1800) { tilt.push(g); const mins = Math.max(0, Math.round(gap / 60)); if (quick == null || mins < quick) quick = mins; }
     }
-    const others = rgs.filter(g => !tilt.includes(g));
+    const others = rgs.filter(g => !g.otb && !tilt.includes(g));
     if (tilt.length >= 3 && others.length) {
       const p = 100 * avg(tilt.map(g => sc.get(g.id))), q = 100 * avg(others.map(g => sc.get(g.id))), gap = Math.round(q) - Math.round(p), sit = gap >= 5 ? 'tilt.worse' : gap <= -5 ? 'tilt.ok' : 'tilt.even';
       const line = say(sit, seed('tilt'), { n: tilt.length, p: pct(p), q: pct(q), t: 30 });
       cards.push({ id: 'tilt', big: { n: tilt.length, unit: 'u.tilt' }, line, sit, tilt: tilt.map(g => g.id), p: Math.round(p), q: Math.round(q), stats: [{ text: pct(p), label: 'afterLoss' }, { text: pct(q), label: 'theRest' }],
-        facts: [{ t: 'f.tiltN', a: tilt.length, b: rgs.length }, ...(quick != null && quick >= 1 ? [quick === 1 ? { t: 'f.restart1' } : { t: 'f.restart', a: quick }] : [])] });
+        facts: [{ t: 'f.tiltN', a: tilt.length, b: rgs.filter(g => !g.otb).length }, ...(quick != null && quick >= 1 ? [quick === 1 ? { t: 'f.restart1' } : { t: 'f.restart', a: quick }] : [])] });
     }
   }
 
