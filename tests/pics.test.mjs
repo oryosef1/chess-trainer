@@ -104,7 +104,7 @@ test('the service worker caches the pictures when first used (ART, kept), never 
   assert.match(pick, /img\\\/\(\?:stickers\|crests\|mascot\)\\\/[^?]*\? cacheFirstArt\(req\)/, 'the three folders go to cacheFirstArt');
   assert.equal((/const V = '([\w-]+)'/.exec(sw) || [])[1], VJS, 'sw.js V is js/version.js V'); assert.equal((/const ART = '([\w-]+)'/.exec(sw) || [])[1], 'art-ct-4');
   const html = read('index.html');
-  assert.ok(html.includes('<link rel="modulepreload" href="js/pics.js">') && html.includes('<link rel="stylesheet" href="css/pics.css">'));
+  assert.ok(html.includes(`<link rel="modulepreload" href="js/pics.js?v=${VJS}">`) && html.includes('<link rel="stylesheet" href="css/pics.css">'));
 });
 
 test('the styles: frames and borders are tokens; the switch hides the coach; the mascot keeps its colours', () => {

@@ -31,7 +31,7 @@ test('the words and the names are the spec\'s', () => {
 test('the new files are in sw.js SHELL and index.html preloads the ones js/app.js imports', () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   for (const f of ['./js/skills.js', './js/skilltext.js', './js/skillwork.js', './js/i18n-he-skills.js']) assert.ok(sw.includes(`'${f}'`), f);
-  for (const f of ['js/skills.js', 'js/skilltext.js']) assert.ok(html.includes(`<link rel="modulepreload" href="${f}">`), f);
+  for (const f of ['js/skills.js', 'js/skilltext.js']) assert.match(html, new RegExp(`<link rel="modulepreload" href="${f}\\?v=ct-v\\d+">`), f);
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), he = readFileSync(new URL('../js/i18n-he.js', import.meta.url), 'utf8');
   assert.match(app, /from '\.\/skilltext\.js'/); assert.match(he, /from '\.\/i18n-he-skills\.js'/); assert.match(he, /Object\.assign\(S, HE_SKILLS\)/);
 });

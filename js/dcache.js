@@ -42,7 +42,7 @@ let codeKeyP = null;
 // the key of the code as this page runs it (the modules' text as the page loaded it: from the version's cache, or the browser's). Rejects when its
 // js/version.js is another version's than the one running: the other texts may then not be this page's code.
 export function codeKey(base = '') {
-  return codeKeyP ||= Promise.all([...CODE, VERSION].map(f => text(base + f, 'force-cache'))).then(ts => {
+  return codeKeyP ||= Promise.all([...CODE, VERSION].map(f => text(`${base}${f}?v=${V}`, 'force-cache'))).then(ts => {
     if (versionIn(ts.pop()) !== V) throw new Error('another version of the code');
     return hash(ts.join('\n\u0000\n'));
   });

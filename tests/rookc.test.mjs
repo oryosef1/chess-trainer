@@ -320,7 +320,7 @@ test('the new files are in sw.js SHELL, js/app.js imports them, and index.html p
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   for (const f of ['./js/rookc.js', './js/rookcui.js', './js/rookcdata.js', './js/rookccards.js', './js/rookctext.js', './js/i18n-he-rookc.js', './data/rookc-tb.json']) assert.ok(sw.includes(`'${f}'`), f);
-  for (const f of ['js/rookcui.js', 'js/rookc.js', 'js/rookcdata.js', 'js/rookccards.js', 'js/rookctext.js']) assert.ok(html.includes(`<link rel="modulepreload" href="${f}">`), f);
+  for (const f of ['js/rookcui.js', 'js/rookc.js', 'js/rookcdata.js', 'js/rookccards.js', 'js/rookctext.js']) assert.match(html, new RegExp(`<link rel="modulepreload" href="${f}\\?v=ct-v\\d+">`), f);
   assert.match(app, /from '\.\/rookcui\.js'/);
   assert.match(readFileSync(new URL('../js/i18n-he.js', import.meta.url), 'utf8'), /Object\.assign\(S, HE_ROOKC\)/);
 });

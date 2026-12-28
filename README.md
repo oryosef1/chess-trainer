@@ -434,7 +434,7 @@ be played to its end with the cached moves alone, the Philidor hint holds when f
 ## The service worker (sw.js): one complete version
 
 The rule: an installed app starts from one complete saved version, never from a mix of old and new files, and never from the network.
-(`tests/swnet.test.mjs`, `tests/stamp.test.mjs`, `e2e/boot72.mjs`.)
+(`tests/swnet.test.mjs`, `tests/stamp.test.mjs`, `e2e/boot72.mjs`, `e2e/relmix.mjs`.)
 
 - **The page and code** (every `SHELL` file and every navigation) come from the cache of the worker's version, `ct-vN`, at once. A file the
   cache does not hold comes from the network, the whole body under a limit (20 s without a byte, 120 s in all).
@@ -466,6 +466,17 @@ The rule: an installed app starts from one complete saved version, never from a 
   most), so an offline start right after an update has them. One that does not arrive does not fail the update: the page fetches it again when
   idle.
 
+**One page, one release** (`e2e/relmix.mjs`, in WebKit). Safari hands a page the modules it still has in memory, by address, without asking
+the worker: after an update a reload ran the old `js/app.js` beside new files. So every release asks for its modules under its own addresses.
+`tools/stamp.mjs` writes into `index.html` and `game.html` the release (`window.__page`), an import map (`./js/x.js` to `./js/x.js?v=ct-vN`,
+every `js/` and `lib/` module of `SHELL`) and `?v=ct-vN` on the preloads and the entry script. It needs nothing of the page that reloads, so it
+holds for every older release. The caches keep their files without the query. A mix that happens all the same is noticed three ways: the worker
+answers `?v=` only with that release's bytes and else marks the file (`self.__ctMix()`), the start compares `js/version.js` with `__page`, and
+an import that does not fit is caught by its message in each browser's words. The page repairs itself once a tab (`sessionStorage ctFixed`), then
+shows the card. Safari before 16.4 has no import maps: there the page fetches its modules again before a repair or a start after a change.
+Never load a module by an address the map cannot see (a query of its own, a path built as a string). Workers get no import map: they ask for
+plain addresses.
+
 | State | What a page gets | Changing version | Offline |
 |---|---|---|---|
 | No worker (first visit, a reload past it, a browser without one) | the server's files (the browser may keep one for 10 minutes). The worker is registered after the first screen | a reload reads the server | does not open. A stylesheet or script that never answers: after 8 s a card with a button, in his language |
@@ -492,8 +503,9 @@ a read 3 s at most (the unsent changes stay in it, and a later start merges them
 **Release**, in this order:
 
 1. Bump `V` in `sw.js` and `js/version.js` (every release: an installed app takes new files only with a new `V`).
-2. `node tools/stamp.mjs` writes `shell.json` (the hash of every `SHELL` and data file). Commit it with the release. Any later change to a
-   listed file needs a new stamp.
+2. `node tools/stamp.mjs` writes the release into the two pages and then `shell.json` (the hash of every `SHELL` and data file). Commit them
+   with the release. Any later change to a listed file needs a new stamp. After adding a module to `SHELL`, `node tools/stamp.mjs --pages`
+   writes the pages alone (`tests/shell.test.mjs` fails until it is run).
 3. `node tools/stamp.mjs --check`, the last thing before the push. It reads the commit (`HEAD`), not the files on disk, and fails when
    `origin/main` is missing, `V` is not newer than its `V`, `sw.js` and `js/version.js` differ, `shell.json` is not what the commit's files are,
    or anything is uncommitted.

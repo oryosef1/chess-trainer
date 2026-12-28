@@ -151,7 +151,9 @@ test('index.html preloads every module of js/app.js\'s import graph, and nothing
   };
   visit('js/app.js');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const pre = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map(m => m[1]);
+  // (the app's own modules are preloaded under this release's address, ?v=, as the import map says it: tests/shell.test.mjs)
+  const V = /const V = '([^']+)'/.exec(readFileSync(new URL('../sw.js', import.meta.url), 'utf8'))[1];
+  const pre = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map(m => (/^https?:/.test(m[1]) ? m[1] : (assert.ok(m[1].endsWith('?v=' + V), m[1]), m[1].slice(0, -('?v=' + V).length))));
   assert.deepEqual(new Set(pre), new Set([...seen, ...ext]));
   assert.equal(pre.length, seen.size + ext.size);
   assert.ok(![...seen].some(f => /i18n-he/.test(f)));
