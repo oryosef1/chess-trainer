@@ -6,6 +6,7 @@
 //   idle      nothing is touched for a minute: nobody writes
 //   lagging   the computer's listener hears nothing: its save reads the server all the same and carries the phone's
 //   offline   the computer goes offline, answers, the phone answers, the computer comes back: both are kept
+//   shown     a list page left open shows what the other device did, untouched, with its folds and its place as they were
 //   CT_E2E=listen node e2e/run.mjs
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -134,6 +135,21 @@ export async function listen({ url, browser: given } = {}) {
     check(s.games === 2 && s.solved === 2 && await pc.board() === before, `offline, then online: both are kept, the board where it was (${JSON.stringify(s)})`);
     await phone.answer(); const t = await settled(A, [phone, pc]);
     check(t.games === 3 && t.solved === 3, `offline, then online: the phone's next answer keeps the computer's (${JSON.stringify(t)})`);
+    await A.close();
+  });
+
+  await run('shown', async () => {
+    const A = await account(), phone = await A.device(true), other = await A.device(true), p = other.page;
+    await p.evaluate(() => { location.hash = 'puzzles'; }); await sleep(2000);
+    await p.evaluate(() => { for (const d of document.querySelectorAll('#view details')) d.open = true; }); await sleep(300);
+    await p.evaluate(() => window.scrollTo(0, 250)); await sleep(500);
+    const look = () => p.evaluate(() => ({ text: document.querySelector('#view').innerText, folds: [...document.querySelectorAll('#view details')].map(d => d.open), y: Math.round(window.scrollY) }));
+    const was = await look();
+    await phone.answer(); await settled(A, [phone]); await sleep(4000);
+    const now = await look();
+    check(now.text !== was.text, 'a list page left open shows what the other device did, untouched');
+    check(was.folds.length > 0 && was.y > 0 && JSON.stringify(now.folds) === JSON.stringify(was.folds) && Math.abs(now.y - was.y) < 2, `its folds and its place are as they were (${JSON.stringify([was.folds, was.y, now.folds, now.y])})`);
+    await p.screenshot({ path: join(dir, 'listen-shown.png') });
     await A.close();
   });
 

@@ -1644,10 +1644,10 @@ addEventListener('scroll', () => { if (placeKey !== null && !ANA && !placeWait) 
 for (const t of ['pointerdown', 'wheel', 'keydown']) addEventListener(t, () => { cancelAnimationFrame(placeWait); placeWait = 0; }, { passive: true, capture: true });
 // the page is drawn: at its top when it is new, where he left it on a Back or a Forward (nav -1: a session just left). A page that fills in
 // late gets up to 40 frames to grow tall enough; his own touch ends the wait.
-function placeEnter(nav) {
+function placeEnter(nav, stay) {
   cancelAnimationFrame(placeWait); placeWait = 0;
   placeKey = placeOf();
-  const y = nav === -1 || (nav && popped) ? PLACE.get(placeKey) || 0 : 0;
+  const y = stay !== undefined ? stay : nav === -1 || (nav && popped) ? PLACE.get(placeKey) || 0 : 0;
   popped = false;
   PLACE.set(placeKey, y); window.scrollTo(0, y);
   let n = 40;
@@ -1656,7 +1656,19 @@ function placeEnter(nav) {
 }
 // the address before this one, noted in each Settings page's history entry: its Back goes the way he came (wireUp)
 let HERE = '', FROM = '';
-function route(nav) {
+// a page drawn again under him keeps the folds as he left them. A fold is known by its id or data mark, else by its heading without the
+// numbers in it (they are what changed)
+function foldKeys(root = view) {
+  const seen = new Map();
+  return [...root.querySelectorAll('details')].map(d => {
+    const s = d.id || d.dataset.k || d.dataset.g || d.dataset.t || d.dataset.ch || `${d.className}:${(d.querySelector(':scope > summary')?.textContent || '').replace(/\d+/g, '').trim()}`;
+    const n = seen.get(s) || 0; seen.set(s, n + 1); return [`${s}#${n}`, d];
+  });
+}
+const foldsNow = root => new Map(foldKeys(root).map(([k, d]) => [k, d.open]));
+const foldsBack = (was, root) => { for (const [k, d] of foldKeys(root)) if (was.has(k) && d.open !== was.get(k)) d.open = was.get(k); };
+// stay: the same page drawn again (routeIdle): { y: how far down he is, folds }
+function route(nav, stay) {
   routed = true; LIVE_SESS = null; // (a session's history entry belongs to the session that pushed it: see pushSess)
   if (!S.loadError) store.listen(); // (once; what another device saves is heard from the first screen on)
   closeShare(); // (a Share sheet opened from the Games list: Back or another page takes it away with the page)
@@ -1693,8 +1705,13 @@ function route(nav) {
   else if ((name === 'evans' || name === 'vienna') ? !mayGambit() || TREES[name].notHis : (name === 'evansline' || name === 'viennaline') && TREES[name.slice(0, -4)].off) swapTo('#openings'); // (a gambit not started has its own page with the Start button, and no line pages)
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) swapTo('#openings'); // (replace: Back must not land on the address that sends him on again)
   else if (h === 'me-data') (FROM === 'settings-data' ? history.back() : swapTo('#settings-data')); // (Your data lives in Settings since step 6; from that very page: no second copy of it in the history)
-  else if (!deskSplit(h, views)) orNoData((views[name] || vToday)(...args), h);
-  placeEnter(nav);
+  else if (!deskSplit(h, views)) {
+    const shown = (views[name] || vToday)(...args);
+    orNoData(shown, h);
+    if (stay && shown?.then) shown.then(() => { if (HERE === h) foldsBack(stay.folds); }, () => {}); // (a page that waits for its file)
+  }
+  if (stay) foldsBack(stay.folds);
+  placeEnter(nav, stay?.y);
   roastCheck(); fpNotice();
   const depth = S.navDepth || 0, dir = nav === -1 || (nav && depth < lastDepth) ? -1 : 1; lastDepth = depth;
   if (nav) motion.enter(view, TABPAGES.includes(h) && dir > 0 ? 0 : dir);
@@ -1716,7 +1733,8 @@ function routeIdle() {
   if (!routed || inSession || S.guard) return; // (not before the start draws the first screen: it has the data then)
   if (SPLIT && SPLIT.hash === curHash()) return deskRefreshSoon(); // a computer's list beside its detail: the list alone, in place
   if (view.querySelector('.topbar, .t2[data-page="opening"], .t2[data-page^="settings"], .t2[data-page="import"]')) return; // (nor a page he types in, or an opening's: a redraw would lose his place)
-  const y = window.scrollY; route(); window.scrollTo(0, y); // (he may be reading down the list: the same place, not the top)
+  // (he may be reading down the list: the same place and the same folds, not the top of a page shut again)
+  route(undefined, { y: window.scrollY, folds: foldsNow() });
 }
 
 /* ---- desktop mode (docs/specs/2026-12-19-desktop.md): Games and Me as a list with a detail pane beside it ---- */
@@ -1808,11 +1826,12 @@ function deskRefreshList() {
     sp.auto.provisional = false;
     if (!sp.picked && deskPick() !== sp.auto.rid) { route(); return; }
   }
-  const st = sp.aside.scrollTop, y = window.scrollY, fk = focusKey(sp.aside);
+  const st = sp.aside.scrollTop, y = window.scrollY, fk = focusKey(sp.aside), folds = foldsNow(sp.aside);
   const keep = [...view.childNodes].filter(n => n !== sp.aside);
   sp.render();
   sp.aside.replaceChildren(...view.childNodes);
   view.replaceChildren(sp.aside, ...keep);
+  foldsBack(folds, sp.aside);
   deskMark(sp.aside);
   sp.aside.scrollTop = sp.st = st; if (window.scrollY !== y) window.scrollTo(0, y);
   const fe = fk && sp.aside.querySelector(fk); if (fe) fe.focus({ preventScroll: true }); // (the focus where it was: Enter stays the row's or the chip's)
