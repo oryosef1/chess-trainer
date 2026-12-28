@@ -183,6 +183,23 @@ export function thrPool(games, eventsOf, deckHas = () => false, opts = {}) {
   }
   return { threats, nones };
 }
+/* ---------- the easy items (data/easy-threats.json, tools/make_easy.mjs) ---------- */
+// A row: the position before his move, the move, and the stored lines. It stands as a game of one move, so the drill reads it as it reads his
+// own; every fact is worked out from the board and the lines as usual.
+export const EZ = 'ez~';
+export const isEasyGame = gameId => String(gameId).startsWith(EZ);
+export function easyThrGame(row) {
+  const c = new Chess(row.fen), color = c.turn() === 'w' ? 'b' : 'w', m = mv(c, row.m), line = ([t, v, pv]) => ({ t, v, pv: pv.split(' ') });
+  return { id: EZ + row.id, color, startFen: row.fen, uci: [row.m], san: [m.san], ev: [null, { l: [line(row.ev)] }], thr: { p: { 1: { nm: row.nm.map(line) } } } };
+}
+// -> the item, or null when the lines no longer say what the row is for. It asks one thing only (no second step).
+export function easyThrItem(g, row) {
+  const me = g.color, T = threatOf(fensOf(g)[1], g.thr.p[1].nm, me, wbAt(g, 1)); if (!T) return null;
+  const base = { id: thrId(g.id, 1), gameId: g.id, ply: 1, src: 'easy', step2: false, rating: row.level };
+  if (row.k === 'none') { const t = temptOf(T.nm); return t ? { ...base, kind: 'none', tempt: t.uci, net: t.net } : null; }
+  return T.real ? { ...base, kind: 'threat', move: T.move, cost: Math.round(T.cost), type: T.type, mate: T.mate } : null;
+}
+
 // thrPick(pool, rating, n): items within 200 of the rating (shuffled), then the nearest ones fill the rest. Never none when the pool has items.
 export function thrPick(pool, rating, n, rnd = Math.random) {
   const near = [], far = [];
