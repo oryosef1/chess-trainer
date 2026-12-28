@@ -274,6 +274,48 @@ test('a save written over by a page that never had it (an older app) is not answ
   assert.equal(stored(pc).puz.games, 12);
 });
 
+// (17 later app starts push the open tab's own number out of `acks`; a phone left alone keeps an old one there, far below it)
+for (const idle of [false, true]) {
+  test(`a tab left open while the app was started many times${idle ? ', with a phone left alone' : ''}: nothing is counted twice`, async () => {
+    reset();
+    if (idle) server.set(APP, { ...clone(START), acks: { 'phone.x': 1 } });
+    const tab = await device(), laptop = await device();
+    await answer(tab); await quiet();
+    laptop.who.deaf = true;
+    const own = tab.S.SESSION, later = [own.split('.')[0] + '.second', ...Array.from({ length: 17 }, (_, i) => 'laptop.s' + i)];
+    let doc = clone(server.get(APP));
+    for (const [i, sid] of later.entries()) {
+      const m = tab.S.unpackDoc(doc);
+      m.xp.total += 10; m.puz.games++; m.puz.solved++;
+      m.acks = laptop.S.pruneAcks({ ...m.acks, [sid]: m.acks[own] !== undefined ? m.acks[own] + 1 + i : Date.now() + i });
+      doc = m;
+    }
+    assert.equal(doc.acks[own], undefined, 'the tab\'s own number is gone');
+    write(APP, doc);
+    await quiet();
+    assert.deepEqual(counts(tab.app.meta), after(1 + later.length));
+    await answer(tab); await quiet();
+    assert.deepEqual(counts(stored(tab)), after(2 + later.length));
+  });
+}
+
+test('the settings of a full read leave no "read everything again" mark; the listener\'s do', async () => {
+  const marks = new Map();
+  globalThis.localStorage = { getItem: k => marks.get(k) ?? null, setItem: (k, v) => marks.set(k, String(v)), removeItem: k => marks.delete(k), key: i => [...marks.keys()][i] ?? null, get length() { return marks.size; } };
+  try {
+    for (const heard of [false, true]) {
+      reset(); marks.clear();
+      const pc = await device();
+      marks.set('ctFull:u1:', JSON.stringify({ r: 2, at: Date.now(), n: {}, del: {} }));
+      const other = { ...clone(server.get(APP)), xp: { total: 500, day: 'd', today: 0 }, acks: { 'phone.a': Date.now() } };
+      if (heard) write(APP, other); else { pc.who.deaf = true; pc.S.meetServer(other); }
+      await quiet();
+      assert.equal(pc.app.meta.xp.total, 500);
+      assert.equal(!!JSON.parse(marks.get('ctFull:u1:')).part, heard);
+    }
+  } finally { delete globalThis.localStorage; }
+});
+
 test('the merge after being offline adds two equal counts, and not one that arrived', () => {
   const base = { puz: { games: 10 }, acks: { pc: 1, phone: 1 } };
   const ours = { puz: { games: 11 }, acks: { pc: 2, phone: 1 } }, theirs = { puz: { games: 11 }, acks: { pc: 1, phone: 2 } };

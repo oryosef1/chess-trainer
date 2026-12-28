@@ -639,10 +639,13 @@ let taken = []; // the saves of other pages of this device that this one (or one
 let moves = 0; // how often meet moved the base
 function know(doc) { known.push(doc); if (known.length > KNOWN) known.splice(1, 1); }
 const acksOf = d => (d && d.acks) || {};
-// does a version with the proofs `t` hold every write that one with the proofs `v` holds? (a full list has dropped its oldest)
+// does a version with the proofs `t` hold every write that one with the proofs `v` holds? An entry missing from `t` was dropped by pruneAcks or
+// never got there. pruneAcks drops one only when ACK_SESSIONS later ones are there, and those are kept (or give way to later ones): so fewer than
+// that many later entries in `t` mean it never got there. This holds for the page's own entry too (a tab left open while the app was started many
+// times), and the oldest entry in `t` says nothing: it can be an idle device's, kept for that device.
 const covers = (t, v) => {
-  const floor = Object.keys(t).length >= ACK_SESSIONS ? Math.min(...Object.values(t)) : 0;
-  return Object.entries(v).every(([s, n]) => (t[s] !== undefined ? t[s] >= n : s !== SESSION && n < floor));
+  const times = Object.values(t);
+  return Object.entries(v).every(([s, n]) => (t[s] !== undefined ? t[s] >= n : times.filter(x => x > n).length >= ACK_SESSIONS));
 };
 // a save of another page that this one took over and the server (proofs `has`) has too: ours and theirs both hold it, so the common version does
 export function withTaken(doc, has, list = taken) {
@@ -674,7 +677,8 @@ let movedHook = null, tidy = m => m;
 export const onMetaMoved = (f, fix) => { movedHook = f; if (fix) tidy = fix; };
 // (a copy of t goes in: the merge may hand it back as it is, and tidy changes what it is given)
 const rebaser = (t, common) => local => (equalDoc(t, common.doc) ? local : tidy(mergeMeta(common.doc, local, json(t), common.exact || apartFrom(common.doc, local, t, SESSION)), [local, t]));
-function meet(t) {
+// (`whole`: t came with everything else in a full read, so this device's games and cards are as new as it)
+function meet(t, whole) {
   if (!ready) return;
   const b = journalBase;
   if (epochOf(t) > epochOf(b)) return newEpoch();
@@ -691,10 +695,11 @@ function meet(t) {
   }
   journalBase = t; know(t); moves++; persistSoon();
   const { acks: a1, dels: d1, ...was } = common.doc, { acks: a2, dels: d2, ...now } = t;
-  if (!equalDoc(was, now)) setPart('heard' + Date.now().toString(36)); // (the settings are now newer than this device's games and cards: the next start reads all)
+  if (!whole && !equalDoc(was, now)) setPart('heard' + Date.now().toString(36)); // (the settings are now newer than this device's games and cards: the next start reads all)
   if (movedHook) try { movedHook(rebase, { theirs: json(t), base: json(common.doc) }); } catch (e) { console.error('merge', e); }
 }
-export const meetServer = meta => { if (meta) meet(unpackDoc(meta)); };
+// the settings of a full read, when the app merges it in
+export const meetServer = meta => { if (meta) meet(unpackDoc(meta), true); };
 // ---- erase and restore ----
 // They stamp the settings with a new `epoch`. A page that meets a newer one than its base's holds progress that was erased or replaced: it drops what
 // it has not saved (its journal too) and loads again. Nothing is merged across epochs. (An older version of the app does not know the stamp.)
