@@ -21,6 +21,10 @@ button{min-height:var(--bt-h);padding:0 var(--bt-px);border-radius:var(--r-btn);
 .ico{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
+/* a word a newcomer may not know (js/words.js): a dotted line, and its meaning on a tap */
+::highlight(word){text-decoration:underline dotted;text-underline-offset:3px}
+#wordtip{position:fixed;z-index:90;left:16px;right:16px;max-width:360px;margin:0 auto;padding:12px 14px;background:var(--surface);color:var(--ink);border:var(--line-w) solid var(--line-2);border-radius:var(--r);box-shadow:var(--shadow);font-size:calc(15px*var(--desk-scale,1))}
+
 /* bottom tabs */
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:8;display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border-top:var(--line-w) solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;height:var(--tabs-h);justify-content:center;font-size:calc(12px*var(--desk-scale,1));text-decoration:none;color:var(--soft);font-weight:600}

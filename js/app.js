@@ -81,6 +81,7 @@ window.__appStarted = true;
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'histhreats', track: TT.lessonTrack, name: TT.lesson, kind: 'course', idea: [TT.lessonIdea], steps: [], practice: 'thrdrill', build: true, calc: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
 import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, resolveSet, classicBoard, LOOK_SET, skinOf, skinFontHref, skinBg } from './looks.js';
 import { initI18n, setLang, getLang, setNames, setOwnTexts, trNow, heHours, setName, oppName } from './i18n.js';
+import { initWords } from './words.js';
 import { day as planDay, followOn, shapeOf, weekFocus, learnedFirst, gameStart, wantsReview, FIVE_ITEMS, dayFacts, dayParts, keepDays } from './day.js';
 import { todayHtml, todayWaitHtml, playHtml, doneHtml, profileButton, backButton } from './todayui.js';
 import { poolSteps } from './todaywork.js';
@@ -13512,6 +13513,7 @@ async function bootWarm(rep, url) {
 (async () => {
   const step = s => { window.__boot = s; };
   if (/[?&]dev\b/.test(location.search)) window.__ct = { S, addXP, resultScreen, weekDrill, HU, routeIdle, roastCheck, fpKick, fpNotice, fpState: () => ({ running: !!FPS.running, asked: FPS.asked, stopped: FPS.stopped, void: [...voidIds()] }), PZ, blunderCount, nBl, bookNow, loadOpenings, finishGame, surpriseScan, surDue, dueItems, grade, localDate, addDays, syncKick, fetchNew, pumpQueue, chkTick, retryArm, chkGet, chkSet, holdSeed, seedHeld: () => seedHold, peekSaved: (c, id) => store.peek(c, id), repairKick, repairState: () => ({ running: !!RP.running, games: RP.games, plies: RP.plies, left: RP.left, err: RP.err }) }; // dev only: for the e2e tests
+  initWords();
   const langReady = initI18n(); applyDir(); // (Hebrew: its dictionary loads meanwhile; the first screen waits for it below)
   ensureConvOk().catch(() => {}); // drill D's file is requested now, while the network is busy (bootWarm starts once the saved settings are read)
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, () => { if (PACE) PACE.t.touch(Date.now()); }, { passive: true, capture: true });

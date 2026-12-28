@@ -139,8 +139,8 @@ export async function holdSection(page, { full, heavy, sfx, tag, check, scroll, 
   check(!(await page.$('#undo')) && !!(await page.$('#restart')), tag('no Undo in hold mode, Restart stays'));
   if (full) check(/There is no takeback/.test(await text(page)), tag('the hold says there is no takeback'));
   await playUci(page, moves[moves.length - 1].uci);
-  check(await waitFor(page, () => /below your floor of|מתחת לרצפה/.test(document.querySelector('#msg')?.textContent || ''), 40000), tag('a blunder below the floor ends the attempt at once'));
-  { const t = await text(page); if (full) check(/Your chances fell to \d+%, below your floor of \d+%\. Your last move was /.test(t), tag('the fail shows the floor: ' + t.slice(0, 200).replace(/\n/g, ' ')));
+  check(await waitFor(page, () => /below the minimum of|מתחת למינימום/.test(document.querySelector('#msg')?.textContent || ''), 40000), tag('a blunder below the floor ends the attempt at once'));
+  { const t = await text(page); if (full) check(/Your chances fell to \d+%, below the minimum of \d+%\. Your last move was /.test(t), tag('the fail shows the floor: ' + t.slice(0, 200).replace(/\n/g, ' ')));
     // why the move was bad, his line on the board, what was better, and the position before it again (practice: it does not count)
     const w = await page.evaluate(() => ({ boxes: [...document.querySelectorAll('#help .helpbox')].map(b => b.innerText), bad: !!document.querySelector('#demoBad .dn'), good: !!document.querySelector('#demoGood .dn'), moves: document.querySelector('#pmoves').textContent }));
     check(w.boxes.length === 2 && w.boxes[0].split('\n').filter(Boolean).length >= 2 && w.bad && w.good, tag('the fail says why the move is bad and what was better: ' + JSON.stringify(w).slice(0, 500)));
@@ -184,7 +184,7 @@ export async function holdSection(page, { full, heavy, sfx, tag, check, scroll, 
       if (!H || H.st !== 'continue' || H.start - H.w < 8) continue;
       cont = await waitFor(page, () => /Move 1 of 10|מסע 1 מתוך/.test(document.querySelector('#holdinfo')?.textContent || ''), 40000);
       const t = await text(page);
-      check(cont && !/below your floor/.test(t), tag(`a drop of ${Math.round(H.start - H.w)} points above the floor (${H.floor}: ${H.w}% after ${m.uci}) continues: ${t.slice(0, 120).replace(/\n/g, ' ')}`));
+      check(cont && !/below the minimum/.test(t), tag(`a drop of ${Math.round(H.start - H.w)} points above the floor (${H.floor}: ${H.w}% after ${m.uci}) continues: ${t.slice(0, 120).replace(/\n/g, ' ')}`));
       if (cont) { await ready(page); await he('hold play'); await scroll('hold play'); if (full) { await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `hold-play-${sfx}`); } }
       break;
     }

@@ -74,6 +74,27 @@ export async function starter({ url, browser }) {
         await sweep(page, 'Openings');
         await shot(page, `starter-openings-${where}`);
 
+        // a word a newcomer may not know: a tap on it says what it means (js/words.js), the next tap closes it
+        await page.evaluate(() => { const d = document.querySelector('#repmode').closest('details'); if (d) d.open = true; document.querySelector('#repmode h3').scrollIntoView({ block: 'center' }); });
+        await page.waitForTimeout(600);
+        const at = await page.evaluate(() => {
+          const h = document.querySelector('#repmode h3');
+          const w = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
+          for (let n = w.nextNode(); n; n = w.nextNode()) { const m = n.nodeValue.match(/repertoire|רפרטואר/i); if (!m) continue; const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); const b = r.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, lined: CSS.highlights?.get('word')?.size || 0 }; }
+          return null;
+        });
+        await page.waitForTimeout(300);
+        if (at) await page.mouse.click(at.x, at.y);
+        const tip = await page.evaluate(() => document.querySelector('#wordtip')?.textContent || '');
+        check(where, 'a tap on "repertoire" says what it means', !!at && at.lined > 0 && (he ? /^רפרטואר: / : /^Repertoire: /).test(tip), `${JSON.stringify(at)} ${tip}`);
+        await shot(page, `starter-word-${where}`);
+        await page.mouse.click(5, 300);
+        check(where, 'the next tap closes it', !(await page.$('#wordtip')), '');
+
+        await go(page, 'week', 800);
+        const back = await page.getAttribute('.topbar button.x', 'aria-label');
+        check(where, 'the back button is named in the page\'s language', back === (he ? 'חזרה' : 'Back'), back);
+
         for (const [route, key, expect] of [['white', 'white', /Italian|Petrov|Alapin/], ['caro', 'caro', /Two Knights|Berlin|Scotch/], ['dtree', 'd', /Queen's Gambit|London/]]) {
           await go(page, route, 1000);
           await page.evaluate(() => { for (const d of document.querySelectorAll('#view details.tgroup')) d.open = true; }); // (the chapters are closed rows)
