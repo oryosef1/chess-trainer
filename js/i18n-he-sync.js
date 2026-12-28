@@ -98,6 +98,8 @@ for (const [en, he] of Object.entries(SITES)) Object.assign(HE_SYNC, {
 });
 for (const en of ['Chess.com', 'Lichess']) Object.assign(HE_SYNC, {
   [`${en} did not answer — tap to try again`]: `${en} לא ענה — תלחץ כדי לנסות שוב`,
+  [`${en} did not send your games — tap to try again`]: `\u200f${en} לא שלח את המשחקים שלך — תלחץ כדי לנסות שוב`,
+  [`${en} did not send the games. Try again, or use a downloaded file.`]: `\u200f${en} לא שלח את המשחקים. תנסה שוב, או תשתמש בקובץ שהורדת.`,
   [`${en} answered ⟦0⟧ — tap to try again`]: `${en} ענה ⟦0⟧ — תלחץ כדי לנסות שוב`,
   [`${en} asked the app to slow down — tap to try again`]: `${en} ביקש מהאפליקציה להאט — תלחץ כדי לנסות שוב`,
   [`${en} does not know your username — check it in Settings`]: `${en} לא מכיר את שם המשתמש שלך — תבדוק אותו בהגדרות`,

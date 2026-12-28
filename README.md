@@ -306,7 +306,7 @@ name is checked with `GET /api/user/<name>` first). Spec: `docs/specs/2026-12-19
 (`gamesUrl`: the first import asks for the last 90 days, 100 games, newest first; a sync asks `since` the cursor, 30 games, oldest first; `pgnInJson`,
 `clocks`, `evals`, `accuracy`, `opening`, `perfType` from the speed setting), the NDJSON body read as it arrives (`readNdjson`, which also says whether
 the body came whole), one request to Lichess at a time shared with the scout (`LIQ`: a 429 waits a minute, Today and Import say "Lichess asked us to
-slow down", then one more ask; a second 429 stops it for the session; `?dev&li429=ms` shortens the wait), a game mapped to the app's shape (`gameOf`
+slow down", then one more ask; a second 429 stops it for 10 minutes, then one ask goes and another 429 stops it again; an answer that brings nothing for 20 s ends, `js/neterr.js` `fetchIdle`; `?dev&li429=ms` shortens the wait), a game mapped to the app's shape (`gameOf`
 from the export, `gameOfPgn` from a pasted or downloaded PGN: id `li-<id>`, `createdAt`, `site: 'lichess'` so fair play leaves it alone, the
 termination in Chess.com's words, Lichess's opening name in `g.opening`) and Lichess's own evaluations (`evalsOf` -> `g.lev`, the app's line format:
 centipawns and mates from White's side, one position later than Lichess numbers them). The cursor is by creation time, as Lichess's `since` is

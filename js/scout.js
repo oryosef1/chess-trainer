@@ -2,6 +2,7 @@
 // Pure data work; the page that shows it lives in app.js.
 import { Chess } from '../lib/chess.js';
 import { LIQ, headersFor } from './sites.js'; // one request to Lichess at a time, shared with the import and the sync (Lichess's rules)
+import { fetchIdle, gamesText } from './neterr.js'; // (no request waits for ever)
 
 const MAX_GAMES = 300, MAX_MONTHS = 12, PLIES = 24;
 
@@ -14,18 +15,24 @@ export function pgnMoves(pgn) {
 }
 const hdr = (pgn, k) => { const m = new RegExp('\\[' + k + ' "([^"]*)"\\]').exec(pgn); return m ? m[1] : ''; };
 
+const ccJson = async r => JSON.parse(gamesText(await r.text(), 'chesscom')); // (a web page is said as one)
 // one game: { color he played, score for him 1/0.5/0, san[], speed, end (seconds), oppElo, hisElo }
 async function chessCom(user, onStep) {
   const u = user.toLowerCase();
-  const r = await fetch(`https://api.chess.com/pub/player/${encodeURIComponent(u)}/games/archives`);
+  const r = await fetchIdle(`https://api.chess.com/pub/player/${encodeURIComponent(u)}/games/archives`);
   if (r.status === 404) throw Object.assign(new Error('No Chess.com player with that username'), { status: 404 });
   if (!r.ok) throw Object.assign(new Error('Chess.com answered ' + r.status), { status: r.status });
-  const months = ((await r.json()).archives || []).slice(-MAX_MONTHS).reverse();
-  const out = []; let failed = 0;
-  for (let i = 0; i < months.length && out.length < MAX_GAMES; i++) {
+  const months = ((await ccJson(r)).archives || []).slice(-MAX_MONTHS).reverse();
+  const out = []; let dead = 0; // dead: months in a row that brought no answer (after two, the rest are not waited for)
+  for (let i = 0; i < months.length && out.length < MAX_GAMES && dead < 2; i++) {
     onStep && onStep(`Reading Chess.com, month ${i + 1} of ${months.length} (${out.length} games so far)…`);
-    const m = await fetch(months[i]); if (!m.ok) { if (m.status !== 404) failed = m.status; continue; }
-    const games = ((await m.json()).games || []).reverse();
+    let games;
+    try {
+      const m = await fetchIdle(months[i]);
+      if (!m.ok && m.status !== 404) throw Object.assign(new Error('Chess.com answered ' + m.status), { status: m.status });
+      games = m.ok ? ((await ccJson(m)).games || []).reverse() : [];
+      dead = 0;
+    } catch (e) { out.failed = e; if (!e.status) dead++; continue; }
     for (const g of games) {
       if (g.rules !== 'chess' || !g.pgn || g.time_class === 'bullet') continue;
       const w = (g.white && g.white.username || '').toLowerCase() === u;
@@ -35,7 +42,6 @@ async function chessCom(user, onStep) {
       if (out.length >= MAX_GAMES) break;
     }
   }
-  if (!out.length && failed) throw Object.assign(new Error('Chess.com answered ' + failed), { status: failed }); // (not "no games": they could not be read)
   return out;
 }
 async function lichess(user, onStep) {
@@ -43,7 +49,7 @@ async function lichess(user, onStep) {
   const text = await LIQ.run(`https://lichess.org/api/games/user/${encodeURIComponent(user)}?max=${MAX_GAMES}&perfType=blitz,rapid,classical,correspondence&moves=true&clocks=false&evals=false&opening=false`, { headers: headersFor() }, async r => {
     if (r.status === 404) throw Object.assign(new Error('No Lichess player with that username'), { status: 404 });
     if (!r.ok) throw Object.assign(new Error('Lichess answered ' + r.status), { status: r.status });
-    return r.text();
+    return gamesText(await r.text(), 'lichess');
   });
   const u = user.toLowerCase(), out = [];
   for (const line of text.split('\n')) {
@@ -62,7 +68,9 @@ async function lichess(user, onStep) {
 }
 export async function fetchGames(site, user, onStep) {
   const games = site === 'lichess' ? await lichess(user, onStep) : await chessCom(user, onStep);
-  return games.filter(g => g.san.length >= 2);
+  const out = games.filter(g => g.san.length >= 2);
+  if (games.failed) { if (!out.length) throw games.failed; out.part = true; } // (not "no games": they could not be read; part: some months are missing)
+  return out;
 }
 
 // position key, the same as the trees use (no en-passant square, so transpositions match)

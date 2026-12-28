@@ -23,17 +23,17 @@ export function checkedText(site, at, now = Date.now()) {
   if (h < 48) return `Checked ${nm} ${h} h ago`;
   return `Checked ${nm} ${Math.floor(h / 24)} days ago`;
 }
-// What a failed check was: -> { site, kind: 'timeout' | 'offline' | 'status' | 'slow' | 'nouser', code }
+// What a failed check was: -> { site, kind: 'timeout' | 'offline' | 'status' | 'slow' | 'nouser' | 'page', code }
 export function failInfo(site, e) {
   const c = e && e.code, m = /answered (\d+)/.exec((e && e.message) || '');
-  const kind = (e && e.name === 'AbortError') || c === 'li-idle' ? 'timeout' : c === 'li-404' ? 'nouser' : c === 'li-429' ? 'slow' : c === 'li-status' || m ? 'status' : 'offline';
+  const kind = (e && e.name === 'AbortError') || c === 'li-idle' ? 'timeout' : c === 'li-404' ? 'nouser' : c === 'li-429' ? 'slow' : c === 'web-page' ? 'page' : c === 'li-status' || m ? 'status' : 'offline';
   return { site, kind, code: c === 'li-status' ? e.status : m ? +m[1] : 0 };
 }
 export function failText(f) {
   const s = f.site;
   return f.kind === 'timeout' ? `${s} did not answer — tap to try again` : f.kind === 'status' ? `${s} answered ${f.code} — tap to try again`
     : f.kind === 'slow' ? `${s} asked the app to slow down — tap to try again` : f.kind === 'nouser' ? `${s} does not know your username — check it in Settings`
-    : `Could not reach ${s} — tap to try again`;
+    : f.kind === 'page' ? `${s} did not send your games — tap to try again` : `Could not reach ${s} — tap to try again`;
 }
 const ym = d => `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}`;
 // this month, and last month too in a month's first 3 days

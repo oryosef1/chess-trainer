@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { failKind, scoutFailHtml, signInFail, NO_NET } from '../js/neterr.js';
+import { failInfo, failText } from '../js/sync.js';
 
 const offline = new TypeError('Failed to fetch');
 const status = s => Object.assign(new Error('answered ' + s), { status: s });
@@ -32,4 +33,12 @@ test('a failed sign-in is said in plain words, the code only apart from them', (
   assert.deepEqual(signInFail(code('auth/internal-error'), false), { say: NO_NET, code: '' });
   assert.deepEqual(signInFail(code('auth/unauthorized-domain')), { say: 'Sign-in did not work. Try again.', code: 'auth/unauthorized-domain' });
   assert.deepEqual(signInFail(new Error('boom')), { say: 'Sign-in did not work. Try again.', code: '' });
+});
+
+test('a web page instead of the games has its own words', () => {
+  const page = Object.assign(new Error('x'), { code: 'web-page' });
+  assert.equal(failKind(page), 'page');
+  assert.match(scoutFailHtml('chesscom', 'demo_user', page), /Chess\.com did not send the games\. Try again\./);
+  assert.match(scoutFailHtml('lichess', 'demo_user', page), /Lichess did not send the games\. Try again\./);
+  assert.equal(failText(failInfo('Chess.com', page)), 'Chess.com did not send your games — tap to try again');
 });

@@ -29,7 +29,7 @@ import { NPIECES, NORDER } from './najdorf.js';
 import { EPIECES, EORDER, EABOUT } from './evans.js'; // the two gambits to try (docs/specs/2026-12-24-gambits.md)
 import { VPIECES, VORDER, VABOUT } from './vienna.js';
 import * as SC from './scout.js';
-import { NO_NET, busyText, failKind, scoutFailHtml, signInFail } from './neterr.js';
+import { NO_NET, busyText, failKind, gamesText, getJson, scoutFailHtml, signInFail } from './neterr.js';
 import * as PR from './prep.js';
 import { T as PT } from './preptext.js';
 import * as RC from './repcat.js';
@@ -4282,7 +4282,7 @@ async function vScout(site, ...rest) {
       const games = await scoutGames(pick, user, t => { const el = $('#scstep'); if (el) el.textContent = t; });
       if (location.hash !== h0) return;
       if (!games.length) { out.innerHTML = `<p class="msg warn">No games found for ${esc(user)} (bullet and variants are left out).</p>`; return; }
-      A = SC.analyze(games); scoutCache.set(key, A);
+      A = SC.analyze(games); if (games.part) A.part = true; else scoutCache.set(key, A); // (a report with months missing is read again at the next opening)
     }
   } catch (e) { if (location.hash === h0) out.innerHTML = `<p class="msg bad" id="scfail">${scoutFailHtml(pick, user, e, navigator.onLine)}</p>`; return; }
   if (location.hash !== h0) return;
@@ -4302,8 +4302,10 @@ async function vScout(site, ...rest) {
   }
   if (!firsts.length) blocks.push(`<p class="soft">Not enough games with White to see a pattern.</p>`);
   const weak = A.weak.length ? moreHtml(`<p class="soft">Lines he played at least 3 times and scored 40% or less. Steer the game there if you can.</p><div class="list">${A.weak.map(w => `<div class="item nochev"><span><b>${esc(lineText(w.san))}</b><br><small>He was ${w.color === 'w' ? 'White' : 'Black'} · ${Math.round(w.pts / w.n * 100)}% in ${w.n} games</small></span></div>`).join('')}</div>`, { id: '', cls: 'opmore opblock', summary: 'Where he scores badly' }) : '';
-  out.innerHTML = head + kept + prepForHtml() + `<div class="opblocks">${blocks.join('')}${weak}</div><a class="opelse" href="#scout">Scout someone else</a>`;
+  const part = A.part ? `<p class="msg warn" id="scpart">Some of his months could not be read, so this report is not complete.</p><div class="row"><button type="button" class="alt" id="scagain">Try again</button></div>` : '';
+  out.innerHTML = head + part + kept + prepForHtml() + `<div class="opblocks">${blocks.join('')}${weak}</div><a class="opelse" href="#scout">Scout someone else</a>`;
   prepForWire(pick, user);
+  if (A.part) $('#scagain').onclick = () => go(location.hash.slice(1));
   for (const b of out.querySelectorAll('[data-an]')) b.onclick = () => { S.analysisFen = b.dataset.an; S.analysisColor = b.dataset.color; S.analysisBack = location.hash.slice(1); go('analysis'); };
 }
 
@@ -4320,17 +4322,23 @@ const scoutKeep = (site, user, games = null) => (scoutChain = scoutChain.then(as
   const k = scoutKey(site, user), c = (await store.cacheGet(SCOUT_C)) || { order: [], users: {} };
   if (!games && !c.users[k]) return false;
   const order = [k, ...c.order.filter(x => x !== k && c.users[x])].slice(0, SCOUT_KEEP), users = {};
-  for (const x of order) users[x] = x !== k ? c.users[x] : games ? { at: Date.now(), games: games.map(g => ({ color: g.color, score: g.score, san: g.san, speed: g.speed, end: g.end, hisElo: g.hisElo, oppElo: g.oppElo })) } : c.users[k];
+  for (const x of order) users[x] = x !== k ? c.users[x] : games ? { at: Date.now(), ...(games.part ? { part: true } : {}), games: games.map(g => ({ color: g.color, score: g.score, san: g.san, speed: g.speed, end: g.end, hisElo: g.hisElo, oppElo: g.oppElo })) } : c.users[k];
   return store.cachePut(SCOUT_C, { order, users });
 }).catch(() => false));
 async function scoutGames(site, user, onStep) {
   const kept = await scoutKept(site, user);
-  if (kept && Date.now() - kept.at < SCOUT_TTL) { scoutKeep(site, user); return kept.games; }
-  try { const games = await SC.fetchGames(site, user, onStep); if (games.length) await scoutKeep(site, user, games); return games; }
-  catch (e) { if (kept) { scoutKeep(site, user); return kept.games; } throw e; }
+  const old = () => { scoutKeep(site, user); return kept.part ? Object.assign(kept.games.slice(), { part: true }) : kept.games; };
+  if (kept && !kept.part && Date.now() - kept.at < SCOUT_TTL) return old();
+  try {
+    const games = await SC.fetchGames(site, user, onStep);
+    if (games.part && kept && !kept.part) return old(); // (the older whole report stays, and is asked about again next time)
+    if (games.length) await scoutKeep(site, user, games);
+    return games;
+  }
+  catch (e) { if (kept) return old(); throw e; }
 }
 let OPLINES = null; // data/opening-lines.json, loaded when first needed
-async function loadOpeningLines() { if (!OPLINES) OPLINES = (await (await fetch('./data/opening-lines.json')).json()).l; return OPLINES; }
+async function loadOpeningLines() { if (!OPLINES) OPLINES = (await getJson('./data/opening-lines.json')).l; return OPLINES; }
 
 // S.meta.preps: [{ id, mode: 'games' | 'opening', name, site, user, color, date, openings, at, dismissed, parts: [{ side, lines, gaps, book, style, habit, prepTree, n, slow, all, why }], wrong }]
 const prepsAll = () => (S.meta.preps ||= []);
@@ -5810,12 +5818,12 @@ function reviewSession({ runs, total }) {
   const endScreen = (offer = true) => {
     cleanup();
     for (const t of document.querySelectorAll('.xptoast')) t.remove();
-    const groups = new Map();
-    for (const x of sess.slips) { const g = groups.get(x.P.id) || groups.set(x.P.id, { P: x.P, labels: [] }).get(x.P.id); g.labels.push(plyLabel(x.ply, regOf(x.T).cards.get(x.id).san)); }
-    const tomorrow = sess.slips.length;
+    const groups = new Map(), back = [...sess.slips, ...(sess.back ? sess.back.values() : [])]; // (back: right as a card, then missed in a later lead-in)
+    for (const x of back) { const g = groups.get(x.P.id) || groups.set(x.P.id, { P: x.P, labels: [] }).get(x.P.id); g.labels.push(plyLabel(x.ply, regOf(x.T).cards.get(x.id).san)); }
+    const tomorrow = back.length;
     const left = allDueN(), { sur, check } = offer ? surKnown(done) : { sur: null };
     resultScreen('Opening moves', 'openings', rightOf(sess, (r, n) => `${r} of ${n} right first time`),
-      `${sess.slips.length ? `<p>${sess.slips.length === 1 ? 'This one comes' : 'These come'} back tomorrow:</p>${[...groups.values()].map(g => `<p class="endmoves"><b>${esc(g.P.name)}</b><br>${esc(g.labels.join(', '))}</p>`).join('')}` : sess.shownMoves ? '' : '<p>Every move came to you first time.</p>'}
+      `${back.length ? `<p>${back.length === 1 ? 'This one comes' : 'These come'} back tomorrow:</p>${[...groups.values()].map(g => `<p class="endmoves"><b>${esc(g.P.name)}</b><br>${esc(g.labels.join(', '))}</p>`).join('')}` : sess.shownMoves || sess.leadSlips ? '' : '<p>Every move came to you first time.</p>'}
        ${sess.shownMoves ? `<p>${shownSay(sess.shownMoves)}</p>` : ''}
        ${tomorrow ? `<p>Tomorrow: ${tomorrow} move${tomorrow === 1 ? '' : 's'} come${tomorrow === 1 ? 's' : ''} back.</p>` : ''}`,
       `${sur ? `<button type="button" class="alt" id="sursee">${surTitle(sur)}</button>` : ''}${sur && left ? '' : `<button type="button" ${sur ? '' : 'class="alt" '}id="hub">Done</button>`}${left ? `<button type="button" id="more">Review ${left} more</button>` : ''}`);
@@ -6065,11 +6073,21 @@ function pieceRun(run, sess, done) {
   const missed = id => !!sess.missed && sess.missed.has(id);
   const leadSlip = () => {
     const id = CD.cardIdAt(reg, CD.posKey(fenAt(k)), moves[k]), c = id && cardsOf(T)[id];
-    if (!c || (c.last && CD.localDate(c.last) === nowCtx().today)) return;
+    if (!c) return;
+    if (sess.rightCards?.has(T.key + ':' + id)) return backTomorrow(id, c);
+    if (c.last && CD.localDate(c.last) === nowCtx().today) return;
     (sess.missed ||= new Set()).add(id);
     grade(T, id, 1);
     const x = { T, P: run.P, id, ply: k };
     sess.slips.push(x); if (sess.redo) (sess.redoSlips ||= []).push(x);
+  };
+  // Right as a card earlier in this review, then forgotten: it comes back tomorrow. Only its date moves (no miss is counted). `last` moves by
+  // a millisecond, so that this is the later state of the card where two devices' copies meet (js/merge.js cardWins: a tie keeps the other's).
+  const backTomorrow = (id, c) => {
+    (sess.back ||= new Map()).set(T.key + ':' + id, { T, P: run.P, id, ply: k });
+    const day = CD.addDays(nowCtx().today, 1);
+    if (c.due <= day) return;
+    cardsOf(T)[id] = { ...c, due: day, last: c.last ? c.last + 1 : Date.now() }; saveCards(T);
   };
   // a slip in the lead-in: the right move and its reason, a slip of its card; he plays it to go on
   const leadMiss = word => {
@@ -6146,7 +6164,7 @@ function pieceRun(run, sess, done) {
     if (uci === ucis[k]) {
       sfx.move(); board.disable();
       if (sess.redo) sess.redoDone++; else sess.answered++;
-      if (!slipped && !looked && !sess.redo && !missed(id)) { grade(T, id, 3); sess.right++; addXP(3, 'opening moves'); }
+      if (!slipped && !looked && !sess.redo && !missed(id)) { grade(T, id, 3); (sess.rightCards ||= new Set()).add(T.key + ':' + id); sess.right++; addXP(3, 'opening moves'); }
       paceTick();
       { const dn = sess.redo ? sess.redoDone : sess.answered, pb = view.querySelector('.topbar .progress i'); if (pb) pb.style.width = Math.round(dn / total * 100) + '%'; }   // the counter and the bar move with each answer
       k++; paint(); board.clearArrows(); board.clearMarks('hint');
@@ -6762,7 +6780,7 @@ function convertPlay(x) {
 
 /* ---- trade or keep? deciding whether to go into a pawn ending ---- */
 let TRADES = null;
-async function loadTrades() { if (!TRADES) TRADES = await (await fetch('data/trades.json')).json(); return TRADES; }
+async function loadTrades() { if (!TRADES) TRADES = await getJson('data/trades.json'); return TRADES; }
 const cpWords = (cp) => cp >= 9000 ? 'a forced win' : cp >= 400 ? `winning (+${(cp / 100).toFixed(1)})` : cp >= 150 ? `better (+${(cp / 100).toFixed(1)})` : cp > -150 ? 'a draw' : `lost (${(cp / 100).toFixed(1)})`;
 async function vTrades() {
   const h0 = location.hash; const all = await loadTrades(); if (location.hash !== h0) return;
@@ -7302,7 +7320,7 @@ function focusStep(list, i, right, title, kind) {
 
 /* ---- master model games: replay a game and guess the winner's move at the key moments ---- */
 let MODELS = null;
-async function loadModels() { if (!MODELS) MODELS = await (await fetch('data/models.json')).json(); return MODELS; }
+async function loadModels() { if (!MODELS) MODELS = await getJson('data/models.json'); return MODELS; }
 const MODEL_KINDS = {
   'iqp-with': { name: 'Playing with the isolated d-pawn', idea: 'Your isolated d-pawn gives your pieces open files and the squares e5 and c5. Keep pieces on, attack the king, and push d4-d5 when it opens lines. Every trade helps him.' },
   'iqp-against': { name: 'Playing against the isolated d-pawn', idea: 'Block the square in front of the pawn with a knight, trade pieces (minor pieces first), then win the pawn in the endgame. The fewer pieces, the weaker the pawn.' },
@@ -7498,7 +7516,7 @@ const structUI = () => STRUCT_UI || (STRUCT_UI = makeStructUI({
 
 /* ---- practical rook endings from real games: win them or hold them ---- */
 let ROOKEND = null;
-async function loadRookEnd() { if (!ROOKEND) ROOKEND = await (await fetch('data/rookend.json')).json(); await seedOppReady(); return ROOKEND; }
+async function loadRookEnd() { if (!ROOKEND) ROOKEND = await getJson('data/rookend.json'); await seedOppReady(); return ROOKEND; }
 const ROOK_RULES = 'Rook behind passed pawns, yours and his. An active rook is worth a pawn. Cut his king off along a file or rank. Bring your king up. When defending, keep checking from far away.';
 async function vRookEnd(idArg) {
   const all = await loadRookEnd(); if (!location.hash.startsWith('#rookend')) return;
@@ -11466,7 +11484,7 @@ function peekAnswer(fen, uci, onNext) {
 
 /* ---- is it safe to take? ---- */
 let L2 = null;
-async function loadL2() { if (!L2) L2 = await (await fetch('data/lessons2.json')).json(); await seedOppReady(); return L2; }
+async function loadL2() { if (!L2) L2 = await getJson('data/lessons2.json'); await seedOppReady(); return L2; }
 function lessonIntro(L, ex, start, label) {
   view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
@@ -11603,7 +11621,7 @@ function threatStep(L, list, i, right) {
 
 // Positional lessons: positions from your own games
 let POSITIONAL = null;
-async function loadPositional() { if (!POSITIONAL) POSITIONAL = await (await fetch('data/positional.json')).json(); await seedOppReady(); return POSITIONAL; }
+async function loadPositional() { if (!POSITIONAL) POSITIONAL = await getJson('data/positional.json'); await seedOppReady(); return POSITIONAL; }
 const CONCEPT_HINT = { openfile: 'Which file has none of your pawns on it?', break: 'Which pawn move would attack one of his pawns?', isolated: 'Which of his pawns has no pawns next to it?', chain: 'Which of his chain pawns has no pawn protecting it?', storm: 'Which pawn or piece goes towards his king?', develop: 'Which piece is still at home, or is your king still in the middle?', outpost: 'Which square can his pawns never attack?', rook7: 'Can a rook reach your 7th rank (his second)?', simplify: 'You are ahead: which trade makes the win easier?' };
 async function vGameLesson(L) {
   const all = (await loadPositional()).filter(x => x.concept === L.concept);
@@ -12910,6 +12928,7 @@ function vImport() {
     } catch (e) {
       const kind = failKind(e, navigator.onLine), one = t => `<p class="msg bad" id="ccerr">${t}</p>`;
       errs.push(kind === 'offline' ? one(NO_NET) : kind === 'busy' ? one(busyText('chesscom')) : kind === 'slow' ? one('Chess.com did not answer. Try again, or use a downloaded file.')
+        : kind === 'page' ? one('Chess.com did not send the games. Try again, or use a downloaded file.')
         : one(`<span>Couldn't reach Chess.com:</span> <bdi data-notr>${esc(e.message)}</bdi>. <span>Try again, or use a downloaded file.</span>`));
     }
     if (li) try {
@@ -13119,7 +13138,7 @@ async function ccText(now = new Date(), kept = null) { // kept: the month files 
   const read = async u => { if (!months.has(u)) months.set(u, await get(u)); return months.get(u); };
   const get = async u => {
     const ac = new AbortController(), t = setTimeout(() => ac.abort(), S.fetchMs || 20000);
-    try { const r = await fetch(u, { signal: ac.signal }); if (r.ok) return await r.text(); if (r.status !== 404) throw Object.assign(new Error('Chess.com answered ' + r.status), { status: r.status }); return ''; }
+    try { const r = await fetch(u, { signal: ac.signal }); if (r.ok) return gamesText(await r.text(), 'chesscom'); if (r.status !== 404) throw Object.assign(new Error('Chess.com answered ' + r.status), { status: r.status }); return ''; }
     finally { clearTimeout(t); }
   };
   let text = '';
@@ -13163,6 +13182,7 @@ function liErrHtml(e) {
   if (kind === 'busy' && c !== 'li-429') return `<span>${busyText('lichess')}</span>`;
   if (c === 'li-404') return `<span>No Lichess player called</span> <b data-notr>${esc(e.user)}</b>. <span>Check your username in Settings.</span>`;
   if (c === 'li-429') return '<span>Lichess asked the app to slow down. Try again later.</span>';
+  if (kind === 'page') return '<span>Lichess did not send the games. Try again, or use a downloaded file.</span>';
   if (c === 'li-status') return `<span>Lichess answered ${+e.status}. Try again, or use a downloaded file.</span>`;
   return '<span>Lichess did not answer. Try again, or use a downloaded file.</span>';
 }
@@ -13352,7 +13372,7 @@ async function namesKick() {
       fetchText: async u => {
         NAMES.asked = who; // (once a start: a failure waits for the next one)
         const ac = new AbortController(), t = setTimeout(() => ac.abort(), S.fetchMs || 20000);
-        try { const r = await fetch(u, { signal: ac.signal }); if (r.ok) return await r.text(); if (r.status !== 404) throw new Error('Chess.com answered ' + r.status); return ''; }
+        try { const r = await fetch(u, { signal: ac.signal }); if (r.ok) return gamesText(await r.text(), 'chesscom'); if (r.status !== 404) throw new Error('Chess.com answered ' + r.status); return ''; }
         finally { clearTimeout(t); }
       },
       keep: k => { same(); try { localStorage.setItem(key, JSON.stringify(k)); } catch (e) { /* no storage: asked again next start */ } },
