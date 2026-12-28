@@ -22,6 +22,8 @@ import { ANAV, repairGame } from './pv.js';
 import { narrate, explain, explainBetter, lessBest, whyNotText, evalWords, moveWhy, wrongWhy } from './explain.js';
 import { PIECES } from './caro.js';
 import { WPIECES, WORDER } from './white.js';
+import { SQ_PIECES, SQ_ORDER } from './starter-qg.js';
+import { SK_PIECES, SK_ORDER } from './starter-kid.js';
 import { DPIECES, DORDER } from './dtree.js';
 import { DRPIECES, DRORDER } from './dragon.js';
 import { GPIECES, GORDER } from './grunfeld.js';
@@ -89,7 +91,7 @@ import * as LU from './learnui.js';
 import * as PU from './profileui.js';
 import * as SG from './settingsui.js';
 import { chaptersOf, linesIn, pickNew as pickOpening, nextLabel, followUp, firstSentence } from './openpage.js';
-import { openingsHtml, openingHtml, moreHtml, reviewLabel, nextReason, textReason, goalHtml, findHimHtml, savedHtml, opponentHtml, rememberText, gambitStartHtml, gambitAwayHtml } from './openui.js';
+import { openingsHtml, openingHtml, moreHtml, reviewLabel, nextReason, textReason, goalHtml, findHimHtml, savedHtml, opponentHtml, rememberText, gambitStartHtml, gambitAwayHtml, chooseHtml } from './openui.js';
 import { weekSummary, offerWeek, keepWeek, goalFirst } from './weekly.js';
 import { weeklyHtml, weekOffer, weekLink } from './weeklyui.js';
 import * as motion from './motion.js';
@@ -339,7 +341,7 @@ const setScreen = () => { const n = (location.hash.replace('#', '') || (S.meta.i
 setScreen(); addEventListener('hashchange', setScreen); new MutationObserver(setScreen).observe(document.getElementById('view'), { childList: true });
 // the area a screen belongs to (its colour): the top bar of an area's screens carries data-area
 const AREA_OF = { tr: '', tactics: 'tactics', slow: 'tactics', rush: 'tactics', vision: 'tactics', blind: 'tactics', see: 'calc', patterns: 'tactics', villains: 'tactics', calc: 'calc', swapdrill: 'calc', bcdrill: 'calc', thrdrill: 'calc', rcdrill: 'calc', bforce: 'calc', trades: 'calc', refute: 'calc', convert: 'calc', pundrill: 'mine', game: 'mine', deck: 'mine', boss: 'mine', warmup: 'mine', fix: 'mine', endgames: 'endgames', eg: 'endgames', rookend: 'endgames', lessons: 'lessons', lesson: 'lessons', play: 'play', analysis: 'play',
-  caro: 'openings', white: 'openings', dtree: 'openings', dragon: 'openings', grtree: 'openings', spar: 'openings', surprise: 'openings', scout: 'openings', prep: 'openings', cards: 'openings', caroline: 'openings', whiteline: 'openings', dline: 'openings', dragonline: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', evans: 'openings', evansline: 'openings', vienna: 'openings', viennaline: 'openings' };
+  caro: 'openings', white: 'openings', dtree: 'openings', dragon: 'openings', grtree: 'openings', spar: 'openings', surprise: 'openings', scout: 'openings', prep: 'openings', cards: 'openings', caroline: 'openings', whiteline: 'openings', dline: 'openings', dragonline: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', evans: 'openings', evansline: 'openings', vienna: 'openings', viennaline: 'openings', qg: 'openings', qgline: 'openings', kid: 'openings', kidline: 'openings', choose: 'openings' };
 const areaOfHash = () => { const n = (location.hash.replace('#', '') || 'today').split('-'); return n[0] === 'tr' ? (n[1] === 'see' ? 'calc' : n[1] || '') : AREA_OF[n[0]] || ''; };
 const buzz = ms => { if (PREF.vibe) try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { /* not allowed */ } };
 // a primary button (not .alt, .ghost, a chip or a back arrow) gives an 8ms tick when the Vibration switch is on
@@ -1624,7 +1626,7 @@ function route(nav) {
   cleanup();
   if (nav) wantNames(); // (a page he went to, not a redraw)
   const h = location.hash.replace('#', '') || (S.meta.introDone || !configured() || !introReady() ? 'today' : 'intro-1');
-  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', rcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', weekly: 'today', rush: 'train', roast: 'me', rookend: 'train', rookc: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', evans: 'openings', evansline: 'openings', vienna: 'openings', viennaline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today', dayplay: 'today', daydone: 'today', extras: 'me', puzzles: 'train', learn: 'train', structure: 'train', slow: 'train' };
+  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', rcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', weekly: 'today', rush: 'train', roast: 'me', rookend: 'train', rookc: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', evans: 'openings', evansline: 'openings', vienna: 'openings', viennaline: 'openings', qg: 'openings', qgline: 'openings', kid: 'openings', kidline: 'openings', choose: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today', dayplay: 'today', daydone: 'today', extras: 'me', puzzles: 'train', learn: 'train', structure: 'train', slow: 'train' };
   Object.assign(TAB, PERS_TABS);
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
   // Inside a step of Today's plan (S.fromPlan: its end says "Next in plan") is kept for the day, so a reload, or a phone that closed the app,
@@ -1643,11 +1645,11 @@ function route(nav) {
   if (name !== 'fix' && name !== 'intro') S.introNext = null;   // the intro's "find better" detour ends when the intro or the fix screen is left
   if (HOLD_ROUTES.includes(name)) holdEngine();
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
-  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, weekly: vWeekly, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: vNajdorf, najline: vWhiteLine, evans: vEvans, vienna: vVienna, evansline: vWhiteLine, viennaline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: () => vPuzzles('tactics'), tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => swapTo('#train'), structure: (a, b) => structUI().route(startsStruct(a, b), b), slow: () => SLOW.run() };
+  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, weekly: vWeekly, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, qg: () => vTree(TREES.qg), qgline: vWhiteLine, kid: () => vTree(TREES.kid), kidline: vWhiteLine, choose: vChoose, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: vNajdorf, najline: vWhiteLine, evans: vEvans, vienna: vVienna, evansline: vWhiteLine, viennaline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: () => vPuzzles('tactics'), tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => swapTo('#train'), structure: (a, b) => structUI().route(startsStruct(a, b), b), slow: () => SLOW.run() };
   Object.assign(views, PERSON.views);
-  if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'evans', 'evansline', 'vienna', 'viennaline', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
+  if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'evans', 'evansline', 'vienna', 'viennaline', 'qg', 'qgline', 'kid', 'kidline', 'choose', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
   else if ((name === 'evans' || name === 'vienna') ? !mayGambit() || TREES[name].notHis : (name === 'evansline' || name === 'viennaline') && TREES[name.slice(0, -4)].off) swapTo('#openings'); // (a gambit not started has its own page with the Start button, and no line pages)
-  else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) swapTo('#openings'); // (replace: Back must not land on the address that sends him on again)
+  else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline', 'qg', 'qgline', 'kid', 'kidline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : name.startsWith('qg') ? 'qg' : name.startsWith('kid') ? 'kid' : 'd'].off) swapTo('#openings'); // (replace: Back must not land on the address that sends him on again)
   else if (h === 'me-data') (FROM === 'settings-data' ? history.back() : swapTo('#settings-data')); // (Your data lives in Settings since step 6; from that very page: no second copy of it in the history)
   else if (!deskSplit(h, views)) orNoData((views[name] || vToday)(...args), h);
   placeEnter(nav);
@@ -4180,7 +4182,7 @@ function vOpenings() {
     ${resetRow(allTrees())}
     ${preps.length ? `<div class="list" id="prepcards">${preps.map(T => `<div data-prep="${T.key}"><a class="item" href="#${T.route}"><span class="optext"><b>${esc(T.name)}</b></span></a>${planSwitch(prepOn(T), `data-prep="${T.key}"`)}</div>`).join('')}</div>` : ''}
     <div class="list">${trRow({ href: '#spar', icon: 'swords', t: SPT.title, sub: SPT.entrySub }, GC.openings)}${trRow({ href: '#surprise', icon: 'spark', t: 'Opening surprises', sub: 'Moves outside your lines' }, GC.openings)}</div>`;
-  view.innerHTML = openingsHtml({ profileLabel: trNow('Profile'), notices: resetNotice(allTrees()) + plines.map(t => `<p class="note pnote">${esc(t)}</p>`).join(''), ask, away, awayOpen: opOpen().has('tab:away'), rows, gambits, preps: coming, main, quiet, reason, more, moreOpen: opOpen().has('tab:more') });
+  view.innerHTML = openingsHtml({ choose: SR.useStarter(S.meta), profileLabel: trNow('Profile'), notices: resetNotice(allTrees()) + plines.map(t => `<p class="note pnote">${esc(t)}</p>`).join(''), ask, away, awayOpen: opOpen().has('tab:away'), rows, gambits, preps: coming, main, quiet, reason, more, moreOpen: opOpen().has('tab:more') });
   keepOpen('tab');
   if ($('#opreset')) $('#opreset').onclick = () => resetSheet(allTrees().map(T => T.key));
   if ($('#opundo')) $('#opundo').onclick = () => bringBack(S.opJust.keys);
@@ -4201,6 +4203,29 @@ function vOpenings() {
     const off = (S.meta.prepOff ||= {}), k = b.dataset.prep;
     if (off[k]) delete off[k]; else off[k] = true;
     saveMeta(); vOpenings();
+  };
+}
+// A starter player's choice of openings (js/starter.js CHOICES): per group, what each one is called, its first moves and one line about it
+const PICKS = [
+  { key: 'w', title: 'As White', many: true, choices: [['starter-w', 'The Italian and 1.e4', '1.e4 e5 2.Nf3 Nc6 3.Bc4', 'Open games: develop fast, then take the centre.'],
+    ['starter-qg', 'The Queen\'s Gambit', '1.d4 d5 2.c4', 'Offer a wing pawn to win the centre.']] },
+  { key: 'e4', title: 'Against 1.e4', choices: [['starter-e4', '1...e5', '1.e4 e5', 'Meet the centre head on and develop your pieces.'],
+    ['starter-sic', 'The Sicilian', '1.e4 c5', 'Fight back from the side and play for a win.']] },
+  { key: 'd', title: 'Against 1.d4', choices: [['starter-d', 'Queen\'s Gambit Declined', '1.d4 d5 2.c4 e6', 'A solid centre that is hard to break.'],
+    ['starter-kid', 'King\'s Indian', '1.d4 Nf6 2.c4 g6', 'Let White take the centre, then strike at it.']] },
+];
+function vChoose() {
+  if (!SR.useStarter(S.meta)) return swapTo('#openings'); // (trees of his own: there is nothing to choose here)
+  const c = SR.chosen(S.meta.gambits), on = [...c.w, c.e4, c.d];
+  view.innerHTML = chooseHtml({ backLabel: trNow('Openings'), groups: PICKS.map(g => ({ ...g, choices: g.choices.map(([id, name, moves, line]) => ({ id, name, moves, line, on: on.includes(id) })) })) });
+  wireBackTo('openings');
+  for (const b of view.querySelectorAll('[data-pick]')) b.onclick = () => {
+    const next = SR.choose(S.meta.gambits, b.dataset.pick, !(b.getAttribute('role') === 'switch' && b.getAttribute('aria-checked') === 'true'));
+    if (!next) return;
+    S.meta.gambits = next;
+    saveMeta(); applyRep(); for (const x of Object.keys(reachCache)) delete reachCache[x]; ensureCards(); // at once, as a gambit is started
+    vChoose();
+    view.querySelector(`[data-pick="${b.dataset.pick}"]`)?.focus({ preventScroll: true });
   };
 }
 /* ---- opponent scout: his online games against your trees ---- */
@@ -4295,7 +4320,9 @@ async function vScout(site, ...rest) {
     <p class="soft"><span>${A.n} games</span><i class="opdot" data-notr> · </i>${sp}</p><p class="soft"><span>As White he scores ${A.scoreW ?? '–'}%, as Black ${A.scoreB ?? '–'}%.</span>${A.last ? ` <span>Last game</span> <bdi data-notr>${shortDateL(A.last * 1000)}</bdi>` : ''}</p>`;
   const kept = mine.length ? `<div class="list">${mine.slice(0, 1).map(p => `<a class="item oprow" id="opkept" href="#prep-${p.id}"><span class="optext"><b>Your saved lines for him</b><small>${esc(PT.head(prepReady(p).n, prepReady(p).all.pct))}</small></span></a>`).join('')}</div>` : '';
   const blocks = [];
-  blocks.push(scoutBlock(A, slotBook('w'), 'When you have White', [], pick, user));
+  // (with 1.e4 and 1.d4 both on, a game of each: a walk of the two together would only ever follow one of them)
+  if (TREES.qg.alt) for (const T of [TREES.white, TREES.qg]) blocks.push(scoutBlock(A, T, `When you have White: ${T.P[0].moves.startsWith('d4') ? '1.d4' : '1.e4'}`, [], pick, user));
+  else blocks.push(scoutBlock(A, slotBook('w'), 'When you have White', [], pick, user));
   for (const f of firsts) {
     const ts = activeTrees().filter(T => T.slot === (f.san === 'e4' ? 'e4' : 'd'));
     for (const T of ts) blocks.push(scoutBlock(A, T, `When you have Black: he plays 1.${f.san} (${Math.round(f.share * 100)}%)${ts.length > 1 ? ' · ' + T.name : ''}`, [f.san], pick, user));
@@ -4763,11 +4790,14 @@ const TREES = {
   // Gambits to try (js/repcat.js GAMBITS): off until he starts one. `skip`: the first plies, shared with White's own lines, are no cards here.
   // `gambit`: the Openings page keeps them apart, and where one has another move than White's lines, that move belongs to it only.
   evans: { key: 'evans', name: 'Evans Gambit', sub: '1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.b4', P: EPIECES, side: 'w', route: 'evans', line: 'evansline', you: 'White', him: 'Black', order: EORDER, slot: 'w', off: true, gambit: true, skip: 6 },
+  // the starter's other sets (js/starter.js CHOICES): 1.d4 next to or in place of White's 1.e4, and the King's Indian in place of the 1.d4 tree
+  qg: { key: 'qg', name: 'Queen\'s Gambit', sub: '1.d4 and 2.c4', P: SQ_PIECES, side: 'w', route: 'qg', line: 'qgline', you: 'White', him: 'Black', order: SQ_ORDER, slot: 'w', off: true },
+  kid: { key: 'kid', name: 'King\'s Indian', sub: 'Your answer to 1.d4, 1.c4 and 1.Nf3', P: SK_PIECES, side: 'b', route: 'kid', line: 'kidline', you: 'Black', him: 'White', order: SK_ORDER, slot: 'd', off: true },
   vienna: { key: 'vienna', name: 'Vienna Gambit', sub: '1.e4 e5 2.Nc3 and 3.f4', P: VPIECES, side: 'w', route: 'vienna', line: 'viennaline', you: 'White', him: 'Black', order: VORDER, slot: 'w', off: true, gambit: true, skip: 2 },
 };
 // the trees this profile has, in the order the Openings page shows them (a tree with .off is not this profile's)
 const DEV_CARO = typeof location !== 'undefined' && location.hostname === 'localhost' && /[?&]dev\b/.test(location.search) && /[?&]caro\b/.test(location.search);
-const REP_ORDER = ['white', 'najdorf', 'evans', 'vienna', 'caro', 'dragon', 'd', 'gr'];
+const REP_ORDER = ['white', 'najdorf', 'evans', 'vienna', 'qg', 'caro', 'dragon', 'd', 'kid', 'gr'];
 const activeTrees = () => REP_ORDER.map(k => TREES[k]).filter(T => !T.off);
 // the prep trees this profile has (a tree for one game, next to the repertoire), and the switch that puts one in the daily plan. None today:
 // the Najdorf prep became part of White (2026-12-22); a new one is a TREES entry with prep: true, slot: 'prep' and its key here
@@ -4786,7 +4816,11 @@ const pieceById = id => { for (const T of allTrees()) { const P = linesOf(T).fin
 const whiteFirst = () => { const W = TREES.white; return (W.own && W.P.length && W.P[0].moves.split(' ')[0]) || 'e4'; };
 const firsts = new WeakMap(); // by the list of lines: its first moves
 const firstMoves = P => firsts.get(P) || firsts.set(P, new Set(P.map(x => x.moves.split(' ')[0]))).get(P);
-const whiteStarts = san => { const W = TREES.white; return W.own && W.P.length ? firstMoves(W.P).has(san) : san === 'e4'; };
+const whiteStarts = san => {
+  const W = TREES.white, Q = TREES.qg;
+  if (!Q.off && firstMoves(Q.P).has(san)) return true;
+  return (Q.off || !W.off) && (W.own && W.P.length ? firstMoves(W.P).has(san) : san === 'e4');
+};
 const slotOf = g => (g.color === 'w' ? (whiteStarts(g.san[0]) ? 'w' : null) : g.san[0] === 'e4' ? 'e4' : 'd');
 // (kept per line of first moves: the weak spots ask for 80 games a tree, and replaying them each time was a long task on a phone)
 const openingPos = memo(line => { const c = new Chess(); for (const m of line.split(' ')) c.move(m); return posKey(c); }, { max: 2000 });
@@ -4794,7 +4828,9 @@ function treeForGame(g) {
   if (!g.san || !g.san.length) return null;
   const pre = prepTrees().find(T => T.match && T.match(g)); // a prep claims the games it was made for (switched on or not)
   if (pre) return pre;
-  const ts = activeTrees().filter(T => T.slot === slotOf(g));
+  let ts = activeTrees().filter(T => T.slot === slotOf(g));
+  // with 1.d4 next to 1.e4, White's first move says which of them it was
+  if (g.color === 'w' && !TREES.qg.off) { const same = ts.filter(T => firstMoves(T.P).has(g.san[0])); if (same.length) ts = same; }
   if (ts.length < 2) return ts[0] || null;
   // a gambit claims the game that reached its first move of its own (2.Nc3; 3...Bc5 4.b4)
   for (const T of ts) if (T.gambit && g.san.length > T.skip) { try { if (treeIndex(T).has(openingPos(g.san.slice(0, T.skip + 1).join(' ')))) return T; } catch (e) { /* not a game from the start */ } }
@@ -4857,6 +4893,8 @@ function applyRep() {
   }
   // a gambit starts with moves of his own White: when he plays another move there now, it is off, its progress kept
   for (const k of RC.GAMBITS) { const T = TREES[k], W = TREES.white; T.notHis = !W.off && !!W.own && OWN.leadsTo({ ...W, P: W.base }, T) && !OWN.leadsTo(W, T); if (T.notHis) { T.shut ||= !T.off; T.off = true; } }
+  // two White openings at once: at the first move each one's move is right (`alt`, read like a gambit's move in js/truth.js and js/opening.js)
+  if (!TREES.white.off && !TREES.qg.off) TREES.qg.alt = true;
   matchCache.clear(); for (const k of Object.keys(slotBooks)) delete slotBooks[k];
   wantNames();
 }
@@ -6229,7 +6267,7 @@ function fullWhy(P, seen = new Set()) {
   return Object.assign(out, P.why);
 }
 // is this tree one of two openings with different moves in the same position? (a gambit on, and this is it or White's)
-const sharesMoves = T => !!T.gambit || (T.side === 'w' && activeTrees().some(U => U.gambit));
+const sharesMoves = T => !!T.gambit || (T.side === 'w' && activeTrees().some(U => U.gambit || U.alt));
 // said when he plays the other opening's move: which one that is, and which one is asked
 const otherOpeningHtml = (U, T) => `<span>That move is from your other opening:</span> <b>${esc(U.name)}</b><span>. This one is</span> <b>${esc(T.name)}</b><span>: try again.</span>`;
 // The lesson (2026-12-25): each new move with its reason, then the new part once from memory; what is missed comes again until it is right
@@ -12127,7 +12165,7 @@ function meSub(sub) {
   }
   if (sub === 'lines' && hasRep()) {
     const kept = rememberedIn(activeTrees()), per = activeTrees().map(T => [T, rememberedIn([T])]);
-    view.innerHTML = `${head('Lines')}<section class="card" id="me-lines" style="margin-top:12px"><p class="note" style="margin-top:0">${rememberText(kept.n, kept.total, kept.more)}</p><div class="stat">${per.map(([T, r]) => `<div><b class="num">${r.n}/${r.total}</b>${esc(T.key === 'white' ? 'White lines' : T.key === 'najdorf' ? 'Open Sicilian lines' : T.key === 'd' ? (TREES.gr.off ? 'Black vs 1.d4 lines' : 'Slav lines') : T.name + ' lines')}</div>`).join('')}</div></section>`;
+    view.innerHTML = `${head('Lines')}<section class="card" id="me-lines" style="margin-top:12px"><p class="note" style="margin-top:0">${rememberText(kept.n, kept.total, kept.more)}</p><div class="stat">${per.map(([T, r]) => `<div><b class="num">${r.n}/${r.total}</b>${esc(T.key === 'white' ? 'White lines' : T.key === 'najdorf' ? 'Open Sicilian lines' : T.key === 'd' ? (TREES.gr.off ? 'Black vs 1.d4 lines' : 'Slav lines') : T.key === 'qg' ? 'Queen\'s Gambit lines' : T.key === 'kid' ? 'King\'s Indian lines' : T.starter && T.key === 'dragon' ? 'Sicilian lines' : T.name + ' lines')}</div>`).join('')}</div></section>`;
     return;
   }
   go('me');
@@ -12244,7 +12282,7 @@ function skillBook(w) {
       const r = CD.gradeGame({ reg: regOf(T), cards, san: g.san, end: g.end * 1000, today: '9999-12-31', now: Infinity }), left = !!r.left && r.grades.some(x => x.G === 1);
       return { end: g.end, met: r.grades.length > 0, left, move: left ? Math.floor(r.left.ply / 2) + 1 : null };
     });
-    return { key: T.key, on, games };
+    return { key: T.starter && T.key === 'dragon' ? 'sic' : T.key, on, games }; // (the starter's Sicilian, not the Dragon whose tree holds it)
   });
   return SKL.bookFacts(trees, w);
 }

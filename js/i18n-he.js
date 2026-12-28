@@ -52,6 +52,7 @@ import { HE_FP } from './i18n-he-fp.js';
 import { HE_PREP } from './i18n-he-prep.js';
 import { HE_STATS } from './i18n-he-stats.js';
 import { HE_STARTER } from './i18n-he-starter.js';
+import { HE_PICK } from './i18n-he-pick.js';
 import { HE_SKILLS } from './i18n-he-skills.js';
 import { HE_HEBREW } from './i18n-he-hebrew.js';
 import { HE_HUMAN } from './i18n-he-human.js';
@@ -192,4 +193,5 @@ Object.assign(S, HE_PAGES); // Games, Learn and Profile (step 5)
 Object.assign(S, HE_OPENINGS); // the Openings pages (step 4)
 Object.assign(S, HE_GAPS);
 Object.assign(S, HE_OWN); // your own openings (js/own.js)
+Object.assign(S, HE_PICK);
 export const HE = S;
