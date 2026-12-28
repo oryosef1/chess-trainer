@@ -11815,15 +11815,15 @@ function egSession(L, k, results, moves = [], tried = false) {
 }
 function egDone(L, results) {
   cleanup(); AT.clear('eg:' + L.id);
-  const n = L.positions.length, { played, wins, grade } = egOutcome(results);
+  const n = L.positions.length, { played, wins, grade: mark } = egOutcome(results);
   if (!played) { // not a move in the whole lesson: no grade, no card, nothing for the day
     paceDrop();
     if (S.fromPlan) { daily().egSkip = 1; saveMeta(); } // (or "Next in plan" would open the same lesson again)
     resultScreen(L.name, 'endgames', 'Nothing played', '<p>You skipped every position, so nothing is graded. The lesson will wait for you.</p>', '<button type="button" id="back">All endgames</button>', { cheer: false });
     $('#back').onclick = () => go('endgames'); return;
   }
-  const first = !egItem(L) && grade !== null; // its first finish: confetti (a repeat only when every position is done on the first try)
-  const open = grade === null, ok = grade === true;
+  const first = !egItem(L) && mark !== null; // its first finish: confetti (a repeat only when every position is done on the first try)
+  const open = mark === null, ok = mark === true;
   let it = egItem(L);
   if (open) { if (S.fromPlan) daily().egSkip = 1; } // (no grade: the card, if it has one, stays due; "Next in plan" goes on)
   else if (!it) { it = { id: 'e-' + L.id, kind: 'eg', lesson: L.id, due: addDays(localDate(), 1), step: ok ? 0 : -1, reps: ok ? 1 : 0, lapses: ok ? 0 : 1, learnedAt: Date.now() }; S.deck[it.id] = it; store.put('deck', it.id, it).catch(() => {}); }
