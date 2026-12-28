@@ -896,6 +896,18 @@ html.rtl .exp .expbar{direction:ltr}
 .aopts .sw[aria-disabled=true]{opacity:.45}
 @media (min-width:760px){.aopts{align-items:center}.aopts .sheet{border-radius:calc(var(--r) * 1.4);width:min(520px,92vw);padding-bottom:16px;font-size:calc(16px*var(--desk-scale,1))}}
 html.rtl .aopts .sheet{direction:rtl}
+/* a game typed by hand (js/otbui.js): the button beside the move list, and the two sheets */
+.arow{display:flex;align-items:center;gap:8px}
+.arow .moves{flex:1 1 auto;min-width:0}
+.arow #mv:empty{display:none}
+#arev{width:auto;min-height:44px;padding:0 14px;font-size:calc(15px*var(--desk-scale,1));white-space:nowrap}
+.arow #arev{flex:none;margin-bottom:6px}
+#arev[hidden]{display:none}
+.otbsheet .otbq{display:block;margin:10px 0 0;font-weight:700}
+.otbsheet .chips button{flex:1 1 0;min-height:44px}
+.otbsheet .otbgo{width:100%;min-height:48px;margin:6px 0 4px}
+.otbrow{display:flex;gap:8px}.otbrow button{flex:1;min-height:48px}
+.otbgone{display:flex;align-items:center;justify-content:space-between;gap:10px}.otbgone button{width:auto;min-height:44px;flex:none}
 /* ---- the Share sheet (js/pgnshare.js): the options' card with its own rows: two checkboxes, the buttons one under the other, the PGN to read ---- */
 .shsheet{z-index:35}
 .shsheet .shwho{margin:0 0 8px;color:var(--soft);font-size:calc(14px*var(--desk-scale,1));overflow-wrap:anywhere}
