@@ -7,7 +7,7 @@
 // - One write at a time per document, always with the newest body; a failed write is kept and
 //   retried (with backoff, and when the page comes back online or into view).
 export const SCHEMA = 1;
-let db = null, base = null, cloudDoc = null, mem = null, mode = 'loading', ready = false, profDoc = null;
+let db = null, base = null, cloudDoc = null, openDoc = null, mem = null, mode = 'loading', ready = false, profDoc = null;
 
 // Profiles: several people on one Claude account (for example on a shared phone). The first profile
 // keeps the original document 'app'; each other one has its own document 'p-<id>' with the same layout.
@@ -18,6 +18,7 @@ import * as fb from './fb.js';
 import { PAGE_START, nextPageSize } from './pagesize.js';
 import { apartFrom, coachBeats, equalDoc, mergeCards, mergeMeta, same } from './merge.js';
 import { mergeOwn, isOwnDoc } from './own.js';
+import { otherGame } from './coachopen.js';
 export let user = null;
 // Signed in with Google: progress lives in Firestore under users/<uid>/data/...
 // Not signed in: nothing is saved (the sign-in screen comes first, so this is only a fallback).
@@ -53,6 +54,7 @@ export async function open(hint = '') {
       base = db.doc(root + (pid ? 'p-' + pid : 'app'));
       profDoc = db.doc(root + 'profiles');
       cloudDoc = db.doc(root + 'cloud-' + (pid ? 'p-' + pid : 'app')); // (what the cloud job keeps beside this profile)
+      openDoc = db.doc(root + 'coach-' + (pid ? 'p-' + pid : 'app')); // (its unfinished games, js/coachopen.js)
       mode = 'db'; return mode;
     }
   } catch (e) { /* fall through */ }
@@ -602,9 +604,12 @@ export function touched() {
   const q = queue.get('meta');
   if (q && q.paced) { clearTimeout(q.timer); pump('meta'); }
 }
+const leaveHooks = new Set(); // what else goes when the page is hidden, closed or signed out: f() -> Promise
+export const onLeave = f => { leaveHooks.add(f); };
 // The page is hidden or closing: the settings waiting now go, this once (what is saved after it waits as before, so a page that loops while hidden stays
 // limited). On a close the server may not be reached in time: the journal still has it.
 export function sendHeld() {
+  for (const f of leaveHooks) f();
   const q = queue.get('meta');
   if (!q || !q.body) return;
   q.now = true; clearTimeout(q.timer); pump('meta');
@@ -612,6 +617,7 @@ export function sendHeld() {
 // Before the account is left (sign-out): everything waiting goes now; given up after `ms` (no network), and then the journal has it.
 export async function sendAll(ms = 5000) {
   touched(); retryAll();
+  await Promise.race([Promise.all([...leaveHooks].map(f => f())), delay(ms)]);
   const going = () => [...queue].some(([k, q]) => q.running || (q.body && !q.tries && !(holding && heldKey(k))));
   for (const t0 = Date.now(); going() && Date.now() - t0 < ms;) await delay(100);
 }
@@ -826,6 +832,26 @@ export function listen() {
 }
 export function unlisten() { shut = true; watchOff(); live = null; }
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') watchOff(); else watchOn(); });
+// ---- the unfinished games against the coach (js/coachopen.js) ----
+// One document beside the profile, `coach-<app|p-id>`, written only in a transaction that joins what the server has. It carries the settings' epoch: one
+// of an older epoch is of a profile erased since, and counts for nothing (after a restored backup, `movedIn`, the games go on).
+const openMin = () => (journalBase && !journalBase.movedIn ? epochOf(journalBase) : 0);
+const openData = d => (d && epochOf(d) >= openMin() ? JSON.parse(d.__json || '{}') : null);
+export const openGames = {
+  ready: () => (mode === 'db' ? ready && !holding && !shut && !leaving : null),
+  epoch: () => (journalBase ? { now: epochOf(journalBase), min: openMin() } : null),
+  // (a page still on an erased profile writes nothing over the new one's games: its own stay on this device, and its next start drops them)
+  transact: decide => withTimeout(openDoc.transact(cur => { if (cur && epochOf(cur) > epochOf(journalBase)) throw Object.assign(new Error('the profile was erased since'), { code: 'erased' }); const next = decide(openData(cur)); return next && { v: SCHEMA, epoch: epochOf(journalBase), __json: JSON.stringify(next) }; }), 15000, 'Saving the open game'),
+  // heard while a page shows them and is itself shown
+  watch(next) {
+    if (mode !== 'db' || !openDoc.watch) return () => {};
+    let off = null;
+    const on = () => { if (!off && document.visibilityState !== 'hidden') off = openDoc.watch(s => { if (fresh(s) && ready && !holding) next(openData(s.exists ? s.data() : null)); }, () => { off = null; }); };
+    const stop = () => { if (off) { off(); off = null; } }, turned = () => (document.visibilityState === 'hidden' ? stop() : on());
+    document.addEventListener('visibilitychange', turned); on();
+    return () => { document.removeEventListener('visibilitychange', turned); stop(); };
+  },
+};
 // A player's own opening changes (js/own.js) are one document two devices write to. It is written in a transaction that keeps what the server has
 // and this write lacks, so neither device's change is lost. Offline the transaction fails and is tried again, as any write is.
 let ownMerged = () => {};
@@ -940,10 +966,13 @@ export function put(coll, id, body) {
 // result, name and time counts as this device's own and is replaced. Until the server has it, it is in the device's waiting list too.
 // Both wait for the writes the SDK still holds: a delete sent after them would remove what they wrote.
 // A coach game ended twice (merge.js coachBeats): the longer ending replaces the shorter, finished or not, and never the other way -> { longer: true }
-// when the stored longer one is still being analysed.
+// when the stored longer one is still being analysed. Two endings that went different ways are two games: nothing is written, and the app gives this
+// one its own name (onOtherGame) -> { apart: its new id, stored }
 const isPend = d => !!(d && (d.__json ? JSON.parse(d.__json).pending : d.pending));
 const deferred = new Map(), staleHooks = new Set();
 let flushTimer = null, flushing = false;
+let partHook = () => {};
+export const onOtherGame = f => { partHook = f; }; // f(id, its own id, the stored game of the old one)
 export const deferredCount = () => deferred.size;
 export function onFinishedElsewhere(f) { staleHooks.add(f); } // f(coll, id, doc): a deferred checkpoint found its document finished
 async function transactPending(coll, id, body) {
@@ -951,7 +980,9 @@ async function transactPending(coll, id, body) {
   if (body.otb && fb.waitForPendingWrites) await withTimeout(fb.waitForPendingWrites(), 15000, 'Saving ' + id);
   const own = d => !body.pending && body.otb && ['color', 'result', 'opp', 'end'].every(k => unpackDoc(d)[k] === body[k]);
   const keeps = d => { if (body.coach) { const o = unpackDoc(d); if (coachBeats(body, o)) return false; if (coachBeats(o, body)) return true; } return !isPend(d) && !own(d); };
-  const r = await withTimeout(base.collection(coll).doc(id).transact(d => (refuses(coll, id) || (d && keeps(d)) ? null : packDoc(body))), 15000, 'Saving ' + id);
+  let apart = null;
+  const r = await withTimeout(base.collection(coll).doc(id).transact(d => { apart = d && body.coach ? otherGame(body, unpackDoc(d)) : null; return apart || refuses(coll, id) || (d && keeps(d)) ? null : packDoc(body); }), 15000, 'Saving ' + id);
+  if (apart) return { apart, stored: adopt(r.data) };
   if (r.wrote) return { saved: true };
   if (refuses(coll, id)) return { gone: true };
   const stored = adopt(r.data);
@@ -970,7 +1001,8 @@ async function flushDeferred() {
     for (const [key, body] of [...deferred]) {
       const [coll, id] = [key.slice(0, key.indexOf('/')), key.slice(key.indexOf('/') + 1)];
       let r; try { r = await transactPending(coll, id, body); } catch (e) { if (fatal(e)) deferred.delete(key); break; } // (still away: the rest wait too)
-      if (deferred.get(key) === body) { deferred.delete(key); if (body.otb && !body.pending) dropWaiting(id, body); }
+      if (deferred.get(key) === body) { deferred.delete(key); if (body.otb && !body.pending && !r.apart) dropWaiting(id, body); }
+      if (r.apart) partHook(id, r.apart, r.stored);
       if (r.saved && body.otb) base.collection(coll).doc(id).get?.().catch(() => {}); // (a transaction leaves the SDK's local copy as it was)
       if (r.finished) for (const f of staleHooks) { try { f(coll, id, r.finished); } catch (e) { /* a hook must not stop the flush */ } }
     }
@@ -991,6 +1023,7 @@ export async function putPending(coll, id, body) {
   try {
     const r = await transactPending(coll, id, b);
     if (older()) deferred.delete(key);
+    if (r.apart) partHook(id, r.apart, r.stored);
     return r;
   } catch (e) {
     if (fatal(e)) throw e;
@@ -1071,6 +1104,7 @@ export async function eraseProfile(onStep) {
   if (had) { await stamp(); n.meta = 1; }
   // what the cloud job keeps beside the profile (tools/cloud/analyze.mjs seenOf): the month's game ids and its failure counts
   if (cloudDoc) { const c = await cloudDoc.get(); if (c.exists) { await cloudDoc.delete(); n.cloud = 1; } }
+  if (openDoc) { const c = await openDoc.get(); if (c.exists) await openDoc.delete(); }
   return n;
 }
 

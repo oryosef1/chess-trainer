@@ -1,6 +1,6 @@
 // A finished game against the coach is kept (docs/specs/2026-12-30-coach-games-kept.md): under five moves nothing is saved; a resigned game is
-// saved once, the end screen offers its review (one main button), it sits in the Games list as "vs Coach" after a reload, ending the same
-// game again makes no second copy, it is in none of his games (S.games), and it can be deleted. Phone and computer, English and Hebrew, on
+// saved once, the end screen offers its review (one main button), it sits in the Games list as "vs Coach" after a reload, an ended
+// game is not offered as unfinished again, it is in none of his games (S.games), and it can be deleted. Phone and computer, English and Hebrew, on
 // the fake database of e2e/fakefb.mjs. Then a game against a person's bot (Chess.com mocked, e2e/persbot.mjs): its end screen, the Firestore
 // writes of one kept game, shared as "Bot" (sheet, PGN, file name, link page), "Review again", and one game ended in two tabs.
 //   CT_E2E=coachkeep node e2e/run.mjs   (CT_ONLY=phone-en,phone-he,computer-en,computer-he)   CT_SHOTS=<dir>: screenshots
@@ -109,12 +109,10 @@ export async function coachkeep({ url, browser }) {
       t = await text();
       check('Today does not ask him to review it', !(await page.$(`#view a[href^="#game-${rid}"]`)), t.slice(0, 200));
       await snap('today');
-      // ---- the same game ended again (a page closed before its place was dropped): still one
+      // ---- the ended game's place comes back (a page closed before it was dropped, an older version's tab): it is not offered again, and there is one copy
       await page.evaluate(([k, v]) => localStorage.setItem(k, v), place);
-      await go('play', 1500); await page.click('#resume'); await myTurn();
-      await resign();
-      await sleep(2000);
-      check('ending the same game again: one copy', docs().length === 1 && !docs()[0].pending && docs()[0].ev.length > 0 && (await held()).coach.length === 1, `${docs().length} ${JSON.stringify(await held())}`);
+      await go('play', 2000);
+      check('an ended game is not offered again', !!(await page.$('#go')) && !(await page.$('#resume')) && docs().length === 1 && (await held()).coach.length === 1, `${docs().length} ${JSON.stringify(await held())}`);
       // ---- a second tab
       const two = await ctx.newPage();
       await two.goto(at('games'), { waitUntil: 'commit' }); await booted(two); await two.waitForTimeout(2500);

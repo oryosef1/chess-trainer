@@ -136,6 +136,7 @@ import { T as SWT, PER as SWP } from './structtext.js';
 import { structureIdOf } from './gamestruct.js';
 import * as FP from './fairplay.js';
 import * as RM from './remind.js'; // the daily reminder as a calendar file (no server)
+import { makeOpenGames, otherGame, COACH_ID } from './coachopen.js'; // the unfinished coach games, on every device
 import { coachBeats, countCoach } from './merge.js';
 import * as MG from './merge.js'; // merging what two devices saved (cards, deck items, settings): the start from this device's copy and the held writes
 import * as SU from './skillui.js'; // the Skills page: a rating per skill, its trend and the moments behind it
@@ -421,7 +422,7 @@ async function load() {
   // the stored games and the saved progress load at the same time (and the list of profiles with them: the start waits for it after)
   const mode = await store.open(hintUid());
   earlySeed(uidNow()); // (before the next line forgets another account's copies: the signed-in account's own copy, if the persisted uid did not start the request already)
-  forgetOtherAccount(); // (another account on this device: nothing of the last one's profiles is used)
+  coachAway(uidNow()); forgetOtherAccount(); // (another account on this device: nothing of the last one's profiles is used)
   S.profilesP = store.loadProfiles();
   if (mode === 'db') await loadSaved();
   else if (/[?&]loadfail\b/.test(location.search)) S.loadError = 'unavailable (?dev&loadfail)';
@@ -484,7 +485,23 @@ const devKey = k => `${k}:${uidNow()}:${store.currentProfile()}`;
 // where he is in a multi-step screen, kept on this device so a reload comes back to it (js/resume.js)
 const AT = makeResume({ scope: () => `${uidNow()}:${store.currentProfile()}` });
 window.addEventListener('hashchange', () => AT.away());
+// the unfinished games against the coach and the bots, the same on every device (js/coachopen.js)
+const OPEN = makeOpenGames({ uid: uidNow, key: (uid = uidNow(), p = store.currentProfile()) => `ctCoach:${uid}:${p}`, mirror: () => 'coachSave:' + store.currentProfile(), remote: store.openGames,
+  finished: gid => { const id = COACH_ID + gid, g = S.byId[id] || S.queue.find(x => x.id === id); return g && Array.isArray(g.san) ? [g.san] : []; } });
+let coachPause = null; // the coach game on the screen: its clock as it stands now is kept (the page is hidden or left)
+store.onLeave(() => { if (coachPause) coachPause(); return OPEN.send(); });
+window.addEventListener('online', () => OPEN.send());
 function forgetAccount() { PACE = null; try { for (const k of Object.keys(localStorage)) if (/^(ctCfg|ccUser|ctAt|ctOpp|ctKeep|ctPace):/.test(k)) localStorage.removeItem(k); localStorage.removeItem('ctUid'); } catch (e) { /* no storage */ } }
+// The one unfinished coach game kept for older versions: before another account is used here, it goes to its own account's record. No account known here
+// (an older version's sign-out left the game): it stays on this device alone until he goes on with it
+function coachAway(next) {
+  try {
+    const uid = localStorage.getItem('ctUid'), all = Object.keys(localStorage).filter(x => x.startsWith('coachSave:'));
+    if (!uid) { for (const k of all) OPEN.unowned(k); return; }
+    if (uid === next) return;
+    for (const k of all) { const p = k.slice(10); OPEN.absorb(`ctCoach:${uid}:${p}`, k, p); if (!JSON.parse(localStorage.getItem(k) || '{}').unsure) localStorage.removeItem(k); }
+  } catch (e) { /* no storage */ }
+}
 function forgetOtherAccount() { const uid = uidNow(); let last = null; try { last = localStorage.getItem('ctUid'); } catch (e) { /* no storage */ } if (last === uid) return; forgetAccount(); try { localStorage.setItem('ctUid', uid); } catch (e) { /* no storage */ } }
 // the texts of the claude.ai version: for a legacy profile (before its saved data is in: as this device last saw it)
 const legacyNow = () => !!(S.meta.cfg ? S.meta.legacy : (cfgKept() || {}).legacy);
@@ -897,12 +914,13 @@ async function loadSaved() {
     rewriteJournal(rewrite);
     store.journalTaken(); // (merged and written: the other pages' layers may go)
     await queueWaiting();
+    OPEN.absorb(); OPEN.send();
   } catch (e) { S.loadError = e.code || e.message || 'unknown'; }
 }
 // a typed game whose analysis had not ended when the page closed, and that the server may never have been sent (offline)
 async function queueWaiting() {
   for (const g of await store.waitingGames()) {
-    const have = S.byId[g.id] || S.queue.find(x => x.id === g.id); if (coachBeats(g, have)) { forgetCopy(g.id); dropFromQueue(g); } // (it waits with a longer ending of the same coach game)
+    const have = S.byId[g.id] || S.queue.find(x => x.id === g.id), other = otherGame(g, have); if (other) { partGame(g, other); continue; } if (coachBeats(g, have)) { forgetCopy(g.id); dropFromQueue(g); } // (it waits with a longer ending of the same coach game)
     if (typedGone(g.id) || (g.pending && S.byId[g.id])) { store.dropWaiting(g.id); continue; }
     if (!g.pending) { adoptStored(JSON.parse(JSON.stringify(g))); store.put('games', g.id, g).catch(() => {}); continue; } // (analysed, the server does not have it yet)
     if (S.queue.some(x => x.id === g.id)) continue;
@@ -11236,18 +11254,25 @@ const coachWindow = () => S.meta.coachWindow ?? (myLevel() ? winForElo(myLevel()
 // his level where it is known (js/level.js), and the weak coach's rating when he is under 1000 (else null): it follows his games
 const knownLevel = () => playerLevel({ elos: [myLevel(null)], self: S.meta.selfRating, unrated: S.meta.unrated, puz: S.meta.puz });   // (myLevel(null): what his games alone say)
 const weakElo = () => { const l = knownLevel(); return weakCoach(l) ? S.meta.coachWeak || weakStart(l) : null; };
-const coachStrength = () => { const e = weakElo(); if (e) return `about ${e}`; const w = coachWindow(); return w <= 3 ? 'near full strength' : `about ${Math.round(eloForWin(w) / 50) * 50}`; };
-// an unfinished coach game is kept on this device, so leaving (or the phone closing the app) doesn't lose it
-const coachKey = () => 'coachSave:' + store.currentProfile();
-const coachSaved = () => { try { const x = JSON.parse(localStorage.getItem(coachKey()) || 'null'); return x && x.sans && Date.now() - x.at < 7 * 86400000 ? x : null; } catch (e) { return null; } };
-const coachForget = () => { try { localStorage.removeItem(coachKey()); } catch (e) { /* no storage */ } };
+const coachStrength = (e = weakElo(), w = coachWindow()) => { if (e) return `about ${e}`; return w <= 3 ? 'near full strength' : `about ${Math.round(eloForWin(w) / 50) * 50}`; };
+// The rows of unfinished games: the newest one's text, and the others below it with their own two buttons. Two copies of one game that went different
+// ways are both there, told apart by their last moves
+const heldText = g => { const n = Math.ceil(g.sans.length / 2); return `You play ${g.color === 'w' ? 'White' : 'Black'}, ${n} move${n === 1 ? '' : 's'} played.`; };
+const lastMoves = g => { const n = g.sans.length, a = Math.max(0, n - (n % 2 ? 1 : 2)); return `${a / 2 + 1}. ${g.sans.slice(a).join(' ')}`; };
+const heldLast = g => `<bdi data-notr>${esc(lastMoves(g))}</bdi>`;
+const heldTwice = list => new Set(list.map(g => g.gid.split('_')[0])).size < list.length;
+const heldRest = list => `${heldTwice(list) ? '<p class="note" id="twoways" style="margin-top:14px">This game went two ways on two devices, so both are here.</p>' : ''}${list.slice(1).map((g, i) => `<div class="heldgame"><p><span>${heldText(g)}</span> ${heldLast(g)}</p><div class="row"><button type="button" class="alt" data-held="${i + 1}">Continue it</button><button type="button" class="ghost" data-drop="${i + 1}">Discard</button></div></div>`).join('')}`;
+const heldBind = (box, list, play, redraw) => {
+  for (const b of box.querySelectorAll('[data-held]')) b.onclick = () => play(list[+b.dataset.held]);
+  for (const b of box.querySelectorAll('[data-drop]')) b.onclick = () => { OPEN.end(list[+b.dataset.drop]); redraw(); };
+};
 function vPlay() {
   const pref = S.meta.coachPrefs || { color: 'r', mode: 'coached' };
   const rec = S.meta.coach || { games: 0, wins: 0, draws: 0, losses: 0, asked: 0, spotted: 0 };
   view.innerHTML = `${topbar('Play the coach', { close: 'train' })}
     <section class="hero" style="margin-top:8px"><h2>A full game against the engine</h2>
       <p><span>It plays ${coachStrength()} now and adjusts after each game so you win about half.</span>${weakElo() ? ' <span id="estimate">The rating is a rough estimate.</span>' : ''}${rec.games ? ` <span>Your record: ${rec.wins} won, ${rec.draws} drawn, ${rec.losses} lost.</span>` : ''}</p></section>
-    ${coachSaved() ? `<section class="card next"><h2>Unfinished game</h2><p>You play ${coachSaved().color === 'w' ? 'White' : 'Black'}, ${Math.ceil(coachSaved().sans.length / 2)} move${Math.ceil(coachSaved().sans.length / 2) === 1 ? '' : 's'} played.</p><div class="row"><button type="button" id="resume" data-key="enter">Continue it</button><button type="button" class="alt" id="drop">Discard</button></div></section>` : ''}
+    <div id="openslot"></div>
     <section class="card"><h2>Your colour</h2><div class="chips" data-g="color">${[['w', 'White'], ['b', 'Black'], ['r', 'Random']].map(([k, t]) => `<button type="button" data-v="${k}" class="${pref.color === k ? 'on' : ''}">${t}</button>`).join('')}</div></section>
     <section class="card"><h2>Coaching</h2><div class="chips" data-g="mode">${[['coached', 'Coached'], ['exam', 'Exam']].map(([k, t]) => `<button type="button" data-v="${k}" class="${pref.mode === k ? 'on' : ''}">${t}</button>`).join('')}</div>
       <p class="note" id="modenote"></p></section>
@@ -11255,42 +11280,59 @@ function vPlay() {
       <p class="note">With a clock you get a time budget for each move, a warning when the opening takes too long, and a report of where your time went. The clock stops while the coach talks to you.</p></section>
     <section class="card"><h2>Thinking routine</h2><div class="chips" data-g="routine">${[['off', 'Off'], ['on', 'On']].map(([k, t]) => `<button type="button" data-v="${k}" class="${(pref.routine || 'off') === k ? 'on' : ''}">${t}</button>`).join('')}</div>
       <p class="note">On: before and after each move, you show his threat and what he can take. The engine checks you.</p></section>
-    <div class="actions"><button type="button"${coachSaved() ? ' class="alt"' : ''} id="go">Start the game</button></div>`; // (one main button: an unfinished game comes first)
+    <div class="actions"><button type="button" id="go">Start the game</button></div>`; // (one main button: an unfinished game comes first)
   const note = () => { $('#modenote').textContent = pref.mode === 'coached' ? 'At a few moments it asks what he is threatening, warns you at critical moves, and gives one retry after a blunder.' : 'No help during the game, like a real one. Everything is shown after it.'; };
   for (const g of view.querySelectorAll('.chips[data-g]')) for (const b of g.querySelectorAll('button')) b.onclick = () => {
     pref[g.dataset.g] = b.dataset.v; for (const x of g.querySelectorAll('button')) x.classList.toggle('on', x === b); note();
   };
   note();
-  if ($('#resume')) { $('#resume').onclick = () => { const g = coachSaved(); if (g) coachGame({ ...g, resume: g }); }; $('#drop').onclick = () => { coachForget(); vPlay(); }; }
+  // the unfinished games: drawn again alone when another device sends one, so what he chose below stays
+  const drawOpen = () => {
+    const list = OPEN.list().filter(g => !g.who), box = $('#openslot'), cont = g => coachGame({ ...g, resume: g }); if (!box) return;
+    box.innerHTML = list.length ? `<section class="card next"><h2>${list.length > 1 ? 'Unfinished games' : 'Unfinished game'}</h2><p><span>${heldText(list[0])}</span>${list.length > 1 ? ` ${heldLast(list[0])}` : ''}</p><div class="row"><button type="button" id="resume" data-key="enter">Continue it</button><button type="button" class="alt" id="drop">Discard</button></div>${heldRest(list)}</section>` : '';
+    $('#go').className = list.length ? 'alt' : ''; // (one main button: an unfinished game comes first)
+    if (list.length) { $('#resume').onclick = () => cont(list[0]); $('#drop').onclick = () => { OPEN.end(list[0]); drawOpen(); }; }
+    heldBind(box, list, cont, drawOpen);
+  };
+  drawOpen(); LEAVERS.add(OPEN.listen(drawOpen));
   $('#go').onclick = () => {
-    coachForget();
     S.meta.coachPrefs = pref; saveMeta();
     coachGame({ color: pref.color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : pref.color, mode: pref.mode, routine: pref.routine === 'on', clock: pref.clock && pref.clock !== 'off' ? pref.clock : null });
   };
 }
+const shortEv = r => ({ b: r.b, l: r.l.slice(0, 2).map(x => ({ ...x, pv: (x.pv || []).slice(0, 12) })) }); // an evaluation as a kept game holds it
 function coachGame({ color, mode, routine = false, clock = null, resume = null, persona = null }) { // persona: a person's bot (js/persbotui.js makePersona) in place of the engine
   enterSession(); cleanup(); paceStart('coach', 1);
-  S.guard = { msg: persona ? PBT.leaveMsg : 'Leave this game? You can continue it later from Play the coach.', idle: () => !hist.slice(1).some((h, k) => new Chess(hist[k].fen).turn() === color) }; holdEngine(); // (idle: none of HIS moves made yet (a Black player's game begins with the engine's), so nothing to lose: Back leaves without asking)
+  S.guard = { msg: persona ? PBT.leaveMsg : 'Leave this game? You can continue it later from Play the coach.', idle: () => !hist.slice(1).some((h, k) => new Chess(hist[k].fen).turn() === color) || OPEN.ended(here()) }; holdEngine(); // (idle: none of HIS moves made yet (a Black player's game begins with the engine's), so nothing to lose: Back leaves without asking; nor in a game that was ended on another device)
   const coached = mode === 'coached';
-  const weak = persona ? null : weakElo(); // (the rating he plays this game against)
-  LEVELS.coach = weak ? { label: 'adaptive', window: 0, multipv: 5, weak } : { label: 'adaptive', window: coachWindow() };
+  const kept = resume || {}; // (all of the game so far, from whatever device: moves, clock, mistakes, the strength it began with)
+  const weak = persona ? null : kept.strength ? kept.strength.weak : weakElo(); // (the rating he plays this game against)
+  const win = kept.strength ? kept.strength.window : coachWindow();
+  LEVELS.coach = weak ? { label: 'adaptive', window: 0, multipv: 5, weak } : { label: 'adaptive', window: win };
   const startFen = new Chess().fen();
   const hist = [{ fen: startFen, uci: null, san: null }];
   // the finished game is kept under an id made as it starts and saved with its place, so that ending it twice (two tabs) keeps one copy
-  const gid = resume ? resume.gid || CD.fnv([color, ...resume.sans].join(' ')) : Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const full = !persona && !weak && coachWindow() <= 3;
-  const level = persona ? persona.rating : weak || (full ? 0 : Math.round(eloForWin(coachWindow()) / 50) * 50);
+  let gid = resume ? resume.gid || CD.fnv([color, ...resume.sans].join(' ')) : Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const full = !persona && !weak && win <= 3;
+  const level = persona ? persona.rating : weak || (full ? 0 : Math.round(eloForWin(win) / 50) * 50);
   if (resume) { const c = new Chess(); for (const san of resume.sans) { let mv; try { mv = c.move(san); } catch (e) { break; } hist.push({ fen: c.fen(), uci: mv.lan, san: mv.san, capture: !!mv.captured, check: /[+#]/.test(mv.san) }); } }
+  const here = () => ({ gid, color, sans: hist.slice(1).map(h => h.san) });
+  // His place, after every move (here, and from here to his other devices: js/coachopen.js). A big mistake is kept with the lines its report needs.
   const keepGame = () => {
-    const sans = hist.slice(1).map(h => h.san);
-    if (persona) return persona.keep({ gid, color, mode, clock, sans, myTime, hisTime, asked, spotted, playOn }); // a bot's game is kept by js/persbotui.js, beside the coach's
-    try { localStorage.setItem(coachKey(), JSON.stringify({ gid, color, mode, routine, clock, sans, myTime, hisTime, playOn, ...(lesson ? { teach: lesson.P.id } : {}), ...(learned.length ? { learned } : {}), at: Date.now() })); } catch (e) { /* no storage */ }
+    if (ended) return;
+    const g = { ...here(), mode, routine, clock, myTime: CK ? Math.max(1, Math.round(shownMine())) : 0, hisTime: Math.round(hisTime), curSpent: CK ? Math.round(curSpent + (runFrom ? Date.now() - runFrom : 0)) : 0, spent: spentLog,
+      strength: { weak, window: win }, asked, spotted, playOn, swings, checks, checksRight, prevW: Math.round(prevW * 10) / 10, met: [...metLines], ...(bookLeft ? { left: { ply: bookLeft.ply, san: bookLeft.san, bk: bookLeft.bk } } : {}), ...(offBook ? { offBook } : {}),
+      ...(lesson ? { teach: lesson.P.id } : {}), ...(learned.length ? { learned } : {}), at: Date.now() };
+    if (persona) { gid = persona.keep(g) || gid; return; } // a bot's game: js/persbotui.js adds the bot's own state
+    gid = OPEN.put(g);
+    OPEN.keepOld({ ...g, gid }); // (what versions before 105 read)
   };
-  const swings = [];
-  let asked = (resume && resume.asked) || 0, spotted = (resume && resume.spotted) || 0, busy = true, ended = false, retryUsed = false, mine = null, prevW = 50, decisive = 0, playOn = !!(resume && resume.playOn); // playOn: a beginner plays his won game to the end
+  const swings = kept.swings ? [...kept.swings] : [];
+  let asked = kept.asked || 0, spotted = kept.spotted || 0, busy = true, ended = false, retryUsed = false, mine = null, prevW = kept.prevW ?? 50, decisive = 0, playOn = !!kept.playOn; // playOn: a beginner plays his won game to the end
   // the opening book: your own repertoire tree. The engine plays its lines, and you are corrected when you leave yours.
-  let bookTree = color === 'w' && hasRep() && !persona ? slotBook('w') : null, bookHere = null, bookLeft = null, bookPlan = null, checks = 0, checksRight = 0;
-  const metLines = new Set();
+  let offBook = !!kept.offBook; // he kept a move of his own: the book is closed for this game
+  let bookTree = color === 'w' && hasRep() && !persona && !offBook ? slotBook('w') : null, bookHere = null, bookLeft = kept.left || null, bookPlan = null, checks = kept.checks || 0, checksRight = kept.checksRight || 0;
+  const metLines = new Set(kept.met || []);
   let carry = null; // a note about your last move, kept on screen through his reply
   // Coached mode teaches a line he does not know as the game reaches it (js/coachteach.js, docs/specs/2026-12-29-coach-teaches.md)
   const teaching = coached && !persona && hasRep();
@@ -11332,7 +11374,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
   };
   const bookAt = fen => { if (!bookTree) return null; const e = treeIndex(bookTree).get(posKey(new Chess(fen))); return e && e.next.size ? e : null; };
   const bookWhy = (e, ply, san) => { const P = e.teach.find(p => p.moves.split(' ')[ply] === san) || e.teach[0]; return P ? { P, why: fullWhy(P)[san] || '' } : { P: null, why: '' }; };
-  view.innerHTML = `${topbar(`You play ${color === 'w' ? 'White' : 'Black'}`, { sub: persona ? '' : `${coached ? 'Coached' : 'Exam'} · engine ${coachStrength()}${clock ? ` · ${fmtTc(clock)}` : ''}`, subHtml: persona ? `<span>${esc(coached ? 'Coached' : 'Exam')}</span> · ${nm(persona.name)}${clock ? ` · ${esc(fmtTc(clock))}` : ''}` : '', close: persona ? persona.route : 'play' })}
+  view.innerHTML = `${topbar(`You play ${color === 'w' ? 'White' : 'Black'}`, { sub: persona ? '' : `${coached ? 'Coached' : 'Exam'} · engine ${coachStrength(weak, win)}${clock ? ` · ${fmtTc(clock)}` : ''}`, subHtml: persona ? `<span>${esc(coached ? 'Coached' : 'Exam')}</span> · ${nm(persona.name)}${clock ? ` · ${esc(fmtTc(clock))}` : ''}` : '', close: persona ? persona.route : 'play' })}
     <div class="boardwrap">${clock ? '<div class="clocks"><span class="ck" id="ckHim"></span><span class="ckb" id="ckBud"></span><span class="ck me" id="ckMe"></span></div>' : ''}<div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div><p class="note" id="pmoves" data-notr></p></section>
     <div class="actions" id="gact"><button type="button" class="alt" id="resign">Resign</button></div>`;
@@ -11345,8 +11387,8 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
   const myMoves = () => hist.slice(1).filter((h, i) => hist[i].fen.split(' ')[1] === color).length;
   // ---- the clock: yours runs only while the board waits for your move; his is simulated ----
   const CK = clock ? (() => { const [b, i] = clock.split('+').map(Number); return { base: b * 1000, inc: (i || 0) * 1000 }; })() : null;
-  let myTime = CK ? (resume && resume.myTime) || CK.base : 0, hisTime = CK ? (resume && resume.hisTime) || CK.base : 0, runFrom = null, curSpent = 0, warned = false, tick = null;
-  const spentLog = []; // [{ n: move number, ms }]
+  let myTime = CK ? (resume && resume.myTime) || CK.base : 0, hisTime = CK ? (resume && resume.hisTime) || CK.base : 0, runFrom = null, curSpent = CK ? kept.curSpent || 0 : 0, warned = false, tick = null;
+  const spentLog = kept.spent ? [...kept.spent] : []; // [{ n: move number, ms }]
   const budget = () => { if (!CK) return 0; const n = myMoves() + 1; if (n <= 10) return Math.max(6000, CK.base / 75); return Math.max(8000, Math.min(120000, (myTime) / Math.max(15, 40 - n) + CK.inc * 0.8)); };
   const mmssMs = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
   const shownMine = () => myTime - (runFrom ? Date.now() - runFrom : 0);
@@ -11403,7 +11445,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     }
     const mv = await board.play(u); moveSound(mv);
     hist.push({ fen: board.fen(), uci: u, san: mv.san, capture: !!mv.captured, check: /[+#]/.test(mv.san) });
-    finishLesson(); keepGame(); movesLine(); hisMoveDone(!!(be || inLine) || !!(pr && pr.book));
+    finishLesson(); movesLine(); hisMoveDone(!!(be || inLine) || !!(pr && pr.book)); keepGame();
     if (pr) carry = { t: pr.failed ? HUT.failed : '', cls: 'bad', html: (pr.left ? `<div class="helpbox warn"><p>${esc((persona.kind === 'me' ? PBT.leftMe : PBT.left)(persona.rating))}</p></div>` : '') + (pr.book && pr.share != null ? `<p class="note">${esc(PBT.inBook(`${Math.round(pr.share * 100)}%`))}</p>` : '') }; // the note about his book, shown with your move prompt
     if (hist.length === 2 && color === 'b' && hasRep() && !persona) bookTree = slotBook(mv.san === 'e4' ? 'e4' : 'd');
     if (gameOver()) return;
@@ -11415,8 +11457,21 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     $('#takewin').onclick = () => end(1, won);
     $('#playon').onclick = () => { playOn = true; keepGame(); resignBar(); myTurn(); };
   }
+  // Another device (or tab) went on with this game: its moves come in. Or it ended it: said once, and a new move here keeps the game going
+  let told = false;
+  const elsewhere = () => {
+    const g = here(), more = OPEN.ahead(g);
+    if (more) { if (persona) persona.resume({ ...more, news: true }); else coachGame({ ...more, resume: { ...more, news: true } }); return true; }
+    if (!told && OPEN.ended(g)) { told = true; carry = { t: 'This game was ended on another device or tab.', cls: 'warn' }; }
+    return false;
+  };
+  if (kept.news) carry = { t: 'The moves you played on another device are here now.', cls: '' };
+  const offOpen = OPEN.listen(() => { if (gone() || ended || busy || elsewhere() || !carry) return; say(carry.t, carry.cls); carry = null; });
+  coachPause = () => { if (runFrom && !ended) keepGame(); }; // (the time he has thought since his last move counts too)
+  LEAVERS.add(() => { offOpen(); if (coachPause) coachPause(); coachPause = null; OPEN.send(); });
   async function myTurn() {
     busy = true;
+    if (elsewhere()) return;
     const top = hist[hist.length - 1];
     prompt('…');
     mine = await safe(engine.search(top.fen, { nodes: 150000, multipv: 2 }));
@@ -11603,7 +11658,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
         $('#gact').innerHTML = '<button type="button" class="alt" id="keepit">Keep my move</button><button type="button" id="usebook">Play the book move</button>';
         const mvB = new Chess(before).move(bk);
         $('#usebook').onclick = async () => { bookLeft = null; $('#exp').innerHTML = ''; say(''); resignBar(); await board.set(before, false); board.lastMove(hist[hist.length - 1].uci); board.arrow(mvB.from + mvB.to, 'good'); prompt(`Play ${bk} (green arrow).`); busy = false; teachNow = !!teach; board.enable(color); };
-        $('#keepit').onclick = async () => { $('#exp').innerHTML = ''; say(''); resignBar(); bookTree = null; lesson = null; tail = null; teach = null; bookPlan = null; /* the plan of the line he did not play */ await board.set(after, false); board.lastMove(uci); busy = false; bookHere = null; busy = true; await afterChecks(); };
+        $('#keepit').onclick = async () => { $('#exp').innerHTML = ''; say(''); resignBar(); bookTree = null; lesson = null; tail = null; teach = null; bookPlan = null; offBook = true; /* the plan of the line he did not play */ await board.set(after, false); board.lastMove(uci); busy = false; bookHere = null; busy = true; await afterChecks(); };
         showBelowBoard($('#msg'));
         return;
       }
@@ -11614,9 +11669,9 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     const best = mine.l[0].pv[0], bestSan = uciToSan(before, best);
     const blunder = !taught && !hinted && drop >= 15 && !(w0 > 97 && w1 > 90) && uci !== best; // (a move the coach just taught is never called a blunder)
     const keep = async () => {
-      if (!taught && !hinted && drop >= 8 && uci !== best && !(w0 > 97 && w1 > 90)) swings.push({ fen: before, uci, san, best, bestSan, drop, mine, reply, lastUci: hist[hist.length - 1].uci });
-      hist.push({ fen: after, uci, san }); finishLesson(); keepGame(); movesLine(); myMoveDone();
-      prevW = w1;
+      if (!taught && !hinted && drop >= 8 && uci !== best && !(w0 > 97 && w1 > 90)) swings.push({ fen: before, uci, san, best, bestSan, drop, mine: shortEv(mine), reply: shortEv(reply), lastUci: hist[hist.length - 1].uci });
+      hist.push({ fen: after, uci, san }); finishLesson(); movesLine(); myMoveDone();
+      prevW = w1; keepGame();
       if (coached && !wasBook && !taught && !hinted && drop >= 4 && uci !== best && !(w0 > 97 && w1 > 90)) { // (a kept blunder too: its better move is told now)
         const bw = coachBetter({ fenBefore: before, uci, me: color, mine: mine.l[0], reply: reply.l[0] });
         const t = `${san} ${blunder ? 'was a blunder' : drop >= 8 ? 'was a mistake' : 'was a little inaccurate'} (−${Math.round(drop)}%). Better was ${bestSan}.`;
@@ -11656,11 +11711,13 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     ended = true; busy = true; board.disable(); board.onMove = null;
     if (teach || hintedAt) { teach = null; board.clearArrows(); } // (no move is being shown any more)
     hintRow(false);
+    gid = OPEN.endName(here()); // (another game may have been ended under this one's name)
     const kept = keepFinished(score, text); // (before the unfinished place is dropped: a page closed in between ends the same game again)
     if (kept) releaseEngine(); // (the game is over: its analysis starts while he reads the result)
-    if (persona) persona.forget(); else coachForget(); // (only this game's place: a bot's game leaves the coach's unfinished game alone)
     if (score === 1) sfx.good(); else if (score === 0) sfx.bad();
-    const { rec, first } = recordGame(score); // (first: not a game that another tab already ended and counted)
+    const { rec, first } = recordGame(score); // (first: not a game that another tab or device already ended and counted)
+    if (persona) persona.forget();
+    OPEN.end(here(), score); // (only this game's place: another unfinished one stays)
     if (first) {
       if (weak) S.meta.coachWeak = weakNext(weak, score); // (the coach's strength follows games against the coach only)
       else if (!persona) S.meta.coachWindow = Math.max(0, Math.min(260, coachWindow() + (score === 1 ? -15 : score === 0 ? 20 : 0)));
@@ -11716,6 +11773,8 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
   function recordGame(score) {
     const key = 'coachDone:' + store.currentProfile(); let seen = [];
     try { seen = JSON.parse(localStorage.getItem(key)) || []; } catch (e) { /* no storage */ }
+    const other = OPEN.scoreOf(gid), now = S.meta.coach || {}; // (ended on another device: its count comes with the settings)
+    if (other && !seen.some(x => x.id === gid)) seen.push({ id: gid, coach: true, san: other.sans, end: Math.floor(other.at / 1000), score: other.score, rec: { games: now.games || 0, wins: now.wins || 0, draws: now.draws || 0, losses: now.losses || 0 } });
     const out = countCoach(S.meta.coach || { games: 0, wins: 0, draws: 0, losses: 0, asked: 0, spotted: 0 }, seen, { id: gid, san: hist.slice(1).map(h => h.san), end: Math.floor(Date.now() / 1000), score, mine: !persona });
     try { localStorage.setItem(key, JSON.stringify(out.seen)); } catch (e) { /* no storage */ }
     S.meta.coach = out.rec;
@@ -11748,7 +11807,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
       ${long.length ? `<p><span>Longest thinks:</span> ${long.map(x => `<span>move ${x.n} (${Math.round(x.ms / 1000)} s${badAt.has(x.n) ? ', and it was a mistake' : ''})</span>`).join(', ')}.</p>` : ''}
       ${long.some(x => badAt.has(x.n)) ? '<p>A long think ended in a mistake. When you think long, don\'t go deeper into your own idea: check his checks, captures and threats at the end of your line.</p>' : o > goal ? '<p>The opening took too long. Learn your lines until they are fast, and keep the time for the middlegame.</p>' : '<p>Good time use.</p>'}</div>`;
   }
-  if (resume && hist.length >= 2 && color === 'b' && hasRep() && !persona) bookTree = slotBook(hist[1].san === 'e4' ? 'e4' : 'd');
+  if (resume && hist.length >= 2 && color === 'b' && hasRep() && !persona && !offBook) bookTree = slotBook(hist[1].san === 'e4' ? 'e4' : 'd');
   if (resume) movesLine();
   if (persona) keepGame(); // (from the start, so a reload before the first move keeps the colour and the clock)
   const begin = () => engine.start().then(() => (resume && gameOver()) || (hist[hist.length - 1].fen.split(' ')[1] === color ? myTurn() : engineTurn())).catch(err => {
@@ -11759,7 +11818,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
 }
 
 // Play a person (js/persbotui.js): the entry, a player's card, his repertoire; the game itself is coachGame with a `persona`
-const PERSON = makePersonUI({ S, view, $, esc, nm, ic, topbar, go, saveMeta, store, scoutGames, lineText, coachGame, clockChoices, at: AT, fresh: () => !FROM, accuracy: g => { const a = accuracy(g); return a && typeof a.me === 'number' ? a.me : null; },
+const PERSON = makePersonUI({ S, view, $, esc, nm, ic, topbar, go, saveMeta, store, scoutGames, lineText, coachGame, clockChoices, at: AT, open: OPEN, held: { text: heldText, last: heldLast, rest: heldRest, bind: heldBind }, onLeave: f => LEAVERS.add(f), fresh: () => !FROM, accuracy: g => { const a = accuracy(g); return a && typeof a.me === 'number' ? a.me : null; },
   ownRecords: () => S.games, labelsOf: g => { const l = S.labels[g.id]; return l && !l.lazy ? l : null; }, myName: () => USER,
   fallback: async fen => { try { await engine.start(); const r = await engine.search(fen, { nodes: 60000, multipv: 5 }); return r.l.length ? pickReply(r, fen, '1500') : null; } catch (e) { return null; } } });
 
@@ -13300,7 +13359,7 @@ function deleteDataWire() {
     $('#delyes').onclick = async () => {
       const yes = $('#delyes'), no = $('#delno'), m = $('#delmsg'); yes.disabled = no.disabled = true; m.className = 'msg'; m.textContent = trNow('Deleting…');
       try {
-        const n = await store.eraseProfile(); await store.eraseLocal(); window.__deleted = n; // (window.__deleted: what went, for the browser test)
+        const n = await store.eraseProfile(); await store.eraseLocal(); OPEN.wipe(); window.__deleted = n; // (window.__deleted: what went, for the browser test)
         m.className = 'msg ok'; m.textContent = trNow('Deleted. Signing you out…');
         forgetAccount(); try { await store.signOut(); } catch (e) { /* not signed in (memory mode) */ }
         setTimeout(() => { location.hash = ''; location.reload(); }, DELDATA && /[?&]nodelreload\b/.test(location.search) ? 3.6e6 : 900);
@@ -13406,7 +13465,7 @@ function vSettings(arg) {
   one('sout', async b => { // a second tap confirms (it leaves this device: it must not be one stray tap)
     const t = b.querySelector('b');
     if (!b.dataset.sure) { b.dataset.sure = '1'; t.textContent = 'Tap again to sign out'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; t.textContent = 'Sign out'; } }, 5000); return; }
-    await store.sendAll(); forgetAccount(); await store.signOut(); location.hash = ''; location.reload();
+    await store.sendAll(); coachAway(''); OPEN.leave(); forgetAccount(); await store.signOut(); location.hash = ''; location.reload();
   });
   if (view.querySelector('#bkin2')) backupPicker(view.querySelector('#bkin2'));
   one('exp', () => {
@@ -13623,6 +13682,18 @@ const syncOn = () => store.storageMode() === 'db' || /[?&]sync\b/.test(location.
 const savePending = g => savePendingGame(g, { putPending: (c, id, d) => store.putPending(c, id, d).catch(() => ({ deferred: true })), byId: S.byId, skip: S.sync.skip });
 // a checkpoint kept offline found its game finished when the page came back online: the analysis here stops, the stored copy is taken
 store.onFinishedElsewhere((coll, id, st) => { if (coll !== 'games') return; if (S.byId[id]) { if (st.otb) takeTheirs(st); } else if (S.queue.some(x => x.id === id)) S.sync.skip.set(id, st); else adoptStored(st); });
+// A coach game played on in two ways on two devices, and ended on both: the saved one keeps the name, this one gets its own (js/coachopen.js). Its copy
+// here, waiting or analysed, goes on under it
+function partGame(g, id) {
+  const d = JSON.parse(JSON.stringify(g.pending ? g : gameDoc(g))), old = d.id; d.id = id; delete d.rid;
+  if (S.byId[old] === g) forgetCopy(old);
+  const q = S.queue.find(x => x === g);
+  store.dropWaiting(old); store.keepWaiting(d);
+  if (q) { q.id = id; delete q.rid; if (S.sync.hand === old) S.sync.hand = id; savePending(q); }
+  else if (d.pending) enqueue([d]);
+  else { adoptStored(d); store.put('games', id, d).catch(() => {}); }
+}
+store.onOtherGame((old, id, st) => { const g = [S.queue.find(x => x.id === old), S.byId[old]].find(x => otherGame(x, st)); if (g) partGame(g, id); if (st && !st.pending) adoptStored(st); });
 // a typed game analysed here that another device had saved first: its copy takes this one's place
 function takeTheirs(st) {
   forgetCopy(st.id); adoptStored(st); showTyped(st);
@@ -13926,7 +13997,7 @@ function pumpQueue() {
         if (typedGone(g.id)) { dropFromQueue(g); showTyped(g); continue; } // (deleted on another device meanwhile)
         if (!ok && !Y.skip.has(g.id)) { Y.err = 'the analysis was cut short'; Y.errAt = Date.now(); break; }
         if (ok) { // the last look at the stored copy: another device may have finished it meanwhile
-          try { const st = await store.getDoc('games', g.id); if (st && !st.pending && !coachBeats(g, st)) Y.skip.set(g.id, st); } catch (e) { /* offline */ }
+          try { const st = await store.getDoc('games', g.id); const other = otherGame(g, st); if (other) { partGame(g, other); if (!st.pending) adoptStored(st); } else if (st && !st.pending && !coachBeats(g, st)) Y.skip.set(g.id, st); } catch (e) { /* offline */ }
         }
         dropFromQueue(g);
         if (Y.skip.has(g.id)) { adoptStored(Y.skip.get(g.id)); Y.skip.delete(g.id); showTyped(g); continue; }
@@ -14141,7 +14212,7 @@ async function bootWarm(rep, url) {
   const putAway = () => { paceKeep(); store.sendHeld(); store.journalFlush(); }; // (sendHeld: settings that wait under the write limit go)
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') putAway(); });
   window.addEventListener('pagehide', putAway);
-  store.onAuthLost(() => { forgetAccount(); location.reload(); }); // (signed in here before, the sign-in is gone: the start went on from this device's copy)
+  store.onAuthLost(() => { coachAway(''); forgetAccount(); location.reload(); }); // (signed in here before, the sign-in is gone: the start went on from this device's copy)
   step('sign-in check'); await store.finishRedirect();
   step('your account');
   if (/[?&]signin\b/.test(location.search) && (await fbUser())) { location.replace('./' + location.hash); return; }

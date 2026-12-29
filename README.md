@@ -235,6 +235,15 @@ The margin and the lite depth were chosen on every legal move of 47 review momen
 
 A phone (full, 6 threads, 1.1 M nodes/s) is faster than these single threads. `tests/fixtures/retry-reject.json`: two real moves the lite engine must grade wrong at its depth, one that hangs a piece (game phr8le7, a4?) and one that loses the exchange only at the 6th ply (game p19bv8s0, ...Nf6?).
 
+## An unfinished game on another device
+
+A game against the coach or a bot, left unfinished, goes on from the same move on the player's other devices (`js/coachopen.js`, pure rules and the sending;
+spec: `docs/specs/2026-12-29-coach-sync.md`). One document per profile, `coach-<app|p-id>`, written after a pause and at the end, never at every move. Two
+copies that went different ways are both kept.
+
+    node --test tests/coachopen.test.mjs tests/coachsim.test.mjs      # the second: random days on two devices with two accounts (CT_SEEDS=<n>, CT_SEED=<n>)
+    CT_E2E=coachsync node e2e/run.mjs      # two devices, one account, on the fake database
+
 ## Play the coach teaches your lines
 
 In a coached game, a repertoire move you don't know yet is shown before you have to guess it (the move, a green arrow, its reason), the engine stays in that line, and a line reached by another move order is taught too, and when no move of yours is left in it, it is learned exactly as after its lesson in Openings (`keepLearned` in `js/app.js`, shared by both). Leave early and the moves you were shown keep their cards; the line is not marked and goes first in the openings queue. After the book, up to move 15, the ⋯ menu has "Show me a move": the engine's move with a true sentence, and the move you make then is not checked. Spec: `docs/specs/2026-12-29-coach-teaches.md`; `js/coachteach.js` (pure), `tests/coachteach.test.mjs`, `tests/coachteach-sim.test.mjs`, `e2e/coachteach.mjs`.

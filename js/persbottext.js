@@ -68,7 +68,7 @@ export const T = {
   endAt: n => `His book ended at move ${n}.`,
   playAgain: 'Play him again',
   playAgainMe: 'Play my bot again',
-  // a game left unfinished (kept a day on this device)
+  // a game left unfinished (js/coachopen.js)
   leaveMsg: "Leave this game? You can continue it later from this player's page.",
   held: 'Unfinished game',
   heldLine: (c, n) => `You play ${c === 'w' ? 'White' : 'Black'}, ${n} ${s(n, 'move', 'moves')} played.`,

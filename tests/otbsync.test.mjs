@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as OTB from '../js/otb.js';
 import * as MG from '../js/merge.js';
+import * as CO from '../js/coachopen.js';
 const { mergeMeta, DEL_KEPT = 200 } = MG;
 import { savePendingGame, newestFirst } from '../js/sync.js';
 import { Chess } from '../lib/chess.js';
@@ -73,7 +74,7 @@ function cut(start) {
   return line.endsWith('{') ? app.slice(a, app.indexOf('\n}\n', a) + 3) : app.slice(a, eol + 1);
 }
 const APP_FNS = ['const typedGone', 'function markTyped(', 'function reviewTyped(', 'function forgetTyped(', 'function deleteTyped(', 'function undoDelete(', 'const keepGame = g => (S.', 'store.refuseWrites(',
-  'function finishGame(', 'function takeTheirs(', 'function forgetCopy(', 'const dropFromQueue',  'function adoptStored(', 'async function queueWaiting(', 'store.onFinishedElsewhere('];
+  'function finishGame(', 'function takeTheirs(', 'function forgetCopy(', 'const dropFromQueue',  'function adoptStored(', 'async function queueWaiting(', 'store.onFinishedElsewhere(', 'function partGame(', 'store.onOtherGame('];
 
 let n = 0;
 async function device(disk = new Map()) {
@@ -90,7 +91,7 @@ async function device(disk = new Map()) {
   delete globalThis.window; delete globalThis.document;
   const S = { meta: clone(server.get(APP)) ? store.unpackDoc(clone(server.get(APP))) : { v: 1 }, games: [], coachGames: [], queue: [], byId: {}, byRid: {}, cls: {}, labels: {}, labm: {}, skf: {}, reviews: {}, deck: {}, imported: new Set(), sync: { skip: new Map(), ready: null } };
   store.setBase(S.meta);
-  const names = { S, store, ...OTB, sameTyped: OTB.findSame, coachBeats: MG.coachBeats, routes: [], go: () => {}, route: () => {}, saveMeta: () => store.saveMeta(S.meta).catch(() => {}),
+  const names = { S, store, ...OTB, sameTyped: OTB.findSame, coachBeats: MG.coachBeats, otherGame: CO.otherGame, routes: [], go: () => {}, route: () => {}, saveMeta: () => store.saveMeta(S.meta).catch(() => {}),
     enqueue: list => { for (const g of list) { g.pending = true; S.queue.push(g); savePendingGame(g, { putPending: (c, id, d) => store.putPending(c, id, d).catch(() => ({ deferred: true })), byId: S.byId, skip: S.sync.skip }); } },
     QK: { todo: new Set() }, REST: { q: new Set() }, gameDoc: g => ({ ...g }), addGame: g => { g.rid ||= OTB.ridOf(g.id); S.byId[g.id] = g; S.byRid[g.rid] = g; S.games.push(g); },
     CLSV: 1, LABV: 1, nameGames: () => {}, relabelLater: () => {}, setSkill: () => {}, finishXP: () => {}, caroCheckGames: () => {}, surpriseScan: () => {}, showTyped: () => {}, restCheck: () => {},
@@ -380,4 +381,64 @@ test('the longer ending waits on this device while the saved copy is the shorter
   assert.deepEqual([stored(a).san.length, stored(a).pending], [16, true]);
   assert.deepEqual(a.S.queue.map(g => g.san.length), [16]);
   assert.equal(a.S.byId['otb-coach-t1'], undefined);
+});
+
+// ---- the same coach game played on in two ways on two devices, and ended on both ----
+const wentOther = () => ({ ...SHORT(), san: [...SHORT().san.slice(0, 8), 'Na3', 'a5', 'Nb5'], end: SHORT().end + 60 });
+const coachDocs = () => [...server.keys()].filter(k => k.startsWith(`${APP}/games/otb-coach-`)).sort().map(k => clone(server.get(k)));
+for (const [name, analysed] of [['still waiting', false], ['analysed', true]]) test(`one coach game ended in two ways, both offline (the second ${name}): both are in the list, each once`, async () => {
+  reset(); const a = await device(), b = await device();
+  await a.online(false); await b.online(false);
+  ending(a, SHORT()); await settle(); ending(b, wentOther()); await settle();
+  if (analysed) analyse(b);
+  await settle();
+  await a.online(true); await settle(); await b.online(true); await settle(); await settle();
+  const all = coachDocs().map(d => b.store.unpackDoc(d));
+  assert.deepEqual(all.map(d => d.san.join(' ')).sort(), [SHORT().san.join(' '), wentOther().san.join(' ')].sort());
+  assert.equal(new Set(all.map(d => d.id)).size, 2);
+  assert.ok([...b.S.queue, ...Object.values(b.S.byId)].some(g => g.id === all.find(d => d.san.includes('Nb5')).id && g.san.includes('Nb5')));
+});
+
+// ---- the unfinished games, through the real store ----
+const OPENDOC = 'users/u1/data/coach-app';
+const opens = async (d, uid = 'u1') => {
+  const mem = new Map(); // (each device has its own storage)
+  return CO.makeOpenGames({ storage: () => ({ getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: k => mem.delete(k) }), key: () => `ctCoach:${uid}:app`, mirror: () => 'coachSave:app', remote: { ...d.store.openGames, watch: () => () => {} } });
+};
+const unfinished = n => ({ gid: 'g1', color: 'w', mode: 'exam', sans: LONG().san.slice(0, n), at: Date.now() });
+
+test('an unfinished game goes to its own document beside the settings, and another device joins it', async () => {
+  reset(); server.set(APP, { v: 1, epoch: 4 });
+  const a = await device(), b = await device(), x = await opens(a), y = await opens(b);
+  x.put(unfinished(6)); assert.equal(await x.send(), true);
+  assert.deepEqual([...server.keys()].sort(), [APP, OPENDOC]);
+  assert.equal(server.get(OPENDOC).epoch, 4);
+  y.put(unfinished(10)); await y.send(); await x.send();
+  assert.equal(JSON.parse(server.get(OPENDOC).__json).games.g1.sans.length, 10);
+  await a.online(false); x.put(unfinished(12)); assert.equal(await x.send(), false);
+  await a.online(true); assert.equal(await x.send(), true);
+  assert.equal(JSON.parse(server.get(OPENDOC).__json).games.g1.sans.length, 12);
+});
+
+test('deleting the data removes the unfinished games, and a document of the erased profile counts for nothing', async () => {
+  reset(); server.set(APP, { v: 1, epoch: 4 });
+  const a = await device(), x = await opens(a);
+  x.put(unfinished(6)); await x.send();
+  const old = clone(server.get(OPENDOC));
+  await a.store.eraseProfile(); await settle();
+  assert.equal(server.has(OPENDOC), false);
+  server.set(OPENDOC, old); // (a device that was away wrote it back)
+  const b = await device(), y = await opens(b);
+  y.put({ ...unfinished(4), gid: 'g9' }); await y.send();
+  assert.deepEqual(Object.keys(JSON.parse(server.get(OPENDOC).__json).games), ['g9']);
+});
+
+test('a page still on the erased profile does not write over the new one\'s unfinished games', async () => {
+  reset(); server.set(APP, { v: 1, epoch: 4 });
+  const a = await device(), x = await opens(a); // (open all the time)
+  x.put(unfinished(6)); await x.send(); await a.online(false); x.put(unfinished(8));
+  server.set(APP, { v: 1, epoch: 5 }); server.delete(OPENDOC); // (deleted elsewhere, and begun again)
+  const b = await device(), y = await opens(b); y.put({ ...unfinished(4), gid: 'g9' }); await y.send();
+  await a.online(true); await x.send(); await settle();
+  assert.deepEqual([server.get(OPENDOC).epoch, Object.keys(JSON.parse(server.get(OPENDOC).__json).games)], [5, ['g9']]);
 });
