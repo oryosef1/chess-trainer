@@ -11337,8 +11337,14 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
   let carry = null; // a note about your last move, kept on screen through his reply
   // His usual mistakes (js/usual.js, docs/specs/2026-12-29-coach-words.md): the three weak spots Profile shows, counted once a game, and the ones made in this one
   const mistakes = gameState(kept.usual);
-  let usual = null;
-  const usualNow = () => (usual ||= !persona && S.games.length >= USUAL_GAMES ? usualKinds(focusSpots(undefined, false), S.games, S.cls) : null);
+  let usual = null; // (null: not counted yet. A stop never waits for it: it says nothing then, and only notes the kind)
+  // The weak spots read every game, more than a second on a slow phone: counted while he plays, in Today's slices, then taken in a task of their own
+  const countUsual = async () => {
+    if (persona || S.games.length < USUAL_GAMES) return;
+    for (await idleWait(); !todayReady(); await idleWait()) if (gone() || ended || todayStep(performance.now() + TODAY_SLICE)) break;
+    await idleWait();
+    if (!gone() && !ended && todayReady()) usual = usualKinds(focusSpots(undefined, false), S.games, S.cls);
+  };
   // Coached mode teaches a line he does not know as the game reaches it (js/coachteach.js, docs/specs/2026-12-29-coach-teaches.md)
   const teaching = coached && !persona && hasRep();
   let lesson = null, teach = null, teachNow = false, justLearned = null; // lesson: { P } the line being learned; teach: { san } the new move asked now
@@ -11471,6 +11477,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     return false;
   };
   if (kept.news) carry = { t: 'The moves you played on another device are here now.', cls: '' };
+  countUsual();
   const offOpen = OPEN.listen(() => { if (gone() || ended || busy || elsewhere() || !carry) return; say(carry.t, carry.cls); carry = null; });
   coachPause = () => { if (runFrom && !ended) keepGame(); }; // (the time he has thought since his last move counts too)
   LEAVERS.add(() => { offOpen(); if (coachPause) coachPause(); coachPause = null; OPEN.send(); });
@@ -11675,7 +11682,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     const blunder = !taught && !hinted && drop >= 15 && !(w0 > 97 && w1 > 90) && uci !== best; // (a move the coach just taught is never called a blunder)
     // one of his usual mistakes? (not against a bot; the exam mode says it only at the end)
     const ply = hist.length - 1, kind = blunder && !wasBook && !persona ? usualKindOf({ color, fen: before, san, uci, mine, reply }) : null;
-    if (kind && usualNow()) noteUsual(mistakes, ply, kind, usual);
+    if (kind) noteUsual(mistakes, ply, kind);
     const usualLine = open => { const s = coached && kind && usual ? usualSentence(mistakes, kind, usual, { open }) : null; return s ? `<p class="usual">${esc(s)}</p>` : ''; };
     const keep = async () => {
       if (!taught && !hinted && drop >= 8 && uci !== best && !(w0 > 97 && w1 > 90)) swings.push({ fen: before, uci, san, best, bestSan, drop, mine: shortEv(mine), reply: shortEv(reply), lastUci: hist[hist.length - 1].uci });
@@ -11698,7 +11705,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
       say(dropLine(san, w0, w1), 'bad');
       const said = usualLine(true);
       $('#exp').innerHTML = `<div class="helpbox warn"><p><b>Why ${esc(san)} doesn't work</b></p>${why.lines.map(sentences).join('')}${said}<div id="demoBad"></div></div>`;
-      if (said && hist.length > 1) keepGame(); // (a reload does not say it again)
+      if (kind && hist.length > 1) keepGame(); // (a reload does not say it again, and the mistake stays counted)
       $('#gact').innerHTML = '<button type="button" class="alt" id="keepit">Keep my move</button><button type="button" id="retry">Try again</button>';
       boardDemo($('#demoBad'), { start: after, moves: (reply.l[0].pv || []).slice(0, why.plies), me: color, firstLast: uci })(0);
       showBelowBoard($('#msg'));
@@ -11755,7 +11762,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     prompt(text);
     say(score === 1 ? 'Won' : score === 0 ? 'Lost' : 'Draw', score === 1 ? 'ok' : score === 0 ? 'bad' : '');
     const done = learned.map(pieceById).filter(Boolean);
-    const u = emptyState(mistakes) ? null : usualNow(), row = u && usualRow(mistakes, u); // (the row opens the drill Profile opens)
+    const row = usual && usualRow(mistakes, usual); if (row) practice = null; // (the row opens the drill Profile opens: no second offer to practise)
     const opening = bookTree || bookLeft || done.length ? `<div class="helpbox ${bookLeft ? 'warn' : ''}"><p><b>Opening</b></p><p>${bookLeft ? `You left your repertoire at move ${Math.floor(bookLeft.ply / 2) + 1} with ${esc(bookLeft.san)}. Your line is ${esc(bookLeft.bk)}.` : 'You stayed in your repertoire as long as it went.'}</p>
       ${done.length ? `<p id="learnedhere"><span>Lines learned in this game:</span> ${done.map(P => `<bdi>${esc(P.name)}</bdi>`).join('; ')}.</p>` : ''}
       ${toLearn.length ? `<p><span>Lines you met that you haven't learned yet:</span> ${toLearn.map(P => `<bdi>${esc(P.name)}</bdi>`).join('; ')}. <span>They are now first in your openings plan.</span></p><div class="row"><button type="button" class="alt" id="learnmet"><span>Learn</span> <bdi>${esc(toLearn[0].name)}</bdi></button></div>` : ''}</div>` : '';

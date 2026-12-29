@@ -6,10 +6,10 @@ import { Chess } from '../lib/chess.js';
 import * as SX from './stats.js';
 
 export const MIN_GAMES = 10, MIN_TIMES = 5, WINDOW = 40;
-// The kinds where the coach's quick searches put a move in the kind the game review puts it in, 95 times in 100 or more (measured on 286 costly
-// moves; tests/usual.test.mjs CT_USUAL_LIVE=1 measures it again). Any other kind: nothing is said. They are all told by what was lost, so none of
-// them needs the evaluation before the other side's move, and none names a better move.
-export const SAID = ['hung', 'ignored', 'miscount'];
+// The kinds where the coach's quick searches put a move in the kind the game review puts it in, 95 times in 100 or more (tests/usual.test.mjs
+// CT_USUAL_LIVE=1 measures it again). Any other kind: nothing is said. A miscounted trade was right on the first sample, but 55 times in 65 on new
+// games: too few. Neither of these two names a better move.
+export const SAID = ['hung', 'ignored'];
 export const SPOILS = ['missed', 'punish']; // their names tell that there was a win: not while the retry is open
 
 // a capture against him that already won material before he moved
@@ -26,7 +26,7 @@ export function usualKinds(spots, games, cls) {
 }
 
 // The kind of one move of his, by the review's classifier, from the searches the coach already made. mine: of `fen` (before the move), reply: of
-// the position after it. -> 'hung' | 'ignored' | 'miscount', or null: not a costly move, or it cannot be told well enough
+// the position after it. -> 'hung' | 'ignored', or null: not a costly move, or it cannot be told well enough
 export function coachKind({ color, fen, san, uci, mine, reply }) {
   if (!mine || !mine.l.length || !reply || !reply.l.length) return null;
   const after = { ...reply, b: reply.b || reply.l[0].pv[0] };
@@ -37,11 +37,12 @@ export function coachKind({ color, fen, san, uci, mine, reply }) {
   return kind === 'hung' && standing(fen) ? null : kind;
 }
 
-// What one game has so far (kept with the unfinished game): at = { ply: kind } his usual mistakes made in it, told = the kinds already said
+// What one game has so far (kept with the unfinished game): at = { ply: kind } his mistakes of these kinds made in it, told = the kinds already said
 export const gameState = kept => ({ at: { ...((kept && kept.at) || {}) }, told: [...((kept && kept.told) || [])] });
 export const emptyState = st => !st.told.length && !Object.keys(st.at).length;
-// A move of this kind at this ply: noted, if it is a usual one (a retried ply counts once)
-export function note(st, ply, kind, usual) { if (kind && usual.times[kind] && !(ply in st.at)) st.at[ply] = kind; }
+// A mistake of this kind at this ply: noted, also when he takes it back (he made it), once a ply. Whether the kind is a usual one is asked when
+// it is said or shown: his weak spots may still be being counted
+export function note(st, ply, kind) { if (kind && !(ply in st.at)) st.at[ply] = kind; }
 // The sentence for it now, or null. Once a game per kind; open: the retry is open, and a kind that gives the better move away waits
 export function sentence(st, kind, usual, { open = false } = {}) {
   if (!kind || !usual.times[kind] || st.told.includes(kind) || (open && SPOILS.includes(kind))) return null;

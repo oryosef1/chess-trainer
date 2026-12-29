@@ -3,12 +3,13 @@
 // game is not offered as unfinished again, it is in none of his games (S.games), and it can be deleted. Phone and computer, English and Hebrew, on
 // the fake database of e2e/fakefb.mjs. Then a game against a person's bot (Chess.com mocked, e2e/persbot.mjs): its end screen, the Firestore
 // writes of one kept game, shared as "Bot" (sheet, PGN, file name, link page), "Review again", and one game ended in two tabs.
-// First, a mistake of a kind that is one of his usual ones (js/usual.js): said once a game, kept through a reload, one row at the end.
+// First, a mistake of a kind that is one of his usual ones (js/usual.js): said once a game, kept through a reload, one row at the end;
+// on a slow phone the stop does not wait for the count of his weak spots.
 //   CT_E2E=coachkeep node e2e/run.mjs   (CT_ONLY=phone-en,phone-he,computer-en,computer-he)   CT_SHOTS=<dir>: screenshots
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { Chess } from '../lib/chess.js';
-import { launch, errors, noHorizontalScroll, barClick, twiceIds, visibleEnglish, SHOTS } from './helpers.mjs';
+import { launch, openApp, errors, noHorizontalScroll, barClick, twiceIds, visibleEnglish, SHOTS } from './helpers.mjs';
 import { dbServer, installFake } from './fakefb.mjs';
 import { mock } from './persbot.mjs';
 import { USER } from '../tests/fixtures/persbot-games.mjs';
@@ -26,6 +27,7 @@ export async function coachkeep({ url, browser }) {
     if (only && !only.includes(dev)) continue;
     const check = (name, ok, info = '') => { if (!ok) fails.push(`${dev} ${name}: ${String(info).slice(0, 300)}`); console.log(`${ok ? 'ok  ' : 'FAIL'} ${dev} ${name}${ok ? '' : '  <= ' + String(info).slice(0, 300)}`); return ok; };
     await usual({ url, browser, phone, lang, dev, check, dir });
+    if (phone) await usualSpeed({ url, browser, lang, check });
     const db = await dbServer(0, { meta: { v: 1, ccUser: 'test_player', xp: { total: 0 }, startedAt: Date.now() - 20 * 864e5, introDone: true }, games: {}, reviews: {}, deck: {} });
     const { page, ctx, close } = await launch({ phone, lang, baseURL: url, browser });
     await ctx.route(/^https?:\/\/([^/]*\.)?(chess\.com|lichess\.org|lichess\.ovh)\//, r => r.abort());
@@ -146,13 +148,38 @@ export async function coachkeep({ url, browser }) {
 }
 
 
-// 12 analyzed games of his, in each of them a piece left to be taken (1.e4 e5 2.Ba6 Nxa6), with stored evaluations
+// 12 analyzed games of his on two sites, in each of them a piece left to be taken (1.e4 e5 2.Ba6 Nxa6), with stored evaluations
 const usualGames = () => Array.from({ length: 12 }, (_, k) => {
   const c = new Chess(), san = ['e4', 'e5', 'Ba6', 'Nxa6', ['d3', 'd4', 'Nf3', 'Nc3'][k % 4], ['d6', 'c6', 'Nf6'][k % 3]];
   const uci = san.map(m => c.move(m).lan), line = (v, u) => ({ b: u, l: [{ t: 'cp', v, pv: [u] }] });
   const ev = [line(30, 'e2e4'), line(30, 'e7e5'), line(30, 'g1f3'), line(-300, 'b8a6'), line(-300, 'd2d4'), line(-300, 'g8f6'), line(-300, 'g1f3')];
-  return { id: `usual${k}`, url: `https://www.chess.com/game/live/90000${k}`, color: 'w', result: 'resigned', end: Math.floor(Date.now() / 1000) - 86400 * (k + 1), tc: '600', opp: 'someone', san, uci, clk: [], ev };
+  return { id: `usual${k}`, url: `https://www.chess.com/game/live/90000${k}`, color: 'w', result: 'resigned', end: Math.floor(Date.now() / 1000) - 86400 * (k + 1), tc: '600', opp: 'someone', san, uci, clk: [], ev, ...(k % 3 ? {} : { site: 'lichess' }) };
 });
+
+// The first mistake of a game on a slow phone (4 times slower), the page just loaded: his weak spots are counted while he plays, never in the stop
+// (counted there, the stop froze for 1.4 s on the shipped games).
+async function usualSpeed({ url, browser, lang, check }) {
+  const { page, ctx, close } = await launch({ phone: true, lang, baseURL: url, browser });
+  await ctx.route(/^https?:\/\/([^/]*\.)?(chess\.com|lichess\.org|lichess\.ovh)\//, r => r.abort());
+  await ctx.addInitScript(() => { window.__long = []; new PerformanceObserver(l => { for (const e of l.getEntries()) window.__long.push([e.startTime, Math.round(e.duration)]); }).observe({ entryTypes: ['longtask'] }); });
+  try {
+    await openApp(page, 'play', { wait: 2500 }); await page.waitForSelector('#go', { timeout: 30000 });
+    for (const [g, v] of [['color', 'w'], ['mode', 'coached'], ['clock', 'off']]) await page.click(`.chips[data-g="${g}"] [data-v="${v}"]`);
+    await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    const from = await page.evaluate(() => performance.now()); await page.click('#go');
+    for (const san of ['e4', 'Ba6']) {
+      await page.waitForFunction(() => window.__tb?.inputOn && window.__tb.fen().split(' ')[1] === 'w', null, { timeout: 90000 });
+      const f = await page.evaluate(() => window.__tb.fen()), m = new Chess(f).moves({ verbose: true }).find(x => x.san === san);
+      await page.evaluate(([a, b]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: a, squareTo: b, promotion: 'q' }), [m.from, m.to]);
+      await page.waitForFunction(old => document.querySelector('#retry, #usebook') || (window.__tb?.inputOn && window.__tb.fen() !== old), f, { timeout: 90000 });
+      if (await page.$('#usebook')) await page.click('#keepit');
+    }
+    await page.waitForSelector('#retry', { timeout: 90000 }); await page.waitForTimeout(3000);
+    const [games, longest] = await page.evaluate(t => [window.__ct.S.games.length, Math.max(0, ...window.__long.filter(x => x[0] >= t).map(x => x[1]))], from);
+    check(`usual: the first stop does not freeze a slow phone (${games} games, longest task ${longest} ms)`, games > 200 && longest < 400, longest);
+  } catch (e) { check('usual: the slow phone ran to the end', false, e.message.split('\n')[0]); }
+  await close();
+}
 
 async function usual({ url, browser, phone, lang, dev, check, dir }) {
   const en = lang === 'en';
@@ -193,11 +220,21 @@ async function usual({ url, browser, phone, lang, dev, check, dir }) {
     await page.evaluate(g => window.__ct.ingest(g), usualGames());
     await sleep(1500);
     check('usual: 12 analyzed games, hanging pieces a weak spot', await page.evaluate(() => window.__ct.S.games.length === 12 && window.__ct.focusSpots().some(x => x.key === 'hung')), await page.evaluate(() => JSON.stringify([window.__ct.S.games.length, window.__ct.weakSpots().map(x => x.key)])));
-    await open('play'); await start('coached');
-    await play('e4');
-    await play('Ba6');
+    await open('me-spots');
+    const shown = await page.$eval('#spots-all [data-fz="hung"] small', x => x.innerText.match(/\d+/g).join()).catch(() => '');
+    // The engine's line after 2.Ba6 differs from run to run; one that wins two pawns back at once is no hanging piece for the game review either, and
+    // then nothing is noted or said (rare): such a game is given up and a new one started, three at most
+    for (let k = 0, noted = false; k < 3 && !noted; k++) {
+      if (k) { await open('play'); await page.click('#resume'); await myTurn(); await resign(); }
+      await open('play'); await start('coached');
+      await play('e4');
+      await play('Ba6');
+      noted = await page.evaluate(() => Object.values({ ...localStorage }).some(x => /"usual":\{"at":\{"2":"hung"/.test(x)));
+      if (!noted) console.log(`     ${dev} usual: game ${k + 1}, 2.Ba6 not noted as a hanging piece; box: ${await page.$eval('#view .helpbox.warn', x => x.innerText.replace(/\s+/g, ' ').slice(0, 200)).catch(() => 'none')}`);
+    }
     let s = await said();
     check('usual: the stop says it, after the reason', s.length === 1 && isSentence(s[0]) && await page.$eval('#view .helpbox.warn', b => !!b.querySelector('p.usual')), JSON.stringify(s));
+    check('usual: the same numbers as on the Weak spots page', shown === '12,12' && (s[0] || '').match(/\d+/g)?.join() === shown, shown);
     check('usual: no sideways scroll', (await noHorizontalScroll(page)).ok);
     if (!en) { const left = await visibleEnglish(page, [], '#view .helpbox'); check('usual: no English left in the stop', !left.length, JSON.stringify(left.slice(0, 5))); }
     await snap('stop');
@@ -218,6 +255,8 @@ async function usual({ url, browser, phone, lang, dev, check, dir }) {
     check('usual: one row at the end', r.length === 1 && (en ? r[0] === 'Hanging pieces: 2 times in this game' : /כלים תלויים: \D*2\D* פעמים במשחק הזה/.test(r[0])), JSON.stringify(r));
     const mains = await page.$$eval('#view button', b => b.filter(x => x.getClientRects().length && !x.matches('.alt, .quiet, .linklike, .item, .x, .icon, .tmb') && !x.closest('.topbar, .chips, .tmenu, .board, .cm-chessboard, .ckrow')).map(x => x.id || x.textContent.trim()));
     check('usual: the row adds no main button', mains.length <= 1, JSON.stringify(mains));
+    const quiet = await page.$$eval('#view button.alt', b => b.filter(x => x.getClientRects().length && x.id !== 'learnmet').map(x => x.id || x.textContent.trim())); // (learnmet: the Opening box's own)
+    check('usual: one quiet button, no second offer to practise', quiet.length <= 1, JSON.stringify(quiet));
     if (!en) { const left = await visibleEnglish(page, [], '#usualrow'); check('usual: no English left in the row', !left.length, JSON.stringify(left.slice(0, 5))); }
     await page.$eval('#usualrow', el => el.scrollIntoView({ block: 'center' })); await sleep(300);
     await page.screenshot({ path: join(dir, `coachkeep-usual-end-${dev}.png`) }); // (the screen, not the full page: the bar at the bottom would cover the row)

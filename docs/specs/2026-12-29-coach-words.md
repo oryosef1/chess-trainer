@@ -29,12 +29,15 @@ A third sentence, after the reason: "This is one of your usual mistakes: Hanging
 - Usual: one of the three weak spots Profile shows, made 5 times or more in his last 40 analyzed games. Under 10 games: nothing. The names and
   the counts are `js/stats.js`'s.
 - The move's kind comes from the game review's classifier, run on the two searches the coach already made (no search is added). Said only for
-  hanging pieces, ignored threats and miscounted trades: on 286 costly moves the coach's searches gave the review's kind 45 times in 45 for these;
-  tactics, missed wins, unpunished mistakes, slipped wins and endgame errors were under 95 in 100. A hanging piece is not named while a winning
-  capture already stood against him (the review may call that an ignored threat). No kind said here names the better move.
+  hanging pieces and ignored threats. On new games (the second shipped seed, 1447 moves) the coach's searches gave the review's kind 25 times in 26
+  and 32 in 33 (one of the 32 is a smaller mistake for the review). Miscounted trades: 21 in 21 on the first sample but 55 in 65 on the new one, so
+  they are not said. Tactics, missed wins, unpunished mistakes, slipped wins and endgame errors were under 95 in 100. A hanging piece is not named
+  while a winning capture already stood against him (the review may call that an ignored threat). No kind said here names the better move.
+- His weak spots are counted from the start of the game, in Today's idle slices: counted in the first stop they froze a slow phone for 1.4 s. A
+  mistake made before they are ready is noted and nothing is said; the row at the end still counts it.
 - Once a game per kind: in the box of the retry, or under "Why Y was better" when no retry came. Not in the exam while it plays, not against a bot.
-- At the end (coached or exam) at most one row, "Hanging pieces: 2 times in this game", which opens the drill Profile opens. A move taken back
-  counts.
+- At the end (coached or exam) at most one row, "Hanging pieces: 2 times in this game", which opens the drill Profile opens; then "Practise it" is not
+  offered as well. A move taken back counts.
 - The unfinished game keeps what was said and made (`usual`); older versions ignore it. Coach games still count in no weak spot, stat or drill.
 
 ## What counts as won or lost
