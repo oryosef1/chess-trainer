@@ -44,6 +44,22 @@ export function makeGame({ ucis, color, outcome, opp = '', now }) {
     term: end && outcomeFor(end, color) === outcome ? end.term : '', otb: true,
     san, uci, clk: [], ev: [], engine: 'sf19-lite-single', nodes: [100000, 60000] };
 }
+// ---- a finished game against the coach, or one of the app's bots (docs/specs/2026-12-30-coach-games-kept.md) ----
+// Kept as a typed game (`otb: true`: every count of play on a site already leaves it out) plus `coach`, and held apart from S.games
+// (js/app.js S.coachGames), so nothing that reads his games sees it unless it asks. `gid` is made when the game starts, so saving one game
+// twice makes one copy. `said` is the sentence the game ended with; `level` the rating he played. Under COACH_MIN moves of his: null.
+export const COACH_MIN = 5;
+export const isCoachId = id => String(id).startsWith('otb-coach-');
+export function makeCoachGame({ gid, ucis, color, score, said = '', opp = 'Coach', level = 0, mode, clock = null, bot = null, full = false, now }) {
+  if ((color === 'w' ? Math.ceil(ucis.length / 2) : Math.floor(ucis.length / 2)) < COACH_MIN) return null;
+  const { san, uci } = play(ucis), end = certainEnd(ucis);
+  const term = end ? end.term : /resigned/.test(said) ? 'resigned' : /on time/.test(said) ? 'time' : /repetition/.test(said) ? 'repetition' : '';
+  return { id: 'otb-coach-' + gid, url: '', end: now, tc: '', color, result: RESULT[score === 1 ? 'won' : score === 0 ? 'lost' : 'draw'], opp: cleanName(opp), myElo: 0, oppElo: level, eco: '', term, otb: true,
+    coach: { mode, clock, ...(full ? { full: true } : {}), ...(bot ? { bot } : {}) }, san, uci, clk: [], ev: [], engine: 'sf19-lite-single', nodes: [100000, 60000] };
+}
+// The games list's order: his games and the coach's together, newest first
+export const withCoach = (games, coach) => (coach && coach.length ? [...games, ...coach].sort((a, b) => b.end - a.end) : games);
+
 // The game he already has with these moves (a finished one or one waiting in the queue), or null. A game entered by hand is the same game
 // whatever side he says now; another game is the same one only if he played the same side in it.
 export function findSame(games, ucis, color) {

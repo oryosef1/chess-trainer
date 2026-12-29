@@ -38,16 +38,19 @@ const safe = s => String(s || '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+
 export const resultOf = (score, color) => (score == null ? '*' : score === 0.5 ? '1/2-1/2' : (score === 1) === (color === 'w') ? '1-0' : '0-1');
 
 /* ---------- headers ---------- */
+// A game against the coach or a bot is called that wherever it leaves the app (the PGN, the file, the share sheet, the link): never the name of a
+// site's player a bot copies, never a rating. -> 'Coach' | 'Bot' | '' (any other game)
+export const botName = g => (g.coach ? (g.coach.bot ? 'Bot' : 'Coach') : '');
 // the headers of one of his games. me: his name on the site; score: 1, 0.5 or 0 for him (null: not finished); opening / eco: what the screen knows.
 // -> [[tag, value]] in the order PGN wants (the seven tags first)
 export function gameHeaders(g, { me = '', score = null, opening = '', eco = '' } = {}) {
   const li = g.site === 'lichess' || String(g.id || '').startsWith('li-'), w = g.color === 'w';
-  const t = g.end ? g.end * 1000 : null, h = [
-    ['Event', g.otb ? 'Over the board' : li ? 'Lichess game' : 'Live Chess'], ['Site', g.otb ? '?' : li ? 'Lichess.org' : 'Chess.com'], ['Date', t ? pgnDate(t) : '????.??.??'], ['Round', '-'],
-    ['White', (w ? me : g.opp) || (g.otb ? 'White' : '?')], ['Black', (w ? g.opp : me) || (g.otb ? 'Black' : '?')], ['Result', g.pending ? '*' : resultOf(score, g.color)],
+  const t = g.end ? g.end * 1000 : null, opp = botName(g) || g.opp, h = [
+    ['Event', g.coach ? (g.coach.bot ? 'Bot game' : 'Coach game') : g.otb ? 'Over the board' : li ? 'Lichess game' : 'Live Chess'], ['Site', g.otb ? '?' : li ? 'Lichess.org' : 'Chess.com'], ['Date', t ? pgnDate(t) : '????.??.??'], ['Round', '-'],
+    ['White', (w ? me : opp) || (g.otb ? 'White' : '?')], ['Black', (w ? opp : me) || (g.otb ? 'Black' : '?')], ['Result', g.pending ? '*' : resultOf(score, g.color)],
   ];
   if (g.myElo) h.push([w ? 'WhiteElo' : 'BlackElo', g.myElo]);
-  if (g.oppElo) h.push([w ? 'BlackElo' : 'WhiteElo', g.oppElo]);
+  if (g.oppElo && !g.coach) h.push([w ? 'BlackElo' : 'WhiteElo', g.oppElo]);
   if (g.tc && g.tc !== '0') h.push(['TimeControl', g.tc]);
   if (eco) h.push(['ECO', eco]);
   if (opening) h.push(['Opening', opening]);
@@ -66,7 +69,7 @@ export function ecoCode(g, openings) {
   return code;
 }
 // his game's file: <him>-vs-<opponent>-2026-12-21.pgn
-export function fileName(g, me) { return `${safe(me) || 'me'}-vs-${safe(g.opp) || 'opponent'}-${g.end ? fileDate(g.end * 1000) : 'game'}.pgn`; }
+export function fileName(g, me) { return `${safe(me) || 'me'}-vs-${safe(botName(g) || g.opp) || 'opponent'}-${g.end ? fileDate(g.end * 1000) : 'game'}.pgn`; }
 
 /* ---------- the move text ---------- */
 const clean = s => String(s).replace(/[{}]/g, ' ').replace(/\s+/g, ' ').trim();

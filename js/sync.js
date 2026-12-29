@@ -117,14 +117,14 @@ export function pickFresh(list, games, queue = []) {
 export const DEEP_AUTO = 30;
 export function deepAuto(g, games, queue, n = DEEP_AUTO) {
   let k = 0;
-  for (const list of [games, queue]) for (const x of list) if (x !== g && x.id !== g.id && x.end > g.end && ++k >= n) return false;
+  for (const list of [games, queue]) for (const x of list) if (x !== g && !x.coach && x.id !== g.id && x.end > g.end && ++k >= n) return false; // (a game against the coach takes no game's place)
   return true;
 }
 // Many games waiting (a new profile, weeks away): the newest QUICK_FIRST of those that get the deep check get their quick pass first and join the
 // games, so Today and the reviews have something soon; their deep checks follow before any older game (js/app.js pumpQueue). The games end the same.
 // `queue` is newest first; `hand` (a game he brought alone and waits for) goes its own way. -> the ids, or null when not that many wait
 export const QUICK_FIRST = 10;
-export const quickBatch = (queue, games, hand = null, n = QUICK_FIRST) => (queue.length > n ? new Set(queue.slice(0, n).filter(g => g.id !== hand && deepAuto(g, games, queue)).map(g => g.id)) : null);
+export const quickBatch = (queue, games, hand = null, n = QUICK_FIRST) => { const real = queue.filter(g => !g.coach); return real.length > n ? new Set(real.slice(0, n).filter(g => g.id !== hand && deepAuto(g, games, queue)).map(g => g.id)) : null; };
 // A long import: the newest FIRST_RUN games are checked first. The older ones are checked afterwards, at low priority: the threat searches go
 // before each of them, and the checks over his games (lines, surprises) do not wait for them. Nothing is dropped: they stay in the queue.
 export const FIRST_RUN = 50;
@@ -134,7 +134,8 @@ export const pastFirstRun = (g, games, queue) => !deepAuto(g, games, queue, FIRS
 export const threatsFirst = (g, games, queue, owed = []) => !owed.length && !deepAuto(g, games, queue, QUICK_FIRST);
 // What of a long run is ready and what waits: -> { ready: games in that are as new as the newest one waiting, later: games waiting }, or null
 // (nothing waits, or none is in yet: a game just played is waiting, say)
-export function runState(games, queue) {
+export function runState(games, all) {
+  const queue = all.filter(g => !g.coach); // (games against the coach are no part of an import's "ready" and "more later")
   if (!queue.length) return null;
   const next = queue.reduce((a, g) => Math.max(a, g.end || 0), 0), ready = games.reduce((n, g) => n + ((g.end || 0) >= next ? 1 : 0), 0);
   return ready ? { ready, later: queue.length } : null;

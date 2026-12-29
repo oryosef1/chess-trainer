@@ -32,7 +32,7 @@ export async function listProfiles(db) {
   return out;
 }
 /* ---- what a profile has ---- */
-const SLIM = ['id', 'end', 'opp', 'san', 'pending', 'v', '__json'];
+const SLIM = ['id', 'end', 'opp', 'san', 'pending', 'coach', 'v', '__json'];
 const isPending = d => !!(d && (d.__json ? JSON.parse(d.__json).pending : d.pending));
 const slim = docs => docs.map(s => unpack(s.data()));
 // every pending game of the profile (whole: its analysis goes on from where it ends)
@@ -96,7 +96,8 @@ export async function run(env = process.env, log = console.log) {
       stat.fetched += month.read;
       const seen = await seenOf(P.base, P.id); seen.monthIds = monthIds; states.push(seen);
       const queued = await pendingGames(P.base); seen.queuedIds = new Set(queued.map(g => String(g.id)));
-      const queue = queued.filter(g => !covered(g) && Array.isArray(g.san) && Array.isArray(g.uci) && g.color && playable(g));
+      // (a game against the coach or a bot, js/otb.js makeCoachGame, is analysed on the device only)
+      const queue = queued.filter(g => !g.coach && !covered(g) && Array.isArray(g.san) && Array.isArray(g.uci) && g.color && playable(g));
       let fresh = [], done = [];
       const unseen = month.fresh.filter(g => !seen.ids.has(g.id));
       if (unseen.length) {

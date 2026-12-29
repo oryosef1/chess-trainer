@@ -268,7 +268,7 @@ export function pvSan(fen, ucis) {
 }
 // The note for one game that left the book: { id, note } or null (opponent left, his first move, or no card). grades come from gradeGame.
 export function makeNote({ reg, g, left, grades }) {
-  if (!left || left.ply < 2 || !g || !g.id || String(g.id).startsWith('coach-')) return null;
+  if (!left || left.ply < 2 || !g || !g.id || /^(otb-)?coach-/.test(g.id)) return null;
   const hit = (grades || []).find(x => x.G === 1), id = hit ? hit.id : left.id, card = reg.cards.get(id);
   if (!card) return null;
   const lineAt = i => { const e = g.ev && g.ev[i]; return e && e.l && e.l[0] ? e.l[0] : null; };
@@ -281,7 +281,7 @@ export function makeNote({ reg, g, left, grades }) {
 }
 // Put a note into the map: the newest game (by end) keeps its fields, n counts every game, first is the oldest end. At most DEV_CAP notes.
 export function addNote(devs, id, note) {
-  const old = devs[id];
+  const old = String(devs[id]?.gid).startsWith('otb-coach-') ? null : devs[id]; // (a note an older version made from a coach game counts for nothing)
   if (!old) devs[id] = { ...note, n: 1, first: note.end, shown: 0 };
   else if (old.gid === note.gid) return false;
   else {
