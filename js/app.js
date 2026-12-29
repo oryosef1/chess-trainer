@@ -3005,7 +3005,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
         d.lines = all.slice(0, 3); d.more = all.slice(3); d.swap = !!x.swap; d.pun = !!x.punD;
         const bcIt = g2 === g ? blunderItem(g, e) : null;
         // G11: the explanation above already tells what he wins (from its own line): the blunder check adds only how it finds the reply, never a second amount
-        const told = all.some(l => [].concat(l).some(t => /^In the end (he wins|you get only)|checkmate\.$|^The line .* wins |, and the line .* wins him /.test(t)));
+        const told = all.some(l => [].concat(l).some(t => /^In the end (he wins|you get only)|checkmate\.$|^The line (.* )?wins |(line|follow-up) wins him /.test(t)));
         if (bcIt) d.bc = [T.finds(uciToSan(fens[e.ply + 1], bcIt.answer), bcIt.label), ...(told ? [] : bcCons(g, bcIt))];
       } else if (bestSan && differs) d.lines = [RT.bestWas(bestSan)];
     } else { // his move: what it allows, and whether he took it

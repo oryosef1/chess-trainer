@@ -188,7 +188,7 @@ export const miniGame = (x, color) => ({ startFen: x.fen, color, san: [x.san], u
 // a mistake whose explanation says it is not counted against him: then no count of this verdict holds it either
 function unseen(x, color) {
   if (!x.ev || !x.ev.l.length || !x.evNext || !x.evNext.l.length) return false;
-  try { const g = miniGame(x, color), ev = classifyGame(g).events[0]; return !!ev && explain(g, ev).lines.includes(BEYOND); } catch (e) { return false; }
+  try { const g = miniGame(x, color), ev = classifyGame(g).events[0]; return !!ev && explain(g, ev, true).lines.includes(BEYOND); } catch (e) { return false; }
 }
 // record: { color, startPly (plies before the first one here), plies: [{ fen, fenAfter, uci, san, ev, evNext }] } (ev: the search before the
 // move, evNext after it, null = game over). book: a makeBook() book or null.

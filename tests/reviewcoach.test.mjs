@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null, setItem() {} };
-const { coachWhy, coachBetter } = await import('../js/coachwords.js');
+const { coachWhy, coachBetter, reviewReason } = await import('../js/coachwords.js');
 const { explain, lessBest } = await import('../js/explain.js');
 const { cause } = await import('../js/cause.js');
 const { classifyGame, uciToSan } = await import('../js/core.js');
@@ -41,6 +41,21 @@ test('where the coach has a reason, the review never says only how much worse it
     n++;
   }
   assert.ok(n >= 30, `only ${n} compared`);
+});
+
+test('one fact once: where the coach leads, the review adds no second price, no second telling of his move and no lesson', () => {
+  let n = 0;
+  for (const [k, a] of ALL) {
+    const r = review(a), why = coachWhy(a).lines, led = reviewReason(a);
+    if (!r || r.x.mate || r.x.swap || !led || !led.cause) continue; // (a cause on the board always leads)
+    const added = r.x.lines.slice(why.length), at = `${k}: ${r.x.lines.join(' / ')}`;
+    assert.ok(added.every(l => /^(This one is beyond |Better was \S+: |\S+ kept the |\S+ held on best)/.test(l)), at);
+    assert.equal(r.x.storyAt, undefined, at);
+    const best = uciToSan(a.fenBefore, a.mine.pv[0]);
+    if (why.join(' ').includes(best)) assert.deepEqual(added.filter(l => !/^This one is beyond /.test(l)), [], at);
+    n++;
+  }
+  assert.ok(n >= 20, `only ${n} compared`);
 });
 
 test('the lines for a retry never name the better move', () => {

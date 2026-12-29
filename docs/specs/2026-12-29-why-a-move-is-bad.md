@@ -134,7 +134,8 @@ function too: where the coach finds a fork, the review must not say "attacking",
 mistakes and fails if the kinds differ.
 
 **As built (step 5).** `explain()` asks `reviewReason()` (js/coachwords.js, the retry box's own rules). A cause proved on the board leads the
-review, in the coach's words, and the review's story and better line follow. Where the coach answers with a count or an attack and the review
+review, in the coach's words. One fact once: the review's own reasons, story of his line, counts and the "better move was a ... move" lesson drop;
+only "not counted against you" stays, and where the better move goes if the coach never names it (one move, one price). Where the coach answers with a count or an attack and the review
 already counts the same line, the review keeps its own words (they are longer and name the trade). Where the review only had how much worse it
 got, it now says the coach's reason. A test is `tests/reviewcoach.test.mjs`. `pinLeft` has not moved.
 
@@ -235,9 +236,11 @@ its own key). Each string below is one key with masked squares and moves.
 - **Skewer.** His bishop, rook or queen lands where it cannot be won, on one line with your king (or a bigger piece) in front and another piece
   behind; the front one moves and he takes the one behind; he is ahead; after the better move the same skewer does not work. Pins are already
   named by the fork and pin sentences (`js/facts.js`).
+- **Order.** A shut line is looked for after the guard that left, the line you opened and the skewer; a man that is only traded is not lost.
 - **Missed chance.** The better move wins material by your third move and keeps it, and your move lost none: not at once, and not later in his
-  line. While the retry is open only where to look is said; once the move is kept, the move and what it wins. When the eval fell by much more
-  than the material, the better move must be a capture.
+  line. While the retry is open only where to look is said; once the move is kept, the move and what it wins. What was missed must be about
+  the size of what the move cost (a capture too), the move played must not get as much, and the man taken must not fall in the bad line anyway.
+  With one capture or check on the board the hint does not say where to look.
 - **Last resort (only where the box would say there is no single reason).** *A pawn that runs through:* a pawn of his queens later in his line,
   the new queen is not taken back, none of yours appears, none of his does in the best line, the eval fell by 1.5 or more.
   A castle that a check takes away was tried here and taken out: in the real mistakes it was never the point (a piece that falls after the check,

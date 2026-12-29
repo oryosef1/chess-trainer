@@ -53,5 +53,12 @@ export const CAUSES = {
   oneLook: ['4kb1r/1p3ppp/p1q1pn2/2p1N3/2P5/P7/1P3PPP/1QKR3R b k - 1 19', 'c6c7', ['c', 93, 'c6g2 b1d3 f8e7 f2f4 g2e4 h1f1 h7h5 d1d2'], ['c', 297, 'b1d3 f8e7 f2f4 e8g8 h1e1 g7g6 c1b1 f8b8']],
   missAttack: ['r1b5/ppR3rp/5qk1/6p1/2pp4/5Q2/PPP2PPP/RN4K1 w - - 1 16', 'f3e4', ['c', 146, 'f3f6 g6f6 c7c4 g7e7 b1a3 d4d3 c2d3 c8f5 c4d4 e7e2 a3c4 a8e8 g2g4 f5g6 a2a4 e8e6 h2h3 h7h5'], ['c', -102, 'c8f5 c7g7 f6g7 e4d5 d4d3 c2c3 g7f7 d5f7 g6f7 g1f1 a8e8 b1d2 e8e2']],
   quietMiss: ['1r3r2/p1q1bppk/4bn1p/4p3/N2p4/1P5P/P1P1QPPN/2BR1RK1 b - - 1 19', 'f6d5', ['c', -340, 'e6f5 f2f4 f5c2 f4e5 c2d1 e2d3 g7g6 d3d1 f6e4 c1f4 b8d8'], ['c', -99, 'h2f3 e7f6 e2e4 g7g6 c2c4 d5e7 f1e1 e7c6 a4c5']],
+  // the review once said these twice, or with two prices
+  twiceGuard: ['3qk2r/1bpp2Q1/1p2p1p1/p7/4nP2/4B3/PPP3PP/2KR3R b k - 0 16', 'd8f6', ['c', 467, 'h8f8 g7g6 f8f7 h2h4 d8f6 h4h5 a5a4 a2a3'], ['c', 745, 'g7d7 e8f8 d7c7 b7d5 e3d4 e6e5 d4e5 f6e7']],
+  twiceAlready: ['1r2r3/p1pqnk1p/5p2/1p1p2p1/3N4/3Q4/P1P2PPP/1R2R1K1 b - - 3 22', 'a7a6', ['c', -110, 'e7g6 e1e8 f7e8 h2h4 g5h4 d3a3 c7c6 a3f3 e8f7 d4f5 b8e8 f5h6 f7e7'], ['c', 916, 'd3h7 f7f8 d4e6 d7e6 e1e6 e7g8 e6e8 b8e8 h7c7 d5d4 g2g4 a6a5 c7d7 e8e2 d7d4 e2c2']],
+  twiceOpened: ['r2qkb1r/ppp4p/2n1b1p1/3pp1P1/5P2/1P2P1n1/PBPPB2R/RN1QK1N1 b Qkq - 2 11', 'e5f4', ['c', -320, 'f8g7 e2g4 d8d7 g4e6 d7e6 b1c3 e5f4 d1f3 c6d4 f3d5 d4c2 e1d1 e6d5 c3d5 g7b2 a1b1 e8c8'], ['c', 143, 'b2h8 d8g5 g1f3 g5e7 b1c3 e8c8 e3f4 g3h5 d2d4 f8h6 h8e5 c6e5 f4e5 e6g4']],
+  twiceBetter: ['1r4k1/4pp1p/2p2bp1/p2p1bq1/P6P/1PN2Q2/1P3PP1/K2R3R b - - 0 19', 'g5h6', ['c', -323, 'g5g4 f3g4 f5g4 f2f3 g4e6 c3e2 b8b3 e2d4 b3b4 d4e6 f7e6 d1d2 c6c5 g2g4 g8f7'], ['c', 93, 'g2g4 f5c2 g4g5 c2d1 c3d1 f6g5 h4g5 h6g5 a1a2 e7e5']],
+  twiceMiss: ['3kr2r/1p1qb3/p2B1p1p/6p1/2QPp3/P3P3/1P3PPP/R1R3K1 w - - 3 20', 'c4c7', ['c', 730, 'd6c7 d8c8 c7g3 c8d8 d4d5 e7d6 g3d6 d7d6 c4c8 d8e7 c8b7 e7f8 c1c6 d6e5 a1c1 e8e7 b7a6 f8f7 h2h3'], ['c', 109, 'd7c7 d6c7 d8d7 c1c3 e8c8 a1c1 h6h5 f2f3 f6f5 c7e5 c8c3 c1c3 h8c8 c3c8 d7c8 g1f2 b7b5']],
+  twiceFork: ['1r2k2r/p1qppp1p/2p3p1/2p1P3/2Nn2P1/3P3P/P1PQ1P2/R4RK1 w k - 1 16', 'c2c3', ['c', -11, 'f2f4 f7f5 e5f6 e7f6 a1e1 e8d8 c2c3 d4e6 g1g2 h8e8 f4f5 g6f5 f1f5 e6f4 g2f3'], ['c', -773, 'd4f3 g1h1 f3d2 c4d2 b8b5 f1b1 e8g8 b1b5 c6b5']],
 };
 export const causeArgs = k => { const [fenBefore, uci, m, r] = CAUSES[k], l = ([t, v, pv]) => ({ t, v, pv: pv.split(' ') }); return { fenBefore, uci, me: fenBefore.split(' ')[1], mine: l(m), reply: l(r) }; };

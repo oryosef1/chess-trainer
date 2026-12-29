@@ -264,12 +264,13 @@ export function replyCount(fenAfter, reply, me, credit, cpDrop) {
   }
   return { vis, trade, loss, words: loss >= 1 ? lineWords(trade, fenAfter, reply, me, credit) || 'material' : '' };
 }
-export function explain(g, e) {
+// `ownOnly`: the review without the coach's reason, for a caller that only asks whether the move counts (js/spar.js, once a move)
+export function explain(g, e, ownOnly = false) {
   const own = explainOwn(g, e);
-  if (own.mate || own.swap) return own; // (mateWords is the coach's too; a swap counted out is the reason, at more length)
+  if (ownOnly || own.mate || own.swap) return own; // (mateWords is the coach's too; a swap counted out is the reason, at more length)
   const before = g.ev[e.ply], after = g.ev[e.ply + 1];
   const why = reviewReason({ fenBefore: fensOf(g)[e.ply], uci: e.uci || g.uci[e.ply], me: g.color, mine: before.l[0], reply: after && after.l[0] });
-  return why && (why.cause || !saysWhy(own)) ? coachFirst(own, why) : own;
+  return why && (why.cause || !saysWhy(own)) ? coachFirst(own, why, own.bestSan) : own;
 }
 // The review's lines that only say how much worse the position got: the coach's reason takes their place.
 const VERDICT = /^(After \S+ you are |You were |With \S+ you are |His best answer is \S+\.$|Both moves |I found no single )/;
@@ -280,11 +281,12 @@ function saysWhy(x) {
   const story = x.storyAt != null ? x.lines.slice(x.storyAt, x.storyAt + x.storyLen) : [];
   return /^In the end /.test(story[story.length - 1] || '') || x.lines.some((l, i) => !(i >= x.storyAt && i < x.storyAt + x.storyLen) && !VERDICT.test(l) && !ASIDE.test(l));
 }
-// The coach's reason and price first, in its words; then what the review adds to it (the story of his line, the better line).
-function coachFirst(own, why) {
-  const lines = [...why.lines, ...own.lines.filter(l => !VERDICT.test(l) && !why.lines.includes(l))];
-  const out = { ...own, lines };
-  if (own.storyAt != null) out.storyAt = lines.indexOf(own.lines[own.storyAt], why.lines.length);
+// The coach's reason and price, in its words, and nothing told twice: the review's own reasons, story and counts drop (two of them gave two
+// prices for one move), and so does the lesson. Left: that the move is not counted, and where the better move goes if the coach never names it.
+function coachFirst(own, why, best) {
+  const said = why.lines.join(' '), named = said.includes(best);
+  const more = own.lines.filter(l => l === BEYOND || (!named && (/^Better was /.test(l) || (!/ instead of /.test(said) && /^\S+ (kept the |held on best)/.test(l)))));
+  const { storyAt, storyLen, ...rest } = own, out = { ...rest, lines: [...why.lines, ...more] };
   if (why.hidden) out.hidden = why.hidden;
   return out;
 }
