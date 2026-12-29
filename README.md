@@ -81,7 +81,7 @@ them. A record made before this rule has no list and took them; Undo and Bring b
 ## The starter repertoire
 
 What a profile with no trees of its own gets, and what a new player at about 1000 starts with (spec: `docs/specs/2026-12-22-starter-repertoire.md`).
-Three trees, 52 lines (`js/starter-white.js`: 35 for White with 1.e4, in `SW_ORDER` the short answers to every common reply first, then the deep lines; `js/starter-black.js`: 11 against 1.e4 and 6 against 1.d4; the shape of a piece is
+Three trees, 60 lines (`js/starter-white.js`: 42 for White with 1.e4, in `SW_ORDER` the short answers to every common reply first, then the deep lines; `js/starter-black.js`: 11 against 1.e4 and 7 against 1.d4; the shape of a piece is
 `js/starter-make.js`, the same as `PIECES` in `js/caro.js`, ids `sw-*`, `sb-*`, `sbd-*`): the Italian (c3 and d4, or the calm d3) with Legal's mate and the
 Blackburne Shilling, the Petrov and the Philidor, the Alapin against the Sicilian, the Advance against the French and the Caro-Kann, the Scandinavian;
 as Black the Two Knights (the Fried Liver danger), the Berlin, simple answers to the Scotch, the King's Gambit, 2.Bc4 and Scholar's mate, and against
@@ -107,8 +107,8 @@ none). Hebrew: `js/i18n-he-starter.js`. Tests: `tests/starter.test.mjs`, `e2e/st
 ### More opening sets
 
 For players of about 400 to 1200 with other first moves (spec: `docs/specs/2026-12-28-more-openings.md`), in the same shape: `js/starter-qg.js` (`SQ_PIECES`, `sq-*`: the Queen's Gambit
-for White, 20 lines), `js/starter-sic.js` (`SS_PIECES`, `ss-*`: the Sicilian with the Accelerated Dragon set-up, 20) and `js/starter-kid.js` (`SK_PIECES`, `sk-*`: the King's Indian
-set-up against 1.d4, 1.c4 and 1.Nf3, 19). In each order the first six lines are short (4 to 7 moves) and answer the opponent's common replies; the deep lines come after. Checked like the starter
+for White, 21 lines), `js/starter-sic.js` (`SS_PIECES`, `ss-*`: the Sicilian with the Accelerated Dragon set-up, 22) and `js/starter-kid.js` (`SK_PIECES`, `sk-*`: the King's Indian
+set-up against 1.d4, 1.c4, 1.Nf3 and the other first moves that are not 1.e4, 27). In each order the first six lines are short (4 to 7 moves) and answer the opponent's common replies; the deep lines come after. Checked like the starter
 lines (`w` for the first, `b` for the other two; the King's Indian lines may end at −0.8). Hebrew: `js/i18n-he-openings2.js`. Tests: `tests/starter2.test.mjs`.
 
 ## Your own openings: moves from your games, and saving as PGN

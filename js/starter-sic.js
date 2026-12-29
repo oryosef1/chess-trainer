@@ -136,6 +136,52 @@ export const SS_PIECES = [
     },
   }),
   P({
+    id: 'ss-qh5nf3', group: G_EARLY, name: '2.Qh5 and 3.Nf3: stop the mate with ...g6', req: ['ss-qh5'],
+    moves: 'e4 c5 Qh5 e6 Nf3 Nc6 Ng5 g6 Qg4 h6 Nf3 Nf6', from: 5,
+    why: {
+      Nc6: 'Develop and guard e5. Watch White\'s knight: from g5 it would help the queen against f7.',
+      g6: 'Stop the mate and attack the queen. Now this push is safe, because White\'s own knight stands between the queen and c5.',
+      h6: 'Chase the knight away.',
+      Nf6: 'Attack the queen. You develop, and she has to move again.',
+    },
+    quiz: {
+      before: 'g6', q: 'White\'s knight came to g5. The knight and the queen both attack f7. What do you play?', mark: ['g5', 'f7'],
+      ok: ['...g6, closing the queen\'s way to f7', 'Right. The queen cannot reach f7 through the pawn, and she is attacked too.'],
+      bad: [['Nf6', '...Nf6, attacking the queen with the knight', 'Qxf7# is mate at once.'],
+        ['h6', '...h6, attacking the knight', 'Too late for that: Qxf7# is mate.']],
+    },
+    plan: {
+      text: 'White moved the queen and the knight again and again, and your pieces are coming out. Next push ...d5 and finish developing. If the queen goes to h4 on move 5, play ...Be7, which attacks White\'s knight. If White plays 4.Ne5, play ...g6 too. If White plays 4.Bc4, play ...Nf6, as in the short line. The typical mistake is to forget that a queen and a knight can both aim at f7.',
+      q: 'White\'s queen and knight aim at f7. What do you check first?', a: ['Whether f7 is attacked twice', 'Whether you can push ...a5', 'Whether your rook can move'],
+    },
+    trap: {
+      start: 'e4 c5 Qh5 e6 Nf3 Nc6 Ng5', moves: 'Nf6 Qxf7#',
+      text: 'Your own mistake to avoid: 4...Nf6 attacks the queen but leaves f7 to her. Qxf7# is mate. Play 4...g6 first.',
+    },
+  }),
+  P({
+    id: 'ss-c4', group: G_QUIET, name: '2.c4: put your own pawn on e5', req: ['ss-trunk'],
+    moves: 'e4 c5 c4 Nc6 Nf3 e5 Nc3 d6 d3 g6 Be2 Bg7 O-O Nge7', from: 3,
+    why: {
+      Nc6: 'The same second move as always.',
+      e5: 'Put your own pawn in the middle. Now d4 is a good square for your knight.',
+      d6: 'Guard e5 and open the way for your bishop on c8.',
+      g6: 'Make room for your bishop on g7.',
+      Bg7: 'The bishop goes to g7 and guards your pawn on e5.',
+      Nge7: 'Develop the knight to e7. Your bishop keeps its guard on e5, and now you can castle.',
+    },
+    quiz: {
+      before: 'e5', q: 'White put a second pawn in the middle with c4. How do you go on?', mark: ['c4', 'd4'],
+      ok: ['...e5, holding the middle', 'Right. White\'s pawns on c4 and e4 can never attack d4, so that square is yours.'],
+      bad: [['d5', '...d5, attacking both pawns', 'White takes with cxd5, and that pawn attacks your knight. You are a pawn down.'],
+        ['b5', '...b5, attacking the pawn on c4', 'White takes it with cxb5. You lose a pawn.']],
+    },
+    plan: {
+      text: 'Your pawn on e5 holds the middle, and White\'s pawns on c4 and e4 can never attack d4. Next castle, and then bring a knight to d4. If White plays d4, take it with ...cxd4. If White plays 3.Nc3 or 3.d3 instead of Nf3, play ...e5 too. The typical mistake is to push ...d5 while White still has more guards on that square than you have attackers.',
+      q: 'White has pawns on c4 and e4. Which square can they never attack?', a: ['d4', 'd5', 'f5'],
+    },
+  }),
+  P({
     id: 'ss-ng5', group: G_EARLY, name: '2.Bc4 and 4.Ng5: the early attack on f7', req: ['ss-bc4'],
     moves: 'e4 c5 Bc4 Nc6 Nf3 g6 Ng5 e6 d3 Nge7 O-O Bg7 Nc3 h6 Nf3 d5 exd5 exd5 Bb3 O-O', from: 7,
     why: {

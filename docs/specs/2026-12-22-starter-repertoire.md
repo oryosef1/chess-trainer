@@ -5,8 +5,8 @@ play at 800 to 1400, checked move by move with Stockfish. The owner's own trees 
 
 ## What it is
 
-Three trees, 52 lines: `js/starter-white.js` (White with 1.e4, 35 lines), `js/starter-black.js` (Black against 1.e4, 11; against 1.d4 and the rest, 6).
-A line is 8 to 12 moves deep, except White's 14 short lines (5 to 7 moves, below); the first piece of each tree is the start (3 moves). Every group has a plan in plain words (what to aim for, the typical tactic,
+Three trees, 60 lines: `js/starter-white.js` (White with 1.e4, 42 lines), `js/starter-black.js` (Black against 1.e4, 11; against 1.d4 and the rest, 7).
+A line is 8 to 12 moves deep, except the short lines (5 to 7 moves, both sections below); the first piece of each tree is the start (3 moves). Every group has a plan in plain words (what to aim for, the typical tactic,
 the typical mistake), every line has a quiz on its key decision (the wrong options are real mistakes, checked) and a plan question; eight lines have a trap
 card, each only where the line really arises.
 
@@ -38,6 +38,22 @@ A 14th short line, 2...d6 3.d4 Bg4? 4.dxe5 with the double attack Qb3, comes jus
 Nothing was taken away. The first 21 lines keep their ids, moves, start and requirements (a test holds them), so learned lines and their move cards stay, and nothing that was open is
 locked. A short line that is the beginning of a line the player already knows is still offered once, as a very short lesson, because the app counts lines and not only moves.
 
+## Replies seen at this level (2026-12-29)
+
+Common replies that had no line. Each has one short line now (5 or 6 moves), placed after the first six short lines; no older line changed its moves or its id. White now has 42 lines and Black 11 against 1.e4 and 7 against the rest.
+
+| Reply | The line | Reason |
+|---|---|---|
+| 1.e4 e5 2.Nf3 Bc5 | 3.Nxe5, then 4.d4 | the pawn is safe to take; the trap shows what ...Bxf2+ gives White |
+| 2...f6 | 3.Bc4, then d4 | 3.Nxe5 is strong too, but it needs exact moves after it; 3.Bc4 is a move the player already knows |
+| 2...Qe7, 2...Qf6 | 3.Bc4, then castle | simple development; the queen is in the way of Black's own pieces |
+| 2...d5 | 3.exd5 Qxd5 4.Nc3 | the knight chases the queen and develops at the same time |
+| 2...Bb4 | 3.c3 Bc5 4.Nxe5 | the bishop is chased first, then the pawn is taken |
+| 1...g6 | 2.d4, 3.Nc3, Nf3, Be2 | the set-up of the 1...d6 line, so one plan covers both |
+| Black, 1.e3 | 1...d5, then ...c5 | the set's moves against 1.d4 work here too |
+
+Against 1.Nc3, 1.g3 and 1.d3 (and, as before, 1.c4 and 1.Nf3) the Black set against the rest has no line. `tests/starter-gaps.test.mjs` holds the replies above.
+
 ## How a profile gets it
 
 `S.meta.repMode` is `'starter'`, `'own'` or unset (`js/starter.js`). Unset follows the profile: a profile with picks of its own (the owner's and the second profile's `S.meta.rep`)
@@ -50,10 +66,10 @@ no new code. Their move cards are keyed by position and move, so a move the owne
 
 ## Checks
 
-`tools/check.py` (depth 18, `--ends`): 0 errors, a few warnings (one line ends before a reply it names; one move 0.87 worse than the best, and still +1.2). The 14 short lines of 2026-12-28: 0 errors, 3 warnings (two moves 0.8 worse than the best, still +0.6 and +1.2; one line that stops before a trade). `tests/starter.test.mjs`:
+`tools/check.py` (depth 18, `--ends`): 0 errors, a few warnings (one line ends before a reply it names; one move 0.87 worse than the best, and still +1.2). The 14 short lines of 2026-12-28: 0 errors, 3 warnings (two moves 0.8 worse than the best, still +0.6 and +1.2; one line that stops before a trade). The run of 2026-12-29 (the 42 White lines and the 7 against 1.d4): 0 errors, 5 warnings, all on lines from before (three wrong options that are about as good, one move 0.63 worse than the best, one line that stops before a trade). `tests/starter.test.mjs`:
 structure, legality, Hebrew coverage and spelling, the default and the switch. `e2e/starter.mjs`: a fresh profile sees the three trees, learns a line and gets a quiz;
 the owner profile still shows his own, the switch to Starter and back keeps his picks and progress; English and Hebrew, phone and 3440 px.
 
 ## Not done
 
-A starter player chooses between the starter's own sets (`2026-12-28-choose-openings.md`). Not done: a picker that lets a new user choose among all the catalogue's trees (D4 of `2026-12-19-new-users.md`) and a Black tree against 1.c4 and 1.Nf3 (they leave the book at move 1).
+A starter player chooses between the starter's own sets (`2026-12-28-choose-openings.md`). Not done: a picker that lets a new user choose among all the catalogue's trees (D4 of `2026-12-19-new-users.md`) and a Black tree against 1.c4 and 1.Nf3 (they leave the book at move 1). The Black set against 1.d4 has no line for 1.Nc3, 1.g3 or 1.d3 either; its 1.e3 line says to start with ...d5 against 1.g3 and 1.d3.

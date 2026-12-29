@@ -136,6 +136,168 @@ export const SK_PIECES = [
     },
   }),
   P({
+    id: 'sk-1e3', group: G_OTH, name: 'Against 1.e3: you play the same moves', req: ['sk-trunk'],
+    moves: 'e3 Nf6 d4 g6 Nf3 Bg7 Bd3 O-O O-O d6', from: 0,
+    why: {
+      Nf6: 'The same first move.',
+      g6: 'The same set-up. White\'s quiet first move changes nothing.',
+      Bg7: 'Put the bishop on the long diagonal.',
+      'O-O': 'Castle. Your king is safe.',
+      d6: 'Guard e5 and open the way for the bishop on c8.',
+    },
+    quiz: {
+      before: 'g6', q: 'White started with 1.e3 and then played d4. What do you play?', mark: ['f8', 'g7'],
+      ok: ['...g6, as in your other games', 'Right. White moved quietly, so your set-up stays the same.'],
+      bad: [['g5', '...g5, taking space at once', 'The pawn leaves your king\'s side weak, and White can attack it with h4.'],
+        ['Ng4', '...Ng4, going forward with the knight', 'White\'s queen simply takes it.']],
+    },
+    plan: {
+      text: 'You have reached the position of the line with 2.e3, by another order. Next play ...Nc6 or ...c5, and fight for the centre. If White plays b3, Nf3 or a queen move on move 2 instead of d4, still play ...g6, ...Bg7, castle and ...d6. The typical mistake is to think that a new first move needs a new plan.',
+      q: 'White started with 1.e3. What changes for you?', a: ['Nothing: you build the same set-up', 'You push ...g5 at once', 'You bring your queen out first'],
+    },
+  }),
+  P({
+    id: 'sk-nf3nc3', group: G_SET, name: '2.Nf3 and 3.Nc3: play ...d6 first', req: ['sk-trunk'],
+    moves: 'd4 Nf6 Nf3 g6 Nc3 d6 e4 Bg7 Be2 O-O', from: 5,
+    why: {
+      d6: 'White can push e4 next. Guard e5 before your bishop comes out.',
+      Bg7: 'Now e5 is guarded, so the bishop can go to its square.',
+      'O-O': 'Castle. Your king is safe.',
+    },
+    quiz: {
+      before: 'd6', q: 'White brought the second knight to c3 and wants to play e4. What do you play?', mark: ['c3', 'e4'],
+      ok: ['...d6, guarding e5 first', 'Right. When White is ready for e4, this pawn move comes before the bishop.'],
+      bad: [['e5', '...e5, taking the centre yourself', 'White takes it with dxe5 and attacks your knight.'],
+        ['Ng4', '...Ng4, going forward with the knight', 'Too early: White takes the centre with e4, and your knight does nothing there.']],
+    },
+    plan: {
+      text: 'You have reached the line with 2.Nc3, by another order. Next push ...e5 and attack the pawn on d4. But if White first brings a bishop to g5 or f4, or the queen to d3, push ...c5 instead: ...e5 loses material there. If White plays Bg5 or Bf4 instead of e4, play ...Bg7 and castle. The typical mistake is to leave out ...d6 when a knight on c3 is ready to help e4.',
+      q: 'White has a knight on c3 and a pawn on e4. Which pawn break do you play next?', a: ['...e5', '...a5', '...g5'],
+    },
+  }),
+  P({
+    id: 'sk-bf4nc3', group: G_SET, name: 'The London with 3.Nc3: play ...d6 first', req: ['sk-bf4'],
+    moves: 'd4 Nf6 Bf4 g6 Nc3 d6 e4 Bg7 Nf3 O-O', from: 5,
+    why: {
+      d6: 'White wants to play e4 and then e5. Guard e5 first.',
+      Bg7: 'Now e5 is guarded, so the bishop can go to its square.',
+      'O-O': 'Castle. Your king is safe.',
+    },
+    quiz: {
+      before: 'd6', q: 'White\'s knight went to c3, so e4 comes next. What do you play?', mark: ['c3', 'e4'],
+      ok: ['...d6, guarding e5 first', 'Right. Your knight can stay on f6 when the pawn comes to e4.'],
+      bad: [['e5', '...e5, taking the centre yourself', 'White takes it with dxe5 and attacks your knight.'],
+        ['Ng4', '...Ng4, going forward with the knight', 'Too early: White takes the centre with e4, and your knight does nothing there.']],
+    },
+    plan: {
+      text: 'Your set-up is ready. Next push ...c5 and attack the pawn on d4. If White pushes e5 at your knight, jump with it to h5: there it attacks the bishop on f4. If White plays e3 instead of e4, go on with ...Bg7 and castle. The typical mistake is to move the knight back home when White pushes e5.',
+      q: 'White pushes e5 and attacks your knight on f6. Where does it go?', a: ['To h5, where it attacks the bishop', 'Back to g8, its first square', 'To e4, where a white knight takes it'],
+    },
+  }),
+  P({
+    id: 'sk-c4nf3', group: G_C4, name: '2.c4 and 3.Nf3: the same line by another order', req: ['sk-c4'],
+    moves: 'd4 Nf6 c4 g6 Nf3 Bg7 Nc3 d6 e4 O-O', from: 5,
+    why: {
+      Bg7: 'White cannot get a pawn to e5 yet, so the bishop comes first.',
+      d6: 'White is ready for e4. Guard e5 before that pawn can go on.',
+      'O-O': 'Castle. Your king is safe, and your next move is ...e5.',
+    },
+    quiz: {
+      before: 'd6', q: 'White now has pawns on c4 and d4 and knights on c3 and f3. What do you play?', mark: ['e4', 'e5'],
+      ok: ['...d6, guarding e5 first', 'Right. After e4 your knight can stay where it is.'],
+      bad: [['e5', '...e5, hitting the centre at once', 'White takes it with dxe5 and attacks your knight.'],
+        ['Ne4', '...Ne4, jumping into the centre', 'White\'s knight on c3 takes it, and you have lost a knight.']],
+    },
+    plan: {
+      text: 'You have reached the line with 3.Nc3. Next push ...e5 and attack the pawn on d4. But if White brings the bishop to g5 first, chase it with ...h6. If White plays e3 or g3 instead of Nc3, castle and then play ...d6. The typical mistake is to push ...e5 before ...d6.',
+      q: 'White has a pawn on e4 and you are castled. What is your next push?', a: ['...e5', '...h5', '...b5'],
+    },
+  }),
+  P({
+    id: 'sk-1g3', group: G_OTH, name: 'Against 1.g3: the same set-up', req: ['sk-trunk'],
+    moves: 'g3 Nf6 Bg2 g6 Nf3 Bg7 O-O O-O d3 d6', from: 0,
+    why: {
+      Nf6: 'The same first move.',
+      g6: 'The same set-up. White has a fianchetto too.',
+      Bg7: 'Put the bishop on the long diagonal.',
+      'O-O': 'Castle. Your king is safe.',
+      d6: 'Guard e5 and open the way for the bishop on c8.',
+    },
+    quiz: {
+      before: 'd6', q: 'You are castled and White played d3. What do you play?', mark: ['d7', 'e5'],
+      ok: ['...d6, preparing ...e5', 'Right. With this pawn in place you can push ...e5 next.'],
+      bad: [['Ne4', '...Ne4, jumping into the centre', 'White\'s pawn on d3 takes it, and you have lost a knight.'],
+        ['g5', '...g5, taking space near your king', 'White\'s bishop from c1 takes the pawn for nothing.']],
+    },
+    plan: {
+      text: 'You have your set-up against a quiet White. Next push ...e5 and bring the knight from b8 to c6. If White plays d4 early, you are in the lines after 1.d4. If White moves the pawn from d3 to d4 now, bring your bishop to f5 first. The typical mistake is to copy White and to wait: take the centre while White leaves it to you.',
+      q: 'White plays quietly on the side. What do you do in the centre?', a: ['Push ...e5 and take your share', 'Push ...a5 and ...a4', 'Move the knight back to g8'],
+    },
+  }),
+  P({
+    id: 'sk-1f4', group: G_OTH, name: 'Against 1.f4: the same set-up and ...c5', req: ['sk-trunk'],
+    moves: 'f4 Nf6 Nf3 g6 e3 Bg7 Be2 O-O O-O c5', from: 0,
+    why: {
+      Nf6: 'The same first move.',
+      g6: 'The same set-up against every quiet move.',
+      Bg7: 'Put the bishop on the long diagonal.',
+      'O-O': 'Castle. Your king is safe.',
+      c5: 'White\'s f-pawn and knight watch e5, so take space on this side, with an eye on d4.',
+    },
+    quiz: {
+      before: 'c5', q: 'You are castled. White\'s pawn on f4 and knight on f3 watch e5. Which push works?', mark: ['e5', 'f4'],
+      ok: ['...c5, taking space on the side', 'Right. It looks at d4, and nothing can take it.'],
+      bad: [['e5', '...e5, the push in the middle', 'White takes it with fxe5 and attacks your knight.'],
+        ['g5', '...g5, attacking the pawn on f4', 'White takes with fxg5 and attacks your knight, and your king is open.']],
+    },
+    plan: {
+      text: 'Your king is safe and you hold your share. Next bring the knight from b8 to c6 and play ...d6. If White plays d4, keep your pawn on c5 and look for the right moment to trade it. The typical mistake is to push ...e5 while White still has more attackers on that square than you have guards.',
+      q: 'White started with 1.f4. Which square does that pawn watch?', a: ['e5', 'd5', 'c5'],
+    },
+  }),
+  P({
+    id: 'sk-1nc3', group: G_OTH, name: 'Against 1.Nc3: when e4 comes, play ...d6 first', req: ['sk-nc3'],
+    moves: 'Nc3 Nf6 e4 d6 d4 g6 Nf3 Bg7 Be2 O-O', from: 0,
+    why: {
+      Nf6: 'The same first move.',
+      d6: 'White has a pawn on e4 and wants to push e5. Guard e5 first.',
+      g6: 'Now make room for your bishop on g7.',
+      Bg7: 'Put the bishop on the long diagonal.',
+      'O-O': 'Castle. Your king is safe.',
+    },
+    quiz: {
+      before: 'd6', q: 'White played 1.Nc3 and 2.e4. What do you play?', mark: ['e4', 'e5', 'f6'],
+      ok: ['...d6, guarding e5', 'Right. Your knight can stay on f6, and ...g6 comes next.'],
+      bad: [['g6', '...g6, the second move of this set-up', 'White pushes e5 at once, and your knight has to run from the centre.'],
+        ['Nxe4', '...Nxe4, taking the pawn', 'White\'s knight takes your knight. You got only a pawn for it.']],
+    },
+    plan: {
+      text: 'You have reached the line with 2.Nc3, by another order. Next push ...e5 and attack the pawn on d4. But if White first brings a bishop to g5 or f4, or the queen to d3, push ...c5 instead: ...e5 loses material there. If White plays 2.Nf3 instead of e4, play ...g6, and when e4 comes, ...d6 at once. The typical mistake is to play ...g6 while White can answer with e5.',
+      q: 'White has an early pawn on e4. Which move comes before ...g6?', a: ['...d6', '...a6', '...h6'],
+    },
+  }),
+  P({
+    id: 'sk-1d3', group: G_OTH, name: 'Against 1.d3: the same set-up', req: ['sk-trunk'],
+    moves: 'd3 Nf6 e4 d6 Nc3 g6 Nf3 Bg7 Be2 O-O', from: 0,
+    why: {
+      Nf6: 'The same first move.',
+      d6: 'White has a pawn on e4 and could push on to e5. Guard e5 first.',
+      g6: 'Now make room for your bishop on g7.',
+      Bg7: 'Put the bishop on the long diagonal.',
+      'O-O': 'Castle. Your king is safe.',
+    },
+    quiz: {
+      before: 'd6', q: 'White played 1.d3 and 2.e4. What do you play?', mark: ['e4', 'e5'],
+      ok: ['...d6, guarding e5', 'Right. A safe move: your knight can stay on f6.'],
+      bad: [['Nxe4', '...Nxe4, taking the pawn', 'White\'s pawn on d3 takes your knight.'],
+        ['Ng4', '...Ng4, going forward with the knight', 'White\'s queen simply takes it.']],
+    },
+    plan: {
+      text: 'You have your set-up against a quiet White. Next push ...e5 or ...c5 and bring the knight from b8 to c6. If White does not push e4, play ...g6, ...Bg7, castle and then ...d6. The typical mistake is to build the set-up and then wait.',
+      q: 'Your set-up is ready and White plays quietly. What comes next?', a: ['A pawn break: ...e5 or ...c5', 'The knight goes back to g8', 'Your king walks to the centre'],
+    },
+  }),
+  P({
     id: 'sk-london', group: G_E3, name: 'The London, longer: ...cxd4 and ...e5 win time', req: ['sk-bf4'],
     moves: 'd4 Nf6 Bf4 g6 e3 Bg7 Nf3 O-O Bd3 d6 O-O c5 c3 Nc6 Nbd2 cxd4 exd4 e5 dxe5 dxe5 Bg3 Qxd3', from: 12,
     why: {
