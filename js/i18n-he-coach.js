@@ -16,8 +16,6 @@ for (const [lead, hlead] of [[`After ${ph(0)}, `, `אחרי ${ph(0)}, `], [`In t
   fact(`he gets a passed ${ph(1)} on ${ph(2)}.`, `יהיה לו ${ph(1)} עובר ב־${ph(2)}.`);
 }
 add(`In the line after ${ph(0)}, you lose the right to castle.`, `בווריאנט שאחרי ${ph(0)} תאבד את הזכות להצריח.`);
-add(`He answers ${ph(0)}: your ${ph(1)} has to move, and you can no longer castle.`, `הוא עונה ${ph(0)}: ה${ph(1)} שלך יהיה חייב לזוז, וכבר לא תוכל להצריח.`);
-add(`In the line after ${ph(0)}, ${ph(1)} makes your ${ph(2)} move, and you can no longer castle.`, `בווריאנט שאחרי ${ph(0)}, ${ph(1)} יאלץ את ה${ph(2)} שלך לזוז, וכבר לא תוכל להצריח.`);
 
 for (const [en, he] of [['queens', 'מלכות'], ['rooks', 'צריחים'], ['bishops', 'רצים'], ['knights', 'פרשים']]) add(`${ph(0)} trades ${en}.`, `${ph(0)} מחליף ${he}.`);
 
@@ -41,6 +39,7 @@ add(`After ${ph(0)} neither side can mate: the game is drawn.`, `אחרי ${ph(0
 add(`With ${ph(0)} you have a forced mate in ${ph(1)}.`, `עם ${ph(0)} יש לך מט כפוי ב־${ph(1)}.`);
 
 add('There was something to win here: look at the captures and checks first.', 'היה כאן מה להרוויח: תסתכל קודם על לקיחות ושחים.');
+add('There was something to win here.', 'היה כאן מה להרוויח.');
 // the quiet reasons
 add('There was something to win here, and it starts with a quiet move, not with a capture or a check.', 'היה כאן מה להרוויח, וזה מתחיל במסע שקט, לא בלקיחה ולא בשח.');
 add('There was something to win here, and no capture or check starts it: look for a move that attacks one of his pieces.', 'היה כאן מה להרוויח, וזה לא מתחיל בלקיחה או בשח: תחפש מסע שתוקף את אחד הכלים שלו.');
@@ -112,6 +111,7 @@ add(`Your ${ph(0)} on ${ph(1)} shuts your ${ph(2)} on ${ph(3)} off from ${ph(4)}
 add(`After ${ph(0)}, ${ph(1)} is a skewer: it hits your ${ph(2)} on ${ph(3)}, and your ${ph(4)} on ${ph(5)} is behind it.`, `אחרי ${ph(0)}, ${ph(1)} הוא שיפוד: הוא תוקף את ה${ph(2)} שלך ב־${ph(3)}, ומאחור, באותו קו, גם ה${ph(4)} שלך ב־${ph(5)}.`);
 add(`${ph(0)} loses no material, but there was something to win here: look at the captures and checks first.`, `${ph(0)} לא מפסיד חומר, אבל היה כאן מה להרוויח: תסתכל קודם על לקיחות ושחים.`);
 add(`${ph(0)} loses no material, but there was something to win here, and it starts with a quiet move.`, `${ph(0)} לא מפסיד חומר, אבל היה כאן מה להרוויח, וזה מתחיל במסע שקט.`);
+add(`${ph(0)} loses no material, but there was something to win here.`, `${ph(0)} לא מפסיד חומר, אבל היה כאן מה להרוויח.`);
 add(`You missed ${ph(0)}: it takes his ${ph(1)}.`, `פספסת את ${ph(0)}, שלוקח את ה${ph(1)} שלו.`);
 add(`${ph(0)} itself loses no material.`, `${ph(0)} עצמו לא מפסיד חומר.`);
 add(`Your ${ph(0)} on ${ph(1)} was guarding ${ph(2)}.`, `ה${ph(0)} שלך ב־${ph(1)} שמר על ${ph(2)}.`);

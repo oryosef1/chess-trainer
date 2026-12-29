@@ -35,12 +35,23 @@ export const CAUSES = {
   // (made up: the queen and king stay on the line with either move, so the skewer is not what this move did)
   skewerNot: ['6Q1/8/3k4/8/6K1/8/P1q5/8 w - - 0 57', 'a2a3', ['c', -900, 'a2a4 c2g2 g4f4 g2g8 f4e3 d6e5 e3d2 e5e4'], ['c', -992, 'c2g2 g4f4 g2g8 f4e3 d6e5 e3d2 e5e4 d2c3']],
   missed2: ['rn3rk1/pBp2ppp/6q1/8/8/8/bP1Q1PPP/2KR2NR w - - 0 14', 'd2c2', ['c', 186, 'd2d3 g6b6 b7a8 b8a6 a8f3 a6c5 d3c3 c5b3'], ['c', -86, 'g6b6 b7a8 a2b3 c2d3 b3d1 d3d1 c7c6 g1f3']],
-  // the castle taken by a check (at once, later), given up by the king's own step, and a pawn that runs through behind the line's count
+  // a check that takes the castle away is left unsaid (it was never shown to be the point); a pawn that runs through behind the line's count
   castle1: ['rn1qk2r/pp2ppbp/6p1/2p5/2BPP1b1/2P1BN2/P4PPP/R2QK2R b KQkq - 3 9', 'b8c6', ['c', -9, 'g4f3 d1f3 e8g8 e4e5 b8c6 f3e4 a8c8 e1g1'], ['c', 239, 'c4f7 e8f7 f3g5 f7e8 d1g4 c5d4 g5e6 d8a5']],
   castle2: ['r1bqkbnr/pp1p1p1p/2n1p1p1/8/2BNP3/2N5/PPP2PPP/R1BQK2R b KQkq - 0 6', 'f8g7', ['c', 93, 'd7d6 c1e3 g8f6 d1d2 f8e7 c4e2 e6e5 d4b3'], ['c', 222, 'd4b5 a7a6 b5d6 e8f8 c1e3 b7b5 c4e2 h7h5']],
   castle3: ['r2q1rk1/ppp1bpp1/3p4/3P4/3Q1Pn1/1PN5/PBb5/R3K1NR w KQ - 0 16', 'e1d2', ['c', -77, 'c3e4 e7f6 e4f6 d8f6 d4f6 g4f6 b2f6 c2e4'], ['c', -353, 'e7f6 d4c4 f8e8 g1e2 c2g6 a1g1 g4e3 c4a4']],
   runner: ['2k5/5n1p/4R3/2n1P3/4bPP1/3p3P/3K4/8 w - - 1 41', 'e6e7', ['c', -295, 'e6b6 c8d7 d2e3 e4d5 b6b5 d7c6 b5b8 d5c4'], ['c', -582, 'c5b3 d2e1 d3d2 e1e2 e4f3 e2f3 d2d1q f3f2']],
   // (made up: castle1 where the same check comes after the better move too)
   castleNot: ['rn1qk2r/pp2ppbp/6p1/2p5/2BPP1b1/2P1BN2/P4PPP/R2QK2R b KQkq - 3 9', 'b8c6', ['c', -9, 'g4f3 c4f7 e8f7 d1f3 f7e8 e1g1'], ['c', 239, 'c4f7 e8f7 f3g5 f7e8 d1g4 c5d4 g5e6 d8a5']],
+  // (from the built-in games: a miss that is not the point, a shut line where the reason is another, a trick on the king that is about the bishop, a hint with one answer)
+  missSmall: ['4R3/1Q3ppk/1n5p/8/8/3P3P/rq3PP1/6K1 w - - 2 31', 'b7e4', ['c', 485, 'b7f7 a2a5 f7g8 h7g6 e8e6 g6g5 g8d8 g5f5'], ['c', -536, 'g7g6 e4f4 h7g7 e8d8 a2a7 g2g3 a7d7 d8b8']],
+  missLater: ['5Q2/1p1k4/2p5/p7/7K/1P6/P5r1/8 b - - 10 66', 'g2h2', ['c', 136, 'g2a2 f8f5 d7c7 f5f4 c7c8 h4g5 b7b5 b3b4'], ['c', 285, 'h4g4 h2g2 g4f3 g2a2 f8b8 b7b5 f3e4 a2e2']],
+  missNow: ['rn3rk1/pB3ppp/2p5/8/5q2/8/bPQR2PP/2K3NR w - - 0 17', 'b7a8', ['c', 223, 'g1e2 f4b4 b7a8 a2b3 d2d4 b4a5 c2b3 a5a1'], ['c', 0, 'f4f1 d2d1 f1f4 c2d2 f4c4 d2c3 c4f4 c3d2']],
+  shutOpened: ['2kr3r/p2n2p1/2p3p1/3pb1Pp/7P/2NP1P1q/P1PBQ3/R4RK1 w - - 0 27', 'c3d1', ['c', -150, 'e2f2 d8e8 f3f4 h3g4 f2g2 e5d4 g1h2 g4h4'], ['c', -553, 'e5a1 c2c3 h3g3 e2g2 g3g2 g1g2 h8e8 d3d4']],
+  shutSkewer: ['8/4k3/8/7R/3K3p/r7/5r2/8 w - - 2 47', 'd4e5', ['c', -501, 'h5h4 e7f6 h4h1 f2f4 d4d5 a3d3 d5c5 f4f5'], ['c', -921, 'a3a5 e5e4 a5h5 e4d3 f2f7 d3d2 f7f8 d2e3']],
+  shutTraded: ['2kr3r/ppp2ppp/4p3/5q2/7N/2N1n1P1/PPn1B1K1/R1B2Q1R w - - 2 16', 'g2g1', ['c', 495, 'c1e3 c2e3 g2g1 f5f1 e2f1 g7g5 h4f3 h7h5'], ['c', -205, 'f5f1 e2f1 e3f1 g1f1 c2a1 h1h2 d8d3 h2f2']],
+  castleTrick: ['r1bqk2r/pp2ppbp/2n3p1/2p5/2BPP3/2P1BN2/P4PPP/R2QK2R b KQkq - 3 9', 'c8g4', ['c', 4, 'e8g8 e1g1 c5d4 c3d4 c8g4 d4d5 c6e5 a1c1'], ['c', 183, 'c4f7 e8f7 f3g5 f7e8 d1g4 c5d4 g5e6 d8a5']],
+  oneLook: ['4kb1r/1p3ppp/p1q1pn2/2p1N3/2P5/P7/1P3PPP/1QKR3R b k - 1 19', 'c6c7', ['c', 93, 'c6g2 b1d3 f8e7 f2f4 g2e4 h1f1 h7h5 d1d2'], ['c', 297, 'b1d3 f8e7 f2f4 e8g8 h1e1 g7g6 c1b1 f8b8']],
+  missAttack: ['r1b5/ppR3rp/5qk1/6p1/2pp4/5Q2/PPP2PPP/RN4K1 w - - 1 16', 'f3e4', ['c', 146, 'f3f6 g6f6 c7c4 g7e7 b1a3 d4d3 c2d3 c8f5 c4d4 e7e2 a3c4 a8e8 g2g4 f5g6 a2a4 e8e6 h2h3 h7h5'], ['c', -102, 'c8f5 c7g7 f6g7 e4d5 d4d3 c2c3 g7f7 d5f7 g6f7 g1f1 a8e8 b1d2 e8e2']],
+  quietMiss: ['1r3r2/p1q1bppk/4bn1p/4p3/N2p4/1P5P/P1P1QPPN/2BR1RK1 b - - 1 19', 'f6d5', ['c', -340, 'e6f5 f2f4 f5c2 f4e5 c2d1 e2d3 g7g6 d3d1 f6e4 c1f4 b8d8'], ['c', -99, 'h2f3 e7f6 e2e4 g7g6 c2c4 d5e7 f1e1 e7c6 a4c5']],
 };
 export const causeArgs = k => { const [fenBefore, uci, m, r] = CAUSES[k], l = ([t, v, pv]) => ({ t, v, pv: pv.split(' ') }); return { fenBefore, uci, me: fenBefore.split(' ')[1], mine: l(m), reply: l(r) }; };

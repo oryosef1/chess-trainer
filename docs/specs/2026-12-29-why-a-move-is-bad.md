@@ -238,10 +238,10 @@ its own key). Each string below is one key with masked squares and moves.
 - **Missed chance.** The better move wins material by your third move and keeps it, and your move lost none: not at once, and not later in his
   line. While the retry is open only where to look is said; once the move is kept, the move and what it wins. When the eval fell by much more
   than the material, the better move must be a capture.
-- **Last resort (only where the box would say there is no single reason).** *Castle gone:* your king or rook step gave up the last right, or his
-  check within two moves can only be answered by moving the king; in the best line you castle or may still; his queen is there; the same check is
-  not his answer to the better move; the eval fell by 0.9 to 3. *A pawn that runs through:* a pawn of his queens later in his line, the new queen
-  is not taken back, none of yours appears, none of his does in the best line, the eval fell by 1.5 or more.
+- **Last resort (only where the box would say there is no single reason).** *A pawn that runs through:* a pawn of his queens later in his line,
+  the new queen is not taken back, none of yours appears, none of his does in the best line, the eval fell by 1.5 or more.
+  A castle that a check takes away was tried here and taken out: in the real mistakes it was never the point (a piece that falls after the check,
+  or a queen that is hit, was).
 
 **Left out on purpose:** shutting in your own piece (3 of 881, one false), releasing a pin (8, mostly false), and "it walks into an attack"
 (today's "attacking your knight" already says it when the knight just moved there).

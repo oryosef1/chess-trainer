@@ -62,7 +62,7 @@ function uncovered(x, sq) {
 const shutWords = ({ X, P1 }, g) => `Your ${name(P1, X.to)} on ${X.to} shuts your ${name(P1, g)} on ${g} off from`;
 
 /* ---- left a job: a man it was guarding (or shut its own guard off from it), and now he takes it by his second move ---- */
-function guard(x) {
+function guard(x, byShut) {
   const { X, Y, S, P1, G, N, me, bad, ahead } = x;
   if (!ahead || castled(X)) return null;
   for (const k of [2, 4]) {
@@ -70,7 +70,9 @@ function guard(x) {
     if (!m || !m.captured || m.flags.includes('e') || !man || man.color !== me || man.type !== m.captured || sq === X.from || sq === X.to) continue;
     if (bad.slice(2, k).some(z => z.m.to === sq || z.m.from === sq)) continue;
     const lost = uncovered(x, sq);
-    if (!lost) continue;
+    if (!lost || lost.left === !!byShut) continue;
+    const back = bad[k + 1] && bad[k + 1].m;
+    if (back && back.captured && back.to === sq && VAL[m.piece] >= VAL[man.type]) continue; // (taken and paid back at once: traded, not lost)
     if (!wins(P1.fen(), sq) || (N && wins(N, sq)) || wins(G, sq)) continue; // (it can be won now, not before, and not after the better move)
     // (nor does he take it later in the better line, for nothing: then it was lost either way)
     if (x.good.some((z, i) => i > 1 && z.m.color !== me && z.m.captured && z.m.to === sq && !(x.good[i + 1]?.m.captured && x.good[i + 1].m.to === sq))) continue;
@@ -98,12 +100,12 @@ function opened(x) {
 }
 
 /* ---- left a job: a square it was guarding (or shut its own guard off from it), where his piece now lands ---- */
-function square(x) {
+function square(x, byShut) {
   const { X, Y, S, P1, P2, N, me } = x;
   const sq = Y.to;
   if (!N || castled(X) || Y.captured || Y.piece === 'k' || sq === X.from || sq === X.to) return null;
   const lost = uncovered(x, sq);
-  if (!lost || wins(P2.fen(), sq)) return null;
+  if (!lost || lost.left === !!byShut || wins(P2.fen(), sq)) return null;
   const was = before(x);
   if (!was || !wins(was.fen(), sq) || !was.moves({ square: lost.g, verbose: true }).some(m => m.to === sq)) return null; // (before your move that piece could take there, and it paid)
   let t = threat(x);
@@ -223,7 +225,8 @@ function missed(x) {
   return !x.ahead && ends.length === 2 && Math.min(...ends) >= 1;
 }
 
-const FAMILIES = [guard, opened, square, skewer, trade, chase, pinned, already];
+// (a line of your own shut by the piece you moved comes after the guard that left, the line you opened and the skewer: each says more)
+const FAMILIES = [x => guard(x), opened, x => square(x), skewer, x => guard(x, true), x => square(x, true), trade, chase, pinned, already];
 
 // -> { kind, text (the cause in one or two sentences; with one, the price may follow), filler (said after it when there is no price), alone
 //      (the cause as one sentence by itself), from, sq, by, stake (what the man it is about is worth), old (the squares his move looked at

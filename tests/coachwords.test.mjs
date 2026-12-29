@@ -324,14 +324,17 @@ test('not the cause: his answer comes after the better move too, or the man was 
   }
 });
 
-test('a missed win is not hidden behind "already": where to look is said, and not the move', () => {
-  const a = family('already1');
+test('a missed win is named only where it is the size of the mistake; then where to look is said, and not the move', () => {
+  const a = family('already1'); // (a pawn was there, and the move cost almost five: the pawn is not the story)
   assert.equal(a.kind, 'missed');
-  assert.deepEqual(a.why, ['Be7 loses no material, but there was something to win here: look at the captures and checks first.']);
-  assert.deepEqual(a.kept, ['You missed Qxa2: it takes his pawn.', 'With Qxa2 you are winning; after Be7 you are a bit worse.']); // (kept: the move and what it wins)
-  const quiet = family('missed2');
-  assert.deepEqual(quiet.why, ['Qc2 loses no material, but there was something to win here, and it starts with a quiet move.']);
-  assert.equal(quiet.kept[0], 'You missed Qd3: it wins a rook.');
+  assert.ok(!a.why.concat(a.kept).some(s => /loses no material|You missed/.test(s)), a.why.concat(a.kept).join(' | '));
+  const later = family('missed2'); // (the same rook is taken after the move played: it was not missed)
+  assert.ok(!later.why.concat(later.kept).some(s => /loses no material|You missed/.test(s)), later.why.concat(later.kept).join(' | '));
+  const quiet = family('quietMiss');
+  assert.deepEqual(quiet.why, ['Nd5 loses no material, but there was something to win here, and it starts with a quiet move.']);
+  assert.equal(quiet.kept[0], 'You missed Bf5: it wins the exchange (a rook for a bishop).');
+  assert.equal(family('oneLook').why[0], 'Qc7 loses no material, but there was something to win here.'); // (one capture: "look at captures first" is the move)
+  assert.deepEqual(family('missAttack').why, ['Qe4+ loses no material, but there was something to win here: look at the captures and checks first.', 'He answers Bf5, attacking your queen on e4.']);
 });
 
 test('a line of your own shut by your move, and a skewer: both pieces named', () => {
@@ -344,14 +347,19 @@ test('a line of your own shut by your move, and a skewer: both pieces named', ()
   assert.equal(family('skewerNot').kind, null); // (the better move does not get them off the line either)
 });
 
-test('where nothing else gives a reason: the castle taken or given up, and a pawn that runs through', () => {
-  const [now, later, step, run] = ['castle1', 'castle2', 'castle3', 'runner'].map(family);
-  assert.deepEqual(now.why, ['He answers Bxf7+: your king has to move, and you can no longer castle.', 'That leaves you clearly worse, instead of about equal.']);
-  assert.equal(later.why[0], 'In the line after Bg7, Nd6+ makes your king move, and you can no longer castle.');
-  assert.equal(step.why[0], 'After Kd2 you can no longer castle.');
+test('a line shut off never takes the place of the better reason', () => {
+  const [opened, skewer, traded] = ['shutOpened', 'shutSkewer', 'shutTraded'].map(family);
+  assert.deepEqual([opened.kind, skewer.kind, traded.kind], ['opened', 'skewer', undefined]);
+  assert.match(opened.why[0], /was standing in the way of his bishop/);
+  assert.match(skewer.why[0], /is a skewer/);
+  assert.ok(!traded.why.some(l => /shuts your/.test(l)), traded.why.join(' | ')); // (the queen is only traded)
+});
+
+test('where nothing else gives a reason: a pawn that runs through; a lost castle is not offered as one', () => {
+  const run = family('runner');
   assert.equal(run.why[0], 'In the line after Re7, his pawn gets through and becomes a queen: d1=Q+.');
-  for (const x of [now, later, step, run]) assert.ok(x.kept.includes(x.why[0]), x.kept.join(' | '));
-  assert.match(family('castleNot').why[0], /no single clear reason/); // (the same check comes after the better move too)
+  assert.ok(run.kept.includes(run.why[0]), run.kept.join(' | '));
+  for (const k of ['castle1', 'castle2', 'castle3', 'castleNot', 'castleTrick']) assert.match(family(k).why[0], /no single clear reason/, k);
 });
 
 test('a lone pawn the line takes for good is said, never "no single reason" alone', () => {

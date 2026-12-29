@@ -119,12 +119,18 @@ const FALSE_CAUSES = [
   ['opened1', ['Your bishop on d3 was standing in the way of his rook on f3.'], /no move of a rook from f3/],
   ['opened1', ['Now he can play Rxd7+.'], /what opened/],
   ['openedNot', ['Your knight on f3 was standing in the way of his bishop on g4.', 'Now he can play Bxe2.'], /can simply be taken/],
-  // the castle: no check there, a check the better line has as well, a step that gives nothing up, a pawn that does not queen there
-  ['castle2', ['He answers Ndb5: your king has to move, and you can no longer castle.'], /no check to answer/],
-  ['castle1', ['In the line after Nc6, Qxg4 makes your king move, and you can no longer castle.'], /no check to answer/],
-  ['castleNot', ['He answers Bxf7+: your king has to move, and you can no longer castle.'], /the better line gives it up too[\s\S]*against the better move too/],
+  // the castle: a step that gives nothing up; a pawn that does not queen there
   ['castle2', ['After Bg7 you can no longer castle.'], /castling/],
   ['runner', ['He answers Nb3+, and his pawn becomes a queen.'], /no pawn of his queens there/],
+  // the second look: the win that was missed is small beside the loss, or comes all the same; the hint that leaves one move
+  ['missSmall', ['Qe4+ loses no material, but there was something to win here: look at the captures and checks first.'], /does not explain a loss/],
+  ['missLater', ['Rh2+ loses no material, but there was something to win here: look at the captures and checks first.'], /it was not missed/],
+  ['missNow', ['Bxa8 loses no material, but there was something to win here, and it starts with a quiet move.'], /it was not missed|gets as much/],
+  ['oneLook', ['Qc7 loses no material, but there was something to win here: look at the captures and checks first.'], /gives the better move away/],
+  // a line shut off where the reason is another
+  ['shutOpened', ['Your knight on d1 shuts your rook on f1 off from your rook on a1.', 'Now Bxa1 wins a rook.'], /opened by the move/],
+  ['shutSkewer', ['Your king on e5 shuts your rook on h5 off from a5.', 'Now he can play Ra5+, and the line wins him a rook.'], /it is a skewer|is a skewer/],
+  ['shutTraded', ['Your king on g1 shuts your rook on h1 off from your queen on f1.', 'He captures it with Qxf1+, and the line wins him a rook.'], /only traded/],
 ];
 test('a false cause is found', () => {
   for (const [k, lines, what] of FALSE_CAUSES) assert.match(causeRead(k, 'why', lines).wrong.join('\n'), what, `${k}: ${lines.join(' ')}`);
