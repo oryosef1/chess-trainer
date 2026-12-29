@@ -114,7 +114,7 @@ Both colours in one file | Guessed and changed per chapter.
 Two answers for the player | The first is asked. The other also counts as right. The app's move and the file's, with "Keep": both lines stay (section 2, `ks`).
 The player's move marked `?` or `??` | Left out.
 A line that ends on the opponent's move | That move is cut.
-Over 1,000 lines | The player picks chapters. A chapter is read to 2,000 lines at most, and the sheet says "Over 2000 lines".
+Over 1,000 lines | The player picks chapters. Counted: his lines that are here and the ones he would add. A line the import leaves out does not count, and where it would not fit it is not stored. A chapter is read to 2,000 lines at most, and the sheet says "Over 2000 lines".
 Lines with another first or later move than the one asked (in this file, or in his lines) | Left out, and counted, with the position and his move. A chapter's row says what of it is left out. The sheet says how to change the move.
 Another first move than 1.e4 as White | The Open Sicilian is off, so its lines are left out and counted, and are not written.
 More than 5,000 games in a file | The first 5,000 are read, and it says so.

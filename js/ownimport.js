@@ -309,13 +309,6 @@ function planned({ chapters, trees: all, docs = {}, startersOff = false, starter
     }
   }
   if (res.more) { res.over = LINE_CAP; return res; }
-  // the limit first: what is over it is not worked out
-  for (const [T, map] of by) {
-    const old = (docs[T.key] || {}).lines || {};
-    const n = liveCount(old) + [...map.keys()].filter(h => !old[h] || old[h].off).length;
-    if (n > MAX_LINES && (!res.over || n > res.over)) Object.assign(res, { over: n, had: liveCount(old) });
-  }
-  if (res.over) return res;
   res.placed = [...by.keys()].map(T => T.key); // the openings the file's lines are in, new or not: their notes go there
   res.turnOn = [...by.keys()].filter(T => T.spare).map(T => T.key);
   const offNow = T => (docs[T.key] || {}).base?.on === false;
@@ -406,6 +399,13 @@ function planned({ chapters, trees: all, docs = {}, startersOff = false, starter
     }
     res.kept += Math.max(0, ((after && after.kept) || 0) - (before ? before.kept : 0));
     if (!taught.size && !back) continue; // nothing of the file would be seen here: nothing is written
+    // the limit is on the lines he adds: one the import leaves out does not count, and where it would not fit it is not stored
+    if (liveCount(out.lines) > MAX_LINES) {
+      const old = raw.lines || {}, had = liveCount(old);
+      const n = had + [...map.keys()].filter(h => taught.has(h) && (!old[h] || old[h].off)).length;
+      if (n > MAX_LINES) { Object.assign(res, { over: n, had, writes: {}, lines: 0 }); return res; }
+      for (const h of map.keys()) if (!taught.has(h)) { if (old[h]) out.lines[h] = old[h]; else delete out.lines[h]; }
+    }
     res.lines += taught.size;
     res.back += back;
     res.writes[T.key] = out;
