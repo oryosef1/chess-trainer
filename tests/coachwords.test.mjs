@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
-const { positionFact, coachWhy, coachBetter, HINT } = await import('../js/coachwords.js');
+const { positionFact, coachWhy, coachBetter, HINT, QUIET_WIN, QUIET_HIT, TEMPO } = await import('../js/coachwords.js');
 const { HE } = await import('../js/i18n-he.js');
 const { HE_COACH } = await import('../js/i18n-he-coach.js');
 const { mask } = await import('../js/i18n.js');
@@ -201,6 +201,33 @@ test('a short line is not counted past its last move: no capture that was never 
   const [eight, none] = SHORT.map(x => boxes(x));
   assert.doesNotMatch(eight.why + eight.better, /eight pawns/); // (the board at the end of the line is seven ahead, not eight)
   assert.doesNotMatch(none.why + none.better, /wins him|worth|pawns? better/); // (nothing is taken in the whole line)
+});
+
+test('the quiet reasons: an idea that was missed is hinted at by its kind, never by the move', () => {
+  assert.equal(coachWhy(BOXES.U1).lines[0], QUIET_HIT);
+  assert.equal(coachWhy(BOXES.U2).lines[0], QUIET_WIN);
+  assert.equal(coachWhy(BOXES.U3).lines[0], TEMPO);
+  assert.equal(coachWhy(BOXES.U7).lines[0], 'There was a chance here to get a passed pawn going: in the best line it reaches your sixth rank.');
+  for (const k of ['U1', 'U2', 'U3', 'U7']) assert.doesNotMatch(box[k].better, /There was/);
+});
+
+test('the quiet reasons: what the line after the move has against you', () => {
+  assert.match(box.U4.why, /^In the line after Qa4, your king comes under fire: he gives check with Qf6\+ and then with Qh4\+\./);
+  assert.match(box.U5.why, /^In the line after Bb7, your king comes under fire: he gives check with Bxf7\+ and later with Qxg6\+\./);
+  assert.match(box.U6.why, /^In the line after Kd6, his passed pawn gets as far as g6\./);
+});
+
+test('the quiet reasons: near misses keep the plain sentence', () => {
+  const alt = (k, o) => { const x = BOXES[k]; return boxes({ ...x, ...(o.fen ? { fenBefore: o.fen } : {}), mine: { ...x.mine, pv: (o.mine || x.mine.pv.join(' ')).split(' ') }, reply: { ...x.reply, pv: (o.reply || x.reply.pv.join(' ')).split(' ') } }).why; };
+  assert.doesNotMatch(alt('U3', { reply: 'f5g6 c6e5 g4e2 g5e3 g1h1 f7g6 f1f7' }), /gains time/); // (the same move one move later)
+  assert.doesNotMatch(alt('U4', { mine: 'c2c3 f7f6 h8h7 f6h4 h7g7 h4g3 g7f7 g3c7' }), /under fire/); // (he checks in the best line too)
+  assert.doesNotMatch(boxes({ ...BOXES.U4, reply: { ...BOXES.U4.reply, v: 420 } }).why, /under fire/); // (it costs too little for that)
+  assert.doesNotMatch(alt('U6', { mine: 'e7f8 a7h7 a5a4 h4h5 g6h5 g5g6 c5d4 f4e4' }), /passed pawn gets/); // (it gets there in the best line too)
+  const win = (after, pv) => boxes({ ...BOXES.U2, mine: { ...BOXES.U2.mine, pv: (pv || BOXES.U2.mine.pv.join(' ')).split(' ') }, reply: { ...BOXES.U2.reply, v: after } }).why;
+  assert.match(win(-16), /something to win/);
+  assert.doesNotMatch(win(60), /something to win/); // (Black stands worse after his move: what it allows is the point, not what it missed)
+  assert.doesNotMatch(win(-16, 'g8h8 h4g3 h8g8 g3h4 g7g5 h4g3 g5g4 g3h4 g4f3 g2f3 d6e7 h1g1'), /something to win/); // (it comes after the eighth half-move)
+  assert.doesNotMatch(box.U8.why + box.U9.why, /queens come off|never gets out/); // (true, and dropped: not the reason)
 });
 
 test('every sentence has Hebrew with the same placeholders', () => {
