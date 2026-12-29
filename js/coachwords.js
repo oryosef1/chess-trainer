@@ -335,12 +335,16 @@ function standing({ fenBefore, bad, me, mine, reply }) {
   return { now, was: BANDS.indexOf(was) < BANDS.indexOf(now) ? was : '' };
 }
 // (the same word before and after: say which way it moved, "you are winning" alone would not be a fault)
-function verdict(y, { now, was }) {
+// `bare`: the verdict stands alone, so no single reason was found and it says so (the line is then the explanation). False where a sentence
+// about the move stands before it.
+function verdict(y, { now, was }, bare = true) {
   const i = BANDS.indexOf(now);
-  if (was) return `His best answer is ${y}, and after it you are ${now}, instead of ${was}.`;
-  if (i < 3) return `His best answer is ${y}; you are still ${now}, but by less than before.`;
-  if (i > 3) return `His best answer is ${y}; you are still ${now}, and now by more.`;
-  return `His best answer is ${y}, and after it you are ${now}.`;
+  const head = bare ? `No single reason shows on the board. Best for him is ${y}: you are` : `His best answer is ${y}`;
+  const after = bare ? head : `${head}, and after it you are`, still = bare ? head : `${head}; you are`;
+  if (was) return `${after} ${now}, instead of ${was}.`;
+  if (i < 3) return `${still} still ${now}, but by less than before.`;
+  if (i > 3) return `${still} still ${now}, and now by more.`;
+  return `${after} ${now}.`;
 }
 
 /* ---- the move, taken apart ---- */
@@ -446,7 +450,7 @@ function retry(x) {
     if (small || out.lines.length < (loss.words ? 1 : 2)) out.lines = [quietHint(x) || verdict(y, s)]; // (what he hits, and no word of how much it costs, is too little)
   }
   else if (x.fact && !POINT.test(x.attack)) { out.lines = x.attack ? [x.attack, x.fact] : [x.fact, ...leaves]; out.plies = 6; }
-  else if (x.attack) out.lines = [x.attack, ...(leaves.length ? leaves : POINT.test(x.attack) && s.now ? [verdict(y, s)] : [])];
+  else if (x.attack) out.lines = [x.attack, ...(leaves.length ? leaves : POINT.test(x.attack) && s.now ? [verdict(y, s, false)] : [])];
   else if (s.now) { const does = answerDoes(x), fact = does ? null : quietFact(x), said = does || (fact ? fact.text : quietHint(x)); out.lines = said ? [said, ...leaves] : [verdict(y, s)]; if (fact) out.plies = fact.plies; }
   const said = free && withCause(x, out.lines, leaves);
   if (said) [out.lines, out.cause] = said;

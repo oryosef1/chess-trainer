@@ -201,6 +201,7 @@ svg.cm-chessboard .promotion-dialog-group .promotion-dialog-button-group:focus r
 /* the frame lies on the squares and under the coordinates and pieces (app.js openBox): the board keeps its size and hides nothing */
 .cm-chessboard .askframe{fill:none;stroke:var(--acc-text);stroke-width:8px;pointer-events:none}
 .demo{display:flex;gap:8px;align-items:center;margin:8px 0}.demo button{flex:none;width:64px}.demo span{flex:1;text-align:center;font-weight:600}
+.dfact{margin:4px 0;line-height:1.5;min-height:1.5em}.dfact bdi{font-weight:600}html.rtl .dfact{unicode-bidi:isolate}   /* one line for what the move just made does (js/stepnotes.js): its height is kept while it is empty */
 .evalrow{display:flex;gap:10px;align-items:center;margin:4px 0 8px}
 .evalbar{flex:1;height:10px;border-radius:99px;background:var(--ev-dark);overflow:hidden;box-shadow:inset 0 0 0 1px var(--ev-ring)}.evalbar i{display:block;height:100%;width:50%;background:var(--on-fill);transition:width .3s}
 .evalbar.bdown i{margin-left:auto} /* the analysis board with Black at the bottom: White's part from the right */

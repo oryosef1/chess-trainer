@@ -1,3 +1,4 @@
+import { HE_STEPNOTES } from './i18n-he-stepnotes.js';
 import { HE_LESSONS } from './i18n-he-lessons.js';
 import { HE_WEEKLY } from './i18n-he-weekly.js';
 import { HE_TODAY } from './i18n-he-today.js';
@@ -205,4 +206,5 @@ Object.assign(S, HE_COACH, afterHisAnswer({ ...S, ...HE_COACH })); // the coach'
 Object.assign(S, HE_OWN); // your own openings (js/own.js)
 Object.assign(S, HE_MAIL); // sign-in with an email address (js/mailsign.js)
 Object.assign(S, HE_PICK);
+Object.assign(S, HE_STEPNOTES); // the notes under a line stepped through (js/stepnotes.js)
 export const HE = S;

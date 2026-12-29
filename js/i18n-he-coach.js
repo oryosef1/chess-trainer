@@ -57,17 +57,22 @@ add(`In the line after ${ph(0)}, his ${ph(1)} gets through and becomes a ${ph(2)
 // how the game stands (the words of js/i18n-he-explain.js)
 const BANDS = [['winning', 'בעמדה מנצחת'], ['clearly better', 'בעמדה עדיפה בבירור'], ['a bit better', 'בעמדה עדיפה מעט'], ['about equal', 'בעמדה שקולה בערך'],
   ['a bit worse', 'בעמדה נחותה מעט'], ['clearly worse', 'בעמדה נחותה בבירור'], ['losing', 'בעמדה מפסידה']];
+// (the verdict alone: no single reason was found, and it says so before the line is shown)
+const NOREASON = 'No single reason shows on the board. Best for him is', HNOREASON = 'אין על הלוח סיבה אחת ברורה. הכי טוב בשבילו';
 for (const [a, ha] of BANDS) {
   add(`His best answer is ${ph(0)}, and after it you are ${a}.`, `התשובה הכי טובה שלו היא ${ph(0)}, ואחריה אתה ${ha}.`);
+  add(`${NOREASON} ${ph(0)}: you are ${a}.`, `${HNOREASON} ${ph(0)}: אתה ${ha}.`);
   add(`Both moves leave you ${a}; ${ph(0)} is a little more accurate.`, `שני המסעים משאירים אותך ${ha}; ${ph(0)} קצת יותר מדויק.`);
   add(`Both moves leave you ${a}; ${ph(0)} is more accurate.`, `שני המסעים משאירים אותך ${ha}; ${ph(0)} מדויק יותר.`);
   if (a !== 'about equal') {
     const [en, he] = /winning|better/.test(a) ? ['but by less than before', 'אבל בפחות מקודם'] : ['and now by more', 'ועכשיו ביותר מקודם'];
     add(`His best answer is ${ph(0)}; you are still ${a}, ${en}.`, `התשובה הכי טובה שלו היא ${ph(0)}; אתה עדיין ${ha}, ${he}.`);
+    add(`${NOREASON} ${ph(0)}: you are still ${a}, ${en}.`, `${HNOREASON} ${ph(0)}: אתה עדיין ${ha}, ${he}.`);
   }
   for (const [b, hb] of BANDS) {
     if (a === b) continue;
     add(`His best answer is ${ph(0)}, and after it you are ${a}, instead of ${b}.`, `התשובה הכי טובה שלו היא ${ph(0)}, ואחריה אתה ${ha}, במקום ${hb}.`);
+    add(`${NOREASON} ${ph(0)}: you are ${a}, instead of ${b}.`, `${HNOREASON} ${ph(0)}: אתה ${ha}, במקום ${hb}.`);
     add(`That leaves you ${a}, instead of ${b}.`, `זה משאיר אותך ${ha}, במקום ${hb}.`);
     add(`With ${ph(0)} you are ${a}; after ${ph(1)} you are ${b}.`, `עם ${ph(0)} אתה ${ha}; אחרי ${ph(1)} אתה ${hb}.`);
   }
