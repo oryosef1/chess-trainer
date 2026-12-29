@@ -17,15 +17,22 @@ After a mistake the coach says at most two short sentences, then the demo on the
 6. what his best answer takes or attacks;
 7. else his best answer and how you stand, in one sentence (when the word is the same before and after, it says which way it moved).
 
-"Why Y was better" (`coachBetter`, only after X is kept) says what Y does, when that can be proved, then what was wrong with X.
+"Why Y was better" (`coachBetter`, only after X is kept) says what Y does, when that can be proved, then what was wrong with X. Beside
+what Y wins or keeps safe: "g3 gives your king an escape square" (X allows a mate) and "It takes away his idea: Rxg2+ is no longer possible" (his
+reply was there before X, costs a piece or more, and cannot be played after Y).
 
 ## What counts as won or lost
 
-- Material is counted on the board at a quiet point of the line (no capture, check or promotion pending), against the start, within fourteen
-  half-moves with X counted. What is given back later is not counted, and neither is a gain whose taker can itself be taken at the end.
+- Material is counted on the board at a quiet point of the line, against the start, within fourteen half-moves with X counted (up to four more
+  while captures go on). Quiet: no check, no pawn about to queen, and no capture that wins something by exchange, for either side. A line that
+  stops on the capture of a piece, with no answer shown, has no count; a pawn taken so is left out. What is given
+  back later is not counted, and neither is a gain whose taker can itself be taken at the end.
 - A count is named only when the evaluation bears it out (to about a pawn; wider when the game is already decided). Else it is not named.
 - What also happens after the better move is not blamed on X.
 - A tactic is named only when the line carries it out.
+- "Can be taken" and "takes your X" need something won on that square by exchange: a guarded piece, or half of a trade, is not named.
+- A win smaller than a piece that the evaluation does not show is not named: the other side takes it back.
+- What the better line gives up as well (castling) is not blamed on X.
 - His capture that only takes back what X took is not called a piece taken.
 
 ## The positional facts

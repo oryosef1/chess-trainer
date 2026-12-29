@@ -31,6 +31,16 @@ const FALSE = [
   ['S1', 'why', ['The line wins him eight pawns.'], /cannot read the amount|no quiet end|but the board shows/],
   ['S2', 'why', ['He answers Qa3, and later Qxd1 takes your queen on d1.', 'The line wins him a queen for a pawn.'], /only traded/], // (his queen is taken back)
   ['K6', 'why', ['After c6 you can no longer castle.'], /castl|the move played is/],
+  ['N58', 'why', ['The line wins him three pawns.'], /but the board shows/], // (the line stops on a capture whose answer is not shown)
+  ['N6', 'why', ['After Bc5, your knight on c2 can be taken.'], /nothing is won on c2/], // (a bishop guards it: that is only a trade)
+  ['N26', 'why', ['After Kd7 you can no longer castle.'], /castl/], // (the best line walks the king to d7 too)
+  ['N5', 'better', ['Qd2 wins a pawn.'], /comes out at 0/], // (he takes one back)
+  ['N16', 'why', ['The line wins him a rook.'], /but the board shows/],
+  ['N34', 'better', ['Rxd2+ takes his bishop with check.'], /it does not/],
+  ['N40', 'better', ['Rd1 gives your king an escape square.'], /the better move is g3/],
+  ['N45', 'better', ['It takes away his idea: Bxd5 is no longer possible.'], /still possible/],
+  ['K6', 'why', ['He answers Qg6, and later Rxd3 takes your bishop on d3.'], /Rxd3/], // (half of a trade)
+  ['K7', 'why', ['The line wins him two knights for a rook.'], /./], // (the line stops in the middle)
 ];
 test('a false or unreadable sentence is found', () => {
   for (const [k, kind, lines, what] of FALSE) assert.match(read(k, kind, lines).wrong.join('\n'), what, `${k}: ${lines.join(' ')}`);

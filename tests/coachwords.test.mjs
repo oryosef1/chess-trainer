@@ -132,7 +132,7 @@ test('at most two sentences, and the better move is never named while the retry 
 });
 
 test('a piece that is simply taken is said before the fork the capture makes', () => {
-  assert.equal(box.P1.why, "Your bishop on e6 was already under attack, and Rdg5 didn't deal with it. He captures it with Qxe6+, and the line wins him a bishop for a pawn.");
+  assert.equal(box.P1.why, "Your bishop on e6 was already under attack, and Rdg5 didn't deal with it. That leaves you losing, instead of about equal."); // (the line ends with captures still open: no count)
   assert.match(box.P8.why, /^After exf4, your rook on h8 can be taken\. .* wins him a rook for a pawn\.$/);
   assert.match(box.Q3.why, /^Your bishop on e6 was already under attack/);
   assert.match(box.R2.why, /wins him a queen for a knight\.$/);
@@ -147,8 +147,22 @@ test('what is lost after both moves is not blamed on the move', () => {
 
 test('the larger thing first', () => {
   assert.equal(box.P6.why, 'He answers Nf3, attacking your queen on h4. The line wins him a queen and a rook for a pawn.');
-  assert.match(box.Q5.why, /attacking your bishop on g5\. The line wins him a bishop for a pawn\.$/);
-  assert.match(box.K6.why, /bishop.*wins him a piece\.$/);
+  assert.match(box.Q5.why, /^He answers f6, attacking your bishop on g5\./);
+  assert.doesNotMatch(box.K6.why + box.K6.better, /bishop on d3/); // (Rxd3 is half of a trade; Rxe3 wins the piece)
+  assert.doesNotMatch(box.K7.why + box.K7.better, /wins him/); // (two knights for a rook, and the line stops there)
+});
+
+test('the fresh positions of the independent read', () => {
+  assert.match(box.N6.why, /^He answers Bxc2, and later bxc5 takes your bishop on c5\./);
+  assert.match(box.N16.why, /^He answers Ng4, and then hxg4 takes your rook on g4\. The line wins him the exchange/);
+  assert.match(box.N26.better, /^cxd4 takes his pawn\./);
+  assert.match(box.N34.better, /^Rxd2\+ takes his knight with check\./);
+  assert.match(box.N40.better, /^g3 gives your king an escape square\./);
+  assert.match(box.N45.better, /^It takes away his idea: Rxg2\+ is no longer possible\./);
+  assert.match(box.N60.why, /^He answers g4, attacking your bishop on f5\./);
+  assert.doesNotMatch(box.N5.better, /^Qd2 wins/); // (he takes a pawn back)
+  assert.doesNotMatch(box.N26.why, /castle/); // (the best line gives it up too)
+  assert.doesNotMatch(box.N58.why + box.N58.better, /wins him/); // (the line stops in the middle of an exchange)
 });
 
 test('a pawn that queens is said as that, never as a count of pawns', () => {

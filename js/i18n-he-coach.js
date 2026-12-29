@@ -19,6 +19,7 @@ add(`In the line after ${ph(0)}, you lose the right to castle.`, `בווריאנ
 
 for (const [en, he] of [['queens', 'מלכות'], ['rooks', 'צריחים'], ['bishops', 'רצים'], ['knights', 'פרשים']]) add(`${ph(0)} trades ${en}.`, `${ph(0)} מחליף ${he}.`);
 
+add(`${ph(0)} takes his ${ph(1)} with check.`, `${ph(0)} לוקח את ה${ph(1)} שלו עם שח.`);
 add(`${ph(0)} trades your ${ph(1)} for his ${ph(2)}.`, `${ph(0)} מחליף את ה${ph(1)} שלך ב${ph(2)} שלו.`);
 
 // what his line does: a fork, a piece it takes

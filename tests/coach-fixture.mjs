@@ -1,5 +1,5 @@
 // Positions with a move made and the engine's two lines (white's view), for the coach's words: tests/coachwords.test.mjs and tests/coachcheck.test.mjs.
-// P, Q, R, S: positions from earlier reviews of the boxes. K: the ones whose sentences were false or empty in the last review.
+// P, Q, R, S: positions from earlier reviews of the boxes. K: the ones whose sentences were false or empty in the third review. N: from the independent read of fresh positions.
 export const BOXES = {
   P1: { fenBefore: '2k3r1/p1p4p/1pqbb2Q/3r4/5p2/2PP1P2/P1P1N1PP/R1B2R1K b - - 1 19', uci: 'd5g5', me: 'b',
     mine: { t: 'c', v: -38, pv: 'd5e5 f1f2 g8g6 h6h7 c6c3 h7g6 c3a1 h2h3 d6c5 d3d4 c5d4 e2d4 e5e1 h1h2'.split(' ') },
@@ -112,4 +112,31 @@ export const BOXES = {
   K10: { fenBefore: 'r6r/pp1k1ppp/8/8/1b1Pn3/2N5/PP3PPP/R1B1K2R w KQ - 0 13', uci: 'c1d2', me: 'w',
     mine: { t: 'c', v: -4, pv: 'e1e2 b4c3 b2c3 b7b5 c1d2 h8e8 h1e1 e4c3 e2d3 c3a4 e1e8 a8e8 a1b1 a7a6 h2h4'.split(' ') },
     reply: { t: 'c', v: -439, pv: 'h8e8 a2a3 b4c3 b2c3 e4g3 d2e3 g3h1 e1d2 h1f2 e3f2 e8e6 d4d5 e6g6 f2g3 a8e8 d2d3 g6g4'.split(' ') } },
+  N5: { fenBefore: '2r2r1k/pp4pp/2n5/4p1q1/5p2/1NQ2P1P/PPP3P1/R4RK1 w - - 1 19', uci: 'a1e1', me: 'w',
+    mine: { t: 'c', v: -34, pv: 'c3d2 c6e7 a1e1 f8e8 f1f2 e7f5 d2d7 f5e3 d7b7 h7h6 c2c3'.split(' ') },
+    reply: { t: 'c', v: -233, pv: 'c6d4 c3d3 d4c2 e1e2 c2e3 f1e1 h7h6 d3b5 g5e7 b5d3 a7a6'.split(' ') } },
+  N6: { fenBefore: 'r3kb1r/1pp2ppp/p7/4Pb2/8/P4N1P/RPn2PP1/2BB1RK1 b kq - 0 14', uci: 'f8c5', me: 'b',
+    mine: { t: 'c', v: 15, pv: 'a8d8 b2b4 c2d4 f3d4 d8d4 g2g4 f5e6 a2c2 c7c6 f2f4 h7h5 f4f5 e6b3 c2d2'.split(' ') },
+    reply: { t: 'c', v: 416, pv: 'd1c2 f5c2 b2b4 c2d3 b4c5 d3f1 g1f1 b7b5 c5b6 c7b6 c1e3 b6b5 e3c5 a8d8 g2g4 a6a5 c5d6 f7f6 a2b2'.split(' ') } },
+  N16: { fenBefore: '4brk1/1p3rb1/4NnQ1/p1p2P1p/3pP3/PP1P4/1BPN3q/1R2KR2 w - - 5 28', uci: 'f1g1', me: 'w',
+    mine: { t: 'c', v: 479, pv: 'g6g1 h2b8 b3b4 f6g4 b4c5 e8a4 b2d4 g7d4 e6d4 f8d8 d2f3'.split(' ') },
+    reply: { t: 'c', v: -174, pv: 'f6g4 g1g4 h5g4 g6g4 f7e7 e6f8 e8h5 d2f1 h2c2 g4h5 c2b1 h5d1 b1d1 e1d1 g7f8 b2c1 e7g7 c1f4 g7g1'.split(' ') } },
+  N26: { fenBefore: 'r3kb1r/pp5p/2n1p2p/2ppP1q1/3P1N2/2NQ2P1/PPP4P/R3K2R b KQkq - 1 13', uci: 'e8d7', me: 'b',
+    mine: { t: 'c', v: -9, pv: 'c5d4 c3b5 g5e5 e1d1 e8d7 h1e1 e5f5 d3f5 e6f5 f4d5 a8d8 a2a4 d7c8 d5f4 a7a6 b5a3 f8b4 e1f1 h8e8'.split(' ') },
+    reply: { t: 'c', v: 148, pv: 'd3b5 a8b8 e1g1 a7a6 b5b6 c5d4 c3a4 g5d8 b6b3 b7b5 f4e6 d7e6 f1f6 d8f6 e5f6 b5a4 a1e1 e6d6'.split(' ') } },
+  N34: { fenBefore: '2kr4/ppp2ppp/3b4/3P4/2PP4/3q3P/PPQNr3/R2K1R2 b - - 6 21', uci: 'd3d4', me: 'b',
+    mine: { t: 'c', v: -913, pv: 'e2d2 c2d2 d3f1 d1c2 f1c4 d2c3 c4d5 a1f1 d5a2 c3b3 a2b3 c2b3 d8f8'.split(' ') },
+    reply: { t: 'c', v: 323, pv: 'd1e2 d8e8 e2d1 d6b4 a2a3 b4d2 c2d2 d4c4 f1f4 e8e4 f4e4 c4e4 d1c1 e4c4 c1b1'.split(' ') } },
+  N40: { fenBefore: '3R4/1r3ppk/2p1p2p/P1B1b3/P7/7P/2P2PP1/6K1 w - - 3 27', uci: 'a5a6', me: 'w',
+    mine: { t: 'c', v: 643, pv: 'g2g3 b7b1 g1g2 b1b8 d8b8 e5b8 a5a6 h7g6 a6a7 b8a7 c5a7 h6h5'.split(' ') },
+    reply: { t: 'm', v: -2, pv: 'b7b1 d8d1 b1d1'.split(' ') } },
+  N45: { fenBefore: '6rk/1p3q1p/p1b2pr1/3NR3/2P5/5Q1P/PP3PP1/3R2K1 w - - 1 28', uci: 'e5f5', me: 'w',
+    mine: { t: 'c', v: 481, pv: 'g2g4 f7g7 e5h5 b7b5 b2b3 b5c4 b3c4 f6f5 h5f5 c6d7 f5f4 h7h5 f3c3 g7c3 d5c3'.split(' ') },
+    reply: { t: 'c', v: -768, pv: 'g6g2 g1f1 f7e6 f3g2 g8g2 f5f6 e6h3 f6c6 g2g8 f1e1 b7c6'.split(' ') } },
+  N58: { fenBefore: 'r1bqk1r1/p3np1p/2ppp1p1/8/4P3/3PBN1P/P1PN1PP1/Q4RK1 b q - 1 12', uci: 'f7f5', me: 'b',
+    mine: { t: 'c', v: 104, pv: 'e6e5 f3g5 h7h6 g5h7 g6g5 h7f6 e8f8 d3d4 e7g6 f6g8 f8g8'.split(' ') },
+    reply: { t: 'c', v: 236, pv: 'e4e5 d6d5 d2b3 d5d4 e3h6 g6g5 h6g5 h7h6 g5h6 c6c5 b3c5'.split(' ') } },
+  N60: { fenBefore: 'r2qr1k1/p3pp1p/1p1n2p1/2pPQb2/2P5/5N1P/PP1N1PP1/R3R1K1 b - - 0 19', uci: 'd8d7', me: 'b',
+    mine: { t: 'c', v: 47, pv: 'e7e6 e5f4 f7f6 g2g4 e6e5 f4g3 e5e4 f3h4 f5c8 a1d1 f6f5 h4g2 d8e7 g4g5 e7f8 h3h4 c8d7'.split(' ') },
+    reply: { t: 'c', v: 246, pv: 'g2g4 f5g4 h3g4 d6c4 e5f4 c4d2 f3d2 d7d5 b2b3 g6g5'.split(' ') } },
 };
