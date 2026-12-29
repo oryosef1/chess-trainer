@@ -353,6 +353,27 @@ export async function newuser({ url, browser }) {
     await d.close();
   });
 
+  // below 1000 nothing suggests the Evans Gambit: it is after his openings, there to choose
+  await run('gambit', async () => {
+    for (const lang of ['en', 'he']) {
+      const d = await device(undefined, undefined, undefined, lang);
+      await d.page.fill('#ccu', 'newfriend_demo'); await d.page.fill('#ccr', '500'); await d.page.click('#ccgo'); await d.page.waitForTimeout(1500);
+      const at = () => d.page.evaluate(() => ({ rows: [...document.querySelectorAll('#oprows a')].map(a => a.dataset.gambit || a.dataset.tree), head: document.querySelector('#opgambits h3')?.textContent }));
+      await d.go('openings', 900);
+      const low = await at();
+      check(`gambit ${lang}: at 500 the Evans comes after his openings, not as one to try`, low.rows.length > 1 && low.rows.at(-1) === 'evans' && low.head === (lang === 'he' ? 'גמביטים' : 'Gambits'), JSON.stringify(low));
+      await shot(d.page, `newuser-gambit-low-${lang}`);
+      await d.page.evaluate(() => document.querySelector('#opgambits').scrollIntoView({ block: 'center' })); await d.page.waitForTimeout(300);
+      await shot(d.page, `newuser-gambit-low-end-${lang}`);
+      await d.page.evaluate(() => { window.__ct.S.meta.selfRating = 1200; });
+      await d.go('today', 500); await d.go('openings', 900);
+      const up = await at();
+      check(`gambit ${lang}: from 1000 it is under White, to try`, up.rows.indexOf('evans') === 1 && up.head !== low.head, JSON.stringify(up));
+      check(`gambit ${lang}: no errors`, d.errs.list.length === 0, d.errs.list.join(' | '));
+      await d.close();
+    }
+  });
+
   // games from before the profile was made are history: in Games, but not today's games, no review to do first, no XP
   await run('old games', async () => {
     const end = new Date(Date.now() - 60e3), day = end.toISOString().slice(0, 10).replace(/-/g, '.'), at = end.toISOString().slice(11, 19), ym = day.slice(0, 7).replace('.', '/');

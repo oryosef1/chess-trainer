@@ -42,9 +42,14 @@ const awayHtml = (away, open) => (away && away.length ? moreHtml(`<div class="li
 // the gambits to try, one quiet group under White's row. One started is an opening's row like any other; one not started is its name and what it is
 // g: { key, route, name, line, row (an openingRow's data, when started) }
 const gambitRow = g => (g.row ? openingRow(g.row) : `<a class="item opgambit" href="#${g.route}" data-gambit="${g.key}"><span class="optext"><b>${esc(g.name)}</b><small>${esc(g.line)}</small></span></a>`);
-const gambitsHtml = list => (list && list.length ? `<section id="opgambits"><h3>Gambits to try</h3>${list.map(gambitRow).join('')}</section>` : '');
-// (the gambits sit after the White openings, both of a starter player's: after the last of them, not between them)
-const rowsHtml = (rows, gambits) => { const at = Math.max(...['white', 'qg'].map(k => rows.findIndex(r => r.key === k))) + 1; return rows.slice(0, at).map(openingRow).join('') + gambitsHtml(gambits) + rows.slice(at).map(openingRow).join(''); };
+const gambitsHtml = (list, head = 'Gambits to try', id = 'opgambits') => (list && list.length ? `<section${id ? ` id="${id}"` : ''}><h3>${head}</h3>${list.map(gambitRow).join('')}</section>` : '');
+// (the gambits sit after the White openings, both of a starter player's: after the last of them, not between them. `later`: a beginner is not
+// offered one, so those not started come after all his openings, under a plain heading; a started one is an opening of his and stays)
+const rowsHtml = (rows, gambits, later) => {
+  const at = Math.max(...['white', 'qg'].map(k => rows.findIndex(r => r.key === k))) + 1;
+  const up = (gambits || []).filter(g => !later || g.row), end = (gambits || []).filter(g => later && !g.row);
+  return rows.slice(0, at).map(openingRow).join('') + gambitsHtml(up) + rows.slice(at).map(openingRow).join('') + gambitsHtml(end, 'Gambits', up.length ? '' : 'opgambits');
+};
 
 // a gambit not started (or put away): what it is, and the one button that starts it
 // o: { key, title, backLabel, line (its first moves), about: [sentences], lines (how many), kept (the sentence about his saved progress, or ''), main }
@@ -55,11 +60,11 @@ export const gambitStartHtml = o => `<div class="t2 op" data-page="gambit" data-
 // (in an opening's More) putting a gambit away
 export const gambitAwayHtml = about => `<section id="gambitaway">${about.map(t => `<p class="note">${esc(t)}</p>`).join('')}<div class="list"><button type="button" class="item" id="gaway"><span class="optext"><b>Put it away</b><small>It leaves your plan. Your progress is kept.</small></span></button></div></section>`;
 
-// o: { profileLabel, notices (HTML), ask, away, awayOpen, rows, gambits, preps, choose (a starter player: the row to #choose), main: {id,label}|null, quiet, reason (HTML), more (HTML), moreOpen }
+// o: { profileLabel, notices (HTML), ask, away, awayOpen, rows, gambits, gambitsLater (below 1000), preps, choose (a starter player: the row to #choose), main: {id,label}|null, quiet, reason (HTML), more (HTML), moreOpen }
 export function openingsHtml(o) {
   return `<div class="t2 op" data-page="openings"><div class="t2head"><h1>Openings</h1>${profileButton(o.profileLabel)}</div>
     <div class="t2one">${o.notices || ''}${askHtml(o.ask)}
-    <div class="list" id="oprows">${rowsHtml(o.rows, o.gambits)}</div>
+    <div class="list" id="oprows">${rowsHtml(o.rows, o.gambits, o.gambitsLater)}</div>
     ${o.choose ? '<div class="list" id="opchoose"><a class="item oprow" href="#choose"><span class="optext"><b>Choose your openings</b></span></a></div>' : ''}
     <div class="list" id="opopp">${o.preps.map(prepRow).join('')}<a class="item oprow" id="opnext" href="#scout"><span class="optext"><b>Next opponent</b><small>Scout him, or pick a saved one</small></span></a><button type="button" class="item oprow" id="opfind"><span class="optext"><b>Find a position</b><small>Play the moves to see your move</small></span></button></div>
     ${awayHtml(o.away, o.awayOpen)}

@@ -145,6 +145,22 @@ test('the page: the row, the three groups, the only White opening', () => {
   assert.match(html, /aria-checked="false" data-pick="starter-qg"/);
 });
 
+test('below 1000 a gambit not started is not suggested: listed after all his openings; a started one stays where it was', () => {
+  const page = { rows: [], gambits: [], preps: [], away: [], reason: '', more: '' };
+  const row = key => ({ key, route: key, name: `tree-${key}`, total: 1, learned: 0, due: 0, more: 0 });
+  const rows = ['white', 'caro', 'd'].map(row), evans = { key: 'evans', route: 'evans', name: 'Evans Gambit', line: '1.e4', row: null };
+  const low = openingsHtml({ ...page, rows, gambits: [evans], gambitsLater: true });
+  assert.ok(low.indexOf('tree-d') < low.indexOf('data-gambit="evans"'), 'still on the page, after his openings');
+  assert.doesNotMatch(low, /Gambits to try/);
+  assert.match(low, /<h3>Gambits<\/h3>/);
+  assert.ok(hasHebrew('Gambits'));
+  const started = openingsHtml({ ...page, rows, gambits: [{ ...evans, row: row('evans') }], gambitsLater: true });
+  assert.ok(started.indexOf('tree-evans') < started.indexOf('tree-caro'), 'one he started stays under White');
+  const up = openingsHtml({ ...page, rows, gambits: [evans] });
+  assert.ok(up.indexOf('Gambits to try') > 0 && up.indexOf('data-gambit="evans"') < up.indexOf('tree-caro'), 'from 1000 as before');
+  assert.match(read('js/app.js'), /gambitsLater: weakCoach\(knownLevel\(\) \?\? myLevel\(\)\)/);
+});
+
 test('every new string has Hebrew', () => {
   const app = read('js/app.js'), block = app.slice(app.indexOf('const PICKS'), app.indexOf('function vChoose'));
   const strings = [...block.matchAll(/'((?:[^'\\]|\\.)*)'|"([^"]*)"/g)].map(m => (m[1] ?? m[2]).replace(/\\'/g, "'")).filter(s => /[A-Za-z]{3}/.test(s) && !s.startsWith('starter-'));

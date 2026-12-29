@@ -257,6 +257,7 @@ export const HE_GAMBITS = {
  "Against ⟦0⟧, ⟦1⟧ at once is not good, and against ⟦2⟧ it is weaker, so there you play calmer moves.": "נגד ⟦0⟧, ⟦1⟧ מיד לא טוב, ונגד ⟦2⟧ הוא חלש יותר, אז שם תשחק מסעים רגועים יותר.",
  "A typical attack: castle short, put the ⟦0⟧ on the open f-file and aim at ⟦1⟧.": "התקפה טיפוסית: הצרחה קצרה, ה⟦0⟧ על טור f הפתוח ומכוונים אל ⟦1⟧.",
  "Gambits to try": "גמביטים לנסות",
+ "Gambits": "גמביטים",
  "Put it away": "להניח בצד",
  "It leaves your plan. Your progress is kept.": "הוא יוצא מהתוכנית שלך. ההתקדמות שלך נשמרת.",
  "Start it again": "התחל אותו שוב",
