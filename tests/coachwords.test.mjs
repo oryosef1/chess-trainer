@@ -230,6 +230,30 @@ test('the quiet reasons: near misses keep the plain sentence', () => {
   assert.doesNotMatch(box.U8.why + box.U9.why, /queens come off|never gets out/); // (true, and dropped: not the reason)
 });
 
+// four boxes that pointed the wrong way (positions from the games in data/, and made ones)
+const why = (fenBefore, uci, mine, reply) => keep(coachWhy({ fenBefore, uci, me: fenBefore.split(' ')[1], mine: { t: 'c', v: mine[0], pv: mine[1].split(' ') }, reply: { t: 'c', v: reply[0], pv: reply[1].split(' ') } }).lines).join(' ');
+
+test('a pawn that is a small part of what the move cost is not named as what he takes', () => {
+  const box = why('r1bqr3/pppp3p/1k4p1/2bQB1N1/8/2p5/PPP2PPP/3RR1K1 b - - 0 18', 'c7c6', [261, 'd7d6 b2b4 c5b4 d1b1 a7a5 e5d4 c7c5 e1e8'], [646, 'd5b3 b6a6 b3a4 d8a5 a4a5 a6a5 e5c3 a5a4']);
+  assert.equal(box, 'His best answer is Qb3+, and after it you are losing, instead of clearly worse.'); // (his queen hunts the king: the pawn on c3 is not it)
+});
+
+test('an answer that captures and attacks: what it takes is said first', () => {
+  const box = why('4k3/1bpp4/1p2prp1/p7/5P2/8/PPP3PP/2KR3R w - - 0 20', 'd1d4', [123, 'h1g1 f6f4 g2g3 f4f2 d1d2 f2f3 h2h4 e6e5'], [6, 'b7g2 h1d1 d7d5 c2c4 g2e4 d1e1 f6f5 c4d5']);
+  assert.match(box, /^He answers Bxg2, taking your pawn on g2 and attacking your rook on h1\./);
+});
+
+test('no lone pawn beside a capture with check', () => {
+  const box = why('r4rk1/ppq1ppbp/2n3P1/1B6/Q2Np1b1/2P1B3/P1P2PP1/3RK2R b K - 0 16', 'g4d1', [-293, 'c6d4 c3d4 h7g6 d1d2 a7a6 b5e2 g4e2 e1e2'], [-169, 'g6f7 f8f7 e1d1 a8d8 d1c1 c6d4 c3d4 g8h8']);
+  assert.doesNotMatch(box, /no pawn beside/);
+});
+
+test('a passed pawn is a chance only when it starts moving at once', () => {
+  const at = mine => why('6k1/6pp/8/8/8/8/P5PP/1N4K1 w - - 0 1', 'b1d2', [50, mine], [-30, 'g8f8 g1f2 f8e7 f2e3 e7d6 e3d4 d6c6 d2f3']);
+  assert.match(at('b1c3 g8f8 a2a4 f8e7 a4a5 e7d6 a5a6 d6c6'), /^There was a chance here to get a passed pawn going/);
+  assert.doesNotMatch(at('b1c3 g8f8 g1f2 f8e7 a2a4 e7d6 a4a5 d6e6 a5a6'), /passed pawn/); // (it first moves on the fifth half-move)
+});
+
 test('every sentence has Hebrew with the same placeholders', () => {
   const bad = Object.entries(HE_COACH).filter(([k, v]) => !keepsPlaceholders(k, v) || !/[א-ת]/.test(v)).map(([k]) => k);
   assert.deepEqual(bad, []);
