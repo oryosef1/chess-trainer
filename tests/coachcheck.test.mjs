@@ -42,6 +42,17 @@ const FALSE = [
   ['K6', 'why', ['He answers Qg6, and later Rxd3 takes your bishop on d3.'], /Rxd3/], // (half of a trade)
   ['T5', 'why', ['He answers Re8+, and then Qxe8+ takes your rook on e8.', 'The line wins him a rook.'], /only takes back/], // (the rook he wins is the one on d5)
   ['T42', 'why', ['He answers Be6, and later fxg6 takes your pawn on g6.', 'The line wins him a pawn.'], /only takes back/], // (the pawn he wins is the one on b3)
+  // the quiet reasons
+  ['U3', 'why', ['There was something to win here, and it starts with a quiet move, not with a capture or a check.'], /nothing is won in the best line/],
+  ['U1', 'better', ['There was something to win here, and it starts with a quiet move, not with a capture or a check.'], /a hint after the retry/],
+  ['U9', 'why', ['There was something to win here, and no capture or check starts it: look for a move that attacks one of his pieces.'], /attacks no piece/],
+  ['U2', 'why', ['There was a move here that gains time: it attacks one of his pieces, and he has to spend a move on it.'], /./], // (only g5 attacks a piece: it would give the move away)
+  ['U4', 'why', ['In the line after g5, your king comes under fire: he gives check with Qa8+ and later with Na7+.'], /then or later/],
+  ['U6', 'why', ['In the line after Kd6, your king comes under fire: he gives check with Rxh7 and then with h5.'], /not his checks/],
+  ['U6', 'why', ['In the line after Kd6, his passed pawn gets as far as h6.'], /no passed pawn there/],
+  ['U7', 'why', ['There was a chance here to get a passed pawn going: in the best line it reaches your seventh rank.'], /it reaches 6/],
+  ['U5', 'why', ['In the line after a4, the queens come off while he is ahead in material: with fewer pieces left, that counts for more.'], /do not come off/],
+  ['U9', 'why', ['In the line after c6, your bishop on c8 never gets out, and in the best line it does.'], /it does get out/],
   ['K7', 'why', ['The line wins him two knights for a rook.'], /./], // (the line stops in the middle)
 ];
 test('a false or unreadable sentence is found', () => {

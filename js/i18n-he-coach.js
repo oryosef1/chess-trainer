@@ -39,6 +39,17 @@ add(`After ${ph(0)} neither side can mate: the game is drawn.`, `אחרי ${ph(0
 add(`With ${ph(0)} you have a forced mate in ${ph(1)}.`, `עם ${ph(0)} יש לך מט כפוי ב־${ph(1)}.`);
 
 add('There was something to win here: look at the captures and checks first.', 'היה כאן מה להרוויח: תסתכל קודם על לקיחות ושחים.');
+// the quiet reasons
+add('There was something to win here, and it starts with a quiet move, not with a capture or a check.', 'היה כאן מה להרוויח, וזה מתחיל במסע שקט, לא בלקיחה ולא בשח.');
+add('There was something to win here, and no capture or check starts it: look for a move that attacks one of his pieces.', 'היה כאן מה להרוויח, וזה לא מתחיל בלקיחה או בשח: תחפש מסע שתוקף את אחד הכלים שלו.');
+add('There was a move here that gains time: it attacks one of his pieces, and he has to spend a move on it.', 'היה כאן מסע שמרוויח זמן: הוא תוקף את אחד הכלים שלו, והיריב חייב לבזבז על זה מסע.');
+for (const [en, he] of [['then', 'אז'], ['later', 'אחר כך']])
+  add(`In the line after ${ph(0)}, your ${ph(1)} comes under fire: he gives check with ${ph(2)} and ${en} with ${ph(3)}.`, `בווריאנט שאחרי ${ph(0)}, ה${ph(1)} שלך תחת אש: היריב נותן שח עם ${ph(2)} ו${he} עם ${ph(3)}.`);
+add(`In the line after ${ph(0)}, his passed ${ph(1)} gets as far as ${ph(2)}.`, `בווריאנט שאחרי ${ph(0)}, ה${ph(1)} העובר שלו מגיע עד ${ph(2)}.`);
+for (const [en, he] of [['sixth', 'השישית'], ['seventh', 'השביעית']])
+  add(`There was a chance here to get a passed ${ph(0)} going: in the best line it reaches your ${en} rank.`, `היה כאן סיכוי לקדם ${ph(0)} עובר: בווריאנט הטוב ביותר הוא מגיע לשורה ${he} שלך.`);
+add(`In the line after ${ph(0)}, the queens come off while he is ahead in material: with fewer pieces left, that counts for more.`, `בווריאנט שאחרי ${ph(0)}, המלכות יורדות מהלוח כשיש לו יתרון בחומר: ככל שנשארים פחות כלים, היתרון הזה חשוב יותר.`);
+add(`In the line after ${ph(0)}, your ${ph(1)} on ${ph(2)} never gets out, and in the best line it does.`, `בווריאנט שאחרי ${ph(0)}, ה${ph(1)} שלך ב־${ph(2)} לא יוצא מהמקום, ובווריאנט הטוב ביותר הוא כן יוצא.`);
 
 // a new queen
 add(`He answers ${ph(0)}, and his ${ph(1)} becomes a ${ph(2)}.`, `הוא עונה ${ph(0)}, וה${ph(1)} שלו הופך ל${ph(2)}.`);

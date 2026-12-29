@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
-const { positionFact, coachWhy, coachBetter, HINT } = await import('../js/coachwords.js');
+const { positionFact, coachWhy, coachBetter, HINT, QUIET_WIN, QUIET_HIT, TEMPO } = await import('../js/coachwords.js');
 const { HE } = await import('../js/i18n-he.js');
 const { HE_COACH } = await import('../js/i18n-he-coach.js');
 const { mask } = await import('../js/i18n.js');
@@ -201,6 +201,31 @@ test('a short line is not counted past its last move: no capture that was never 
   const [eight, none] = SHORT.map(x => boxes(x));
   assert.doesNotMatch(eight.why + eight.better, /eight pawns/); // (the board at the end of the line is seven ahead, not eight)
   assert.doesNotMatch(none.why + none.better, /wins him|worth|pawns? better/); // (nothing is taken in the whole line)
+});
+
+test('the quiet reasons: an idea that was missed is hinted at by its kind, never by the move', () => {
+  assert.equal(coachWhy(BOXES.U1).lines[0], QUIET_HIT);
+  assert.equal(coachWhy(BOXES.U2).lines[0], QUIET_WIN);
+  assert.equal(coachWhy(BOXES.U3).lines[0], TEMPO);
+  assert.equal(coachWhy(BOXES.U7).lines[0], 'There was a chance here to get a passed pawn going: in the best line it reaches your sixth rank.');
+  for (const k of ['U1', 'U2', 'U3', 'U7']) assert.doesNotMatch(box[k].better, /There was/);
+});
+
+test('the quiet reasons: what the line after the move has against you', () => {
+  assert.match(box.U4.why, /^In the line after g5, your king comes under fire: he gives check with Qa8\+ and then with Na7\+\./);
+  assert.match(box.U5.why, /^In the line after a4, your king comes under fire: he gives check with Qh2\+ and later with Qh7\+\./);
+  assert.match(box.U6.why, /^In the line after Kd6, his passed pawn gets as far as g6\./);
+  assert.match(box.U8.why, /^In the line after f5, the queens come off while he is ahead in material: with fewer pieces left, that counts for more\./);
+  assert.match(box.U9.why, /^In the line after c6, your knight on b8 never gets out, and in the best line it does\./);
+});
+
+test('the quiet reasons: near misses keep the plain sentence', () => {
+  const alt = (k, o) => { const x = BOXES[k]; return boxes({ ...x, ...(o.fen ? { fenBefore: o.fen } : {}), mine: { ...x.mine, pv: (o.mine || x.mine.pv.join(' ')).split(' ') }, reply: { ...x.reply, pv: (o.reply || x.reply.pv.join(' ')).split(' ') } }).why; };
+  assert.doesNotMatch(alt('U3', { reply: 'f5g6 c6e5 g4e2 g5e3 g1h1 f7g6 f1f7' }), /gains time/); // (the same move one move later)
+  assert.doesNotMatch(alt('U4', { mine: 'd8d5 a4a8 c6b8 e2f2 d5b5 f1b5 f8e7 a8b7' }), /under fire/); // (he checks in the best line too)
+  assert.doesNotMatch(alt('U6', { mine: 'e7f8 a7h7 a5a4 h4h5 g6h5 g5g6 c5d4 f4e4' }), /passed pawn gets/); // (it gets there in the best line too)
+  assert.doesNotMatch(alt('U8', { mine: 'g2g4 h5g4 f3g4 f8g7 f6g7 h7g7 h3h4 b5d3' }), /queens come off/); // (they come off there too)
+  assert.doesNotMatch(alt('U9', { fen: 'rnb1k2r/ppp1b1pp/5n2/3p1pB1/2PP4/3B1N2/PP3PPP/RN2K2R b KQkq - 0 7', reply: 'e1g1 e8g8 f1e1 f6e4 g5e7 e4d2 b1d2 c8e6' }), /never gets out/); // (no queens: no matter of development)
 });
 
 test('every sentence has Hebrew with the same placeholders', () => {
