@@ -576,7 +576,7 @@ function missedText(fen, uci, san, me, line, best, prev = '') {
 }
 // Is this line of explain() a reason on its own? It must point at the board ("an active king is worth a lot" says nothing about his move) and
 // say what happens: a bare move ("His best answer is h6.", "Then f6.") or a row of moves ("The problem only shows a few moves later: ...") does not.
-export const tellsWhy = s => /\b[a-h][1-8]\b|O-O/.test(s) && !/^(His best answer is|The problem only shows|Then|You play|After \S+ you are) /.test(s);
+export const tellsWhy = s => /\b[a-h][1-8]\b|O-O/.test(s) && !/^(His best answer is|No single reason|The problem only shows|Then|You play|After \S+ you are) /.test(s);
 // what his line wins off me: the loss (pawns) and how it is named
 function replyCost(after, line, me, taken, bestW) {
   const loss6 = pvLoss(after, line.pv, me, 6, VAL[taken] || 0).loss;

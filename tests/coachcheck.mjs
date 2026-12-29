@@ -207,8 +207,9 @@ export function check({ fen, uci, me, mine, reply, kind, lines }) {
     ...[['doubled', `your pawns are doubled, on ${SQ} and ${SQ}`], ['isolated', `your pawn on ${SQ} is left with no pawn beside it to protect it`], ['passed', `he gets a passed pawn on ${SQ}`],
       ['outpost', `his knight stands on ${SQ}, and none of your pawns can chase it away`], ['seventh', `his rook gets to your second rank, on ${SQ}`], ['cover', `your king has lost the pawn from ${SQ} that covered it`],
       ['pair', 'he has both bishops and you do not']].map(([n, w]) => [`^(After|In the line after) ${SAN}, ${w}\\.$`, (lead, s, ...sq) => { isPlayed(s); fact(n, lead === 'After', ...sq); }]),
-    [`^His best answer is ${SAN}, and after it you are ${STAND}(?:, instead of ${STAND})?\\.$`, (s, a, b) => { isReply(s); stand(a, b); }],
-    [`^His best answer is ${SAN}; you are still ${STAND}, (but by less than before|and now by more)\\.$`, (s, a, w) => { isReply(s); stand(a); if (word(mine, me) !== a) no('the word was another one before'); if ((w[0] === 'b') !== (ORDER.indexOf(a) < 3) || a === 'about equal') no('less or more'); }],
+    // (the bare verdict says that no single reason shows, so nothing may stand beside it; after a sentence about the move it keeps the old words)
+    [`^(?:His best answer is ${SAN}, and after it you are|No single reason shows on the board\\. Best for him is ${SAN}: you are) ${STAND}(?:, instead of ${STAND})?\\.$`, (s, t, a, b) => { isReply(s || t); alone(t); stand(a, b); }],
+    [`^(?:His best answer is ${SAN}; you are|No single reason shows on the board\\. Best for him is ${SAN}: you are) still ${STAND}, (but by less than before|and now by more)\\.$`, (s, t, a, w) => { isReply(s || t); alone(t); stand(a); if (word(mine, me) !== a) no('the word was another one before'); if ((w[0] === 'b') !== (ORDER.indexOf(a) < 3) || a === 'about equal') no('less or more'); }],
     [`^That leaves you ${STAND}, instead of ${STAND}\\.$`, (a, b) => stand(a, b)],
     // the better move, once the move made is kept
     [`^${SAN} is checkmate\\.$`, s => { isBest(s); major++; if (!at(1, good).isCheckmate()) no('it is not mate'); }],
@@ -238,6 +239,7 @@ export function check({ fen, uci, me, mine, reply, kind, lines }) {
     [`^With ${SAN} you are ${STAND}; after ${SAN} you are ${STAND}\\.$`, (s, a, t, b) => { isBest(s); isPlayed(t); if (word(mine, me) !== a) no(`${word(mine, me)} with the better move`); if (word(reply, me) !== b) no(`${word(reply, me)} after the move played`); if (ORDER.indexOf(a) >= ORDER.indexOf(b)) no('not worse'); }],
     [`^Both moves leave you ${STAND}; ${SAN} is (a little )?more accurate\\.$`, (a, s) => { isBest(s); if (word(mine, me) !== a || word(reply, me) !== a) no('the words differ'); }],
   ];
+  function alone(bare) { if (bare && lines.length > 1) no('it says there is no reason, beside one'); }
   function isBest(s) { if (s !== best) no(`the better move is ${best}, not ${s}`); if (kind === 'why') no('the better move is named while the retry is open'); }
   function stand(a, b) { if (word(reply, me) !== a) no(`you are ${word(reply, me)}, not ${a}`); if (b && (word(mine, me) !== b || ORDER.indexOf(b) >= ORDER.indexOf(a))) no(`you were ${word(mine, me)}, not ${b}`); }
   function queens(k) { major++; if (!bad[k] || bad[k].promotion !== 'q' || bad[k].color !== him) return no('no pawn of his queens there'); if (gone(good) > 0 && gone(good) < k + 4) no('it queens as soon in the better line'); if (L && G && L.k >= k && swing < 1) no('and it costs nothing'); }

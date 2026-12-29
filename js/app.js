@@ -21,7 +21,8 @@ import { keyReview } from './keyrevui.js'; // the game review's start, key momen
 import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, onMore, oneLine, words, puzzleWhy, barGuard, hintNext, SLOW_AFTER, slowCheck, offerShow, clearOffer } from './bscreen.js';
 import { dropLine, dangerOf, refuteOk, stillAGame, warmList, replyLine, gameMoveFine, surpriseFine, quizPly, otherLineWith, otherOpening, askMarks, directThreat } from './truth.js';
 import { ANAV, repairGame } from './pv.js';
-import { narrate, explain, explainBetter, lessBest, whyNotText, evalWords, moveWhy, wrongWhy } from './explain.js';
+import { narrate, explain, explainBetter, lessBest, whyNotText, evalWords, moveWhy, wrongWhy, stands } from './explain.js';
+import { stepNotes, demoEnd, closeLine } from './stepnotes.js';
 import { coachWhy, coachBetter } from './coachwords.js';
 import { PIECES } from './caro.js';
 import { WPIECES, WORDER } from './white.js';
@@ -3352,7 +3353,8 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     paintLayer(); renderBar();
     $('#rv-coach').className = 'helpbox rvcoach';
     $('#rv-coach').innerHTML = '<div id="rv-linebox"></div>';
-    lineDraw = boardDemo($('#rv-linebox'), { start: fens[p], moves: pv, me, firstLast: p > 0 ? g.uci[p - 1] : null, onStep: () => { if (lineOn) { updateInfo(); paintClocks(); } } });
+    const facts = p > 0 ? stepNotes(fens[p - 1], [g.uci[p - 1], ...pv], me, 1) : stepNotes(fens[p], pv, me);
+    lineDraw = boardDemo($('#rv-linebox'), { start: fens[p], moves: pv, me, firstLast: p > 0 ? g.uci[p - 1] : null, facts, onStep: () => { if (lineOn) { updateInfo(); paintClocks(); } } });
     $('#rv-linebox .demo').classList.add('rvline'); // its own ◀ ▶ go: the ones under the board step the line
     lineDraw(0);
   }
@@ -3772,12 +3774,12 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
 
 /* ---- step through a line on the board: green arrows for your moves, red for his ---- */
 // from: { start, moves } leading to start (the line from move 1, for "Analyze from here"), when the screen's own line does not
-function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks = null, mk = 'zone', from = null, onStep = null, quiet = false, named = false }) { // quiet: no arrows ("Show me"); named: the words around it name the first move
+function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks = null, mk = 'zone', from = null, onStep = null, quiet = false, named = false, facts = null, close = null }) { // quiet: no arrows ("Show me"); named: the words around it name the first move; facts: what each move does (js/stepnotes.js); close: the last words, in place of the move list
   const steps = [start], played = [];
   const c = new Chess(start);
   for (const u of moves) { try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); steps.push(c.fen()); played.push(u); } catch (err) { break; } }
   const sans = pvToSan(start, played, played.length);
-  el.innerHTML = `<div class="demo"><button type="button" class="dp" aria-label="Back">◀</button><span class="di">0 of ${played.length}</span><button type="button" class="dn" aria-label="Forward">▶</button></div><p class="soft dt"></p>`;
+  el.innerHTML = `<div class="demo"><button type="button" class="dp" aria-label="Back">◀</button><span class="di">0 of ${played.length}</span><button type="button" class="dn" aria-label="Forward">▶</button></div>${facts ? '<p class="dfact"></p>' : ''}<p class="soft dt"></p>`;
   el.querySelector('.dp').disabled = true; el.querySelector('.dn').disabled = !played.length; // (before its first draw)
   let k = 0;
   const d = { el, start, steps, played, k: 0, from };
@@ -3788,11 +3790,12 @@ function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks
     board.lastMove(k === 0 ? firstLast : played[k - 1]);
     for (const sq of marks || []) board.mark(sq, mk);
     const note = k > 0 && notes && notes[k - 1] ? `<b>${esc(notes[k - 1])}</b><br>` : '';
+    if (facts) el.querySelector('.dfact').innerHTML = k ? `<bdi dir="ltr">${esc(sans[k - 1])}</bdi> <span>${esc(facts[k - 1] || '')}</span>` : ''; // (the move just made)
     if (k < played.length) {
       const mine = steps[k].split(' ')[1] === me;
       if (!quiet) board.arrow(played[k], mine ? 'good' : 'bad');
       el.querySelector('.dt').innerHTML = named && !k ? '' : `${note}${mine ? 'Your next move' : 'His next move'}: ${esc(sans[k])}`;
-    } else el.querySelector('.dt').innerHTML = `${note}${notes ? '' : `End of the line: ${esc(sans.join(' '))}.`}`;
+    } else el.querySelector('.dt').innerHTML = `${note}${close != null ? esc(close || 'End of the line.') : notes ? '' : `End of the line: ${esc(sans.join(' '))}.`}`;
     el.querySelector('.di').textContent = `${k} of ${played.length}`;
     el.querySelector('.dp').disabled = k <= 0; el.querySelector('.dn').disabled = k >= steps.length - 1; // (at an end a step does nothing: it says so)
   };
@@ -11706,8 +11709,13 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
       const said = usualLine(true);
       $('#exp').innerHTML = `<div class="helpbox warn"><p><b>Why ${esc(san)} doesn't work</b></p>${why.lines.map(sentences).join('')}${said}<div id="demoBad"></div></div>`;
       if (kind && hist.length > 1) keepGame(); // (a reload does not say it again, and the mistake stays counted)
-      $('#gact').innerHTML = '<button type="button" class="alt" id="keepit">Keep my move</button><button type="button" id="retry">Try again</button>';
-      boardDemo($('#demoBad'), { start: after, moves: (reply.l[0].pv || []).slice(0, why.plies), me: color, firstLast: uci })(0);
+      const pv = reply.l[0].pv || [], shown = pv.slice(0, demoEnd(after, pv, why.plies)), line = [uci, ...shown];
+      const bare = shown.length > 0 && why.lines[0].startsWith('No single reason'); // (then the line is the explanation: "Show me" leads)
+      $('#gact').innerHTML = `<button type="button" class="${bare ? 'ghost' : 'alt'}" id="keepit">Keep my move</button><button type="button" class="${bare ? 'alt' : ''}" id="retry">Try again</button>${bare ? '<button type="button" id="showline">Show me</button>' : ''}`;
+      const demo = boardDemo($('#demoBad'), { start: after, moves: shown, me: color, firstLast: uci, facts: stepNotes(before, line, color, 1), close: closeLine(before, line, color, stands(reply.l[0], color, after)),
+        onStep: k => { const b = $('#showline'); if (!b) return; const end = k >= demo.n(); b.style.visibility = end ? 'hidden' : ''; $('#retry').classList.toggle('alt', !end); } }); // (hidden, not removed: a tap too many must not land on "Try again")
+      demo(0);
+      if (bare) $('#showline').onclick = () => demo(demo.at() + 1);
       showBelowBoard($('#msg'));
       $('#retry').onclick = async () => {
         $('#exp').innerHTML = ''; say(''); resignBar();
