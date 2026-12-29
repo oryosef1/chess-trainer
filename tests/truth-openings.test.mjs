@@ -35,7 +35,8 @@ test('OP-2: the cases of the report', () => {
 const key = fen => fen.split(' ').slice(0, 4).join(' ');
 // every position of a tree where I move has one move, whatever the move order that reached it (OP-4)
 function conflicts(T) {
-  const seen = new Map(), out = [];
+  // (one case per position and other move, however many lines go on through it)
+  const seen = new Map(), told = new Set(), out = [];
   const mine = T.side === 'w' ? 0 : 1;
   for (const P of T.P) {
     const moves = P.moves.split(' '), c = new Chess();
@@ -44,7 +45,7 @@ function conflicts(T) {
       if (i % 2 === mine) {
         const was = seen.get(k);
         if (!was) seen.set(k, { san: moves[i], id: P.id, ply: i });
-        else if (was.san !== moves[i]) out.push(`${T.name}: ${was.id} plays ${was.san} but ${P.id} plays ${moves[i]} (ply ${i}) in ${k}`);
+        else if (was.san !== moves[i] && !told.has(k + moves[i])) { told.add(k + moves[i]); out.push(`${T.name}: ${was.id} plays ${was.san} but ${P.id} plays ${moves[i]} (ply ${i}) in ${k}`); }
       }
       c.move(moves[i]);
     }

@@ -33,11 +33,12 @@ test("the owner's tree is exactly what it was: the same pieces, the same order, 
   // Changed on purpose 2026-12-25: sentences made true on the board (plan and question texts), and quiz.fine on ad-3bc4; no piece, move or id changed.
   // Changed on purpose 2026-12-25: three sentences made true on the board (ad-morra-4bc4 and ad-f4-h4 moves, ad-f3-exd5 castling); no piece, move or id changed.
   // Changed on purpose 2026-12-29: one sentence made true on the board (a "g6" reason no longer says White's bishop already stands on g2); no piece, move or id changed.
+  // Changed on purpose 2026-12-29: four new short lines for common moves that had no answer (ad-5nxc6-e5, ad-5be3-c3, ad-qxd4, ad-2bc4-nc3); no earlier piece, move or id changed.
   const sha = x => createHash('sha256').update(JSON.stringify(x)).digest('hex');
   const before = JSON.stringify([DRPIECES, DRORDER]);
   const again = binisDragon(DRPIECES); binisOrder(DRORDER, again);
   assert.equal(JSON.stringify([DRPIECES, DRORDER]), before, 'building the 2...g6 tree changes nothing of the owner\'s');
-  assert.equal(sha([DRPIECES, DRORDER]), '2ee4d773b1de5c4ea1fa81b3c85a7c298e8ccd1b0a930e51e5ee715593506817', "the owner's Dragon changed");
+  assert.equal(sha([DRPIECES, DRORDER]), 'a152b60cc378e416e7aeda850a12d5238ef1f4db803ebd476d7eb56418522a26', "the owner's Dragon changed");
   assert.equal(or.get('ad-nf3').moves, 'e4 c5 Nf3 Nc6'); assert.equal(or.get('ad-trunk').moves, OR_TRUNK);
   for (const P of BINI_DRPIECES) if (or.get(P.id) && P.moves !== or.get(P.id).moves) assert.notEqual(P, or.get(P.id), `${P.id}: the 2...g6 copy is a new object`);
   assert.deepEqual(JSON.parse(JSON.stringify(binisDragon(DRPIECES))), JSON.parse(JSON.stringify(BINI_DRPIECES)), 'the transform is pure: the same input gives the same tree');
