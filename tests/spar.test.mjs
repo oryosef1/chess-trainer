@@ -35,15 +35,16 @@ test('1. scopes: the tree screen\'s groups, the start scope and the line scope',
   // 19 main-line pieces, not 15 (this test predates them; checked 2026-12-17: all 49 Dragon lines end in different positions, all in this group):
   // 4f39f2e (the Accelerated main lines) replaced 8 pieces (ad-bc4, -f3, -h3, -h4, ad-be2, ad-be2-d4, ad-nb3, ad-nb3-oo) with 11 (ad-bb3, -a4, -bxd5,
   // -f3, -oo, -qd2, ad-be2-d5, ad-be2-nxc6, ad-nb3-a5, -exd5, -f3): +3; 58eed26 added ad-bb3-oo-nxc6 (the answer to 10.Nxc6): +1.
-  assert.deepEqual(dg.map(s => s.pieceIds.length), [3, 19, 8, 11, 5, 5, 4, 2, 7, 4, 1], 'the Dragon has 11 groups of 3, 19, 8, 11, 5, 5, 4, 2, 7, 4 and 1 lines');
+  assert.deepEqual(dg.map(s => s.pieceIds.length), [3, 19, 12, 11, 5, 5, 4, 2, 7, 6, 1], 'the Dragon has 11 groups of 3, 19, 12, 11, 5, 5, 4, 2, 7, 6 and 1 lines');
   // 2026-12-21: the Anti-Sicilians are four groups of their own (Grand Prix 5, Alapin 5, Closed Sicilian 4, King's Indian Attack 2) and the 3 other second moves (2.Bc4, 2.b3, 2.b4); 2.f4 d5 is gone (2...Nc6 replaces it): 65 lines.
   // 2026-12-20: the Smith-Morra Gambit is its own group of 7 (ad-morra, ad-morra2 and 5 new), so the Anti-Sicilians keep 9 and the tree has 54 lines; 2026-12-20: ad-6nxc6-bg5 (the 9.Bg5 pin trap) makes the other-fifth-and-sixth group 9 lines and the tree 55.
   assert.equal(dg[1].id, 'dragon-g1'); assert.equal(dg[1].name, 'Main line: 5.Nc3 Bg7 6.Be3 Nf6');
   for (const id of ['ad-bb3', 'ad-bb3-a4', 'ad-bb3-bxd5', 'ad-bb3-f3', 'ad-bb3-oo', 'ad-bb3-qd2', 'ad-be2-d5', 'ad-be2-nxc6', 'ad-nb3-a5', 'ad-nb3-exd5', 'ad-nb3-f3', 'ad-bb3-oo-nxc6']) assert.ok(dg[1].pieceIds.includes(id), id);
   const all = SP.scopesOf(DRAGON);
   // 2026-12-29: four short lines for common moves that had no answer: 69 lines.
-  assert.equal(all[0].kind, 'tree'); assert.equal(all[0].pieceIds.length, 69);
-  assert.equal(all.filter(s => s.kind === 'line').length, 69, 'one line scope per line');
+  // 2026-12-29: six more short lines for common moves: 75 lines.
+  assert.equal(all[0].kind, 'tree'); assert.equal(all[0].pieceIds.length, 75);
+  assert.equal(all.filter(s => s.kind === 'line').length, 75, 'one line scope per line');
   const sic = groupScopes(WHITE).find(s => /Sicilian/.test(s.name));
   assert.equal(sic.pieceIds.length, 19);
   for (const id of sic.pieceIds) assert.ok(byId(WHITE, id).moves.startsWith('e4 c5 c3'), id);
@@ -272,8 +273,8 @@ test('9. bookWalk: how far his real games stay in book', () => {
     return { n: rs.length, median: L[L.length >> 1], me: rs.filter(r => r.who === 'me').length };
   };
   const seed = read('../data/games-seed.json');
-  assert.deepEqual(run({ ...WHITE }, seed), { n: 110, median: 4, me: 88 });
-  if (BACKUP) { const ids = new Set(seed.map(g => g.id)); const r = run({ ...WHITE }, [...seed, ...BACKUP.games.filter(g => !ids.has(g.id))]); assert.equal(r.n, 119); assert.equal(r.me, 95); }
+  assert.deepEqual(run({ ...WHITE }, seed), { n: 110, median: 4, me: 89 });
+  if (BACKUP) { const ids = new Set(seed.map(g => g.id)); const r = run({ ...WHITE }, [...seed, ...BACKUP.games.filter(g => !ids.has(g.id))]); assert.equal(r.n, 119); assert.equal(r.me, 96); }
   assert.equal(run({ ...BWHITE }, read('../data/games-seed-bi-p.json').filter(g => parseInt(g.tc, 10) >= 600 && g.end <= 1797170984)).median, 7, "the second profile's White on its seed as of Dec 13 (rapid games; the seed has since taken in blitz)");
   // the walk itself: a game that leaves at his own 2.Nf3 (the tree plays 2.c3)
   const r = SP.bookWalk({ ...WHITE }, ['e4', 'c5', 'Nf3', 'd6']);

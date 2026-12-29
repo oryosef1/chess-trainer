@@ -3794,7 +3794,7 @@ export const DRPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "Next ...Nge7 and castle. If he takes on c5, your bishop takes back.",
+   "text": "Next ...Nge7 and castle, but if Be3 comes first, push ...c4 instead. If he takes on c5, your bishop takes back.",
    "q": "He takes on c5. What takes back?",
    "options": [
     "...Bxc5, taking back",
