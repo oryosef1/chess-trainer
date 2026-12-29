@@ -5,7 +5,7 @@
 import { piece as P } from './starter-make.js';
 
 const G_TK = 'The Two Knights Defence (3.Bc4 Nf6)', G_RUY = 'Against the Ruy Lopez (3.Bb5)', G_SCO = 'Against the Scotch (3.d4)', G_OTH = 'Against other second moves',
-  G_QGD = 'The Queen\'s Gambit Declined (2.c4)', G_LDN = 'Against the London System (2.Nf3 and 3.Bf4)';
+  G_QGD = 'The Queen\'s Gambit Declined (2.c4)', G_LDN = 'Against the London System (2.Nf3 and 3.Bf4)', G_E3 = 'Against 1.e3', G_NC3 = 'Against 1.Nc3';
 const T = 'e4 e5 Nf3 Nc6 Bc4 Nf6';
 
 export const SB_E4PIECES = [
@@ -407,3 +407,54 @@ SB_DPIECES.push(
   }),
 );
 SB_DORDER.push('sbd-ldn', 'sbd-ldn-c3');
+
+// The quiet 1.e3 and 1.Nc3, two common first moves the lines above do not answer (1.c4, 1.Nf3 and rarer ones have no line; 1.g3 and 1.d3 are met with ...d5 in the plan of 1.e3).
+SB_DPIECES.push(
+  P({
+    id: 'sbd-e3', group: G_E3, name: '1.e3: your pawn to d5, then ...c5', req: ['sbd-ldn'],
+    moves: 'e3 d5 d4 Nf6 Nf3 e6 Bd3 c5 c3 Nc6 O-O Bd6', from: 0,
+    why: {
+      d5: 'White moved only one square forward, so take your share of the centre.',
+      Nf6: 'Develop and control e4.',
+      e6: 'Guard d5 and open the way for your bishop on f8.',
+      c5: 'Attack the pawn on d4 from the side.',
+      Nc6: 'Develop and attack d4 once more.',
+      Bd6: 'Bring out your bishop. Now you can castle.',
+    },
+    quiz: {
+      before: 'c5', q: 'Your pawns on d5 and e6 stand well. Which pawn move do you play next?', mark: ['d4', 'c5'],
+      ok: ['...c5, attacking d4', 'Right. You get more room, and your knight can come to c6 behind the pawn.'],
+      bad: [['b5', '...b5, pushing on the side', 'Bxb5+ takes the pawn with check.'],
+        ['e5', '...e5, pushing in the middle', 'dxe5 wins a pawn.']],
+    },
+    plan: {
+      text: 'This is your set-up from the Queen\'s Gambit, but your bishop goes to d6, because no white bishop pins your knight from g5. Next castle. If White plays g3 or d3 on move 1, start with ...d5 too. The typical mistake is to push ...e5 before your pieces guard it.',
+      q: 'White moved his pawn to e3. What do you do first?', a: ['Put a pawn on d5', 'Push ...h5', 'Bring the queen out'],
+    },
+  }),
+);
+SB_DPIECES.push(
+  P({
+    id: 'sbd-nc3', group: G_NC3, name: '1.Nc3: your pawn to d5, then ...c5', req: ['sbd-ldn'],
+    moves: 'Nc3 d5 d4 Nf6 Nf3 e6 Bg5 Be7 e3 O-O Bd3 c5', from: 0,
+    why: {
+      d5: 'Take your share of the centre. White has no pawn there yet.',
+      Nf6: 'Develop and control e4.',
+      e6: 'Guard d5 and open the way for your bishop on f8.',
+      Be7: 'Break the pin on the knight and get ready to castle.',
+      'O-O': 'Castle. Your king is safe.',
+      c5: 'Attack the pawn on d4 from the side.',
+    },
+    quiz: {
+      before: 'c5', q: 'You are castled. Which pawn push attacks White\'s centre?', mark: ['d4', 'c5'],
+      ok: ['...c5, attacking d4', 'Right. White\'s pawn on d4 has to answer, and your knight can come to c6 behind your pawn.'],
+      bad: [['e5', '...e5, pushing in the middle', 'dxe5 wins a pawn and attacks your knight.'],
+        ['b5', '...b5, pushing on the side', 'White takes it for nothing: Bxb5.']],
+    },
+    plan: {
+      text: 'This is your set-up from the Queen\'s Gambit. White\'s knight on c3 stands in front of his own c-pawn, so he cannot push it at your centre. Next bring your knight from b8 to c6. If White takes on c5, take back with your bishop. If White plays 2.e4, push ...d4: it attacks the knight, and then your e-pawn goes to e5. The typical mistake is to bring that knight to c6 before ...c5: then your own c-pawn cannot move.',
+      q: 'White starts with 1.Nc3. What do you do first?', a: ['Put a pawn on d5', 'Push ...h5', 'Bring the queen out'],
+    },
+  }),
+);
+SB_DORDER.push('sbd-e3', 'sbd-nc3');

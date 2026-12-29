@@ -7,9 +7,9 @@ The shape, the tone and the checks are those of `2026-12-22-starter-repertoire.m
 
 | Set | File, exports | Lines |
 |---|---|---|
-| The Queen's Gambit, White with 1.d4 2.c4 | `js/starter-qg.js`: `SQ_PIECES`, `SQ_ORDER`, ids `sq-*` | 20 |
-| The Sicilian, Black against 1.e4 | `js/starter-sic.js`: `SS_PIECES`, `SS_ORDER`, ids `ss-*` | 20 |
-| The King's Indian set-up, Black against 1.d4, 1.c4 and 1.Nf3 | `js/starter-kid.js`: `SK_PIECES`, `SK_ORDER`, ids `sk-*` | 19 |
+| The Queen's Gambit, White with 1.d4 2.c4 | `js/starter-qg.js`: `SQ_PIECES`, `SQ_ORDER`, ids `sq-*` | 21 |
+| The Sicilian, Black against 1.e4 | `js/starter-sic.js`: `SS_PIECES`, `SS_ORDER`, ids `ss-*` | 22 |
+| The King's Indian set-up, Black against 1.d4 and every other first move except 1.e4 | `js/starter-kid.js`: `SK_PIECES`, `SK_ORDER`, ids `sk-*` | 27 |
 
 Hebrew: `js/i18n-he-openings2.js`. The first line of a set tells the whole plan in a few sentences: where the pieces go, which pawn break to look for, what to do when the known moves end.
 Every line has a quiz with two wrong moves that are real mistakes, and a plan that names a typical mistake. A chess word (fianchetto, pawn break, pin, fork, gambit, isolated pawn) is explained where it first comes in the order.
@@ -27,6 +27,24 @@ Deep: 2.Bc4 with Ng5 (10), 2.Bc4 with c3 and d4 (9), 2.Nc3 with Bc4 (9), 2.Qf3 (
 
 **King's Indian set-up.** Short: the start with 2.Nf3 (5), 2.Bf4 (6), 2.e3 (6), 2.e4 (6), 2.Nc3 (6), 2.c4 (5).
 Deep: the London (11), 5.e5 (10), Bc4 (10), Bd3 (10), Bg5 (12), 2.f3 (9), 2.e3 (9), 2.c3 with Bg5 (10), 2.c4 with 7.d5 (9), the queen trade on d8 (10), 2.c4 with Bd3 (9), 1.c4 (9), 1.Nf3 with g3 (8).
+
+## The common replies (2026-12-29)
+
+Replies seen at this level that no set answered. Each has one short line now (4 to 7 moves), placed after the first six short lines. No older line changed its moves or its id.
+
+**Queen's Gambit.** 1...Nc6: 2.Nf3 and then c4 (7). The knight move comes first so that ...e5 only loses a pawn, and after c4 the pieces go where they always do. Black's bishop goes to b4, the reply met most often there; a3 asks it to choose.
+
+**Sicilian.**
+- 2.c4: 2...Nc6 and ...e5 (7). The pawn on e5 holds d4, so White's usual break does not come; the pieces still go to g6, g7 and e7.
+- 2.Qh5 e6 3.Nf3: 3...Nc6, and after 4.Ng5, 4...g6 (6). 4.Bc4 Nf6 is the older 2.Qh5 line by another order.
+
+**King's Indian set-up.** The same set-up against the other first moves. One rule decides the order of two moves: once White's knight is on c3 and your bishop is not yet on g7, play ...d6 first, so that e4 and e5 do not chase your knight on f6.
+- 1.e3 (5): 1...Nf6 and the usual moves; after d4 it is the position of the quiet 2.e3 line.
+- 1.Nc3 (5): 1...Nf6, and after 2.e4, ...d6. It joins the 2.Nc3 line.
+- 1.g3 (5), 1.d3 (5): the same moves; against 1.d3, ...d6 when e4 comes.
+- 1.f4 (5): the same moves, then ...c5, the break against a pawn on f4.
+- 2.Bf4 g6 3.Nc3 and 2.Nf3 g6 3.Nc3 (5 each): ...d6 first.
+- 2.c4 g6 3.Nf3 (5): 3...Bg7, and after 4.Nc3 it is the known line by another order.
 
 Which replies are common was read from the app's own opening data (`data/explorer/`, all rating bands together, so a guide and not a measurement of this level):
 
@@ -52,20 +70,23 @@ before the main lines with c4 and e4, which have three lines and the short one.
 **Mistakes that are punished**, each checked by the engine. By the opponent: holding the c4 pawn with ...b5, and 4...Bg4 against the Queen's Gambit; the early queen (3.Qxd4, 2.Qh5, 2.Qf3) and 5.Qf3 against the Sicilian; dxe5 in the London and 9.Nxe5 in the main line against the King's Indian set-up.
 By the player: 4.Bf4 and the queen trick after 1...e5, 5.e3 in the 2...e5 gambit, 2...g6 against 2.Qh5, 3...Bg7 (instead of ...d6) against 3.e4. The player's own typical mistake is also named in every plan.
 
-**Left out**, because they are rare at this level or the set-up already answers them: 1...b6 against 1.d4; in the King's Indian 2.Bg5, 2.d5, the Austrian attack with f4 and the Stonewall; 1.f4 and 1.b3.
+**Left out**, because they are rare at this level or the set-up already answers them: 1...b6 against 1.d4; in the King's Indian 2.Bg5, 2.d5, the Austrian attack with f4 and the Stonewall; 1.b3.
 
 ## Checks
 
     ~/chess-trainer-tools/.venv/bin/python tools/check.py js/starter-qg.js SQ_PIECES w --sf --depth 18 --ends
     ~/chess-trainer-tools/.venv/bin/python tools/check.py js/starter-sic.js SS_PIECES b --sf --depth 18 --ends   (and js/starter-kid.js SK_PIECES b)
 
-Result (2026-12-28, Stockfish at depth 18, 59 lines): 0 errors, 8 warnings. The worst line end for the player is −0.11 in the Queen's Gambit, −0.20 in the Sicilian and −0.66 in the King's Indian set-up. The warnings, each looked at and accepted:
+Result (2026-12-29, Stockfish at depth 18, 70 lines): 0 errors, 10 warnings, all on lines from 2026-12-28; the lines for the common replies have none. The worst line end for the player is −0.11 in the Queen's Gambit, −0.17 in the Sicilian and −0.60 in the King's Indian set-up.
+A few borderline lines warn in one run and not in the next (the search is not the same twice), so the list below also names lines that warned only on one of the two days. The warnings, each looked at and accepted:
 
-- **A move that costs 0.6 or more, kept for the one set-up.** 2...g6 against 2.f3 (−0.54, and 2...d5 is +0.49) and against 2.Nc3 (−0.67, and 2...d5 is −0.05). The set teaches one way to put the pieces; both lines end inside the limit. In the Queen's Gambit, 9.O-O-O in the 1...e5 gambit (+1.84, and 9.Bd3 is +2.55): White is far ahead with both.
-- **A line that stops before a trade.** The start of the Queen's Gambit (6...dxc4), 2...Nf6 (Black takes the new queen on d8; the plan says what to do), 2.Qh5 (9.Bxc6), the London (12.Bxe5) and 1.c4 (10.exf5). In each the engine's value after the trade is within 0.2 of the value before it.
+- **A move that costs 0.6 or more, kept for the one set-up.** 2...g6 against 2.f3 (−0.54, and 2...d5 is +0.49) and against 2.Nc3 (−0.67, and 2...d5 is −0.05). The set teaches one way to put the pieces; both lines end inside the limit. In the Queen's Gambit, 9.O-O-O in the 1...e5 gambit (+1.84, and 9.Bd3 is +2.55): White is far ahead with both, and O-O in the line against 2...d6 (+0.21, and Be3 is +0.88). In the Sicilian, ...Be7 in 2.Qh5 d5 (+1.14, and ...Qe7+ is +2.05): Black is better with both.
+- **A line that stops before a trade.** The start of the Queen's Gambit (6...dxc4), 2...Nf6 (Black takes the new queen on d8; the plan says what to do), 2.Qh5 (9.Bxc6), the London (12.Bxe5), 2.Bg5 (13.Bc4+), 2.c3 (11.dxe5) and 1.c4 (10.exf5). In each the engine's value after the trade is within 0.2 of the value before it.
 
 `tests/starter2.test.mjs`: structure and legality, the first six lines short and covering the common replies, one answer in each position of a set, every move taught by an earlier line or by this one, Hebrew for every string with every move and square kept, the files in `SHELL`, and the engine
 results (`tests/fixtures/starter2-check.json`). The general tests on opening texts (`plantruth`, `fairquiz`, `quiz-answerable`, `openfair`) and `tools/check_opening_texts.mjs` and `tools/check_claims.py` read the three files too.
+
+`tests/starter-gaps.test.mjs`: each reply in "The common replies" (and the ones added to the 1.e4 set for White) has a move in its set, found by the position, also when another move order leads there.
 
 Two checks cover the three sets and the 1.e4 set for White (`tests/opening-texts.test.mjs`):
 
@@ -74,6 +95,4 @@ Two checks cover the three sets and the 1.e4 set for White (`tests/opening-texts
 
 **The limit for the end of a line is −0.3 pawns for the player's side, and −0.8 for the King's Indian set-up.** That opening gives White the centre and more space at first; engines like White there by nature (about +0.5 after 5...O-O), and at this level it does not decide a game.
 
-## Not done
-
-The sets are not in the app's catalogue (`js/repcat.js`) or on the Openings page here. The preload lines in `index.html` go in with that change, because `tests/perf.test.mjs` allows only files that `js/app.js` loads.
+The catalogue (`js/repcat.js`, and `js/app.js`) calls the King's Indian set "Your answer to every first move except 1.e4": 1.b3 and 1.b4 have no line of their own, but the same set-up answers them.

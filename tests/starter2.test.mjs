@@ -20,6 +20,8 @@ const SETS = [
   { name: 'King\'s Indian set-up', P: SK_PIECES, order: SK_ORDER, side: 'b', ids: /^sk-/, limit: -0.8, early: ['d4 Nf6 Nf3', 'd4 Nf6 Bf4', 'd4 Nf6 e3', 'd4 Nf6 e4', 'd4 Nf6 Nc3', 'd4 Nf6 c4'] },
 ];
 const SHORT = 6; // lines at the start of each set
+// The later one-idea answers to a reply a learner meets (the spec, "The common replies"): 4 to 7 moves, wherever they stand in the order
+const REPLIES = ['sq-1nc6', 'ss-qh5nf3', 'ss-c4', 'sk-1e3', 'sk-nf3nc3', 'sk-bf4nc3', 'sk-c4nf3', 'sk-1g3', 'sk-1f4', 'sk-1nc3', 'sk-1d3'];
 const split = s => String(s).trim().split(/\s+/).filter(Boolean);
 const mine = (side, ply) => (side === 'w' ? ply % 2 === 0 : ply % 2 === 1);
 const full = p => Math.ceil(split(p.moves).length / 2);
@@ -35,8 +37,11 @@ for (const T of SETS) {
     // (the start may have a seventh move, so that it ends with a castled king)
     for (const p of first) assert.ok(full(p) >= 4 && full(p) <= (p === first[0] ? 7 : 6), `${p.id}: ${full(p)} moves`);
     for (const e of T.early) assert.ok(first.some(p => p.moves.startsWith(e + ' ')), `no short line answers ${e}`);
-    // a deep line is 8 to 12 moves
-    for (const id of T.order.slice(SHORT)) assert.ok(full(byId.get(id)) >= 8 && full(byId.get(id)) <= 12, `${id}: ${full(byId.get(id))} moves`);
+    // a deep line is 8 to 12 moves; a short answer to one reply is 4 to 7
+    for (const id of T.order.slice(SHORT)) {
+      const [min, max] = REPLIES.includes(id) ? [4, 7] : [8, 12];
+      assert.ok(full(byId.get(id)) >= min && full(byId.get(id)) <= max, `${id}: ${full(byId.get(id))} moves`);
+    }
     // what a line requires comes before it
     T.order.forEach((id, i) => { for (const r of byId.get(id).requires) assert.ok(T.order.indexOf(r) >= 0 && T.order.indexOf(r) < i, `${id} needs ${r} first`); });
   });

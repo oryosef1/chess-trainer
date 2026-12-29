@@ -151,6 +151,8 @@ const AIM_PROOF = [
   ['sq-dxc', 'If the knight goes to a5', 0, 'Na5', 'a5'],
   ['sq-slav', 'castle first, guard e4', 1, '', 'd3'],
   ['ss-nc3', 'attacks your rook on h8', 0, 'Nxd4 cxd4 Qxd4', 'd4'],
+  ['sw-bb4', 'the queen then looks at e4', 0, 'Bb6 Nf3', 'e7'],
+  ['sk-bf4nc3', 'attacks the bishop on f4', 0, 'e5 Nh5', 'h5'],
 ];
 const smallSets = allTexts(TREES.filter(t => /^starter-(white|qg|sic|kid)$/.test(t[0])));
 
@@ -203,6 +205,11 @@ const PLAN_SAYS = [
   ['sw-fr', 'Ne7', 'do not push b4'], ['sw-fr', 'Be7', 'do not push b4'], ['sw-sc', 'Nd5', 'take that knight'],
   ['sw-sc-nf6', 'Na5', 'guard it with b3'], ['sw-sc-nf6', 'e5', 'play d5'], ['sw-sc-nf6', 'f5', 'play d5'], ['sw-sc-nf6', 'Re8', 'Castle next'],
   ['sw-sc-nf6', 'Nd7', 'Castle next'], ['sw-d6-nf6', 'Nc6', 'Castle, and keep'], ['sw-d6-nf6', 'd5', 'go past it with e5'],
+  ['sw-f6', 'd5', 'take the pawn: Bxd5'],
+  ['sw-qf6', 'Ne7', 'open the centre with d4'], ['sw-qf6', 'Qd8', 'open the centre with d4'], ['sw-qf6', 'c6', 'open the centre with d4'],
+  ['sw-d5', 'Nf6', 'then castle'], ['sw-d5', 'Bd6', 'then castle'],
+  ['sk-nf3nc3', 'Bg5', 'push ...c5 instead'], ['sk-nf3nc3', 'Bf4', 'push ...c5 instead'], ['sk-1nc3', 'Bg5', 'push ...c5 instead'],
+  ['sk-1nc3', 'Bf4', 'push ...c5 instead'], ['sk-c4nf3', 'Bg5', 'chase it with ...h6'], ['sk-1g3', 'd4', 'push ...c5'],
 ];
 // the same, where the plan leaves it out: [line id, the reply, why]
 const PLAN_LEAVES = [
@@ -211,6 +218,7 @@ const PLAN_LEAVES = [
   ['sk-bg5', 'c3', '...Qxd4 is only for Bc4+ and Nxg5; here Black takes the bishop on g3, as the plan starts'],
   ['sk-bg5', 'Qe2', 'the same'],
   ['sw-nf6-nd5', 'e5', 'rare, and White is still equal'],
+  ['sw-g6', 'Nc6', 'the e5 in the plan answers ...d5 only; the plan says to castle, which is good here'],
 ];
 
 test('a plan warns when castling or its own first move loses something at the end of the line', async () => {

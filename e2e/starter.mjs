@@ -64,7 +64,7 @@ export async function starter({ url, browser }) {
         await page.waitForTimeout(1200);
         const st = await ct(page, () => ({ trees: __ct.activeTrees().map(T => ({ name: T.name, key: T.key, n: T.P.length, side: T.side })), rep: __ct.S.meta.rep || null, mode: __ct.S.meta.repMode || null }));
         check(where, 'a fresh profile has the three starter trees', st.trees.length === 3 && st.trees.every(t => t.name.startsWith('Starter repertoire')) && !st.rep, JSON.stringify(st));
-        check(where, 'White: 35 lines, Black vs 1.e4: 11, Black vs 1.d4: 6 (52 in all)', st.trees.map(t => t.n).join() === '35,11,6', JSON.stringify(st.trees.map(t => t.n)));
+        check(where, 'White: 42 lines, Black vs 1.e4: 11, Black vs 1.d4: 8 (61 in all)', st.trees.map(t => t.n).join() === '42,11,8', JSON.stringify(st.trees.map(t => t.n)));
         check(where, 'the White tree is called "Starter repertoire — White", the Black ones "— Black"', st.trees.some(t => t.name === 'Starter repertoire — White') && st.trees.filter(t => /^Starter repertoire — Black/.test(t.name)).length === 2, JSON.stringify(st.trees.map(t => t.name)));
         const cards = await page.$$eval('#oprows a.oprow', as => as.map(a => a.textContent.replace(/\s+/g, ' ').trim()));
         check(where, 'Openings shows three opening rows', cards.length === 3, JSON.stringify(cards));
@@ -153,7 +153,7 @@ export async function starter({ url, browser }) {
         check(where, 'owner: the Open Sicilian goes with his own White, so Starter has no prep', mid.najdorf === 0, String(mid.najdorf));
         await sweep(page, 'owner on Starter'); await shot(page, `starter-or-starter-${where}`);
         await go(page, 'white', 900);
-        check(where, 'owner: the White tree page lists the starter lines', (await page.$$eval('a[data-p]', as => as.length)) === 35);
+        check(where, 'owner: the White tree page lists the starter lines', (await page.$$eval('a[data-p]', as => as.length)) === 42);
         await go(page, 'openings', 900);
         await page.evaluate(() => document.querySelector('#repmode [data-rm="own"]').click()); await page.waitForTimeout(900);
         const back = await ct(page, () => ({ names: __ct.activeTrees().map(T => T.name), cards: Object.fromEntries(Object.entries(__ct.S.cards).map(([k, v]) => [k, Object.keys(v).length]).filter(([, n]) => n)), deck: Object.keys(__ct.S.deck).length, mode: __ct.S.meta.repMode }));
