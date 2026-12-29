@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { fensOf, captureNet, nullMoveFen } from '../js/core.js';
-import { dropLine, dangerOf, winningWords, takesMore } from '../js/truth.js';
+import { dropLine, dangerOf, winningWords, takesMore, directThreat } from '../js/truth.js';
+import { atOnce } from '../js/weakbot.js';
 
 const seed = JSON.parse(readFileSync(new URL('../data/games-seed.json', import.meta.url), 'utf8'));
 const game = id => seed.find(g => g.id.startsWith(id));
@@ -71,4 +72,21 @@ test('a capture that also goes after more is not described by what it takes', ()
   assert.ok(takesMore('r1bqkb1r/pppp1ppp/2n2n2/4p1N1/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq - 0 5', 'g5f7'));
   // the queen is taken and a rook attacked besides: the queen is still the news
   assert.ok(!takesMore('6k1/8/5r2/3q4/8/2N5/8/6K1 w - - 0 1', 'c3d5'));
+});
+
+test('"What is he threatening?": a piece he can take is a threat also in a lost game, and "Nothing" is said only when nothing is there', () => {
+  const at = (moves, line, drop, o = {}) => { const c = new Chess(); for (const s of moves.split(' ')) c.move(s); const nf = nullMoveFen(c.fen()); return directThreat({ nf, line, color: c.turn(), drop, now: atOnce(nf), king: 'g8', ...o }); };
+  const G = 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nxc6 bxc6 Bc4 Bg7 O-O d6 Nc3 Nf6 e5 Ng4 exd6 O-O Bf4 e5 Bg3 Qg5 d7';
+  // the pawn on d7 takes the bishop on c8: Black is losing anyway, so it changes the win chance by 2 only
+  // (more: the new queen also hits the knight on g4, so the words are "winning material")
+  assert.deepEqual(at(G, { t: 'c', v: 761, pv: ['d7c8r', 'a8c8'] }, 2.1).threat, { uci: 'd7c8q', san: 'dxc8=Q', sq: 'c8', piece: 'b', more: true });
+  // the engine prefers something else, but the bishop still hangs: no question, never "Nothing"
+  assert.deepEqual(at(G, { t: 'c', v: 761, pv: ['c3e4'] }, 2.1), { skip: true });
+  assert.equal(at(G, { t: 'c', v: 761, pv: ['c3e4'] }, 2.1, { low: true }).threat.sq, 'c8');
+  // a quiet move that would hurt: no question
+  assert.deepEqual(at('e4 e5 Nf3 Nc6', { t: 'c', v: -300, pv: ['g8f6'] }, 20), { skip: true });
+  // nothing at all
+  assert.deepEqual(at('e4 e5 Nf3 Nc6', { t: 'c', v: 0, pv: ['g8f6'] }, 3), { threat: null });
+  // a mate in one, whatever the win chance says
+  const m = at('f3 e5 g4 a6 a3 a5', { t: 'c', v: -900, pv: ['d8h4'] }, 1); assert.equal(m.threat.san, 'Qh4#'); assert.ok(m.threat.mate);
 });

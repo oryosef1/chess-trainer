@@ -19,7 +19,7 @@ import { drawHeld } from './kpk.js';
 import { checkNext, sureMoments } from './keyrev.js';
 import { keyReview } from './keyrevui.js'; // the game review's start, key moments and end (js/keyrevui.js)
 import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, onMore, oneLine, words, puzzleWhy, barGuard, hintNext, SLOW_AFTER, slowCheck, offerShow, clearOffer } from './bscreen.js';
-import { dropLine, dangerOf, refuteOk, stillAGame, warmList, replyLine, gameMoveFine, surpriseFine, quizPly, otherLineWith, otherOpening, askMarks, takesMore } from './truth.js';
+import { dropLine, dangerOf, refuteOk, stillAGame, warmList, replyLine, gameMoveFine, surpriseFine, quizPly, otherLineWith, otherOpening, askMarks, directThreat } from './truth.js';
 import { ANAV, repairGame } from './pv.js';
 import { narrate, explain, explainBetter, lessBest, whyNotText, evalWords, moveWhy, wrongWhy } from './explain.js';
 import { PIECES } from './caro.js';
@@ -4307,6 +4307,7 @@ function vTrain() {
     { href: '#structure', t: 'Structures', sub: `${structNow().done} of ${SW.DAYS} done` },
     { href: '#endgames', t: 'Endgames', sub: `${ENDGAMES.filter(egItem).length} of ${ENDGAMES.length} lessons` },
     { href: '#lessons', t: 'Lessons', sub: `${LESSONS.filter(lessonItem).length} of ${LESSONS.length} done` },
+    { href: '#play', t: 'Play the coach', sub: 'A full game that stops to explain your mistakes' },
   ] });
   if (wait) { S.autoNext = false; todaySlices(run, SID, '.p5[data-page=learn] [data-pending]', vTrain); return; }
   wireMain(n && (() => dayAct(n, X)));
@@ -11206,7 +11207,7 @@ const coachForget = () => { try { localStorage.removeItem(coachKey()); } catch (
 function vPlay() {
   const pref = S.meta.coachPrefs || { color: 'r', mode: 'coached' };
   const rec = S.meta.coach || { games: 0, wins: 0, draws: 0, losses: 0, asked: 0, spotted: 0 };
-  view.innerHTML = `${topbar('Play the coach', { close: 'tr-play' })}
+  view.innerHTML = `${topbar('Play the coach', { close: 'train' })}
     <section class="hero" style="margin-top:8px"><h2>A full game against the engine</h2>
       <p><span>It plays ${coachStrength()} now and adjusts after each game so you win about half.</span>${weakElo() ? ' <span id="estimate">The rating is a rough estimate.</span>' : ''}${rec.games ? ` <span>Your record: ${rec.wins} won, ${rec.draws} drawn, ${rec.losses} lost.</span>` : ''}</p></section>
     ${coachSaved() ? `<section class="card next"><h2>Unfinished game</h2><p>You play ${coachSaved().color === 'w' ? 'White' : 'Black'}, ${Math.ceil(coachSaved().sans.length / 2)} move${Math.ceil(coachSaved().sans.length / 2) === 1 ? '' : 's'} played.</p><div class="row"><button type="button" id="resume" data-key="enter">Continue it</button><button type="button" class="alt" id="drop">Discard</button></div></section>` : ''}
@@ -11370,29 +11371,16 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
   async function threatQuestion(fen) {
     const nf = nullMoveFen(fen), low = isLow(knownLevel());
     let threat = null, also = [];
-    if (low && !nf) return; // in check: "Nothing" would be false
+    if (!nf) return; // in check: "Nothing" would be false
     if (nf) {
       const r = await safe(engine.search(nf, { nodes: 80000, multipv: 1 })); // (no answer: no question; the game goes on)
       if (gone()) return;
       if (!r.l.length) return;
-      const u = r.l[0].pv[0];
-      let mv = null; try { mv = new Chess(nf).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { /* no move */ }
-      const mateThreat = r.l[0].t === 'm' && winFor(r.l[0], color) < 50;
-      // for a beginner the board is read too: a piece he can take is a threat even where the game is decided already
-      const now = low ? atOnce(nf) : null;
-      let quiet = false;
-      if (now && now.mate) threat = { uci: now.mate.from + now.mate.to + (now.mate.promotion || ''), san: now.mate.san, sq: kingSq(), mate: true };
-      else if (mv && winFor(mine.l[0], color) - winFor(r.l[0], color) >= 12) {
-        if (mateThreat) threat = { uci: u, san: mv.san, sq: kingSq(), mate: true };
-        else if (mv.captured && captureNet(nf, u) >= 1) threat = { uci: u, san: mv.san, sq: mv.to, piece: mv.captured, more: takesMore(nf, u) }; // only a capture that really wins (a trade is no threat)
-        else quiet = true; // a quiet threat: too vague for a tap question, so skip it
-      }
-      if (now && !threat && now.takes.length) {
-        const t = now.takes[0], m = new Chess(nf).move({ from: t.uci.slice(0, 2), to: t.uci.slice(2, 4), promotion: t.uci[4] || 'q' });
-        threat = { uci: t.uci, san: m.san, sq: m.to, piece: m.captured, more: takesMore(nf, t.uci) };
-      }
-      if (now) also = now.takes.map(t => t.to); // any piece he can take is a right tap
-      if (!threat && (quiet || (now && mv && mv.captured && captureNet(nf, u) >= 1))) return;
+      const now = atOnce(nf);
+      const d = directThreat({ nf, line: r.l[0], color, drop: winFor(mine.l[0], color) - winFor(r.l[0], color), now, king: kingSq(), low });
+      if (d.skip) return; // something is there, but not one clear piece to tap: no question, and never "Nothing"
+      threat = d.threat;
+      also = now.takes.map(t => t.to); // any piece he can take is a right tap
     }
     if (!askThreat(knownLevel(), threat)) return;
     asked++;
