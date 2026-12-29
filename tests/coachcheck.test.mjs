@@ -17,6 +17,7 @@ test('every sentence of the kept positions is proved', () => {
 
 const FALSE = [
   // [position, box, the sentences, what must be found]
+  ['R7', 'why', ['exd5 loses no material, but there was something to win here: look at the captures and checks first.'], /does lose material/], // (the knight it takes is paid back with a bishop)
   ['P1', 'why', ['After Rdg5, your bishop on d6 can be taken.', 'He captures it with Qxe6+, and the line wins him a bishop for a pawn.'], /does not take it/],
   ['P1', 'why', ["Your bishop on e6 was already under attack, and Rdg5 didn't deal with it.", 'He captures it with Qxe6+, and the line wins him a rook.'], /but the board shows/],
   ['P2', 'why', ['After Bxc3, his line wins him a queen for a rook.'], /but the board shows/],
@@ -77,6 +78,17 @@ test('every sentence of the cause examples is proved', () => {
 });
 
 const FALSE_CAUSES = [
+  // shut off: a piece that is not in the way, a square he does not go to, a man that did not stand there
+  ['block1', ['Your knight on d7 shuts your queen on b6 off from e6.', 'Now Ne6 is safe for him, and it attacks your pawn on g7.'], /d7 is not between b6 and e6/],
+  ['block1', ['Your knight on d7 shuts your bishop on c8 off from f5.', 'Now Ne6 is safe for him, and it attacks your pawn on g7.'], /he does not move to f5/],
+  ['block2', ['Your knight on d7 shuts your queen on d8 off from your knight on d6.', 'Now Qxd6 wins a pawn.'], /no knight of mine stays on d6/],
+  // a skewer: the smaller piece in front, a piece that is not behind
+  ['skewer1', ['After Kg4, Qg2+ is a skewer: it hits your queen on g8, and your king on g4 is behind it.'], /no skewer|not on one line/],
+  ['skewer1', ['After Kg4, Qg2+ is a skewer: it hits your king on g4, and your rook on g8 is behind it.'], /a piece of the skewer is not there/],
+  // a missed chance: the wrong way to look, the wrong amount, and a move that does lose material
+  ['already1', ['Be7 loses no material, but there was something to win here, and it starts with a quiet move.'], /a capture or a check/],
+  ['already1', ['You missed Qxa2: it takes his pawn.'], /named while the retry is open/],
+  ['guard1', ['Qxd6 loses no material, but there was something to win here: look at the captures and checks first.'], /does lose material/],
   // "now it attacks" of a man that piece attacked before it moved
   ['attackedBefore', ['Nxe2+ is an even trade, but he takes back with Qxe2, and now his queen attacks your knight on c2.'], /was attacked by that piece already/],
   // "now he can" of an answer he plays against the better move too; the man taken, named wrong

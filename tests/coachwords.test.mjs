@@ -327,8 +327,21 @@ test('not the cause: his answer comes after the better move too, or the man was 
 test('a missed win is not hidden behind "already": where to look is said, and not the move', () => {
   const a = family('already1');
   assert.equal(a.kind, 'missed');
-  assert.deepEqual(a.why, [HINT]);
-  assert.doesNotMatch(a.kept.join(' '), /already/);
+  assert.deepEqual(a.why, ['Be7 loses no material, but there was something to win here: look at the captures and checks first.']);
+  assert.deepEqual(a.kept, ['You missed Qxa2: it takes his pawn.', 'With Qxa2 you are winning; after Be7 you are a bit worse.']); // (kept: the move and what it wins)
+  const quiet = family('missed2');
+  assert.deepEqual(quiet.why, ['Qc2 loses no material, but there was something to win here, and it starts with a quiet move.']);
+  assert.equal(quiet.kept[0], 'You missed Qd3: it wins a rook.');
+});
+
+test('a line of your own shut by your move, and a skewer: both pieces named', () => {
+  const [a, b, c] = ['block1', 'block2', 'skewer1'].map(family);
+  assert.deepEqual([a.kind, b.kind, c.kind], ['square', 'guard', 'skewer']);
+  assert.deepEqual(a.why, ['Your knight on d7 shuts your bishop on c8 off from e6.', 'Now Ne6 is safe for him, and it attacks your pawn on g7.']);
+  assert.deepEqual(b.why, ['Your knight on d7 shuts your queen on d8 off from your pawn on d6.', 'Now Qxd6 wins a pawn.']);
+  assert.deepEqual(c.why, ['After Kg4, Qg2+ is a skewer: it hits your king on g4, and your queen on g8 is behind it.', 'The line wins him a queen.']);
+  assert.ok(b.kept.includes(b.why[0]) && b.kept.includes(b.why[1]), b.kept.join(' | '));
+  assert.equal(family('skewerNot').kind, null); // (the better move does not get them off the line either)
 });
 
 test('a lone pawn the line takes for good is said, never "no single reason" alone', () => {

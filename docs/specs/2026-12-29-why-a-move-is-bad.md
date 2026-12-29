@@ -224,6 +224,16 @@ its own key). Each string below is one key with masked squares and moves.
   Bxa6, and the line wins him a pawn." Now: "He answers Bxa6. Your pawn on b7 cannot take back: it is pinned to your king by his rook on b1."
 - **Must stay silent.** `r2k2nr/1bq1bQ1p/p1pp1n2/1p2p1B1/1P1PPP2/N1PB4/P5PP/R4RK1 b - - 2 15`, Kd7 (fxe5). A guard is pinned only two moves later in the line.
 
+### 4.6 Added in the second round
+- **Shut off (a kind of "left a job").** Your piece did not leave the guard: the piece you moved stepped between your bishop, rook or queen and what
+  it looked at. The same conditions as 4.1 and 4.2. "Your knight on d7 shuts your bishop on c8 off from e6."
+- **Skewer.** His bishop, rook or queen lands where it cannot be won, on one line with your king (or a bigger piece) in front and another piece
+  behind; the front one moves and he takes the one behind; he is ahead; after the better move the same skewer does not work. Pins are already
+  named by the fork and pin sentences (`js/facts.js`).
+- **Missed chance.** The better move wins material by your third move and keeps it, and your move lost none: not at once, and not later in his
+  line. While the retry is open only where to look is said; once the move is kept, the move and what it wins. When the eval fell by much more
+  than the material, the better move must be a capture.
+
 **Left out on purpose:** shutting in your own piece (3 of 881, one false), releasing a pin (8, mostly false), and "it walks into an attack"
 (today's "attacking your knight" already says it when the knight just moved there).
 

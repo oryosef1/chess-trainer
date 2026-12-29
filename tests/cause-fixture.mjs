@@ -28,5 +28,12 @@ export const CAUSES = {
   attackedBefore: ['r2qkb1r/ppp1pppp/8/8/3n4/2N2P2/PPn1N1PP/1RBQ1RK1 b kq - 1 11', 'd4e2', ['c', -260, 'd8d7 c1f4 e8c8 b1c1 e7e5 f4e5 f8c5 e2d4'], ['c', -24, 'd1e2 c2d4 e2e4 g7g6 c1g5 f8g7 f1e1 f7f6']],
   lostPawn: ['1qr3k1/1Q3pp1/P3p2p/1n1pP3/3P4/1pP4P/5PP1/R4NK1 w - - 1 32', 'b7b8', ['c', 539, 'f1d2 b5c3 d2b3 b8a8 a1a5 c8b8 b7a8 b8a8'], ['c', -26, 'c8b8 a1b1 b5c3 b1b2 b8b4 a6a7 b4a4 f1g3']],
   openedNot: ['rn1r2k1/pp3pp1/1q3n1p/8/1PP2Bb1/5N2/P1Q1BPPP/2R2RK1 w - - 8 20', 'f3e5', ['c', 397, 'b4b5 b6c5 f4e3 c5h5 h2h3 g4h3 g2h3 h5h3'], ['c', 63, 'g4e2 c2e2 b6b4 e2f3 b8d7 c1b1 b4a5 e5d7']],
+  // a line of your own shut by your move (the square it looked at, the man it guarded), a skewer, a win that was quiet
+  block1: ['rnb1k2r/ppb3pp/1qp5/2Nnpp2/8/3P1NP1/PPQBPPBP/R3K2R b KQkq - 1 11', 'b8d7', ['c', 110, 'c7d6 a1c1 b8a6 c5a6 b6a6 e1g1 a6a2 e2e4'], ['c', 257, 'c5e6 d7f6 e6g7 e8f8 g7f5 c8f5 e2e4 d5b4']],
+  block2: ['r1bq1rk1/pp3pbp/2np1np1/4p3/2B1P3/2N1BP2/PPPQN1PP/R3K2R b KQ - 1 11', 'f6d7', ['c', 77, 'c6a5 c4b3 a5b3 c2b3 c8e6 e1c1 f6e8 c3d5'], ['c', 180, 'd2d6 d7b6 d6d8 f8d8 e3b6 a7b6 c3d5 c8e6']],
+  skewer1: ['6Q1/8/3k4/5K2/8/8/2q5/8 w - - 1 57', 'f5g4', ['c', 0, 'f5f4 c2f2 f4e4 f2e2 e4f4 e2d2 f4f3 d2d5'], ['c', -992, 'c2g2 g4f4 g2g8 f4e3 d6e5 e3d2 e5e4 d2c3']],
+  // (made up: the queen and king stay on the line with either move, so the skewer is not what this move did)
+  skewerNot: ['6Q1/8/3k4/8/6K1/8/P1q5/8 w - - 0 57', 'a2a3', ['c', -900, 'a2a4 c2g2 g4f4 g2g8 f4e3 d6e5 e3d2 e5e4'], ['c', -992, 'c2g2 g4f4 g2g8 f4e3 d6e5 e3d2 e5e4 d2c3']],
+  missed2: ['rn3rk1/pBp2ppp/6q1/8/8/8/bP1Q1PPP/2KR2NR w - - 0 14', 'd2c2', ['c', 186, 'd2d3 g6b6 b7a8 b8a6 a8f3 a6c5 d3c3 c5b3'], ['c', -86, 'g6b6 b7a8 a2b3 c2d3 b3d1 d3d1 c7c6 g1f3']],
 };
 export const causeArgs = k => { const [fenBefore, uci, m, r] = CAUSES[k], l = ([t, v, pv]) => ({ t, v, pv: pv.split(' ') }); return { fenBefore, uci, me: fenBefore.split(' ')[1], mine: l(m), reply: l(r) }; };

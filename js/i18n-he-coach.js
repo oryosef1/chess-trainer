@@ -104,6 +104,14 @@ add(`Now he can play ${ph(0)}.`, `עכשיו הוא יכול לשחק ${ph(0)}.`
 add(`Now he can play ${ph(0)}, and it attacks your ${ph(1)} on ${ph(2)}.`, `עכשיו הוא יכול לשחק ${ph(0)}, וזה תוקף את ה${ph(1)} שלך ב־${ph(2)}.`);
 add(`Now he can play ${ph(0)}, taking your ${ph(1)}.`, `עכשיו הוא יכול לשחק ${ph(0)}, ולקחת את ה${ph(1)} שלך.`);
 add(`Now he can play ${ph(0)}, taking your ${ph(1)} and attacking your ${ph(2)} on ${ph(3)}.`, `עכשיו הוא יכול לשחק ${ph(0)}, לקחת את ה${ph(1)} שלך ולתקוף את ה${ph(2)} ב־${ph(3)}.`);
+// a line of your own shut by your move, a skewer, and a win left on the board (js/cause.js, js/coachwords.js missedWin)
+add(`Your ${ph(0)} on ${ph(1)} shuts your ${ph(2)} on ${ph(3)} off from your ${ph(4)} on ${ph(5)}.`, `ה${ph(0)} שלך ב־${ph(1)} עומד בדרך של ה${ph(2)} שלך ב־${ph(3)} אל ה${ph(4)} שלך ב־${ph(5)}.`);
+add(`Your ${ph(0)} on ${ph(1)} shuts your ${ph(2)} on ${ph(3)} off from ${ph(4)}.`, `ה${ph(0)} שלך ב־${ph(1)} עומד בדרך של ה${ph(2)} שלך ב־${ph(3)} אל ${ph(4)}.`);
+add(`After ${ph(0)}, ${ph(1)} is a skewer: it hits your ${ph(2)} on ${ph(3)}, and your ${ph(4)} on ${ph(5)} is behind it.`, `אחרי ${ph(0)}, ${ph(1)} הוא שיפוד: הוא תוקף את ה${ph(2)} שלך ב־${ph(3)}, ומאחור, באותו קו, גם ה${ph(4)} שלך ב־${ph(5)}.`);
+add(`${ph(0)} loses no material, but there was something to win here: look at the captures and checks first.`, `${ph(0)} לא מפסיד חומר, אבל היה כאן מה להרוויח: תסתכל קודם על לקיחות ושחים.`);
+add(`${ph(0)} loses no material, but there was something to win here, and it starts with a quiet move.`, `${ph(0)} לא מפסיד חומר, אבל היה כאן מה להרוויח, וזה מתחיל במסע שקט.`);
+add(`You missed ${ph(0)}: it takes his ${ph(1)}.`, `פספסת את ${ph(0)}, שלוקח את ה${ph(1)} שלו.`);
+add(`${ph(0)} itself loses no material.`, `${ph(0)} עצמו לא מפסיד חומר.`);
 add(`Your ${ph(0)} on ${ph(1)} was guarding ${ph(2)}.`, `ה${ph(0)} שלך ב־${ph(1)} שמר על ${ph(2)}.`);
 add(`Now ${ph(0)} is safe for him, with check.`, `עכשיו ${ph(0)} בטוח בשבילו, ועם שח.`);
 add(`Now ${ph(0)} is safe for him, and it attacks your ${ph(1)} on ${ph(2)}.`, `עכשיו ${ph(0)} בטוח בשבילו, והוא תוקף את ה${ph(1)} שלך ב־${ph(2)}.`);

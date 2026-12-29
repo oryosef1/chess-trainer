@@ -52,7 +52,16 @@ function anyway(x, t) {
   return !!p && p.color === me && c.attackers(at, him).includes(Y.to) && wins(c.fen(), at);
 }
 
-/* ---- left a job: a man it was guarding, and now he takes it by his second move ---- */
+// my long piece that looked at `sq` and does not any more, because the piece moved now stands between them -> its square, or undefined
+const shut = ({ S, P1, X, me }, sq) => S.attackers(sq, me).find(g => g !== X.from && g !== X.to && 'brq'.includes(S.get(g).type) && between(g, sq).includes(X.to) && !P1.attackers(sq, me).includes(g));
+// what my move took from `sq`: the guard it gave (it left), or the line of another piece of mine (it stepped in). -> { g (the piece that looked), left } or null
+function uncovered(x, sq) {
+  const { X, S, P1, me } = x, left = S.attackers(sq, me).includes(X.from) && !P1.attackers(sq, me).includes(X.to), g = left ? X.from : shut(x, sq);
+  return g ? { g, left } : null;
+}
+const shutWords = ({ X, P1 }, g) => `Your ${name(P1, X.to)} on ${X.to} shuts your ${name(P1, g)} on ${g} off from`;
+
+/* ---- left a job: a man it was guarding (or shut its own guard off from it), and now he takes it by his second move ---- */
 function guard(x) {
   const { X, Y, S, P1, G, N, me, bad, ahead } = x;
   if (!ahead || castled(X)) return null;
@@ -60,13 +69,14 @@ function guard(x) {
     const m = bad[k] && bad[k].m, sq = m && m.to, man = m && S.get(sq);
     if (!m || !m.captured || m.flags.includes('e') || !man || man.color !== me || man.type !== m.captured || sq === X.from || sq === X.to) continue;
     if (bad.slice(2, k).some(z => z.m.to === sq || z.m.from === sq)) continue;
-    if (!S.attackers(sq, me).includes(X.from) || P1.attackers(sq, me).includes(X.to)) continue;
+    const lost = uncovered(x, sq);
+    if (!lost) continue;
     if (!wins(P1.fen(), sq) || (N && wins(N, sq)) || wins(G, sq)) continue; // (it can be won now, not before, and not after the better move)
     // (nor does he take it later in the better line, for nothing: then it was lost either way)
     if (x.good.some((z, i) => i > 1 && z.m.color !== me && z.m.captured && z.m.to === sq && !(x.good[i + 1]?.m.captured && x.good[i + 1].m.to === sq))) continue;
     if (k === 2 && pinned(x)) continue; // (another man of mine still looks at it and may not take back: the pin says more)
     if (k > 2 && !P1.moves({ verbose: true }).some(n => n.from === m.from && n.to === sq)) continue; // ("now he can take it" must be so now)
-    const text = `Your ${PIECE_NAME[X.piece]} on ${X.from} was guarding your ${PIECE_NAME[man.type]} on ${sq}.`;
+    const text = lost.left ? `Your ${PIECE_NAME[X.piece]} on ${X.from} was guarding your ${PIECE_NAME[man.type]} on ${sq}.` : `${shutWords(x, lost.g)} your ${PIECE_NAME[man.type]} on ${sq}.`;
     return { kind: 'guard', text: [text], alone: text, san: m.san, first: k > 2 ? Y.san : '', man: PIECE_NAME[man.type], from: X.from, sq, by: m.from, stake: VAL[man.type] };
   }
   return null;
@@ -87,21 +97,38 @@ function opened(x) {
   return { kind: 'opened', text: [lead, `Now he can play ${Y.san}${also}.`], alone: lead, san: Y.san, from: X.from, sq: Y.to, by: Y.from, stake: VAL[Y.captured || 'n'] };
 }
 
-/* ---- left a job: a square it was guarding, where his piece now lands ---- */
+/* ---- left a job: a square it was guarding (or shut its own guard off from it), where his piece now lands ---- */
 function square(x) {
   const { X, Y, S, P1, P2, N, me } = x;
   const sq = Y.to;
   if (!N || castled(X) || Y.captured || Y.piece === 'k' || sq === X.from || sq === X.to) return null;
-  if (!S.attackers(sq, me).includes(X.from) || P1.attackers(sq, me).includes(X.to) || wins(P2.fen(), sq)) return null;
+  const lost = uncovered(x, sq);
+  if (!lost || wins(P2.fen(), sq)) return null;
   const was = before(x);
-  if (!was || !wins(was.fen(), sq) || !was.moves({ square: X.from, verbose: true }).some(m => m.to === sq)) return null; // (before your move this piece could take there, and it paid)
+  if (!was || !wins(was.fen(), sq) || !was.moves({ square: lost.g, verbose: true }).some(m => m.to === sq)) return null; // (before your move that piece could take there, and it paid)
   let t = threat(x);
   if (t && idle(x, t)) t = undefined;
   if (t === undefined && !P2.isCheck()) return null; // (no check and no new threat: that his man may stand there now says nothing)
   if (anyway(x, t)) return null;
-  const lead = `Your ${PIECE_NAME[X.piece]} on ${X.from} was guarding ${sq}.`;
+  const lead = lost.left ? `Your ${PIECE_NAME[X.piece]} on ${X.from} was guarding ${sq}.` : `${shutWords(x, lost.g)} ${sq}.`;
   const now = `Now ${Y.san} is safe for him${t ? `, and it attacks your ${name(P2, t)} on ${t}` : P2.isCheck() ? ', with check' : ''}.`;
   return { kind: 'square', text: [lead, now], alone: lead, san: Y.san, hit: !!t, from: X.from, sq: t || sq, by: sq, stake: t ? VAL[P2.get(t).type] : 3 };
+}
+
+/* ---- a skewer: his piece hits the bigger of two of mine on one line, that one moves, and the one behind it falls ---- */
+const skewered = (c, from, a, b, him) => between(from, b).includes(a) && between(from, b).every(q => q === a || !c.get(q)) && c.attackers(a, him).includes(from);
+function skewer(x) {
+  const { X, Y, P2, G, me, him, bad, ahead } = x;
+  if (!ahead || !'qrb'.includes(Y.piece) || !bad[4]) return null;
+  const a = bad[3].m.from, z = bad[4].m, b = z.to;
+  if (z.from !== Y.to || !z.captured || z.captured === 'p') return null;
+  const front = P2.get(a), back = P2.get(b);
+  if (!front || !back || front.color !== me || back.color !== me || back.type !== z.captured || !(front.type === 'k' || VAL[front.type] > VAL[back.type])) return null;
+  if (!skewered(P2, Y.to, a, b, him) || wins(P2.fen(), Y.to)) return null;
+  const c = new Chess(G), m = play(c, Y.from + Y.to + (Y.promotion || '')); // (the same skewer after the better move: then this move did not give it to him)
+  if (m && c.get(a)?.type === front.type && c.get(b)?.type === back.type && skewered(c, Y.to, a, b, him) && !wins(c.fen(), Y.to)) return null;
+  const text = `After ${X.san}, ${Y.san} is a skewer: it hits your ${PIECE_NAME[front.type]} on ${a}, and your ${PIECE_NAME[back.type]} on ${b} is behind it.`;
+  return { kind: 'skewer', text: [text], alone: text, namesMove: true, from: Y.from, sq: b, by: Y.to, stake: VAL[back.type] };
 }
 
 /* ---- your move helped him: an even trade or a chase that he answers with a gain of time ---- */
@@ -196,7 +223,7 @@ function missed(x) {
   return !x.ahead && ends.length === 2 && Math.min(...ends) >= 1;
 }
 
-const FAMILIES = [guard, opened, square, trade, chase, pinned, already];
+const FAMILIES = [guard, opened, square, skewer, trade, chase, pinned, already];
 
 // -> { kind, text (the cause in one or two sentences; with one, the price may follow), filler (said after it when there is no price), alone
 //      (the cause as one sentence by itself), from, sq, by, stake (what the man it is about is worth), old (the squares his move looked at

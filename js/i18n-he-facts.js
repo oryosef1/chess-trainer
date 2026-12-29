@@ -61,7 +61,8 @@ const WIN_FRAMES = [
   // the coach's two-sentence words (js/coachwords.js)
   [`His best answer is ${ph(0)}, and the line that follows wins him `, `התשובה הכי טובה שלו היא ${ph(0)}, וההמשך מרוויח לו `, '.', '.', 1, 1, true],
   [`After ${ph(0)}, his line wins him `, `אחרי ${ph(0)} הווריאנט שלו מרוויח לו `, '.', '.', 1, 1, true],
-  // what a move missed, when his answer wins nothing (explain.js missedText)
+  // what a move missed, when his answer wins nothing (explain.js missedText, coachwords.js missedWin)
+  [`You missed ${ph(0)}: it wins `, `פספסת את ${ph(0)}, שמרוויח `, '.', '.', 1, 1, true],
   [`${ph(0)} misses a move that wins `, `${ph(0)} מפספס מסע שמרוויח `, '.', '.', 1, 1, true],
   // a visible loss he gives some of back later (explain.js giveBackLines, whyNotText; 2026-12-17)
   ['Later he gives back ', 'אחר כך הוא מחזיר ', '.', '.', 0, 0, true],
