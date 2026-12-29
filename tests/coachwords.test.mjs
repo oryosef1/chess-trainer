@@ -258,6 +258,30 @@ test('a check alone is no reason for the better move', () => {
   assert.doesNotMatch(keep(coachBetter(x)).join(' '), /gives check/);
 });
 
+const Q1 = { fenBefore: '2kr1b1r/1ppb2pp/p1n1p3/5pN1/B7/3PB3/PPP2PPP/R4RK1 b - - 1 12', uci: 'c6e5', me: 'b', mine: { t: 'c', v: 2, pv: 'd8e8 f2f4 h7h6 g5f3 g7g5 a1e1 g5g4 a4c6 d7c6 f3e5 h6h5'.split(' ') }, reply: { t: 'c', v: 132, pv: 'a4d7 d8d7 g5e6 f8d6 e3d2 g7g6 e6d4 c7c5 d4b3'.split(' ') } };
+test('a capture that only swaps equal pieces is not called a piece taken', () => {
+  const { why } = boxes(Q1);
+  assert.equal(why, 'His best answer is Bxd7+, and the line that follows wins him a pawn.');
+});
+
+const Q2 = { fenBefore: '3b4/1p1P1ppk/p6p/1pP5/8/2BR4/2r3PP/6K1 w - - 0 36', uci: 'c3e5', me: 'w', mine: { t: 'c', v: -214, pv: 'g1f1 a6a5 d3g3 f7f6 c5c6 b7c6 g3e3 a5a4 c3e1 c2c1 f1e2 d8b6 e1d2'.split(' ') }, reply: { t: 'c', v: -488, pv: 'c2c5 e5d6 c5c4 g1f2 a6a5 f2e2 b5b4 g2g3 c4c6 e2e3 f7f6'.split(' ') } };
+test('the better box holds two sentences even when one reason is itself two', () => {
+  const lines = keep(coachBetter(Q2));
+  assert.equal(lines.join(' '), 'Your move allowed Rxc5. Kf1 does not.');
+});
+
+const Q3 = { fenBefore: '5rk1/p5p1/Q3b3/5pBp/3p1RnP/3P4/Pr2P1P1/R3KBq1 b - - 1 24', uci: 'g4e3', me: 'b', mine: { t: 'c', v: -870, pv: 'f8e8 g5e7 e8e7 a6d6 b2b7 a1c1 g4e3'.split(' ') }, reply: { t: 'c', v: -128, pv: 'a6e6 g8h8 f4f3 e3c2 e1d1 c2a1 g5c1 b2c2 c1f4 f8c8 e2e4 d4e3 f4e3'.split(' ') } };
+test('a piece the better move keeps is told once', () => {
+  assert.equal(keep(coachBetter(Q3)).join(' '), 'Re8 keeps your bishop on e6 safe.');
+});
+
+const Q4 = { fenBefore: 'r3r1k1/p4ppp/2p2nb1/4R3/3q2P1/2N4P/PPPPQP2/R1B3K1 w - - 3 15', uci: 'e5e8', me: 'w', mine: { t: 'c', v: 109, pv: 'e5e3 d4d7 d2d3 h7h5 f2f3 f6d5 e3e8 a8e8 c3e4 h5g4 h3g4 f7f5 g4f5 d7f5 e2g2'.split(' ') }, reply: { t: 'c', v: -80, pv: 'a8e8 e2f3 e8e1 g1g2 g6c2 d2d3 d4d8 g4g5 f6d7 f3g3 d7c5 g5g6 d8f8 c1e3 e1a1 e3c5 f8c5'.split(' ') } };
+const Q5 = { fenBefore: 'r1bqk2r/pppp1pp1/2n5/2b1p3/4P1p1/3P1N2/PPP1BPP1/RNBQ1RK1 w kq - 0 8', uci: 'c1g5', me: 'w', mine: { t: 'c', v: 0, pv: 'f3g5 c5e7 g5f7 e8f7 e2g4 d8g8 d1f3 f7e8 c1e3 g8h7 f3h3 h7g8 h3g3 g8h7'.split(' ') }, reply: { t: 'c', v: -106, pv: 'f7f6 f3h2 f6g5 g2g3 d8f6 h2g4 f6g6 g1g2 c6d4 f1h1 h8h1 d1h1 d4e2'.split(' ') } };
+test('a count far above what the evaluation lost is cut back to the near part of the line', () => {
+  assert.match(boxes(Q4).why, /The line wins him a pawn\./);
+  assert.match(boxes(Q5).why, /attacking your bishop on g5\. The line wins him a bishop for a pawn\./);
+});
+
 test('every sentence has Hebrew with the same placeholders', () => {
   const bad = Object.entries(HE_COACH).filter(([k, v]) => !keepsPlaceholders(k, v) || !/[א-ת]/.test(v)).map(([k]) => k);
   assert.deepEqual(bad, []);

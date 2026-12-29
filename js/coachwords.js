@@ -212,8 +212,10 @@ function capture(fen, u) {
   const c = new Chess(fen), was = c.get(u.slice(2, 4)), m = play(c, u);
   if (!m || !m.captured) return null;
   const sound = x => { if (x.to !== m.to) return false; const worth = VAL[c.get(m.to).type], d = new Chess(c.fen()); d.move(x); return worth - seeGain(d.fen(), m.to) >= 0; };
-  return { sq: m.to, piece: m.captured, was, san: m.san, back: c.moves({ verbose: true }).some(sound) };
+  return { sq: m.to, piece: m.captured, by: m.piece, was, san: m.san, back: c.moves({ verbose: true }).some(sound) };
 }
+// he takes a piece worth no more than the one he takes it with, and it can be taken back: a swap, nothing of mine is gone
+const evenSwap = cap => !!cap && cap.back && VAL[cap.piece] <= VAL[cap.by];
 // his capture only takes back on the square my move just took on, and no more than it took there: that is a trade, not what went wrong
 const TAKING = /^He answers \S+, taking your \w+ on [a-h][1-8]( with check)?\.$/;
 const takesBack = (cap, tookAt, credit) => !!cap && !!credit && cap.sq === tookAt && VAL[cap.piece] <= VAL[credit];
@@ -230,7 +232,7 @@ export function replyDoes(fenAfter, reply, me, credit, tookAt = '') {
   if (!reply || !reply.pv || !reply.pv[0]) return '';
   const u = reply.pv[0], a = _answerLine(fenAfter, u, me, reply.pv, credit), cap = capture(fenAfter, u);
   const own = a && !/^His best answer is /.test(a) && !/^He answers \S+ with check\.$/.test(a) && !idle(fenAfter, u, me, a) ? a : '';
-  const mere = takesBack(cap, tookAt, credit) && TAKING.test(own); // ('' then: the recapture says nothing by itself)
+  const mere = (takesBack(cap, tookAt, credit) || evenSwap(cap)) && TAKING.test(own); // ('' then: the capture says nothing by itself)
   if (cap && cap.back) return /, (taking your|trapping|pinning) |a discovered attack|checkmate/.test(own) && !mere ? own : '';
   if (own && !mere) return own;
   // nothing takes back, and six moves on the material is still his
@@ -347,20 +349,26 @@ function lossOf(fenBefore, after, uci, me, reply, mine) {
   const line = [uci, ...pv];
   let p = settledTrade(fenBefore, line, me, line.length);
   if (p.net >= n.loss + 3) p = settledTrade(fenBefore, line, me, Math.max(6, n.at) + 1); // (a tail that wins far more than the line did)
+  let at = n.at;
+  // more material than the evaluation says was thrown away: the far end of the line is not to be trusted, count the part of it that is
+  if (p.net * 100 > cpDrop + 250) {
+    const near = settledTrade(fenBefore, line, me, 9);
+    if (near.net < p.net) { p = near; at = Math.min(at, 8); }
+  }
   if (p.net < 1) return null; // (it is all back by the end: not a loss to speak of)
   const bests = [7, mine.pv.length].map(k => settledTrade(fenBefore, mine.pv, me, k));
   if (p.net - Math.max(...bests.map(b => b.net)) < 1) return null; // (lost either way: not what this move did)
-  if (p.promo || bests.some(b => b.promo)) return n;
+  if (p.promo || bests.some(b => b.promo)) return at === n.at ? n : null;
   const least = count => beyond(count, fenBefore, line, mine.pv, me);
   let t = least(p);
   if (t.net < 1) return null;
   // (the same count early in the line is the one seen there: its pieces are the ones to name)
-  const early = least(settledTrade(fenBefore, line, me, Math.max(6, n.at) + 1));
+  const early = least(settledTrade(fenBefore, line, me, Math.max(6, at) + 1));
   if (early.net === t.net && !wordsOf(early, fenBefore, line, me).startsWith('material')) t = early;
   let words = wordsOf(t, fenBefore, line, me);
   // (too many pieces changed hands to name: the short count's words, when it is the same count and nothing was taken out of it)
   if (words.startsWith('material') && t.net === p.net && n.loss === t.net && !n.words.startsWith('material')) words = n.words;
-  return words && !vague(words, t.net) ? { words, loss: t.net, at: n.at } : null;
+  return words && !vague(words, t.net) ? { words, loss: t.net, at } : null;
 }
 // What the best move would have won and mine does not, where the lines end: the sentence of missedText with its count checked there.
 // -> { text ('' when the gain is gone by the end, or mine wins it too), won (pawns) }
@@ -403,7 +411,7 @@ function lossLines(fenBefore, after, uci, san, me, reply, mine, L) {
   if (took && cap && seeGain(after, took[1]) >= 1) return taken(took[1], cap.piece);
   if (does && doesAnyway(fenBefore, after, uci, me, reply, mine)) does = '';
   if (does) return [does, wins];
-  if (cap && cap.was && cap.was.color === me && !takesBack(cap, uci.slice(2, 4), credit)) return [`He answers ${y}, taking your ${PIECE_NAME[cap.piece]} on ${cap.sq}, and the line wins him ${L.words}.`];
+  if (cap && cap.was && cap.was.color === me && !takesBack(cap, uci.slice(2, 4), credit) && !evenSwap(cap)) return [`He answers ${y}, taking your ${PIECE_NAME[cap.piece]} on ${cap.sq}, and the line wins him ${L.words}.`];
   return [`His best answer is ${y}, and the line that follows wins him ${L.words}.`];
 }
 
@@ -472,6 +480,8 @@ function defends(fenBefore, after, uci, best, me, reply, L) {
   return c.attackers(cap.sq, other(me)).length && c.attackers(cap.sq, me).includes(top.to) ? `${top.san} defends ${what}.` : `${top.san} keeps ${what} safe.`;
 }
 
+const sentences = s => s.split(/(?<=[.!?])\s+(?=[A-Z])/).length;
+
 // What the better move does, at most two sentences (the move is kept by now): its mate or win, what it does on the board, then what was wrong
 // with the move made, said of that move by name (the header above speaks of the better one). -> [sentences]
 export function coachBetter({ fenBefore, uci, me, mine, reply }) {
@@ -495,14 +505,22 @@ export function coachBetter({ fenBefore, uci, me, mine, reply }) {
     .filter(s => s !== `${best} gives check.` && !s.startsWith('It takes away '));
   if (all[0] && !all[0].startsWith('It ') && facts.length) facts.push(...all.filter(s => s.startsWith('It takes away ')));
   const guard = x.loss && defends(fenBefore, after, uci, mine.pv[0], me, reply, x.loss);
-  if (guard) facts.unshift(guard);
+  // (and nothing else about a piece the first sentence keeps: "keeps it safe" and "it is now safe" are one thing)
+  const first = guard || facts[0], kept = /(?:keeps|defends) your \w+ on ([a-h][1-8])/.exec(first || '');
+  if (kept) facts.splice(0, facts.length, first, ...facts.filter(s => s !== first && !(/your /i.test(s) && s.includes(` on ${kept[1]}`))));
+  else if (guard) facts.unshift(guard);
   let wrong = '';
   if (x.mate) wrong = x.mate.allows || '';
   else if (x.loss && !(x.missed && x.won > x.loss.loss)) wrong = `After ${san}, his line wins him ${x.loss.words}.`; // (the larger thing)
   else if (x.missed) wrong = x.missed;
   else if (x.why) wrong = x.why;
   else if (x.does) wrong = x.does.replace(/^He answers /, `After ${san}, he answers `);
-  const lines = [facts[0], wrong || facts[1] || missedFact(fenBefore, uci, mine.pv[0], san)].filter(Boolean).slice(0, 2);
+  // two sentences in all (one item may hold two: "Your move allowed Qxd1+. Qh5 does not.")
+  const lines = [];
+  let room = 2;
+  for (const s of [facts[0], wrong || facts.slice(1).find(t => sentences(t) === 1) || missedFact(fenBefore, uci, mine.pv[0], san)]) {
+    if (s && sentences(s) <= room) { lines.push(s); room -= sentences(s); }
+  }
   if (lines.length) return lines;
   const a = band(mine, me, fenBefore), b = band(reply, me, after);
   if (!a || !b) return [];
