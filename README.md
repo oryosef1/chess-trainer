@@ -241,7 +241,7 @@ A game against the coach or a bot, left unfinished, goes on from the same move o
 spec: `docs/specs/2026-12-29-coach-sync.md`). One document per profile, `coach-<app|p-id>`, written after a pause and at the end, never at every move. Two
 copies that went different ways are both kept.
 
-    node --test tests/coachopen.test.mjs
+    node --test tests/coachopen.test.mjs tests/coachsim.test.mjs      # the second: random days on two devices with two accounts (CT_SEEDS=<n>, CT_SEED=<n>)
     CT_E2E=coachsync node e2e/run.mjs      # two devices, one account, on the fake database
 
 ## Play the coach teaches your lines

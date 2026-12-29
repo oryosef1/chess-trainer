@@ -28,7 +28,7 @@ function device(w, disk = new Map(), uid = 'u1', list = {}) {
   const storage = { getItem: k => (disk.has(k) ? disk.get(k) : null), setItem: (k, v) => disk.set(k, String(v)), removeItem: k => disk.delete(k) };
   const doc = () => w.docs[d.uid];
   d.o = makeOpenGames({
-    storage: () => storage, key: () => `ctCoach:${d.uid}:app`, mirror: () => 'coachSave:app', now: () => w.t,
+    storage: () => storage, uid: () => d.uid, key: (id = d.uid) => `ctCoach:${id}:app`, mirror: () => 'coachSave:app', now: () => w.t,
     later: (f, ms) => { const t = { f, at: w.t + ms }; w.timers.push(t); return t; }, cancel: t => { const i = w.timers.indexOf(t); if (i >= 0) w.timers.splice(i, 1); },
     finished: gid => (d.list[gid] ? [d.list[gid]] : []),
     remote: { ready: () => (d.uid ? d.ready : null), epoch: () => d.epoch,
@@ -227,6 +227,41 @@ test('a second account on the same device sees nothing of the first, and the fir
   assert.equal(a.disk.has('ctCoach:u2:app'), false, 'all of it was sent: nothing stays');
   const back = a.reopen('u1'); await back.o.send();
   assert.deepEqual([back.lens(), Object.keys(w.docs.u1.games)], [[['g1', 8]], ['g1']]);
+});
+
+test('a second tab still open on the account before: its game goes to that account, not to the next one', async () => {
+  const w = world(), a = device(w), tab = a.reopen('u1'), g = { gid: 'g1', color: 'w', sans: LINE.slice(0, 8), at: w.t };
+  await a.o.send(); a.o.leave(); // (signed out in the first tab)
+  tab.o.keepOld({ ...g, gid: tab.o.put(g) }); // (a move in the second one)
+  const b = a.reopen('u2');
+  assert.deepEqual(b.lens(), []);
+  b.play('g2', 4); await b.o.send();
+  assert.deepEqual(Object.keys(w.docs.u2.games), ['g2']);
+  a.disk.delete('ctCoach:u1:app'); tab.o.keepOld(g); b.o.list(); // (only the copy for older versions is there: it is kept too)
+  assert.deepEqual(a.reopen('u1').lens(), [['g1', 8]]);
+});
+
+test('a game an older version\'s sign-out left here: offered on this device, sent to no account until he goes on with it', async () => {
+  const w = world(), a = device(w, new Map(), 'u2'), left = { gid: 'g1', color: 'w', sans: LINE.slice(0, 8), at: w.t };
+  a.disk.set('coachSave:app', JSON.stringify(left)); a.o.unowned('coachSave:app');
+  assert.deepEqual(a.lens(), [['g1', 8]]);
+  a.play('g2', 4); a.o.keepOld({ gid: 'g2', color: 'w', sans: LINE.slice(0, 4), at: w.t }); await a.o.send(); a.o.leave();
+  assert.deepEqual(Object.keys(w.docs.u2.games), ['g2']);
+  const b = a.reopen('u1');
+  assert.deepEqual(b.lens(), [['g1', 8]], 'still there for the one who left it');
+  b.play('g1', 10); b.o.keepOld({ ...left, sans: LINE.slice(0, 10) }); await b.o.send();
+  assert.deepEqual([b.lens(), w.docs.u1.games.g1.sans.length], [[['g1', 10]], 10]);
+  // thrown away: gone here, and no account hears of it
+  const c = device(w, new Map(), 'u3'); c.disk.set('coachSave:app', JSON.stringify(left)); c.o.unowned('coachSave:app');
+  await c.o.end(c.o.list()[0]);
+  assert.deepEqual([c.lens(), w.docs.u3], [[], undefined]);
+});
+
+test('a device whose clock is behind goes on: its clock and "play on" count, not the older copy\'s', async () => {
+  const w = world(), a = device(w), b = device(w);
+  a.play('g1', 8, { at: w.t + 86400e3, curSpent: 1000 }); await a.o.send(); await b.look();
+  b.play('g1', 8, { curSpent: 60000, playOn: true }); await b.o.send(); await a.look();
+  assert.deepEqual([a, b].map(d => [d.o.list()[0].curSpent, d.o.list()[0].playOn]), [[60000, true], [60000, true]]);
 });
 
 test('an erased profile: a device that was away does not bring its games back', async () => {

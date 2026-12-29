@@ -1,12 +1,15 @@
 // An unfinished game against the coach continues on another device (docs/specs/2026-12-29-coach-sync.md): two devices, a phone and a computer, of one
 // account on the fake database of e2e/fakefb.mjs. The game goes on from the same move with the same clock; a page left open on it takes the moves
-// made on the other device; played on in two ways offline, both are offered; ended on one, it is gone on both and is in the games list once.
+// made on the other device; played on in two ways offline, both are offered; ended on one, it is gone on both and is in the games list once. Then the
+// same with a person's bot (Chess.com answered by e2e/persbot.mjs), with the game open on both devices and a piece picked up when the news comes.
 //   CT_E2E=coachsync node e2e/run.mjs   (CT_ONLY=phone-en,phone-he,computer-en,computer-he: the device looked at)   CT_SHOTS=<dir>: screenshots
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { Chess } from '../lib/chess.js';
 import { launch, errors, noHorizontalScroll, twiceIds, visibleEnglish, SHOTS } from './helpers.mjs';
 import { dbServer, installFake } from './fakefb.mjs';
+import { mock } from './persbot.mjs';
+import { USER } from '../tests/fixtures/persbot-games.mjs';
 
 const QUIET = ['e4', 'Nf3', 'Bc4', 'd3', 'O-O', 'h3', 'a3', 'Nc3'];
 
@@ -103,6 +106,42 @@ export async function coachsync({ url, browser }) {
       check('two different games: both offered, without the two-ways sentence', (await a.page.$$('.heldgame')).length === 1 && !(await a.page.$('#twoways')), await a.card());
       await a.page.click('[data-drop="1"]'); await a.page.waitForTimeout(500);
       check('Discard drops that one', !(await a.page.$('.heldgame')) && !!(await a.page.$('#resume')) && await until(() => openGames().length === 1), await a.card());
+      // ---- a person's bot: begun there, continued here
+      const bots = () => openGames().filter(g => g.who), him = async d => { await d.go('person'); await d.page.fill('#pbu', USER); await d.page.click('#pbgo'); await d.page.waitForSelector('#pbplay', { timeout: 60000 }); await d.page.waitForTimeout(800); };
+      await mock(a.page, []); await mock(b.page, []);
+      await b.open('today');
+      check('a start with nothing to send does not touch the unfinished games in the account', !(await b.page.evaluate(() => window.__fsCalls.filter(c => /coach-/.test(c)))).length, JSON.stringify(await b.page.evaluate(() => window.__fsCalls.filter(c => /coach-/.test(c)))));
+      await him(b); await b.page.click('.chips[data-g="color"] [data-v="w"]'); await b.page.click('.chips[data-g="mode"] [data-v="exam"]'); await b.page.click('#pbplay'); await b.turn();
+      for (const m of ['e4', 'd4', 'Nc3']) await b.move(m);
+      const fenBot = await b.fen(); await b.go('today');
+      check('bot: left there, the game is in the account', await until(() => bots().length === 1 && bots()[0].sans.length === 6), JSON.stringify(openGames().map(g => [g.who, g.sans.length])));
+      await a.open('today'); await him(a);
+      const held = await until(() => a.page.$('#pbcont')) && (await a.page.innerText('#pbheld')).replace(/\s+/g, ' ');
+      check('bot: it is offered here', !!held && (en ? /3 moves/i : /[\u0590-\u05ff]/).test(held), held);
+      if (!en) { const w = await visibleEnglish(a.page, [], '#pbopen'); check('no English left (bot)', !w.length, JSON.stringify(w)); }
+      await shot('bot');
+      await a.page.click('#pbcont'); await a.turn();
+      check('bot: the same position', (await a.fen()) === fenBot, `${await a.fen()} | ${fenBot}`);
+      await a.move('Nxe4');
+      check('bot: he still answers from his book', bots()[0].bot && (await a.mine()).find(g => g.who).sans[7] === 'Bf5', JSON.stringify((await a.mine()).find(g => g.who)).slice(0, 300));
+      // ---- the bot's game open on both devices: a move here while a piece is picked up there
+      await a.go('today'); await until(() => bots()[0].sans.length === 8);
+      for (const d of [a, b]) { await d.go('today'); await him(d); await until(() => d.page.$('#pbcont')); await d.page.click('#pbcont'); await d.turn(); }
+      const fen8 = await b.fen(); await b.page.click('[data-square="g1"]', { force: true }); await b.page.waitForTimeout(400);
+      check('bot: both pages show the same position', fen8 === await a.fen(), fen8);
+      await b.page.evaluate(() => { window.__jumps = []; let last = window.__tb.fen(); window.__seen = setInterval(() => { const f = window.__tb?.fen(); if (f && f !== last) { window.__jumps.push(f); last = f; } }, 20); });
+      await a.move('Ng3'); await a.page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+      await until(() => bots()[0].sans.length === 10); await b.turn(fen8);
+      const now = await a.fen(), jumps = await b.page.evaluate(() => { clearInterval(window.__seen); return window.__jumps; });
+      check('bot: the other page is where this one is', (await b.fen()) === now, `${await b.fen()} | ${now}`);
+      console.log(`     ${dev} positions the other board went through: ${jumps.length}`);
+      await shot('bot-news', b);
+      await b.move('Nf3');
+      check('bot: a move after the news goes on with the one game', (await b.mine()).filter(g => g.who).map(g => g.sans.length).join() === '12', JSON.stringify((await b.mine()).map(g => [g.gid, g.sans.length])));
+      await b.page.click('#resign'); await b.page.click('#resign'); await b.page.waitForSelector('#again', { timeout: 20000 });
+      check('bot: ended there, it is open nowhere and once in the games list', await until(() => !bots().length && Object.values(db.data.games).length === 2), JSON.stringify([bots().length, Object.keys(db.data.games)]));
+      await a.go('today'); await him(a);
+      check('bot: not offered here any more', !(await a.page.$('#pbcont')) && !bots().length, bots().length);
       const errs = [...a.errs.list, ...b.errs.list].filter(e => !/Failed to load resource|ERR_FAILED/.test(e));
       check('no page errors', !errs.length, errs.join(' | '));
     } catch (e) { check('ran to the end', false, e.message.split('\n')[0]); await shot('crash-a').catch(() => {}); await shot('crash-b', b).catch(() => {}); }

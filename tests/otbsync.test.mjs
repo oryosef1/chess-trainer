@@ -432,3 +432,13 @@ test('deleting the data removes the unfinished games, and a document of the eras
   y.put({ ...unfinished(4), gid: 'g9' }); await y.send();
   assert.deepEqual(Object.keys(JSON.parse(server.get(OPENDOC).__json).games), ['g9']);
 });
+
+test('a page still on the erased profile does not write over the new one\'s unfinished games', async () => {
+  reset(); server.set(APP, { v: 1, epoch: 4 });
+  const a = await device(), x = await opens(a); // (open all the time)
+  x.put(unfinished(6)); await x.send(); await a.online(false); x.put(unfinished(8));
+  server.set(APP, { v: 1, epoch: 5 }); server.delete(OPENDOC); // (deleted elsewhere, and begun again)
+  const b = await device(), y = await opens(b); y.put({ ...unfinished(4), gid: 'g9' }); await y.send();
+  await a.online(true); await x.send(); await settle();
+  assert.deepEqual([server.get(OPENDOC).epoch, Object.keys(JSON.parse(server.get(OPENDOC).__json).games)], [5, ['g9']]);
+});

@@ -840,7 +840,8 @@ const openData = d => (d && epochOf(d) >= openMin() ? JSON.parse(d.__json || '{}
 export const openGames = {
   ready: () => (mode === 'db' ? ready && !holding && !shut && !leaving : null),
   epoch: () => (journalBase ? { now: epochOf(journalBase), min: openMin() } : null),
-  transact: decide => withTimeout(openDoc.transact(cur => { const next = decide(openData(cur)); return next && { v: SCHEMA, epoch: epochOf(journalBase), __json: JSON.stringify(next) }; }), 15000, 'Saving the open game'),
+  // (a page still on an erased profile writes nothing over the new one's games: its own stay on this device, and its next start drops them)
+  transact: decide => withTimeout(openDoc.transact(cur => { if (cur && epochOf(cur) > epochOf(journalBase)) throw Object.assign(new Error('the profile was erased since'), { code: 'erased' }); const next = decide(openData(cur)); return next && { v: SCHEMA, epoch: epochOf(journalBase), __json: JSON.stringify(next) }; }), 15000, 'Saving the open game'),
   // heard while a page shows them and is itself shown
   watch(next) {
     if (mode !== 'db' || !openDoc.watch) return () => {};

@@ -82,9 +82,10 @@ export function otherGame(g, have) {
 export const QUIET_MS = 20e3; // he has not moved for this long: the game goes to the account
 export const GAPS_MS = [180e3, 300e3, 480e3, 600e3]; // and at least this long after the last write of this page (the last one repeats)
 export const RETRY_MS = 60e3;
-// storage: localStorage; key(): this account's and profile's record; mirror(): the one coach game older versions know (`coachSave:<profile>`)
+// storage: localStorage; uid(): the account; key(uid, profile): an account's and profile's record; mirror(profile): the one coach game older versions know
+// (`coachSave:<profile>`; without arguments both are this page's)
 // remote: { ready() (null: this page has no account), epoch() -> { now, min } | null, transact(decide), watch(next) -> off }
-export function makeOpenGames({ storage = () => localStorage, key, mirror, remote, finished = () => [], now = () => Date.now(), later = (f, ms) => setTimeout(f, ms), cancel = t => clearTimeout(t) }) {
+export function makeOpenGames({ storage = () => localStorage, uid = () => '', key, mirror, remote, finished = () => [], now = () => Date.now(), later = (f, ms) => setTimeout(f, ms), cancel = t => clearTimeout(t) }) {
   const get = k => { try { return JSON.parse(storage().getItem(k) || 'null'); } catch (e) { return null; } };
   const listeners = new Set();
   const EMPTY = { games: {}, done: {}, rev: 0, sent: 0 };
@@ -100,9 +101,16 @@ export function makeOpenGames({ storage = () => localStorage, key, mirror, remot
   const store = (st, r) => { if (!sameState(st, clean(r, now()))) write({ ...r, ...st, rev: r.rev + 1 }); };
 
   // The one coach game older versions of the app keep on this device (and this version beside its own record, for them)
-  function absorb(k = key(), mk = mirror()) {
+  // -- its `uid` says whose it is. One without (an older version wrote it) is this account's, unless that version's sign-out left it here for whoever
+  // comes next: `unsure`. Such a game is offered on this device, as it always was, and is no account's until he goes on with it.
+  function absorb(k = key(), mk = mirror(), profile) {
+    const g = mirrored(mk);
+    if (g && g.uid && key(g.uid, profile) !== k) { k = key(g.uid, profile); take(g, k, mk); drop(mk); return; } // (another tab, still open on the account before)
+    if (g && g.unsure && !nameIn(read(k), g)) return;
     if (k === key() && stale(get(k))) { drop(k); drop(mk); return; }
-    const g = mirrored(mk); if (!g) return;
+    if (g) take(g, k, mk);
+  }
+  function take({ uid: _, unsure, ...g }, k, mk) {
     const r = read(k), st = joined(r, { games: { [g.gid]: g } });
     if (!sameState(st, clean(r, now()))) write({ ...r, ...st, rev: r.rev + 1 }, k);
     if (over(st.done, g)) drop(mk);
@@ -112,7 +120,8 @@ export function makeOpenGames({ storage = () => localStorage, key, mirror, remot
     return { ...m, gid: m.gid || hash([m.color, ...m.sans].join(' ')), at: m.at || now() };
   }
   const nameIn = (st, g) => family(st.games, g.gid).find(k => related(st.games[k], g)) || null;
-  const list = () => { absorb(); const r = read(), st = joined(r, null); store(st, r); return Object.values(st.games).sort((a, b) => b.at - a.at); };
+  const strange = () => { const g = mirrored(mirror()); return g && g.unsure && now() - g.at < KEEP_MS ? g : null; };
+  const list = () => { absorb(); const r = read(), st = joined(r, null), x = strange(); store(st, r); return [...Object.values(st.games), ...(x && !over(st.done, x) ? [x] : [])].sort((a, b) => b.at - a.at); };
 
   // ---- when it goes to the account ----
   let timer = null, due = 0, writes = 0, lastAt = -Infinity, since = 0, running = null, again = false, tries = 0;
@@ -152,9 +161,14 @@ export function makeOpenGames({ storage = () => localStorage, key, mirror, remot
 
   return {
     list, absorb, unsent, send,
+    // for versions before 105: the coach game he plays, with its account's name (a game of no known account is not pushed out by another one)
+    keepOld(g) { const x = strange(); if ((x && !(rootOf(x.gid) === rootOf(g.gid) && related(x, g))) || this.ended(g)) return; try { storage().setItem(mirror(), JSON.stringify({ ...g, uid: uid() || undefined })); } catch (e) { /* no storage */ } },
+    // no account was left properly on this device: whose the game under `mk` is nobody knows
+    unowned(mk) { const g = get(mk); if (g && !g.uid && !g.unsure) try { storage().setItem(mk, JSON.stringify({ ...g, unsure: 1 })); } catch (e) { /* no storage */ } },
     // his place in a game, after every move. -> the name it is kept under now (another one when it went a different way than the account's copy)
     put(g) {
-      const r = read(), mine = { ...json(g), at: g.at || now() }, rest = Object.fromEntries(Object.entries(r.games).filter(([k, x]) => k === g.gid || begun(x)));
+      // (later than the copy it goes on from, whatever this device's clock says: the same moves on two devices, the later one counts)
+      const r = read(), was = nameIn(r, g), mine = { ...json(g), at: Math.max(g.at || now(), was && holds(g.sans, r.games[was]) ? r.games[was].at + 1 : 0) }, rest = Object.fromEntries(Object.entries(r.games).filter(([k, x]) => k === g.gid || begun(x)));
       const st = joined({ ...r, games: rest }, { games: { [g.gid]: mine } });
       store(st, r); if (begun(mine) && unsent()) moved();
       return nameIn(st, mine) || g.gid;
@@ -163,6 +177,7 @@ export function makeOpenGames({ storage = () => localStorage, key, mirror, remot
     endName(g) { const r = joined(read(), { games: {} }), done = { ...r.done }; for (const sans of finished(g.gid)) noteDone(done, g.gid, sans, null, now()); return nameOf(r.games, done, g); },
     // The game is over here (ended, or thrown away: score null). It goes to the account at once.
     end(g, score = null) {
+      const x = score === null && strange(); if (x && x.gid === g.gid && !nameIn(read(), g)) { drop(mirror()); return Promise.resolve(true); } // (no account's: nothing to tell)
       const r = read(), done = json(r.done), games = { ...r.games }; noteDone(done, g.gid, g.sans, score, now());
       store(joined({ games, done }, null), r); since ||= now();
       const m = mirrored(mirror()); if (m && over(done, m)) drop(mirror());
@@ -176,7 +191,7 @@ export function makeOpenGames({ storage = () => localStorage, key, mirror, remot
     // while a page that shows these games is open: f() when they changed
     listen(f) { listeners.add(f); const off = remote.watch(hear); return () => { listeners.delete(f); if (off) off(); }; },
     // the account is left on this device: what it has not been sent stays for its next sign-in here, the rest goes
-    leave() { drop(mirror()); if (!unsent()) drop(key()); },
-    wipe() { drop(key()); drop(mirror()); }, // (this profile is erased)
+    leave() { absorb(); if (!strange()) drop(mirror()); if (!unsent()) drop(key()); },
+    wipe() { absorb(); drop(key()); drop(mirror()); }, // (this profile is erased)
   };
 }

@@ -13,7 +13,8 @@ A game carries all that is needed to go on: moves, mode, clock, both times and t
 bot's state. An open game is kept 7 days, an ending 21 days.
 
 **Joining two copies** (`join`, pure). Only the player's own moves count: the reply after his last one can be made again.
-- One copy continues the other: the longer. The same moves: the later.
+- One copy continues the other: the longer. The same moves: the later. A place is always kept as later than the copy it goes on from, so a device whose
+  clock is behind does not lose its time or "play on" to the older copy.
 - They went different ways: both stay, the second under `<gid>_<hash of its first other move>`, so every device gives it the same name. The page shows
   both with their last moves and one sentence.
 - An ended game is no longer open, on any device, unless he played on from there. A game already in the games list counts as ended (an older version
@@ -32,7 +33,10 @@ different ways, both offline: two games in the list, the second under its own id
 
 **Accounts.** The record is per account and profile. At sign-out what is unsent stays in it for that account's next sign-in here; the copy older versions
 read (`coachSave`) is removed. Deleting the data removes the document. The epoch of the settings is on it, so a device that was away does not bring back
-games of an erased profile.
+games of an erased profile, and a page still on the erased profile writes nothing over the new one's document.
+`coachSave` carries the account's id (`uid`): written by a second tab still open on the account before, it goes to that account's record, never to the
+next one's. One without an id, on a device where nobody is signed in (a version up to 104 left it at sign-out), is marked `unsure`: it is offered on this
+device, as before, is not sent, and is not pushed out by another game. Continuing it makes it that account's; Discard drops it and tells no account.
 
 ## Older versions on the other device
 They read and write only `coachSave` on their own device: they do not see the synced game. A game begun there comes along once that device updates. This
@@ -41,4 +45,12 @@ version still writes `coachSave`, so a page that goes back to an older version f
 ## Limits
 - A tab closed at once may not reach the server: its last moves stay on that device until it opens the app again. Played on elsewhere meanwhile, the game
   is then there twice, never shortened.
-- A `coachSave` left on a shared device by an older version's sign-out has no owner on it: it goes to the next account, as it did before.
+- A `coachSave` left on a shared device by an older version's sign-out is still shown to the next account on that device, as it was before.
+- A big mistake is kept with its lines: about 3 KB for a 20-move game, 7 KB for 40 moves with 8 mistakes. The document's limit (1 MB) is some 140 such games
+  left open within one week; over it nothing is lost on the device, but nothing is sent until the oldest are a week old.
+- A device whose clock is a week ahead drops the open games of the others from the account when it writes. A day either way is safe.
+- News from the other device waits while a question is on the screen (the blunder check, "Retry"): a move made then starts a second copy, and both stay.
+
+## Tests
+`tests/coachsim.test.mjs`: random days on two devices with two accounts (`CT_SEEDS`, `CT_SEED`). `tests/coachopen.test.mjs`: the single cases.
+`e2e/coachsync.mjs`: two devices in the browser, against the coach and a bot.

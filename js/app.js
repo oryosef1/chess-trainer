@@ -486,17 +486,20 @@ const devKey = k => `${k}:${uidNow()}:${store.currentProfile()}`;
 const AT = makeResume({ scope: () => `${uidNow()}:${store.currentProfile()}` });
 window.addEventListener('hashchange', () => AT.away());
 // the unfinished games against the coach and the bots, the same on every device (js/coachopen.js)
-const OPEN = makeOpenGames({ key: () => devKey('ctCoach'), mirror: () => 'coachSave:' + store.currentProfile(), remote: store.openGames,
+const OPEN = makeOpenGames({ uid: uidNow, key: (uid = uidNow(), p = store.currentProfile()) => `ctCoach:${uid}:${p}`, mirror: () => 'coachSave:' + store.currentProfile(), remote: store.openGames,
   finished: gid => { const id = COACH_ID + gid, g = S.byId[id] || S.queue.find(x => x.id === id); return g && Array.isArray(g.san) ? [g.san] : []; } });
 let coachPause = null; // the coach game on the screen: its clock as it stands now is kept (the page is hidden or left)
 store.onLeave(() => { if (coachPause) coachPause(); return OPEN.send(); });
 window.addEventListener('online', () => OPEN.send());
 function forgetAccount() { PACE = null; try { for (const k of Object.keys(localStorage)) if (/^(ctCfg|ccUser|ctAt|ctOpp|ctKeep|ctPace):/.test(k)) localStorage.removeItem(k); localStorage.removeItem('ctUid'); } catch (e) { /* no storage */ } }
-// The one unfinished coach game kept for older versions has no account's name on it: before another account is used here, it goes to its own account's record
+// The one unfinished coach game kept for older versions: before another account is used here, it goes to its own account's record. No account known here
+// (an older version's sign-out left the game): it stays on this device alone until he goes on with it
 function coachAway(next) {
   try {
-    const uid = localStorage.getItem('ctUid'); if (!uid || uid === next) return;
-    for (const k of Object.keys(localStorage).filter(x => x.startsWith('coachSave:'))) { OPEN.absorb(`ctCoach:${uid}:${k.slice(10)}`, k); localStorage.removeItem(k); }
+    const uid = localStorage.getItem('ctUid'), all = Object.keys(localStorage).filter(x => x.startsWith('coachSave:'));
+    if (!uid) { for (const k of all) OPEN.unowned(k); return; }
+    if (uid === next) return;
+    for (const k of all) { const p = k.slice(10); OPEN.absorb(`ctCoach:${uid}:${p}`, k, p); if (!JSON.parse(localStorage.getItem(k) || '{}').unsure) localStorage.removeItem(k); }
   } catch (e) { /* no storage */ }
 }
 function forgetOtherAccount() { const uid = uidNow(); let last = null; try { last = localStorage.getItem('ctUid'); } catch (e) { /* no storage */ } if (last === uid) return; forgetAccount(); try { localStorage.setItem('ctUid', uid); } catch (e) { /* no storage */ } }
@@ -11322,7 +11325,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
       ...(lesson ? { teach: lesson.P.id } : {}), ...(learned.length ? { learned } : {}), at: Date.now() };
     if (persona) { gid = persona.keep(g) || gid; return; } // a bot's game: js/persbotui.js adds the bot's own state
     gid = OPEN.put(g);
-    if (!OPEN.ended(g)) try { localStorage.setItem('coachSave:' + store.currentProfile(), JSON.stringify({ ...g, gid })); } catch (e) { /* no storage */ } // (what versions before 105 read)
+    OPEN.keepOld({ ...g, gid }); // (what versions before 105 read)
   };
   const swings = kept.swings ? [...kept.swings] : [];
   let asked = kept.asked || 0, spotted = kept.spotted || 0, busy = true, ended = false, retryUsed = false, mine = null, prevW = kept.prevW ?? 50, decisive = 0, playOn = !!kept.playOn; // playOn: a beginner plays his won game to the end
