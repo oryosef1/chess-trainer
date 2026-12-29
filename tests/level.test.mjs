@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { drillStart, nextDrillRating, nearEnough, askThreat, NOTHING_ASK, missRun, EASIER, TAKE_TIME, DRILL_MIN } from '../js/level.js';
+import { drillStart, nextDrillRating, nearEnough, askThreat, askLimits, missRun, EASIER, TAKE_TIME, DRILL_MIN } from '../js/level.js';
 import { atOnce } from '../js/weakbot.js';
 import { Chess } from '../lib/chess.js';
 import { PLAYED_TEXT } from '../js/played.js';
@@ -69,14 +69,27 @@ test('the app: puzzles, the punish drill, refutations and Rush pass such a move 
   for (const f of [PLAYED_TEXT.nearWins, PLAYED_TEXT.nearFine]) assert.ok(he.includes(f('⟦0⟧', '⟦1⟧')), f('a', 'b'));
 });
 
-test('"What is he threatening?": a beginner is asked for every threat and seldom when there is none', () => {
-  let i = 0; const rnd = () => (i++ % 100) / 100;
-  assert.ok(askThreat(440, { sq: 'd2' }, () => 0.99));
-  let none = 0; for (let k = 0; k < 100; k++) if (askThreat(440, null, rnd)) none++;
-  assert.equal(none, 10);
-  // with a threat in one move of five, most questions have one
-  assert.ok(0.2 / (0.2 + 0.8 * NOTHING_ASK) > 0.6);
-  for (const level of [1300, null]) assert.ok(askThreat(level, null, () => 0.99), 'as before');
+test('"What is he threatening?": never without a threat, for anyone, under any choice', () => {
+  for (const asks of ['off', 'few', 'every']) for (const level of [440, 1300, null]) assert.equal(askThreat({ asks, threat: false, level, move: 20 }), false, `${asks} ${level}`);
+  assert.equal(askThreat({ asks: 'off', level: 440, move: 20 }), false);
+});
+
+test('"A few": at most 3 a game and 5 of his moves apart; for a beginner 6 and 3', () => {
+  assert.deepEqual([askLimits(1300), askLimits(null), askLimits(1200), askLimits(440)], [{ max: 3, gap: 5 }, { max: 3, gap: 5 }, { max: 6, gap: 3 }, { max: 6, gap: 3 }]);
+  // a game of 60 moves with a threat on every one: the moves he is asked on
+  const game = (level, more = {}) => { const at = []; for (let move = 1; move <= 60; move++) if (askThreat({ level, asked: at.length, last: at.length ? at[at.length - 1] : null, move, ...more })) at.push(move); return at; };
+  assert.deepEqual(game(1500), [1, 6, 11]);
+  assert.deepEqual(game(null), [1, 6, 11]);
+  assert.deepEqual(game(440), [1, 4, 7, 10, 13, 16]);
+  assert.equal(game(440, { asks: 'every' }).length, 60, '"Every move" has no limit');
+  assert.equal(askThreat({ asked: 1, last: 10, move: 14 }), false);
+  assert.equal(askThreat({ asked: 1, last: 10, move: 15 }), true);
+});
+
+test('one thing a turn, and an exam game asks only under "Every move"', () => {
+  assert.equal(askThreat({ news: true, move: 9 }), false, '"A few" is silent when the coach says something else');
+  assert.equal(askThreat({ coached: false, move: 9 }), false);
+  assert.equal(askThreat({ asks: 'every', coached: false, move: 9 }), true);
 });
 
 test('what he has at once: a piece to take and a mate in one, read off the board', () => {
@@ -85,10 +98,14 @@ test('what he has at once: a piece to take and a mate in one, read off the board
   assert.deepEqual(atOnce(new Chess().fen()), { takes: [], mate: null });
 });
 
-test('the app asks by it, and looks at every move of a beginner', () => {
-  assert.match(app, /if \(!askThreat\(knownLevel\(\), threat\)\) return;/);
-  assert.match(app, /isLow\(knownLevel\(\)\) \|\| last\.capture \|\| last\.check \|\| Math\.random\(\) < 0\.25/);
+test('the app asks by it, and tells it when the coach says something else', () => {
+  assert.match(app, /if \(!wanted\(!!threat\)\) return;/);
+  // each of the coach's other messages of a turn counts
+  assert.match(app, /let news = lineNews \|\| planNews;/);
+  assert.match(app, /'Did he just blunder\? Look for the punishment\.', 'warn'\); news = true;/);
+  assert.match(app, /at the end of your line\.', 'warn'\); news = true;/);
   assert.match(app, /also\.includes\(sq\)/);
+  assert.match(app, /id="showask">Show me/);
 });
 
 test('five misses in a row: a beginner gets an easier question next, with one sentence that is true of it', () => {

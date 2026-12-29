@@ -155,7 +155,7 @@ export async function flow({ url, browser }) {
     await page.click('#lstay'); await sleep(300);
     for (let k = 0; k < 8; k++) {   // coaching questions and moves outside his repertoire ask first: answer them away until the plain Resign bar is back
       if (await page.$('#resign') && await page.evaluate(() => window.__tb.inputOn)) break;
-      for (const q of ['#keepit', '#nothing', '#nx', '#cont']) { const b = await page.$(q); if (b) { await b.click().catch(() => {}); break; } }
+      for (const q of ['#keepit', '#showask', '#nx', '#cont']) { const b = await page.$(q); if (b) { await b.click().catch(() => {}); break; } }
       await sleep(1500);
     }
     // resign, then New game, then one Back

@@ -45,16 +45,16 @@ export async function gfix({ url, browser }) {
     }
     if (on('G4')) {
       await go(page, 'play', 1500);
-      await page.evaluate(() => { const cl = (g, v) => document.querySelector(`.chips[data-g="${g}"] [data-v="${v}"]`).click(); cl('color', 'w'); cl('mode', 'exam'); cl('routine', 'on'); cl('clock', 'off'); document.querySelector('#go').click(); });
+      await page.evaluate(() => { const cl = (g, v) => document.querySelector(`.chips[data-g="${g}"] [data-v="${v}"]`).click(); cl('color', 'w'); cl('mode', 'exam'); cl('asks', 'every'); cl('clock', 'off'); document.querySelector('#go').click(); });
       await sleep(page, 600);
       await page.evaluate(() => { window.__msgs = []; const o = new MutationObserver(() => { const t = document.getElementById('msg')?.textContent || ''; if (t && window.__msgs[window.__msgs.length - 1] !== t) window.__msgs.push(t); }); o.observe(document.querySelector('#view'), { subtree: true, childList: true, characterData: true }); });
       // play quiet moves (answering his threat questions) until the Blunder check asks; then tap Safe
-      const idle = () => page.waitForFunction(() => window.__tb.inputOn || document.querySelector('#nothing, #safe, #keepit, #cont'), null, { timeout: 120000 });
+      const idle = () => page.waitForFunction(() => window.__tb.inputOn || document.querySelector('#showask, #safe, #keepit, #cont'), null, { timeout: 120000 });
       const quiet = fen => page.evaluate(async f => { const { Chess } = await import('./lib/chess.js'); const c = new Chess(f); const ms = c.moves({ verbose: true }).filter(m => !m.captured && m.piece === 'p' && ['a', 'h', 'b', 'g'].includes(m.from[0])); const m = ms[0] || c.moves({ verbose: true })[0]; return m.from + m.to; }, fen);
       let asked = false;
       for (let k = 0; k < 8 && !asked; k++) {
         await idle();
-        if (await page.$('#nothing')) { await page.click('#nothing'); await sleep(page, 600); await page.click('#cont'); await idle(); }
+        if (await page.$('#showask')) { await page.click('#showask'); await sleep(page, 600); await page.click('#cont'); await idle(); }
         if (await page.$('#keepit')) { await page.click('#keepit'); await idle(); }
         const u = await quiet(await page.evaluate(() => window.__tb.fen()));
         await mv(page, u.slice(0, 2), u.slice(2, 4)); await sleep(page, 700);
@@ -91,7 +91,7 @@ export async function gfix({ url, browser }) {
     }
     if (on('G10')) {
       await go(page, 'play', 1500);
-      await page.evaluate(() => { const cl = (g, v) => document.querySelector(`.chips[data-g="${g}"] [data-v="${v}"]`).click(); cl('color', 'b'); cl('mode', 'coached'); cl('routine', 'off'); cl('clock', 'off'); document.querySelector('#go').click(); });
+      await page.evaluate(() => { const cl = (g, v) => document.querySelector(`.chips[data-g="${g}"] [data-v="${v}"]`).click(); cl('color', 'b'); cl('mode', 'coached'); cl('asks', 'off'); cl('clock', 'off'); document.querySelector('#go').click(); });
       await sleep(page, 600);
       await page.waitForFunction(() => window.__tb && window.__tb.inputOn, null, { timeout: 120000 });
       const first = await page.evaluate(() => document.querySelector('#pmoves')?.textContent);

@@ -168,7 +168,7 @@ export function makePersonUI(env) {
       persona.forget = () => at.clear(flow);
       at.playing(flow);
       const clock = held ? held.clock : pref.clock && pref.clock !== 'off' ? pref.clock : null;
-      env.coachGame({ color, mode: held ? held.mode : pref.mode, routine: false, clock, persona, resume: held });
+      env.coachGame({ color, mode: held ? held.mode : pref.mode, clock, persona, resume: held });
     };
     let off = () => {}; // the card hears of games from other devices while it is shown
     env.onLeave(() => off());

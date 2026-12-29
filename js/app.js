@@ -261,6 +261,7 @@ export const VILLAINS = { ...Object.fromEntries(SX.KINDS.map(k => [k, { name: SX
 const ICONS = {
   target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
   bolt: '<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/>',
+  quiet: '<path d="M4 5h16v11H10l-4.5 4v-4H4z"/><path d="M4 20.5L20 3.5"/>',
   eye: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
   history: '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/><path d="M12 7.5V12l3 2"/>',
   flag: '<path d="M5.5 21V3.5"/><path d="M5.5 4h11l-2.5 4 2.5 4h-11"/>',
@@ -11279,10 +11280,15 @@ function vPlay() {
       <p class="note" id="modenote"></p></section>
     <section class="card"><h2>Clock</h2><div class="chips" data-g="clock">${[['off', 'No clock'], ...clockChoices(pref.clock)].map(([k, t]) => `<button type="button" data-v="${k}" class="${(pref.clock || 'off') === k ? 'on' : ''}">${t}</button>`).join('')}</div>
       <p class="note">With a clock you get a time budget for each move, a warning when the opening takes too long, and a report of where your time went. The clock stops while the coach talks to you.</p></section>
-    <section class="card"><h2>Thinking routine</h2><div class="chips" data-g="routine">${[['off', 'Off'], ['on', 'On']].map(([k, t]) => `<button type="button" data-v="${k}" class="${(pref.routine || 'off') === k ? 'on' : ''}">${t}</button>`).join('')}</div>
-      <p class="note">On: before and after each move, you show his threat and what he can take. The engine checks you.</p></section>
+    <section class="card"><h2>Questions during the game</h2><div class="chips" data-g="asks">${[['off', 'Off'], ['few', 'A few'], ['every', 'Every move']].map(([k, t]) => `<button type="button" data-v="${k}" class="${(pref.asks || 'few') === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <p class="note" id="asknote"></p></section>
     <div class="actions"><button type="button" id="go">Start the game</button></div>`; // (one main button: an unfinished game comes first)
-  const note = () => { $('#modenote').textContent = pref.mode === 'coached' ? 'At a few moments it asks what he is threatening, warns you at critical moves, and gives one retry after a blunder.' : 'No help during the game, like a real one. Everything is shown after it.'; };
+  const note = () => {
+    $('#modenote').textContent = pref.mode === 'coached' ? 'It warns you at critical moves and gives one retry after a blunder.' : 'No help during the game, like a real one. Everything is shown after it.';
+    const asks = pref.asks || 'few'; // (a new name: the old `routine` on/off stays as it was, for a version that reads it)
+    $('#asknote').textContent = asks === 'off' ? 'The coach asks you nothing during the game.' : asks === 'every' ? 'Before each move you show his threat, if he has one. After it, what he can win.'
+      : pref.mode === 'exam' ? 'No questions in an exam game.' : 'When he threatens something, it sometimes asks you to find it.';
+  };
   for (const g of view.querySelectorAll('.chips[data-g]')) for (const b of g.querySelectorAll('button')) b.onclick = () => {
     pref[g.dataset.g] = b.dataset.v; for (const x of g.querySelectorAll('button')) x.classList.toggle('on', x === b); note();
   };
@@ -11298,15 +11304,20 @@ function vPlay() {
   drawOpen(); LEAVERS.add(OPEN.listen(drawOpen));
   $('#go').onclick = () => {
     S.meta.coachPrefs = pref; saveMeta();
-    coachGame({ color: pref.color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : pref.color, mode: pref.mode, routine: pref.routine === 'on', clock: pref.clock && pref.clock !== 'off' ? pref.clock : null });
+    coachGame({ color: pref.color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : pref.color, mode: pref.mode, asks: pref.asks, clock: pref.clock && pref.clock !== 'off' ? pref.clock : null });
   };
 }
 const shortEv = r => ({ b: r.b, l: r.l.slice(0, 2).map(x => ({ ...x, pv: (x.pv || []).slice(0, 12) })) }); // an evaluation as a kept game holds it
-function coachGame({ color, mode, routine = false, clock = null, resume = null, persona = null }) { // persona: a person's bot (js/persbotui.js makePersona) in place of the engine
+function coachGame({ color, mode, asks: picked = null, clock = null, resume = null, persona = null }) { // persona: a person's bot (js/persbotui.js makePersona) in place of the engine
   enterSession(); cleanup(); paceStart('coach', 1);
   S.guard = { msg: persona ? PBT.leaveMsg : 'Leave this game? You can continue it later from Play the coach.', idle: () => !hist.slice(1).some((h, k) => new Chess(hist[k].fen).turn() === color) || OPEN.ended(here()) }; holdEngine(); // (idle: none of HIS moves made yet (a Black player's game begins with the engine's), so nothing to lose: Back leaves without asking; nor in a game that was ended on another device)
   const coached = mode === 'coached';
   const kept = resume || {}; // (all of the game so far, from whatever device: moves, clock, mistakes, the strength it began with)
+  // Questions during the game: 'off', 'few' or 'every' (js/level.js askThreat). A game kept before this choice has only `routine`; a game
+  // against a person's bot has no "every".
+  let hinting = false; // (the menu offers the engine's move)
+  let asks = resume ? kept.asks || (kept.routine ? 'every' : 'few') : persona ? ((S.meta.coachPrefs || {}).asks === 'off' ? 'off' : 'few') : picked || 'few';
+  let askedAt = kept.askedAt ?? null, openAsk = null; // the move of his the last question was on; closes the question on the screen
   const weak = persona ? null : kept.strength ? kept.strength.weak : weakElo(); // (the rating he plays this game against)
   const win = kept.strength ? kept.strength.window : coachWindow();
   LEVELS.coach = weak ? { label: 'adaptive', window: 0, multipv: 5, weak } : { label: 'adaptive', window: win };
@@ -11321,7 +11332,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
   // His place, after every move (here, and from here to his other devices: js/coachopen.js). A big mistake is kept with the lines its report needs.
   const keepGame = () => {
     if (ended) return;
-    const g = { ...here(), mode, routine, clock, myTime: CK ? Math.max(1, Math.round(shownMine())) : 0, hisTime: Math.round(hisTime), curSpent: CK ? Math.round(curSpent + (runFrom ? Date.now() - runFrom : 0)) : 0, spent: spentLog,
+    const g = { ...here(), mode, routine: asks === 'every', asks, ...(askedAt == null ? {} : { askedAt }), clock, myTime: CK ? Math.max(1, Math.round(shownMine())) : 0, hisTime: Math.round(hisTime), curSpent: CK ? Math.round(curSpent + (runFrom ? Date.now() - runFrom : 0)) : 0, spent: spentLog,
       strength: { weak, window: win }, asked, spotted, playOn, swings, checks, checksRight, prevW: Math.round(prevW * 10) / 10, met: [...metLines], ...(bookLeft ? { left: { ply: bookLeft.ply, san: bookLeft.san, bk: bookLeft.bk } } : {}), ...(offBook ? { offBook } : {}),
       ...(lesson ? { teach: lesson.P.id } : {}), ...(learned.length ? { learned } : {}), ...(emptyState(mistakes) ? {} : { usual: mistakes }), at: Date.now() };
     if (persona) { gid = persona.keep(g) || gid; return; } // a bot's game: js/persbotui.js adds the bot's own state
@@ -11428,7 +11439,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
       clearTimeout(t); end(0, 'You resigned.');
     };
   };
-  resignBar();
+  resignBar(); gameMenu(); // (a continued game can open with a question, so "Stop asking" is there from the start)
   const kingSq = () => { for (const row of new Chess(hist[hist.length - 1].fen).board()) for (const p of row) if (p && p.type === 'k' && p.color === color) return p.square; return null; };
   const safe = p => p.catch(() => ({ b: null, l: [] }));
   const stalled = retry => { carry = null; busy = false; say('The engine did not answer.', 'bad'); $('#gact').innerHTML = '<button type="button" id="eretry">Retry</button>'; $('#eretry').onclick = () => { resignBar(); say(''); retry(); }; };
@@ -11503,8 +11514,9 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     bookHere = hist.length <= 30 || lesson ? bookAt(top.fen) : null;
     teach = teaching ? teachHere(top.fen) : null;
     if (teach && hist.length > 1) keepGame(); // (a reload finds the same line)
-    if (!bookHere && bookPlan && bookPlan.plan && coached) { $('#exp').innerHTML += `<div class="helpbox"><p><b><span>Out of the book:</span> <span>${esc(bookPlan.name)}</span></b></p><p>${esc(bookPlan.plan.text)}</p></div>`; bookPlan = null; }
-    const lineNews = !!justLearned; // no threat question on this turn: its answer screen would take the "Line learned" box away
+    const planNews = !bookHere && !!(bookPlan && bookPlan.plan) && coached;
+    if (planNews) { $('#exp').innerHTML += `<div class="helpbox"><p><b><span>Out of the book:</span> <span>${esc(bookPlan.name)}</span></b></p><p>${esc(bookPlan.plan.text)}</p></div>`; bookPlan = null; }
+    const lineNews = !!justLearned; // no threat question on the turn that says a line is learned
     if (justLearned) {
       const L = justLearned, plan = coached && bookHere && L.plan ? `<p>${esc(L.plan.text)}</p>` : ''; // (out of the book, the plan is in the box above)
       $('#exp').insertAdjacentHTML('afterbegin', `<div class="helpbox" id="linelearned"><p><b><span>Line learned:</span> <bdi>${esc(L.name)}</bdi>.</b> <span>Its new moves are due for review within 30 minutes.</span></p>${plan}</div>`);
@@ -11514,12 +11526,12 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
       const P = lesson ? lesson.P : bookWhy(bookHere, hist.length - 1, [...bookHere.next][0]).P;
       if (P) { bookPlan = P; if (!pieceItem(P)) for (const N of lesson ? onTheWay(P) : [P]) metLines.add(N.id); }
     }
-    if (routine && !bookHere && myMoves() > 0) { if (!lineNews) await threatQuestion(top.fen); }
+    if (asks === 'every' && !bookHere && myMoves() > 0) { if (!lineNews) await threatQuestion(top.fen); }
     else if (coached && myMoves() > 0 && !bookHere) {
-      if (w - prevW >= 15 && w >= 60) say('Did he just blunder? Look for the punishment.', 'warn');
-      else if (mine.l.length > 1 && w >= 20 && w - winFor(mine.l[1], color) >= 20) say('Critical moment: before you move, check his checks, captures and threats at the end of your line.', 'warn');
-      const last = hist[hist.length - 1];
-      if (!lineNews && asked < 8 && hist.length >= 8 && (isLow(knownLevel()) || last.capture || last.check || Math.random() < 0.25)) await threatQuestion(top.fen); // (a beginner: every move is looked at, js/level.js askThreat decides)
+      let news = lineNews || planNews; // the coach says something else on this turn: one thing a turn
+      if (w - prevW >= 15 && w >= 60) { say('Did he just blunder? Look for the punishment.', 'warn'); news = true; }
+      else if (mine.l.length > 1 && w >= 20 && w - winFor(mine.l[1], color) >= 20) { say('Critical moment: before you move, check his checks, captures and threats at the end of your line.', 'warn'); news = true; }
+      if (hist.length >= 8) await threatQuestion(top.fen, news); // (js/level.js askThreat decides)
     }
     prompt(bookHere ? (bookHere.teach && bookHere.teach.some(P => pieceItem(P)) ? 'Your move: you know this line.' : 'Your move: this is in your repertoire.') : 'Your move.');
     if (teach) showTeach();
@@ -11530,11 +11542,27 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
   // After the book, in his first 15 moves, the menu offers the engine's move: for when he has no idea and would resign.
   // The move he makes after asking is not checked (docs/specs/2026-12-29-coach-teaches.md)
   let hintedAt = null; // the position he asked about
-  const hintRow = on => {
-    menuAdd(view, [on && ['showme', 'Show me a move']]);
-    const b = on && $('#showme'); if (!b) return;
-    b.onclick = showMove; b.querySelector('.ico').outerHTML = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS.eye}</svg>`;
-  };
+  const hintRow = on => { hinting = on; gameMenu(); };
+  // the game's own rows of the "..." menu
+  function gameMenu() {
+    const ask = !ended && asks !== 'off' && (coached || asks === 'every');
+    menuAdd(view, [hinting && ['showme', 'Show me a move'], ask && ['stopask', 'Stop asking']]);
+    for (const [id, icon, run] of [['showme', ICONS.eye, showMove], ['stopask', ICONS.quiet, stopAsking]]) {
+      const b = $(`#${id}`); if (!b) continue;
+      b.onclick = run; b.querySelector('.ico').outerHTML = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`;
+    }
+  }
+  // "Stop asking": no more questions in this game, and "Off" is the choice from now on. An open question closes.
+  function stopAsking() {
+    if (ended || asks === 'off') return;
+    asks = 'off';
+    S.meta.coachPrefs = { ...(S.meta.coachPrefs || { color: 'r', mode: 'coached' }), asks }; saveMeta(); keepGame(); gameMenu();
+    const later = openAsk ? openAsk() : busy; // true: the screen changes again before his next turn
+    const off = 'Questions are off, in this game and in new ones.';
+    // (said at once, without taking away what the screen says; said again on his next turn when the screen is about to change)
+    if (later) carry = carry ? { ...carry, html: `<p class="note">${off}</p>${carry.html || ''}` } : { t: off, cls: '' };
+    if ($('#msg').textContent) $('#exp').insertAdjacentHTML('afterbegin', `<p class="note">${off}</p>`); else say(off);
+  }
   function showMove() {
     if (busy || ended || !mine || !mine.l.length) return;
     const fen = hist[hist.length - 1].fen, best = mine.l[0].pv[0];
@@ -11556,50 +11584,49 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     board.arrow(mv.from + mv.to, 'good');
     teachNow = true; stopClock();
   }
-  // "What is he threatening?": let him move twice and see whether that wins something.
-  async function threatQuestion(fen) {
+  // "What is he threatening?": let him move twice and see whether that wins something. Asked only when it does.
+  async function threatQuestion(fen, news = false) {
     const nf = nullMoveFen(fen), low = isLow(knownLevel());
-    let threat = null, also = [];
-    if (!nf) return; // in check: "Nothing" would be false
-    if (nf) {
-      const r = await safe(engine.search(nf, { nodes: 80000, multipv: 1 })); // (no answer: no question; the game goes on)
-      if (gone()) return;
-      if (!r.l.length) return;
-      const now = atOnce(nf);
-      const d = directThreat({ nf, line: r.l[0], color, drop: winFor(mine.l[0], color) - winFor(r.l[0], color), now, king: kingSq(), low });
-      if (d.skip) return; // something is there, but not one clear piece to tap: no question, and never "Nothing"
-      threat = d.threat;
-      also = now.takes.map(t => t.to); // any piece he can take is a right tap
-    }
-    if (!askThreat(knownLevel(), threat)) return;
-    asked++;
+    const wanted = threat => askThreat({ asks, threat, coached, level: knownLevel(), asked, last: askedAt, move: myMoves(), news });
+    if (!nf || !wanted(true)) return; // (in check there is nothing to ask)
+    const r = await safe(engine.search(nf, { nodes: 80000, multipv: 1 })); // (no answer: no question; the game goes on)
+    if (gone() || !r.l.length) return;
+    const now = atOnce(nf);
+    const { threat } = directThreat({ nf, line: r.l[0], color, drop: winFor(mine.l[0], color) - winFor(r.l[0], color), now, king: kingSq(), low });
+    if (!wanted(!!threat)) return; // (nothing, or nothing with one clear piece to tap; or "Stop asking" while the engine looked)
+    const also = now.takes.map(t => t.to); // any piece he can take is a right tap
     await new Promise(resolve => {
-      prompt('What is he threatening? Tap the piece in danger.');
-      $('#gact').innerHTML = '<button type="button" class="alt" id="nothing">Nothing</button>';
+      // the question has the screen to itself; what was on it (a note on your last move) comes back after
+      const shown = [...$('#exp').childNodes], msg = [$('#msg').textContent, $('#msg').className];
+      $('#exp').replaceChildren(); say('');
+      const restore = () => { $('#exp').replaceChildren(...shown); [$('#msg').textContent, $('#msg').className] = msg; resignBar(); resolve(); };
+      prompt(threat.mate ? 'He threatens mate. Tap your king.' : 'He threatens something. Tap the piece in danger.');
+      $('#gact').innerHTML = '<button type="button" class="alt" id="showask">Show me</button>';
       const off = board.onTap(sq => answer(sq));
-      $('#nothing').onclick = () => answer(null);
-      function answer(sq) {
-        off();
-        const right = threat ? sq === threat.sq || (!threat.mate && also.includes(sq)) : sq === null;
-        if (right) { spotted++; sfx.good(); } else sfx.bad();
-        if (threat) board.arrow(threat.uci, 'bad');
-        if (threat && threat.sq) board.mark(threat.sq, 'hint');
-        say(right ? 'Spotted.' : 'Not quite.', right ? 'ok' : 'bad');
-        $('#exp').innerHTML = `<p>${threat ? (threat.mate ? `He threatens mate, starting with ${esc(threat.san)}.` : `He threatens ${esc(threat.san)}, winning ${threat.more ? 'material' : `your ${PIECE_NAME[threat.piece]} on ${threat.sq}`}.`) : 'Nothing direct: he doesn\'t threaten to win anything or mate. Still ask what his last move changed.'}</p>`;
+      openAsk = () => { openAsk = null; off(); restore(); return false; };
+      $('#showask').onclick = () => answer(null);
+      function answer(sq) { // sq null: "Show me" (asked, not spotted; no verdict and no sound)
+        off(); openAsk = null;
+        const right = sq != null && (sq === threat.sq || (!threat.mate && also.includes(sq)));
+        asked++; askedAt = myMoves(); if (right) spotted++;
+        keepGame(); prompt(''); // (the instruction is done with: one word, one sentence, Continue)
+        if (sq != null) { if (right) sfx.good(); else sfx.bad(); say(right ? 'Spotted.' : 'Not quite.', right ? 'ok' : 'bad'); }
+        board.arrow(threat.uci, 'bad'); if (threat.sq) board.mark(threat.sq, 'hint');
+        $('#exp').innerHTML = `<p>${threat.mate ? `He threatens mate, starting with ${esc(threat.san)}.` : `He threatens ${esc(threat.san)}, winning ${threat.more ? 'material' : `your ${PIECE_NAME[threat.piece]} on ${threat.sq}`}.`}</p>`;
         $('#gact').innerHTML = '<button type="button" id="cont">Continue</button>';
         $('#cont').onclick = async () => {
           board.clearArrows(); board.clearMarks('hint');
           await board.set(fen, false); board.lastMove(hist[hist.length - 1].uci);
-          $('#exp').innerHTML = ''; say(''); resignBar(); resolve();
+          restore();
         };
       }
     });
   }
-  // the thinking routine, checked: after your move, say what he can take (or "Safe"); the engine checks your answer
+  // "Every move": after your move, say what he can take (or "Safe"); the engine checks your answer
   const pieceOn = (fen, sq) => new Chess(fen).get(sq);
   board.onMove = async (uci, san, mv) => {
     if (busy || ended) return;
-    if (!routine || bookHere || hintedAt === hist[hist.length - 1].fen) return commit(uci, san, mv);
+    if (asks !== 'every' || bookHere || hintedAt === hist[hist.length - 1].fen) return commit(uci, san, mv);
     busy = true; board.disable(); moveSound(mv);
     const before = hist[hist.length - 1].fen, after = board.fen();
     const replyP = new Chess(after).isGameOver() ? Promise.resolve(null) : safe(engine.search(after, { nodes: 120000, multipv: 5 }));
@@ -11609,8 +11636,13 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     let done = false;
     const off = board.onTap(sq => { const p = pieceOn(after, sq); if (p && p.color === color) answer(sq); });
     $('#safe').onclick = () => answer(null);
+    openAsk = () => { // "Stop asking" with the check open: the move is played, unchecked
+      openAsk = null; done = true; off(); say(''); resignBar();
+      replyP.then(r => { if (!gone()) { busy = false; commit(uci, san, mv, true, r); } });
+      return true;
+    };
     async function answer(sq) {
-      if (done) return; done = true; off();
+      if (done) return; done = true; off(); openAsk = null;
       const r = await replyP; if (gone()) return;
       let danger = null, line = null, dangerLine = null, more = false;
       if (r && r.l.length) {
@@ -11758,7 +11790,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     // lines from your repertoire you met but haven't learned: they go first in your openings queue
     const toLearn = [...metLines].map(pieceById).filter(P => P && !pieceItem(P));
     if (toLearn.length) queueFirst(toLearn.map(P => P.id));
-    if (routine && first) { rec.checks = (rec.checks || 0) + checks; rec.checksRight = (rec.checksRight || 0) + checksRight; saveMeta(); }
+    if (checks && first) { rec.checks = (rec.checks || 0) + checks; rec.checksRight = (rec.checksRight || 0) + checksRight; saveMeta(); }
     prompt(text);
     say(score === 1 ? 'Won' : score === 0 ? 'Lost' : 'Draw', score === 1 ? 'ok' : score === 0 ? 'bad' : '');
     const done = learned.map(pieceById).filter(Boolean);
@@ -11766,7 +11798,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     const opening = bookTree || bookLeft || done.length ? `<div class="helpbox ${bookLeft ? 'warn' : ''}"><p><b>Opening</b></p><p>${bookLeft ? `You left your repertoire at move ${Math.floor(bookLeft.ply / 2) + 1} with ${esc(bookLeft.san)}. Your line is ${esc(bookLeft.bk)}.` : 'You stayed in your repertoire as long as it went.'}</p>
       ${done.length ? `<p id="learnedhere"><span>Lines learned in this game:</span> ${done.map(P => `<bdi>${esc(P.name)}</bdi>`).join('; ')}.</p>` : ''}
       ${toLearn.length ? `<p><span>Lines you met that you haven't learned yet:</span> ${toLearn.map(P => `<bdi>${esc(P.name)}</bdi>`).join('; ')}. <span>They are now first in your openings plan.</span></p><div class="row"><button type="button" class="alt" id="learnmet"><span>Learn</span> <bdi>${esc(toLearn[0].name)}</bdi></button></div>` : ''}</div>` : '';
-    $('#exp').innerHTML = `${opening}${coached && asked ? `<p>Threats spotted: <b>${spotted} of ${asked}</b>.</p>` : ''}${routine && checks ? `<p>Blunder checks right: <b>${checksRight} of ${checks}</b>.</p>` : ''}
+    $('#exp').innerHTML = `${opening}${asked ? `<p>Threats spotted: <b>${spotted} of ${asked}</b>.</p>` : ''}${checks ? `<p>Blunder checks right: <b>${checksRight} of ${checks}</b>.</p>` : ''}
       ${row ? `<div class="list"><button type="button" class="item" id="usualrow" data-vk="${row.kind}"><span>${esc(row.text)}</span></button></div>` : ''}
       ${persona ? personEnd() : `<p>Next game the engine plays ${coachStrength()}.</p>`}${clockReport()}
       ${top.length ? `<h3 style="margin:14px 0 8px">Your biggest swings</h3><div class="list">${top.map((sw, i) => `<button type="button" class="item" data-sw="${i}"><span><b>${esc(sw.san)}</b> <small>instead of ${esc(sw.bestSan)}</small></span><span class="tag loss">−${Math.round(sw.drop)}%</span></button>`).join('')}</div><div id="swing"></div>` : '<p>No big swings: a clean game.</p>'}

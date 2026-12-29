@@ -3,7 +3,8 @@
 // game is not offered as unfinished again, it is in none of his games (S.games), and it can be deleted. Phone and computer, English and Hebrew, on
 // the fake database of e2e/fakefb.mjs. Then a game against a person's bot (Chess.com mocked, e2e/persbot.mjs): its end screen, the Firestore
 // writes of one kept game, shared as "Bot" (sheet, PGN, file name, link page), "Review again", and one game ended in two tabs.
-// First, a mistake of a kind that is one of his usual ones (js/usual.js): said once a game, kept through a reload, one row at the end;
+// "What is he threatening?": asked on a real threat only (right tap, wrong tap, Show me), "Stop asking" and "Every move".
+// Then, a mistake of a kind that is one of his usual ones (js/usual.js): said once a game, kept through a reload, one row at the end;
 // on a slow phone the stop does not wait for the count of his weak spots.
 //   CT_E2E=coachkeep node e2e/run.mjs   (CT_ONLY=phone-en,phone-he,computer-en,computer-he)   CT_SHOTS=<dir>: screenshots
 import { mkdirSync } from 'node:fs';
@@ -26,6 +27,7 @@ export async function coachkeep({ url, browser }) {
     const dev = `${phone ? 'phone' : 'computer'}-${lang}`, en = lang === 'en';
     if (only && !only.includes(dev)) continue;
     const check = (name, ok, info = '') => { if (!ok) fails.push(`${dev} ${name}: ${String(info).slice(0, 300)}`); console.log(`${ok ? 'ok  ' : 'FAIL'} ${dev} ${name}${ok ? '' : '  <= ' + String(info).slice(0, 300)}`); return ok; };
+    await questions({ url, browser, phone, lang, dev, check, dir });
     await usual({ url, browser, phone, lang, dev, check, dir });
     if (phone) await usualSpeed({ url, browser, lang, check });
     const db = await dbServer(0, { meta: { v: 1, ccUser: 'test_player', xp: { total: 0 }, startedAt: Date.now() - 20 * 864e5, introDone: true }, games: {}, reviews: {}, deck: {} });
@@ -158,6 +160,95 @@ const usualGames = () => Array.from({ length: 12 }, (_, k) => {
 
 // The first mistake of a game on a slow phone (4 times slower), the page just loaded: his weak spots are counted while he plays, never in the stop
 // (counted there, the stop froze for 1.4 s on the shipped games).
+// White to move in all three. A knight of his is attacked by a pawn; Black threatens mate on f2; nothing is threatened.
+const HANGS = 'Nf3 e5 h3 e4 a3 d6 b3 Nc6', MATE = 'h3 e5 a3 Bc5 a4 Nc6 h4 Qf6', QUIET = 'Nf3 Nf6 g3 g6 Bg2 Bg7 O-O O-O';
+
+async function questions({ url, browser, phone, lang, dev, check, dir }) {
+  const en = lang === 'en';
+  const { page, ctx, close } = await launch({ phone, lang, baseURL: url, browser });
+  await ctx.route(/^https?:\/\/([^/]*\.)?(chess\.com|lichess\.org|lichess\.ovh)\//, r => r.abort());
+  const errs = errors(page), sleep = ms => page.waitForTimeout(ms);
+  const snap = name => page.screenshot({ path: join(dir, `coachkeep-ask-${name}-${dev}.png`) });
+  const txt = sel => page.$eval(sel, x => x.innerText.replace(/\s+/g, ' ').trim()).catch(() => '');
+  const has = async sel => !!(await page.$(sel));
+  const english = async name => { if (!en) { const left = (await visibleEnglish(page, [], '#view')).filter(x => !/^[\w+#=.-]+$/.test(x) && !/engine about \d+ · /.test(x)); check(`ask ${name}: no English left`, !left.length, JSON.stringify(left.slice(0, 5))); } };
+  const ready = () => page.waitForFunction(() => window.__tb?.inputOn, null, { timeout: 90000 });
+  const question = () => page.waitForSelector('#showask', { timeout: 90000 });
+  const tap = async sq => { await page.click(`#b rect[data-square="${sq}"]`, { force: true }); await page.waitForSelector('#cont', { timeout: 10000 }); await sleep(500); };
+  const counted = () => page.evaluate(() => { const k = Object.keys(localStorage).find(x => x.startsWith('coachSave:')), g = JSON.parse(localStorage.getItem(k) || 'null'); return g && `${g.spotted}/${g.asked} ${g.asks}`; });
+  let key = null;
+  // continue an unfinished coached game at `sans`, as kept on this device
+  const cont = async (sans, asks = 'few') => {
+    await page.evaluate(([k, sans, asks]) => { for (const x of Object.keys(localStorage)) if (/^(ctCoach|coachSave):/.test(x)) localStorage.removeItem(x);
+      localStorage.setItem(k, JSON.stringify({ gid: `q${Date.now().toString(36)}`, color: 'w', sans: sans.split(' '), mode: 'coached', asks, prevW: 100, at: Date.now() })); }, [key, sans, asks]);
+    await page.goto('about:blank'); await openApp(page, 'play'); await page.click('#resume');
+    await page.waitForFunction(() => window.__tb, null, { timeout: 60000 });
+  };
+  try {
+    await openApp(page, 'play'); await page.waitForSelector('#go', { timeout: 30000 });
+    check('ask: "A few" is the choice to begin with', await page.$eval('.chips[data-g="asks"] .on', x => x.dataset.v) === 'few');
+    for (const v of ['every', 'off', 'few']) { await page.click(`.chips[data-g="asks"] [data-v="${v}"]`); await page.$eval('#asknote', x => x.scrollIntoView({ block: 'center' })); await sleep(500); await english(`setup ${v}`); await snap(`setup-${v}`); }
+    for (const [g, v] of [['color', 'w'], ['mode', 'coached'], ['clock', 'off']]) await page.click(`.chips[data-g="${g}"] [data-v="${v}"]`);
+    await page.click('#go'); await ready();
+    await page.evaluate(() => window.__tb.handle({ type: 'validateMoveInput', squareFrom: 'e2', squareTo: 'e4' }));
+    await page.waitForFunction(() => Object.keys(localStorage).some(x => x.startsWith('coachSave:')), null, { timeout: 60000 });
+    key = await page.evaluate(() => Object.keys(localStorage).find(x => x.startsWith('coachSave:')));
+
+    await cont(QUIET); await ready(); await sleep(1500);
+    check('ask: nothing threatened, nothing asked', !(await has('#showask')) && !(await has('#cont')) && await page.evaluate(() => window.__tb.inputOn));
+
+    await cont(HANGS); await question(); await sleep(500);
+    check('ask: it says why, with one quiet button and no "Nothing"', (await txt('#prompt')).length > 0 && !(await has('#nothing')) && await page.$$eval('#gact button', b => b.length === 1 && b[0].classList.contains('alt')), await txt('#gact'));
+    if (en) check('ask: the words', await txt('#prompt') === 'He threatens something. Tap the piece in danger.', await txt('#prompt'));
+    await english('question'); check('ask: no sideways scroll', (await noHorizontalScroll(page)).ok);
+    await snap('question');
+    await tap('f3');
+    check('ask: the right tap is spotted', await counted() === '1/1 few' && (!en || (await txt('#msg') === 'Spotted.' && /He threatens exf3/.test(await txt('#exp')))), `${await counted()} ${await txt('#msg')} ${await txt('#exp')}`);
+    await english('spotted'); await snap('spotted');
+    await page.click('#cont'); await ready();
+
+    await cont(HANGS); await question(); await tap('a1');
+    check('ask: a wrong tap is not', await counted() === '0/1 few' && (!en || await txt('#msg') === 'Not quite.'), `${await counted()} ${await txt('#msg')}`);
+    await english('wrong'); await snap('wrong');
+    await page.click('#cont'); await ready();
+    await page.click('#resign'); await page.click('#resign'); await page.waitForSelector('#again', { timeout: 20000 }); await sleep(600);
+    if (en) check('ask: the end counts it', /Threats spotted: 0 of 1/.test(await txt('#exp')), await txt('#exp'));
+
+    await cont(MATE); await question(); await sleep(500);
+    if (en) check('ask: a mate threat asks for the king', await txt('#prompt') === 'He threatens mate. Tap your king.', await txt('#prompt'));
+    await english('mate question'); await snap('mate-question');
+    await page.click('#showask'); await page.waitForSelector('#cont', { timeout: 10000 }); await sleep(500);
+    check('ask: "Show me" shows it, not spotted and no verdict', await counted() === '0/1 few' && await txt('#msg') === '' && (!en || /He threatens mate, starting with Qxf2/.test(await txt('#exp'))), `${await counted()} ${await txt('#msg')} ${await txt('#exp')}`);
+    await english('shown'); await snap('shown');
+    await page.click('#cont'); await ready();
+
+    // "Stop asking", with the question open
+    await cont(HANGS); await question();
+    await page.click('.topbar .tmb'); await page.waitForSelector('.tsheet #stopask', { state: 'visible', timeout: 10000 }); await sleep(300);
+    await english('menu'); await snap('menu');
+    await page.click('.tsheet #stopask'); await ready(); await sleep(600);
+    check('ask: "Stop asking" closes the question', !(await has('#showask')) && !(await has('#cont')) && !(await has('.tsheet #stopask')));
+    check('ask: ... saves "Off", in this game too', await page.evaluate(() => window.__ct.S.meta.coachPrefs.asks) === 'off' && await counted() === '0/0 off', await counted());
+    if (en) check('ask: ... and says so in one line', /Questions are off, in this game and in new ones\./.test(await txt('#view .panel')), await txt('#view .panel'));
+    await english('stopped'); await snap('stopped');
+    await page.click('#resign'); await page.click('#resign'); await page.waitForSelector('#again', { timeout: 20000 }); await sleep(600);
+    check('ask: no line at the end when nothing was asked', !(await page.$$eval('#exp p b', x => x.some(y => / of | מתוך /.test(y.parentElement.innerText) && /Threats|איומים/.test(y.parentElement.innerText)))), await txt('#exp'));
+    await page.click('#again'); await page.waitForSelector('#go', { timeout: 30000 });
+    check('ask: the next game starts at "Off"', await page.$eval('.chips[data-g="asks"] .on', x => x.dataset.v) === 'off');
+
+    // "Every move": the question before the move, "what can he win?" after it
+    await cont(HANGS, 'every'); await question();
+    await page.click('#showask'); await page.waitForSelector('#cont', { timeout: 10000 }); await page.click('#cont'); await ready();
+    await page.evaluate(() => window.__tb.handle({ type: 'validateMoveInput', squareFrom: 'f3', squareTo: 'h2' }));
+    await page.waitForSelector('#safe', { timeout: 90000 }); await sleep(500);
+    await english('every, after the move'); await snap('every-safe');
+    await page.click('#safe'); await ready();
+    check('ask: "Every move" goes on after "Safe"', await counted() === '0/1 every', await counted());
+    check('ask: no page errors', !errs.list.filter(e => !/Failed to load resource|ERR_FAILED/.test(e)).length, errs.list.join(' | '));
+  } catch (e) { check('ask: ran to the end', false, e.message.split('\n')[0]); await snap('crash').catch(() => {}); }
+  await close();
+}
+
 async function usualSpeed({ url, browser, lang, check }) {
   const { page, ctx, close } = await launch({ phone: true, lang, baseURL: url, browser });
   await ctx.route(/^https?:\/\/([^/]*\.)?(chess\.com|lichess\.org|lichess\.ovh)\//, r => r.abort());

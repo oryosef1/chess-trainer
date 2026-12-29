@@ -47,7 +47,7 @@ const PAGES = [
   'Not loaded', 'Could not load this page. Check the connection and try again.',
   'No blunders from your games are waiting. Import more games, or come back when reviews are due.', 'Before you press Play', 'Preparing your positions…',
   'Your weak spot', 'Nothing left here', 'Time is up.', 'Three mistakes.', 'No more puzzles at this level.', 'Nothing left here right now', 'Stay', 'Leave',
-  'Blunder check first.', 'Checking your line…', 'Unfinished game', 'Continue it', 'Discard', 'What is he threatening? Tap the piece in danger.',
+  'Blunder check first.', 'Checking your line…', 'Unfinished game', 'Continue it', 'Discard', 'He threatens something. Tap the piece in danger.', 'Questions are off, in this game and in new ones.',
   'Play it anyway', 'Your biggest swings', 'Your clock', 'Loading puzzles…', 'Coming soon', 'No endgame mistakes yet', 'All endgames', 'Set up a position',
   'No weeks yet. Each week shows here after you import its games.', 'No game found in this text.', 'An import is already running. Wait for it to finish.', 'Loading your games…', 'Opening offline…',
 ];

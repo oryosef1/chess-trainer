@@ -58,7 +58,7 @@ export async function level({ url, browser: given } = {}) {
       await page.click('#go');
       for (let k = 0, moved = 0; k < 20 && moved < 5; k++) { // (a few moves; whatever the coach stops with is answered)
         await page.waitForFunction(() => (window.__tb && window.__tb.inputOn) || document.querySelector('#gact button:not(#resign)'), null, { timeout: 90000 });
-        if (await page.$('#nothing')) { await shot(`play-threat-${k}`); await page.click('#nothing'); await sleep(500); await shot(`play-threat-${k}-said`); continue; }
+        if (await page.$('#showask')) { await shot(`play-threat-${k}`); await page.click('#showask'); await sleep(500); await shot(`play-threat-${k}-said`); continue; }
         if (await page.$('#gact button:not(#resign)')) { await page.click('#gact button:not(#resign)'); await sleep(900); continue; }
         const done = await page.evaluate(() => {
           const tb = window.__tb, ms = tb.chess.moves({ verbose: true }), want = ['e4', 'Nf3', 'Bc4', 'd3', 'Nc3', 'h3'];

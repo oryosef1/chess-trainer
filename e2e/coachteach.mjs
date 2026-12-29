@@ -229,12 +229,12 @@ export async function coachteach({ url, browser: given } = {}) {
       await follow(dead, { stop: 1 });
       check((await learnState(dead)).cards.length === 2, 'and the game goes on');
 
-      /* the turn that says the line is learned asks nothing else (the dice would ask a threat question on every turn out of the book) */
+      /* the turn that says the line is learned asks nothing else */
       const quiet = await open({ init: () => { Math.random = () => 0.05; } });
       await start(quiet);
       await follow(quiet);
       const q = await state(quiet);
-      check(!!q.learned && !(await quiet.$('#nothing')), 'the learned line stays on the screen, with no question over it', JSON.stringify(q));
+      check(!!q.learned && !(await quiet.$('#showask')), 'the learned line stays on the screen, with no question over it', JSON.stringify(q));
 
       /* as Black: a game resumed at his first move */
       const black = await open();

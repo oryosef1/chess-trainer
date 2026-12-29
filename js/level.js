@@ -79,9 +79,17 @@ export function missRun(level) {
 }
 
 // ---------- "What is he threatening?" (the coach's game) ----------
-export const NOTHING_ASK = 0.1; // for a beginner, how often it is asked when there is nothing
-// whether to ask now. A beginner is asked whenever there is a threat and seldom when there is none, so the question gives nothing away.
-export const askThreat = (level, threat, rnd = Math.random) => !isLow(level) || !!threat || rnd() < NOTHING_ASK;
+// Asked only when he really threatens something clear (js/truth.js directThreat). `asks` is the player's choice: 'off'; 'few' (at most `max`
+// a game, at least `gap` of his own moves apart, and not on a turn where the coach says something else); 'every' (each threat, no limit).
+export const askLimits = level => (isLow(level) ? { max: 6, gap: 3 } : { max: 3, gap: 5 });
+// threat: there is one to ask about. news: the coach says something else on this turn. asked: questions so far in this game;
+// last: the move of his the latest one was on (null: none); move: this one.
+export function askThreat({ asks = 'few', threat = true, coached = true, level = null, asked = 0, last = null, move = 0, news = false }) {
+  if (asks === 'off' || !threat) return false;
+  if (asks === 'every') return true;
+  const { max, gap } = askLimits(level);
+  return coached && !news && asked < max && (last == null || move - last >= gap);
+}
 
 // ---------- verdicts ----------
 export const KEEPS_WIN = 75, LOSES_LITTLE = 10, WINNING = 70, NOT_WINNING = 60; // win %

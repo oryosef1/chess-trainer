@@ -166,7 +166,8 @@ export function otherLineWith(pieces, P0, fen, san, mine) {
 // "What is he threatening?" in a game against the coach: what he would do if he could move now. `nf` is the position with him to move, `line` the
 // engine's best line there, `drop` what it costs `color` in win chance, `now` what the board itself shows (atOnce of js/weakbot.js).
 // -> { threat: { uci, san, sq, piece, more } | { uci, san, sq, mate } | null (nothing there) } | { skip: true } (something is there, but no one clear
-// piece to tap). A piece he can take is a threat also in a game that is decided already: "Nothing" is said only when the board has nothing.
+// piece to tap). A piece he can take is a threat also in a game that is decided already: `null` only when the board has nothing. The coach asks
+// only when there is a threat.
 export function directThreat({ nf, line, color, drop, now, king, low = false }) {
   const play = u => { try { return new Chess(nf).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] ? 'q' : undefined }); } catch (e) { return null; } };
   const take = u => { const q = u.slice(0, 4) + (u[4] ? 'q' : ''), m = play(q); return { uci: q, san: m.san, sq: m.to, piece: m.captured, more: takesMore(nf, q) }; }; // (a pawn that takes on the last rank becomes a queen)

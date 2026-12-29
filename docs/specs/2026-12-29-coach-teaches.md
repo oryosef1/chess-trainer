@@ -19,8 +19,8 @@ lesson in Openings. Code: `coachGame` in `js/app.js`, the pure parts in `js/coac
 
 When no move of yours is left in the line (the opponent may still have its last one to play, and you may leave before it) it is marked exactly as the lesson marks it: both call `keepLearned` (the `k-<id>` marker, the move
 cards, the day count, XP), for the line and for the shorter lines wholly contained in it. The coach says "Line learned: <name>. Its new moves
-are due for review within 30 minutes.", then the plan, and the game goes on. That turn asks no threat question, whose answer screen would take
-the message away. A line is marked only when every move of yours in it has a card: known before, or taught or played in this game. Where another
+are due for review within 30 minutes.", then the plan, and the game goes on. That turn asks no threat question (one thing a turn).
+A line is marked only when every move of yours in it has a card: known before, or taught or played in this game. Where another
 move order passed one of its moves by, it is not marked: the cards are kept and the line goes first in the openings queue. When your
 repertoire goes on into a longer line, its next move is shown at the same time, with its reason above those two. The end screen lists the lines learned in the game; "Lines you
 met that you haven't learned yet" lists only the rest. There is no limit on lines per day.
@@ -44,7 +44,7 @@ and one quiet).
 
 ## Unchanged
 
-Exam mode, games against a person's bot, a player with no repertoire, and the danger check of "Thinking routine" (none on book moves). A
+Exam mode, games against a person's bot, a player with no repertoire, and the danger check of "Every move" (the menu choice "Questions during the game"; none on book moves). A
 taught move is never called a blunder or a mistake. When the engine does not answer after a taught move, Retry shows the move again.
 
 ## Tests

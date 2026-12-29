@@ -74,7 +74,7 @@ test('a capture that also goes after more is not described by what it takes', ()
   assert.ok(!takesMore('6k1/8/5r2/3q4/8/2N5/8/6K1 w - - 0 1', 'c3d5'));
 });
 
-test('"What is he threatening?": a piece he can take is a threat also in a lost game, and "Nothing" is said only when nothing is there', () => {
+test('"What is he threatening?": a piece he can take is a threat also in a lost game, and nothing is asked when nothing is there', () => {
   const at = (moves, line, drop, o = {}) => { const c = new Chess(); for (const s of moves.split(' ')) c.move(s); const nf = nullMoveFen(c.fen()); return directThreat({ nf, line, color: c.turn(), drop, now: atOnce(nf), king: 'g8', ...o }); };
   const G = 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nxc6 bxc6 Bc4 Bg7 O-O d6 Nc3 Nf6 e5 Ng4 exd6 O-O Bf4 e5 Bg3 Qg5 d7';
   // the pawn on d7 takes the bishop on c8: Black is losing anyway, so it changes the win chance by 2 only
