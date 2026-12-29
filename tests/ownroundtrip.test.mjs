@@ -98,7 +98,8 @@ test('Save as PGN and back: the same lines and names, but where the file has two
         // where the file itself has two moves of the side in one position (lines meet there by another move order), one of them is asked
         // and the other counts too: a line with that other move is not a line of its own (spec, "Two answers in one position?")
         const answers = list => { const m = new Map(); for (const P of list) { const mv = P.moves.split(' '), { pos } = walkPiece(P); for (let i = side === 'w' ? 0 : 1; i < mv.length; i += 2) (m.get(pos[i]) || m.set(pos[i], new Set()).get(pos[i])).add(mv[i]); } return m; };
-        const before = answers(parts.flatMap(x => x.P)), kept = answers(after);
+        // (kept: in this page's own trees, as before is; a built-in line of the other page that transposes here was not brought by this file)
+        const before = answers(parts.flatMap(x => x.P)), kept = answers([...back].filter(([k]) => page.includes(k) && (e4 || k !== 'najdorf')).flatMap(([, s]) => s.P));
         const twoInOne = P => { const mv = P.moves.split(' '), { pos } = walkPiece(P); return mv.some((san, i) => i % 2 === (side === 'w' ? 0 : 1) && before.get(pos[i]).size > 1 && !kept.get(pos[i])?.has(san)); };
         for (const P of parts.flatMap(x => x.P)) {
           const want = own(side, P.moves);

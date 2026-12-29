@@ -2424,6 +2424,110 @@ export const DPIECES = [
    ],
    "answer": 0
   }
+ },
+ {
+  "id": "d-slav-bg5",
+  "group": "Against 2.c4: the Slav",
+  "name": "3.Nc3 Nf6 4.Bg5 Ne4",
+  "requires": [
+   "d-slav-nc3"
+  ],
+  "moves": "d4 d5 c4 c6 Nc3 Nf6 Bg5 Ne4 Nxe4 dxe4 e3 Qa5+ Qd2 Qxg5",
+  "from": 6,
+  "why": {
+   "Ne4": "Hit the bishop and the c3 knight at once.",
+   "dxe4": "Take back with the pawn. On e4 it takes d3 and f3 away from White's pieces.",
+   "Qa5+": "Check from a5: along the fifth rank your queen also sees the bishop on g5.",
+   "Qxg5": "Take the bishop. You are a piece ahead."
+  },
+  "quiz": {
+   "before": "Qa5+",
+   "q": "White played 6.e3 and his bishop is still on g5. What do you see?",
+   "mark": [
+    "a5",
+    "e1",
+    "g5"
+   ],
+   "options": [
+    {
+     "san": "Qa5+",
+     "t": "Qa5+, check and attack",
+     "why": "Right. The queen gives check and attacks the bishop at the same time."
+    },
+    {
+     "san": "h6",
+     "t": "h6, asking the bishop",
+     "why": "The bishop just steps back to h4, and the chance is gone."
+    },
+    {
+     "san": "Bf5",
+     "t": "Bf5, developing",
+     "why": "A normal move, but it gives White time to save the bishop."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "You are a piece up, so there is no hurry. If h4 attacks your queen, step back to f6 or g6. Develop the rest of your pieces, castle and trade.",
+   "q": "Why does ...Qa5+ win a piece?",
+   "options": [
+    "It gives check and attacks the g5 bishop at once",
+    "It attacks the white queen on d1",
+    "It threatens mate"
+   ],
+   "answer": 0
+  }
+ },
+ {
+  "id": "d-slav-3e3",
+  "group": "Against 2.c4: the Slav",
+  "name": "3.e3 Bf5",
+  "requires": [
+   "d-slav"
+  ],
+  "moves": "d4 d5 c4 c6 e3 Bf5 Nc3 e6 Nf3 Nf6",
+  "from": 4,
+  "why": {
+   "Bf5": "e3 shut White's own c1 bishop in. Get yours out before you play ...e6.",
+   "e6": "Now ...e6: your bishop is already outside the pawn chain, and d5 has support.",
+   "Nf6": "Develop and control e4. This is the same position as after 3.Nf3 Nf6 4.e3 Bf5 5.Nc3 e6."
+  },
+  "quiz": {
+   "before": "Bf5",
+   "q": "White played 3.e3, shutting in his c1 bishop. What do you do with yours?",
+   "mark": [
+    "c8",
+    "f5"
+   ],
+   "options": [
+    {
+     "san": "Bf5",
+     "t": "Bf5, out before ...e6",
+     "why": "Right. The bishop is active, and after ...e6 your pawns are solid."
+    },
+    {
+     "san": "Bg4",
+     "t": "Bg4, towards the queen",
+     "why": "4.Qxg4 wins the bishop: the queen sees g4 from d1."
+    },
+    {
+     "san": "b5",
+     "t": "b5, grabbing space",
+     "why": "The b5 pawn has no good defender: after 4.cxd5 cxd5 5.Bxb5+ you are a pawn down."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Play ...Nbd7, ...Be7 or ...Bd6 and castle. If Qb3 hits b7, ...Qb6 or ...Qc7 guards it. If Nh4 goes after your bishop, step back to g6 and take back with the h-pawn.",
+   "q": "Why does the bishop come out before ...e6?",
+   "options": [
+    "After ...e6 it would be shut in behind your pawns",
+    "It wins a pawn",
+    "It gives check"
+   ],
+   "answer": 0
+  }
  }
 ];
-export const DORDER = ["d-trunk","d-london","d-london-qb3","d-slav","d-slav-main","d-slav-main-qe2","d-slav-main-nh4","d-slav-ne5","d-slow","d-slow-bd2","d-slow-bd3","d-nf3","d-nf3-bg5","d-nf3-g3","d-nf3-bf4","d-nf3-c4","d-london-nf3","d-london-nf3-bb5","d-c4","d-reti","d-colle","d-colle-nc3","d-stonewall","d-e3","d-g3","d-london-nc3","d-slav-exch","d-slav-exch-nf3","d-slav-exch-qb3","d-slav-nc3","d-slav-qc2","d-slav-g3","d-slav-g3-e6","d-slav-geller","d-slav-geller2","d-slav-e3","d-slav-e3-bb7","d-bdg","d-jobava","d-veresov","d-colle-c4","d-c4-e4","d-c4-nc3","d-c4-b3","d-reti-c4","d-bird","d-larsen"];
+export const DORDER = ["d-trunk","d-london","d-london-qb3","d-slav","d-slav-main","d-slav-main-qe2","d-slav-main-nh4","d-slav-ne5","d-slow","d-slow-bd2","d-slow-bd3","d-nf3","d-nf3-bg5","d-nf3-g3","d-nf3-bf4","d-nf3-c4","d-london-nf3","d-london-nf3-bb5","d-c4","d-reti","d-colle","d-colle-nc3","d-stonewall","d-e3","d-g3","d-london-nc3","d-slav-exch","d-slav-exch-nf3","d-slav-exch-qb3","d-slav-nc3","d-slav-bg5","d-slav-3e3","d-slav-qc2","d-slav-g3","d-slav-g3-e6","d-slav-geller","d-slav-geller2","d-slav-e3","d-slav-e3-bb7","d-bdg","d-jobava","d-veresov","d-colle-c4","d-c4-e4","d-c4-nc3","d-c4-b3","d-reti-c4","d-bird","d-larsen"];

@@ -10,7 +10,7 @@ const GROUPS = {
   'Alapin: 2.c3 d5': ['ad-alapin', 'ad-alapin-2', 'ad-alapin-e5', 'ad-alapin-nf3', 'ad-alapin-dxc5'],
   'Closed Sicilian: 2.Nc3 Nc6 3.g3 or 3.f4': ['ad-closed', 'ad-gp', 'ad-closed-oo', 'ad-closed-nge2'],
   "King's Indian Attack: 2.d3": ['ad-d3', 'ad-d3-f4'],
-  'Other second moves: 2.Bc4, 2.b3, 2.b4': ['ad-2bc4', 'ad-2b3', 'ad-2b4'],
+  'Other second moves: 2.Bc4, 2.b3, 2.b4': ['ad-2bc4', 'ad-2b3', 'ad-2b4', 'ad-2bc4-nc3'],
 };
 const play = (moves) => { const c = new Chess(); for (const m of moves.split(' ')) assert.ok(c.move(m), `${m} in ${moves}`); return c; };
 
@@ -21,7 +21,7 @@ test('Anti-Sicilians: five groups with the lines that belong to them, all in the
   }
   assert.ok(!byId.has('ad-2f4') && !DRORDER.includes('ad-2f4'), 'one move per position: 2...Nc6 replaces 2...d5 against 2.f4');
   assert.deepEqual([...DRORDER].sort(), DRPIECES.map(P => P.id).sort());
-  assert.equal(DRPIECES.length, 65);
+  assert.equal(DRPIECES.length, 69);
   for (const g of Object.keys(GROUPS)) assert.ok(DRPIECES.findIndex(P => P.group === g) >= 0);
   for (const [g, ids] of Object.entries(GROUPS)) for (const id of ids) assert.ok(BINI_DRPIECES.some(P => P.id === id), `the second profile shares ${id} (${g})`);
 });
