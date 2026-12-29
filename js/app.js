@@ -11279,28 +11279,33 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
   const queueFirst = ids => { S.meta.learnFirst = [...new Set([...ids, ...(S.meta.learnFirst || [])])].slice(0, 20); saveMeta(); };
   const onTheWay = P => [...TEACH.contained(treeOf(P).P, P).filter(N => !pieceItem(N)).sort((a, b) => halfMoves(a) - halfMoves(b)), P]; // it, after the shorter lines in it
   const lineWhy = (P, ply, san) => fullWhy(P)[san] || (P.own || P.cut ? `Your line plays ${TEACH.moveName(ply, san)}.` : '');
-  // the line being learned: the one already begun while the game follows it, else a new one when every right move here is new to him
+  const myPly = color === 'w' ? 0 : 1; // the plies of his moves
+  // a move of his is held when he knows it (a card, a learned line) or has played it in this game
+  const heldBy = known => { const played = TEACH.playedMoves(hist.map(h => CD.posKey(h.fen)), sansNow(), myPly); return key => known.has(key) || played.has(key); };
+  // the line being learned: the one already begun while the position is on it, else a new one when every right move here is new to him
   const teachHere = fen => {
-    const sans = sansNow(), pos = CD.posKey(fen);
-    if (lesson && !(TEACH.onLine(lesson.P, sans) && bookHere && bookHere.next.has(TEACH.nextMove(lesson.P, sans)))) lesson = null; // he went another way
+    const pos = CD.posKey(fen);
+    if (lesson && !(bookHere && bookHere.next.has(TEACH.moveAt(lesson.P, pos)))) lesson = null; // he went another way
     if (!lesson) {
       if (!bookHere) return null;
-      const books = [...bookHere.next], cands = bookHere.teach.filter(P => !pieceItem(P));
-      if (!cands.length || !TEACH.allNew(pos, books, knownOf(treeOf(cands[0])))) return null;
-      const met = S.meta.learnFirst || [];
-      const first = TEACH.pickLine(cands.map(P => ({ P, met: met.includes(P.id), open: treeUnlocked(treeOf(P), P), order: treeOf(P).P.indexOf(P) })), books, sans);
+      const known = knownOf(treeOf(bookTree.P[0])), met = S.meta.learnFirst || []; // (one answer for every tree of a colour)
+      const first = TEACH.lineHere({ pos, books: [...bookHere.next], lines: bookTree.P.filter(P => !pieceItem(P)), known, has: heldBy(known), mine: myPly,
+        info: P => { const T = treeOf(P); return { skip: T.skip || 0, met: met.includes(P.id), open: treeUnlocked(T, P), own: bookHere.teach.includes(P), order: T.P.indexOf(P) }; } });
       if (!first) return null;
       lesson = { P: joinLesson(first).P }; // (a lesson with one new move goes on into the next line, as in the openings)
     }
-    const san = TEACH.nextMove(lesson.P, sans);
+    const san = TEACH.moveAt(lesson.P, pos);
     return TEACH.isKnown(pos, san, knownOf(treeOf(lesson.P))) ? null : { san };
   };
-  // the end of the line is on the board: learned, with the shorter lines on its way
+  // no move of his is left in the line: learned, with the shorter lines on its way. A line with a move of his that another move order passed by,
+  // and that has no card, is not marked: it goes first in his openings
+  let tail = null; // the finished line, whose last reply the engine still plays
   const finishLesson = () => {
-    if (!lesson || !TEACH.lineDone(lesson.P, sansNow())) return;
-    const { P } = lesson, lines = onTheWay(P);
-    keepLearned(treeOf(P), lines);
-    learned.push(...lines.map(L => L.id)); lesson = null; justLearned = P; bookPlan = P;
+    if (!lesson || !TEACH.lineDone(lesson.P, CD.posKey(hist[hist.length - 1].fen), myPly)) return;
+    const { P } = lesson, T = treeOf(P), lines = TEACH.markable(onTheWay(P), myPly, heldBy(knownOf(T)), T.skip || 0);
+    if (lines.length) keepLearned(T, lines);
+    if (!lines.includes(P)) queueFirst([P.id]);
+    learned.push(...lines.map(L => L.id)); lesson = null; tail = P; justLearned = lines[lines.length - 1] || null; bookPlan = P;
   };
   const bookAt = fen => { if (!bookTree) return null; const e = treeIndex(bookTree).get(posKey(new Chess(fen))); return e && e.next.size ? e : null; };
   const bookWhy = (e, ply, san) => { const P = e.teach.find(p => p.moves.split(' ')[ply] === san) || e.teach[0]; return P ? { P, why: fullWhy(P)[san] || '' } : { P: null, why: '' }; };
@@ -11364,9 +11369,9 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     const top = hist[hist.length - 1];
     let u = null, pr = null;
     if (persona) { pr = await persona.move(hist.map(h => h.fen), gone); if (gone() || !pr) return; u = pr.uci; } // a person's bot: his book, then Maia at his level (js/persbotui.js)
-    const inLine = lesson && TEACH.onLine(lesson.P, sansNow()) ? TEACH.nextMove(lesson.P, sansNow()) : null; // the line being learned goes on
+    const ahead = lesson ? lesson.P : tail, inLine = ahead ? TEACH.moveAt(ahead, CD.posKey(top.fen)) : null; // the line being learned goes on
     const be = !persona && !inLine && hist.length <= 30 ? bookAt(top.fen) : null;
-    if (inLine || be) { const san = inLine || oppPick(top.fen, be.next); try { u = new Chess(top.fen).move(san).lan; } catch (e) { u = null; } }
+    if (inLine || be) { const san = inLine || oppPick(top.fen, teaching ? TEACH.inOrder(bookTree.P, sansNow(), [...be.next]) : be.next); try { u = new Chess(top.fen).move(san).lan; } catch (e) { u = null; } }
     if (!u) {
       res = res || await safe(engine.search(top.fen, { nodes: 120000, multipv: 5 }));
       if (gone()) return;
@@ -11409,6 +11414,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     teach = teaching ? teachHere(top.fen) : null;
     if (teach && hist.length > 1) keepGame(); // (a reload finds the same line)
     if (!bookHere && bookPlan && bookPlan.plan && coached) { $('#exp').innerHTML += `<div class="helpbox"><p><b><span>Out of the book:</span> <span>${esc(bookPlan.name)}</span></b></p><p>${esc(bookPlan.plan.text)}</p></div>`; bookPlan = null; }
+    const lineNews = !!justLearned; // no threat question on this turn: its answer screen would take the "Line learned" box away
     if (justLearned) {
       const L = justLearned, plan = coached && bookHere && L.plan ? `<p>${esc(L.plan.text)}</p>` : ''; // (out of the book, the plan is in the box above)
       $('#exp').insertAdjacentHTML('afterbegin', `<div class="helpbox" id="linelearned"><p><b><span>Line learned:</span> <bdi>${esc(L.name)}</bdi>.</b> <span>Its new moves are due for review within 30 minutes.</span></p>${plan}</div>`);
@@ -11418,12 +11424,12 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
       const P = lesson ? lesson.P : bookWhy(bookHere, hist.length - 1, [...bookHere.next][0]).P;
       if (P) { bookPlan = P; if (!pieceItem(P)) for (const N of lesson ? onTheWay(P) : [P]) metLines.add(N.id); }
     }
-    if (routine && !bookHere && myMoves() > 0) await threatQuestion(top.fen);
+    if (routine && !bookHere && myMoves() > 0) { if (!lineNews) await threatQuestion(top.fen); }
     else if (coached && myMoves() > 0 && !bookHere) {
       if (w - prevW >= 15 && w >= 60) say('Did he just blunder? Look for the punishment.', 'warn');
       else if (mine.l.length > 1 && w >= 20 && w - winFor(mine.l[1], color) >= 20) say('Critical moment: before you move, check his checks, captures and threats at the end of your line.', 'warn');
       const last = hist[hist.length - 1];
-      if (asked < 8 && hist.length >= 8 && (isLow(knownLevel()) || last.capture || last.check || Math.random() < 0.25)) await threatQuestion(top.fen); // (a beginner: every move is looked at, js/level.js askThreat decides)
+      if (!lineNews && asked < 8 && hist.length >= 8 && (isLow(knownLevel()) || last.capture || last.check || Math.random() < 0.25)) await threatQuestion(top.fen); // (a beginner: every move is looked at, js/level.js askThreat decides)
     }
     prompt(bookHere ? (bookHere.teach && bookHere.teach.some(P => pieceItem(P)) ? 'Your move: you know this line.' : 'Your move: this is in your repertoire.') : 'Your move.');
     if (teach) showTeach();
@@ -11434,7 +11440,11 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
   // After the book, in his first 15 moves, the menu offers the engine's move: for when he has no idea and would resign.
   // The move he makes after asking is not checked (docs/specs/2026-12-29-coach-teaches.md)
   let hintedAt = null; // the position he asked about
-  const hintRow = on => { menuAdd(view, [on && ['showme', 'Show me a move']]); if (on) $('#showme').onclick = showMove; };
+  const hintRow = on => {
+    menuAdd(view, [on && ['showme', 'Show me a move']]);
+    const b = on && $('#showme'); if (!b) return;
+    b.onclick = showMove; b.querySelector('.ico').outerHTML = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS.eye}</svg>`;
+  };
   function showMove() {
     if (busy || ended || !mine || !mine.l.length) return;
     const fen = hist[hist.length - 1].fen, best = mine.l[0].pv[0];
@@ -11451,6 +11461,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
   function showTeach() {
     const ply = hist.length - 1, mv = new Chess(hist[ply].fen).move(teach.san), why = lineWhy(lesson.P, ply, teach.san);
     prompt(`New move: ${TEACH.moveName(ply, teach.san)}.`);
+    $('#teachwhy')?.remove(); // (shown again after a Retry)
     if (why) $('#exp').insertAdjacentHTML('afterbegin', `<p id="teachwhy">${esc(why)}</p>`); // (first, above what the last move brought)
     board.arrow(mv.from + mv.to, 'good');
     teachNow = true; stopClock();
@@ -11549,7 +11560,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     prompt('…');
     const reply = known && known.l && known.l.length ? known : await safe(engine.search(after, { nodes: 120000, multipv: 5 }));
     if (gone()) return;
-    if (!reply.l.length) { await board.set(before, false); board.lastMove(hist[hist.length - 1].uci); return stalled(() => { busy = false; board.enable(color); prompt('Your move.'); }); }
+    if (!reply.l.length) { await board.set(before, false); board.lastMove(hist[hist.length - 1].uci); return stalled(() => { busy = false; prompt('Your move.'); if (teach) showTeach(); board.enable(color); }); }
     // in your repertoire: a book move gets its reason; leaving the book gets corrected
     const wasBook = !!(bookHere && bookHere.next.has(san));
     if (bookHere) {
@@ -11557,7 +11568,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
       if (!coached && !bookHere.next.has(san) && !bookLeft) { const { P } = bookWhy(bookHere, ply, books[0]); bookLeft = { ply, san, bk: books[0], P }; if (P) metLines.add(P.id); }
       if (bookHere.next.has(san)) {
         teach = null;
-        const hit = bookWhy(bookHere, ply, san), why = hit.why, P = lesson && san === TEACH.nextMove(lesson.P, sansNow()) ? lesson.P : hit.P; if (P) bookPlan = P; // the plan is of the line he went into (a gambit's, when he played its move)
+        const hit = bookWhy(bookHere, ply, san), why = hit.why, P = lesson && san === TEACH.moveAt(lesson.P, CD.posKey(before)) ? lesson.P : hit.P; if (P) bookPlan = P; // the plan is of the line he went into (a gambit's, when he played its move)
         if (!taught && coached && why) { // (a taught move's reason was shown before he played it)
            const note = `<p class="note">${esc(why)}</p>`; carry = carry ? { ...carry, html: (carry.html || '') + `<p class="note"><span>Book move ✓</span> <span>${esc(why)}</span></p>` } : { t: 'Book move ✓', cls: 'ok', html: note }; } // the blunder-check verdict stays the headline
       } else if (coached) {
@@ -11569,7 +11580,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
         $('#gact').innerHTML = '<button type="button" class="alt" id="keepit">Keep my move</button><button type="button" id="usebook">Play the book move</button>';
         const mvB = new Chess(before).move(bk);
         $('#usebook').onclick = async () => { bookLeft = null; $('#exp').innerHTML = ''; say(''); resignBar(); await board.set(before, false); board.lastMove(hist[hist.length - 1].uci); board.arrow(mvB.from + mvB.to, 'good'); prompt(`Play ${bk} (green arrow).`); busy = false; teachNow = !!teach; board.enable(color); };
-        $('#keepit').onclick = async () => { $('#exp').innerHTML = ''; say(''); resignBar(); bookTree = null; lesson = null; teach = null; bookPlan = null; /* the plan of the line he did not play */ await board.set(after, false); board.lastMove(uci); busy = false; bookHere = null; busy = true; await afterChecks(); };
+        $('#keepit').onclick = async () => { $('#exp').innerHTML = ''; say(''); resignBar(); bookTree = null; lesson = null; tail = null; teach = null; bookPlan = null; /* the plan of the line he did not play */ await board.set(after, false); board.lastMove(uci); busy = false; bookHere = null; busy = true; await afterChecks(); };
         showBelowBoard($('#msg'));
         return;
       }
@@ -11580,7 +11591,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     const best = mine.l[0].pv[0], bestSan = uciToSan(before, best);
     const blunder = !taught && !hinted && drop >= 15 && !(w0 > 97 && w1 > 90) && uci !== best; // (a move the coach just taught is never called a blunder)
     const keep = async () => {
-      if (!taught && drop >= 8 && uci !== best && !(w0 > 97 && w1 > 90)) swings.push({ fen: before, uci, san, best, bestSan, drop, mine, reply, lastUci: hist[hist.length - 1].uci });
+      if (!taught && !hinted && drop >= 8 && uci !== best && !(w0 > 97 && w1 > 90)) swings.push({ fen: before, uci, san, best, bestSan, drop, mine, reply, lastUci: hist[hist.length - 1].uci });
       hist.push({ fen: after, uci, san }); finishLesson(); keepGame(); movesLine(); myMoveDone();
       prevW = w1;
       if (coached && !wasBook && !hinted && drop >= 4 && !blunder && uci !== best && !(w0 > 97 && w1 > 90)) {

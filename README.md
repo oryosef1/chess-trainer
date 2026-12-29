@@ -237,7 +237,7 @@ A phone (full, 6 threads, 1.1 M nodes/s) is faster than these single threads. `t
 
 ## Play the coach teaches your lines
 
-In a coached game, a repertoire move you don't know yet is shown before you have to guess it (the move, a green arrow, its reason), the engine stays in that line, and at the line's end it is learned exactly as after its lesson in Openings (`keepLearned` in `js/app.js`, shared by both). Leave early and the moves you were shown keep their cards; the line is not marked and goes first in the openings queue. After the book, up to move 15, the ⋯ menu has "Show me a move": the engine's move with a true sentence, and the move you make then is not checked. Spec: `docs/specs/2026-12-29-coach-teaches.md`; `js/coachteach.js` (pure), `tests/coachteach.test.mjs`, `e2e/coachteach.mjs`.
+In a coached game, a repertoire move you don't know yet is shown before you have to guess it (the move, a green arrow, its reason), the engine stays in that line, and a line reached by another move order is taught too, and when no move of yours is left in it, it is learned exactly as after its lesson in Openings (`keepLearned` in `js/app.js`, shared by both). Leave early and the moves you were shown keep their cards; the line is not marked and goes first in the openings queue. After the book, up to move 15, the ⋯ menu has "Show me a move": the engine's move with a true sentence, and the move you make then is not checked. Spec: `docs/specs/2026-12-29-coach-teaches.md`; `js/coachteach.js` (pure), `tests/coachteach.test.mjs`, `tests/coachteach-sim.test.mjs`, `e2e/coachteach.mjs`.
 
 ## Coach voices
 

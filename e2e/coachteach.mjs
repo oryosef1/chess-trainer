@@ -4,7 +4,11 @@
 //      end the line is learned: the same marker, move cards and day count as after the lesson of the same line. A move he knows is not shown again.
 //   2. he leaves early: the line is not learned, the moves he was shown keep their cards, and the lesson goes on after them
 //   3. a reload in the middle: the game goes on with the same line, and it ends learned
-//   4. after the book the menu offers "Show me a move"; the move made after asking is not checked (the same blunder without asking is)
+//   4. after the book the menu offers "Show me a move"; the move made after asking is not checked (the same blunder without asking is) and is
+//      not one of the end screen's swings
+//   5. a line reached by another move order is taught there (no &fresh: the dev profile's trees, no cards)
+//   6. the engine fails after a taught move: Retry shows the move again
+//   7. the turn that says "Line learned" asks no threat question
 //   CT_E2E=coachteach npm run e2e   (CT_ONLY=phone-en picks one, CT_SHOTS=dir keeps the screenshots elsewhere)
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -43,11 +47,13 @@ export async function coachteach({ url, browser: given } = {}) {
     if (process.env.CT_ONLY && !process.env.CT_ONLY.split(',').includes(dev)) continue;
     const check = (ok, what, detail = '') => { if (!ok) fails.push(`${dev} ${what}: ${String(detail).slice(0, 400)}`); console.log(`${ok ? 'ok  ' : 'FAIL'} ${dev} ${what}${ok ? '' : ': ' + String(detail).slice(0, 400)}`); return ok; };
     const sessions = [];
-    const open = async () => {
+    // init: a script run before the app's own; fresh: a new profile with the starter repertoire
+    const open = async ({ init, fresh = true } = {}) => {
       const L = await launch({ phone, lang, baseURL: url, browser });
+      if (init) await L.page.addInitScript(init);
       await L.page.context().route(/^https?:\/\/([^/]*\.)?(chess\.com|lichess\.org|lichess\.ovh)\//, r => r.abort()); // no outside service from a test
       L.errs = errors(L.page); sessions.push(L);
-      await L.page.goto(`${url}/?dev&fresh#play`); await booted(L.page); await sleep(900);
+      await L.page.goto(`${url}/?dev${fresh ? '&fresh' : ''}#play`); await booted(L.page); await sleep(900);
       return L.page;
     };
     const shot = async (page, name) => {
@@ -177,7 +183,7 @@ export async function coachteach({ url, browser: given } = {}) {
       check(true, 'a queen given away without asking is stopped');
       await out.click('#retry'); await myTurn(out);
       await out.click('.topbar .tmb');
-      check(!!(await out.$('.tsheet #showme')), 'out of the book the menu offers a move');
+      check(!!(await out.$('.tsheet #showme svg.ico path')), 'out of the book the menu offers a move, with an icon like the other rows');
       await shot(out, '7-menu');
       await out.click('#showme'); await sleep(300);
       const h = await out.evaluate(() => ({ prompt: document.querySelector('#prompt')?.textContent || '', why: document.querySelector('#hintwhy')?.textContent || '', arrow: !!document.querySelector('.ar-good'), running: !!document.querySelector('#ckMe.run') }));
@@ -186,6 +192,49 @@ export async function coachteach({ url, browser: given } = {}) {
       const at = await state(out);
       await move(out, at.fen, 'Qd4'); await myTurn(out, at.fen);
       check(!(await out.$('#retry')) && !(await out.$('#keepit')), 'the move made after asking is not checked');
+      await resign(out);
+      check(!(await out.$('[data-sw]')), 'and it is not one of the biggest swings');
+
+      /* another move order: a Smith-Morra reached with 6.Bc4 before 5.Nxc3 */
+      const other = await open({ fresh: false });
+      const resumeAs = async (page, color, sans) => {
+        await page.click(`.chips[data-g="color"] [data-v="${color}"]`); await page.click('#go'); await page.waitForFunction(() => window.__tb?.inputOn, null, { timeout: 60000 });
+        await page.evaluate(([color, sans]) => {
+          const k = Object.keys(localStorage).find(x => x.startsWith('coachSave:')) || 'coachSave:';
+          localStorage.setItem(k, JSON.stringify({ color, mode: 'coached', routine: false, clock: '900+10', sans, myTime: 600000, hisTime: 600000, at: Date.now() }));
+        }, [color, sans]);
+        await page.reload(); await booted(page); await sleep(900);
+        await page.click('#resume'); await myTurn(page);
+      };
+      await resumeAs(other, 'b', 'e4 c5 d4 cxd4 c3 dxc3 Bc4 e6 Nxc3 Nc6 Nf3 d6 O-O Nf6 Qe2'.split(' '));
+      const t = await state(other);
+      check(NEW.test(t.prompt) && /8\.\.\.\u2069?Be7/.test(t.prompt) && !!t.why && t.arrow && !t.running, 'another move order: the new move is shown with its reason', JSON.stringify(t));
+      await shot(other, '9-other-order');
+
+      /* the engine fails after a taught move */
+      const dead = await open({ init: () => {
+        const post = Worker.prototype.postMessage; // (dead: every position it is given is a mate, so no move comes back)
+        Worker.prototype.postMessage = function (m, ...r) { return post.call(this, window.__dead && /^position /.test(m) ? 'position fen rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3' : m, ...r); };
+      } });
+      await start(dead);
+      await follow(dead, { stop: 1 });
+      const d0 = await state(dead);
+      await dead.evaluate(() => { window.__dead = true; });
+      await move(dead, d0.fen, bare(d0.prompt).replace(NEW, '').trim().replace(/^\d+\.+/, '').replace(/\.$/, ''));
+      await dead.waitForSelector('#eretry', { timeout: 90000 });
+      await dead.evaluate(() => { window.__dead = false; });
+      await dead.click('#eretry'); await myTurn(dead);
+      const d1 = await state(dead);
+      check(d1.prompt === d0.prompt && d1.why === d0.why && d1.arrow && !d1.running, 'after a Retry the new move is shown again', `${JSON.stringify(d0)} / ${JSON.stringify(d1)}`);
+      await follow(dead, { stop: 1 });
+      check((await learnState(dead)).cards.length === 2, 'and the game goes on');
+
+      /* the turn that says the line is learned asks nothing else (the dice would ask a threat question on every turn out of the book) */
+      const quiet = await open({ init: () => { Math.random = () => 0.05; } });
+      await start(quiet);
+      await follow(quiet);
+      const q = await state(quiet);
+      check(!!q.learned && !(await quiet.$('#nothing')), 'the learned line stays on the screen, with no question over it', JSON.stringify(q));
 
       /* as Black: a game resumed at his first move */
       const black = await open();
