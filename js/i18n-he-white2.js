@@ -1224,4 +1224,17 @@ export const HE_WHITE2 = {
  "What is wrong with ⟦0⟧?": "מה הבעיה ב־⟦0⟧?",
  "It spends a move without bringing a piece out": "זה מבזבז מסע בלי להוציא כלי",
  "It stops Black from castling": "זה מונע מהשחור להצריח",
+ "Take the ⟦0⟧ back with your ⟦1⟧. Black has not brought a single piece out.": "תיקח בחזרה את ה⟦0⟧ עם ה⟦1⟧. השחור עוד לא הוציא אף כלי.",
+ "Develop and guard ⟦0⟧ before the ⟦1⟧ comes to ⟦2⟧.": "תתפתח ותשמור על ⟦0⟧ לפני שה⟦1⟧ מגיע ל־⟦2⟧.",
+ "Bring out your dark ⟦0⟧. Use ⟦1⟧: the ⟦2⟧ on ⟦3⟧ guards ⟦4⟧.": "תוציא את ה⟦0⟧ הכהה. ל־⟦1⟧: ה⟦2⟧ ב־⟦3⟧ שומר על ⟦4⟧.",
+ "Castle long: your ⟦0⟧ comes to ⟦1⟧ at once, behind your ⟦2⟧.": "תצריח לצד הארוך: ה⟦0⟧ שלך מגיע מיד ל־⟦1⟧, מאחורי ה⟦2⟧.",
+ "Where does your dark ⟦0⟧ go?": "לאן ה⟦0⟧ הכהה שלך הולך?",
+ "⟦0⟧, out and safe": "⟦0⟧, בחוץ ובטוח",
+ "Right. The ⟦0⟧ is in the game, and now you can castle long.": "נכון. ה⟦0⟧ במשחק, ועכשיו אפשר להצריח לצד הארוך.",
+ "⟦0⟧, pinning the ⟦1⟧": "⟦0⟧, ריתוק ה⟦1⟧",
+ "⟦0⟧ wins your ⟦1⟧ for only a ⟦2⟧.": "⟦0⟧ זוכה ב⟦1⟧ שלך תמורת ⟦2⟧ בלבד.",
+ "Your pieces are out and your ⟦0⟧ stands behind your ⟦1⟧. If Black castles next, push ⟦2⟧-⟦3⟧ to open the d-file.": "הכלים שלך בחוץ וה⟦0⟧ שלך עומד מאחורי ה⟦1⟧. אם השחור מצריח עכשיו, תדחוף ⟦2⟧-⟦3⟧ כדי לפתוח את טור d.",
+ "Why is your ⟦0⟧ well placed on ⟦1⟧?": "למה ה⟦0⟧ שלך עומד טוב ב־⟦1⟧?",
+ "It stands behind your ⟦0⟧ on the d-file": "הוא עומד מאחורי ה⟦0⟧ שלך בטור d",
+ "It guards the ⟦0⟧ on ⟦1⟧": "הוא שומר על ה⟦0⟧ ב־⟦1⟧"
 };

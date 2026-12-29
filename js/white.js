@@ -7191,7 +7191,59 @@ export const WPIECES = [
    ],
    "answer": 0
   }
+ },
+ {
+  "id": "w-h6-nxd4",
+  "group": "Other replies to 1...e5",
+  "name": "3...h6: 5...Nxd4",
+  "requires": [
+   "w-h6"
+  ],
+  "moves": "e4 e5 Nf3 Nc6 Bc4 h6 d4 exd4 Nxd4 Nxd4 Qxd4 d6 Nc3 Nf6 Bf4 Be7 O-O-O",
+  "from": 9,
+  "why": {
+   "Qxd4": "Take the knight back with your queen. Black has not brought a single piece out.",
+   "Nc3": "Develop and guard e4 before the knight comes to f6.",
+   "Bf4": "Bring out your dark bishop. Use f4: the pawn on h6 guards g5.",
+   "O-O-O": "Castle long: your rook comes to d1 at once, behind your queen."
+  },
+  "quiz": {
+   "before": "Bf4",
+   "q": "Where does your dark bishop go?",
+   "mark": [
+    "c1",
+    "h6"
+   ],
+   "options": [
+    {
+     "san": "Bf4",
+     "t": "Bf4, out and safe",
+     "why": "Right. The bishop is in the game, and now you can castle long."
+    },
+    {
+     "san": "Bg5",
+     "t": "Bg5, pinning the knight",
+     "why": "8...hxg5 wins your bishop: the pawn on h6 guards g5."
+    },
+    {
+     "san": "Bxh6",
+     "t": "Bxh6, taking the pawn",
+     "why": "8...Rxh6 wins your bishop for only a pawn."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Your pieces are out and your rook stands behind your queen. If Black castles next, push e4-e5 to open the d-file.",
+   "q": "Why is your rook well placed on d1?",
+   "options": [
+    "It stands behind your queen on the d-file",
+    "It attacks the king at once",
+    "It guards the pawn on f2"
+   ],
+   "answer": 0
+  }
  }
 ];
 // learning order: the Max Lange first, then the French and Sicilian
-export const WORDER = ["w-trunk","w-hung","w-h6","w-tk-d4","w-tk-d6","w-tk-d6-nxd4","w-tk-nxe4-d5","w-tk-nxe4-d6","w-ml-nxe4","w-ml-qg6","w-ml-qa5","w-ml-qa5-be7","w-ml-qc4","w-ml-qd7","w-ml5-fxg7","w-ml5-be7","w-ml5-be7-bg4","w-ml5-f6","w-ml5-f6-kg6","w-ml5-qd5","w-ml5-ne7","w-ml-ng4","w-ml-ng4-oo","w-ml-ng4-be7","w-ml-ng4-nf6","w-ml-ne4","w-ml-ng8","w-ml-be7","w-ml-be7-oo","w-ml-d5","w-ml-be7-nxe4","w-ml-be7-c5","w-ml-be7-b6","w-ml-d5-be6","w-ml-be7-c6","w-bc5-ml","w-fr-adv","w-fr-cxd4","w-fr-nh6","w-fr-nf3bd7","w-al-d5","w-al-d5-qd6","w-ml-qh5","w-ml-qh5-be7","w-ml-qd8","w-bc5-bxd4","w-bc5-bxd4-h6","w-fr-c4","w-fr-c4-ne7","w-fr-bd7","w-fr-bd7-nc4","w-fr-c5","w-al-nf6","w-al-nf6-nc3","w-al-nf6-e6","w-al-nf6-bg4","w-al-nc6","w-al-nc6-qa5","w-al-d6","w-al-d6-nb8","w-al-d6-ne7","w-al-e6","w-al-g6","w-al-g6-f6","w-al-nc6-g6","w-al-nc6-g6-bg7","w-al-g6-bg7","w-al-g6-bg7-e6","w-al-g6-d5"];
+export const WORDER = ["w-trunk","w-hung","w-h6","w-h6-nxd4","w-tk-d4","w-tk-d6","w-tk-d6-nxd4","w-tk-nxe4-d5","w-tk-nxe4-d6","w-ml-nxe4","w-ml-qg6","w-ml-qa5","w-ml-qa5-be7","w-ml-qc4","w-ml-qd7","w-ml5-fxg7","w-ml5-be7","w-ml5-be7-bg4","w-ml5-f6","w-ml5-f6-kg6","w-ml5-qd5","w-ml5-ne7","w-ml-ng4","w-ml-ng4-oo","w-ml-ng4-be7","w-ml-ng4-nf6","w-ml-ne4","w-ml-ng8","w-ml-be7","w-ml-be7-oo","w-ml-d5","w-ml-be7-nxe4","w-ml-be7-c5","w-ml-be7-b6","w-ml-d5-be6","w-ml-be7-c6","w-bc5-ml","w-fr-adv","w-fr-cxd4","w-fr-nh6","w-fr-nf3bd7","w-al-d5","w-al-d5-qd6","w-ml-qh5","w-ml-qh5-be7","w-ml-qd8","w-bc5-bxd4","w-bc5-bxd4-h6","w-fr-c4","w-fr-c4-ne7","w-fr-bd7","w-fr-bd7-nc4","w-fr-c5","w-al-nf6","w-al-nf6-nc3","w-al-nf6-e6","w-al-nf6-bg4","w-al-nc6","w-al-nc6-qa5","w-al-d6","w-al-d6-nb8","w-al-d6-ne7","w-al-e6","w-al-g6","w-al-g6-f6","w-al-nc6-g6","w-al-nc6-g6-bg7","w-al-g6-bg7","w-al-g6-bg7-e6","w-al-g6-d5"];
