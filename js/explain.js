@@ -571,7 +571,7 @@ export function moveWhy({ before, after, uci, san, mine, reply, me }) {
   if (!why.length && lines.length) why = [[`After ${san}, his best answer is ${uciToSan(after, lines[0])}, and your position gets worse:`, `${evalWords(reply)}.`]];
   const nx = narrate(after, lines, me, 16, takenOf(before, uci)), pv = lines.slice(0, nx.loss >= 1 && nx.end >= 0 ? Math.min(12, Math.max(4, nx.end + 2)) : 4);
   const better = isBest ? [] : explainBetter({ fenBefore: before, best, betterLine: mine.l[0].pv, betterEval: mine.l[0], me, afterBadLine: reply, punishFirst: pv[0], punishSan: pv[0] ? uciToSan(after, pv[0]) : '', fenAfterBad: after });
-  return { why, pv, better, bestSan, later: laterSteps(t) };
+  return { why, pv, better, bestSan, later: laterSteps(t), hidden: (t && t.hidden) || null };
 }
 
 // What is wrong with a move, in a sentence, if it is clearly bad (app.js whyNotMove: the lessons, the threat lesson, model games, the best-move
@@ -659,7 +659,7 @@ export function wrongWhy({ before, uci, me, san, after, reply, mine }) {
     const W = moveWhy({ before, after, uci, san, mine, reply, me }), had = new Chess(before).get(uci.slice(2, 4));
     // ("can be taken" is a reason only when taking it really costs: the same proof as for "he wins")
     const holds = s => !/ can be taken\.$/.test(s) || winsSurely(after, reply.pv[0], 1 + (had ? VAL[had.type] : 0));
-    one = W.why.find(s => typeof s === 'string' && !W.later.has(s) && tellsWhy(s) && holds(s) && wordsIn(s) <= 17 && !s.includes(W.bestSan)) || // (a reason in two halves has no Hebrew once joined)
+    one = (W.hidden || W.why).find(s => typeof s === 'string' && !W.later.has(s) && tellsWhy(s) && holds(s) && wordsIn(s) <= 17 && !s.includes(W.bestSan)) || // (a reason in two halves has no Hebrew once joined)
       missedFact(before, uci, best.pv[0], san);
   }
   return one || (reply && reply.pv && reply.pv[0] && (threatLine(after, reply.pv[0], me) || shapeLine(after, reply.pv[0], me))) || say(true, true);
