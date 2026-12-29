@@ -32,7 +32,7 @@ function chessComMonth() {
       white: { username: w ? USER : 'opp' + i, rating: w ? g.hisElo : g.oppElo, result: w ? res : oppRes }, black: { username: w ? 'opp' + i : USER, rating: w ? g.oppElo : g.hisElo, result: w ? oppRes : res } };
   }) };
 }
-async function mock(page, hits) {
+export async function mock(page, hits) {
   const H = { 'access-control-allow-origin': '*' };
   await page.route('https://api.chess.com/**', r => {
     const u = r.request().url(); hits.push(u);

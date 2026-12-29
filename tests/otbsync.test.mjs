@@ -73,7 +73,7 @@ function cut(start) {
   return line.endsWith('{') ? app.slice(a, app.indexOf('\n}\n', a) + 3) : app.slice(a, eol + 1);
 }
 const APP_FNS = ['const typedGone', 'function markTyped(', 'function reviewTyped(', 'function forgetTyped(', 'function deleteTyped(', 'function undoDelete(', 'const keepGame = g => (S.', 'store.refuseWrites(',
-  'function finishGame(', 'function takeTheirs(', 'function adoptStored(', 'async function queueWaiting(', 'store.onFinishedElsewhere('];
+  'function finishGame(', 'function takeTheirs(', 'function forgetCopy(', 'const dropFromQueue',  'function adoptStored(', 'async function queueWaiting(', 'store.onFinishedElsewhere('];
 
 let n = 0;
 async function device(disk = new Map()) {
@@ -90,7 +90,7 @@ async function device(disk = new Map()) {
   delete globalThis.window; delete globalThis.document;
   const S = { meta: clone(server.get(APP)) ? store.unpackDoc(clone(server.get(APP))) : { v: 1 }, games: [], coachGames: [], queue: [], byId: {}, byRid: {}, cls: {}, labels: {}, labm: {}, skf: {}, reviews: {}, deck: {}, imported: new Set(), sync: { skip: new Map(), ready: null } };
   store.setBase(S.meta);
-  const names = { S, store, ...OTB, sameTyped: OTB.findSame, routes: [], go: () => {}, route: () => {}, saveMeta: () => store.saveMeta(S.meta).catch(() => {}),
+  const names = { S, store, ...OTB, sameTyped: OTB.findSame, coachBeats: MG.coachBeats, routes: [], go: () => {}, route: () => {}, saveMeta: () => store.saveMeta(S.meta).catch(() => {}),
     enqueue: list => { for (const g of list) { g.pending = true; S.queue.push(g); savePendingGame(g, { putPending: (c, id, d) => store.putPending(c, id, d).catch(() => ({ deferred: true })), byId: S.byId, skip: S.sync.skip }); } },
     QK: { todo: new Set() }, REST: { q: new Set() }, gameDoc: g => ({ ...g }), addGame: g => { g.rid ||= OTB.ridOf(g.id); S.byId[g.id] = g; S.byRid[g.rid] = g; S.games.push(g); },
     CLSV: 1, LABV: 1, nameGames: () => {}, relabelLater: () => {}, setSkill: () => {}, finishXP: () => {}, caroCheckGames: () => {}, surpriseScan: () => {}, showTyped: () => {}, restCheck: () => {},
@@ -299,4 +299,85 @@ test('only a typed game can be marked: no mark hides a game from a site', () => 
   OTB.markDeleted(meta, made.id, true, 3); // (this device's clock is behind the one that marked it)
   assert.equal(OTB.isDeleted(meta, made.id), false);
   assert.equal(meta.otbDel[made.id].at, 11);
+});
+
+// one coach game, two tabs (one disk): each ends it on its own board
+const cg = (ucisList, now, score) => OTB.makeCoachGame({ gid: 't1', ucis: ucisList, color: 'w', score, said: 'You resigned.', level: 900, mode: 'coach', now });
+const SHORT = () => cg(MOVES.slice(0, 10), 2000, 0), LONG = () => cg(MOVES.slice(0, 16), 2100, 0);
+const CG = `${APP}/games/otb-coach-t1`;
+const stored = d => d.store.unpackDoc(clone(server.get(CG)));
+// app.js's keepFinished: what a tab does when its board's game is over
+const ending = (d, g) => {
+  const src = app.slice(app.indexOf('  function keepFinished('), app.indexOf('\n  }\n', app.indexOf('  function keepFinished(')) + 4);
+  const enqueue = list => { for (const x of list) { x.pending = true; d.S.queue.push(x); savePendingGame(x, { putPending: (c, id, v) => d.store.putPending(c, id, v), byId: d.S.byId, skip: d.S.sync.skip }); } };
+  const dropFromQueue = x => { d.S.queue = d.S.queue.filter(y => y.id !== x.id); };
+  return new Function('makeCoachGame', 'S', 'typedGone', 'coachBeats', 'forgetCopy', 'dropFromQueue', 'store', 'enqueue', 'persona', 'gid', 'hist', 'color', 'level', 'mode', 'clock', 'full', `${src}return keepFinished;`)(
+    () => g, d.S, () => false, MG.coachBeats, () => {}, dropFromQueue, d.store, enqueue, null, 't1', [{}])(0, '');
+};
+const tabs = async () => { reset(); const disk = new Map(); return [await device(disk), await device(disk)]; };
+
+test('two tabs, one coach game: the longer ending takes the finished shorter one\'s place, and the shorter never comes back over it', async () => {
+  const [a, b] = await tabs();
+  const short = ending(a, SHORT());
+  await settle();
+  const done = analyse(a);
+  await settle();
+  assert.deepEqual([stored(a).san.length, stored(a).pending], [10, undefined]);
+  ending(b, LONG());
+  await settle();
+  assert.deepEqual([stored(b).san.length, stored(b).pending], [16, true], 'over the finished shorter one');
+  analyse(b);
+  await settle();
+  assert.deepEqual([stored(b).san.length, stored(b).pending], [16, undefined]);
+  await a.keepGame(done); // (the first tab saves its own again: a deeper check)
+  await settle();
+  assert.equal(stored(a).san.length, 16);
+  assert.equal(short.id, done.id);
+});
+
+test('two tabs: the shorter one\'s analysis ends after the longer one was saved, waiting or finished', async () => {
+  const [a, b] = await tabs();
+  ending(a, SHORT());
+  await settle();
+  ending(b, LONG());
+  await settle();
+  analyse(a);
+  await settle();
+  assert.deepEqual([stored(a).san.length, stored(a).pending], [16, true]);
+  assert.deepEqual((await b.store.waitingGames()).map(g => g.san.length), [16], 'the longer one is still this device\'s to finish');
+  analyse(b);
+  await settle();
+  assert.deepEqual([stored(b).san.length, stored(b).pending], [16, undefined]);
+  assert.deepEqual(await b.store.waitingGames(), []);
+});
+
+test('two tabs offline: one copy, the longer, once the page is back and reopened', async () => {
+  const [a, b] = await tabs();
+  await a.online(false); await b.online(false);
+  ending(a, SHORT());
+  await settle();
+  ending(b, LONG());
+  await settle();
+  analyse(a);
+  await settle();
+  const after = await device(a.disk);
+  assert.deepEqual((await after.store.waitingGames()).map(g => g.san.length), [16]);
+  await after.queueWaiting();
+  await settle();
+  await a.online(true); await b.online(true);
+  await settle();
+  assert.equal(stored(after).san.length, 16);
+});
+
+test('the longer ending waits on this device while the saved copy is the shorter: the start sends it', async () => {
+  const [a] = await tabs();
+  await a.store.keepWaiting({ ...LONG(), pending: true });
+  server.set(CG, { ...SHORT(), v: 1, pending: undefined });
+  delete server.get(CG).pending;
+  load(a, a.store.unpackDoc(clone(server.get(CG))));
+  await a.queueWaiting();
+  await settle();
+  assert.deepEqual([stored(a).san.length, stored(a).pending], [16, true]);
+  assert.deepEqual(a.S.queue.map(g => g.san.length), [16]);
+  assert.equal(a.S.byId['otb-coach-t1'], undefined);
 });

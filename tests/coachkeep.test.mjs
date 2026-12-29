@@ -5,6 +5,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as OTB from '../js/otb.js';
 import { deepAuto, quickBatch, runState, pastFirstRun, threatsFirst, pickFresh, exportable, splitSaved } from '../js/sync.js';
+import * as PGN from '../js/pgn.js';
+import { gameLink, read as readLink } from '../js/gamelink.js';
+import { addNote } from '../js/cards.js';
+import { coachBeats, countCoach } from '../js/merge.js';
 import { gameHeaders } from '../js/pgn.js';
 import { Chess } from '../lib/chess.js';
 
@@ -128,7 +132,7 @@ test('only these read the coach games', () => {
   assert.deepEqual([...readers].sort(), [
     'addGame', 'anaBoard', 'backupJson', 'forgetTyped', 'gameList', // (keeping, the file, delete, the Games list)
     'loadBackupMemory', 'mergeServer', 'restResume', 'reviewTyped', // (loading, the check left half done, "already kept")
-    'takeTheirs', 'thrCatchUp', 'vGames',
+    'forgetCopy', 'thrCatchUp', 'vGames', // (forgetCopy: a game another tab or device ended takes this page's copy's place)
   ].sort());
   for (const f of ['js/stats.js', 'js/weekly.js', 'js/persbot.js', 'js/scout.js', 'js/day.js', 'js/plan.js', 'js/roast.js']) assert.doesNotMatch(read(f), /coachGames/, f);
 });
@@ -137,4 +141,68 @@ test('the cloud job does not analyse it', () => {
   const job = read('tools/cloud/analyze.mjs');
   assert.match(job, /!g\.coach && /);
   assert.match(job, /SLIM = \[[^\]]*'coach'/);
+});
+
+// Shared, it says what it was: never the name of the player a bot copies, never a rating (the sheet, the link, the PGN, the file name).
+test('shared: a game against a bot is against "Bot", a coach game against "Coach"', () => {
+  const he = { Bot: 'בוט', Coach: 'מאמן' };
+  const fns = new Function('PGN', 'trNow', 'oppName', `${cut('const shareWho')}${cut('const linkHeaders')}return { shareWho, linkHeaders };`);
+  for (const [bot, name] of [['cc', 'Bot'], ['weak', 'Bot'], [null, 'Coach']]) {
+    for (const color of ['w', 'b']) {
+      const g = coachGame({ color, opp: bot ? 'some_real_user' : 'Coach', level: 1234, bot }), head = PGN.gameHeaders(g, { me: 'me_user', score: 0 }), h = Object.fromEntries(head);
+      assert.deepEqual([h.White, h.Black], color === 'w' ? ['me_user', name] : [name, 'me_user']);
+      assert.equal(h.WhiteElo ?? h.BlackElo, undefined, 'no rating');
+      assert.equal(h.Event, `${name} game`);
+      assert.equal(PGN.fileName(g, 'me_user').replace(/-\d{4}.*$/, ''), `me_user-vs-${name}`);
+      for (const tr of [s => s, s => he[s] || s]) assert.equal(fns(PGN, tr, x => x).shareWho(g, 'me_user'), `me_user vs ${tr(name)}`);
+      const link = gameLink({ headers: fns(PGN, s => s, x => x).linkHeaders(g, 'me_user', head), san: g.san }, 'https://example.org/'), back = readLink(link.split('#g=')[1]);
+      assert.deepEqual([back.white, back.black, back.whiteElo, back.blackElo], [...(color === 'w' ? ['me_user', name] : [name, 'me_user']), '', '']);
+      assert.doesNotMatch(JSON.stringify([head, back, PGN.fileName(g, 'me_user')]), /some_real_user|1234/);
+    }
+  }
+  const real1 = { ...real('r1', 100), opp: 'someone', oppElo: 900 };
+  assert.equal(Object.fromEntries(PGN.gameHeaders(real1, { me: 'me_user' })).BlackElo, 900, 'a game of his keeps its names and ratings');
+});
+
+test('a note an older version made from a coach game is not shown, is dropped, and counts for nothing', () => {
+  const S = { meta: { devs: { a: { gid: 'otb-coach-x', end: 5, n: 3 }, b: { gid: '123', end: 4, n: 1 } } } };
+  const api = new Function('S', 'isCoachId', 'typedGone', `${cut('const noteOf')}${cut('function dropCoachNotes(')}return { noteOf, dropCoachNotes };`)(S, OTB.isCoachId, () => false);
+  const reg = { cards: new Set(['a', 'b']) };
+  assert.equal(api.noteOf(reg, 'a', {}), null);
+  assert.equal(api.noteOf(reg, 'b', {}).gid, '123');
+  const devs = structuredClone(S.meta.devs);
+  assert.equal(addNote(devs, 'a', { gid: '456', end: 3 }), true);
+  assert.deepEqual([devs.a.gid, devs.a.n], ['456', 1], 'a game of his after it: one game, shown as new');
+  assert.equal(api.dropCoachNotes(), true);
+  assert.deepEqual(Object.keys(S.meta.devs), ['b']);
+  assert.equal(api.dropCoachNotes(), false, 'nothing to save the next time');
+});
+
+test('one game ended twice: the longer ending is the game, and the record counts it once', () => {
+  const short = coachGame(), long = coachGame({ ucis: [...MOVES, ...ucis('e4 e5 Nf3 Nc6 Bc4 Bc5 d3 Nf6 O-O d6 c3 a6').slice(10)], score: 1, now: 2100 });
+  assert.equal(long.id, short.id);
+  assert.deepEqual([coachBeats(long, short), coachBeats(short, long), coachBeats(short, { ...short }), coachBeats({ ...short, end: 9999 }, short)], [true, false, false, false]);
+  assert.equal(coachBeats({ ...short, san: [...short.san.slice(0, -1), 'a6'], end: 2001 }, short), true, 'other moves of one length: the later');
+  const zero = { games: 0, wins: 0, draws: 0, losses: 0 }, loss = { id: 'g1', san: short.san, end: 2000, score: 0 }, win = { id: 'g1', san: long.san, end: 2100, score: 1 };
+  const a = countCoach(zero, [], loss);
+  assert.deepEqual([a.first, a.rec.games, a.rec.losses], [true, 1, 1]);
+  for (const meta of [a.rec, zero]) { // (the other tab's settings, or settings that have not heard of it yet)
+    const b = countCoach(meta, a.seen, win);
+    assert.deepEqual([b.first, b.rec.games, b.rec.wins, b.rec.losses], [false, 1, 1, 0]);
+    assert.deepEqual(countCoach(b.rec, b.seen, loss).rec, b.rec, 'the shorter one after it changes nothing');
+  }
+  assert.deepEqual(countCoach(a.rec, a.seen, loss).rec, a.rec, 'the same ending again (a page closed in between)');
+  assert.deepEqual(countCoach(zero, [], { ...loss, mine: false }).rec, zero, 'a bot of a player is not on the coach\'s record');
+  const next = countCoach(a.rec, a.seen, { ...loss, id: 'g2' });
+  assert.equal(next.rec.games, 2);
+});
+
+test('app.js imports every function of the modules this feature touches that it calls', async () => {
+  const src = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const imported = new Set([...src.matchAll(/^import (?:\* as \w+|\{([^}]*)\}|\w+) from/gm)].flatMap(m => (m[1] || '').split(',').map(x => x.trim().split(/\s+as\s+/).pop())));
+  const code = src.replace(/\/\/.*$/gm, '');
+  for (const mod of ['otb', 'merge', 'pgn']) for (const [name, v] of Object.entries(await import(`../js/${mod}.js`))) {
+    if (typeof v !== 'function' || imported.has(name) || new RegExp(`(function|const|let) ${name}\\b`).test(code)) continue;
+    assert.doesNotMatch(code, new RegExp(`(?<![.\\w$])${name}\\(`), `js/app.js calls ${name} (js/${mod}.js) without importing it`);
+  }
 });

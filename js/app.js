@@ -7,7 +7,7 @@ import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies,
 import { quickBatch, monthUrls, olderUrls, splitPgn, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, EVERY as SYNC_EVERY, RETRY_AT, RECENT_GAME, BACK as SYNC_BACK, SITE_NAME, checkedText, failInfo, failText, relabelInChunks, splitSaved, playable, exportable, seedQueued, queuedOwn, savePendingGame, deepAuto, newestFirst, etaMs, etaText, giveName, runState, threatsFirst, pastFirstRun } from './sync.js';
 import { lookUp, nameAll, ownName, asStored } from './oppnames.js';
 import * as LI from './sites.js'; // games from Lichess (docs/specs/2026-12-19-new-users.md D2)
-import { canReview, certainEnd, makeGame, ridOf, findSame as sameTyped, isDeleted, markDeleted, playedAt, makeCoachGame, withCoach } from './otb.js'; // a game typed on the analysis board
+import { canReview, certainEnd, makeGame, ridOf, findSame as sameTyped, isDeleted, markDeleted, playedAt, makeCoachGame, withCoach, isCoachId } from './otb.js'; // a game typed on the analysis board
 import { sideSheet, deleteSheet } from './otbui.js';
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { tone as VT, opener as VO, signoff as VS, VOICES, NAME as VNAME, BLURB as VBLURB, PREVIEW as VPREV } from './voice.js'; // the coach's voice (docs/specs/2026-12-19-coach-voices.md)
@@ -135,6 +135,7 @@ import { T as SWT, PER as SWP } from './structtext.js';
 import { structureIdOf } from './gamestruct.js';
 import * as FP from './fairplay.js';
 import * as RM from './remind.js'; // the daily reminder as a calendar file (no server)
+import { coachBeats, countCoach } from './merge.js';
 import * as MG from './merge.js'; // merging what two devices saved (cards, deck items, settings): the start from this device's copy and the held writes
 import * as SU from './skillui.js'; // the Skills page: a rating per skill, its trend and the moments behind it
 import * as SX from './stats.js'; // one truth about him (docs/specs/2026-12-19-one-truth.md): every stat label, its window and the one name of each weak spot
@@ -900,6 +901,7 @@ async function loadSaved() {
 // a typed game whose analysis had not ended when the page closed, and that the server may never have been sent (offline)
 async function queueWaiting() {
   for (const g of await store.waitingGames()) {
+    const have = S.byId[g.id] || S.queue.find(x => x.id === g.id); if (coachBeats(g, have)) { forgetCopy(g.id); dropFromQueue(g); } // (it waits with a longer ending of the same coach game)
     if (typedGone(g.id) || (g.pending && S.byId[g.id])) { store.dropWaiting(g.id); continue; }
     if (!g.pending) { adoptStored(JSON.parse(JSON.stringify(g))); store.put('games', g.id, g).catch(() => {}); continue; } // (analysed, the server does not have it yet)
     if (S.queue.some(x => x.id === g.id)) continue;
@@ -1966,9 +1968,9 @@ const sharePref = { get: k => PREF[k], set: (k, v) => { PREF[k] = v; try { local
 const shareNow = () => { if (SHARE) openShare({ tr: trNow, pref: sharePref }, SHARE); };
 const myName = g => String((g.otb ? USER || S.meta.liUser : LI.isLi(g) ? S.meta.liUser : USER) || '');
 const firstLine = e => (e && e.l && e.l.length ? e.l[0] : null);
-const shareWho = (g, me) => (g.otb ? `${me || trNow(g.color === 'w' ? 'White' : 'Black')} vs ${g.opp || trNow(g.color === 'w' ? 'Black' : 'White')}` : `${me || '?'} vs ${oppName(g.opp)}`);
+const shareWho = (g, me) => (g.otb ? `${me || trNow(g.color === 'w' ? 'White' : 'Black')} vs ${g.coach ? trNow(PGN.botName(g)) : g.opp || trNow(g.color === 'w' ? 'Black' : 'White')}` : `${me || '?'} vs ${oppName(g.opp)}`);
 // a typed game's PGN says 'White' or 'Black' where a name is missing; its link carries no name there, so whoever opens it reads that in their language
-const linkHeaders = (g, me, headers) => { if (!g.otb) return headers; const names = { White: g.color === 'w' ? me : g.opp, Black: g.color === 'w' ? g.opp : me }; return headers.map(([k, v]) => (k in names ? [k, names[k] || '?'] : [k, v])); };
+const linkHeaders = (g, me, headers) => { if (!g.otb) return headers; const opp = PGN.botName(g) || g.opp, names = { White: g.color === 'w' ? me : opp, Black: g.color === 'w' ? opp : me }; return headers.map(([k, v]) => (k in names ? [k, names[k] || '?'] : [k, v])); };
 // the share context of one of his games. LB(): its labels (the review's own, else made from the stored analysis), lines(): the side lines of this session
 // ({ at, moves }), evOf(fen): the engine's first line of a position a side line reached, fen(): the position on screen or null
 function gameShare(g, { LB = null, lines = () => [], evOf = () => null, fen = () => null } = {}) {
@@ -5901,7 +5903,15 @@ function gradeGameCards(g, T, { note = true } = {}) {
   return r;
 }
 // your real games from the last 14 days count once each
+// An older version takes a kept coach game for one typed on the board and leaves notes of it (S.meta.devs). A game against the coach says nothing
+// about his play: those are never shown (noteOf) and are dropped here.
+function dropCoachNotes() {
+  const devs = S.meta.devs || {}, ids = Object.keys(devs).filter(k => isCoachId(devs[k].gid));
+  for (const k of ids) delete devs[k];
+  return ids.length > 0;
+}
 function caroCheckGames() {
+  if (dropCoachNotes()) saveMeta();
   if (!hasRep()) return;
   const flagged = new Set(S.meta.caroFlag || []); let changed = false;
   // once: notes for his games of the last 14 days that were already imported (nothing is graded again, the flag is ignored)
@@ -6165,7 +6175,7 @@ function reviewSession({ runs, total }) {
 }
 // ---- the game note on a card (docs/specs/2026-12-16-your-book.md) ----
 // The note of a card in this run, when it should still be shown (not shown twice in a session, never after two sessions).
-const noteOf = (reg, id, sess) => { const n = (S.meta.devs || {})[id]; return n && !typedGone(n.gid) && reg.cards.has(id) && (n.shown || 0) < 2 && !(sess.noted && sess.noted.has(id)) ? n : null; };
+const noteOf = (reg, id, sess) => { const n = (S.meta.devs || {})[id]; return n && !isCoachId(n.gid) && !typedGone(n.gid) && reg.cards.has(id) && (n.shown || 0) < 2 && !(sess.noted && sess.noted.has(id)) ? n : null; };
 const notePrompt = n => `<div class="helpbox note" id="note"><p>In your game against <span data-notr>${nm(oppOfStored(n.opp, n.gid))}</span> on <span data-notr>${esc(shortDateL(n.end * 1000))}</span> you played ${esc(n.played)} here${n.n > 1 ? `, in ${n.n} games` : ''}.</p></div>`;
 // What the note says after the answer: the quiz reason, the cost, or "not your line", then maybe the look-alike line. -> { html, demo }
 function noteBox(T, reg, id, n) {
@@ -11654,16 +11664,17 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     if (kept) releaseEngine(); // (the game is over: its analysis starts while he reads the result)
     if (persona) persona.forget(); else coachForget(); // (only this game's place: a bot's game leaves the coach's unfinished game alone)
     if (score === 1) sfx.good(); else if (score === 0) sfx.bad();
-    if (weak) S.meta.coachWeak = weakNext(weak, score); // (the coach's strength follows games against the coach only)
-    else if (!persona) S.meta.coachWindow = Math.max(0, Math.min(260, coachWindow() + (score === 1 ? -15 : score === 0 ? 20 : 0)));
-    const rec = S.meta.coach || { games: 0, wins: 0, draws: 0, losses: 0, asked: 0, spotted: 0 };
-    if (!persona) { rec.games++; if (score === 1) rec.wins++; else if (score === 0) rec.losses++; else rec.draws++; }
-    rec.asked += asked; rec.spotted += spotted; S.meta.coach = rec;
-    addXP((score === 1 ? 40 : score === 0.5 ? 25 : 10) + spotted * 3);
-    paceStop(1); const dl = daily(); dl.coach = (dl.coach || 0) + 1;
-    saveMeta();
+    const { rec, first } = recordGame(score); // (first: not a game that another tab already ended and counted)
+    if (first) {
+      if (weak) S.meta.coachWeak = weakNext(weak, score); // (the coach's strength follows games against the coach only)
+      else if (!persona) S.meta.coachWindow = Math.max(0, Math.min(260, coachWindow() + (score === 1 ? -15 : score === 0 ? 20 : 0)));
+      rec.asked += asked; rec.spotted += spotted;
+      addXP((score === 1 ? 40 : score === 0.5 ? 25 : 10) + spotted * 3);
+      const dl = daily(); dl.coach = (dl.coach || 0) + 1;
+    }
+    paceStop(1); saveMeta();
     // an exam game counts for your move cards like a real game (a coached game shows the book move, so it does not)
-    if (!coached && hasRep() && hist.length > 2) { const gm = { id: 'coach-' + Date.now(), san: hist.slice(1).map(h => h.san), color, end: Date.now() / 1000 }, GT = treeForGame(gm); if (GT) gradeGameCards(gm, GT); }
+    if (first && !coached && hasRep() && hist.length > 2) { const gm = { id: 'coach-' + Date.now(), san: hist.slice(1).map(h => h.san), color, end: Date.now() / 1000 }, GT = treeForGame(gm); if (GT) gradeGameCards(gm, GT); }
     const top = swings.slice().sort((a, b) => b.drop - a.drop).slice(0, 3).sort((a, b) => hist.findIndex(h => h.fen === a.fen) - hist.findIndex(h => h.fen === b.fen));
     let practice = null;
     if (top[0]) {
@@ -11675,7 +11686,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     // lines from your repertoire you met but haven't learned: they go first in your openings queue
     const toLearn = [...metLines].map(pieceById).filter(P => P && !pieceItem(P));
     if (toLearn.length) queueFirst(toLearn.map(P => P.id));
-    if (routine) { rec.checks = (rec.checks || 0) + checks; rec.checksRight = (rec.checksRight || 0) + checksRight; saveMeta(); }
+    if (routine && first) { rec.checks = (rec.checks || 0) + checks; rec.checksRight = (rec.checksRight || 0) + checksRight; saveMeta(); }
     prompt(text);
     say(score === 1 ? 'Won' : score === 0 ? 'Lost' : 'Draw', score === 1 ? 'ok' : score === 0 ? 'bad' : '');
     const done = learned.map(pieceById).filter(Boolean);
@@ -11705,11 +11716,22 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
   }
+  // The record counts a game once: two tabs on one unfinished game can both end it (merge.js countCoach; the list of ended games is this device's)
+  function recordGame(score) {
+    const key = 'coachDone:' + store.currentProfile(); let seen = [];
+    try { seen = JSON.parse(localStorage.getItem(key)) || []; } catch (e) { /* no storage */ }
+    const out = countCoach(S.meta.coach || { games: 0, wins: 0, draws: 0, losses: 0, asked: 0, spotted: 0 }, seen, { id: gid, san: hist.slice(1).map(h => h.san), end: Math.floor(Date.now() / 1000), score, mine: !persona });
+    try { localStorage.setItem(key, JSON.stringify(out.seen)); } catch (e) { /* no storage */ }
+    S.meta.coach = out.rec;
+    return out;
+  }
   // The finished game, kept like a game typed on the board (js/otb.js makeCoachGame) and analysed by the same queue. Its moves are the ones
   // finally played (a move taken back is not in them). -> the game, or null when he made too few moves
   function keepFinished(score, text) {
     const g = makeCoachGame({ gid, ucis: hist.slice(1).map(h => h.uci), color, score, said: text, opp: persona ? persona.name : 'Coach', level, mode, clock, bot: persona ? persona.kind : null, full, now: Math.floor(Date.now() / 1000) });
-    if (!g || S.byId[g.id] || typedGone(g.id)) return g && S.byId[g.id];
+    const have = g && (S.byId[g.id] || S.queue.find(x => x.id === g.id));
+    if (!g || typedGone(g.id) || (have && !coachBeats(g, have))) return g && have;
+    if (have) { forgetCopy(g.id); dropFromQueue(g); } // (this game was ended in another tab too, and this ending is the longer one)
     g.pending = true; S.sync.skip.delete(g.id);
     store.keepWaiting(g); // (no site can bring it again: this device keeps it until it is analysed, through a reload too)
     enqueue([g]);
@@ -13607,9 +13629,11 @@ const savePending = g => savePendingGame(g, { putPending: (c, id, d) => store.pu
 store.onFinishedElsewhere((coll, id, st) => { if (coll !== 'games') return; if (S.byId[id]) { if (st.otb) takeTheirs(st); } else if (S.queue.some(x => x.id === id)) S.sync.skip.set(id, st); else adoptStored(st); });
 // a typed game analysed here that another device had saved first: its copy takes this one's place
 function takeTheirs(st) {
-  const id = st.id;
+  forgetCopy(st.id); adoptStored(st); showTyped(st);
+}
+// this page's copy of a game goes (nothing stored is touched)
+function forgetCopy(id) {
   S.games = S.games.filter(x => x.id !== id); S.coachGames = S.coachGames.filter(x => x.id !== id); for (const m of [S.byId, S.cls, S.labels, S.labm, S.skf]) delete m[id]; delete S.byRid[ridOf(id)]; QK.todo.delete(id); REST.q.delete(id);
-  adoptStored(st); showTyped(st);
 }
 // a game another device finished: take its stored copy into the list
 function adoptStored(st) {
@@ -13906,7 +13930,7 @@ function pumpQueue() {
         if (typedGone(g.id)) { dropFromQueue(g); showTyped(g); continue; } // (deleted on another device meanwhile)
         if (!ok && !Y.skip.has(g.id)) { Y.err = 'the analysis was cut short'; Y.errAt = Date.now(); break; }
         if (ok) { // the last look at the stored copy: another device may have finished it meanwhile
-          try { const st = await store.getDoc('games', g.id); if (st && !st.pending) Y.skip.set(g.id, st); } catch (e) { /* offline */ }
+          try { const st = await store.getDoc('games', g.id); if (st && !st.pending && !coachBeats(g, st)) Y.skip.set(g.id, st); } catch (e) { /* offline */ }
         }
         dropFromQueue(g);
         if (Y.skip.has(g.id)) { adoptStored(Y.skip.get(g.id)); Y.skip.delete(g.id); showTyped(g); continue; }

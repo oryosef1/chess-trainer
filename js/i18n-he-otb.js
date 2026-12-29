@@ -13,4 +13,5 @@ export const HE_OTB = {
   'Delete': 'מחק',
   'Game deleted.': 'המשחק נמחק.',
   'The review is being made. Accuracy and key moments appear here when the analysis is done.': 'הסקירה בהכנה. הדיוק והרגעים החשובים יופיעו כאן כשהניתוח יסתיים.',
+  'Bot': 'בוט', // (a shared game against a bot, js/pgn.js botName)
 };
