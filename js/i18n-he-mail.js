@@ -38,6 +38,7 @@ export const HE_MAIL = {
   'This account was switched off. Ask the person who invited you.': 'החשבון הזה הושבת. תשאל את מי שהזמין אותך.',
   'It did not work. Try again.': 'זה לא עבד. תנסה שוב.',
   "This address can't use the app yet. Ask the person who invited you to add it, or sign in with another account.": 'הכתובת הזאת עוד לא יכולה להשתמש באפליקציה. תבקש ממי שהזמין אותך להוסיף אותה, או תתחבר עם חשבון אחר.',
+  'The address you signed in with:': 'הכתובת שנכנסת איתה:',
   // the sign-in screen: two ways in now, so its line no longer says which
   'Your progress is saved to your account, on your phone and your computer.': 'ההתקדמות שלך נשמרת בחשבון שלך, בטלפון ובמחשב.',
   // Settings: the same lines as before, for any kind of account

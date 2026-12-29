@@ -7,8 +7,10 @@ export async function newuser({ url, browser }) {
   let fails = 0;
   const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !extra ? '' : '  <= ' + extra}`); if (!ok) fails++; };
   // one device with an empty account; chess: (the request's url) -> { status, body }
-  const device = async (chess = () => ({ status: 404 }), query = 'dev&fresh', lichess = () => ({ status: 404 }), lang = 'en') => {
+  // `clock`: the time the page starts at, for a part that depends on the day
+  const device = async (chess = () => ({ status: 404 }), query = 'dev&fresh', lichess = () => ({ status: 404 }), lang = 'en', clock = null) => {
     const { page, ctx, close } = await launch({ phone: true, lang, baseURL: url, browser });
+    if (clock) await page.clock.install({ time: clock });
     const errs = errors(page), api = [];
     await ctx.route('https://api.chess.com/**', r => {
       const u = r.request().url(); api.push(u);
@@ -353,11 +355,33 @@ export async function newuser({ url, browser }) {
     await d.close();
   });
 
+  // below 1000 nothing suggests the Evans Gambit: it is after his openings, there to choose
+  await run('gambit', async () => {
+    for (const lang of ['en', 'he']) {
+      const d = await device(undefined, undefined, undefined, lang);
+      await d.page.fill('#ccu', 'newfriend_demo'); await d.page.fill('#ccr', '500'); await d.page.click('#ccgo'); await d.page.waitForTimeout(1500);
+      const at = () => d.page.evaluate(() => ({ rows: [...document.querySelectorAll('#oprows a')].map(a => a.dataset.gambit || a.dataset.tree), head: document.querySelector('#opgambits h3')?.textContent }));
+      await d.go('openings', 900);
+      const low = await at();
+      check(`gambit ${lang}: at 500 the Evans comes after his openings, not as one to try`, low.rows.length > 1 && low.rows.at(-1) === 'evans' && low.head === (lang === 'he' ? 'גמביטים' : 'Gambits'), JSON.stringify(low));
+      await shot(d.page, `newuser-gambit-low-${lang}`);
+      await d.page.evaluate(() => document.querySelector('#opgambits').scrollIntoView({ block: 'center' })); await d.page.waitForTimeout(300);
+      await shot(d.page, `newuser-gambit-low-end-${lang}`);
+      await d.page.evaluate(() => { window.__ct.S.meta.selfRating = 1200; });
+      await d.go('today', 500); await d.go('openings', 900);
+      const up = await at();
+      check(`gambit ${lang}: from 1000 it is under White, to try`, up.rows.indexOf('evans') === 1 && up.head !== low.head, JSON.stringify(up));
+      check(`gambit ${lang}: no errors`, d.errs.list.length === 0, d.errs.list.join(' | '));
+      await d.close();
+    }
+  });
+
   // games from before the profile was made are history: in Games, but not today's games, no review to do first, no XP
   await run('old games', async () => {
-    const end = new Date(Date.now() - 60e3), day = end.toISOString().slice(0, 10).replace(/-/g, '.'), at = end.toISOString().slice(11, 19), ym = day.slice(0, 7).replace('.', '/');
+    // (the game ended a minute before the profile was made, on the same day: the page's clock starts at a noon, so no midnight falls between)
+    const start = new Date(2026, 11, 16, 12, 0, 0), end = new Date(start - 60e3), day = end.toISOString().slice(0, 10).replace(/-/g, '.'), at = end.toISOString().slice(11, 19), ym = day.slice(0, 7).replace('.', '/');
     const pgn = `[Event "Live Chess"]\n[Site "Chess.com"]\n[Date "${day}"]\n[White "newfriend_demo"]\n[Black "demo_opp_a"]\n[Result "1-0"]\n[UTCDate "${day}"]\n[UTCTime "${at}"]\n[WhiteElo "1000"]\n[BlackElo "1010"]\n[TimeControl "600"]\n[EndTime "${at}"]\n[Termination "newfriend_demo won by resignation"]\n[Link "https://www.chess.com/game/live/9002"]\n\n1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 Nbd7 7. Rc1 c6 8. Bd3 dxc4 9. Bxc4 Nd5 10. Bxe7 Qxe7 11. O-O Nxc3 12. Rxc3 e5 1-0`;
-    const d = await device(u => (u.endsWith(`/games/${ym}/pgn`) ? { status: 200, body: pgn } : /\/games\/\d+\/\d+\/pgn$/.test(u) ? { status: 200, body: '' } : u.endsWith('/stats') ? { status: 200, body: '{"chess_rapid":{"last":{"rating":1000}}}' } : /\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync');
+    const d = await device(u => (u.endsWith(`/games/${ym}/pgn`) ? { status: 200, body: pgn } : /\/games\/\d+\/\d+\/pgn$/.test(u) ? { status: 200, body: '' } : u.endsWith('/stats') ? { status: 200, body: '{"chess_rapid":{"last":{"rating":1000}}}' } : /\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync', undefined, 'en', start);
     await d.page.evaluate(() => { for (const k of ['lite', 'full']) localStorage.setItem('enps2:' + k, '2000'); });
     await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo');
     await d.page.waitForFunction(() => window.__ct.S.games.length === 1, null, { timeout: 90000 });

@@ -571,18 +571,24 @@ const mailReady = u => mailSign().then(M => M.ready(u, { view })).catch(() => {
   $('#mailretry').onclick = () => location.reload();
   return false;
 });
-function signInScreen(msg = '') {
+// `address`: the one a refused sign-in used, said on his own screen only. It never goes into the address of a page or a log; the one move to
+// ?signin carries it in this tab's storage, read once
+const REFUSED = 'ctRefused';
+function signInScreen(msg = '', address = '') {
   // Google's sign-in popup can't report back to an isolated page: sign in on the plain page (?signin)
-  if (self.crossOriginIsolated && !/[?&]signin\b/.test(location.search)) { location.replace('./?signin' + (msg ? '&why=' + encodeURIComponent(msg) : '') + location.hash); return; }
+  if (self.crossOriginIsolated && !/[?&]signin\b/.test(location.search)) {
+    if (address) try { sessionStorage.setItem(REFUSED, address); } catch (e) { /* no storage: said without it */ }
+    location.replace('./?signin' + (msg ? '&why=' + encodeURIComponent(msg) : '') + location.hash); return; }
   if (!msg) { const m = /[?&]why=([^&#]*)/.exec(location.search); if (m) msg = decodeURIComponent(m[1]); }
+  try { address ||= (msg && sessionStorage.getItem(REFUSED)) || ''; sessionStorage.removeItem(REFUSED); } catch (e) { /* no storage */ }
   document.body.classList.add('setup');
   view.innerHTML = `<section class="hero next" style="margin-top:40px"><div class="nx">${ic('board', 'var(--brand)', 'big')}<div><h2>Chess trainer</h2><p>Your progress is saved to your account, on your phone and your computer.</p></div></div>
-    <button type="button" id="gsign">Sign in with Google</button><button type="button" class="ghost" id="esign">Use email instead</button><p class="msg bad" id="smsg">${esc(msg)}</p>
+    <button type="button" id="gsign">Sign in with Google</button><button type="button" class="ghost" id="esign">Use email instead</button><p class="msg bad" id="smsg">${esc(msg)}</p>${address ? `<p class="soft" id="sas" style="overflow-wrap:anywhere"><span>The address you signed in with:</span> <bdi dir="ltr" data-notr>${esc(address)}</bdi></p>` : ''}
     <div class="langsw" id="slang" role="group" aria-label="Language" data-notr>${[['en', 'English'], ['he', 'עברית']].map(([l, n]) => `<button type="button" class="ghost" data-l="${l}" aria-pressed="${getLang() === l}">${n}</button>`).join('')}</div></section>`;
   for (const b of view.querySelectorAll('#slang [data-l]')) b.onclick = () => { setLang(b.dataset.l); applyDir(); for (const x of view.querySelectorAll('#slang [data-l]')) x.setAttribute('aria-pressed', x === b); };
-  $('#esign').onclick = () => mailSign().then(M => M.openForm({ view, back: () => signInScreen(msg) })).catch(() => { $('#smsg').textContent = 'No connection. Try again.'; });
+  $('#esign').onclick = () => mailSign().then(M => M.openForm({ view, back: () => signInScreen(msg, address) })).catch(() => { $('#smsg').textContent = 'No connection. Try again.'; });
   $('#gsign').onclick = async () => {
-    $('#gsign').disabled = true; $('#smsg').textContent = '';
+    $('#gsign').disabled = true; $('#smsg').textContent = ''; $('#sas')?.remove();
     try { const u = await store.signIn(); if (u) location.replace('./' + location.hash); }
     catch (e) { // plain words; a code Firebase gave that the words do not cover stays as small print (js/neterr.js)
       $('#gsign').disabled = false; const f = signInFail(e, navigator.onLine);
@@ -4405,7 +4411,7 @@ function vOpenings() {
     ${resetRow(allTrees())}
     ${preps.length ? `<div class="list" id="prepcards">${preps.map(T => `<div data-prep="${T.key}"><a class="item" href="#${T.route}"><span class="optext"><b>${esc(T.name)}</b></span></a>${planSwitch(prepOn(T), `data-prep="${T.key}"`)}</div>`).join('')}</div>` : ''}
     <div class="list">${trRow({ href: '#spar', icon: 'swords', t: SPT.title, sub: SPT.entrySub }, GC.openings)}${trRow({ href: '#surprise', icon: 'spark', t: 'Opening surprises', sub: 'Moves outside your lines' }, GC.openings)}</div>`;
-  view.innerHTML = openingsHtml({ choose: SR.useStarter(S.meta), profileLabel: trNow('Profile'), notices: resetNotice(allTrees()) + plines.map(t => `<p class="note pnote">${esc(t)}</p>`).join(''), ask, away, awayOpen: opOpen().has('tab:away'), rows, gambits, preps: coming, main, quiet, reason, more, moreOpen: opOpen().has('tab:more') });
+  view.innerHTML = openingsHtml({ choose: SR.useStarter(S.meta), profileLabel: trNow('Profile'), notices: resetNotice(allTrees()) + plines.map(t => `<p class="note pnote">${esc(t)}</p>`).join(''), ask, away, awayOpen: opOpen().has('tab:away'), rows, gambits, gambitsLater: weakCoach(knownLevel() ?? myLevel()), preps: coming, main, quiet, reason, more, moreOpen: opOpen().has('tab:more') });
   keepOpen('tab');
   if ($('#opreset')) $('#opreset').onclick = () => resetSheet(allTrees().map(T => T.key));
   if ($('#opundo')) $('#opundo').onclick = () => bringBack(S.opJust.keys);
@@ -5356,20 +5362,30 @@ function ownList(onClose) {
     })),
   });
 }
+// A White set of the app's he has not chosen: a file's lines with its first move go into it, and choose it (js/ownimport.js `spare`)
+const WHITE_SETS = { white: 'starter-w', qg: 'starter-qg' };
+const spareSets = () => (SR.useStarter(S.meta) ? Object.keys(WHITE_SETS).filter(k => TREES[k].off) : []);
+function chooseSets(keys, on) {
+  if (!keys.length) return;
+  for (const k of keys) S.meta.gambits = SR.choose(S.meta.gambits, WHITE_SETS[k], on) || S.meta.gambits;
+  saveMeta(); ownChanged();
+}
 // "Bring your own lines" (js/ownimportui.js, loaded when first opened). after: the page under the sheet is drawn again
 function ownImport(after) {
   loadOpenings(); // (not waited for: the sheet opens at once)
   import('./ownimportui.js').then(M => M.importSheet({
     tr: trNow, starters: SR.useStarter(S.meta),
     // (a gambit not started too, off: with his lines in it, so that a file of its page is known again)
-    trees: () => [...activeTrees(), ...RC.GAMBITS.map(k => TREES[k]).filter(T => T.off)].map(T => ({ key: T.key, id: ownDocId(T), side: T.side, slot: T.slot, skip: T.skip, gambit: T.gambit, off: T.off, order: T.baseOrder || T.order,
+    trees: () => [...[...activeTrees(), ...RC.GAMBITS.map(k => TREES[k]).filter(T => T.off)].map(T => ({ key: T.key, id: ownDocId(T), side: T.side, slot: T.slot, skip: T.skip, gambit: T.gambit, off: T.off, order: T.baseOrder || T.order,
       P: T.base || (T.off && OWN.applyOwn(T.P, T.order, ownDoc(T), T)?.P) || T.P })),
-    docs: () => Object.fromEntries(activeTrees().map(T => [T.key, ownDoc(T)]).filter(x => x[1])),
-    notes: () => Object.fromEntries(activeTrees().map(T => [T.key, Object.values(S.deck).filter(LO.isNoteDocOf(ownDocId(T)))])),
+      ...spareSets().map(k => { const T = TREES[k], { P, order } = RC.REPCAT[WHITE_SETS[k]].lines(); return { key: k, id: ownDocId(T), side: T.side, slot: T.slot, spare: true, order, P }; })],
+    docs: () => Object.fromEntries([...activeTrees(), ...spareSets().map(k => TREES[k])].map(T => [T.key, ownDoc(T)]).filter(x => x[1])),
+    notes: () => Object.fromEntries([...activeTrees(), ...spareSets().map(k => TREES[k])].map(T => [T.key, Object.values(S.deck).filter(LO.isNoteDocOf(ownDocId(T)))])),
     noteId: k => ownDocId(TREES[k]),
     pieces: (k, d) => { const T = TREES[k], r = OWN.applyOwn(T.base || T.P, T.baseOrder || T.order, d, T); return r ? r.P : T.base || T.P; },
-    add: (writes, imp, noteDocs = []) => {
+    add: (writes, imp, noteDocs = [], turnOn = []) => {
       const keys = Object.keys(writes);
+      chooseSets(turnOn, true);
       for (const d of noteDocs) { S.deck[d.id] = d; store.put('deck', d.id, d).catch(() => {}); }
       for (const k of keys) ownSave(ownDocId(TREES[k]), writes[k]);
       after();
@@ -5377,6 +5393,7 @@ function ownImport(after) {
       return () => {
         for (const k of keys) { const T = TREES[k]; ownWrite(T, d => OWN.undoChange(d, { t: 'imp', k: imp }, T.base || T.P, T, Date.now())); }
         for (const k of new Set([...keys, ...noted])) dropImportNotes(TREES[k], imp);
+        chooseSets(turnOn, false); // (last: its lines are taken back while it is on)
         after();
       };
     },
@@ -14105,7 +14122,7 @@ function loadFailedScreen() {
   if (/permission/.test(String(S.loadError))) { // (a provisional user has no providers to tell by: the sentence about the address is true of any account)
     const u = store.user, google = !!u && !u.provisional && !passOnly(u);
     signInScreen(google ? "This Google account can't use the app yet. Ask the person who invited you to add it, or sign in with another account."
-      : "This address can't use the app yet. Ask the person who invited you to add it, or sign in with another account."); store.signOut(); return Promise.resolve(false); }
+      : "This address can't use the app yet. Ask the person who invited you to add it, or sign in with another account.", u?.email || ''); store.signOut(); return Promise.resolve(false); }
   return new Promise(resolve => {
     const draw = (msg, code) => {
       view.innerHTML = `<section class="hero" style="margin-top:24px"><h2>Your saved progress didn't load</h2>

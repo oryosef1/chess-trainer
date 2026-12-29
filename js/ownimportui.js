@@ -19,6 +19,11 @@ const nameAttr = name => (/^Chapter \d+$/.test(name) ? '' : ' data-notr');
 // would the choice about the starter lines that `p` does not show add lines, or bring the app's back? args: planImport's
 export const otherAdds = (p, args) => { const q = planImport({ ...args, startersOff: !p.off }); return q.lines > 0 || q.back > 0; };
 export const STOPS = "In the openings these lines go into, the app's lines stop. Their progress is kept.";
+// a White set of the app's he had not chosen, which adding chooses (planImport's turnOn; one at most, as one of the two is always chosen)
+export const SET_SAY = {
+  qg: { also: "This also adds the Queen's Gambit to your openings.", add: "Add the Queen's Gambit", done: "The Queen's Gambit is in your openings." },
+  white: { also: 'This also adds White with 1.e4 to your openings.', add: 'Add White with 1.e4', done: 'White with 1.e4 is in your openings.' },
+};
 
 // the "things to know" of a plan, each a sentence; one about a chapter is { name, text }: its name (as the list shows it) and what of it
 export function things(plan) {
@@ -70,7 +75,7 @@ function leftOut(plan) {
 }
 
 // o: { tr, starters (the app's starter lines are in use), trees() -> planImport's trees, docs() -> { tree: its document },
-//      add(writes, imp, note documents) -> undo(), notes() -> { tree: its note documents }, noteId(tree), pieces(tree, its new document),
+//      add(writes, imp, note documents, turnOn) -> undo(), notes() -> { tree: its note documents }, noteId(tree), pieces(tree, its new document),
 //      learn(trees, this import) -> start (its first line with something to learn) | 'known' | null, open(tree) (its opening's page) }
 export function importSheet(o) {
   const s = sheet(o);
@@ -144,6 +149,7 @@ export function importSheet(o) {
         <div class="list" id="oichlist">${open.map((c, i) => `<div class="item nochev oich"><label><input type="checkbox" data-c="${i}"${c.on ? ' checked' : ''}>
           <span><b${nameAttr(c.label)}>${esc(c.label)}</b><small></small></span></label><button type="button" class="alt" data-k="${i}">${colorName(c.color)}</button></div>`).join('')}</div></details>
       <details id="oithings" hidden><summary><span id="oithsum"></span></summary><div id="oithlist"></div></details>
+      <p class="oinote" id="oiopens" hidden></p>
       <p class="oinote" id="oistops" hidden></p>
       <div class="shacts"><button type="button" id="oiadd" hidden></button><button type="button" id="oiagain" hidden>Choose another file</button></div>`);
 
@@ -170,7 +176,7 @@ export function importSheet(o) {
       const n = num(p.lines), ch = p.chapters;
       set(s.el.querySelector('.sh b'), p.over ? TITLE
         : p.lines ? (p.lines === 1 ? `${n} line in ${ch} chapter` : ch === 1 ? `${n} lines in ${ch} chapter` : `${n} lines in ${ch} chapters`)
-          : open.length && !on ? 'No lines chosen.' : alone ? (p.have && !p.left.length && !p.noPlace ? 'These lines are already yours.' : 'No new lines to add.')
+          : open.length && !on ? 'No lines chosen.' : p.turnOn.length ? 'No new lines to add.' : alone ? (p.have && !p.left.length && !p.noPlace ? 'These lines are already yours.' : 'No new lines to add.')
             : p.left.length || p.noPlace ? 'Nothing new to add.' : p.have ? 'You have these lines already.'
             : open.every(c => !found(c).lines.length) && !p.marked && !p.setup && !p.variant && !p.bad.length ? 'No lines found in this text.' : 'Nothing new to add.');
       $('oiwarn').hidden = !p.over;
@@ -200,11 +206,15 @@ export function importSheet(o) {
       const stops = p.lines ? stopsHtml(p.stops) : '';
       $('oistops').hidden = !stops;
       html($('oistops'), stops);
-      $('oiadd').hidden = !p.lines && !alone && !p.back;
+      const set1 = p.over ? null : SET_SAY[p.turnOn[0]];
+      $('oiopens').hidden = !set1 || !p.lines;
+      if (set1) set($('oiopens'), set1.also);
+      $('oiadd').hidden = !p.lines && !alone && !p.back && !set1;
       // nothing to add as the page stands: the way on is another file (or a choice above)
       $('oiagain').hidden = !$('oiadd').hidden || (open.length > 0 && !on) || (!!p.over && open.length > 1);
       if (p.lines) set($('oiadd'), p.lines === 1 ? `Add ${n} line` : `Add ${n} lines`);
       else if (p.back) set($('oiadd'), "Bring back the app's lines"); // (Keep, over lines that are here already)
+      else if (set1) set($('oiadd'), set1.add); // (the app's set has these lines already)
       else if (alone) set($('oiadd'), alone === 1 ? `Add ${num(alone)} note` : `Add ${num(alone)} notes`);
     };
     const row = i => {
@@ -222,14 +232,14 @@ export function importSheet(o) {
     $('oiagain').onclick = () => { text = ''; start(); $('oiinput').click(); }; // (the text that gave nothing does not come back)
     $('oiadd').onclick = () => {
       const p = plan(), add = notesOf(p); // (again: his changes may have arrived from another device meanwhile)
-      if (!p.lines && !add.count && !p.back) return update();
+      if (!p.lines && !add.count && !p.back && !p.turnOn.length) return update();
       const have = o.notes(), noted = [], added = new Set();
       let left = 0;
       for (const [k, notes] of add.by) {
         const n = addNotes(have[k] || [], o.noteId(k), notes, imp, Date.now());
         noted.push(...n.writes); left += n.left; n.added.forEach(k => added.add(k));
       }
-      done(p, o.add(p.writes, imp, noted), left, added.size, imp);
+      done(p, o.add(p.writes, imp, noted, p.turnOn), left, added.size, imp);
     };
     update();
   };
@@ -239,7 +249,7 @@ export function importSheet(o) {
     const keys = Object.keys(p.writes), next = p.lines ? o.learn(keys, imp) : null, known = next === 'known';
     const go = known ? () => o.open(keys[0]) : next;
     const said = !notes ? '' : notes === 1 ? `${num(notes)} note added.` : `${num(notes)} notes added.`;
-    const head = p.lines ? (p.lines === 1 ? `${num(p.lines)} line added.` : `${num(p.lines)} lines added.`) : p.back ? "The app's lines are asked too." : said || 'No notes added.';
+    const head = p.lines ? (p.lines === 1 ? `${num(p.lines)} line added.` : `${num(p.lines)} lines added.`) : p.back ? "The app's lines are asked too." : SET_SAY[p.turnOn[0]]?.done || said || 'No notes added.';
     s.paint(head, `${(p.lines || p.back) && said ? `<p class="oinote">${said}</p>` : ''}${left ? `<p class="oinote">${left === 1 ? '1 note does not fit and is left out.' : `${num(left)} notes do not fit and are left out.`}</p>` : ''}${known ? `<p class="oinote">${p.lines === 1 ? 'You know this line already.' : 'You know these lines already.'}</p>` : ''}<div class="shacts">${go ? `<button type="button" id="oilearn">${known ? 'Open the opening' : 'Learn the next line'}</button>` : ''}<button type="button" class="alt" id="ownundo">Undo</button></div>`);
     if (go) $('oilearn').onclick = () => { s.close(); go(); };
     $('ownundo').onclick = () => { undo(); s.close(); };

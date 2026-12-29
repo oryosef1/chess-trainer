@@ -224,6 +224,35 @@ test('White with the Queen\'s Gambit on: 1.d4 lines go there, 1.e4 lines to the 
   assert.deepEqual(to('1. d4 d5 2. c4 e6 3. Nc3', [WHITE, { ...QG, off: true }]), ['white']);
 });
 
+// the app's openings as js/app.js hands them over; spare: a White set he has not chosen
+const QG_SET = { key: 'qg', id: 'own-qg-s', side: 'w', slot: 'w', skip: 0, P: [L('q', 'd4 d5 c4 e6 Nc3 Nf6 Nf3')] };
+const E4_SET = { key: 'white', id: 'own-white-s', side: 'w', slot: 'w', skip: 0, P: WHITE.P };
+const written = r => Object.fromEntries(Object.entries(r.writes).map(([k, d]) => [k, Object.values(d.lines).map(l => l.m).sort()]));
+const BOTH_MOVES = game('1. d4 d5 2. c4 e6 3. Nf3', W) + game('1. e4 e5 2. Nc3', W) + game('1. d4 Nf6 2. c4', W);
+
+test('1.d4 lines go into the Queen\'s Gambit also when he has not chosen it, and choose it; a file with both first moves is split', () => {
+  const r = plan(BOTH_MOVES, { trees: [WHITE, { ...QG_SET, spare: true }] });
+  assert.deepEqual(written(r), { qg: ['d4 Nf6 c4', 'd4 d5 c4 e6 Nf3'], white: ['e4 e5 Nc3'] });
+  assert.deepEqual([r.turnOn, r.stops.n], [['qg'], 0], 'the set\'s own lines were not his: none of his stops');
+  // only 1.e4 lines: nothing new is chosen
+  assert.deepEqual(plan(game('1. e4 e5 2. Nc3', W), { trees: [WHITE, { ...QG_SET, spare: true }] }).turnOn, []);
+  // another first move stays where it went before
+  const c4 = plan(game('1. c4 e5 2. Nc3', W), { trees: [WHITE, { ...QG_SET, spare: true }] });
+  assert.deepEqual([c4.turnOn, Object.keys(c4.writes).filter(k => k === 'qg')], [[], []]);
+});
+
+test('with only the Queen\'s Gambit chosen, 1.e4 lines go into White with 1.e4 and choose it', () => {
+  const r = plan(BOTH_MOVES, { trees: [{ ...E4_SET, spare: true }, QG_SET] });
+  assert.deepEqual(written(r), { qg: ['d4 Nf6 c4', 'd4 d5 c4 e6 Nf3'], white: ['e4 e5 Nc3'] });
+  assert.deepEqual(r.turnOn, ['white']);
+});
+
+test('a set he has not chosen stays out when an opening of his already starts with that move', () => {
+  const mine = plan(game('1. d4 d5 2. c4', W), { trees: [WHITE], startersOff: true }).writes; // (his White went to 1.d4 before)
+  const r = plan(game('1. d4 Nf6 2. c4', W), { trees: [WHITE, { ...QG_SET, spare: true }], docs: mine, startersOff: true, imp: 'i2', now: 2000 });
+  assert.deepEqual([Object.keys(r.writes), r.turnOn], [['white'], []]);
+});
+
 test('starter lines: one tap back on, and off again', () => {
   const doc = plan(game('1. e4 e5 2. Nc3'), { startersOff: true }).writes.white;
   assert.deepEqual(lines(WHITE, setBase(doc, true, 2000)), ['e4 e5 Nf3 Nc6 Bc4', 'e4 c6 d4 d5 e5', 'e4 e5 Nc3']); // (on is both: the app’s lines whole beside his)
@@ -277,14 +306,28 @@ function manyLines(want) {
   return out;
 }
 
-test('1,000 lines: the document stays well inside its 1 MiB; over 1,000 nothing is worked out', () => {
+// (of manyLines, the ones that are all taught together: none meets an earlier one in a position with another move of yours)
+function taughtLines(want) {
   const tail = m => { const c = new Chess(); for (const s of m.split(' ')) c.move(s); c.move(c.moves().sort()[0]); return m + ' ' + c.history().at(-1); };
-  const all = manyLines(MAX_LINES + 1).map(tail);
+  const asked = new Map(), out = [];
+  for (const m of manyLines(want + 40).map(tail)) {
+    const c = new Chess(), mine = [];
+    m.split(' ').forEach((s, i) => { if (i % 2 === 0) mine.push([c.fen().split(' ').slice(0, 4).join(' '), s]); c.move(s); });
+    if (mine.some(([pos, s]) => asked.has(pos) && asked.get(pos) !== s)) continue;
+    for (const [pos, s] of mine) asked.set(pos, s);
+    out.push(m);
+    if (out.length === want) break;
+  }
+  return out;
+}
+
+test('1,000 lines: the document stays well inside its 1 MiB; over 1,000 nothing is worked out', () => {
+  const [spare, ...rest] = taughtLines(MAX_LINES + 2), all = rest;
   assert.equal(all.length, MAX_LINES + 1);
   const chapter = (ms, n) => ms.map((m, i) => game(m, { Event: `S: A chapter with quite a long name, number ${n}-${i}`, Orientation: 'white' })).join('');
   const t0 = Date.now();
   const r = plan(chapter(all.slice(0, MAX_LINES), 1), { startersOff: true, now: 1.8e12, imp: 'imabc123' });
-  assert.ok(r.lines > MAX_LINES - 20 && r.lines <= MAX_LINES, String(r.lines)); // (a few meet in one position by two move orders)
+  assert.equal(r.lines, MAX_LINES);
   const size = bytesOf(r.writes.white);
   console.log(`# 1,000 lines: ${size} bytes, planned in ${Date.now() - t0} ms`);
   assert.ok(size < 500 * 1024, String(size));
@@ -292,9 +335,21 @@ test('1,000 lines: the document stays well inside its 1 MiB; over 1,000 nothing 
   assert.deepEqual([over.over, over.writes, over.lines], [MAX_LINES + 1, {}, 0]);
   // with lines here already, the number says so
   assert.equal(over.had, 0);
-  const mine = plan(game('1. e4 e5 2. Nc3', W), { startersOff: true }).writes;
+  const mine = plan(game(spare, W), { startersOff: true }).writes; // (a line beside them: all of the file's are still ones he adds)
   const both = plan(chapter(all, 3), { docs: mine, startersOff: true });
   assert.deepEqual([both.had, both.over], [1, over.over + 1]);
+});
+
+test('lines an import leaves out do not count toward the 1,000', () => {
+  const chapter = ms => ms.map((m, i) => game(m, { Event: `S: ${i}`, Orientation: 'white' })).join('');
+  const other = ['h4 h5 a4', 'h4 a5 a4', 'h4 e5 a4', 'h4 d5 a4', 'h4 c5 a4'];
+  const r = plan(chapter([...taughtLines(MAX_LINES), ...other]), { startersOff: true, now: 1.8e12, imp: 'ima' });
+  assert.deepEqual([r.over, r.lines, Object.values(r.rows).reduce((a, x) => a + x.left, 0)], [null, MAX_LINES, other.length]);
+  assert.equal(Object.values(r.writes.white.lines).filter(e => !e.off).length, MAX_LINES);
+  // one more line he would add is over
+  const more = taughtLines(MAX_LINES + 1).at(-1);
+  const next = plan(chapter([more]), { docs: r.writes, startersOff: true, now: 1.9e12, imp: 'imb' });
+  assert.deepEqual([next.over, next.had, next.writes, next.lines], [MAX_LINES + 1, MAX_LINES, {}, 0]);
 });
 
 test('two devices importing different files keep both', () => {
