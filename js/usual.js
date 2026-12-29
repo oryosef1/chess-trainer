@@ -6,9 +6,9 @@ import { Chess } from '../lib/chess.js';
 import * as SX from './stats.js';
 
 export const MIN_GAMES = 10, MIN_TIMES = 5, WINDOW = 40;
-// The kinds where the coach's quick searches put a move in the kind the game review puts it in, 95 times in 100 or more (tests/usual.test.mjs
-// CT_USUAL_LIVE=1 measures it again). Any other kind: nothing is said. A miscounted trade was right on the first sample, but 55 times in 65 on new
-// games: too few. Neither of these two names a better move.
+// The kinds where the coach's quick searches give the name the game review gives, 95 times in 100 or more (tests/usual.test.mjs CT_USUAL_LIVE=1
+// measures it again). On new games: hung 25 of 26, ignored 32 of 33 (one of them a smaller mistake, which the counts leave out: 31 of 33 without
+// it), a miscounted trade 55 of 65: too few. Any other kind: nothing is said. Neither of these two names a better move.
 export const SAID = ['hung', 'ignored'];
 export const SPOILS = ['missed', 'punish']; // their names tell that there was a win: not while the retry is open
 
