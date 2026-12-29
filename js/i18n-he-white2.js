@@ -1255,7 +1255,7 @@ export const HE_WHITE2 = {
  "Develop and let ⟦0⟧ go: if ...⟦1⟧, ⟦2⟧ chases the ⟦3⟧ and you get a big lead in development.": "תתפתח ותוותר על ⟦0⟧: אם ...⟦1⟧, ⟦2⟧ רודף אחרי ה⟦3⟧ ואתה מקבל יתרון פיתוח גדול.",
  "Black gave check with ⟦0⟧. How do you block?": "השחור נתן שח עם ⟦0⟧. איך תחסום?",
  "Right. You develop and the queens stay on, so his ⟦0⟧ stays a target.": "נכון. אתה מתפתח והמלכות נשארות, כך שה⟦0⟧ שלו נשארת מטרה.",
- "It offers a ⟦0⟧ trade and gives most of your lead away.": "זה מציע החלפה של ה⟦0⟧ ומוותר על רוב היתרון שלך.",
+ "It offers a ⟦0⟧ trade and gives most of your lead away.": "זה מציע החלפת מלכות ומוותר על רוב היתרון שלך.",
  "The ⟦0⟧ blocks your own ⟦1⟧ and your lead is gone.": "ה⟦0⟧ חוסם את ה⟦1⟧ שלך והיתרון שלך נעלם.",
 "If ...⟦0⟧, play ⟦1⟧, then ⟦2⟧ when she goes to ⟦3⟧. Against other moves, play ⟦4⟧.": "אם ...⟦0⟧, תשחק ⟦1⟧, ואז ⟦2⟧ כשהיא הולכת ל־⟦3⟧. נגד מסעים אחרים, תשחק ⟦4⟧.",
  "Black takes on ⟦0⟧. What now?": "השחור לוקח ב־⟦0⟧. מה עכשיו?",
