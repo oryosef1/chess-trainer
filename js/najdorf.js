@@ -667,6 +667,7 @@ export const NPIECES = [
     plan: { text: 'Castle, then c4 and Nc3 to own the d5 square. His d6 pawn is weak and his dark bishop is passive. If he checks with ...Qa5+, block with c3 or Nc3.',
       q: 'Which square did his early ...e5 give you?', options: ['d5', 'e4', 'h7'], answer: 0 },
   },
+  {"id":"nj-d6","group":"Sveshnikov and Classical","name":"The Classical: 4...d6 5.Nc3 Nf6 6.Bg5","requires":["nj-acc"],"moves":"e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 d6 Nc3 Nf6 Bg5","from":7,"why":{"Nc3":"Guard e4 with a developing move.","Bg5":"Against this set-up the bishop does more on g5 than on e3: it attacks his f6 knight, and after ...e6 it pins it."},"quiz":{"before":"Nc3","q":"He played 4...d6 and left ...Nf6 for later. What do you play?","mark":["e4","d6"],"options":[{"san":"Nc3","t":"Nc3, guarding e4","why":"Right. After ...Nf6 you are in your line with Bg5."},{"san":"Qg4","t":"Qg4, attacking g7","why":"...Bxg4 takes your queen."},{"san":"e5","t":"e5, pushing","why":"...Nxe5 takes the pawn."}],"answer":0},"plan":{"text":"If 6...e6, answer 7.Qd2 and castle long, as in your line against 5...d6.","q":"He plays 6...e6. Your move?","options":["Qd2, then castle long","Qg4, attacking","Nf5, jumping in"],"answer":0}},
 ];
 
 export const NORDER = NPIECES.map(P => P.id);
