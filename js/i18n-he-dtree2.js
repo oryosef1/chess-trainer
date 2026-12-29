@@ -227,4 +227,13 @@ export const HE_DTREE2 = {
  "Play ...⟦0⟧, ...⟦1⟧ or ...⟦2⟧ and castle. If ⟦3⟧ hits ⟦4⟧, ...⟦5⟧ or ...⟦6⟧ guards it. If ⟦7⟧ goes after your ⟦8⟧, step back to ⟦9⟧ and take back with the h-⟦10⟧.": "תשחק ...⟦0⟧, ...⟦1⟧ או ...⟦2⟧ ותצריח. אם ⟦3⟧ תוקף את ⟦4⟧, ...⟦5⟧ או ...⟦6⟧ שומר עליו. אם ⟦7⟧ רודף אחרי ה⟦8⟧ שלך, תחזור ל־⟦9⟧ ותיקח בחזרה עם ה⟦10⟧ של טור h.",
  "Why does the ⟦0⟧ come out before ...⟦1⟧?": "למה ה⟦0⟧ יוצא לפני ...⟦1⟧?",
  "After ...⟦0⟧ it would be shut in behind your pawns": "אחרי ...⟦0⟧ הוא היה נסגר מאחורי הרגלים שלך",
+ "London: ⟦0⟧": "לונדון: ⟦0⟧",
+ "Open the diagonal for your ⟦0⟧ ⟦1⟧.": "תפתח את האלכסון ל⟦1⟧ ב־⟦0⟧.",
+ "Offer a trade of White's best piece, the London ⟦0⟧.": "תציע להחליף את הכלי הכי טוב של הלבן, ה⟦0⟧ של לונדון.",
+ "White held ⟦0⟧ with ⟦1⟧. What do you play?": "הלבן החזיק את ⟦0⟧ עם ⟦1⟧. מה תשחק?",
+ "⟦0⟧, opening your ⟦1⟧": "⟦0⟧, פותח ל⟦1⟧ שלך",
+ "Right. After ...⟦0⟧ you are in your London line.": "נכון. אחרי ...⟦0⟧ אתה בווריאנט הלונדון שלך.",
+ "⟦0⟧, hitting the ⟦1⟧": "⟦0⟧, תוקף את ה⟦1⟧",
+ "This is your London line: if ⟦0⟧, castle and play ...⟦1⟧.": "זה הווריאנט שלך נגד לונדון: אם ⟦0⟧, תצריח ותשחק ...⟦1⟧.",
+ "Castle, then ...⟦0⟧": "הצרחה, ואז ...⟦0⟧"
 };
