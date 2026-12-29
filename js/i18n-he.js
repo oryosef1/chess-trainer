@@ -37,6 +37,7 @@ import { HE_BSCREEN } from './i18n-he-bscreen.js';
 import { HE_GAPS } from './i18n-he-gaps.js';
 import { HE_KEYREV } from './i18n-he-keyrev.js';
 import { HE_SLOWPZ } from './i18n-he-slowpz.js';
+import { HE_COACH, afterHisAnswer } from './i18n-he-coach.js';
 import { HE_FACTS } from './i18n-he-facts.js';
 import { HE_SPAR } from './i18n-he-spar.js';
 import { HE_BLIND } from './i18n-he-blind.js';
@@ -198,6 +199,7 @@ Object.assign(S, HE_TODAY); // the day in four steps and the four tabs (docs/spe
 Object.assign(S, HE_PAGES); // Games, Learn and Profile (step 5)
 Object.assign(S, HE_OPENINGS); // the Openings pages (step 4)
 Object.assign(S, HE_GAPS);
+Object.assign(S, HE_COACH, afterHisAnswer({ ...S, ...HE_COACH })); // the coach's two-sentence words (js/coachwords.js)
 Object.assign(S, HE_OWN); // your own openings (js/own.js)
 Object.assign(S, HE_MAIL); // sign-in with an email address (js/mailsign.js)
 Object.assign(S, HE_PICK);
