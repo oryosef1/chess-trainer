@@ -85,6 +85,12 @@ const FALSE_CAUSES = [
   ['pinnedNot', ['He answers fxe5.', 'Your pawn on d6 cannot take back: it is pinned to your king by his rook on d1.'], /a piece is not there|not pinned|does not look|I can take back/],
   ['pinned1', ['He answers Qxg6.', 'Your pawn on h7 cannot take back: it is pinned to your king by his bishop on c4.'], /I can take back|not pinned|does not look|not there/],
   ['pinned2', ['He answers Bxa6.'], /is not said/],
+  // helped: a trade that is not even, a threat that costs nothing or is not there, a check that is not there
+  ['tradeNot', ['Rxf6 is an even trade, but he takes back with gxf6, and now his pawn attacks your bishop on g5.'], /no even trade/],
+  ['tradeEqual', ['Bxc3 is an even trade, but he takes back with Qxc3, and now his queen attacks your queen on a5.'], /can take something as big/],
+  ['chase1', ['d5 attacks his knight, but it moves with gain: Na5 attacks your rook on e1.'], /does not threaten/],
+  ['chase1', ['d5 attacks his bishop, but it moves with gain: Na5 attacks your queen on b3.'], /no bishop of his/],
+  ['trade1', ['Nxd5 is check, but he blocks it with cxd5.'], /no check is blocked/],
 ];
 test('a false cause is found', () => {
   for (const [k, lines, what] of FALSE_CAUSES) assert.match(causeRead(k, 'why', lines).wrong.join('\n'), what, `${k}: ${lines.join(' ')}`);

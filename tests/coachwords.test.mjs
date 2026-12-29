@@ -237,7 +237,8 @@ const why = (fenBefore, uci, mine, reply) => keep(coachWhy({ fenBefore, uci, me:
 
 test('a pawn that is a small part of what the move cost is not named as what he takes', () => {
   const box = why('r1bqr3/pppp3p/1k4p1/2bQB1N1/8/2p5/PPP2PPP/3RR1K1 b - - 0 18', 'c7c6', [261, 'd7d6 b2b4 c5b4 d1b1 a7a5 e5d4 c7c5 e1e8'], [646, 'd5b3 b6a6 b3a4 d8a5 a4a5 a6a5 e5c3 a5a4']);
-  assert.equal(box, 'His best answer is Qb3+, and after it you are losing, instead of clearly worse.'); // (his queen hunts the king: the pawn on c3 is not it)
+  assert.equal(box, 'c6 attacks his queen, but it moves with gain: Qb3+ is check. That leaves you losing, instead of clearly worse.'); // (his queen hunts the king: the pawn on c3 is not it)
+  assert.doesNotMatch(box, /pawn/);
 });
 
 test('an answer that captures and attacks: what it takes is said first', () => {
@@ -282,6 +283,23 @@ test('a guard that is pinned: it looks at the square and may not take back', () 
   assert.doesNotMatch([...not.why, ...not.kept].join(' '), /pinned to your king/);
 });
 
+test('your move helped him: a chase he answers with a gain of time, a check he blocks, an even trade', () => {
+  const a = family('chase1'), b = family('chaseBlock');
+  assert.deepEqual([a.kind, b.kind], ['chase', 'chase']);
+  assert.deepEqual(a.why, ['d5 attacks his knight, but it moves with gain: Na5.', 'It is a knight fork: it hits your bishop on c4 and queen on b3.']);
+  assert.ok(a.kept.includes('d5 attacks his knight, but it moves with gain: Na5 attacks your queen on b3.'), a.kept.join(' | ')); // (the kept box, the same cause)
+  assert.equal(b.why[0], 'Bb5+ is check, but he blocks it with c6, and that attacks your bishop on b5.');
+  const c = family('trade1'), d = family('trade2');
+  assert.deepEqual([c.kind, d.kind], ['trade', 'trade']);
+  assert.deepEqual(c.why, ['Nxd5 is an even trade, but he takes back with cxd5, and now his pawn attacks your bishop on c4.']);
+  assert.equal(d.why[0], 'gxf5 is an even trade, but he takes back with check: Nxf5+.');
+  for (const k of ['tradeNot', 'tradeEqual']) { // a rook for a knight is not even; a queen that attacks a queen threatens nothing
+    const not = family(k);
+    assert.equal(not.kind, null, k);
+    assert.doesNotMatch([...not.why, ...not.kept].join(' '), /even trade|with gain/, k);
+  }
+});
+
 test('every sentence has Hebrew with the same placeholders', () => {
   const bad = Object.entries(HE_COACH).filter(([k, v]) => !keepsPlaceholders(k, v) || !/[א-ת]/.test(v)).map(([k]) => k);
   assert.deepEqual(bad, []);
@@ -295,6 +313,8 @@ test('every sentence has Hebrew with the same placeholders', () => {
     'Both moves leave you losing; Bb3 is more accurate.', 'With Na5 you are a bit better; after Kh8 you are about equal.', 'Qd2 was a blunder (−20%). Better was Nc3.',
   ];
   more.push('It is a pawn fork: it hits your knight on c6 and bishop on e6.', 'It is a double attack: it hits your rook on h2 and king on c7.', 'b5 was already possible before your move.', 'Nc5 does nothing about it.');
+  more.push('Bb5+ is check, but he blocks it with c6.', 'd5 attacks his knight, but it moves with gain: Na5 is check.', 'd5 attacks his knight, but it moves with gain: Na5 attacks your queen on b3.',
+    'Nxd5 is an even trade, but he takes back with cxd5.');
   const missing = [...said, ...more].filter(s => !HE[mask(s).t]);
   assert.deepEqual(missing, []);
 });

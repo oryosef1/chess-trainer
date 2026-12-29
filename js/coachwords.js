@@ -390,18 +390,23 @@ function withCause(x, lines, leaves) {
   if ([HINT, QUIET_WIN, QUIET_HIT].includes(lines[0])) return null;
   const c = cause(x);
   if (!c) return null;
+  const helped = c.kind === 'trade' || c.kind === 'chase';
+  if (helped && lines.some(s => /mate|pins your|discovered/.test(s))) return null; // (there is more to his answer than the time it gains)
   if (c.kind === 'already' && lines.some(s => /was already under attack|threatening mate|and attacking your/.test(s))) return null; // (said already, and well; or there is more to it)
   const fork = lines.find(s => HITS.test(s)); // a fork keeps its sentence, after the cause
   if (fork) {
     const targets = [...fork.slice(fork.indexOf('it hits your')).matchAll(/ on ([a-h][1-8])/g)].map(m => m[1]), his = x.bad[2].m.san;
     if (c.old && !targets.every(sq => c.old.includes(sq))) return null; // (it was not a fork before your move: then it was not already there)
-    return [[c.alone, c.namesMove ? fork.replace(`After ${x.san}, ${his} is a`, 'It is a') : fork], c.alone];
+    if (c.namesMove && !fork.startsWith(`After ${x.san}, ${his} is a`)) return null;
+    return [[c.lead || c.alone, c.namesMove ? fork.replace(`After ${x.san}, ${his} is a`, 'It is a') : fork], c.alone];
   }
   if (c.stake === 1 && SMALL(x.drop) && !(x.loss && x.loss.net > (c.kind === 'pinned' ? 0 : 1))) return null; // (a lone pawn is not the reason for so large a mistake, unless the line takes it for good)
   const won = x.loss && x.loss.words ? `The line wins him ${x.loss.words}.` : '';
-  if (won && c.lost === false) return null; // (what the line wins is not the man this names)
+  // (the line wins something else: the man the cause names is not the one that falls)
+  if (c.lost === false && (c.kind === 'already' ? won : helped && lines.some(s => / takes your /.test(s)))) return null; // (what the line wins is not the man this names)
   if (c.kind === 'pinned') return [c.text, c.alone];
-  return [[c.text[0], won || (c.filler ? leaves[0] || c.filler : c.text[1])], c.alone];
+  const price = (won && !(x.loss.net <= 1 && SMALL(x.drop)) ? won : '') || (c.filler || helped ? leaves[0] || c.filler : c.text[1]);
+  return [price ? [c.text[0], price] : [c.text[0]], c.alone];
 }
 // what the retry box says of the move taken apart: its lines, the plies the demo needs, and `cause`, the cause it gave (or '')
 function retry(x) {

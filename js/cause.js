@@ -16,6 +16,8 @@ const men = c => c.board().flat().filter(Boolean);
 const balance = (c, col) => men(c).reduce((n, p) => n + (p.color === col ? 1 : -1) * VAL[p.type], 0);
 const wins = (fen, sq) => seeGain(fen, sq) >= 1; // counting all the captures there, the other side gains a pawn or more
 const name = (c, sq) => PIECE_NAME[c.get(sq).type];
+// whether the man on `sq` (to move) may take something worth as much as itself: then an attack on it costs nothing
+const escapes = (c, sq) => c.moves({ square: sq, verbose: true }).some(m => m.captured && VAL[m.captured] >= VAL[m.piece]);
 const kingOf = (c, col) => men(c).find(p => p.type === 'k' && p.color === col).square;
 // his move played with him to move instead of me, on a board of its own. -> the board after it, or null when it was not legal
 const before = (x, y = x.Y) => { if (!x.N) return null; const c = new Chess(x.N); return play(c, y.from + y.to + (y.promotion || '')) ? c : null; };
@@ -34,6 +36,44 @@ function taken(x, sq) {
     else if (m.color !== x.me && m.captured && m.to === at) return true;
   }
   return false;
+}
+
+/* ---- your move helped him: an even trade or a chase that he answers with a gain of time ---- */
+const idle = (x, sq) => !!sq && x.P2.get(sq).type === 'p' && !taken(x, sq); // (a pawn that stays is no reason)
+// his piece that just moved: what it newly attacks and could win (the worst first), null for a check, undefined for no new threat
+function threat(x) {
+  const { Y, P1, P2, him } = x;
+  if (wins(P2.fen(), Y.to)) return undefined; // (you just take it: no gain for him)
+  if (P2.isCheck()) return null;
+  return hits(P2, Y.to, him).find(sq => !escapes(P2, sq) && !(P1.attackers(sq, him).includes(Y.from) && wins(P1.fen(), sq)));
+}
+
+function trade(x) {
+  const { X, Y, P2 } = x;
+  if (!X.captured || !Y.captured || Y.to !== X.to || VAL[X.captured] !== VAL[X.piece]) return null;
+  const sq = threat(x);
+  if (sq === undefined || idle(x, sq)) return null;
+  const lead = `${X.san} is an even trade, but he takes back with ${Y.san}.`;
+  const text = sq ? `${X.san} is an even trade, but he takes back with ${Y.san}, and now his ${name(P2, Y.to)} attacks your ${name(P2, sq)} on ${sq}.`
+    : `${X.san} is an even trade, but he takes back with check: ${Y.san}.`;
+  return { kind: 'trade', text: [text], lead, alone: text, namesMove: true, from: X.from, sq: sq || kingOf(P2, x.me), by: Y.to, stake: sq ? VAL[P2.get(sq).type] : 3, lost: sq ? taken(x, sq) : undefined };
+}
+
+function chase(x) {
+  const { X, Y, S, P1, P2, me } = x;
+  if (Y.captured || Y.piece === 'k') return null;
+  const block = P1.isCheck();
+  if (!block && already(x)) return null; // (the same answer was there before your move, and the better move stops it: your move did not give it to him)
+  if (!block) { // your move is what attacks the piece that answers, and it was not winnable before
+    const onIt = x.N && passFen(P1.fen());
+    if (Y.piece === 'p' || !onIt || !P1.attackers(Y.from, me).includes(X.to) || S.attackers(Y.from, me).includes(X.from) || !wins(onIt, Y.from) || wins(x.N, Y.from)) return null;
+  }
+  const sq = threat(x);
+  if (sq === undefined || (block && !sq) || idle(x, sq)) return null;
+  const lead = block ? `${X.san} is check, but he blocks it with ${Y.san}.` : `${X.san} attacks his ${PIECE_NAME[Y.piece]}, but it moves with gain: ${Y.san}.`;
+  const text = block ? `${X.san} is check, but he blocks it with ${Y.san}, and that attacks your ${name(P2, sq)} on ${sq}.`
+    : `${X.san} attacks his ${PIECE_NAME[Y.piece]}, but it moves with gain: ${Y.san} ${sq ? `attacks your ${name(P2, sq)} on ${sq}` : 'is check'}.`;
+  return { kind: 'chase', text: [text], lead, alone: text, namesMove: true, from: Y.from, sq: sq || kingOf(P2, me), by: Y.to, stake: sq ? VAL[P2.get(sq).type] : 3, lost: sq ? taken(x, sq) : undefined };
 }
 
 /* ---- pinned guard: he takes, and nothing that guards the square may take back ---- */
@@ -70,7 +110,7 @@ function already(x) {
     return { kind: 'already', text: [text], filler: rest, alone: text, namesMove: true, from: Y.from, sq, by: Y.from, stake: VAL[Y.captured], old };
   }
   if (P2.isCheck() || was.isCheck() || wins(P2.fen(), Y.to) || wins(was.fen(), Y.to)) return null;
-  const could = hits(was, Y.to, him), same = hits(P2, Y.to, him).filter(sq => sq !== X.to && could.includes(sq) && !(P1.attackers(sq, him).includes(Y.from) && wins(P1.fen(), sq)));
+  const could = hits(was, Y.to, him), same = hits(P2, Y.to, him).filter(sq => sq !== X.to && could.includes(sq) && !escapes(P2, sq) && !(P1.attackers(sq, him).includes(Y.from) && wins(P1.fen(), sq)));
   if (!same.length) return null;
   if (then && !then.isCheck() && !wins(then.fen(), Y.to)) { // (after the better move too: a piece it moved is looked for where it went)
     const still = hits(then, Y.to, him), m = x.good[1].m;
@@ -84,7 +124,7 @@ function already(x) {
     alone: `He could already play ${Y.san} before your move, and ${X.san} does nothing about it.`, namesMove: true, from: Y.from, sq, by: Y.to, stake: VAL[P2.get(sq).type], old, lost };
 }
 
-const FAMILIES = [pinned, already];
+const FAMILIES = [trade, chase, pinned, already];
 
 // -> { kind, text (the cause in one or two sentences; with one, the price may follow), filler (said after it when there is no price), alone
 //      (the cause as one sentence by itself), from, sq, by, stake (what the man it is about is worth), old (the squares his move looked at

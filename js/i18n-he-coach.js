@@ -83,6 +83,14 @@ add(`It is a double attack: it hits your ${ph(0)} on ${ph(1)} and ${ph(2)} on ${
 add(`He answers ${ph(0)}.`, `הוא עונה ${ph(0)}.`);
 add(`Your ${ph(0)} on ${ph(1)} cannot take back: it is pinned to your ${ph(2)} by his ${ph(3)} on ${ph(4)}.`, `אין לקיחה חזרה: ה${ph(0)} שלך ב־${ph(1)} בריתוק ל${ph(2)}, בגלל ה${ph(3)} שלו ב־${ph(4)}.`);
 add(`Your ${ph(0)} on ${ph(1)} cannot take back on ${ph(2)}: it is pinned to your ${ph(3)} by his ${ph(4)} on ${ph(5)}.`, `אין לקיחה חזרה ב־${ph(2)}: ה${ph(0)} שלך ב־${ph(1)} בריתוק ל${ph(3)}, בגלל ה${ph(4)} שלו ב־${ph(5)}.`);
+add(`${ph(0)} is an even trade, but he takes back with ${ph(1)}, and now his ${ph(2)} attacks your ${ph(3)} on ${ph(4)}.`, `${ph(0)} הוא חילוף שווה, אבל אחרי ${ph(1)} יש התקפה של ה${ph(2)} שלו על ה${ph(3)} שלך ב־${ph(4)}.`);
+add(`${ph(0)} is an even trade, but he takes back with check: ${ph(1)}.`, `${ph(0)} הוא חילוף שווה, אבל הוא לוקח בחזרה עם שח: ${ph(1)}.`);
+add(`${ph(0)} is an even trade, but he takes back with ${ph(1)}.`, `${ph(0)} הוא חילוף שווה, אבל הוא לוקח בחזרה עם ${ph(1)}.`);
+add(`${ph(0)} is check, but he blocks it with ${ph(1)}, and that attacks your ${ph(2)} on ${ph(3)}.`, `${ph(0)} נותן שח, אבל הוא חוסם עם ${ph(1)}, וזה תוקף את ה${ph(2)} שלך ב־${ph(3)}.`);
+add(`${ph(0)} is check, but he blocks it with ${ph(1)}.`, `${ph(0)} נותן שח, אבל הוא חוסם עם ${ph(1)}.`);
+add(`${ph(0)} attacks his ${ph(1)}, but it moves with gain: ${ph(2)} attacks your ${ph(3)} on ${ph(4)}.`, `${ph(0)} תוקף את ה${ph(1)} שלו, אבל ${ph(2)} בורח ומרוויח זמן: התקפה על ה${ph(3)} שלך ב־${ph(4)}.`);
+add(`${ph(0)} attacks his ${ph(1)}, but it moves with gain: ${ph(2)} is check.`, `${ph(0)} תוקף את ה${ph(1)} שלו, אבל ${ph(2)} בורח ומרוויח זמן: זה שח.`);
+add(`${ph(0)} attacks his ${ph(1)}, but it moves with gain: ${ph(2)}.`, `${ph(0)} תוקף את ה${ph(1)} שלו, אבל ${ph(2)} בורח ומרוויח זמן.`);
 
 export const HE_COACH = E;
 
