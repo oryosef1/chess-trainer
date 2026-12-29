@@ -55,6 +55,11 @@ const WIN_FRAMES = [
   // His threats: what the threat wins, named by its pieces (js/threat.js thrFacts; the value-word forms are in js/i18n-he-thr.js)
   [`${ph(0)} gives check, and then he wins `, `${ph(0)} נותן שח, ואחר כך הוא זוכה ב`, '.', '.', 1, 1, true],
   [`${ph(0)} is not a capture or a check, but after it he wins `, `${ph(0)} הוא לא לקיחה ולא שח, אבל אחריו הוא זוכה ב`, '.', '.', 1, 1, true],
+  // the coach's two-sentence words (js/coachwords.js)
+  [`He answers ${ph(0)}, taking your ${ph(1)} on ${ph(2)}, and the line wins him `, `הוא עונה ${ph(0)}, לוקח את ה${ph(1)} שלך ב־${ph(2)}, והווריאנט מרוויח לו `, '.', '.', 3, 1, true],
+  [`His best answer is ${ph(0)}, and the line that follows wins him `, `התשובה הכי טובה שלו היא ${ph(0)}, וההמשך מרוויח לו `, '.', '.', 1, 1, true],
+  ['His line also wins him ', 'הווריאנט שלו גם מרוויח לו ', '.', '.', 0, 0, true],
+  [`After ${ph(0)}, his line wins him `, `אחרי ${ph(0)} הווריאנט שלו מרוויח לו `, '.', '.', 1, 1, true],
   // what a move missed, when his answer wins nothing (explain.js missedText)
   [`${ph(0)} misses a move that wins `, `${ph(0)} מפספס מסע שמרוויח `, '.', '.', 1, 1, true],
   // a visible loss he gives some of back later (explain.js giveBackLines, whyNotText; 2026-12-17)

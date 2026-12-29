@@ -22,6 +22,7 @@ import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace,
 import { dropLine, dangerOf, refuteOk, stillAGame, warmList, replyLine, gameMoveFine, surpriseFine, quizPly, otherLineWith, otherOpening, askMarks, directThreat } from './truth.js';
 import { ANAV, repairGame } from './pv.js';
 import { narrate, explain, explainBetter, lessBest, whyNotText, evalWords, moveWhy, wrongWhy } from './explain.js';
+import { coachWhy, coachBetter } from './coachwords.js';
 import { PIECES } from './caro.js';
 import { WPIECES, WORDER } from './white.js';
 import { SQ_PIECES, SQ_ORDER } from './starter-qg.js';
@@ -11594,9 +11595,9 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
       if (!taught && !hinted && drop >= 8 && uci !== best && !(w0 > 97 && w1 > 90)) swings.push({ fen: before, uci, san, best, bestSan, drop, mine, reply, lastUci: hist[hist.length - 1].uci });
       hist.push({ fen: after, uci, san }); finishLesson(); keepGame(); movesLine(); myMoveDone();
       prevW = w1;
-      if (coached && !wasBook && !hinted && drop >= 4 && !blunder && uci !== best && !(w0 > 97 && w1 > 90)) {
-        const bw = explainBetter({ fenBefore: before, best, betterLine: mine.l[0].pv, betterEval: mine.l[0], me: color, afterBadLine: reply.l[0], punishFirst: reply.l[0].pv[0], punishSan: uciToSan(after, reply.l[0].pv[0]), fenAfterBad: after });
-        const t = `${san} ${drop >= 8 ? 'was a mistake' : 'was a little inaccurate'} (−${Math.round(drop)}%). Better was ${bestSan}.`;
+      if (coached && !wasBook && !taught && !hinted && drop >= 4 && uci !== best && !(w0 > 97 && w1 > 90)) { // (a kept blunder too: its better move is told now)
+        const bw = coachBetter({ fenBefore: before, uci, me: color, mine: mine.l[0], reply: reply.l[0] });
+        const t = `${san} ${blunder ? 'was a blunder' : drop >= 8 ? 'was a mistake' : 'was a little inaccurate'} (−${Math.round(drop)}%). Better was ${bestSan}.`;
         const html = `<div class="helpbox"><p><b>Why ${esc(bestSan)} was better</b></p>${bw.map(l => `<p>${esc(l)}</p>`).join('')}</div>`;
         carry = carry ? { ...carry, html: `<p class="note">${esc(t)}</p>${html}` } : { t, cls: 'warn', html }; // a blunder-check verdict stays the headline
       } else if (!blunder && !wasBook) say('');
@@ -11605,17 +11606,12 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     const mistake = !wasBook && !hinted && !blunder && drop >= 8 && uci !== best && !(w0 > 97 && w1 > 90);
     if (coached && (blunder || mistake) && !retryUsed) {
       retryUsed = true; sfx.bad();
-      const mini = { startFen: before, color, san: [san], uci: [uci], clk: [], tc: '0', ev: [mine, { b: reply.l[0].pv[0], l: [reply.l[0]] }] };
-      const ev = classifyGame(mini).events[0];
-      const x = ev ? explain(mini, ev) : null;
-      let why = x && ev.kind !== 'missed' ? lessBest(x, bestSan).filter(l => !l.includes('not counted')) : [];
-      if (!why.length) why = blunder ? ['There is something much stronger here. Look at every check, capture and threat, for both sides.']
-        : [[`After ${san}, his best answer is ${uciToSan(after, reply.l[0].pv[0])}, and your position gets worse:`, `${evalWords(reply.l[0])}.`], 'Think about your worst piece, his weak squares, and what your pawns want to do.'];
+      const why = coachWhy({ fenBefore: before, uci, me: color, mine: mine.l[0], reply: reply.l[0] }); // (never names the better move: he may still try)
       prompt(blunder ? 'Blunder: one retry' : 'Mistake: one retry');
       say(dropLine(san, w0, w1), 'bad');
-      $('#exp').innerHTML = `<div class="helpbox warn"><p><b>Why ${esc(san)} doesn't work</b></p>${why.map(sentences).join('')}<div id="demoBad"></div></div>`;
+      $('#exp').innerHTML = `<div class="helpbox warn"><p><b>Why ${esc(san)} doesn't work</b></p>${why.lines.map(sentences).join('')}<div id="demoBad"></div></div>`;
       $('#gact').innerHTML = '<button type="button" class="alt" id="keepit">Keep my move</button><button type="button" id="retry">Try again</button>';
-      boardDemo($('#demoBad'), { start: after, moves: (reply.l[0].pv || []).slice(0, 4), me: color, firstLast: uci })(0);
+      boardDemo($('#demoBad'), { start: after, moves: (reply.l[0].pv || []).slice(0, why.plies), me: color, firstLast: uci })(0);
       showBelowBoard($('#msg'));
       $('#retry').onclick = async () => {
         $('#exp').innerHTML = ''; say(''); resignBar();
