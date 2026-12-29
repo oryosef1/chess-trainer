@@ -209,7 +209,7 @@ const PLAN_SAYS = [
   ['sw-qf6', 'Ne7', 'open the centre with d4'], ['sw-qf6', 'Qd8', 'open the centre with d4'], ['sw-qf6', 'c6', 'open the centre with d4'],
   ['sw-d5', 'Nf6', 'then castle'], ['sw-d5', 'Bd6', 'then castle'],
   ['sk-nf3nc3', 'Bg5', 'push ...c5 instead'], ['sk-nf3nc3', 'Bf4', 'push ...c5 instead'], ['sk-1nc3', 'Bg5', 'push ...c5 instead'],
-  ['sk-1nc3', 'Bf4', 'push ...c5 instead'], ['sk-c4nf3', 'Bg5', 'chase it with ...h6'], ['sk-1g3', 'd4', 'bring your bishop to f5 first'],
+  ['sk-1nc3', 'Bf4', 'push ...c5 instead'], ['sk-c4nf3', 'Bg5', 'chase it with ...h6'], ['sk-1g3', 'd4', 'push ...c5'],
 ];
 // the same, where the plan leaves it out: [line id, the reply, why]
 const PLAN_LEAVES = [

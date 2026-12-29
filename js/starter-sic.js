@@ -151,7 +151,7 @@ export const SS_PIECES = [
         ['h6', '...h6, attacking the knight', 'Too late for that: Qxf7# is mate.']],
     },
     plan: {
-      text: 'White moved the queen and the knight again and again, and your pieces are coming out. Next push ...d5 and finish developing. If the queen goes to h4 on move 5, play ...Be7, which attacks White\'s knight. If White plays 4.Ne5, play ...g6 too. If White plays 4.Bc4, play ...Nf6, as in the short line. The typical mistake is to forget that a queen and a knight can both aim at f7.',
+      text: 'White moved the queen and the knight again and again, and your pieces are coming out. Next push ...d5 and finish developing. If the queen goes to h4 on move 5, play ...Be7, which attacks White\'s knight. If White plays 4.Ne5, take that knight with ...Nxe5. If White plays 4.Bc4, play ...Nf6, as in the short line. The typical mistake is to forget that a queen and a knight can both aim at f7.',
       q: 'White\'s queen and knight aim at f7. What do you check first?', a: ['Whether f7 is attacked twice', 'Whether you can push ...a5', 'Whether your rook can move'],
     },
     trap: {

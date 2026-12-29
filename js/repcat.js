@@ -37,7 +37,7 @@ export const REPCAT = {
   // the other sets a starter player can choose (js/starter.js CHOICES, docs/specs/2026-12-28-choose-openings.md)
   'starter-qg': { slot: 'w', tree: 'qg', lines: () => ({ P: SQ_PIECES, order: SQ_ORDER, name: 'Starter repertoire — Queen\'s Gambit', sub: '1.d4 and 2.c4', starter: true }) },
   'starter-sic': { slot: 'e4', tree: 'dragon', lines: () => ({ P: SS_PIECES, order: SS_ORDER, name: 'Starter repertoire — Sicilian', sub: 'Your answer to 1.e4', starter: true }) },
-  'starter-kid': { slot: 'd', tree: 'kid', lines: () => ({ P: SK_PIECES, order: SK_ORDER, name: 'Starter repertoire — King\'s Indian', sub: 'Your answer to 1.d4, 1.c4 and 1.Nf3', starter: true }) },
+  'starter-kid': { slot: 'd', tree: 'kid', lines: () => ({ P: SK_PIECES, order: SK_ORDER, name: 'Starter repertoire — King\'s Indian', sub: 'Your answer to every first move except 1.e4', starter: true }) },
 };
 export const SLOTS = ['w', 'e4', 'd'];
 // Gambits to try (docs/specs/2026-12-24-gambits.md): two small White openings next to a 1.e4 repertoire, each off until he starts it and put

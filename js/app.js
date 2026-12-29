@@ -5030,7 +5030,7 @@ const TREES = {
   evans: { key: 'evans', name: 'Evans Gambit', sub: '1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.b4', P: EPIECES, side: 'w', route: 'evans', line: 'evansline', you: 'White', him: 'Black', order: EORDER, slot: 'w', off: true, gambit: true, skip: 6 },
   // the starter's other sets (js/starter.js CHOICES): 1.d4 next to or in place of White's 1.e4, and the King's Indian in place of the 1.d4 tree
   qg: { key: 'qg', name: 'Queen\'s Gambit', sub: '1.d4 and 2.c4', P: SQ_PIECES, side: 'w', route: 'qg', line: 'qgline', you: 'White', him: 'Black', order: SQ_ORDER, slot: 'w', off: true },
-  kid: { key: 'kid', name: 'King\'s Indian', sub: 'Your answer to 1.d4, 1.c4 and 1.Nf3', P: SK_PIECES, side: 'b', route: 'kid', line: 'kidline', you: 'Black', him: 'White', order: SK_ORDER, slot: 'd', off: true },
+  kid: { key: 'kid', name: 'King\'s Indian', sub: 'Your answer to every first move except 1.e4', P: SK_PIECES, side: 'b', route: 'kid', line: 'kidline', you: 'Black', him: 'White', order: SK_ORDER, slot: 'd', off: true },
   vienna: { key: 'vienna', name: 'Vienna Gambit', sub: '1.e4 e5 2.Nc3 and 3.f4', P: VPIECES, side: 'w', route: 'vienna', line: 'viennaline', you: 'White', him: 'Black', order: VORDER, slot: 'w', off: true, gambit: true, skip: 2 },
 };
 // the trees this profile has, in the order the Openings page shows them (a tree with .off is not this profile's)

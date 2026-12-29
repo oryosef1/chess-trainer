@@ -1,4 +1,4 @@
-// The King's Indian set-up for Black against 1.d4, 1.c4 and 1.Nf3, for a player of about 400 to 1200 (docs/specs/2026-12-28-more-openings.md):
+// The King's Indian set-up for Black against 1.d4 and every other first move except 1.e4, for a player of about 400 to 1200 (docs/specs/2026-12-28-more-openings.md):
 // ...Nf6, ...g6, ...Bg7, castle, ...d6, and then ...c5 or ...e5. The first six lines are short: together they answer White's usual second moves.
 // The longer lines come after them. One tree. Every move, wrong quiz option and line end is checked with Stockfish (tools/check.py js/starter-kid.js
 // SK_PIECES b --sf --depth 18 --ends; the limit for a line end is -0.8, the spec says why). A chess word is explained where it comes first in SK_ORDER.
@@ -20,7 +20,7 @@ export const SK_PIECES = [
       before: 'g6', q: 'You want your bishop on g7. Which move starts your set-up?', mark: ['f8', 'g7'],
       ok: ['...g6, making room for the bishop', 'Right. Next come ...Bg7 and castling, almost whatever White does.'],
       bad: [['g5', '...g5, making room and taking space', 'Too far: White\'s bishop or knight takes the pawn on g5 for nothing.'],
-        ['Ng4', '...Ng4, going forward with the knight', 'White plays h3 and your knight has to go home. You lost time, and White gets the centre.']],
+        ['Ng4', '...Ng4, going forward with the knight', 'White plays h3 and your knight has to go back. You lost time, and White gets the centre.']],
     },
     plan: {
       text: 'This is your set-up in almost every game: a knight on f6, pawns on g6 and d6, a bishop on g7, and a castled king. Then you hit White\'s centre with a pawn break, a pawn push that opens the centre for your pieces. Look at White\'s e-pawn to choose it. If it stands on e3, play ...c5. If it stands on e4, you usually play ...e5. One rule about the order: when White gets a pawn to e4, play ...d6 at once. When the moves you know end, castle, play your pawn break, and bring out the pieces that are still at home. The typical mistake is to build the set-up and then wait.',
@@ -152,7 +152,7 @@ export const SK_PIECES = [
         ['Ng4', '...Ng4, going forward with the knight', 'White\'s queen simply takes it.']],
     },
     plan: {
-      text: 'You have reached the position of the line with 2.e3, by another order. Next play ...Nc6 or ...c5, and fight for the centre. If White plays b3, Nf3 or a queen move on move 2 instead of d4, still play ...g6, ...Bg7, castle and ...d6. The typical mistake is to think that a new first move needs a new plan.',
+      text: 'You have reached the position of the line with 2.e3, by another order. Next play ...Nc6 or ...c5, and fight for the centre. If White plays b3, Nf3 or Qf3 on move 2 instead of d4, still play ...g6, ...Bg7, castle and ...d6. The typical mistake is to think that a new first move needs a new plan.',
       q: 'White started with 1.e3. What changes for you?', a: ['Nothing: you build the same set-up', 'You push ...g5 at once', 'You bring your queen out first'],
     },
   }),
@@ -190,8 +190,8 @@ export const SK_PIECES = [
         ['Ng4', '...Ng4, going forward with the knight', 'Too early: White takes the centre with e4, and your knight does nothing there.']],
     },
     plan: {
-      text: 'Your set-up is ready. Next push ...c5 and attack the pawn on d4. If White pushes e5 at your knight, jump with it to h5: there it attacks the bishop on f4. If White plays e3 instead of e4, go on with ...Bg7 and castle. The typical mistake is to move the knight back home when White pushes e5.',
-      q: 'White pushes e5 and attacks your knight on f6. Where does it go?', a: ['To h5, where it attacks the bishop', 'Back to g8, its first square', 'To e4, where a white knight takes it'],
+      text: 'Your set-up is ready. Next push ...c5 and attack the pawn on d4. If White pushes e5 at your knight, jump with it to h5: there it attacks the bishop on f4. If White plays e3 instead of e4, go on with ...Bg7 and castle. The typical mistake is to pull the knight back when White pushes e5.',
+      q: 'White pushes e5 and attacks your knight on f6. Where does it go?', a: ['To h5, where it attacks the bishop', 'Back to e8, where it attacks nothing', 'To e4, where a white knight takes it'],
     },
   }),
   P({
@@ -230,8 +230,8 @@ export const SK_PIECES = [
         ['g5', '...g5, taking space near your king', 'White\'s bishop from c1 takes the pawn for nothing.']],
     },
     plan: {
-      text: 'You have your set-up against a quiet White. Next push ...e5 and bring the knight from b8 to c6. If White plays d4 early, you are in the lines after 1.d4. If White moves the pawn from d3 to d4 now, bring your bishop to f5 first. The typical mistake is to copy White and to wait: take the centre while White leaves it to you.',
-      q: 'White plays quietly on the side. What do you do in the centre?', a: ['Push ...e5 and take your share', 'Push ...a5 and ...a4', 'Move the knight back to g8'],
+      text: 'You have your set-up against a quiet White. Next push ...e5 and bring the knight from b8 to c6. If White plays d4 early, you are in the lines after 1.d4. If the pawn goes to d4 only now, push ...c5. The typical mistake is to copy White and to wait: take the centre while White leaves it to you.',
+      q: 'White plays quietly on the side. What do you do in the centre?', a: ['Push ...e5 and take your share', 'Push ...a5 and ...a4', 'Move the knight back to e8'],
     },
   }),
   P({
@@ -251,7 +251,7 @@ export const SK_PIECES = [
         ['g5', '...g5, attacking the pawn on f4', 'White takes with fxg5 and attacks your knight, and your king is open.']],
     },
     plan: {
-      text: 'Your king is safe and you hold your share. Next bring the knight from b8 to c6 and play ...d6. If White plays d4, keep your pawn on c5 and look for the right moment to trade it. The typical mistake is to push ...e5 while White still has more attackers on that square than you have guards.',
+      text: 'Your king is safe and your pawn on c5 controls d4. Next bring the knight from b8 to c6 and play ...d6. If White plays d4, take it with ...cxd4. The typical mistake is to push ...e5 while White still has more attackers on that square than you have guards.',
       q: 'White started with 1.f4. Which square does that pawn watch?', a: ['e5', 'd5', 'c5'],
     },
   }),
@@ -294,7 +294,7 @@ export const SK_PIECES = [
     },
     plan: {
       text: 'You have your set-up against a quiet White. Next push ...e5 or ...c5 and bring the knight from b8 to c6. If White does not push e4, play ...g6, ...Bg7, castle and then ...d6. The typical mistake is to build the set-up and then wait.',
-      q: 'Your set-up is ready and White plays quietly. What comes next?', a: ['A pawn break: ...e5 or ...c5', 'The knight goes back to g8', 'Your king walks to the centre'],
+      q: 'Your set-up is ready and White plays quietly. What comes next?', a: ['A pawn break: ...e5 or ...c5', 'The knight goes back to e8', 'Your king walks to the centre'],
     },
   }),
   P({

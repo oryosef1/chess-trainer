@@ -9,7 +9,7 @@ The shape, the tone and the checks are those of `2026-12-22-starter-repertoire.m
 |---|---|---|
 | The Queen's Gambit, White with 1.d4 2.c4 | `js/starter-qg.js`: `SQ_PIECES`, `SQ_ORDER`, ids `sq-*` | 21 |
 | The Sicilian, Black against 1.e4 | `js/starter-sic.js`: `SS_PIECES`, `SS_ORDER`, ids `ss-*` | 22 |
-| The King's Indian set-up, Black against 1.d4, 1.c4 and 1.Nf3 | `js/starter-kid.js`: `SK_PIECES`, `SK_ORDER`, ids `sk-*` | 27 |
+| The King's Indian set-up, Black against 1.d4 and every other first move except 1.e4 | `js/starter-kid.js`: `SK_PIECES`, `SK_ORDER`, ids `sk-*` | 27 |
 
 Hebrew: `js/i18n-he-openings2.js`. The first line of a set tells the whole plan in a few sentences: where the pieces go, which pawn break to look for, what to do when the known moves end.
 Every line has a quiz with two wrong moves that are real mistakes, and a plan that names a typical mistake. A chess word (fianchetto, pawn break, pin, fork, gambit, isolated pawn) is explained where it first comes in the order.
@@ -32,7 +32,7 @@ Deep: the London (11), 5.e5 (10), Bc4 (10), Bd3 (10), Bg5 (12), 2.f3 (9), 2.e3 (
 
 Replies seen at this level that no set answered. Each has one short line now (4 to 7 moves), placed after the first six short lines. No older line changed its moves or its id.
 
-**Queen's Gambit.** 1...Nc6: 2.Nf3 and then c4 (7). The knight move comes first so that ...e5 is not possible, and after c4 the pieces go where they always do.
+**Queen's Gambit.** 1...Nc6: 2.Nf3 and then c4 (7). The knight move comes first so that ...e5 only loses a pawn, and after c4 the pieces go where they always do. Black's bishop goes to b4, the reply met most often there; a3 asks it to choose.
 
 **Sicilian.**
 - 2.c4: 2...Nc6 and ...e5 (7). The pawn on e5 holds d4, so White's usual break does not come; the pieces still go to g6, g7 and e7.
@@ -95,6 +95,4 @@ Two checks cover the three sets and the 1.e4 set for White (`tests/opening-texts
 
 **The limit for the end of a line is −0.3 pawns for the player's side, and −0.8 for the King's Indian set-up.** That opening gives White the centre and more space at first; engines like White there by nature (about +0.5 after 5...O-O), and at this level it does not decide a game.
 
-## Not done
-
-The catalogue (`js/repcat.js`) still calls the King's Indian set "Your answer to 1.d4, 1.c4 and 1.Nf3"; it now has short lines for 1.e3, 1.Nc3, 1.g3, 1.d3 and 1.f4 too.
+The catalogue (`js/repcat.js`, and `js/app.js`) calls the King's Indian set "Your answer to every first move except 1.e4": 1.b3 and 1.b4 have no line of their own, but the same set-up answers them.

@@ -132,7 +132,7 @@ export const SQ_PIECES = [
   }),
   P({
     id: 'sq-1nc6', group: G_SET, name: '1...Nc6: bring out your knight, then push c4', req: ['sq-trunk'],
-    moves: 'd4 Nc6 Nf3 d5 c4 e6 Nc3 Nf6 e3 Be7 Bd3 O-O O-O', from: 1,
+    moves: 'd4 Nc6 Nf3 d5 c4 e6 Nc3 Nf6 e3 Bb4 Bd3 O-O O-O', from: 1,
     why: {
       Nf3: 'Develop and guard d4, which Black\'s knight attacks.',
       c4: 'Attack the pawn on d5 from the side, as you always do.',
@@ -145,10 +145,10 @@ export const SQ_PIECES = [
       before: 'c4', q: 'Black played 2...d5, with a knight on c6. What do you do?', mark: ['d5', 'c2'],
       ok: ['c4, attacking d5', 'Right. Black cannot support d5 with ...c6, because his knight stands there.'],
       bad: [['e4', 'e4, taking the centre at once', 'Black takes with ...dxe4, and that pawn attacks your knight too. You end up a pawn down.'],
-        ['Bg5', 'Bg5, bringing the bishop out first', '...f6 attacks the bishop at once, and it has to move again. Black gets to push ...e5.']],
+        ['b4', 'b4, taking space on the side', 'Nothing guards that pawn, and Black\'s knight takes it: ...Nxb4.']],
     },
     plan: {
-      text: 'Your pieces are out and your king is safe. Black\'s knight stands in front of his own c-pawn, so he cannot push ...c5 at your centre while it stays there. Next, if the knight jumps to b4 and attacks your bishop, move the bishop back to e2 and chase the knight with a3. If the knight goes to a5 and attacks c4, push that pawn to c5. If Black takes on c4, take back with your bishop. If Black plays 2...Nf6, 2...e6 or 2...d6, play 3.c4 too. If he pushes 2...e5, take it with dxe5. If he takes at once with 3...dxc4, play 4.e3: you are in the line with Qb3. The typical mistake is to push e4 before it is safe.',
+      text: 'Your pieces are out and your king is safe. Black\'s knight stands in front of his own c-pawn, so he cannot push ...c5 while it stays there. Next play a3, so that the bishop on b4 has to choose. If it takes your knight, take back with the b-pawn. If Black takes on c4, take back with your bishop. If Black plays 2...Nf6, 2...e6 or 2...d6, play 3.c4 too. If he pushes 2...e5, take it with dxe5. If he takes at once with 3...dxc4, play 4.e3: you are in the line with Qb3. The typical mistake is to push e4 before it is safe.',
       q: 'Black\'s knight stands on c6. Which of his pawns cannot move while it stays there?', a: ['His c-pawn', 'His e-pawn', 'His h-pawn'],
     },
   }),

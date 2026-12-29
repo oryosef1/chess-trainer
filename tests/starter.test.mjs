@@ -25,7 +25,7 @@ const split = s => String(s).trim().split(/\s+/).filter(Boolean);
 const mine = (side, ply) => (side === 'w' ? ply % 2 === 0 : ply % 2 === 1);
 
 // The short lines (docs/specs/2026-12-22-starter-repertoire.md, "Breadth before depth"): one answer to a common reply, 5 to 7 moves
-const SHORT = ['sw-al-nc6', 'sw-tk-bc5', 'sw-phil-nxd4', 'sw-sc-qd8', 'sw-fr-c5', 'sw-gp-d4', 'sw-it-h6', 'sw-sc-check', 'sw-al-d6', 'sw-ck-bf5', 'sw-d6-nf6', 'sw-nc6-nf6', 'sw-nf6-nd5', 'sw-phil-bg4', 'sw-g6', 'sw-qf6', 'sw-bc5', 'sw-f6', 'sw-d5', 'sw-qe7', 'sw-bb4', 'sbd-e3'];
+const SHORT = ['sw-al-nc6', 'sw-tk-bc5', 'sw-phil-nxd4', 'sw-sc-qd8', 'sw-fr-c5', 'sw-gp-d4', 'sw-it-h6', 'sw-sc-check', 'sw-al-d6', 'sw-ck-bf5', 'sw-d6-nf6', 'sw-nc6-nf6', 'sw-nf6-nd5', 'sw-phil-bg4', 'sw-g6', 'sw-qf6', 'sw-bc5', 'sw-f6', 'sw-d5', 'sw-qe7', 'sw-bb4', 'sbd-e3', 'sbd-nc3'];
 // The 21 lines of the first release: [id, from, requires, moves]. A player's progress hangs on them ('k-<id>' in the deck, the cards of their moves), so they never change.
 const FIRST = [
   ['sw-trunk', 0, '', 'e4 e5 Nf3 Nc6 Bc4'],
@@ -51,9 +51,9 @@ const FIRST = [
   ['sw-sc-nf6', 3, 'sw-sc', 'e4 d5 exd5 Nf6 d4 Nxd5 c4 Nb6 Nf3 g6 Nc3 Bg7 Be3 O-O Be2 Nc6 h3'],
 ];
 
-test('the starter repertoire: 60 lines, each 8 to 12 moves deep (the short ones 5 to 7), each with a plan', () => {
+test('the starter repertoire: 61 lines, each 8 to 12 moves deep (the short ones 5 to 7), each with a plan', () => {
   const all = TREES.flatMap(T => T.P);
-  assert.deepEqual(TREES.map(T => T.P.length), [42, 11, 7], 'lines per tree');
+  assert.deepEqual(TREES.map(T => T.P.length), [42, 11, 8], 'lines per tree');
   for (const T of TREES) for (const p of T.P) {
     const n = Math.ceil(split(p.moves).length / 2);
     if (SHORT.includes(p.id)) assert.ok(n >= 5 && n <= 7, `${p.id}: ${n} moves, a short line`);

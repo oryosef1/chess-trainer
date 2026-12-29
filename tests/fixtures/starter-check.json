@@ -813,6 +813,24 @@
     "shown": [],
     "verdict": "ok"
    }
+  },
+  "sbd-nc3": {
+   "errors": [],
+   "warns": [
+    "line end +0.06, his dxc5 is forcing (material+tricky): 7.dxc5 h6 8.Bh4 Nbd7 9.b4 b6 10.Nd4 bxc5 11.Nc6 Qe8; material -1 for you by ply 6, swing 0.07 (it wins material from you: extend the line through it to a quiet position)"
+   ],
+   "moves": "Nc3 d5 d4 Nf6 Nf3 e6 Bg5 Be7 e3 O-O Bd3 c5",
+   "end": 0.03,
+   "ends": {
+    "best": "dxc5",
+    "e0": 0.06,
+    "flags": [
+     "material",
+     "tricky"
+    ],
+    "shown": [],
+    "verdict": "extend"
+   }
   }
  }
 }

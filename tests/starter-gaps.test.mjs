@@ -29,7 +29,7 @@ const GAPS = [
   ['King\'s Indian set-up', SK_PIECES, 'b', [['e3', 'Nf6'], ['Nc3', 'Nf6'], ['g3', 'Nf6'], ['d3', 'Nf6'], ['f4', 'Nf6'],
     ['d4 Nf6 Bf4 g6 Nc3', 'd6'], ['d4 Nf6 Nf3 g6 Nc3', 'd6'], ['d4 Nf6 c4 g6 Nf3', 'Bg7']]],
   ['Sicilian', SS_PIECES, 'b', [['e4 c5 c4', 'Nc6'], ['e4 c5 Qh5 e6 Nf3', 'Nc6'], ['e4 c5 Qh5 e6 Nf3 Nc6 Ng5', 'g6'], ['e4 c5 Qh5 e6 Nf3 Nc6 Bc4', 'Nf6']]],
-  ['Black vs 1.d4', SB_DPIECES, 'b', [['e3', 'd5']]],
+  ['Black vs 1.d4', SB_DPIECES, 'b', [['e3', 'd5'], ['Nc3', 'd5'], ['d4 d5 Nc3', 'Nf6']]],
 ];
 
 for (const [name, P, side, gaps] of GAPS) {

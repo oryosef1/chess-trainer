@@ -818,15 +818,19 @@
   },
   "sq-1nc6": {
    "errors": [],
-   "warns": [],
-   "moves": "d4 Nc6 Nf3 d5 c4 e6 Nc3 Nf6 e3 Be7 Bd3 O-O O-O",
-   "end": 0.27,
+   "warns": [
+    "line end +0.30, his dxc4 is forcing (tricky): 7...dxc4 8.Bxc4 Bd6 9.e4 e5 10.d5 Ne7 11.Re1 h6 12.Bd2; material +0 for you by ply 6, swing 0.03 (extend the line, or name the reply and your answer in the plan text)"
+   ],
+   "moves": "d4 Nc6 Nf3 d5 c4 e6 Nc3 Nf6 e3 Bb4 Bd3 O-O O-O",
+   "end": 0.41,
    "ends": {
-    "best": "Nb4",
-    "e0": 0.26,
-    "flags": [],
+    "best": "dxc4",
+    "e0": 0.3,
+    "flags": [
+     "tricky"
+    ],
     "shown": [],
-    "verdict": "ok"
+    "verdict": "tell"
    }
   },
   "ss-qh5nf3": {

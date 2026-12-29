@@ -783,7 +783,7 @@ export const SW_PIECES = [
         ['Qe2', 'Qe2, guarding the knight', 'Your pawn on e4 stands between the queen and e5, so nothing guards the knight: ...Qxe5.']],
     },
     plan: {
-      text: 'You are a pawn up with two pawns in the centre. Next play Nc3 and castle. If ...d6 or ...Nc6 attacks your knight, take on f7 with it: if ...Qxf7, Bxf7+ takes the queen. If the queen goes to h4 or e7 on move three, play d4 too, and if it then takes on e4 with check, block with Be3. The typical mistake is to forget about f2.',
+      text: 'You are a pawn up with two pawns in the centre. Next play Nc3 and castle. If ...d6 or ...Nc6 attacks your knight, take on f7 with it: if ...Qxf7, Bxf7+ takes the queen. If the queen goes to e7 or h4 on move three, play d4 too. If she takes on e4 from h4 with check, block with Be3. The typical mistake is to forget about f2.',
       q: 'Why is d4 good when the queen comes to f6?', a: ['It guards your knight and shuts the bishop off from f2', 'It wins the queen', 'It gets your king castled'],
     },
     trap: {
@@ -807,7 +807,7 @@ export const SW_PIECES = [
         ['Qe2', 'Qe2, guarding e4', 'Nothing attacks e4, and the queen now stands in the way of your bishop on f1.']],
     },
     plan: {
-      text: 'Next play Nc3 and castle. If ...d5 attacks your bishop, take the pawn: Bxd5. If a knight comes to c6 and attacks your queen, move her to e3. Against 3...Ne7, 3...c6 or 3...d6 play 4.d4 too. The typical mistake is to chase his king with the queen alone before your other pieces are out.',
+      text: 'Next play Nc3 and castle. If ...d5 attacks your bishop, take the pawn: Bxd5. If a knight or a pawn attacks your queen, move her to e3. Against 3...Ne7, 3...c6 or 3...d6 play 4.d4 too. The typical mistake is to chase his king with the queen alone before your other pieces are out.',
       q: 'Black guards e5 with ...f6. How do you play?', a: ['Develop, then open the centre with d4', 'Attack at once with the queen alone', 'Push the pawns on the side first'],
     },
   }),
@@ -842,7 +842,7 @@ export const SW_PIECES = [
       before: 'Bc4', q: 'Black\'s queen came out to f6. What do you play?', mark: ['f6', 'e5'],
       ok: ['Bc4, developing the bishop', 'Right. The queen stands on the best square of Black\'s knight, and you simply develop.'],
       bad: [['Nxe5', 'Nxe5, taking a pawn', 'The queen guards that pawn: ...Qxe5, and you lost a knight for one pawn.'],
-        ['d3', 'd3, guarding e4', 'Too quiet: nothing attacks e4, and your bishop from f1 belongs on c4.']],
+        ['d3', 'd3, guarding e4', 'Nothing attacks e4, and your own pawn on d3 would stand in the way of your bishop on f1.']],
     },
     plan: {
       text: 'Next look for Nd5: from there the knight would attack the queen and the c7 pawn. If ...c6, ...Ne7 or ...Qd8 takes that chance away, open the centre with d4 instead. After that bring out your other bishop. The typical mistake is to play Ng5: the queen takes it.',
@@ -865,12 +865,12 @@ export const SW_PIECES = [
         ['Bd3', 'Bd3, guarding e4', 'Black takes on e4, and then ...f5 and ...e4 push your pieces back.']],
     },
     plan: {
-      text: 'Black\'s queen is out early: bring your pieces out, then castle. If 3...e4, play 4.Qe2: the pawn is pinned and cannot take your knight. If on move four the queen goes to d6, play d4; if it goes to a5 or d8, play Bc4. The typical mistake is to waste moves at the edge while his queen is in the open.',
+      text: 'Black\'s queen is out early: bring your pieces out, then castle. If 3...e4, play 4.Qe2: the pawn is pinned and cannot take your knight. If on move four the queen goes to d6, play d4; if it goes to a5 or d8, play Bc4. If ...Bd7 blocks your check, castle. The typical mistake is to play moves at the edge of the board while his queen is out and your pieces are still at home.',
       q: 'Why did your knight go to c3?', a: ['It came out and attacked the queen at once', 'It keeps your king safe from checks', 'It prepares a pawn push on the side'],
     },
     trap: {
       start: 'e4 e5 Nf3 d5 exd5 Qxd5 Nc3 Qe6 Bb5+ c6 Ba4 e4', moves: 'O-O exf3 Re1',
-      text: 'If ...e4 attacks your knight, just castle. If Black takes it, Re1 pins the queen to the king: you win the queen for a rook.',
+      text: 'If ...e4 attacks your knight, just castle. If Black takes it, Re1 pins the queen to the king: you win the queen for a rook and a knight.',
     },
   }),
   P({
