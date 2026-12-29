@@ -41,6 +41,34 @@ add(`With ${ph(0)} you have a forced mate in ${ph(1)}.`, `עם ${ph(0)} יש ל�
 add('There was something to win here: look at the captures and checks first.', 'היה כאן מה להרוויח: תסתכל קודם על לקיחות ושחים.');
 add(`${ph(0)} defends your ${ph(1)} on ${ph(2)}.`, `${ph(0)} מגן על ה${ph(1)} שלך ב־${ph(2)}.`);
 
+// a count told as a value ("leaves him about two pawns better"), in every frame that can end with it
+const AHEAD = [[`a ${ph('P')}`, ph('P'), 1], ...[['two', 'שני'], ['three', 'שלושה'], ['four', 'ארבעה'], ['five', 'חמישה'], ['six', 'שישה'], ['seven', 'שבעה'], ['eight', 'שמונה'], ['nine', 'תשעה']]
+  .map(([en, he]) => [`${en} pawns`, `${he} רגלים`, 0])];
+for (const [n, en0, he0, you] of [
+  [1, `He captures it with ${ph(0)}, and the line leaves him`, `הוא לוקח עם ${ph(0)}, והווריאנט משאיר לו`],
+  [3, `He answers ${ph(0)}, taking your ${ph(1)} on ${ph(2)}, and the line leaves him`, `הוא עונה ${ph(0)}, לוקח את ה${ph(1)} שלך ב־${ph(2)}, והווריאנט משאיר לו`],
+  [1, `His best answer is ${ph(0)}, and the line that follows leaves him`, `התשובה הכי טובה שלו היא ${ph(0)}, וההמשך משאיר לו`],
+  [1, `After ${ph(0)}, his line leaves him`, `אחרי ${ph(0)} הווריאנט שלו משאיר לו`],
+  [0, 'The line leaves him', 'הווריאנט משאיר לו'],
+  [1, `${ph(0)} misses a move that leaves you`, `${ph(0)} מפספס מסע שמשאיר לך`],
+]) for (const [en, he, k] of AHEAD) add(`${en0} about ${en.replace(ph('P'), ph(n))} better.`, `${he0} יתרון של בערך ${he.replace(ph('P'), ph(n))}.`);
+
+// a piece he simply wins
+add(`He captures it with ${ph(0)}, winning a piece.`, `הוא לוקח עם ${ph(0)} ומרוויח כלי.`);
+add(`He captures it with ${ph(0)}, winning a ${ph(1)}.`, `הוא לוקח עם ${ph(0)} ומרוויח ${ph(1)}.`);
+add(`After ${ph(0)}, he answers ${ph(1)}, winning a piece.`, `אחרי ${ph(0)} הוא עונה ${ph(1)} ומרוויח כלי.`);
+add(`After ${ph(0)}, he answers ${ph(1)}, winning a ${ph(2)}.`, `אחרי ${ph(0)} הוא עונה ${ph(1)} ומרוויח ${ph(2)}.`);
+// a new queen
+add(`He answers ${ph(0)}, and his ${ph(1)} becomes a ${ph(2)}.`, `הוא עונה ${ph(0)}, וה${ph(1)} שלו הופך ל${ph(2)}.`);
+add(`After ${ph(0)}, he gets a new ${ph(1)}: ${ph(2)}, then ${ph(3)}.`, `אחרי ${ph(0)} תהיה לו ${ph(1)} חדשה: ${ph(2)}, ואז ${ph(3)}.`);
+// a fault of the move itself
+add(`After ${ph(0)}, your ${ph(1)} on ${ph(2)} is attacked and nothing protects it.`, `אחרי ${ph(0)} ה${ph(1)} שלך ב־${ph(2)} מותקף בלי שום הגנה.`);
+for (const [en, he] of [["king's", 'המלך'], ["queen's", 'המלכה']]) add(`After ${ph(0)} you can no longer castle on the ${en} side.`, `אחרי ${ph(0)} כבר לא תוכל להצריח לאגף ${he}.`);
+add(`${ph(0)} moves one of the pawns in front of your ${ph(1)}.`, `${ph(0)} מזיז את אחד הרגלים שלפני ה${ph(1)} שלך.`);
+add(`${ph(0)} moves your ${ph(1)} again while your ${ph(2)} on ${ph(3)} has not moved yet.`, `${ph(0)} מזיז שוב את ה${ph(1)} שלך, כשה${ph(2)} שלך ב־${ph(3)} עוד לא זז.`);
+add(`${ph(0)} brings your ${ph(1)} out before your knights and bishops.`, `${ph(0)} מוציא את ה${ph(1)} שלך לפני הפרשים והרצים.`);
+add(`${ph(0)} brings out no ${ph(1)} or ${ph(2)}, and ${ph(3)} of yours have not moved yet.`, `${ph(0)} לא מוציא ${ph(1)} או ${ph(2)}, ויש לך ${ph(3)} כאלה שעוד לא זזו.`);
+
 // how the game stands (the words of js/i18n-he-explain.js)
 const BANDS = [['winning', 'בעמדה מנצחת'], ['clearly better', 'בעמדה עדיפה בבירור'], ['a bit better', 'בעמדה עדיפה מעט'], ['about equal', 'בעמדה שקולה בערך'],
   ['a bit worse', 'בעמדה נחותה מעט'], ['clearly worse', 'בעמדה נחותה בבירור'], ['losing', 'בעמדה מפסידה']];

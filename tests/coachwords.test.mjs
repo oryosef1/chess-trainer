@@ -173,7 +173,7 @@ const P1 = { fenBefore: '2k3r1/p1p4p/1pqbb2Q/3r4/5p2/2PP1P2/P1P1N1PP/R1B2R1K b -
   reply: { t: 'c', v: 606, pv: 'h6e6 c8b7 c1f4 g5g2 f4d6 g8e8 e6h3 e8e2 d6g3 c6c3 h3g2 e2g2 h1g2 c3c2 f1f2 c2c3'.split(' ') } };
 test('a piece that is simply taken is said before the fork the capture makes, and the better move defends it', () => {
   const { why, better } = boxes(P1);
-  assert.match(why, /Your bishop on e6 was already under attack.*He captures it with Qxe6\+, and the line wins him a bishop for a pawn\./);
+  assert.match(why, /Your bishop on e6 was already under attack.*He captures it with Qxe6\+, and the line wins him a piece\./);
   assert.doesNotMatch(why, /double attack|fork/);
   assert.match(better, /^Re5 defends your bishop on e6\./);
 });
