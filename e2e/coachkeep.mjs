@@ -307,7 +307,7 @@ async function questions({ url, browser, phone, lang, dev, check, dir }) {
     await english('every, a drag'); await snap('every-drag');
     await page.click('#safe'); await gone('after "Safe"'); await page.waitForSelector('#safe, #takeback', { state: 'detached', timeout: 90000 }).catch(() => {});
     if (await has('#playit')) await page.click('#playit');
-    await ready();
+    await page.waitForFunction(() => (window.__tb?.inputOn || document.querySelector('#showask')) && window.__tb.fen().split(' ')[1] === 'w', null, { timeout: 90000 });   // his answer may threaten something: then the next question is open already
     check('ask: "Every move" goes on after "Safe"', await counted() === '0/1 every', await counted());
 
     // "Stop asking" with that check open: the move is played, and nothing more is asked
