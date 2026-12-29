@@ -349,7 +349,7 @@ test('a line of your own shut by your move, and a skewer: both pieces named', ()
 
 test('a line shut off never takes the place of the better reason', () => {
   const [opened, skewer, traded] = ['shutOpened', 'shutSkewer', 'shutTraded'].map(family);
-  assert.deepEqual([opened.kind, skewer.kind, traded.kind], ['opened', 'skewer', undefined]);
+  assert.deepEqual([opened.kind, skewer.kind, traded.kind], ['opened', 'skewer', null]);
   assert.match(opened.why[0], /was standing in the way of his bishop/);
   assert.match(skewer.why[0], /is a skewer/);
   assert.ok(!traded.why.some(l => /shuts your/.test(l)), traded.why.join(' | ')); // (the queen is only traded)
