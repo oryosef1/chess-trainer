@@ -1017,5 +1017,22 @@ export const HE_CARO2 = {
  "White gave check with ⟦0⟧. How do you block?": "הלבן נתן שח עם ⟦0⟧. איך תחסום?",
  "Right. The ⟦0⟧ develops and presses on ⟦1⟧.": "נכון. ה⟦0⟧ מתפתח ולוחץ על ⟦1⟧.",
  "The ⟦0⟧ steps back and shuts in your ⟦1⟧ ⟦2⟧.": "ה⟦0⟧ חוזר אחורה וסוגר את ה⟦2⟧ שלך ב־⟦1⟧.",
- "If he plays ⟦0⟧, take on ⟦1⟧. Next ...⟦2⟧ and castle. If he takes on ⟦3⟧, take back with the b-⟦4⟧: ⟦5⟧ stays supported.": "אם הוא משחק ⟦0⟧, תיקח ב־⟦1⟧. אחר כך ...⟦2⟧ והצרחה. אם הוא לוקח ב־⟦3⟧, תיקח בחזרה עם ה⟦4⟧ ב־b: ⟦5⟧ נשאר מוגן."
+ "If he plays ⟦0⟧, take on ⟦1⟧. Next ...⟦2⟧ and castle. If he takes on ⟦3⟧, take back with the b-⟦4⟧: ⟦5⟧ stays supported.": "אם הוא משחק ⟦0⟧, תיקח ב־⟦1⟧. אחר כך ...⟦2⟧ והצרחה. אם הוא לוקח ב־⟦3⟧, תיקח בחזרה עם ה⟦4⟧ ב־b: ⟦5⟧ נשאר מוגן.",
+ "Hit ⟦0⟧ a second time: your ⟦1⟧ already aims at it.": "תתקוף את ⟦0⟧ פעם שנייה: ה⟦1⟧ שלך כבר מכוון לשם.",
+ "White played ⟦0⟧, guarding ⟦1⟧. What do you play?": "הלבן שיחק ⟦0⟧ ושומר על ⟦1⟧. מה תשחק?",
+ "Right. Now ⟦0⟧ is attacked twice.": "נכון. עכשיו ⟦0⟧ מותקף פעמיים.",
+ "...⟦0⟧, pushing": "...⟦0⟧, דוחף קדימה",
+ "If ⟦0⟧, play ...⟦1⟧. If ⟦2⟧, play ...⟦3⟧ to break up his pawns.": "אם ⟦0⟧, תשחק ...⟦1⟧. אם ⟦2⟧, תשחק ...⟦3⟧ כדי לשבור את הרגלים שלו.",
+ "He plays ⟦0⟧, holding ⟦1⟧. Your move?": "הוא משחק ⟦0⟧ ומחזיק את ⟦1⟧. מה המסע שלך?",
+ "Block the check with a developing move.": "תחסום את השח עם מסע פיתוח.",
+ "Take the ⟦0⟧ as soon as ⟦1⟧ asks.": "תיקח את ה⟦0⟧ ברגע ש־⟦1⟧ שואל אותו.",
+ "Support ⟦0⟧ and open the way for your dark ⟦1⟧.": "תתמוך ב־⟦0⟧ ותפתח את הדרך ל⟦1⟧ על המשבצות הכהות.",
+ "White castled. What do you play?": "הלבן הצריח. מה תשחק?",
+ "Right. The ⟦0⟧ comes out first, and ...⟦1⟧ follows.": "נכון. ה⟦0⟧ יוצא קודם, ו־...⟦1⟧ בא אחריו.",
+ "⟦0⟧ takes the ⟦1⟧: your ⟦2⟧ ⟦3⟧ is pinned.": "⟦0⟧ לוקח את ה⟦1⟧: ה⟦3⟧ שלך ב־⟦2⟧ מרותק.",
+ "If ⟦0⟧ instead of ⟦1⟧, play ...⟦2⟧. Then develop the other ⟦3⟧ and castle.": "אם ⟦0⟧ במקום ⟦1⟧, תשחק ...⟦2⟧. אחר כך תפתח את ה⟦3⟧ השני ותצריח.",
+ "Get your ⟦0⟧ ⟦1⟧ out before ...⟦2⟧ shuts it in.": "תוציא את ה⟦1⟧ מ־⟦0⟧ לפני ש־...⟦2⟧ סוגר אותו.",
+ "Right. Then ...⟦0⟧ and ...⟦1⟧.": "נכון. אחר כך ...⟦0⟧ ו־...⟦1⟧.",
+ "Next ...⟦0⟧ and castle. If ⟦1⟧ comes, take on ⟦2⟧. If his ⟦3⟧ ⟦4⟧ moves away, take on ⟦5⟧.": "בהמשך ...⟦0⟧ והצרחה. אם מגיע ⟦1⟧, תיקח ב־⟦2⟧. אם ה⟦4⟧ שלו ב־⟦3⟧ זז משם, תיקח ב־⟦5⟧.",
+ "...⟦0⟧, leaving the ⟦1⟧ there": "...⟦0⟧, משאיר את ה⟦1⟧ שם"
 };

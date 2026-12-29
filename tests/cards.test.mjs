@@ -32,7 +32,8 @@ test('card ids are stable, shared and collision free', () => {
     assert.equal([...T.reg.cards.keys()].filter(id => /^c-[a-z]+-[0-9a-z]+-\d+$/.test(id)).length, 0, `${T.key}: a hash collision appeared`);
   }
   const total = TREES.reduce((a, T) => a + T.reg.cards.size, 0);
-  assert.ok(total > 800 && total < 1800, 'about a thousand distinct moves of yours, got ' + total);
+  // 2026-12-29: the upper bound was 1800; more short lines took the trees to 1805 distinct moves (a bound against cards that stop being shared, not a target).
+  assert.ok(total > 800 && total < 2000, 'between one and two thousand distinct moves of yours, got ' + total);
 });
 
 test('FSRS worked values', () => {
