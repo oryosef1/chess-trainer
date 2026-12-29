@@ -4,6 +4,7 @@
 //   linesOfChapter(chapter, color)   -> { lines: [{ m: 'e4 e5 Nf3', name }], marked, more }   more: it stopped at LINE_CAP lines
 //   readLines(chapters)              -> the same for every chapter, in slices, so the page stays alive
 //   planImport({ chapters, trees, docs, startersOff, starters, now, imp }) -> what "Add" would write, and what the report says
+//     (turnOn: the White sets the app must choose with it)
 import { applyOwn, choose, cleanName, cleanLineName, emptyDoc, heeded, leadsTo, lineKey, plyText } from './own.js';
 import { walkPiece } from './cards.js';
 import { NOTE_LEN } from './learnown.js';
@@ -218,11 +219,14 @@ export async function readLines(chapters, { cancelled = () => false, pause = () 
 
 /* ---------- where they go ---------- */
 // trees: the player's openings, [{ key, id (its document), side: 'w'|'b', slot: 'w'|'e4'|'d', skip, gambit, P, order }] (P: without his changes; off: not shown now)
+// spare: a White set of the app's he has not chosen (the 1.e4 one, or the Queen's Gambit). It takes only the lines of its own first move, and only
+// while no opening of his starts with that move; lines that go into it choose it
+const SETS = { white: 'e4', qg: 'd4' };
 function treeFor(trees, color, m) {
   if (color === 'w') {
     // two White openings can be on (js/app.js vChoose): another first move than 1.e4 belongs to the Queen's Gambit when it is on
     const e4 = trees.find(t => t.key === 'white' && !t.off), qg = trees.find(t => t.key === 'qg' && !t.off);
-    if (qg && (!e4 || !m.startsWith('e4 '))) return qg;
+    if (qg && (!e4 || !m.startsWith('e4 ')) && (!qg.spare || m.startsWith('d4 '))) return qg;
     return (m.startsWith('e4 c5 ') && trees.find(t => t.key === 'najdorf')) || trees.find(t => t.key === 'white') || null;
   }
   const slot = m.startsWith('e4 ') ? 'e4' : 'd';
@@ -279,9 +283,11 @@ export function planImport(args) {
   return [...off.lost].some(m => !keep.lost.has(m)) ? keep : off;
 }
 function planned({ chapters, trees: all, docs = {}, startersOff = false, starters = true, now = Date.now(), imp = 'i' + now.toString(36) }, chosen) {
-  const res = { back: 0, lost: new Set(), off: startersOff === true, lines: 0, chapters: 0, writes: {}, placed: [], over: null, had: 0, more: false, rows: {}, left: [], also: 0, both: 0, kept: 0, stops: { n: 0, at: null }, marked: 0, have: 0, noPlace: 0, setup: 0, variant: 0, bad: [], colors: new Set() };
+  const res = { turnOn: [], back: 0, lost: new Set(), off: startersOff === true, lines: 0, chapters: 0, writes: {}, placed: [], over: null, had: 0, more: false, rows: {}, left: [], also: 0, both: 0, kept: 0, stops: { n: 0, at: null }, marked: 0, have: 0, noPlace: 0, setup: 0, variant: 0, bad: [], colors: new Set() };
   const by = new Map(), groups = new Map(); // tree -> Map(hash -> line)
-  const trees = all.filter(t => !t.off); // (off: a gambit not started. Nothing is written to it)
+  const open = all.filter(t => !t.off); // (off: a gambit not started. Nothing is written to it)
+  const starts = move => open.some(t => !t.spare && !t.gambit && t.side === 'w' && (applyOwn(t.P, t.order, docs[t.key] || emptyDoc(t.id), t)?.P || t.P).some(P => P.moves.startsWith(move + ' ')));
+  const trees = open.filter(t => !t.spare || !starts(SETS[t.key]));
   for (const ch of chapters) {
     if (ch.skip) { res[ch.skip]++; continue; }
     if (!ch.on) continue;
@@ -311,6 +317,7 @@ function planned({ chapters, trees: all, docs = {}, startersOff = false, starter
   }
   if (res.over) return res;
   res.placed = [...by.keys()].map(T => T.key); // the openings the file's lines are in, new or not: their notes go there
+  res.turnOn = [...by.keys()].filter(T => T.spare).map(T => T.key);
   const offNow = T => (docs[T.key] || {}).base?.on === false;
   const covered = ([T, map]) => offNow(T) || covers(T.P, [...new Set([...Object.values(heeded(docs[T.key] || emptyDoc(T.id)).lines || {}).filter(e => !e.off).map(e => e.m), ...[...map.values()].map(L => L.m)])], T.side);
   const off = startersOff === 'auto' ? by.size > 0 && [...by].every(covered) : !!startersOff;
@@ -415,7 +422,7 @@ function planned({ chapters, trees: all, docs = {}, startersOff = false, starter
       out.last = Math.max(out.last, when);
     }
     res.colors.add(T.side);
-    stop(before ? before.P : T.P, after.P, T, !!out.base && out.base.on === false);
+    if (!T.spare) stop(before ? before.P : T.P, after.P, T, !!out.base && out.base.on === false); // (a set not chosen: its lines were not his)
     // positions, not moves: "In 3 positions you have two moves"
     const counted = r => [...((r && r.also) || new Map()).keys()].filter(pos => !r.two.has(pos)).length;
     res.also += Math.max(0, counted(after) - counted(before));

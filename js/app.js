@@ -5351,20 +5351,30 @@ function ownList(onClose) {
     })),
   });
 }
+// A White set of the app's he has not chosen: a file's lines with its first move go into it, and choose it (js/ownimport.js `spare`)
+const WHITE_SETS = { white: 'starter-w', qg: 'starter-qg' };
+const spareSets = () => (SR.useStarter(S.meta) ? Object.keys(WHITE_SETS).filter(k => TREES[k].off) : []);
+function chooseSets(keys, on) {
+  if (!keys.length) return;
+  for (const k of keys) S.meta.gambits = SR.choose(S.meta.gambits, WHITE_SETS[k], on) || S.meta.gambits;
+  saveMeta(); ownChanged();
+}
 // "Bring your own lines" (js/ownimportui.js, loaded when first opened). after: the page under the sheet is drawn again
 function ownImport(after) {
   loadOpenings(); // (not waited for: the sheet opens at once)
   import('./ownimportui.js').then(M => M.importSheet({
     tr: trNow, starters: SR.useStarter(S.meta),
     // (a gambit not started too, off: with his lines in it, so that a file of its page is known again)
-    trees: () => [...activeTrees(), ...RC.GAMBITS.map(k => TREES[k]).filter(T => T.off)].map(T => ({ key: T.key, id: ownDocId(T), side: T.side, slot: T.slot, skip: T.skip, gambit: T.gambit, off: T.off, order: T.baseOrder || T.order,
+    trees: () => [...[...activeTrees(), ...RC.GAMBITS.map(k => TREES[k]).filter(T => T.off)].map(T => ({ key: T.key, id: ownDocId(T), side: T.side, slot: T.slot, skip: T.skip, gambit: T.gambit, off: T.off, order: T.baseOrder || T.order,
       P: T.base || (T.off && OWN.applyOwn(T.P, T.order, ownDoc(T), T)?.P) || T.P })),
-    docs: () => Object.fromEntries(activeTrees().map(T => [T.key, ownDoc(T)]).filter(x => x[1])),
-    notes: () => Object.fromEntries(activeTrees().map(T => [T.key, Object.values(S.deck).filter(LO.isNoteDocOf(ownDocId(T)))])),
+      ...spareSets().map(k => { const T = TREES[k], { P, order } = RC.REPCAT[WHITE_SETS[k]].lines(); return { key: k, id: ownDocId(T), side: T.side, slot: T.slot, spare: true, order, P }; })],
+    docs: () => Object.fromEntries([...activeTrees(), ...spareSets().map(k => TREES[k])].map(T => [T.key, ownDoc(T)]).filter(x => x[1])),
+    notes: () => Object.fromEntries([...activeTrees(), ...spareSets().map(k => TREES[k])].map(T => [T.key, Object.values(S.deck).filter(LO.isNoteDocOf(ownDocId(T)))])),
     noteId: k => ownDocId(TREES[k]),
     pieces: (k, d) => { const T = TREES[k], r = OWN.applyOwn(T.base || T.P, T.baseOrder || T.order, d, T); return r ? r.P : T.base || T.P; },
-    add: (writes, imp, noteDocs = []) => {
+    add: (writes, imp, noteDocs = [], turnOn = []) => {
       const keys = Object.keys(writes);
+      chooseSets(turnOn, true);
       for (const d of noteDocs) { S.deck[d.id] = d; store.put('deck', d.id, d).catch(() => {}); }
       for (const k of keys) ownSave(ownDocId(TREES[k]), writes[k]);
       after();
@@ -5372,6 +5382,7 @@ function ownImport(after) {
       return () => {
         for (const k of keys) { const T = TREES[k]; ownWrite(T, d => OWN.undoChange(d, { t: 'imp', k: imp }, T.base || T.P, T, Date.now())); }
         for (const k of new Set([...keys, ...noted])) dropImportNotes(TREES[k], imp);
+        chooseSets(turnOn, false); // (last: its lines are taken back while it is on)
         after();
       };
     },

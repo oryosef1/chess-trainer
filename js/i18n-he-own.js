@@ -67,6 +67,13 @@ export const HE_OWN = {
   'Turn off': 'כבה',
   'Keep': 'השאר',
   "In the openings these lines go into, the app's lines stop. Their progress is kept.": 'בפתיחות שהווריאנטים האלה נכנסים אליהן, הווריאנטים של האפליקציה ייעצרו. ההתקדמות בהם נשמרת.',
+  // a White set the import chooses
+  "This also adds the Queen's Gambit to your openings.": 'זה גם יוסיף את גמביט המלכה לפתיחות שלך.',
+  "Add the Queen's Gambit": 'הוסף את גמביט המלכה',
+  "The Queen's Gambit is in your openings.": 'גמביט המלכה נמצא בפתיחות שלך.',
+  'This also adds White with ⟦0⟧ to your openings.': 'זה גם יוסיף לפתיחות שלך את הלבן עם ⟦0⟧.',
+  'Add White with ⟦0⟧': 'הוסף את הלבן עם ⟦0⟧',
+  'White with ⟦0⟧ is in your openings.': 'הלבן עם ⟦0⟧ נמצא בפתיחות שלך.',
   'Choose all': 'בחר הכול',
   'Choose none': 'נקה הכול',
   'Chapters: ⟦0⟧ of ⟦1⟧': 'פרקים: ⟦0⟧ מתוך ⟦1⟧',

@@ -224,6 +224,35 @@ test('White with the Queen\'s Gambit on: 1.d4 lines go there, 1.e4 lines to the 
   assert.deepEqual(to('1. d4 d5 2. c4 e6 3. Nc3', [WHITE, { ...QG, off: true }]), ['white']);
 });
 
+// the app's openings as js/app.js hands them over; spare: a White set he has not chosen
+const QG_SET = { key: 'qg', id: 'own-qg-s', side: 'w', slot: 'w', skip: 0, P: [L('q', 'd4 d5 c4 e6 Nc3 Nf6 Nf3')] };
+const E4_SET = { key: 'white', id: 'own-white-s', side: 'w', slot: 'w', skip: 0, P: WHITE.P };
+const written = r => Object.fromEntries(Object.entries(r.writes).map(([k, d]) => [k, Object.values(d.lines).map(l => l.m).sort()]));
+const BOTH_MOVES = game('1. d4 d5 2. c4 e6 3. Nf3', W) + game('1. e4 e5 2. Nc3', W) + game('1. d4 Nf6 2. c4', W);
+
+test('1.d4 lines go into the Queen\'s Gambit also when he has not chosen it, and choose it; a file with both first moves is split', () => {
+  const r = plan(BOTH_MOVES, { trees: [WHITE, { ...QG_SET, spare: true }] });
+  assert.deepEqual(written(r), { qg: ['d4 Nf6 c4', 'd4 d5 c4 e6 Nf3'], white: ['e4 e5 Nc3'] });
+  assert.deepEqual([r.turnOn, r.stops.n], [['qg'], 0], 'the set\'s own lines were not his: none of his stops');
+  // only 1.e4 lines: nothing new is chosen
+  assert.deepEqual(plan(game('1. e4 e5 2. Nc3', W), { trees: [WHITE, { ...QG_SET, spare: true }] }).turnOn, []);
+  // another first move stays where it went before
+  const c4 = plan(game('1. c4 e5 2. Nc3', W), { trees: [WHITE, { ...QG_SET, spare: true }] });
+  assert.deepEqual([c4.turnOn, Object.keys(c4.writes).filter(k => k === 'qg')], [[], []]);
+});
+
+test('with only the Queen\'s Gambit chosen, 1.e4 lines go into White with 1.e4 and choose it', () => {
+  const r = plan(BOTH_MOVES, { trees: [{ ...E4_SET, spare: true }, QG_SET] });
+  assert.deepEqual(written(r), { qg: ['d4 Nf6 c4', 'd4 d5 c4 e6 Nf3'], white: ['e4 e5 Nc3'] });
+  assert.deepEqual(r.turnOn, ['white']);
+});
+
+test('a set he has not chosen stays out when an opening of his already starts with that move', () => {
+  const mine = plan(game('1. d4 d5 2. c4', W), { trees: [WHITE], startersOff: true }).writes; // (his White went to 1.d4 before)
+  const r = plan(game('1. d4 Nf6 2. c4', W), { trees: [WHITE, { ...QG_SET, spare: true }], docs: mine, startersOff: true, imp: 'i2', now: 2000 });
+  assert.deepEqual([Object.keys(r.writes), r.turnOn], [['white'], []]);
+});
+
 test('starter lines: one tap back on, and off again', () => {
   const doc = plan(game('1. e4 e5 2. Nc3'), { startersOff: true }).writes.white;
   assert.deepEqual(lines(WHITE, setBase(doc, true, 2000)), ['e4 e5 Nf3 Nc6 Bc4', 'e4 c6 d4 d5 e5', 'e4 e5 Nc3']); // (on is both: the app’s lines whole beside his)
