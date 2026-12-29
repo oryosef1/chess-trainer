@@ -162,3 +162,18 @@ export function otherLineWith(pieces, P0, fen, san, mine) {
   }
   return null;
 }
+
+// "What is he threatening?" in a game against the coach: what he would do if he could move now. `nf` is the position with him to move, `line` the
+// engine's best line there, `drop` what it costs `color` in win chance, `now` what the board itself shows (atOnce of js/weakbot.js).
+// -> { threat: { uci, san, sq, piece, more } | { uci, san, sq, mate } | null (nothing there) } | { skip: true } (something is there, but no one clear
+// piece to tap). A piece he can take is a threat also in a game that is decided already: "Nothing" is said only when the board has nothing.
+export function directThreat({ nf, line, color, drop, now, king, low = false }) {
+  const play = u => { try { return new Chess(nf).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] ? 'q' : undefined }); } catch (e) { return null; } };
+  const take = u => { const q = u.slice(0, 4) + (u[4] ? 'q' : ''), m = play(q); return { uci: q, san: m.san, sq: m.to, piece: m.captured, more: takesMore(nf, q) }; }; // (a pawn that takes on the last rank becomes a queen)
+  if (now.mate) return { threat: { uci: now.mate.from + now.mate.to + (now.mate.promotion || ''), san: now.mate.san, sq: king, mate: true } };
+  const u = line.pv[0], mv = play(u), net = mv && mv.captured ? captureNet(nf, u) : 0;
+  if (mv && line.t === 'm' && winFor(line, color) < 50 && drop >= 12) { const m = new Chess(nf).move({ from: mv.from, to: mv.to, promotion: u[4] }); return { threat: { uci: u, san: m.san, sq: king, mate: true } }; }
+  if (net >= 2 || (net >= 1 && drop >= 12)) return { threat: take(u) }; // only a capture that really wins (a trade is no threat)
+  if (low && now.takes.length) return { threat: take(now.takes[0].uci) };
+  return now.takes.length || net >= 1 || drop >= 12 ? { skip: true } : { threat: null };
+}
