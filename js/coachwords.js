@@ -260,7 +260,6 @@ export const TEMPO = 'There was a move here that gains time: it attacks one of h
 const RANK_WORD = { 6: 'sixth', 7: 'seventh' };
 const freePawns = (c, col) => passed(c, other(col)).map(p => p.squares[0]).sort((a, b) => relRank(b, col) - relRank(a, col)); // (furthest first)
 const furthest = (c, col) => { const [sq] = freePawns(c, col); return sq ? relRank(sq, col) : 1; };
-const queensOn = c => pieces(c).filter(p => p.type === 'q').length;
 // the pieces of his that this quiet move newly hits, and could win if he did nothing
 function kicks(fen, m) {
   if (m.captured || m.promotion) return [];
@@ -277,7 +276,7 @@ function gainsTime({ fenBefore, bad, good }) {
   return manyKick(fenBefore);
 }
 // what the line after my move has against me that the best line has at no point. -> { text, plies } or null
-function quietFact({ fenBefore, me, bad, good, san, swing, goodEnds, drop, best }) {
+function quietFact({ me, bad, good, san, swing, goodEnds, drop }) {
   if (swing !== null && swing >= 1) return null;
   const him = other(me), A = bad.map(z => new Chess(z.fen)), B = good.map(z => new Chess(z.fen)), last = A.length - 1, end = A[last], lead = `In the line after ${san}, `;
   if (swing !== null && goodEnds) {
@@ -286,25 +285,20 @@ function quietFact({ fenBefore, me, bad, good, san, swing, goodEnds, drop, best 
       return { text: `${lead}his passed pawn gets as far as ${sq}.`, plies: last };
   }
   const n = Math.min(A.length, B.length), checks = line => line.map((z, i) => (i && i < n && z.m.color === him && /[+#]/.test(z.m.san) ? i : 0)).filter(Boolean), k = checks(bad);
-  if (k.length > 1 && !checks(good).length && k.slice(0, 2).every(i => !(bad[i + 1] && bad[i + 1].m.to === bad[i].m.to) && pieces(A[Math.min(i + 1, last)]).some(p => isPiece(p, 'q', him))))
+  if (drop >= 2 && k.length > 1 && !checks(good).length && k.slice(0, 2).every(i => !(bad[i + 1] && bad[i + 1].m.to === bad[i].m.to) && pieces(A[Math.min(i + 1, last)]).some(p => isPiece(p, 'q', him))))
     return { text: `${lead}your king comes under fire: he gives check with ${bad[k[0]].m.san} and ${k[1] === k[0] + 2 ? 'then' : 'later'} with ${bad[k[1]].m.san}.`, plies: k[1] };
-  if (swing === null || !goodEnds) return null;
-  // a knight or bishop that never leaves its first square, and does so early in the best line (when he answers with a capture, that is the point; with the queens gone it is no matter of development)
-  const stays = last < 8 || drop > 2 || bad[2].m.captured || queensOn(A[0]) < 2 ? null : pieces(A[0]).find(p => {
-    if (p.color !== me || relRank(p.square, me) !== 1 || !({ n: 'bg', b: 'cf' }[p.type] || '').includes(p.square[0]) || bad.some(z => z.m && (z.m.from === p.square || z.m.to === p.square))) return false;
-    const i = good.findIndex(z => z.m && (z.m.from === p.square || z.m.to === p.square)), out = i > 0 && i <= 5 && good[i].m;
-    return out && out.color === me && !(good[i + 1] && good[i + 1].m.to === out.to) && !good.slice(i + 1).some(z => z.m.color === me && z.m.to === p.square) && (i > 1 || new Chess(fenBefore).moves({ square: p.square }).length > 1);
-  });
-  if (stays) return { text: `${lead}your ${PIECE_NAME[stays.type]} on ${stays.square} never gets out, and in the best line it does.`, plies: last };
-  const up = c => pieces(c).reduce((s, p) => s + (p.color === him ? 1 : -1) * VAL[p.type], 0);
-  if (best > -3 && queensOn(A[0]) === 2 && !queensOn(end) && B.every(c => queensOn(c) === 2) && up(A[0]) >= 1 && up(end) >= 1) return { text: `${lead}the queens come off while he is ahead in material: with fewer pieces left, that counts for more.`, plies: A.findIndex(c => !queensOn(c)) };
   return null;
 }
+// the best line wins something by its eighth half-move and keeps it: a piece that is taken back at once does not count, nor does a trade he has started
+const soonWon = ({ me, good, gain }) => {
+  const sum = good.slice(0, gain.k + 1).map(z => pieces(new Chess(z.fen)).reduce((n, p) => n + (p.color === me ? 1 : -1) * VAL[p.type], 0));
+  return sum.every((v, i) => { const next = sum[i + 1] ?? v; return i < 8 || (good[i].m.color === me ? Math.min(v, next) : good[i].m.captured ? Math.max(v, next) : v) >= sum[0] + 1; });
+};
 // an idea of mine that the best line has. -> a sentence or ''
 function quietHint(x) {
   const { fenBefore, me, bad, good, gain, down, swing, goodEnds, drop } = x, m = good[1].m;
   const took = bad[1].m.captured, same = took && good.some(z => z.m && z.m.color === me && z.m.captured === took && z.m.to === bad[1].m.to); // (the move played won it too)
-  if (gain && !same && !m.captured && !/[+#]/.test(m.san) && gain.net >= down && (gain.net >= 3 || (drop <= gain.net + 2.5 && x.sound))) return kicks(fenBefore, m).length && manyKick(fenBefore) ? QUIET_HIT : QUIET_WIN;
+  if (gain && !same && x.after > -0.5 && soonWon(x) && !m.captured && !/[+#]/.test(m.san) && gain.net >= down && (gain.net >= 3 || (drop <= gain.net + 2.5 && x.sound))) return kicks(fenBefore, m).length && manyKick(fenBefore) ? QUIET_HIT : QUIET_WIN;
   if (swing !== null && swing >= 1) return '';
   if (gainsTime(x)) return TEMPO;
   if (swing === null || !goodEnds) return '';
@@ -343,7 +337,7 @@ function diagnose({ fenBefore, uci, me, mine, reply }) {
   if (x.mate || bad.length < 3) return x;
   const a = endOf(bad, badU, me, other(me)), b = endOf(good, mine.pv, me, me), drop = cpDropOf(mine, reply, me) / 100, far = mine.t === 'm' || reply.t === 'm' || Math.abs(mine.v) >= 500 || (me === 'w' ? reply.v : -reply.v) <= -300;
   x.swing = a ? a.t.net - (b ? b.t.net : atWorst(good, mine.pv, me)) : null; // (what is on the board after my move's line, against the best line's: pawns lost)
-  x.down = a ? a.t.net : 0; x.goodEnds = !!b; x.drop = drop; x.best = (me === 'w' ? 1 : -1) * (mine.t === 'm' ? Math.sign(mine.v) * 99 : mine.v / 100);
+  x.down = a ? a.t.net : 0; x.goodEnds = !!b; x.drop = drop; x.after = (me === 'w' ? 1 : -1) * (reply.t === 'm' ? Math.sign(reply.v) * 99 : reply.v / 100);
   const told = x.swing !== null && x.swing >= 1 && drop >= 0.4 && (far || x.swing <= drop * 1.5 + 2);
   if (told && a.t.net >= 1) x.loss = { k: a.k, t: a.t, net: a.t.net, words: amount(bad, a.k, a.t, me) };
   const ahead = b && pieces(new Chess(good[b.k].fen)).reduce((n, p) => n + (p.color === me ? 1 : -1) * VAL[p.type], 0), worth = (me === 'w' ? 1 : -1) * mine.v / 100;

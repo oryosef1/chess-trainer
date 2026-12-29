@@ -48,20 +48,25 @@ Said only where nothing above finds a reason, in place of "His best answer is ..
 
 An idea you missed, said by its kind and only in the retry box. A hint that needs a move attacking a piece must fit at least two legal moves.
 
-- Something was to be won, and a quiet move starts it. Not when the move played takes the same piece, and a win smaller than a piece must be in
-  the evaluation.
+- Something was to be won, and a quiet move starts it. The win is there by the eighth half-move of the best line and stays, and after the move
+  played he still stands about equal or better: else what the move allows is the point. Not when the move played takes the same piece, and a win
+  smaller than a piece must be in the evaluation.
 - A move that gains time: it attacks a piece that has to move away. Not a king move, and not when the same move comes later in his line.
 - A passed pawn of yours that reaches the sixth or seventh rank in the best line, and stays two ranks behind in the other.
 
 What the line after X has against you, and the best line has at no point:
 
-- He gives check twice with his queen on, and the checking piece is not taken.
+- He gives check twice with his queen on, and the checking piece is not taken. Only when the move costs two pawns or more.
 - His passed pawn gets to his sixth or seventh rank; no pawn of his gets to that square in the best line.
-- A knight or bishop of yours never leaves its first square. Only with queens on, at most two pawns lost, and his answer no capture.
-- The queens come off while he is ahead in material. Not when the best line is lost too.
 
-Tried and left out, because true but not the reason in too many boxes: an open file for his rook, a pawn move in front of the king, a piece with
-few moves. A missed pawn break fits a single move nearly always, so a hint would give it away.
+Tried and left out, because true but not the reason in too many boxes: an open file for his rook, a pawn move in front of the king, a piece
+with few moves, a knight or bishop that never leaves home, the queens traded while he is ahead. A missed pawn break fits a single move
+nearly always, so a hint would give it away.
+
+An extra short search for the boxes that stay plain, tried offline on 60 of them (the full engine, about 340,000 nodes a box: what he
+threatens if you pass, before the move and after his answer, and the top three moves before the mistake): a rule on the threats printed 15
+sentences, about 8 of them the real reason, and five or more pointed away from it (an ordinary recapture, a trade on offer). The top three
+moves shared one purpose in 2 of 60. Too little for the wait and the risk; not built.
 
 ## Rules for changing it
 

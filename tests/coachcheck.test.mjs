@@ -47,16 +47,25 @@ const FALSE = [
   ['U1', 'better', ['There was something to win here, and it starts with a quiet move, not with a capture or a check.'], /a hint after the retry/],
   ['U9', 'why', ['There was something to win here, and no capture or check starts it: look for a move that attacks one of his pieces.'], /attacks no piece/],
   ['U2', 'why', ['There was a move here that gains time: it attacks one of his pieces, and he has to spend a move on it.'], /./], // (only g5 attacks a piece: it would give the move away)
-  ['U4', 'why', ['In the line after g5, your king comes under fire: he gives check with Qa8+ and later with Na7+.'], /then or later/],
+  ['U4', 'why', ['In the line after Qa4, your king comes under fire: he gives check with Qf6+ and later with Qh4+.'], /then or later/],
+  ['U8', 'why', ['There was something to win here, and it starts with a quiet move, not with a capture or a check.'], /./], // (after the move he is lost: what it allows is the point)
   ['U6', 'why', ['In the line after Kd6, your king comes under fire: he gives check with Rxh7 and then with h5.'], /not his checks/],
   ['U6', 'why', ['In the line after Kd6, his passed pawn gets as far as h6.'], /no passed pawn there/],
   ['U7', 'why', ['There was a chance here to get a passed pawn going: in the best line it reaches your seventh rank.'], /it reaches 6/],
-  ['U5', 'why', ['In the line after a4, the queens come off while he is ahead in material: with fewer pieces left, that counts for more.'], /do not come off/],
-  ['U9', 'why', ['In the line after c6, your bishop on c8 never gets out, and in the best line it does.'], /it does get out/],
+  ['U8', 'why', ['In the line after f5, the queens come off while he is ahead in material: with fewer pieces left, that counts for more.'], /./], // (dropped: true, and not the reason)
   ['K7', 'why', ['The line wins him two knights for a rook.'], /./], // (the line stops in the middle)
 ];
 test('a false or unreadable sentence is found', () => {
   for (const [k, kind, lines, what] of FALSE) assert.match(read(k, kind, lines).wrong.join('\n'), what, `${k}: ${lines.join(' ')}`);
+});
+
+test('a quiet reason that is true and not the point is found', () => {
+  const as = (k, { mine, reply }, line) => { const { fenBefore: fen, uci, me, mine: m, reply: r } = BOXES[k]; return check({ fen, uci, me, mine: { ...m, ...mine }, reply: { ...r, ...reply }, kind: 'why', lines: [line] }).wrong.join(); };
+  const WIN = 'There was something to win here, and it starts with a quiet move, not with a capture or a check.', FIRE = 'In the line after Qa4, your king comes under fire: he gives check with Qf6+ and then with Qh4+.';
+  assert.equal(as('U2', {}, WIN), ''); assert.equal(as('U4', {}, FIRE), '');
+  assert.match(as('U2', { reply: { v: 60 } }, WIN), /stands worse after the move/);
+  assert.match(as('U2', { mine: { pv: 'g8h8 h4g3 h8g8 g3h4 g7g5 h4g3 g5g4 g3h4 g4f3 g2f3 d6e7 h1g1'.split(' ') } }, WIN), /the win comes at half-move/);
+  assert.match(as('U4', { reply: { v: 420 } }, FIRE), /the checks cost him only/);
 });
 
 test('three sentences are too many', () => assert.match(read('P5', 'why', Array(3).fill('His best answer is Bf5; you are still losing, and now by more.')).wrong.join(), /more than two/));

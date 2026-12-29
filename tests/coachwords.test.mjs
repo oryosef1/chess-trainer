@@ -212,20 +212,22 @@ test('the quiet reasons: an idea that was missed is hinted at by its kind, never
 });
 
 test('the quiet reasons: what the line after the move has against you', () => {
-  assert.match(box.U4.why, /^In the line after g5, your king comes under fire: he gives check with Qa8\+ and then with Na7\+\./);
-  assert.match(box.U5.why, /^In the line after a4, your king comes under fire: he gives check with Qh2\+ and later with Qh7\+\./);
+  assert.match(box.U4.why, /^In the line after Qa4, your king comes under fire: he gives check with Qf6\+ and then with Qh4\+\./);
+  assert.match(box.U5.why, /^In the line after Bb7, your king comes under fire: he gives check with Bxf7\+ and later with Qxg6\+\./);
   assert.match(box.U6.why, /^In the line after Kd6, his passed pawn gets as far as g6\./);
-  assert.match(box.U8.why, /^In the line after f5, the queens come off while he is ahead in material: with fewer pieces left, that counts for more\./);
-  assert.match(box.U9.why, /^In the line after c6, your knight on b8 never gets out, and in the best line it does\./);
 });
 
 test('the quiet reasons: near misses keep the plain sentence', () => {
   const alt = (k, o) => { const x = BOXES[k]; return boxes({ ...x, ...(o.fen ? { fenBefore: o.fen } : {}), mine: { ...x.mine, pv: (o.mine || x.mine.pv.join(' ')).split(' ') }, reply: { ...x.reply, pv: (o.reply || x.reply.pv.join(' ')).split(' ') } }).why; };
   assert.doesNotMatch(alt('U3', { reply: 'f5g6 c6e5 g4e2 g5e3 g1h1 f7g6 f1f7' }), /gains time/); // (the same move one move later)
-  assert.doesNotMatch(alt('U4', { mine: 'd8d5 a4a8 c6b8 e2f2 d5b5 f1b5 f8e7 a8b7' }), /under fire/); // (he checks in the best line too)
+  assert.doesNotMatch(alt('U4', { mine: 'c2c3 f7f6 h8h7 f6h4 h7g7 h4g3 g7f7 g3c7' }), /under fire/); // (he checks in the best line too)
+  assert.doesNotMatch(boxes({ ...BOXES.U4, reply: { ...BOXES.U4.reply, v: 420 } }).why, /under fire/); // (it costs too little for that)
   assert.doesNotMatch(alt('U6', { mine: 'e7f8 a7h7 a5a4 h4h5 g6h5 g5g6 c5d4 f4e4' }), /passed pawn gets/); // (it gets there in the best line too)
-  assert.doesNotMatch(alt('U8', { mine: 'g2g4 h5g4 f3g4 f8g7 f6g7 h7g7 h3h4 b5d3' }), /queens come off/); // (they come off there too)
-  assert.doesNotMatch(alt('U9', { fen: 'rnb1k2r/ppp1b1pp/5n2/3p1pB1/2PP4/3B1N2/PP3PPP/RN2K2R b KQkq - 0 7', reply: 'e1g1 e8g8 f1e1 f6e4 g5e7 e4d2 b1d2 c8e6' }), /never gets out/); // (no queens: no matter of development)
+  const win = (after, pv) => boxes({ ...BOXES.U2, mine: { ...BOXES.U2.mine, pv: (pv || BOXES.U2.mine.pv.join(' ')).split(' ') }, reply: { ...BOXES.U2.reply, v: after } }).why;
+  assert.match(win(-16), /something to win/);
+  assert.doesNotMatch(win(60), /something to win/); // (Black stands worse after his move: what it allows is the point, not what it missed)
+  assert.doesNotMatch(win(-16, 'g8h8 h4g3 h8g8 g3h4 g7g5 h4g3 g5g4 g3h4 g4f3 g2f3 d6e7 h1g1'), /something to win/); // (it comes after the eighth half-move)
+  assert.doesNotMatch(box.U8.why + box.U9.why, /queens come off|never gets out/); // (true, and dropped: not the reason)
 });
 
 test('every sentence has Hebrew with the same placeholders', () => {
