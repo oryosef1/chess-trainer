@@ -7,14 +7,24 @@ After a mistake the coach says at most two short sentences, then the demo on the
 "Why X doesn't work" (`coachWhy`, while the retry is open) says only what is wrong with X. It never names the better move. In order:
 
 1. a mate missed or allowed, or a move that ends the game in a draw (stalemate, neither side can mate);
-2. material: the point of his line, not every move (a trapped or pinned piece, a fork, a piece left to be taken, else his first reply and what
-   the line wins him). A gain is claimed only if his line is ahead by its ninth half-move and stays ahead. If X also missed a bigger win, that
-   comes first;
-3. a win X missed;
+2. a win X missed, only as a hint: "There was something to win here: look at the captures and checks first." Said when the better move is a
+   capture or a check, and what X loses is not nearly as large. It never says what there is to win;
+3. material: a trapped or pinned piece, then a piece his answer simply takes (said before any fork that capture also makes), then a fork, else
+   his first reply and what the line wins him;
 4. what his best answer does that can be seen, and one positional fact;
 5. else his best answer and how you stand, in one sentence (when the word is the same before and after, it says which way it moved).
 
-"Why Y was better" (`coachBetter`, only after X is kept, blunders included) says what Y does (from `explainBetter`), then what was wrong with X.
+"Why Y was better" (`coachBetter`, only after X is kept, blunders included) says what Y does (it defends the piece X left, else from
+`explainBetter`), then what was wrong with X. A check is not said as a reason by itself, nor at all when X gave one too.
+
+## What counts as won or lost
+
+- A loss is claimed only if his line is ahead by its ninth half-move and stays ahead; it is counted where the line is quiet.
+- What happens after both moves is not blamed on X: an exchange the best line has too is taken out of the count (the queen for a rook either
+  way, the same pawn either way). A rook the best line gives for a knight is not the same loss.
+- A missed gain must still be there at the end of the best line, and X's line must not win it too.
+- His capture that only takes back on the square X took on is a trade, not a reason. A recapture of yours counts only if it does not lose.
+- His reply that also comes after the better move, hitting the same kind of piece, is not what X did.
 
 ## The positional facts
 

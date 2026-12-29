@@ -13,7 +13,7 @@ for (const [lead, hlead] of [[`After ${ph(0)}, `, `אחרי ${ph(0)}, `], [`In t
   fact(`your ${ph(1)} on ${ph(2)} is left with no ${ph(3)} beside it to protect it.`, `ליד ה${ph(1)} שלך ב־${ph(2)} לא נשאר ${ph(3)} שיכול להגן עליו.`);
   fact(`your ${ph(1)} on ${ph(2)} is left behind: no ${ph(3)} of yours can help it forward.`, `ה${ph(1)} שלך ב־${ph(2)} נשאר מאחור: אף ${ph(3)} שלך לא יכול לעזור לו להתקדם.`);
   fact(`your pawns are doubled, on ${ph(1)} and ${ph(2)}.`, `יש לך רגלים כפולים, ב־${ph(1)} וב־${ph(2)}.`);
-  fact('he has both bishops and you do not.', 'לו יש את שני הרצים ולך אין.');
+  fact('he has both bishops and you do not.', 'נשארו לו שני הרצים ולך לא.');
   fact(`his ${ph(1)} gets to your second rank, on ${ph(2)}.`, `ה${ph(1)} שלו מגיע לשורה השנייה שלך, ב־${ph(2)}.`);
   fact(`his ${ph(1)} on ${ph(2)} holds an open file.`, `ה${ph(1)} שלו ב־${ph(2)} שולט בטור פתוח.`);
   fact(`he gets a passed ${ph(1)} on ${ph(2)}.`, `יהיה לו ${ph(1)} עובר ב־${ph(2)}.`);
@@ -25,7 +25,7 @@ add(`${ph(0)} moves your ${ph(1)} again while ${ph(2)} of your knights and bisho
 add(`${ph(0)} trades queens while you are behind in material, and that helps him.`, `${ph(0)} מחליף מלכות כשאתה בפיגור בחומר, וזה עוזר לו.`);
 for (const [en, he] of [['queens', 'מלכות'], ['rooks', 'צריחים'], ['bishops', 'רצים'], ['knights', 'פרשים'], ['pawns', 'רגלים']]) add(`${ph(0)} trades ${en}.`, `${ph(0)} מחליף ${he}.`);
 
-add(`He answers ${ph(0)}, challenging your ${ph(1)} on ${ph(2)}.`, `הוא עונה ${ph(0)} ומאתגר את ה${ph(1)} שלך ב־${ph(2)}.`);
+add(`He answers ${ph(0)}, challenging your ${ph(1)} on ${ph(2)}.`, `הוא עונה ${ph(0)} ותוקף את ה${ph(1)} שלך ב־${ph(2)}.`);
 add(`After ${ph(0)}, ${ph(1)} is a ${ph(2)} fork: it hits your ${ph(3)} on ${ph(4)} and ${ph(5)} on ${ph(6)}.`,
   `אחרי ${ph(0)}, ${ph(1)} הוא מזלג ${ph(2)}: הוא תוקף את ה${ph(3)} שלך ב־${ph(4)} ואת ה${ph(5)} ב־${ph(6)}.`);
 add(`After ${ph(0)}, ${ph(1)} is a double attack: it hits your ${ph(2)} on ${ph(3)} and ${ph(4)} on ${ph(5)}.`,
@@ -37,6 +37,9 @@ add(`${ph(0)} was a blunder (−${ph(1)}). Better was ${ph(2)}.`, `${ph(0)} הי
 add(`${ph(0)} is stalemate: the game is drawn.`, `${ph(0)} הוא פט: המשחק מסתיים בתיקו.`);
 add(`After ${ph(0)} neither side can mate: the game is drawn.`, `אחרי ${ph(0)} אף צד לא יכול לתת מט: המשחק מסתיים בתיקו.`);
 add(`With ${ph(0)} you have a forced mate in ${ph(1)}.`, `עם ${ph(0)} יש לך מט כפוי ב־${ph(1)}.`);
+
+add('There was something to win here: look at the captures and checks first.', 'היה כאן מה להרוויח: תסתכל קודם על אכילות ושחים.');
+add(`${ph(0)} defends your ${ph(1)} on ${ph(2)}.`, `${ph(0)} מגן על ה${ph(1)} שלך ב־${ph(2)}.`);
 
 // how the game stands (the words of js/i18n-he-explain.js)
 const BANDS = [['winning', 'בעמדה מנצחת'], ['clearly better', 'בעמדה עדיפה בבירור'], ['a bit better', 'בעמדה עדיפה מעט'], ['about equal', 'בעמדה שקולה בערך'],
