@@ -331,7 +331,7 @@ test('a missed win is named only where it is the size of the mistake; then where
   const later = family('missed2'); // (the same rook is taken after the move played: it was not missed)
   assert.ok(!later.why.concat(later.kept).some(s => /loses no material|You missed/.test(s)), later.why.concat(later.kept).join(' | '));
   const quiet = family('quietMiss');
-  assert.deepEqual(quiet.why, ['Nd5 loses no material, but there was something to win here, and it starts with a quiet move.']);
+  assert.deepEqual(quiet.why, ['Nd5 loses no material, but there was something to win here, and it starts with a quiet move.', 'He answers Nf3, attacking your pawn on e5.']); // (what he does is kept beside the miss)
   assert.equal(quiet.kept[0], 'You missed Bf5: it wins the exchange (a rook for a bishop).');
   assert.equal(family('oneLook').why[0], 'Qc7 loses no material, but there was something to win here.'); // (one capture: "look at captures first" is the move)
   assert.deepEqual(family('missAttack').why, ['Qe4+ loses no material, but there was something to win here: look at the captures and checks first.', 'He answers Bf5, attacking your queen on e4.']);

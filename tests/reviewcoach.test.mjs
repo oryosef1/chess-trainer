@@ -49,10 +49,12 @@ test('one fact once: where the coach leads, the review adds no second price, no 
     const r = review(a), why = coachWhy(a).lines, led = reviewReason(a);
     if (!r || r.x.mate || r.x.swap || !led || !led.cause) continue; // (a cause on the board always leads)
     const added = r.x.lines.slice(why.length), at = `${k}: ${r.x.lines.join(' / ')}`;
-    assert.ok(added.every(l => /^(This one is beyond |Better was \S+: |\S+ kept the |\S+ held on best)/.test(l)), at);
+    const aside = /^(This one is beyond |Better was \S+: |His last move, |\S+ kept the |\S+ held on best|\S+ was the best answer)/, price = /^In the end (he wins|you get only) /;
+    assert.ok(added.every(l => aside.test(l) || price.test(l)), at);
+    if (added.some(l => price.test(l))) assert.doesNotMatch(why.join(' '), /\bwins (him )?(a|an|two|three|four|the) |\btakes it\b|\btaking your /, at); // (a price only where the coach names none)
     assert.equal(r.x.storyAt, undefined, at);
     const best = uciToSan(a.fenBefore, a.mine.pv[0]);
-    if (why.join(' ').includes(best)) assert.deepEqual(added.filter(l => !/^This one is beyond /.test(l)), [], at);
+    if (why.join(' ').includes(best)) assert.deepEqual(added.filter(l => !/^(This one is beyond |His last move, \S+, was a mistake\.$)/.test(l) && !price.test(l)), [], at);
     n++;
   }
   assert.ok(n >= 20, `only ${n} compared`);

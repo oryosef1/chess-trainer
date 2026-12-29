@@ -285,7 +285,10 @@ function saysWhy(x) {
 // prices for one move), and so does the lesson. Left: that the move is not counted, and where the better move goes if the coach never names it.
 function coachFirst(own, why, best) {
   const said = why.lines.join(' '), named = said.includes(best);
-  const more = own.lines.filter(l => l === BEYOND || (!named && (/^Better was /.test(l) || (!/ instead of /.test(said) && /^\S+ (kept the |held on best)/.test(l)))));
+  // (what it cost in material stays where the coach's reason names none, and so does what the move let slip)
+  const priced = /\bwins (him )?(a|an|two|three|four|the) |\btakes it\b|\btaking your /.test(said) || own.lines.some(l => /^Later he gives back /.test(l));
+  const more = own.lines.filter(l => l === BEYOND || (!priced && /^In the end (he wins|you get only) /.test(l)) || /^His last move, \S+, was a mistake\.$/.test(l)
+    || (!named && (/^Better was |^His last move, .* punishes it\.$/.test(l) || (!/ instead of /.test(said) && /^\S+ (kept the |held on best|was the best answer)/.test(l)))));
   const { storyAt, storyLen, ...rest } = own, out = { ...rest, lines: [...why.lines, ...more] };
   if (why.hidden) out.hidden = why.hidden;
   return out;

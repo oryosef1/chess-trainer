@@ -458,7 +458,7 @@ function withCause(x, lines, leaves) {
   if (!c) return null;
   if (c.kind === 'missed') { // where to look, only where the win is proven; else the box stays as it is
     const m = x.good[1].m, net = x.gain ? x.gain.net : x.free, hint = m.captured || /\+/.test(m.san) ? (net && !notMissed(x, net) ? look(x) : '') : quietHint(x);
-    return [HINT, PLAIN, QUIET_WIN, QUIET_HIT].includes(hint) ? [[hint], ''] : null;
+    return [HINT, PLAIN, QUIET_WIN, QUIET_HIT].includes(hint) ? [[hint, ...lines.filter(l => /^He answers .* attacking your /.test(l))], ''] : null; // (what he does stays beside it)
   }
   const helped = c.kind === 'trade' || c.kind === 'chase';
   const left = c.kind === 'guard' || c.kind === 'opened' || c.kind === 'square';
@@ -501,7 +501,7 @@ function retry(x) {
   else if (!y) return out;
   else if (x.queens) { out.lines = [queenWords(x, y), ...leaves]; out.plies = x.queens.k; free = false; }
   // (what he hits next is still worth saying beside the miss)
-  else if (miss) { out.lines = [miss.open, ...(/^He answers .* attacking your /.test(x.attack) ? [x.attack] : [])]; out.cause = miss.open; free = false; }
+  else if (miss) { out.lines = [miss.open, ...[x.attack || answerDoes(x) || ''].filter(l => /^He answers .* attacking your /.test(l))]; out.cause = miss.open; free = false; }
   // a missed win comes first only when it is the larger thing by far; the loss is still said beside it
   // (nor when the move took the same piece with another one: then it is not the capture he overlooked)
   else if (win && !(first.captured && first.to === uci.slice(2, 4)) && (first.captured || /\+/.test(first.san)) && (!loss || win >= loss.net + 2) && !(x.attack && win < 2)) out.lines = [look(x), ...(loss && loss.words ? [`After ${san}, his line wins him ${loss.words}.`] : [x.attack].filter(Boolean))];
