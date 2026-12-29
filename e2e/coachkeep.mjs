@@ -35,7 +35,8 @@ export async function coachkeep({ url, browser }) {
     const snap = name => page.screenshot({ path: join(dir, `coachkeep-${name}-${dev}.png`) });
     const full = name => page.screenshot({ path: join(dir, `coachkeep-${name}-${dev}.png`), fullPage: true });
     const docs = () => Object.values(db.data.games || {});
-    const held = () => page.evaluate(() => ({ games: window.__ct.S.games.length, coach: window.__ct.S.coachGames.map(g => g.id) }));
+    // (until it is analysed it waits in the queue, then it is held in coachGames; never in games)
+    const held = () => page.evaluate(() => ({ games: window.__ct.S.games.length, coach: [...new Set([...window.__ct.S.coachGames, ...window.__ct.S.queue].map(g => g.id))] }));
     const rows = (p = page) => p.$$eval('#view a[href^="#game-"]', a => a.map(x => x.innerText.replace(/\s+/g, ' ')));
     const reviewed = () => page.waitForFunction(() => /\d/.test(document.querySelector('#rv-acc')?.textContent || ''), null, { timeout: 180000 });
     const until = async (ok, ms = 180000) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(1000)) if (ok()) return true; return false; };

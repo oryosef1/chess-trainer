@@ -12,8 +12,10 @@ Same collection, queue, analysis, review and delete as a typed game. No new Fire
 
 One copy: the id is `otb-coach-<gid>`, `gid` made when the game starts and saved with the unfinished place. A reload, a second tab
 and an offline game write the same document, and a finished one is never replaced by a pending one (store.putPending).
-Size: one document per game (limit 1 MiB each, a few tens of KB analysed, moves stop at 120 per side). No count limit on the
-collection, and the app never deletes a game by itself; only Delete game does.
+Size: one document per game. Analysed it is about 250 bytes a ply at most, and a game stops at 120 moves a side, so about 60 KB
+at the very longest (the limit is 1 MiB a document). The collection has no count limit; the project's free 1 GiB holds over ten
+thousand of the longest games. If a write is refused, the game stays in this device's waiting list and is sent again at the next
+start. Nothing older is ever dropped to make room; only Delete game deletes.
 
 ## Where it shows
 The end screen: "Review this game" (main) and "New game" (quiet); Back leaves. A game too short to keep keeps the old pair.
