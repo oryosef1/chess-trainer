@@ -6,6 +6,8 @@ globalThis.localStorage = { getItem: () => null, setItem: () => {} };
 const { coachWhy, coachBetter } = await import('../js/coachwords.js');
 const { check } = await import('./coachcheck.mjs');
 const { BOXES } = await import('./coach-fixture.mjs');
+const { CAUSES, causeArgs } = await import('./cause-fixture.mjs');
+const causeRead = (k, kind, lines) => { const x = causeArgs(k); return check({ ...x, fen: x.fenBefore, kind, lines }); };
 const read = (k, kind, lines) => check({ ...BOXES[k], fen: BOXES[k].fenBefore, kind, lines });
 
 test('every sentence of the kept positions is proved', () => {
@@ -66,6 +68,41 @@ test('a quiet reason that is true and not the point is found', () => {
   assert.match(as('U2', { reply: { v: 60 } }, WIN), /stands worse after the move/);
   assert.match(as('U2', { mine: { pv: 'g8h8 h4g3 h8g8 g3h4 g7g5 h4g3 g5g4 g3h4 g4f3 g2f3 d6e7 h1g1'.split(' ') } }, WIN), /the win comes at half-move/);
   assert.match(as('U4', { reply: { v: 420 } }, FIRE), /the checks cost him only/);
+});
+
+test('every sentence of the cause examples is proved', () => {
+  for (const k of Object.keys(CAUSES)) { const x = causeArgs(k); for (const [kind, lines] of [['why', coachWhy(x).lines], ['better', coachBetter(x)]]) assert.deepEqual(causeRead(k, kind, lines).wrong, [], `${k} ${kind}`); }
+});
+
+const FALSE_CAUSES = [
+  // already: what was not there before, or is stopped by nothing
+  ['alreadyNot', ['He could already play Rxb7 before your move, attacking your knight on c6.'], /does not attack|nothing to win/],
+  ['already1', ['He could already play c4 before your move, attacking your bishop on e7.'], /no bishop on e7 before your move/],
+  ['already1', ['c4 was already possible before your move.'], /takes nothing/],
+  ['already1', ['Be7 does nothing about it.'], /about what/],
+  ['already2', ['It is a knight fork: it hits your rook on d8 and queen on e7.'], /in the air/],
+  // pinned: a man that is free, or one that is not the pinner
+  ['pinnedNot', ['He answers fxe5.', 'Your pawn on d6 cannot take back: it is pinned to your king by his rook on d1.'], /a piece is not there|not pinned|does not look|I can take back/],
+  ['pinned1', ['He answers Qxg6.', 'Your pawn on h7 cannot take back: it is pinned to your king by his bishop on c4.'], /I can take back|not pinned|does not look|not there/],
+  ['pinned2', ['He answers Bxa6.'], /is not said/],
+  // helped: a trade that is not even, a threat that costs nothing or is not there, a check that is not there
+  ['tradeNot', ['Rxf6 is an even trade, but he takes back with gxf6, and now his pawn attacks your bishop on g5.'], /no even trade/],
+  ['tradeEqual', ['Bxc3 is an even trade, but he takes back with Qxc3, and now his queen attacks your queen on a5.'], /can take something as big/],
+  ['chase1', ['d5 attacks his knight, but it moves with gain: Na5 attacks your rook on e1.'], /does not threaten/],
+  ['chase1', ['d5 attacks his bishop, but it moves with gain: Na5 attacks your queen on b3.'], /no bishop of his/],
+  ['trade1', ['Nxd5 is check, but he blocks it with cxd5.'], /no check is blocked/],
+  // left a job: a man or a square it did not guard, a line it was not in, a price that is not the line's
+  ['guard1', ['Your queen on d3 was guarding your knight on c3.'], /nothing is won on c3/],
+  ['guard1', ['Your queen on d3 was guarding your bishop on c4.', 'Now he can take it: O-O first, then Nxc4.'], /does not take it then/],
+  ['guard2', ['Your pawn on f7 was guarding your pawn on e6.', 'Now Qxe6+ wins a rook.'], /a rook/],
+  ['square1', ['Your pawn on f2 was guarding e3.'], /does not move to e3/],
+  ['square2', ['Your queen on d3 was guarding c4.', 'Now Qc4 is safe for him, with check.'], /no check/],
+  ['opened1', ['Your bishop on d3 was standing in the way of his rook on f3.'], /no move of a rook from f3/],
+  ['opened1', ['Now he can play Rxd7+.'], /what opened/],
+  ['openedNot', ['Your knight on f3 was standing in the way of his bishop on g4.', 'Now he can play Bxe2.'], /can simply be taken/],
+];
+test('a false cause is found', () => {
+  for (const [k, lines, what] of FALSE_CAUSES) assert.match(causeRead(k, 'why', lines).wrong.join('\n'), what, `${k}: ${lines.join(' ')}`);
 });
 
 test('three sentences are too many', () => assert.match(read('P5', 'why', Array(3).fill('His best answer is Bf5; you are still losing, and now by more.')).wrong.join(), /more than two/));

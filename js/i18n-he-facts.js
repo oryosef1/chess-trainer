@@ -45,6 +45,9 @@ const WIN_FRAMES = [
   [`He captures it with ${ph(0)}, and the line wins him `, `הוא לוקח עם ${ph(0)}, והווריאנט מרוויח לו `, '.', '.', 1, 1, false],
   [`He captures it with ${ph(0)}. You win some of it back, but the line wins him `, `הוא לוקח עם ${ph(0)}. אתה מחזיר חלק, אבל הווריאנט מרוויח לו `, '.', '.', 1, 1, true],
   [`He answers ${ph(0)}, and the line ${ph(1)} wins him `, `הוא עונה ${ph(0)}, והווריאנט ${ph(1)} מרוויח לו `, '.', '.', 2, 2, false],
+  // the cause of a bad move (js/coachwords.js): what the move that is now possible wins
+  [`Now ${ph(0)} wins `, `עכשיו ${ph(0)} מרוויח `, '.', '.', 1, 1, true],
+  [`Now he can play ${ph(0)}, and the line wins him `, `עכשיו הוא יכול לשחק ${ph(0)}, והווריאנט מרוויח לו `, '.', '.', 1, 1, true],
   [`The line ${ph(0)} wins `, `הווריאנט ${ph(0)} מרוויח `, '.', '.', 1, 1, false],
   // "Punish his mistake": what the punishment wins (js/punwin.js proofSays, js/convtext.js)
   [`${ph(0)} wins `, `${ph(0)} מרוויח `, '.', '.', 1, 1, true],

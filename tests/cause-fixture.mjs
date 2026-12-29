@@ -1,0 +1,26 @@
+// The spec's example positions for each family of causes (docs/specs/2026-12-29-why-a-move-is-bad.md, section 4), with their engine lines: ones that
+// must speak and ones that must stay silent. From the games in data/ unless marked. [position, move, best line before, best line after] (white's view).
+export const CAUSES = {
+  already1: ['rn2kb1r/pp3pp1/2p1pnb1/3q2Bp/3P3P/6N1/PPPQBPP1/2KR2NR b kq - 1 10', 'f8e7', ['c', -384, 'd5a2 d2c3 f6d5 c3b3 a2b3 c2b3 f8d6 e2d3'], ['c', 87, 'c2c4 d5d7 g1h3 b8a6 h3f4 g6h7 a2a3 e8c8']],
+  already2: ['3r1rk1/p1p1qppp/4p3/4N3/3p1Q2/1P6/1K4PP/3R1R2 b - - 0 19', 'c7c5', ['c', 30, 'e7d6 d1c1 c7c5 e5d3 d6b6 d3c5 d8d5 c5a4'], ['c', 279, 'e5c6 e7b7 c6d8 f8d8 f4f3 b7c7 d1c1 d8d5']],
+  alreadyNot: ['4r1k1/ppp1Rppp/2n5/3q4/3P1B2/P1PQ1P2/6PP/1R4K1 b - - 0 18', 'e8e7', ['c', 169, 'c6e7 f4c7 e7f5 d3b5 d5e6 h2h3 h7h6'], ['c', 281, 'b1b7 f7f6 b7c7 e7c7 f4c7 g8f7 h2h4 h7h6']],
+  pinned1: ['r2q1rk1/pp3pp1/2n2bbp/4p3/2B3QP/2NP2N1/PPP2PP1/R3K2R b KQ - 1 12', 'c6d4', ['c', -25, 'g8h8 e1c1 a8c8 c4e6 f7e6 g4g6 c6d4'], ['c', 305, 'g4g6 b7b5 c3b5 d4b5 g3e4 g8h8 c4f7 b5d4']],
+  pinned2: ['2krb2r/1p3p1p/p1n1p1p1/8/8/B1R5/P1P1BPPP/1R4K1 b - - 3 18', 'c8b8', ['c', 32, 'd8d4 a3c5 d4a4 e2c4 h7h5 c5b6 e8d7 h2h3'], ['c', 328, 'e2a6 c6a5 a3b4 a5c6 b4c5 d8d7 c3b3 c6d8']],
+  pinnedNot: ['r2k2nr/1bq1bQ1p/p1pp1n2/1p2p1B1/1P1PPP2/N1PB4/P5PP/R4RK1 b - - 2 15', 'd8d7', ['c', 50, 'f6e8 d4e5 e7g5 f4g5 c7f7 f1f7 g8e7 a3c2'], ['c', 479, 'f4e5 d6e5 f1f6 g8f6 g5f6 c7d6 f6e5 d6e6']],
+  chase1: ['r2qr1k1/pp3pbp/2n1p1p1/8/2BP2b1/BQP2N2/P4PPP/R3R1K1 w - - 0 14', 'd4d5', ['c', 16, 'f3e5 c6a5 b3a4 a5c4 e5c4 d8g5 a3c1 g5d5'], ['c', -280, 'c6a5 b3b4 a5c4 b4c4 g4f3 g2f3 d8g5 g1f1']],
+  tradeEqual: ['r1b2rk1/p4ppp/2pPp3/q7/1bP2P2/2NB4/PP1Q2PP/R3K2R b KQ - 0 13', 'b4c3', ['c', -87, 'f8d8 a2a3 b4d6 e1g1 a5c7 d2e3 a7a5 c4c5'], ['c', 102, 'd2c3 a5c3 b2c3 c8a6 e1c1 c6c5 h1e1 f8d8']],
+  chaseBlock: ['rnbqkb1r/ppp1pppp/5n2/3P4/8/8/PPPP1PPP/RNBQKBNR w KQkq - 1 3', 'f1b5', ['c', 60, 'd2d4 f6d5 g1f3 g7g6 c2c4 d5b6'], ['c', -20, 'c7c6 d5c6 b8c6 g1f3 e7e5 e1g1']], // (made up: a check he blocks with a gain of time)
+  trade1: ['2rq1rk1/1b2bppp/2p1p3/p2n4/2BP4/P1N1B2P/1PPQ1PP1/3R1RK1 w - - 1 18', 'c3d5', ['c', 259, 'c3a4 c8a8 a4c5 b7c8 b2b3 h7h6 f1e1 e7d6'], ['c', 150, 'c6d5 c4d3 d8b6 b2b4 a5b4 d1b1 e6e5 d4e5']],
+  trade2: ['r7/5pb1/3kb1p1/2pp1P1p/3P2nN/1PN3P1/P2R4/1K3R2 b - - 0 30', 'g6f5', ['c', 56, 'g4e3 f5e6 e3f1 d2f2 c5d4 c3b5 d6c5 b5c7'], ['c', 372, 'h4f5 e6f5 f1f5 d6c6 f5h5 g4f6 h5f5 f6e4']],
+  tradeNot: ['r2q1r1k/2p3pp/1p1p1n2/p5B1/2B1b1P1/7P/PPPQ4/2KR1R2 w - - 2 21', 'f1f6', ['c', 76, 'f1f4 d6d5 g5f6 g7f6 d2c3 d8e7 c4d5 e4d5'], ['c', -104, 'g7f6 g5h6 f8e8 d2c3 e8e5 h6f4 d8e7 f4e5']],
+  guard1: ['r1b1k2r/1p3pp1/p2ppb1p/q3n3/2B4P/2NQ1N2/PPP2PP1/2KR3R w kq - 0 13', 'd3d6', ['c', -186, 'f3e5 f6e5 c4b3 c8d7 g2g3 e8g8 f2f4 e5c3'], ['c', -605, 'e5c4 d6f4 a5b4 d1d3 e8g8 c3e4 b4b2 c1d1']],
+  guard2: ['2kr1br1/ppp2p2/2n1p3/3q2Np/5B1P/3P4/PPP1QPP1/R4RK1 b - - 0 13', 'f7f6', ['c', -58, 'e6e5 f4g3 f7f6 g5f3 f8c5 g1h1 c6e7 g3h2'], ['c', 300, 'e2e6 d8d7 e6f6 f8e7 f6c3 c6d4 f1e1 e7g5']],
+  guardNot: ['6r1/rp2Rppk/1p6/8/P2B1PP1/1b2R2P/8/6K1 b - - 1 36', 'b3a4', ['c', 25, 'b3c4 e3e5 a7a5 d4b6 a5e5 e7e5 g8c8 e5e7'], ['c', 244, 'e7f7 a4c6 e3e7 a7a3 f7g7 g8g7 e7g7 h7h6']],
+  square1: ['r3kb1r/pp2pppp/2p3b1/4B3/3P2P1/1B5q/P1P1QP2/R4RK1 w kq - 0 16', 'f2f4', ['c', 0, 'd4d5 h7h5 d5c6 b7c6 b3a4 a8c8 f1b1 f7f6'], ['c', -206, 'h3g3 e2g2 g3g2 g1g2 f7f6 f4f5 g6f7 e5g3']],
+  square2: ['1r3rk1/4ppbp/2pp2p1/1q6/pP2P3/2PQ3R/P4PPP/1N3RK1 w - - 1 20', 'd3g3', ['c', -57, 'b1a3 b5d3 h3d3 d6d5 e4d5 c6d5 d3d5 g7c3'], ['c', -193, 'b5c4 g3h4 h7h5 a2a3 g7f6 h4g3 c4e4 h3h5']],
+  squareNot: ['r1b2rk1/1p1nppbp/6p1/1N1Pq3/p3P3/B1P5/P2Q1PPP/R3KB1R w KQ - 2 16', 'd2d4', ['c', 331, 'f1d3 e5f6 f2f4 g7h6 e1g1 d7e5 g1h1 e5d3'], ['c', 148, 'e5f4 d4e3 f4e3 f2e3 g7f6 f1e2 b7b6 a1b1']],
+  opened1: ['2rq4/1p1r3k/p5p1/4Q2p/2P5/2Nb1R2/PP4PP/3R2K1 b - - 4 27', 'd3c4', ['c', 8, 'c8c4 e5e6 c4c7 e6e5 d3c4 d1d7 c7d7 h2h3'], ['c', 108, 'd1d7 d8d7 c3e4 d7d1 g1f2 c4a2 b2b3 a2b3']],
+  opened2: ['r2r2k1/pp3n1p/6p1/3P1bb1/2BP1Q2/8/P2B1PPP/5RK1 w - - 5 21', 'f4c7', ['c', 100, 'f4f3 g5d2 d5d6 d8f8 f1d1 d2g5 d1e1 a8c8'], ['c', -65, 'g5d2 c7b7 f7d6 b7a6 d6c4 a6c4 a8c8 c4b3']],
+  openedNot: ['rn1r2k1/pp3pp1/1q3n1p/8/1PP2Bb1/5N2/P1Q1BPPP/2R2RK1 w - - 8 20', 'f3e5', ['c', 397, 'b4b5 b6c5 f4e3 c5h5 h2h3 g4h3 g2h3 h5h3'], ['c', 63, 'g4e2 c2e2 b6b4 e2f3 b8d7 c1b1 b4a5 e5d7']],
+};
+export const causeArgs = k => { const [fenBefore, uci, m, r] = CAUSES[k], l = ([t, v, pv]) => ({ t, v, pv: pv.split(' ') }); return { fenBefore, uci, me: fenBefore.split(' ')[1], mine: l(m), reply: l(r) }; };

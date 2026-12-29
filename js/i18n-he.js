@@ -83,6 +83,7 @@ const S = {
   'The line ⟦0⟧ wins two pawns.': 'הווריאנט ⟦0⟧ מרוויח שני רגלים.',
   "The line ⟦0⟧ wins a rook's worth of material.": 'הווריאנט ⟦0⟧ מרוויח חומר בשווי צריח.',
   'He answers ⟦0⟧, taking your ⟦1⟧ on ⟦2⟧.': 'הוא עונה ⟦0⟧ ולוקח את ה⟦1⟧ שלך ב־⟦2⟧.',
+  'He answers ⟦0⟧, taking your ⟦1⟧ on ⟦2⟧ and attacking your ⟦3⟧ on ⟦4⟧.': 'הוא עונה ⟦0⟧, לוקח את ה⟦1⟧ שלך ב־⟦2⟧ ותוקף את ה⟦3⟧ שלך ב־⟦4⟧.',
   'He answers ⟦0⟧, taking your ⟦1⟧ on ⟦2⟧ with check.': 'הוא עונה ⟦0⟧, לוקח את ה⟦1⟧ שלך ב־⟦2⟧ ונותן שח.',
   'The better move was a ⟦0⟧ move. Before you move, look at what each ⟦1⟧ push, check and capture does.': 'המסע הטוב יותר היה מסע של ה⟦0⟧. לפני שאתה משחק, תבדוק מה עושים כל דחיפת ⟦1⟧, כל שח וכל לקיחה.',
   'The better move was a capture. Before you move, look at what each ⟦0⟧ push, check and capture does.': 'המסע הטוב יותר היה לקיחה. לפני שאתה משחק, תבדוק מה עושים כל דחיפת ⟦0⟧, כל שח וכל לקיחה.',
