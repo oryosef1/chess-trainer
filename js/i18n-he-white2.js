@@ -1267,10 +1267,9 @@ export const HE_WHITE2 = {
  "If ⟦0⟧, take on ⟦1⟧ as well. If ⟦2⟧, take back with the ⟦3⟧. After ⟦4⟧, play ⟦5⟧.": "אם ⟦0⟧, תיקח גם אז ב־⟦1⟧. אם ⟦2⟧, תיקח בחזרה עם ה⟦3⟧. אחרי ⟦4⟧, תשחק ⟦5⟧.",
  "Black played ⟦0⟧, giving the ⟦1⟧ a way back. What do you play?": "השחור שיחק ⟦0⟧ ונותן ל⟦1⟧ דרך חזרה. מה תשחק?",
  "Right. Then ⟦0⟧ and ⟦1⟧, the same set-up as against ⟦2⟧.": "נכון. אחר כך ⟦0⟧ ו־⟦1⟧, אותו מערך כמו נגד ⟦2⟧.",
- "If ⟦0⟧, ask the ⟦1⟧ with ⟦2⟧. Otherwise ⟦3⟧, ⟦4⟧ and ⟦5⟧, then castle long.": "אם ⟦0⟧, תשאל את ה⟦1⟧ עם ⟦2⟧. אחרת ⟦3⟧, ⟦4⟧ ו־⟦5⟧, ואז הצרחה ארוכה.",
  "Guard the ⟦0⟧ on ⟦1⟧ and take the centre.": "תגן על ה⟦0⟧ ב־⟦1⟧ ותתפוס את המרכז.",
  "Step back now that ...⟦0⟧ hits your ⟦1⟧.": "תיסוג עכשיו, כש־...⟦0⟧ תוקף את ה⟦1⟧ שלך.",
- "Block the e-file with a developing move, so a ⟦0⟧ jump cannot discover a check.": "תחסום את טור e עם מסע פיתוח, כדי שקפיצת ⟦0⟧ לא תוכל לגלות שח.",
+ "Block the e-file with a developing move, so a ⟦0⟧ jump cannot discover a check.": "תחסום את טור e עם מסע פיתוח, כדי שקפיצת ⟦0⟧ לא תפתח שח נגלה.",
  "Black played ⟦0⟧, hitting your ⟦1⟧ down the e-file. What do you play?": "השחור שיחק ⟦0⟧ ותוקף את ה⟦1⟧ שלך לאורך טור e. מה תשחק?",
  "Right. The ⟦0⟧ has a guard and you take the centre.": "נכון. ה⟦0⟧ מוגן ואתה תופס את המרכז.",
  "...⟦0⟧ takes your ⟦1⟧ with check.": "...⟦0⟧ לוקח את ה⟦1⟧ שלך עם שח.",
@@ -1278,5 +1277,5 @@ export const HE_WHITE2 = {
  "He checks with ⟦0⟧. Your move?": "הוא נותן שח עם ⟦0⟧. מה המסע שלך?",
  "⟦0⟧, blocking with the ⟦1⟧": "⟦0⟧, חוסם עם ה⟦1⟧",
  "⟦0⟧, stepping aside": "⟦0⟧, זז הצידה",
- "⟦0⟧, offering the queens": "⟦0⟧, מציע חילופי מלכות"
+ "If ⟦0⟧, hit the ⟦1⟧ with ⟦2⟧. Otherwise ⟦3⟧, ⟦4⟧ and ⟦5⟧, then castle long.": "אם ⟦0⟧, תתקוף את ה⟦1⟧ עם ⟦2⟧. אחרת ⟦3⟧, ⟦4⟧ ו־⟦5⟧, ואז הצרחה ארוכה."
 };

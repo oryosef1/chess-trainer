@@ -4049,7 +4049,7 @@ export const DRPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "If he plays Nxc6, take back with ...bxc6. If 9.f3, take on e4 with ...dxe4.",
+   "text": "If he plays Nxc6, take back with ...bxc6. If he then wins the d5 pawn, play ...Qc7, and answer Qxa8 with ...Bf5. If 9.f3, take on e4 with ...dxe4.",
    "q": "He takes on c6 after ...d5. What do you play?",
    "options": [
     "...bxc6, taking back",
@@ -4210,6 +4210,57 @@ export const DRPIECES = [
    "answer": 0
   },
   "group": "Other third moves: Rossolimo, 3.c3, 3.Nc3, 3.Bc4"
+ },
+ {
+  "id": "ad-morra-nf3",
+  "name": "Smith-Morra: 2.Nf3 Nc6 3.d4 cxd4 4.c3 dxc3",
+  "requires": [
+   "ad-morra",
+   "ad-trunk"
+  ],
+  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 c3 dxc3 Nxc3 d6",
+  "from": 6,
+  "why": {
+   "dxc3": "Take the gambit pawn. This is the Smith-Morra in another move order.",
+   "d6": "Guard e5 and open the diagonal for your bishop on c8."
+  },
+  "quiz": {
+   "before": "dxc3",
+   "q": "White played 4.c3 instead of taking back on d4. What do you play?",
+   "mark": [
+    "c3",
+    "d4"
+   ],
+   "options": [
+    {
+     "san": "dxc3",
+     "t": "...dxc3, taking the pawn",
+     "why": "Right. You are a pawn up, and after 5.Nxc3 d6 you are in your Smith-Morra line."
+    },
+    {
+     "san": "d3",
+     "t": "...d3, pushing past",
+     "why": "5.Bxd3 takes the pawn and develops his bishop."
+    },
+    {
+     "san": "Nb4",
+     "t": "...Nb4, jumping in",
+     "why": "5.cxb4 takes your knight."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "From here play as in the Smith-Morra lines. If 5.Bc4 instead of 5.Nxc3, play ...e6.",
+   "q": "He plays 5.Bc4 instead. Your move?",
+   "options": [
+    "...e6, blocking the bishop",
+    "...Ne5, hitting the bishop",
+    "...g5, grabbing space"
+   ],
+   "answer": 0
+  },
+  "group": "Smith-Morra Gambit: 2.d4 cxd4 3.c3 dxc3"
  }
 ];
 
@@ -4269,6 +4320,7 @@ export const DRORDER = [
  "ad-morra",
  "ad-qxd4",
  "ad-morra-4bc4",
+ "ad-morra-nf3",
  "ad-5nxc6",
  "ad-5nxc6-e5",
  "ad-be2q",

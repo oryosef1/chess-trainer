@@ -32,8 +32,10 @@ test('card ids are stable, shared and collision free', () => {
     assert.equal([...T.reg.cards.keys()].filter(id => /^c-[a-z]+-[0-9a-z]+-\d+$/.test(id)).length, 0, `${T.key}: a hash collision appeared`);
   }
   const total = TREES.reduce((a, T) => a + T.reg.cards.size, 0);
-  // 2026-12-29: the upper bound was 1800; more short lines took the trees to 1805 distinct moves (a bound against cards that stop being shared, not a target).
-  assert.ok(total > 800 && total < 2000, 'between one and two thousand distinct moves of yours, got ' + total);
+  // One card per distinct position and move, shared by every line that passes through it. Changed on purpose 2026-12-29: the upper bound was a
+  // fixed 1800 and had to be raised with every batch of lines. What it guards is the sharing, so it is a share of your moves over all lines (0.46 now).
+  const plies = TREES.reduce((a, T) => a + T.P.reduce((b, P) => b + P.moves.split(' ').filter((_, i) => (i % 2 === 0) === (T.side === 'w')).length, 0), 0);
+  assert.ok(total > 800 && total < plies / 2, `your moves are shared between lines: ${total} cards for ${plies} moves`);
 });
 
 test('FSRS worked values', () => {

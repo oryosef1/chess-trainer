@@ -1022,10 +1022,9 @@ export const HE_CARO2 = {
  "White played ⟦0⟧, guarding ⟦1⟧. What do you play?": "הלבן שיחק ⟦0⟧ ושומר על ⟦1⟧. מה תשחק?",
  "Right. Now ⟦0⟧ is attacked twice.": "נכון. עכשיו ⟦0⟧ מותקף פעמיים.",
  "...⟦0⟧, pushing": "...⟦0⟧, דוחף קדימה",
- "If ⟦0⟧, play ...⟦1⟧. If ⟦2⟧, play ...⟦3⟧ to break up his pawns.": "אם ⟦0⟧, תשחק ...⟦1⟧. אם ⟦2⟧, תשחק ...⟦3⟧ כדי לשבור את הרגלים שלו.",
+ "If ⟦0⟧, play ...⟦1⟧. If ⟦2⟧, play ...⟦3⟧ to break up his pawns.": "אם ⟦0⟧, תשחק ...⟦1⟧. אם ⟦2⟧, תשחק ...⟦3⟧ כדי לשבור את מבנה הרגלים שלו.",
  "He plays ⟦0⟧, holding ⟦1⟧. Your move?": "הוא משחק ⟦0⟧ ומחזיק את ⟦1⟧. מה המסע שלך?",
  "Block the check with a developing move.": "תחסום את השח עם מסע פיתוח.",
- "Take the ⟦0⟧ as soon as ⟦1⟧ asks.": "תיקח את ה⟦0⟧ ברגע ש־⟦1⟧ שואל אותו.",
  "Support ⟦0⟧ and open the way for your dark ⟦1⟧.": "תתמוך ב־⟦0⟧ ותפתח את הדרך ל⟦1⟧ על המשבצות הכהות.",
  "White castled. What do you play?": "הלבן הצריח. מה תשחק?",
  "Right. The ⟦0⟧ comes out first, and ...⟦1⟧ follows.": "נכון. ה⟦0⟧ יוצא קודם, ו־...⟦1⟧ בא אחריו.",
@@ -1034,5 +1033,15 @@ export const HE_CARO2 = {
  "Get your ⟦0⟧ ⟦1⟧ out before ...⟦2⟧ shuts it in.": "תוציא את ה⟦1⟧ מ־⟦0⟧ לפני ש־...⟦2⟧ סוגר אותו.",
  "Right. Then ...⟦0⟧ and ...⟦1⟧.": "נכון. אחר כך ...⟦0⟧ ו־...⟦1⟧.",
  "Next ...⟦0⟧ and castle. If ⟦1⟧ comes, take on ⟦2⟧. If his ⟦3⟧ ⟦4⟧ moves away, take on ⟦5⟧.": "בהמשך ...⟦0⟧ והצרחה. אם מגיע ⟦1⟧, תיקח ב־⟦2⟧. אם ה⟦4⟧ שלו ב־⟦3⟧ זז משם, תיקח ב־⟦5⟧.",
- "...⟦0⟧, leaving the ⟦1⟧ there": "...⟦0⟧, משאיר את ה⟦1⟧ שם"
+ "...⟦0⟧, leaving the ⟦1⟧ there": "...⟦0⟧, משאיר את ה⟦1⟧ שם",
+ "Take the ⟦0⟧ now that ⟦1⟧ hits your ⟦2⟧.": "תיקח את ה⟦0⟧ עכשיו, כש־⟦1⟧ תוקף את ה⟦2⟧ שלך.",
+ "Take the ⟦0⟧ that guards ⟦1⟧.": "תיקח את ה⟦0⟧ ששומר על ⟦1⟧.",
+ "Right. The ⟦0⟧ takes back, and your ⟦1⟧ stays safe at home.": "נכון. ה⟦0⟧ לוקח בחזרה, וה⟦1⟧ שלך נשארת בטוחה בבית.",
+ "Next ...⟦0⟧, ...⟦1⟧ and castle. If ⟦2⟧ instead of ⟦3⟧, play ...⟦4⟧ as well.": "בהמשך ...⟦0⟧, ...⟦1⟧ והצרחה. אם ⟦2⟧ במקום ⟦3⟧, תשחק גם אז ...⟦4⟧.",
+ "If ⟦0⟧, take back with ...⟦1⟧. If ⟦2⟧, play ...⟦3⟧. Then answer ⟦4⟧ with ...⟦5⟧, and ⟦6⟧ with ...⟦7⟧.": "אם ⟦0⟧, תיקח בחזרה עם ...⟦1⟧. אם ⟦2⟧, תשחק ...⟦3⟧. אחר כך תענה על ⟦4⟧ עם ...⟦5⟧, ועל ⟦6⟧ עם ...⟦7⟧.",
+ "He plays ⟦0⟧, hitting your ⟦1⟧ ⟦2⟧. Your move?": "הוא משחק ⟦0⟧ ותוקף את ה⟦2⟧ שלך ב־⟦1⟧. מה המסע שלך?",
+ "Take back with the ⟦0⟧: you keep a ⟦1⟧ in the centre.": "תיקח בחזרה עם ה⟦0⟧: נשאר לך ⟦1⟧ במרכז.",
+ "Right. Your ⟦0⟧ holds the centre, and your ⟦1⟧ gets ⟦2⟧.": "נכון. ה⟦0⟧ שלך מחזיק את המרכז, וה⟦1⟧ שלך מקבל את ⟦2⟧.",
+ "⟦0⟧ attacks your ⟦1⟧, and you lose time moving it again.": "⟦0⟧ תוקף את ה⟦1⟧ שלך, ואתה מאבד זמן כשאתה מזיז אותה שוב.",
+ "⟦0⟧ takes another ⟦1⟧.": "⟦0⟧ לוקח עוד ⟦1⟧."
 };

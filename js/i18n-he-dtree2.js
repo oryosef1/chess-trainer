@@ -233,5 +233,5 @@ export const HE_DTREE2 = {
  "This is your London line: if ⟦0⟧, castle and play ...⟦1⟧.": "זה הווריאנט שלך נגד לונדון: אם ⟦0⟧, תצריח ותשחק ...⟦1⟧.",
  "Castle, then ...⟦0⟧": "הצרחה, ואז ...⟦0⟧",
  "Right. The ⟦0⟧ is out, and ...⟦1⟧ comes next.": "נכון. ה⟦0⟧ בחוץ, ו־...⟦1⟧ בא אחר כך.",
- "Next ...⟦0⟧ and castle. If ⟦1⟧ or ⟦2⟧ comes instead, play ...⟦3⟧ as well.": "בהמשך ...⟦0⟧ והצרחה. אם מגיע ⟦1⟧ או ⟦2⟧ במקום זה, תשחק גם אז ...⟦3⟧."
+ "Next ...⟦0⟧ and castle. If ⟦1⟧ comes, guard ⟦2⟧ with ...⟦3⟧. If ⟦4⟧ or ⟦5⟧ comes instead, play ...⟦6⟧ as well.": "בהמשך ...⟦0⟧ והצרחה. אם מגיע ⟦1⟧, תגן על ⟦2⟧ עם ...⟦3⟧. אם מגיע ⟦4⟧ או ⟦5⟧ במקום זה, תשחק גם אז ...⟦6⟧."
 };

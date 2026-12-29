@@ -1191,12 +1191,11 @@ export const HE_DRAGON = {
  "He plays ⟦0⟧, aiming at ⟦1⟧. What does ...⟦2⟧ do?": "הוא משחק ⟦0⟧ ומכוון אל ⟦1⟧. מה עושה ...⟦2⟧?",
  "It closes the bishop's diagonal to ⟦0⟧": "הוא סוגר את האלכסון של הרץ אל ⟦0⟧",
  "Castle first: your ⟦0⟧ gets safe and ...⟦1⟧ comes next.": "תצריח קודם: ה⟦0⟧ שלך נהיה בטוח ו־...⟦1⟧ בא אחר כך.",
- "Hit the centre at once, before the attack on your ⟦0⟧ gets going.": "תכה במרכז מיד, לפני שההתקפה על ה⟦0⟧ שלך יוצאת לדרך.",
+ "Hit the centre at once, before the attack on your ⟦0⟧ gets going.": "תתקוף את המרכז מיד, לפני שההתקפה על ה⟦0⟧ שלך יוצאת לדרך.",
  "Take back with the ⟦0⟧: now your ⟦1⟧ on ⟦2⟧ hits the ⟦3⟧ on ⟦4⟧.": "תיקח בחזרה עם ה⟦0⟧: עכשיו ה⟦1⟧ שלך ב־⟦2⟧ תוקף את ה⟦3⟧ ב־⟦4⟧.",
  "White castled long. What do you play?": "הלבן הצריח לאגף המלכה. מה תשחק?",
  "Right. Your ⟦0⟧ is safe and your pieces are out, so open the game.": "נכון. ה⟦0⟧ שלך בטוח והכלים שלך בחוץ, אז תפתח את המשחק.",
  "⟦0⟧ takes your ⟦1⟧, and you get back less than you gave.": "⟦0⟧ לוקח את ה⟦1⟧ שלך, ואתה מקבל בחזרה פחות ממה שנתת.",
- "If he plays ⟦0⟧, take back with ...⟦1⟧. If ⟦2⟧, take on ⟦3⟧ with ...⟦4⟧.": "אם הוא משחק ⟦0⟧, תיקח בחזרה עם ...⟦1⟧. אם ⟦2⟧, תיקח ב־⟦3⟧ עם ...⟦4⟧.",
  "He takes on ⟦0⟧ after ...⟦1⟧. What do you play?": "הוא לוקח ב־⟦0⟧ אחרי ...⟦1⟧. מה תשחק?",
  "Support ⟦0⟧: your ⟦1⟧ is already outside the pawns.": "תתמוך ב־⟦0⟧: ה⟦1⟧ שלך כבר מחוץ לרגלים.",
  "Right. Then ...⟦0⟧, and the ⟦1⟧ is outside your pawns.": "נכון. אחר כך ...⟦0⟧, וה⟦1⟧ נמצא מחוץ לרגלים שלך.",
@@ -1210,5 +1209,12 @@ export const HE_DRAGON = {
  "White played ⟦0⟧, getting ⟦1⟧ ready. What do you play?": "הלבן שיחק ⟦0⟧ ומכין את ⟦1⟧. מה תשחק?",
  "Right. If ⟦0⟧, castle and you are in the ⟦1⟧ line.": "נכון. אם ⟦0⟧, תצריח ואתה בווריאנט של ⟦1⟧.",
  "If ⟦0⟧ instead, just castle. If ⟦1⟧, take with ...⟦2⟧.": "אם ⟦0⟧ במקום זה, פשוט תצריח. אם ⟦1⟧, תיקח עם ...⟦2⟧.",
- "He plays ⟦0⟧ after ...⟦1⟧. Your move?": "הוא משחק ⟦0⟧ אחרי ...⟦1⟧. מה המסע שלך?"
+ "He plays ⟦0⟧ after ...⟦1⟧. Your move?": "הוא משחק ⟦0⟧ אחרי ...⟦1⟧. מה המסע שלך?",
+ "If he plays ⟦0⟧, take back with ...⟦1⟧. If he then wins the ⟦2⟧ ⟦3⟧, play ...⟦4⟧, and answer ⟦5⟧ with ...⟦6⟧. If ⟦7⟧, take on ⟦8⟧ with ...⟦9⟧.": "אם הוא משחק ⟦0⟧, תיקח בחזרה עם ...⟦1⟧. אם אחר כך הוא זוכה ב⟦3⟧ ב־⟦2⟧, תשחק ...⟦4⟧, ועל ⟦5⟧ תענה עם ...⟦6⟧. אם ⟦7⟧, תיקח ב־⟦8⟧ עם ...⟦9⟧.",
+ "Take the gambit ⟦0⟧. This is the Smith-Morra in another move order.": "תיקח את ה⟦0⟧ של הגמביט. זה הסמית'-מורה בסדר מסעים אחר.",
+ "White played ⟦0⟧ instead of taking back on ⟦1⟧. What do you play?": "הלבן שיחק ⟦0⟧ במקום לקחת בחזרה ב־⟦1⟧. מה תשחק?",
+ "Right. You are a ⟦0⟧ up, and after ⟦1⟧ you are in your Smith-Morra line.": "נכון. יש לך ⟦0⟧ יותר, ואחרי ⟦1⟧ אתה בווריאנט הסמית'-מורה שלך.",
+ "⟦0⟧ takes the ⟦1⟧ and develops his ⟦2⟧.": "⟦0⟧ לוקח את ה⟦1⟧ ומפתח את ה⟦2⟧ שלו.",
+ "...⟦0⟧, blocking the ⟦1⟧": "...⟦0⟧, חוסם את ה⟦1⟧",
+ "From here play as in the Smith-Morra lines. If ⟦0⟧ instead of ⟦1⟧, play ...⟦2⟧.": "מכאן תשחק כמו בווריאנטים של הסמית'-מורה. אם ⟦0⟧ במקום ⟦1⟧, תשחק ...⟦2⟧."
 };
