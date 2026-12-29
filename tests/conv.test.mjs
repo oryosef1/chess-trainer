@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { fensOf, classifyGame, winFor, cpOf } from '../js/core.js';
-import { servedByDrill, punProof, punNewLeft, looseSaysAll, looseOf, controlKind, punishItem, controlItem, controlCandidates, punishPool, convItemAt, acceptedOf, judgeMove, recordOk, holdStart, holdFloor, holdStep, holdTB, holdFloorAfter, HOLD_MOVES, convStats, pickConv, convRating, legalCount, rookNext, X, pickSpare, pzRead, pzItem, pzGame, pzRec, pzChoose, pzItemId, isPzGame, pzPid, idGame, idPly, punShown, PZ_KINDS } from '../js/conv.js';
+import { recordWinner, servedByDrill, punProof, punNewLeft, looseSaysAll, looseOf, controlKind, punishItem, controlItem, controlCandidates, punishPool, convItemAt, acceptedOf, judgeMove, recordOk, holdStart, holdFloor, holdStep, holdTB, holdFloorAfter, HOLD_MOVES, convStats, pickConv, convRating, legalCount, rookNext, X, pickSpare, pzRead, pzItem, pzGame, pzRec, pzChoose, pzItemId, isPzGame, pzPid, idGame, idPly, punShown, PZ_KINDS } from '../js/conv.js';
 import { cheap, RATINGS } from '../tools/make_punpz.mjs';
-import { mineWinsToo, realPunish } from '../js/punwin.js';
+import { mineWinsToo, realPunish, creditFor } from '../js/punwin.js';
 import { ownerOf } from '../js/threat.js';
 
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
@@ -69,6 +69,63 @@ function cgame() {
   ev[11] = { l: [L(30, ['b1d2'])] }; ev[12] = { l: [L(30, ['e1e2']), L(25, ['b1d2']), L(10, ['h2h3'])] }; ev[13] = { l: [L(28, ['a6a5'])] };
   return { id: 'cx', san: SAN, uci, color: 'w', ev, clk: [], tc: '600', result: 'win' };
 }
+test('"nothing to punish" is never asked where one move clearly beats the rest and wins material or mates', () => {
+  // the same quiet position: there Ng5 takes nothing, and Nxe5 wins the pawn of e5 only to lose the knight
+  const stored = (first, second) => { const g = cgame(); g.ev[12] = { l: [first, second, L(10, ['h2h3'])] }; return controlItem(g, 12); };
+  assert.ok(stored(L(30, ['e1e2']), L(25, ['b1d2'])), 'two moves as good');
+  assert.ok(stored(L(30, ['e1e2']), L(-200, ['b1d2'])), 'one good move that wins nothing is still a control');
+  // a record's lines: the queen can be taken
+  const fen = '4k3/8/8/3q4/8/8/8/3RK3 w - - 0 1', g = { id: 'w', color: 'w', san: [], uci: [], startFen: fen };
+  const takes = [{ uci: 'd1d5', win: 96, pv: ['d1d5', 'e8e7'] }, { uci: 'e1e2', win: 30 }];
+  assert.equal(recordWinner(g, 0, takes), true);
+  assert.deepEqual(recordOk({ kind: 'control', tempt: null, ply: 0 }, { lines: takes }, { legalN: 30, g }), { ok: false, why: 'winner' });
+  assert.equal(servedByDrill({ id: 'pun-w-0', gameId: 'w', ply: 0, kind: 'control' }, { rec: { top: 96, lines: takes }, g }), false);
+  assert.equal(recordWinner(g, 0, [takes[0], { uci: 'e1e2', win: 95 }]), true, 'a queen is won, however good the next move is');
+  const pawn = { id: 'p', color: 'w', san: [], uci: [], startFen: '4k3/8/8/3p4/8/8/8/3RK3 w - - 0 1' }, one = [{ uci: 'd1d5', win: 96, pv: ['d1d5', 'e8e7'] }];
+  assert.equal(recordWinner(pawn, 0, [...one, { uci: 'e1e2', win: 30 }]), true, 'a pawn, and clearly the best');
+  assert.equal(recordWinner(pawn, 0, [...one, { uci: 'e1e2', win: 95 }]), false, 'a pawn only, and another move is as good');
+  const mate = { id: 'm', color: 'w', san: [], uci: [], startFen: '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1' };
+  assert.equal(recordWinner(mate, 0, [{ uci: 'd1d8', win: 97.5, pv: ['d1d8'] }, { uci: 'h2h3', win: 97 }]), true, 'a mate counts however good the others are');
+});
+
+test('"nothing to punish" is never asked where a move as good as the best wins 3 pawns or more, however good the next move is', () => {
+  // Bxf8 takes a rook; a knight move is 3 points of win chance behind it
+  const g = { id: 'r', color: 'w', san: [], uci: [], startFen: '5r2/6pp/p3k3/1b6/2P5/B4NK1/6PP/8 w - - 0 1' };
+  const takes = [{ uci: 'a3f8', win: 89, pv: ['a3f8', 'e6d7'] }, { uci: 'f3d4', win: 86 }];
+  assert.equal(recordWinner(g, 0, takes), true);
+  assert.equal(recordWinner(g, 0, [{ uci: 'f3d4', win: 90 }, takes[0]]), true, 'the second move, within the accepted margin');
+  assert.equal(recordWinner(g, 0, [{ uci: 'f3d4', win: 90 }, { uci: 'f3g5', win: 88 }]), false);
+  assert.deepEqual(recordOk({ kind: 'control', tempt: null, ply: 0 }, { lines: takes }, { legalN: 30, g }), { ok: false, why: 'winner' });
+});
+test('no control built from the seed games, at run time or served, has a proved win of 3 pawns or a mate', () => {
+  const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
+  const games = read('../data/games-seed.json'), file = read('../data/conv-ok.json').items, bad = [];
+  const big = (fen, pv, t, v, credit) => { const p = realPunish(fen, pv.join(' '), t, v, credit); return !!p && (p.mate || p.gain >= 3); };
+  const seen = new Set();
+  for (const g of games) {
+    if (!g.ev || !g.ev.length || seen.has(g.id)) continue; seen.add(g.id);
+    const fens = fensOf(g), events = classifyGame(g).events;
+    for (let ply = 0; ply < g.san.length; ply++) {
+      const rec = file[`pun-${g.id}-${ply}`], it = !events.some(e => e.ply === ply) && controlItem(g, ply);
+      if (!it) continue;
+      const credit = creditFor(g, ply), top = winFor(g.ev[ply].l[0], g.color);
+      if (g.ev[ply].l.some(l => winFor(l, g.color) >= top - 5 && big(fens[ply], l.pv || [], l.t, l.v, credit))) bad.push(`${fens[ply]} (stored line)`);
+      else if (rec && rec.lines.some(l => l.win >= rec.top - 5 && big(fens[ply], l.pv || [l.uci], '', 0, credit))) if (!recordWinner(g, ply, rec.lines)) bad.push(`${fens[ply]} (served record)`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+test('every control left in data/conv-ok.json is one the app still builds and its record still passes', () => {
+  const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
+  const byId = new Map(read('../data/games-seed.json').map(g => [g.id, g])), events = new Map(), bad = [];
+  for (const [id, rec] of Object.entries(read('../data/conv-ok.json').items)) {
+    const g = byId.get(idGame(id)), ply = idPly(id); if (!g) continue;
+    const ev = events.get(g.id) || events.set(g.id, classifyGame(g).events).get(g.id);
+    if (!ev.some(e => e.ply === ply) && (!convItemAt(g, ev, ply) || recordWinner(g, ply, rec.lines))) bad.push(id);
+  }
+  assert.deepEqual(bad, []);
+});
+
 test('control item: a plain control, its id, and every cheap rule that rules it out', () => {
   const g = cgame(), it = controlItem(g, 12);
   assert.ok(it && it.kind === 'control' && it.tempt === null && it.id === 'pun-cx-12', JSON.stringify(it));
@@ -191,7 +248,7 @@ test('real data: pool sizes and totals equal an independent loop, conv-ok.json i
     const fen = fensOf(g)[ply], rec = ok.items[id]; assert.equal(rec.top, rec.lines[0].win);
     for (const l of rec.lines) assert.ok(new Chess(fen).moves({ verbose: true }).some(m => m.from + m.to + (m.promotion || '') === l.uci), 'legal ' + id + ' ' + l.uci);
     const aft = g.ev[ply + 1], mineWin = aft && aft.l.length ? Math.round(winFor(aft.l[0], g.color) * 10) / 10 : null;
-    const v = recordOk(it, rec, { legalN: legalCount(fen), mineWin }); assert.ok(v.ok, `${id} fails its own rule: ${v.why}`);
+    const v = recordOk(it, rec, { legalN: legalCount(fen), mineWin, g }); assert.ok(v.ok, `${id} fails its own rule: ${v.why}`);
     if (it.kind === 'punish') pun++; else ctl++;
     if (rec.lines.some(l => l.uci.slice(0, 4) === g.ev[ply].l[0].pv[0].slice(0, 4))) inLines++;
   }

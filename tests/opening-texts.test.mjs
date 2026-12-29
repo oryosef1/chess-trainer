@@ -1,9 +1,9 @@
-// What the opening texts say about material and castling is true on the board (tools/check_opening_texts.mjs walks every line's why, quiz,
+// What the opening texts say about material, castling and where things stand is true on the board (tools/check_opening_texts.mjs walks every line's why, quiz,
 // plan and trap texts). A sentence about a position a few moves away is listed here with the moves, so it is still proven, not waved through.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
-const { allTexts, TREES, materialProblems, castlingProblems, checkClaim, claims, sentences, follow, markProblems, nameMarkProblems, aimProblems, aimSeen } = await import('../tools/check_opening_texts.mjs');
+const { allTexts, TREES, materialProblems, boardProblems, castlingProblems, checkClaim, claims, sentences, follow, markProblems, nameMarkProblems, aimProblems, aimSeen } = await import('../tools/check_opening_texts.mjs');
 const { mask } = await import('../js/i18n.js');
 const { HE } = await import('../js/i18n-he.js');
 const { Chess } = await import('../lib/chess.js');
@@ -48,6 +48,31 @@ test('a material claim in an opening text is what the board shows', () => {
 
 test('a text that says a king cannot castle is right about the right to castle', () => {
   assert.deepEqual(castlingProblems(texts).map(p => `${p.tree} ${p.id} ${p.field}: "${p.sentence}"`), []);
+});
+
+test('what an opening text says about castling, the squares of the pieces, and the pawns is so on the board', () => {
+  const found = boardProblems(texts);
+  assert.ok(found.read > 900, 'claims read: ' + found.read);
+  assert.deepEqual(found.map(p => `${p.tree} ${p.id} ${p.field} (${p.kind}): "${p.sentence}"`), []);
+});
+
+test('the board check catches the false sentences it was written for', () => {
+  const at = (moves, text, side = 'w', field = 'plan.q') => { const path = moves.split(' '), c = new Chess(); for (const m of path) c.move(m); return { id: 'x', field, text, path, side, fen: c.fen() }; };
+  const qg = 'd4 d5 c4 e6 Nc3 Nf6 Nf3 Be7 e3 O-O Bd3', it = 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O O-O';
+  for (const [moves, text, side] of [
+    [qg, 'You have castled and the moves you know have ended.', 'w'], // only Black has
+    [it, 'You have the centre and Black has not castled.', 'w'],
+    ['e4 c5 d4 cxd4 Qxd4 Nc6 Qd1 g6', 'The queen stands on d4.', 'b'],
+    ['e4 e5 Bc4', 'Your bishop on f1 is still at home.', 'w'],
+    ['e4 e5 Nf3 Nc6', 'Your queen and knight both guard h7.', 'w'],
+    ['e4 e5 Nf3 Nc6', 'White has doubled pawns.', 'w'],
+    ['e4 e5 Nf3 Nc6', 'Your knight on c3 is strong.', 'w'],
+  ]) assert.ok(boardProblems([at(moves, text, side)]).length >= 1, text);
+  for (const [moves, text, side] of [
+    [qg, 'Black has castled, and you castle next.', 'w'], [qg, 'Castle before you push e4: once you have castled, e4 is safe.', 'w'],
+    [it, 'Both sides have castled.', 'w'], ['e4 c5 d4 cxd4 Qxd4', 'The queen stands on d4.', 'b'],
+    ['e4 e5 Nf3', 'Your bishop will go to the square c4, and your knight on f3 hits e5.', 'w'],
+  ]) assert.deepEqual(boardProblems([at(moves, text, side)]).map(p => p.words), [], text);
 });
 
 test('the check catches the false sentences it was written for', () => {

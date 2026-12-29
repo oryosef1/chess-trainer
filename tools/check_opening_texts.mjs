@@ -220,6 +220,103 @@ export function castlingProblems(texts) {
   return out;
 }
 
+/* ---- what stands where: castling, pieces on squares, pieces at home, pawn and bishop structure ---- */
+// A sentence in the present tense about the board is tested where it is asked: its own position (a plan: the end of the line;
+// a question: the position asked about; a trap: every position of the trap), and where the moves it names lead.
+// A sentence about what comes next ("will", "make room for", "if", "before you castle") is not such a claim.
+const PIECE_OF = { pawn: 'p', knight: 'n', bishop: 'b', rook: 'r', queen: 'q', king: 'k' };
+const LATER = /\b(if|when|once|until|while|before|whether|after|unless|will|would|can|could|to|want|wants|put|bring|get|place|room for|square for|diagonal for|then|took|trade|retakes|take away)\b/i;
+const HOME = { wk: ['e1'], bk: ['e8'], wq: ['d1'], bq: ['d8'], wr: ['a1', 'h1'], br: ['a8', 'h8'], wb: ['c1', 'f1'], bb: ['c8', 'f8'], wn: ['b1', 'g1'], bn: ['b8', 'g8'] };
+const ownerOf = (word, side) => /^(your|you)$/i.test(word || '') ? side : /^(his|he)$/i.test(word || '') ? (side === 'w' ? 'b' : 'w') : /^white/i.test(word || '') ? 'w' : /^black/i.test(word || '') ? 'b' : null;
+const menOf = (c, type, color) => c.board().flat().filter(p => p && p.type === type && (!color || p.color === color));
+const CASTLED = /\b(you|white|black|black's king|white's king|both sides|he)\b((?: (?:have|has|are|is|had))?)( not)?(?: already| both)? castled\b( not)?( long| short| on the (?:queen|king)side)?|\b(yours|his), you have castled\b/gi;
+const PLACED = /\b(your|his|White's|Black's|the) (?:(?:black|white|own|c\d|dark|light|other|centre|dark-squared|light-squared|passed|extra|second|dark|light) )*(pawn|knight|bishop|rook|queen|king)(s?) (?:(?:stands?|sits?|is|are) (?:still |already |now )?|still )?on (?:the )?([a-h][1-8])\b(?![-–])(?:(?: and| or) ([a-h][1-8])\b)?/gi;
+const ATHOME = /\b(your|his|White's|Black's) (?:(?:([a-h][18])|c8|light|dark|light-squared|dark-squared) )?(queen|king|bishop|knight|rook)(?: (?:on ([a-h][18])))?(?: and (?:rook|bishop|knight|queen) on [a-h][18])? (?:is|are) still (?:at home|on its first square)/gi;
+const BOTHGUARD = /\b(your|his|White's|Black's|the) (queen|rook|knight|bishop|king|pawn)(?: on [a-h][1-8])? and (?:your |his |the )?(queen|rook|knight|bishop|king|pawn)(?: on [a-h][1-8])? (?:both )?guard ([a-h][1-8])\b/gi;
+const PAIR = /\b(you|white|black|he)\b (?:still )?(?:have|has|keeps?|holds?|hold) (?:the bishop pair|(?:your |his |the )?two bishops)\b/gi;
+const DOUBLED = /\b(you|white|black|he)\b (?:have|has) (?:a )?(doubled|isolated)\b|\b(your|his|white's|black's) (?:[a-h]\d )?pawns? (?:are|is) (?:now )?(doubled|isolated)\b/gi;
+const structure = (c, color, what) => {
+  const files = menOfFiles(c, color);
+  return what === 'doubled' ? files.some((f, i) => files.indexOf(f) !== i) : files.some(f => !files.includes(f - 1) && !files.includes(f + 1));
+};
+const menOfFiles = (c, color) => c.board().flatMap(row => row.flatMap((p, f) => p && p.type === 'p' && p.color === color ? [f] : []));
+
+export function boardProblems(texts) {
+  const out = [];
+  out.read = 0;
+  for (const t of texts) {
+    // a wrong answer to the plan question is false on purpose
+    if (/^plan\.opt/.test(t.field) && !t.right) continue;
+    const own = t.field === 'trap.text' ? t.path.slice(t.start - 1).map((_, i) => lineFen(t.path.slice(0, t.start + i))) : [t.fen];
+    let around = null;
+    const fensFor = () => {
+      if (around) return around;
+      around = own.slice();
+      const rs = runs(t.text), c = new Chess(), hist = [c.fen()];
+      for (const m of t.path) { c.move(m); hist.push(c.fen()); }
+      for (const r of rs) for (const h of [...own, ...hist]) around.push(...follow(h, r));
+      // "10.Bxc6, take back with ...bxc6": the moves named later, one after the other
+      for (let i = 0; i + 1 < rs.length; i++) for (const h of own) around.push(...follow(h, rs.slice(i).flat()));
+      // "Castle short; the rook on f1 ..."
+      if (/\bCastle\b/.test(t.text)) for (const f of own) around.push(...follow(f, ['O-O']));
+      return around;
+    };
+    // castling is a fact of the game played, not of the squares: the moves of the line (and of the moves the text names)
+    const castledIn = color => t.path.some((m, i) => m.startsWith('O-O') && (i % 2 ? 'b' : 'w') === color)
+      || runs(t.text).some(r => r.some(m => m.startsWith('O-O')));
+    for (const s of sentences(t.text)) {
+      const bad = (kind, words) => out.push({ ...t, sentence: s, kind, words });
+      const later = i => LATER.test(s.slice(0, i).split(/[,;:()]/).pop());
+      for (const m of s.matchAll(CASTLED)) {
+        if (later(m.index)) continue;
+        out.read++;
+        const who = m[1] || 'you', neg = !!(m[3] || m[4]);
+        const colors = /both/i.test(who) ? ['w', 'b'] : [ownerOf(who.replace(/'s king/i, ''), t.side) || t.side];
+        // a move written O-O by the other side does not answer for this one
+        const done = col => t.path.some((mv, i) => mv.startsWith('O-O') && (i % 2 ? 'b' : 'w') === col && (!m[5] || /side|long|short/.test(m[5]) && (/long|queen/.test(m[5]) === (mv.replace(/[+#]/, '') === 'O-O-O'))));
+        const named = runs(t.text).some(r => r.some(x => x.startsWith('O-O')));
+        if (colors.some(col => done(col) === neg) && !(named && !neg)) bad('castled', m[0]);
+      }
+      for (const m of s.matchAll(PLACED)) {
+        const [words, art, piece, many, sq, sq2] = m;
+        const rest = s.slice(m.index + words.length).split(/[,;:()]/)[0];
+        if (later(m.index) || /\b(will|would|can|could|is gone)\b/i.test(rest)) continue;
+        out.read++;
+        const col = ownerOf(art, t.side), squares = many && sq2 ? [sq, sq2] : [sq];
+        // "the queen on d8 was its last defender": how it was, anywhere in the line
+        const past = /^\s*(was|were|had)\b/i.test(rest), c0 = new Chess(), hist = past ? [c0.fen(), ...t.path.map(x => { c0.move(x); return c0.fen(); })] : [];
+        if (![...fensFor(), ...hist].some(f => { const c = new Chess(f); return squares.every(q => { const p = c.get(q); return p && p.type === PIECE_OF[piece.toLowerCase()] && (!col || p.color === col); }); })) bad('placed', words);
+      }
+      for (const m of s.matchAll(ATHOME)) {
+        if (later(m.index)) continue;
+        out.read++;
+        const col = ownerOf(m[1], t.side), type = PIECE_OF[m[3].toLowerCase()], sq = m[4] || m[2] || (/\bc8\b/.test(m[0]) ? 'c8' : null);
+        const squares = sq ? [sq] : HOME[col + type];
+        if (!own.some(f => { const c = new Chess(f); return squares.some(q => { const p = c.get(q); return p && p.type === type && p.color === col; }); })) bad('home', m[0]);
+      }
+      for (const m of s.matchAll(BOTHGUARD)) {
+        if (later(m.index)) continue;
+        out.read++;
+        const col = ownerOf(m[1], t.side), sq = m[4];
+        if (!fensFor().some(f => { const c = new Chess(f); return [m[2], m[3]].every(n => (col ? [col] : ['w', 'b']).some(k => c.attackers(sq, k).some(a => c.get(a).type === PIECE_OF[n.toLowerCase()]))); })) bad('guard', m[0]);
+      }
+      for (const m of s.matchAll(PAIR)) {
+        if (later(m.index)) continue;
+        out.read++;
+        const col = ownerOf(m[1], t.side);
+        if (!fensFor().some(f => menOf(new Chess(f), 'b', col).length === 2)) bad('pair', m[0]);
+      }
+      for (const m of s.matchAll(DOUBLED)) {
+        if (later(m.index)) continue;
+        out.read++;
+        const col = ownerOf((m[1] || m[3]).replace(/'s$/i, ''), t.side) || ownerOf(m[3], t.side), what = (m[2] || m[4]).toLowerCase();
+        if (!fensFor().some(f => structure(new Chess(f), col, what))) bad('pawns', m[0]);
+      }
+    }
+  }
+  return out;
+}
+
 export const where = t => `${t.tree} ${t.id} ${t.field} [${t.path.join(' ')}]`;
 
 /* ---- engine ---- */
@@ -471,6 +568,9 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
     console.log(`\n== material claims the board does not show: ${m.length}`);
     for (const p of m) console.log(`${where(p)}\n   "${p.sentence}" -> wants ${p.want}, board ${p.got.join('/')}`);
     for (const p of castlingProblems(texts)) console.log(`CASTLING ${where(p)}\n   "${p.sentence}"`);
+    const b = boardProblems(texts);
+    console.log(`\n== board claims: ${b.read} read, ${b.length} false`);
+    for (const p of b) console.log(`BOARD ${p.kind} ${where(p)}\n   "${p.sentence}"`);
     for (const p of [...markProblems(texts), ...nameMarkProblems()]) console.log(`CHECK ${p.tree} ${p.id} ${p.field} ${p.mark}\n   "${p.text}"`);
     console.log(`\n== named moves that cannot be played from here (candidates): ${v.length}`);
     for (const p of v) console.log(`${where(p)}\n   ${p.run} :: ${p.text}`);

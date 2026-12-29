@@ -199,6 +199,13 @@ test('the names are "Starter repertoire — White" and "— Black ..."', () => {
   assert.match(RC.REPCAT['starter-d'].lines().name, /^Starter repertoire — Black/);
 });
 
+test('beside the Queen\'s Gambit set the Italian one is named by its opening', () => {
+  assert.equal(RC.repTrees({ w: 'starter-w' }).white.lines.name, 'Starter repertoire — White');
+  assert.equal(RC.repTrees({ w: 'starter-w', also: ['starter-qg'] }).white.lines.name, 'Starter repertoire — Italian');
+  assert.equal(RC.repTrees({ w: 'starter-qg', kept: ['starter-w'] }).white.lines.name, 'Starter repertoire — Italian');
+  assert.equal(RC.REPCAT['starter-w'].lines().name, 'Starter repertoire — White');
+});
+
 test('the new files are in the service worker\'s SHELL (offline)', async () => {
   const { readFileSync } = await import('node:fs');
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), shell = sw.slice(sw.indexOf('const SHELL'), sw.indexOf('];', sw.indexOf('const SHELL')));

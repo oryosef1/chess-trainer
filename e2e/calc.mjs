@@ -188,7 +188,7 @@ export async function calc({ url, browser }) {
       check(asked > 10, tag(`the misses came back at the end (asked ${asked}, counter ${lastCnt})`));
       // learning review 2026-12-17: the unsafe half is mostly from Lichess puzzles (at most 2 of his own blunders), the safe half from his games
       check(pzAsked >= 3 && ownUnsafe <= 2 && safeAsked >= 4, tag(`drill A mixes puzzle items with his own: ${pzAsked} puzzle, ${ownUnsafe} own unsafe, ${safeAsked} safe`));
-      if (full) check(/^Reply blunders per game \(his winning reply to your move\): \d+\.\d\d in your last \d+ games/.test(await page.evaluate(() => document.querySelector('#replyrate')?.textContent || '')), tag('the end screen shows the reply blunders per game'));
+      if (full) check(/^In your last \d+ games, your move let him win material or mate \d+\.\d times a game\./.test(await page.evaluate(() => document.querySelector('#replyrate')?.textContent || '')), tag('the end screen says how often his move let the opponent win material or mate'));
       await he('drill A end'); await scroll('drill A end');
       const end = await text(page); if (full) check(/of 10 right/.test(end) && /Drill rating/.test(end), tag('the end screen: ' + end.slice(0, 100).replace(/\n/g, ' ')));
       const after = await page.evaluate(t0 => { const D = __ct.drillState(), bc = Object.values(__ct.S.deck).filter(x => x.kind === 'bc'), pz = bc.filter(x => x.pid), seen = __ct.puzState().seen; return { D: { ...D }, n: bc.length, lapsed: bc.filter(x => x.lapses > 0 && x.last >= t0).length, today: __ct.localDate(), tomorrow: __ct.addDays(__ct.localDate(), 1), due: bc.filter(x => x.lapses > 0 && x.last >= t0).map(x => x.due),

@@ -22,6 +22,7 @@ export const T = {
   leadsMate: 'It leads to mate.', wins: a => `In the end he wins ${a}.`, checking: 'Checking…',
   hisLine: 'This is the engine\'s best line for him. Step through it with the arrows.',
   lineIs: moves => `His line: ${moves}.`, // the refutation as moves, after its story (drill A and the lesson)
+  after: moves => `After ${moves}:`, // before a step of that story said alone (bcLead)
   comesBack: 'This one comes back at the end of the session.',
   nothingYet: 'Nothing to practise yet', needGames: 'Import your games first: this drill uses positions from your own games.',
   noneLeft: 'Nothing is due right now. New positions come back on their own schedule.',
@@ -30,9 +31,9 @@ export const T = {
   askEvery: 'Before every move, ask: what are his checks and captures after my move?',
   // drill A items from Lichess puzzles, and the line on its end screen (learning review 2026-12-17)
   askPz: san => `Is it safe to play ${san}?`, pzSrc: 'A position from another player\'s game.',
-  replyRate: (a, n) => `Reply blunders per game (his winning reply to your move): ${a} in your last ${n} games.`,
+  replyRate: (a, n) => `In your last ${n} games, your move let him win material or mate ${a} times a game.`,
   fzWait: 'The rest come back on another day: a position counts as fixed after right answers on two different days.',
-  replyRate2: (a, n, b, m) => `Reply blunders per game (his winning reply to your move): ${a} in your last ${n} games, ${b} in the ${m} before.`,
+  replyRate2: (a, n, b, m) => `In your last ${n} games, your move let him win material or mate ${a} times a game. In the ${m} before: ${b}.`,
   done: 'Done', another: n => `Another ${n}`, next: 'Next',
   // drill B
   drillB: 'Forcing moves first', drillBsub: 'Find every check and capture',
@@ -82,7 +83,7 @@ export function allSamples() {
   const out = [];
   for (const [k, v] of Object.entries(T)) {
     if (typeof v === 'string') { out.push(v); continue; }
-    const args = { rightBlunder: ['Qxd5'], newRow: [10], bestOnly: ['Qxd5'], wins: ['a pawn'], want: ['Qxd5'], wrongTap: ['Qxd5'], wrongSafe: ['Qxd5'], gameReply: ['Qxd5'], drillRating: [1400], verdict: [60, 58], rightOf: [3, 10], another: [10], bFound: [2], bNot: ['Qxd5'], bAlready: ['Qxd5'], bResult: [2, 3], bSummary: [2, 3], exTitle: [1, 3], exText: [14, 'Nxg5'], askPz: ['Qxd5'], lineIs: ['Qxc5 Bxc5 Rxe4 f3 Re2 Bf8'], replyRate: ['0.55', 20], replyRate2: ['0.55', 20, '0.90', 20], bRow: [5], bPuzzles: [3, 5], peekRight: [6] }[k];
+    const args = { rightBlunder: ['Qxd5'], newRow: [10], bestOnly: ['Qxd5'], wins: ['a pawn'], want: ['Qxd5'], wrongTap: ['Qxd5'], wrongSafe: ['Qxd5'], gameReply: ['Qxd5'], drillRating: [1400], verdict: [60, 58], rightOf: [3, 10], another: [10], bFound: [2], bNot: ['Qxd5'], bAlready: ['Qxd5'], bResult: [2, 3], bSummary: [2, 3], exTitle: [1, 3], exText: [14, 'Nxg5'], askPz: ['Qxd5'], lineIs: ['Qxc5 Bxc5 Rxe4 f3 Re2 Bf8'], after: ['c3 Kd4 c2'], replyRate: ['0.55', 20], replyRate2: ['0.55', 20, '0.90', 20], bRow: [5], bPuzzles: [3, 5], peekRight: [6] }[k];
     if (k === 'ratingMove') { out.push(v(1412, 12), v(1388, -12)); continue; }
     if (k === 'bPrompt') { out.push(v('w'), v('b')); continue; }
     if (k === 'bMissed') { out.push(v('Qxd5', true, false), v('Qxd5', false, true), v('Qxd5', true, true)); continue; }

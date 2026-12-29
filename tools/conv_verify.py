@@ -150,7 +150,9 @@ def main():
         stats['punish' if it['kind'] == 'punish' else 'control_tempt' if it['tempt'] else 'control_plain'] += 1
     out = {'about': 'tools/conv_verify.py: the six engine lines (MultiPV 6, 0.8 s, depth 22 near a threshold) of the position before his move; win = his win chance',
            'x': X, 'games': C['games'], 'items': items}
-    json.dump(out, open(OUT, 'w'), separators=(',', ':'))
+    with open(OUT, 'w') as o:
+        json.dump(out, o, separators=(',', ':'))
+    subprocess.check_call(['node', os.path.join(ROOT, 'tools', 'conv_prune.mjs')], cwd=ROOT)
     print('written', stats, 'drops', {f'{k[0]}:{k[1]}': v for k, v in drops.items()}, f'{time.time() - t0:.0f}s', flush=True)
 
 

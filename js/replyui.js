@@ -129,8 +129,8 @@ export function makeReplyUI(env) {
     else if (M.type === 'pin') rows.push(T.pin(M.san, pn(M.piece), M.sq));
     else if (M.type === 'discovered') rows.push(T.discovered(M.san));
     else if (M.type === 'hanging') rows.push(T.hanging(M.san, pn(M.piece), M.sq));
-    else if (M.type === 'capture') rows.push(T.capture(M.san, pn(M.piece), M.sq));
-    else if (M.type === 'check') rows.push(T.check(M.san));
+    else if (M.type === 'capture') rows.push((M.check ? T.captureCheck : T.capture)(M.san, pn(M.piece), M.sq));
+    else if (M.type === 'check') rows.push(M.promo ? T.promoCheck(M.san, pn(M.promo)) : T.check(M.san));
     else if (M.type === 'threat' && M.follow && M.piece) rows.push(T.threatTake(M.san, M.follow, pn(M.piece), M.sq));
     else if (M.type === 'threat' && M.follow) rows.push(T.threat(M.san, M.follow));
     else rows.push(threatLine(fens[it.ply + 1], g.ev[it.ply + 1].l[0].pv[0], me) || T.also(M.san)); // (only a threat the board shows)

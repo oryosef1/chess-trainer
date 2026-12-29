@@ -279,3 +279,16 @@ test('drill A under "His best reply is X": the opened rows do not name the reply
   }
   assert.ok(dropped > 10 && kind > 0, `${dropped} told by the story, ${kind} by their kind`);
 });
+test('the sentence before "Show me" is about the asked move: a later step is told with the moves before it, a mate is named (2026-12-29)', () => {
+  const { bcLead } = pzMod, says = t => /takes|check|mate|queen|pawn/.test(t);
+  const R = (moves, ...steps) => ({ moves, rows: ['His reply x.', 'Here is what happens:', ...steps, `His line: ${moves.join(' ')}.`] });
+  assert.deepEqual(bcLead(R(['Qxc4', 'Nxc4'], 'Qxc4 takes your queen.', 'You take it: Nxc4.'), says), ['Qxc4 takes your queen.']);
+  // "c1=Q+ gives check." alone read as a claim about c3
+  assert.deepEqual(bcLead(R(['Kg4', 'Ke6', 'Kxh4'], 'Then Kg4.', 'You play Ke6.', 'Kxh4 takes your pawn.'), says), ['After Kg4 Ke6:', 'Kxh4 takes your pawn.']);
+  // a bare check later in the line shows nothing: what he wins is said
+  assert.deepEqual(bcLead(R(['c3', 'd6', 'Qa1+'], 'Then c3.', 'You play d6.', 'Qa1+ gives check.', 'In the end he wins a queen.'), says), ['In the end he wins a queen.']);
+  // a forced mate is what matters, not the check on the way
+  assert.deepEqual(bcLead({ ...R(['Ne2+', 'Kh4', 'Rxh6#'], 'Ne2+ gives check.', 'You must answer the check: Kh4.', 'Rxh6# is checkmate.'), mate: true }, says), ['It leads to mate.']);
+  assert.deepEqual(bcLead({ ...R(['Rxh6#'], 'Rxh6# is checkmate.'), mate: true }, says), ['Rxh6# is checkmate.']);
+  assert.deepEqual(bcLead(R(['Kf4'], 'Then Kf4.'), says), []);
+});

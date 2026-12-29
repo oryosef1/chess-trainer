@@ -89,10 +89,12 @@ const heOf = k => { if (k === NOOPP || k === NOOPP_HE) return 'יריב'; if (PI
 const FEM = { 'מותקף': 'מותקפת', 'מוגן': 'מוגנת', 'תלוי': 'תלויה', 'חשוף': 'חשופה', 'פעיל': 'פעילה', 'חזק': 'חזקה', 'חלש': 'חלשה', 'לכוד': 'לכודה', 'נתפס': 'נתפסת', 'נלקח': 'נלקחת',
   'יכול': 'יכולה', 'עומד': 'עומדת', 'נשאר': 'נשארת', 'צריך': 'צריכה', 'יוצא': 'יוצאת', 'הופך': 'הופכת', 'מוביל': 'מובילה', 'תוקף': 'תוקפת', 'שומר': 'שומרת', 'תומך': 'תומכת', 'מאיים': 'מאיימת',
   'מגן': 'מגינה', 'בטוח': 'בטוחה', 'פנוי': 'פנויה', 'חופשי': 'חופשית', 'גרוע': 'גרועה', 'טוב': 'טובה', 'חשוב': 'חשובה', 'רחוק': 'רחוקה', 'קרוב': 'קרובה', 'פתוח': 'פתוחה', 'סגור': 'סגורה',
-  'היה': 'הייתה', 'הוא': 'היא', 'אותו': 'אותה', 'מאחוריו': 'מאחוריה', 'לפניו': 'לפניה', 'איתו': 'איתה', 'בו': 'בה', 'ממנו': 'ממנה', 'עליו': 'עליה', 'לעצמו': 'לעצמה', 'יוכל': 'תוכל',
+  'היה': 'הייתה', 'הוא': 'היא', 'לעצמו': 'לעצמה', 'יוכל': 'תוכל',
   'ימשיך': 'תמשיך', 'יישאר': 'תישאר', 'יהיה': 'תהיה', 'ילך': 'תלך', 'יזוז': 'תזוז', 'יעמוד': 'תעמוד', 'מסוכן': 'מסוכנת', 'מושקע': 'מושקעת', 'מרוויח': 'מרוויחה', 'לוקח': 'לוקחת', 'אחד': 'אחת',
-  'השני': 'השנייה', 'ראשון': 'ראשונה', 'נוסף': 'נוספת', 'אחר': 'אחרת', 'מגיע': 'מגיעה', 'עולה': 'עולה', 'נכנס': 'נכנסת', 'משחק': 'משחקת', 'רץ': 'רצה', 'זז': 'זזה', 'תקוע': 'תקועה', 'נעול': 'נעולה' };
-const FEM_SKIP = /^(?:שלך|שלו|שלהם|של|הלבן|השחור|כבר|עדיין|גם|עכשיו|לא|רק|עוד|אז|בכלל|תמיד|אף|פעם|⟦\d+⟧|ה⟦\d+⟧|ב־.*|ל־.*|מ־.*|על|ב|ל|מ|את)$/;
+  'השני': 'השנייה', 'ראשון': 'ראשונה', 'נוסף': 'נוספת', 'אחר': 'אחרת', 'מגיע': 'מגיעה', 'עולה': 'עולה', 'נכנס': 'נכנסת', 'משחק': 'משחקת', 'רץ': 'רצה', 'זז': 'זזה', 'תקוע': 'תקועה', 'נעול': 'נעולה',
+  'מסתכל': 'מסתכלת', 'חייב': 'חייבת', 'מפריע': 'מפריעה', 'חוסם': 'חוסמת', 'מבזבז': 'מבזבזת', 'חותך': 'חותכת', 'נותן': 'נותנת', 'חוזר': 'חוזרת', 'מרותק': 'מרותקת', 'חזר': 'חזרה', 'מצוין': 'מצוינת',
+  'תקף': 'תקפה', 'נדחף': 'נדחפת', 'מכוון': 'מכוונת', 'הולך': 'הולכת', 'מגורש': 'מגורשת', 'נרדף': 'נרדפת', 'מצטרף': 'מצטרפת', 'עמד': 'עמדה', 'לקח': 'לקחה' };
+const FEM_SKIP = /^(?:שלך|שלו|שלהם|של|הלבן|השחור|כבר|עדיין|גם|עכשיו|לא|רק|עוד|אז|בכלל|תמיד|אף|פעם|שוב|אל|שמאחור|שמלפנים|⟦\d+⟧|ה⟦\d+⟧|ב־.*|ל־.*|מ־.*|על|ב|ל|מ|את)$/;
 export const queenFix = (t, keep) => {
   if (!keep.includes('queen')) return t;
   const re = /ה?⟦(\d+)⟧/g; let m;
@@ -102,24 +104,38 @@ export const queenFix = (t, keep) => {
     const parts = rest.split(/( +)/); let seen = 0, done = 0, prev = '';
     // "לוקח את המלכה שלך ותוקף": she is what is taken, so a verb joined with ו goes on about the one who takes
     const object = /(?:^|[\s"(])(?:(?:את|על|אל|של) |ו?ש?[לב])$/.test(t.slice(0, m.index));
+    // "מסע המלכה לא מרוויח": the subject is the move, the queen only says which
+    // "לקחת עם המלכה מיד נותן": nor is she the subject after "עם"
+    if (/מסע(?:\s+(?!את |על |אל |עם )\S+)?\s+(?:של\s+)?$|(?:^|\s)ו?עם $/.test(t.slice(0, m.index))) continue;
     for (let k = 0; k < parts.length && seen < 5 && done < 2; k++) {
       const w = parts[k]; if (!w.trim()) continue; seen++;
-      const x = w.match(/^([וש]?)(.+)$/), pre = x[1], base = x[2], place = /^[ובלמ]{0,2}מקום$/.test(prev); prev = w;
+      const adverb = /^[וש]{0,2}עומדת?$/.test(prev) && /^(?:מצוין|טוב|רע|גרוע|חזק)$/.test(w); // "עומדת מצוין": how she stands, not what she is
+      const x = w.match(/^([וש]?)(.+)$/), pre = x[1], base = x[2], place = /^[ובלמ]{0,2}מקום$/.test(prev), what = prev === 'מה'; if (w !== 'לא') prev = w;
       if (object && pre === 'ו') break;
+      if (what) break; // "היא מה שהופך": about "מה", not about her
       if (base === 'זה') break; // a new subject: "עם המלכה זה פשוט וחזק יותר"
+      if ((pre === 'ו' && base === 'הוא') || base === 'כלי' || (w === 'אחר' && parts.slice(k + 1).join('').trim().startsWith('כך'))) break; // "והוא איבד", "כלי אחר", "אחר כך"
       if (place && /^(?:בטוח|טוב|גרוע|שבו)$/.test(w)) continue; // the word describes the place, not the queen: "למקום בטוח", "במקום שבו היא"
-      if (FEM_SKIP.test(w)) continue;
+      if (FEM_SKIP.test(w) || adverb) continue;
       if (FEM[w]) { parts[k] = FEM[w]; done++; } else if (pre && FEM[base]) { parts[k] = pre + FEM[base]; done++; } else if (done || pre) break;
     }
     t = t.slice(0, from) + parts.join('') + t.slice(from + rest.length); re.lastIndex = from;
   }
   return t;
 };
+// One of something is said the Hebrew way, noun first: "ב־1 מסעים" -> "במסע אחד", "1 שניות" -> "שנייה אחת". The sentences are written once for every
+// count, so the count 1 is put right here. A range ("2–1 מסעים") is left as it is.
+const ONE = { 'טעויות גסות': 'טעות גסה אחת', 'טעויות': 'טעות אחת', 'מסעים': 'מסע אחד', 'שניות': 'שנייה אחת', 'דקות': 'דקה אחת', 'שעות': 'שעה אחת', 'משחקים': 'משחק אחד', 'ימים': 'יום אחד', 'פעמים': 'פעם אחת',
+  'חידות': 'חידה אחת', 'רגלים': 'רגלי אחד', 'נקודות': 'נקודה אחת', 'עמדות': 'עמדה אחת', 'שיעורים': 'שיעור אחד', 'ניצחונות': 'ניצחון אחד', 'הפסדים': 'הפסד אחד', 'וריאנטים': 'וריאנט אחד', 'כלים': 'כלי אחד',
+  'תשובות': 'תשובה אחת', 'שגיאות': 'שגיאה אחת', 'שאלות': 'שאלה אחת', 'תרגילים': 'תרגיל אחד', 'רגעים': 'רגע אחד',
+  'משבצות': 'משבצת אחת', 'מזלגות': 'מזלג אחד', 'התקפות': 'התקפה אחת', 'תוקפים': 'תוקף אחד', 'מגינים': 'מגן אחד' };
+const ONE_RE = new RegExp(`(?<![–\\-/+\\d⟧])(?:([ובלמכש]{1,2})־)?⟦(\\d+)⟧ (${Object.keys(ONE).join('|')})(?![א-ת])`, 'g');
+export const oneFix = (t, keep) => t.replace(ONE_RE, (m, pre = '', i, noun) => keep[+i] === '1' ? pre + ONE[noun] : m);
 // A full stop or colon after a name or a move ("...נגד Zorvanu.") ends the Hebrew sentence, so it stays outside the isolate and right-to-left text puts
 // it on the left, where the sentence ends. Inside the isolate it showed on the right, between the Hebrew and the name.
 // a "?" or "!" right after a move is the move's own mark ("9...Qd5?"): it goes inside the isolate, or right-to-left text puts it on the wrong side.
 // But one "?" that ends a Hebrew sentence is the question's ("האם בטוח לשחק Qg5?"): it stays outside, at the left end, and does not read as "a bad move"
-const fill = (t, keep, show) => { const s = queenFix(t, keep), heb = /[\u05d0-\u05ea]/.test(s); return s.replace(/(\.\.\.|…)?⟦(\d+)⟧([?!]{1,2})?/g, (m, d = '', i, mark = '', at) => { const k = keep[+i]; if (k == null) return d + mark; const mv = /[A-Za-z]/.test(k) && !PIECE_HE[k] && !heDate(k), own = mv && !(heb && mark === '?' && at + m.length === s.length); return (DOTS.test(k) ? '' : d) + show(own ? k + mark : k) + (own ? '' : mark); }).replace(RUNS, joinRun); };
+const fill = (t, keep, show) => { const s = oneFix(queenFix(t, keep), keep), heb = /[\u05d0-\u05ea]/.test(s); return s.replace(/(\.\.\.|…)?⟦(\d+)⟧([?!]{1,2})?/g, (m, d = '', i, mark = '', at) => { const k = keep[+i]; if (k == null) return d + mark; const mv = /[A-Za-z]/.test(k) && !PIECE_HE[k] && !heDate(k), own = mv && !(heb && mark === '?' && at + m.length === s.length); return (DOTS.test(k) ? '' : d) + show(own ? k + mark : k) + (own ? '' : mark); }).replace(RUNS, joinRun); };
 // the Hebrew string with its moves, squares, pieces, names and dates put back (moves isolated left-to-right, pieces and dates in Hebrew)
 export const unmaskHe = (t, keep) => fill(t, keep, heOf);
 const unmask = (t, keep) => fill(t, keep, lang === 'he' ? heOf : k => k);

@@ -26,6 +26,7 @@ export const HE_REPLY = {
   '⟦0⟧ forks your ⟦1⟧ on ⟦2⟧ and your ⟦3⟧ on ⟦4⟧.': '⟦0⟧ עושה מזלג על ה⟦1⟧ שלך ב־⟦2⟧ ועל ה⟦3⟧ שלך ב־⟦4⟧.',
   '⟦0⟧ pins your ⟦1⟧ on ⟦2⟧ to your ⟦3⟧.': '⟦0⟧ מרתק את ה⟦1⟧ שלך ב־⟦2⟧ אל ה⟦3⟧ שלך.',
   '⟦0⟧ uncovers an attack.': '⟦0⟧ יוצר התקפה נגלית.',
+  '⟦0⟧ takes your ⟦1⟧ on ⟦2⟧ and gives check.': '⟦0⟧ לוקח לך את ה⟦1⟧ ב־⟦2⟧ ונותן שח.',
   '⟦0⟧ takes your ⟦1⟧ on ⟦2⟧, and nothing guards it.': '⟦0⟧ לוקח כלי לא מוגן: ה⟦1⟧ שלך ב־⟦2⟧.',
   '⟦0⟧ threatens ⟦1⟧, which takes your ⟦2⟧ on ⟦3⟧.': '⟦0⟧ מאיים ב־⟦1⟧, שלוקח את ה⟦2⟧ שלך ב־⟦3⟧.',
   '⟦0⟧ threatens ⟦1⟧.': '⟦0⟧ מאיים ב־⟦1⟧.',

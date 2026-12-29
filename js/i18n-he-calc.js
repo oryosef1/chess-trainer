@@ -21,6 +21,8 @@ export const HE_CALC = {
   'The blunder check finds it: his reply ⟦0⟧ is a capture.': 'בדיקת הטעויות מוצאת את זה: התשובה שלו ⟦0⟧ היא לקיחה.',
   "This is the engine's best line for him. Step through it with the arrows.": 'זה הווריאנט הטוב ביותר שלו לפי המנוע. עבור עליו מסע אחר מסע עם החצים.',
   'His line: ⟦0⟧.': 'הווריאנט שלו: ⟦0⟧.',
+  // before a step of his line said alone (bc.js bcLead): 1 to 5 moves come first
+  ...Object.fromEntries([1, 2, 3, 4, 5].map(n => { const m = Array.from({ length: n }, (_, i) => `⟦${i}⟧`).join(' '); return [`After ${m}:`, `אחרי ${m}:`]; })),
   'This one comes back at the end of the session.': 'את זה תקבל שוב בסוף התרגול.',
   'Nothing to practise yet': 'עוד אין מה לתרגל',
   'Import your games first: this drill uses positions from your own games.': 'קודם תייבא את המשחקים שלך: התרגיל הזה משתמש בעמדות מהמשחקים שלך.',
@@ -31,6 +33,7 @@ export const HE_CALC = {
   'Before every move, ask: what are his checks and captures after my move?': 'לפני כל מסע תשאל: מהם השחים והלקיחות שלו אחרי המסע שלי?',
   'Done': 'סיום',
   'Another ⟦0⟧': 'עוד ⟦0⟧',
+  '⟦0⟧ mixed puzzles': '⟦0⟧ חידות מעורבות',
   'Next': 'הבא',
   'Forcing moves first': 'קודם מסעים כופים',
   'Find every check and capture': 'מצא כל שח וכל לקיחה',
@@ -117,8 +120,8 @@ export const HE_CALC = {
   // learning review 2026-12-17: drill A from puzzles, reply blunders, drill B in the plan, the line in the head
   'Is it safe to play ⟦0⟧?': 'האם בטוח לשחק ⟦0⟧?',
   "A position from another player's game.": 'עמדה ממשחק של שחקן אחר.',
-  'Reply blunders per game (his winning reply to your move): ⟦0⟧ in your last ⟦1⟧ games.': 'טעויות תשובה למשחק (תשובה מנצחת שלו למסע שלך): ⟦0⟧ ב־⟦1⟧ המשחקים האחרונים שלך.',
-  'Reply blunders per game (his winning reply to your move): ⟦0⟧ in your last ⟦1⟧ games, ⟦2⟧ in the ⟦3⟧ before.': 'טעויות תשובה למשחק (תשובה מנצחת שלו למסע שלך): ⟦0⟧ ב־⟦1⟧ המשחקים האחרונים שלך, ⟦2⟧ ב־⟦3⟧ המשחקים שלפניהם.',
+  'In your last ⟦0⟧ games, your move let him win material or mate ⟦1⟧ times a game.': 'ב־⟦0⟧ המשחקים האחרונים שלך, המסע שלך נתן לו לזכות בחומר או לתת מט ⟦1⟧ פעמים בכל משחק.',
+  'In your last ⟦0⟧ games, your move let him win material or mate ⟦1⟧ times a game. In the ⟦2⟧ before: ⟦3⟧.': 'ב־⟦0⟧ המשחקים האחרונים שלך, המסע שלך נתן לו לזכות בחומר או לתת מט ⟦1⟧ פעמים בכל משחק. ב־⟦2⟧ המשחקים שלפניהם: ⟦3⟧.',
   'Forcing moves first: ⟦0⟧': 'קודם מסעים כופים: ⟦0⟧',
   'The rest come back on another day: a position counts as fixed after right answers on two different days.': 'השאר יחזרו ביום אחר: עמדה נחשבת מתוקנת אחרי תשובות נכונות בשני ימים שונים.',
   '⟦0⟧ of ⟦1⟧ puzzles solved.': '⟦0⟧ מתוך ⟦1⟧ חידות נפתרו.',

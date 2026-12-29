@@ -27,7 +27,7 @@ export const HE_CONV = {
   '⟦0⟧ was even stronger.': '⟦0⟧ היה אפילו חזק יותר.',
   'Also wins a piece. ⟦0⟧ is stronger.': 'גם זה מרוויח כלי. ⟦0⟧ חזק יותר.',
   'Also wins material. ⟦0⟧ is stronger.': 'גם זה מרוויח חומר. ⟦0⟧ חזק יותר.',
-  'His last move left the ⟦0⟧ on ⟦1⟧ loose: ⟦2⟧ wins it.': 'המסע האחרון שלו השאיר את ה⟦0⟧ ב־⟦1⟧ חשוף: ⟦2⟧ מרוויח אותו.',
+  'His last move left the ⟦0⟧ on ⟦1⟧ loose: ⟦2⟧ wins it.': 'המסע האחרון שלו השאיר את ה⟦0⟧ ב־⟦1⟧ חשוף: ⟦2⟧ זוכה בכלי.',
   'His last move lets you win material on ⟦0⟧: ⟦1⟧ comes out ⟦2⟧ point ahead in the exchange.': 'המסע האחרון שלו מאפשר לך להרוויח חומר ב־⟦0⟧: ⟦1⟧ מרוויח נקודה אחת בחילופים.',
   'His last move lets you win material on ⟦0⟧: ⟦1⟧ comes out ⟦2⟧ points ahead in the exchange.': 'המסע האחרון שלו מאפשר לך להרוויח חומר ב־⟦0⟧: ⟦1⟧ מרוויח ⟦2⟧ נקודות בחילופים.',
   'It is a capture. After his mistake, look at your captures.': 'זו לקיחה. אחרי הטעות שלו, תסתכל על הלקיחות שלך.',

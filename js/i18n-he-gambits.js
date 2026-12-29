@@ -412,7 +412,7 @@ export const HE_GAMBITS = {
 "Which square do your pieces go after?": "על איזו משבצת הכלים שלך הולכים?",
 "Push with a hit on the ⟦0⟧ ⟦1⟧.": "תדחוף תוך תקיפת ה⟦1⟧ ב־⟦0⟧.",
 "Give up one more ⟦0⟧ to jam his position: after ...⟦1⟧ the ⟦2⟧ ⟦3⟧ keeps the ⟦4⟧ ⟦5⟧ at home.": "תוותר על עוד ⟦0⟧ כדי לחנוק את העמדה שלו: אחרי ...⟦1⟧ ה⟦3⟧ ב־⟦2⟧ משאיר את ה⟦5⟧ ב־⟦4⟧ בבית.",
-"Aim at the ⟦0⟧ ⟦1⟧ and the ⟦2⟧ behind it.": "תכוון אל ה⟦1⟧ ב־⟦0⟧ ואל ה⟦2⟧ שמאחוריו.",
+"Aim at the ⟦0⟧ ⟦1⟧ and the ⟦2⟧ behind it.": "תכוון אל ה⟦1⟧ ב־⟦0⟧ ואל ה⟦2⟧ שמאחור.",
 "He castled instead of striking with ...⟦0⟧. What do you play?": "הוא הצריח במקום להכות עם ...⟦0⟧. מה אתה משחק?",
 "Right. The ⟦0⟧ has to leave and his position gets cramped.": "נכון. ה⟦0⟧ חייב לעזוב והעמדה שלו נדחסת.",
 "...⟦0⟧ and your ⟦1⟧ has little to hit.": "...⟦0⟧ ול⟦1⟧ שלך אין הרבה במה לפגוע.",

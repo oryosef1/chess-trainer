@@ -67,5 +67,7 @@ export function repTrees(rep) {
   for (const id of rep.also || []) put(id, true); // a second White opening, next to the slot's (the starter's 1.d4)
   // (only preps: a saved rep may still list 'najdorf' there, which now comes with White and is switched off with it)
   for (const id of rep.prep || []) if (REPCAT[id] && REPCAT[id].slot === 'prep') put(id, true);
+  // two White starter sets side by side: each is named by its opening ("White" alone would not tell them apart)
+  if (out.white?.id === 'starter-w' && out.qg?.id === 'starter-qg') out.white.lines.name = 'Starter repertoire — Italian';
   return out;
 }

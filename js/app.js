@@ -105,7 +105,7 @@ import { CUES, SOUND_CHOICES, packFor, cueFile } from './sounds.js';
 const applyDir = () => { document.documentElement.dir = getLang() === 'he' ? 'rtl' : 'ltr'; };
 import { nextStep, fixStep, rightToday } from './srs.js';
 import { forcingMoves, forcingPairs } from './forcing.js';
-import { bcActive, bcToRetire, bcId, blunderItem, blunderPool, safeCandidates, safeItem, itemAt, bcFacts, itemRating, drillRate, bcConsequence, temptStored, puzzleItem, pzAccepts, pzFacts, pzPick, PZ_EASY, unsafeSplit, pzRetires, isPzBc, replyRate, bcRows, bcUnder, bcShownLine, goodSans, safeWrongText } from './bc.js';
+import { bcActive, bcToRetire, bcId, blunderItem, blunderPool, safeCandidates, safeItem, itemAt, bcFacts, itemRating, drillRate, bcConsequence, temptStored, puzzleItem, pzAccepts, pzFacts, pzPick, PZ_EASY, unsafeSplit, pzRetires, isPzBc, replyRate, bcRows, bcUnder, bcLead, bcShownLine, goodSans, safeWrongText } from './bc.js';
 import { lineFen, canPick, tapMove, peekDelta, PEEK_MS } from './calcline.js';
 import { T } from './bctext.js';
 import { swapOf } from './see.js';
@@ -2134,7 +2134,8 @@ const rookToday = () => (daily().rookend || daily().rookSkip || (ROOKEND && rook
 // the placement test (docs/specs/2026-12-19-today-plan.md D3 (8)): once, while 5 or more lessons of puzzles are untouched
 const placeNow = () => (S.meta.placeDone || !S.games.length ? [] : PL.placeLessons(LESSONS, lessonItem));
 const newLessonsN = () => LESSONS.filter(L => !lessonItem(L) && !L.calc).length;
-const prepLine = (n, d) => (d == null ? `Prep: ${n} new today` : `Prep: ${n} new today (game in ${d} days)`);
+const prepLine = (n, d) => (n === 1 ? (d == null ? 'Prep: one new move today' : `Prep: one new move today (game in ${d} days)`)
+  : d == null ? `Prep: ${n} new today` : `Prep: ${n} new today (game in ${d} days)`);
 /* ---- Today (docs/specs/2026-12-22-ui-plan.md): the app's state handed to js/day.js, and the pages of js/todayui.js ---- */
 // his rated games: of his time controls (bullet, and blitz on a rapid profile, never count), not cut short or abandoned
 const isRated = g => g.end && !beforeProfile(g) && !PL.reviewsItself(g) && (!g.tc || wantGame(g.tc, gamesMode()));
@@ -2232,7 +2233,9 @@ function dayState() {
   // lines come in the tree's own order, main lines first); a count above his usual daily limit, said so
   const prepNote = prepReview ? (prepDays === 0 ? 'Prep: review day (game today)' : 'Prep: review day (game tomorrow)')
     : !prepT || !prepE || !prepE.planned ? ''
-    : prepB.prep && prepB.wontFit > 0 ? `Prep: ${prepE.planned} new today; ${prepB.wontFit} won't fit before the game. Learn the main lines first.`
+    : prepB.prep && prepB.wontFit > 0 ? (prepE.planned === 1 || prepB.wontFit === 1 // (a count of one: the two numbers as labels)
+      ? `Prep: new today: ${prepE.planned}; won't fit before the game: ${prepB.wontFit}. Learn the main lines first.`
+      : `Prep: ${prepE.planned} new today; ${prepB.wontFit} won't fit before the game. Learn the main lines first.`)
     : prepB.prep && prepE.planned > prepB.usual ? `Prep: ${prepE.planned} new today (game in ${prepDays} days, above your usual ${prepB.usual})`
     : prepLine(prepE.planned, prepRec ? prepDays : null);
   const X = { must, v, pz, sparSc, prepRec, prepNote, prepFull, PLAN, gate, breakUntil, games, input };
@@ -4003,7 +4006,9 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     if (goal && goal.type === 'hold' && !hold) { const w0 = winFor(mine.l[0], color); hold = { startWin: w0, floor: Math.round(holdFloor(w0)) }; const h = $('#holdinfo'); if (h) h.textContent = CT.holdNote(Math.round(w0), hold.floor); }
     // the 50-move rule: no capture and no pawn move for 50 moves each is a draw
     { const hm = +(top.fen.split(' ')[4] || 0), f = $('#fifty');
-      if (f) { f.hidden = hm < 60; f.textContent = hm >= 60 ? `50-move rule: ${Math.ceil((100 - hm) / 2)} moves left to make a capture or a pawn move, or the game is a draw.` : ''; } }
+      if (f) { f.hidden = hm < 60; const n = Math.ceil((100 - hm) / 2);
+        f.textContent = hm < 60 ? '' : n === 1 ? '50-move rule: one move left to make a capture or a pawn move, or the game is a draw.'
+          : `50-move rule: ${n} moves left to make a capture or a pawn move, or the game is a draw.`; } }
     if (checkGoal(mine.l[0])) return;
     board.enable(color); document.body.dataset.poReady = '1'; // dev: the e2e waits for it before its next move
   };
@@ -8701,7 +8706,7 @@ function clockCard() {
       <div class="item"><span><b>Clock left at move 30</b><br><small>Goal: ${mmss(bud30)} or more</small></span><b>${cell(s.left30, bud30)}</b></div>
       <div class="item"><span><b>Clock left at move 40</b></span><b>${s.left40 == null ? '–' : mmss(s.left40)}</b></div>
     </div>
-    ${s.bl ? `<p class="note" style="margin-top:10px"><b>Your ${s.bl} costly moves:</b> ${s.blFast} after less than 10 s, ${s.blMid} after 10–30 s, ${s.blSlow} after 30 s or more${s.blLow ? `; ${s.blLow} with under 2 minutes left` : ''}.${slowShare >= 40 ? ' Most came after long thinks: the problem is not speed. Use the time to check his replies, not to look deeper at your own idea.' : ' Many came fast: on any capture, check or threat, stop and spend 20 seconds on his replies.'}</p>` : ''}
+    ${s.bl ? `<p class="note" style="margin-top:10px"><b>${s.bl === 1 ? 'Your one costly move:' : `Your ${s.bl} costly moves:`}</b> ${s.blFast} after less than 10 s, ${s.blMid} after 10–30 s, ${s.blSlow} after 30 s or more${s.blLow ? `; ${s.blLow} with under 2 minutes left` : ''}.${slowShare >= 40 ? ' Most came after long thinks: the problem is not speed. Use the time to check his replies, not to look deeper at your own idea.' : ' Many came fast: on any capture, check or threat, stop and spend 20 seconds on his replies.'}</p>` : ''}
     ${s.timeLoss ? `<p class="note">You lost ${s.timeLoss} game${s.timeLoss > 1 ? 's' : ''} on time.</p>` : ''}</section>`;
 }
 
@@ -9022,7 +9027,7 @@ async function calcSession(n, onlyId = null, dueOnly = false) {
   const next = () => {
     cleanup();
     if (i >= list.length) {
-      resultScreen('Calculation', here(), `${right} of ${list.length} lines right`, `<p>Calculation rating ${C.rating} (${C.rating >= start ? '+' : ''}${C.rating - start}).</p>`,
+      resultScreen('Calculation', here(), list.length === 1 ? `The one line: ${right} of 1 right` : `${right} of ${list.length} lines right`, `<p>Calculation rating ${C.rating} (${C.rating >= start ? '+' : ''}${C.rating - start}).</p>`,
         `<button type="button" class="alt" id="hub">Done</button><button type="button" id="again">Another ${n}</button>`);
       $('#again').onclick = () => calcSession(n); $('#hub').onclick = () => go(here());
       return;
@@ -9356,7 +9361,7 @@ async function vBcDrill(mode) {
 function replyRateLine() {
   const r = replyRate(S.games, g => (S.cls[g.id] || {}).events || [], 20);
   if (!r || r.n < 5) return '';
-  return r.prev == null ? T.replyRate(r.rate.toFixed(2), r.n) : T.replyRate2(r.rate.toFixed(2), r.n, r.prev.toFixed(2), r.prevN);
+  return r.prev == null ? T.replyRate(r.rate.toFixed(1), r.n) : T.replyRate2(r.rate.toFixed(1), r.n, r.prev.toFixed(1), r.prevN);
 }
 // the counter and the bar of the drills that ask a missed one once more: "3 / 10", then "Again: 1 of 4" (js/core.js askedAt)
 function drillCount(q, i) { const a = askedAt(q, i); return { cnt: a.again ? `Again: ${a.at} of ${a.of}` : `${a.at} / ${a.of}`, pct: (a.at - 1) / a.of * 100 }; }
@@ -9467,10 +9472,10 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
     if (!ok && !replay) rows.push(T.comesBack);
     // a move that was not safe, missed: what his reply does is said at once (the story's first line that points at the board; the line
     // itself, the last row, is not one), the rest behind "Show me"
-    const lead = !ok && R ? R.rows.slice(1, R.moves.length > 1 ? -1 : undefined).find(t => concrete(t) && words(t) <= 14) || '' : '';
-    const only = lead && R.rows[1] === lead; // the story is that one sentence; a story told move by move keeps all its steps,
-    if (only) rows.splice(rows.indexOf(lead), 1); // and the sentence above it goes when they are opened (.lead.once)
-    bsSet(view, ok ? 'right' : 'wrong', { say: $('#msg').textContent, why: `${lead ? `<p class="lead${only ? '' : ' once'}">${esc(lead)}</p>` : ''}${moreBox(`<div class="helpbox ${ok ? '' : 'warn'}"><div id="sd"></div>${rows.map(t => `<p>${esc(t)}</p>`).join('')}</div>`)}` });
+    const lead = !ok && R ? bcLead(R, t => concrete(t) && words(t) <= 14) : [];
+    const only = lead.length === 1 && R.rows[1] === lead[0]; // the story is that one sentence; a story told move by move keeps all its steps,
+    if (only) rows.splice(rows.indexOf(lead[0]), 1); // and the sentence above it goes when they are opened (.lead.once)
+    bsSet(view, ok ? 'right' : 'wrong', { say: $('#msg').textContent, why: `${lead.length ? `<p class="lead${only ? '' : ' once'}">${lead.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : ''}${moreBox(`<div class="helpbox ${ok ? '' : 'warn'}"><div id="sd"></div>${rows.map(t => `<p>${esc(t)}</p>`).join('')}</div>`)}` });
     await board.set(fenAfter, false); if (sid !== SID) return; board.lastMove(it.mine);
     const demo = boardDemo($('#sd'), { start: fenAfter, moves: bcShownLine(it, tv, pv, R), me, firstLast: it.mine, named: true }), drawn = demo(0); // the moves the words tell
     void delta;
@@ -10419,7 +10424,7 @@ async function convLive(it, g, ahead) {
   const lines = res.l.map(l => ({ uci: l.pv[0], win: Math.round(winFor(l, me) * 10) / 10 }));
   lines[0].pv = res.l[0].pv.slice(0, 8);
   const rec = { top: lines[0].win, lines }, after = g.ev[it.ply + 1];
-  const ok = recordOk(it, rec, { legalN: legalCount(fen), mineWin: after && after.l.length ? winFor(after.l[0], me) : null });
+  const ok = recordOk(it, rec, { legalN: legalCount(fen), mineWin: after && after.l.length ? winFor(after.l[0], me) : null, g });
   if (!ok.ok || (it.kind === 'punish' && !punShown(g, it.ply, rec))) { // a ~4 s search can fail an item the depth-22 file would keep: only the second failed check blacklists it
     const F = S.meta.convFail || (S.meta.convFail = {}); F[it.id] = (F[it.id] || 0) + 1;
     if (F[it.id] >= 2) { const L = convBad(); if (!L.includes(it.id)) { L.push(it.id); if (L.length > 600) L.shift(); } delete F[it.id]; }
@@ -12177,7 +12182,7 @@ function vEndgames() {
   const rows = `<div id="rookc-card">${GU.listHtml([GU.rowHtml({ href: '#rookc', title: 'Rook endgame course', sub: `<span>${esc(RKT.cardSub)}</span>`, side: `${rc}/${RK_LESSONS.length}` })])}</div>
     ${GU.listHtml([GU.rowHtml({ href: '#rookend', title: 'Real rook endings', sub: '<span>Win or hold rook endings from master games and yours</span>' }),
       GU.rowHtml({ href: '#trades', title: 'Trade or keep?', sub: '<span>Go into the pawn ending, or keep the pieces?</span>', side: trd ? `${trd} due` : '' }),
-      GU.rowHtml({ attrs: 'id="mine"', title: 'Your endgames', sub: `<span>${egMoments().length} endgame positions you misplayed: win or hold them now</span>` })])}`;
+      GU.rowHtml({ attrs: 'id="mine"', title: 'Your endgames', sub: `<span>${egMoments().length === 1 ? 'One endgame position you misplayed: win or hold it now' : `${egMoments().length} endgame positions you misplayed: win or hold them now`}</span>` })])}`;
   const puz = LU.foldHtml({ k: 'eg-puz', title: 'Endgame puzzles', open: foldOpen('eg-puz'), body: GU.listHtml(EG_PUZ.map(([t, n]) => GU.rowHtml({ attrs: `data-t="${t}"`, title: n, side: '10' }))) });
   const dueList = due.length > 1 ? due : [], listed = new Set(dueList.map(L => L.id)); // (one row per thing: what is due is not listed again below)
   const folds = tracks.map(t => { const of = ENDGAMES.filter(L => L.track === t), rest = of.filter(L => !listed.has(L.id)), k = 'eg-' + t;
@@ -13892,7 +13897,7 @@ async function runImport2(text, li = null, own = false) {
   if (S.sync.running) await S.sync.running; else await pumpQueue();
   const pr = $('#prog'); if (!pr || !pr.isConnected) return;
   const done = fresh.filter(g => S.byId[g.id]);
-  if (done.length < fresh.length) { pr.innerHTML = `<p class="msg bad"><span>The engine stopped.</span>${S.sync.err ? ` <bdi data-notr>(${esc(S.sync.err)})</bdi>` : ''} <span>${done.length} of ${fresh.length} games are added; the rest are waiting and go on when it is back.</span></p>${brokenNote(true)}`; if (!done.length) return; }
+  if (done.length < fresh.length) { pr.innerHTML = `<p class="msg bad"><span>The engine stopped.</span>${S.sync.err ? ` <bdi data-notr>(${esc(S.sync.err)})</bdi>` : ''} <span>${fresh.length === 1 ? 'The game is not added yet; it is waiting and goes on when it is back.' : `${done.length} of ${fresh.length} games are added; the rest are waiting and go on when it is back.`}</span></p>${brokenNote(true)}`; if (!done.length) return; }
   const newest = done[done.length - 1];
   const bl = done.reduce((s, g) => s + nBl(g), 0), clean = done.filter(g => !nBl(g)).length;
   sfx.good();

@@ -22,6 +22,7 @@ export const HE_PERSBOT = {
   'Type a Chess.com username: letters, numbers, - and _ only.': 'תקליד שם משתמש ב־Chess.com: אותיות, מספרים, - ו־_ בלבד.',
   'Getting his games…': 'מביא את המשחקים שלו…',
   'Building his book from ⟦0⟧ games…': 'בונה את התיאוריה שלו מ־⟦0⟧ משחקים…',
+  'Building his book from one game…': 'בונה את התיאוריה שלו ממשחק אחד…',
   'No Chess.com player with that username': 'אין שחקן ב־Chess.com עם שם המשתמש הזה',
   'Chess.com answered ⟦0⟧': 'Chess.com ענה ⟦0⟧',
   'Could not reach Chess.com. Check the connection and try again.': 'לא הצלחתי להגיע ל־Chess.com. תבדוק את החיבור ותנסה שוב.',

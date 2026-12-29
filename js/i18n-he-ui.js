@@ -246,6 +246,8 @@ export const HE_UI = {
   "Win or hold ⟦0⟧ endings from master games and yours": "תנצח או תחזיק סיומי צריחים ממשחקי מאסטרים וממשחקים שלך",
   "Go into the ⟦0⟧ ending, or keep the pieces?": "לעבור לסיום ה⟦0⟧, או להשאיר את הכלים?",
   "⟦0⟧ endgame positions you misplayed: win or hold them now": "⟦0⟧ עמדות סיום ששיחקת לא נכון: תנצח או תחזיק אותן עכשיו",
+  "One endgame position you misplayed: win or hold it now": "עמדת סיום אחת ששיחקת לא נכון: תנצח או תחזיק אותה עכשיו",
+  "Your one costly move:": "המסע היקר היחיד שלך:",
   "Queen endgames": "סיומי מלכה",
   "Bishop endgames": "סיומי רצים",
   "Knight endgames": "סיומי פרשים",
