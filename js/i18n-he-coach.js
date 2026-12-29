@@ -38,7 +38,7 @@ add(`${ph(0)} is stalemate: the game is drawn.`, `${ph(0)} הוא פט: המשח
 add(`After ${ph(0)} neither side can mate: the game is drawn.`, `אחרי ${ph(0)} אף צד לא יכול לתת מט: המשחק מסתיים בתיקו.`);
 add(`With ${ph(0)} you have a forced mate in ${ph(1)}.`, `עם ${ph(0)} יש לך מט כפוי ב־${ph(1)}.`);
 
-add('There was something to win here: look at the captures and checks first.', 'היה כאן מה להרוויח: תסתכל קודם על אכילות ושחים.');
+add('There was something to win here: look at the captures and checks first.', 'היה כאן מה להרוויח: תסתכל קודם על לקיחות ושחים.');
 add(`${ph(0)} defends your ${ph(1)} on ${ph(2)}.`, `${ph(0)} מגן על ה${ph(1)} שלך ב־${ph(2)}.`);
 
 // how the game stands (the words of js/i18n-he-explain.js)
