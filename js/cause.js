@@ -1,0 +1,105 @@
+// Why a move is bad: what it changed, or what it left alone (docs/specs/2026-12-29-why-a-move-is-bad.md, section 4). One cause, the first
+// family that holds, proved on the board with the two lines the caller already has. A false sentence is worse than none: each family stays
+// silent unless every part of it holds. Pure (no DOM); tests/coachcheck.mjs proves the sentences again with its own code.
+import { Chess } from '../lib/chess.js';
+import { PIECE_NAME, VAL, seeGain, sameMove } from './core.js';
+import { passFen } from './see.js';
+
+const play = (c, u) => { try { return c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { return null; } };
+const SEEN = 8; // half-moves read: the move, his answer, and six more
+function walk(fen, ucis) {
+  const c = new Chess(fen), out = [{ fen, m: null }];
+  for (const u of ucis.slice(0, SEEN)) { const m = play(c, u); if (!m) break; out.push({ fen: c.fen(), m }); }
+  return out;
+}
+const men = c => c.board().flat().filter(Boolean);
+const balance = (c, col) => men(c).reduce((n, p) => n + (p.color === col ? 1 : -1) * VAL[p.type], 0);
+const wins = (fen, sq) => seeGain(fen, sq) >= 1; // counting all the captures there, the other side gains a pawn or more
+const name = (c, sq) => PIECE_NAME[c.get(sq).type];
+const kingOf = (c, col) => men(c).find(p => p.type === 'k' && p.color === col).square;
+// his move played with him to move instead of me, on a board of its own. -> the board after it, or null when it was not legal
+const before = (x, y = x.Y) => { if (!x.N) return null; const c = new Chess(x.N); return play(c, y.from + y.to + (y.promotion || '')) ? c : null; };
+const better = x => { const c = new Chess(x.G); return play(c, x.Y.from + x.Y.to + (x.Y.promotion || '')) ? c : null; };
+// the squares of my men (the king among them) that the piece on `from` looks at
+const reach = (c, from, him) => men(c).filter(p => p.color !== him && c.attackers(p.square, him).includes(from)).map(p => p.square);
+// the men of mine (not the king) that the piece on `from` attacks and could win
+const hits = (c, from, him) => (c.isCheck() ? [] : men(c).filter(p => p.color !== him && p.type !== 'k' && c.attackers(p.square, him).includes(from) && wins(c.fen(), p.square))
+  .sort((a, b) => VAL[b.type] - VAL[a.type]).map(p => p.square));
+// whether the man of mine on `sq` after his answer is lost later in the line (not when it first takes a man worth as much: that is a trade)
+function taken(x, sq) {
+  let at = sq;
+  for (let i = 3; i < x.bad.length; i++) {
+    const m = x.bad[i].m;
+    if (m.color === x.me && m.from === at) { if (m.captured && VAL[m.captured] >= VAL[m.piece]) return false; at = m.to; }
+    else if (m.color !== x.me && m.captured && m.to === at) return true;
+  }
+  return false;
+}
+
+/* ---- pinned guard: he takes, and nothing that guards the square may take back ---- */
+function pinned(x) {
+  const { Y, P2, me, him } = x;
+  if (!Y.captured || !x.ahead || P2.isCheck() || P2.moves({ verbose: true }).some(m => m.to === Y.to)) return null; // (the king may take back: then nothing is lost that way)
+  const sq = Y.to, guards = P2.attackers(sq, me).filter(g => g !== sq && P2.get(g).type !== 'k').sort((a, b) => VAL[P2.get(a).type] - VAL[P2.get(b).type]);
+  const king = kingOf(P2, me), pins = [];
+  for (const g of guards) {
+    const d = new Chess(P2.fen()); d.remove(g);
+    const by = d.attackers(king, him).find(q => 'brq'.includes(d.get(q).type));
+    if (!by) return null;
+    pins.push({ g, by });
+  }
+  const straight = x.good[2] && x.good[2].m; // (his answer to the better move)
+  if (!pins.length || (straight && straight.captured && straight.to === sq)) return null; // (he takes there after the better move too)
+  const { g, by } = pins[0], why = `it is pinned to your king by his ${name(P2, by)} on ${by}.`;
+  return { kind: 'pinned', text: [`He answers ${Y.san}.`, `Your ${name(P2, g)} on ${g} cannot take back: ${why}`], alone: `Your ${name(P2, g)} on ${g} cannot take back on ${sq}: ${why}`, from: g, sq, by, stake: VAL[Y.captured] };
+}
+
+/* ---- it was already there: the same move did the same before mine, and the better move stops it ---- */
+function already(x) {
+  const { X, Y, S, P1, P2, G, me, him, ahead, costs } = x;
+  if (!x.N || Y.piece === 'k' || P1.isCheck()) return null;
+  const was = before(x);
+  if (!was) return null;
+  const then = better(x), rest = `${X.san} does nothing about it.`, old = reach(was, Y.to, him);
+  if (hits(P2, Y.to, him).some(sq => !old.includes(sq))) return null; // (it hits a man it could not reach before your move: that is what changed)
+  if (Y.captured) {
+    const sq = Y.to, man = S.get(sq);
+    if (sq === X.to || Y.flags.includes('e') || !man || man.color !== me || man.type !== Y.captured || !costs || !wins(x.N, sq) || !wins(P1.fen(), sq)) return null;
+    if ((then && wins(G, sq)) || x.good.some((z, i) => i > 1 && z.m.color === him && z.m.captured && z.m.to === sq)) return null; // (he gets it after the better move too)
+    const text = `${Y.san} was already possible before your move.`; // (the price follows it; `filler` where there is none to name)
+    return { kind: 'already', text: [text], filler: rest, alone: text, namesMove: true, from: Y.from, sq, by: Y.from, stake: VAL[Y.captured], old };
+  }
+  if (P2.isCheck() || was.isCheck() || wins(P2.fen(), Y.to) || wins(was.fen(), Y.to)) return null;
+  const could = hits(was, Y.to, him), same = hits(P2, Y.to, him).filter(sq => sq !== X.to && could.includes(sq) && !(P1.attackers(sq, him).includes(Y.from) && wins(P1.fen(), sq)));
+  if (!same.length) return null;
+  if (then && !then.isCheck() && !wins(then.fen(), Y.to)) { // (after the better move too: a piece it moved is looked for where it went)
+    const still = hits(then, Y.to, him), m = x.good[1].m;
+    if (same.some(sq => still.includes(sq === m.from ? m.to : sq))) return null;
+  }
+  const sq = ahead ? same.find(s => taken(x, s)) : same[0]; // (a line that wins him something: the man named is one that falls in it)
+  const lost = sq && taken(x, sq);
+  if (!sq || (!ahead && VAL[P2.get(sq).type] < 3 && !lost)) return null; // (what the line wins is something else, or a pawn that stays)
+  if (!lost && same.filter(s => VAL[P2.get(s).type] >= 3).length > 1) return null; // (it hits two pieces and neither one falls: one name would be half the story)
+  return { kind: 'already', text: [`He could already play ${Y.san} before your move, attacking your ${name(P2, sq)} on ${sq}.`, rest],
+    alone: `He could already play ${Y.san} before your move, and ${X.san} does nothing about it.`, namesMove: true, from: Y.from, sq, by: Y.to, stake: VAL[P2.get(sq).type], old, lost };
+}
+
+const FAMILIES = [pinned, already];
+
+// -> { kind, text (the cause in one or two sentences; with one, the price may follow), filler (said after it when there is no price), alone
+//      (the cause as one sentence by itself), from, sq, by, stake (what the man it is about is worth), old (the squares his move looked at
+//      before yours), lost (the man named falls in the line), namesMove (`alone` names his move) } or null. mine, reply: the best lines before and after.
+export function cause({ fenBefore, uci, me, mine, reply }) {
+  if (!mine || !mine.pv || !mine.pv.length || !reply || !reply.pv || !reply.pv.length || mine.t === 'm' || reply.t === 'm' || sameMove(mine.pv[0], uci)) return null;
+  const bad = walk(fenBefore, [uci, ...reply.pv]), good = walk(fenBefore, mine.pv);
+  if (bad.length < 3 || good.length < 2) return null;
+  const S = new Chess(fenBefore), P1 = new Chess(bad[1].fen), P2 = new Chess(bad[2].fen), him = me === 'w' ? 'b' : 'w';
+  // ahead: over the last two of the six half-moves after his answer he is up a pawn or more on where it began
+  const up = l => l.map(z => balance(new Chess(z.fen), him) - balance(S, him));
+  const last = up(bad.slice(3).slice(-2)), ahead = last.length === 2 && Math.min(...last) >= 1;
+  // costs: and by a pawn or more he ends further ahead than in the best line
+  const costs = ahead && Math.min(...last) - Math.max(...up(good.slice(1).slice(-2))) >= 1;
+  const x = { me, him, S, P1, P2, X: bad[1].m, Y: bad[2].m, N: passFen(fenBefore), G: good[1].fen, bad, good, ahead, costs };
+  for (const family of FAMILIES) { const found = family(x); if (found) return found; }
+  return null;
+}

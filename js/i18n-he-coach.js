@@ -73,6 +73,17 @@ for (const [a, ha] of BANDS) {
   }
 }
 
+// the cause of a bad move (js/cause.js): what it changed, or what it left alone
+add(`He could already play ${ph(0)} before your move, attacking your ${ph(1)} on ${ph(2)}.`, `עוד לפני המסע שלך הוא היה יכול לשחק ${ph(0)} ולתקוף את ה${ph(1)} שלך ב־${ph(2)}.`);
+add(`He could already play ${ph(0)} before your move, and ${ph(1)} does nothing about it.`, `עוד לפני המסע שלך הוא היה יכול לשחק ${ph(0)}, ו־${ph(1)} לא מטפל בזה.`);
+add(`${ph(0)} was already possible before your move.`, `עוד לפני המסע שלך אפשר היה לשחק ${ph(0)}.`);
+add(`${ph(0)} does nothing about it.`, `${ph(0)} לא מטפל בזה.`);
+add(`It is a ${ph(0)} fork: it hits your ${ph(1)} on ${ph(2)} and ${ph(3)} on ${ph(4)}.`, `זה מזלג ${ph(0)}: הוא תוקף את ה${ph(1)} שלך ב־${ph(2)} ואת ה${ph(3)} ב־${ph(4)}.`);
+add(`It is a double attack: it hits your ${ph(0)} on ${ph(1)} and ${ph(2)} on ${ph(3)}.`, `זו התקפה כפולה: על ה${ph(0)} שלך ב־${ph(1)} ועל ה${ph(2)} ב־${ph(3)}.`);
+add(`He answers ${ph(0)}.`, `הוא עונה ${ph(0)}.`);
+add(`Your ${ph(0)} on ${ph(1)} cannot take back: it is pinned to your ${ph(2)} by his ${ph(3)} on ${ph(4)}.`, `אין לקיחה חזרה: ה${ph(0)} שלך ב־${ph(1)} בריתוק ל${ph(2)}, בגלל ה${ph(3)} שלו ב־${ph(4)}.`);
+add(`Your ${ph(0)} on ${ph(1)} cannot take back on ${ph(2)}: it is pinned to your ${ph(3)} by his ${ph(4)} on ${ph(5)}.`, `אין לקיחה חזרה ב־${ph(2)}: ה${ph(0)} שלך ב־${ph(1)} בריתוק ל${ph(3)}, בגלל ה${ph(4)} שלו ב־${ph(5)}.`);
+
 export const HE_COACH = E;
 
 // "After Nc3, he answers Na5, attacking your queen on b3.": every "He answers ..." sentence, said of the move made (the better move's box, where

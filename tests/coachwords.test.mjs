@@ -9,6 +9,8 @@ const { HE_COACH } = await import('../js/i18n-he-coach.js');
 const { mask } = await import('../js/i18n.js');
 const { keepsPlaceholders } = await import('./he-ph.mjs');
 const { BOXES } = await import('./coach-fixture.mjs');
+const { causeArgs } = await import('./cause-fixture.mjs');
+const { cause } = await import('../js/cause.js');
 
 const L = (...pv) => ({ pv });
 const said = []; // every sentence the tests saw, for the Hebrew test
@@ -173,7 +175,7 @@ test('a pawn that queens is said as that, never as a count of pawns', () => {
 
 test('a fork and a double attack are named, only when the line carries them out', () => {
   assert.match(box.R7.why, /After exd5, Qxd5\+ is a double attack: it hits your bishop on c5 and king on d7\.$/);
-  assert.match(box.R8.why, /^After Kg8, Nxc7\+ is a knight fork: it hits your rook on e8 and rook on a8\./);
+  assert.match(box.R8.why, /^Nxc7\+ was already possible before your move\. It is a knight fork: it hits your rook on e8 and rook on a8\./); // (the cause first)
   assert.match(box.K9.why, /knight fork/);
   assert.doesNotMatch(box.R6.why + box.R6.better, /discovered|double attack|fork/);
 });
@@ -254,6 +256,32 @@ test('a passed pawn is a chance only when it starts moving at once', () => {
   assert.doesNotMatch(at('b1c3 g8f8 g1f2 f8e7 a2a4 e7d6 a4a5 d6e6 a5a6'), /passed pawn/); // (it first moves on the fifth half-move)
 });
 
+// the cause of a bad move (js/cause.js): the spec's two examples of each family, and the position that must stay silent
+const family = k => { const x = causeArgs(k), c = cause(x); return { kind: c && c.kind, why: keep(coachWhy(x).lines), kept: keep(coachBetter(x)) }; };
+
+test('it was already there: the same move did the same before yours, and the box says so', () => {
+  const a = family('already1'), b = family('already2');
+  assert.deepEqual([a.kind, b.kind], ['already', 'already']);
+  assert.deepEqual(a.why, ['He could already play c4 before your move, attacking your queen on d5.', 'Be7 does nothing about it.']);
+  assert.deepEqual(b.why, ['He could already play Nc6 before your move, and c5 does nothing about it.', 'It is a knight fork: it hits your rook on d8 and queen on e7.']);
+  assert.ok(a.kept.includes('He could already play c4 before your move, and Be7 does nothing about it.'), a.kept.join(' | ')); // (the kept box, the same cause)
+  assert.ok(b.kept.includes(b.why[0]), b.kept.join(' | '));
+  const not = family('alreadyNot');
+  assert.equal(not.kind, null); // (what he does now he could not do before)
+  assert.doesNotMatch([...not.why, ...not.kept].join(' '), /already/);
+});
+
+test('a guard that is pinned: it looks at the square and may not take back', () => {
+  const a = family('pinned1'), b = family('pinned2');
+  assert.deepEqual([a.kind, b.kind], ['pinned', 'pinned']);
+  assert.deepEqual(a.why, ['He answers Qxg6.', 'Your pawn on f7 cannot take back: it is pinned to your king by his bishop on c4.']);
+  assert.deepEqual(b.why, ['He answers Bxa6.', 'Your pawn on b7 cannot take back: it is pinned to your king by his rook on b1.']);
+  assert.ok(a.kept.includes('Your pawn on f7 cannot take back on g6: it is pinned to your king by his bishop on c4.'), a.kept.join(' | '));
+  const not = family('pinnedNot');
+  assert.equal(not.kind, null);
+  assert.doesNotMatch([...not.why, ...not.kept].join(' '), /pinned to your king/);
+});
+
 test('every sentence has Hebrew with the same placeholders', () => {
   const bad = Object.entries(HE_COACH).filter(([k, v]) => !keepsPlaceholders(k, v) || !/[א-ת]/.test(v)).map(([k]) => k);
   assert.deepEqual(bad, []);
@@ -266,6 +294,7 @@ test('every sentence has Hebrew with the same placeholders', () => {
     'Bxc6 trades your bishop for his knight.', 'That leaves you about equal, instead of a bit better.', 'Both moves leave you losing; Bb3 is a little more accurate.',
     'Both moves leave you losing; Bb3 is more accurate.', 'With Na5 you are a bit better; after Kh8 you are about equal.', 'Qd2 was a blunder (−20%). Better was Nc3.',
   ];
+  more.push('It is a pawn fork: it hits your knight on c6 and bishop on e6.', 'It is a double attack: it hits your rook on h2 and king on c7.', 'b5 was already possible before your move.', 'Nc5 does nothing about it.');
   const missing = [...said, ...more].filter(s => !HE[mask(s).t]);
   assert.deepEqual(missing, []);
 });
