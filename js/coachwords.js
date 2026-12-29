@@ -498,7 +498,8 @@ export function coachBetter({ fenBefore, uci, me, mine, reply }) {
   if (mates(mine) && !mates(reply)) return [`With ${best} you have a forced mate in ${Math.abs(mine.v)}.`];
   const a = band(mine, me, fenBefore), b = band(reply, me, bad[1].fen), air = x.mate && x.mate.allows ? betterFact(fenBefore, mine.pv[0], uci) : '';
   const does = x.mate ? (/ an escape square\.$/.test(air) ? air : '') || stops(x) : (x.gain && x.gain.net < 3 && stops(x)) || betterDoes(x) || stops(x); // (a pawn won is not the point when his threat costs a piece)
-  const wrong = x.mate ? x.mate.allows : x.queens ? queenWords(x, y).replace(/^He answers /, `After ${san}, he answers `) : retry(x).cause || (loss && loss.words && !(loss.net <= 1 && SMALL(x.drop) && TAKES_PAWN.test(lossLines(x, []).lines[0] || '')) ? `After ${san}, his line wins him ${loss.words}.`
+  // (the retry box's cause, said again here. The whole retry box is built only where there is a cause to take from it: it is the slow part, cause() is not)
+  const wrong = x.mate ? x.mate.allows : x.queens ? queenWords(x, y).replace(/^He answers /, `After ${san}, he answers `) : (cause(x) && retry(x).cause) || (loss && loss.words && !(loss.net <= 1 && SMALL(x.drop) && TAKES_PAWN.test(lossLines(x, []).lines[0] || '')) ? `After ${san}, his line wins him ${loss.words}.`
     : x.fact || x.attack.replace(/^He answers /, `After ${san}, he answers `) || lasting(missedFact(fenBefore, uci, mine.pv[0], san)) || (quietFact(x) || {}).text);
   const lines = [does, wrong].filter(Boolean);
   if (lines.length === 2 || !a || !b || (x.mate && lines.length)) return lines;
