@@ -83,13 +83,18 @@ export function missRun(level) {
 // a game, at least `gap` of his own moves apart, and not on a turn where the coach says something else); 'every' (each threat, no limit).
 export const askLimits = level => (isLow(level) ? { max: 6, gap: 3 } : { max: 3, gap: 5 });
 // threat: there is one to ask about. news: the coach says something else on this turn. asked: questions so far in this game;
-// last: the move of his the latest one was on (null: none); move: this one.
-export function askThreat({ asks = 'few', threat = true, coached = true, level = null, asked = 0, last = null, move = 0, news = false }) {
+// last: the move of his the latest one was on (null: none); move: this one. mate1: he has a mate in one, which comes before the limit and the
+// spacing (the caller passes no `news` for the messages it comes before).
+export function askThreat({ asks = 'few', threat = true, coached = true, level = null, asked = 0, last = null, move = 0, news = false, mate1 = false }) {
   if (asks === 'off' || !threat) return false;
   if (asks === 'every') return true;
+  if (!coached || news) return false;
   const { max, gap } = askLimits(level);
-  return coached && !news && asked < max && (last == null || move - last >= gap);
+  return mate1 || (asked < max && (last == null || move - last >= gap));
 }
+// A longer mate he threatens is not asked about: one line says it, at most once in MATE_GAP of his moves. last: the move of the latest line.
+export const MATE_GAP = 5;
+export const sayMate = ({ asks = 'few', coached = true, last = null, move = 0 }) => asks !== 'off' && (coached || asks === 'every') && (last == null || move - last >= MATE_GAP);
 
 // ---------- verdicts ----------
 export const KEEPS_WIN = 75, LOSES_LITTLE = 10, WINNING = 70, NOT_WINNING = 60; // win %

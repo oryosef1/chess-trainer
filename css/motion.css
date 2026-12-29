@@ -17,6 +17,10 @@
   @keyframes m-shake { 0%, 100% { transform: none; } 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(2px); } }
   [data-mshake] { animation: m-shake 250ms ease-out; }
 
+  /* a drag while a question waits: its box flashes once */
+  @keyframes m-ask { 30% { background-color: color-mix(in srgb, var(--acc) 60%, var(--surface)); } }
+  .panel .helpbox.askbox.flash { animation: m-ask .6s ease-out; }
+
   /* right: a ring of dots, in one fixed layer that ignores the pointer */
   #m-fx { position: fixed; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
   .m-burst { position: absolute; width: 0; height: 0; }

@@ -2,8 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { drillStart, nextDrillRating, nearEnough, askThreat, askLimits, missRun, EASIER, TAKE_TIME, DRILL_MIN } from '../js/level.js';
-import { atOnce } from '../js/weakbot.js';
+import { drillStart, nextDrillRating, nearEnough, askThreat, askLimits, sayMate, missRun, EASIER, TAKE_TIME, DRILL_MIN } from '../js/level.js';
+import { atOnce, matesInOne } from '../js/weakbot.js';
+import { nullMoveFen } from '../js/core.js';
 import { Chess } from '../lib/chess.js';
 import { PLAYED_TEXT } from '../js/played.js';
 import { drillRate, pzPick, puzzleItem } from '../js/bc.js';
@@ -98,8 +99,41 @@ test('what he has at once: a piece to take and a mate in one, read off the board
   assert.deepEqual(atOnce(new Chess().fen()), { takes: [], mate: null });
 });
 
+test('a mate in one against him comes before the limit and the spacing, never before "Line learned" or the plan box', () => {
+  const full = { asked: 3, last: 9, move: 10, mate1: true };
+  assert.equal(askThreat(full), true);
+  assert.equal(askThreat({ ...full, mate1: false }), false);
+  assert.equal(askThreat({ ...full, news: true }), false, 'the caller counts only those two as news on such a turn');
+  assert.equal(askThreat({ ...full, asks: 'off' }), false);
+  assert.equal(askThreat({ ...full, coached: false }), false, 'an exam game');
+  assert.equal(askThreat({ ...full, coached: false, asks: 'every' }), true);
+});
+
+test('a longer mate is one line, at most once in 5 of his moves, and never under "Off"', () => {
+  const said = []; for (let move = 1; move <= 20; move++) if (sayMate({ last: said.length ? said[said.length - 1] : null, move })) said.push(move);
+  assert.deepEqual(said, [1, 6, 11, 16]);
+  assert.equal(sayMate({ asks: 'off', move: 9 }), false);
+  assert.equal(sayMate({ coached: false, move: 9 }), false);
+  assert.equal(sayMate({ coached: false, asks: 'every', move: 9 }), true);
+});
+
+test('every move that mates at once is found, on the board with him to move', () => {
+  // 1.h3 e5 2.a3 Bc5 3.a4 Nc6 4.h4 Qf6: Black would mate on f2, with the queen or with the bishop
+  const c = new Chess(); for (const san of 'h3 e5 a3 Bc5 a4 Nc6 h4 Qf6'.split(' ')) c.move(san);
+  assert.deepEqual(matesInOne(nullMoveFen(c.fen())).map(m => [m.from, m.san]), [['f6', 'Qxf2#'], ['c5', 'Bxf2#']]);
+  // two rooks, each mates on its own file: both are right answers
+  assert.deepEqual(matesInOne('6k1/5ppp/8/8/8/8/5PPP/2RR2K1 w - - 0 1').map(m => m.from).sort(), ['c1', 'd1']);
+  assert.deepEqual(matesInOne(new Chess().fen()), []);
+  assert.deepEqual(matesInOne(null), [], 'in check there is no such board');
+});
+
 test('the app asks by it, and tells it when the coach says something else', () => {
   assert.match(app, /if \(!wanted\(!!threat\)\) return;/);
+  // a mate in one is read off the board, before any search, and the two messages it replaces are not said then
+  assert.match(app, /const mated = asks !== 'off' && !news && matesInOne\(nullMoveFen\(top\.fen\)\)\.length > 0;/);
+  assert.match(app, /if \(!mated && w - prevW >= 15/);
+  assert.match(app, /else if \(!mated && mine\.l\.length > 1/);
+  assert.match(app, /if \(!mate1\) \{\s+const r = await safe\(engine\.search\(nf,/);
   // each of the coach's other messages of a turn counts
   assert.match(app, /let news = lineNews \|\| planNews;/);
   assert.match(app, /'Did he just blunder\? Look for the punishment\.', 'warn'\); news = true;/);

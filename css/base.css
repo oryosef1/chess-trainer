@@ -192,6 +192,14 @@ svg.cm-chessboard .promotion-dialog-group .promotion-dialog-button-group:focus r
 /* explanations and controls in the panel */
 .helpbox{background:var(--surface);border-radius:var(--r);padding:12px 14px;margin:8px 0;box-shadow:inset 3px 0 0 var(--ok)}
 .helpbox p{margin:4px 0}.helpbox.warn{box-shadow:inset 3px 0 0 var(--bad)}
+/* a question that waits for an answer: a tinted box with its label, and a frame round the board that takes no room (the doubled class outranks
+   the looks' own helpbox rules). No scrolling by a drag on the board then: a drag is told it is not an answer */
+.panel .helpbox.helpbox.askbox{background:color-mix(in srgb,var(--acc) 18%,var(--surface));border-color:var(--acc-text);box-shadow:inset 0 0 0 2px var(--acc-text)}
+.panel .helpbox.helpbox.askbox .qlabel{margin:0;font-size:calc(13px*var(--desk-scale,1));font-weight:700;color:var(--acc-text)}
+.askbox .qnudge{font-weight:600}.qnudge:empty{display:none}
+.boardwrap.asking > .board{touch-action:none}
+/* the frame lies on the squares and under the coordinates and pieces (app.js openBox): the board keeps its size and hides nothing */
+.cm-chessboard .askframe{fill:none;stroke:var(--acc-text);stroke-width:8px;pointer-events:none}
 .demo{display:flex;gap:8px;align-items:center;margin:8px 0}.demo button{flex:none;width:64px}.demo span{flex:1;text-align:center;font-weight:600}
 .evalrow{display:flex;gap:10px;align-items:center;margin:4px 0 8px}
 .evalbar{flex:1;height:10px;border-radius:99px;background:var(--ev-dark);overflow:hidden;box-shadow:inset 0 0 0 1px var(--ev-ring)}.evalbar i{display:block;height:100%;width:50%;background:var(--on-fill);transition:width .3s}

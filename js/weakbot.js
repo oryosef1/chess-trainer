@@ -46,6 +46,9 @@ export function atOnce(fen) {
   return { takes: takes(c), mate: c.moves({ verbose: true }).find(m => m.san.endsWith('#')) || null };
 }
 
+// every move that mates at once in this position (none for no position: the side to move is in check, js/core.js nullMoveFen)
+export const matesInOne = fen => (fen ? new Chess(fen).moves({ verbose: true }).filter(m => m.san.endsWith('#')) : []);
+
 // what move `m` of the position `fen` leaves to the other side: the most it can win by one capture, and whether it has a mate
 export function leaves(fen, m) {
   const c = new Chess(fen); c.move({ from: m.from, to: m.to, promotion: m.promotion });

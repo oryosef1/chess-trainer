@@ -160,8 +160,10 @@ const usualGames = () => Array.from({ length: 12 }, (_, k) => {
 
 // The first mistake of a game on a slow phone (4 times slower), the page just loaded: his weak spots are counted while he plays, never in the stop
 // (counted there, the stop froze for 1.4 s on the shipped games).
-// White to move in all three. A knight of his is attacked by a pawn; Black threatens mate on f2; nothing is threatened.
-const HANGS = 'Nf3 e5 h3 e4 a3 d6 b3 Nc6', MATE = 'h3 e5 a3 Bc5 a4 Nc6 h4 Qf6', QUIET = 'Nf3 Nf6 g3 g6 Bg2 Bg7 O-O O-O';
+// White to move in all of them. A knight of his is attacked by a pawn; Black threatens mate on f2, with the queen or the bishop (CRIT: the same
+// on a turn that is also a "Critical moment"); Black threatens a mate of two moves (Qh4+); nothing is threatened.
+const HANGS = 'Nf3 e5 h3 e4 a3 d6 b3 Nc6', MATE = 'h3 e5 a3 Bc5 a4 Nc6 h4 Qf6', CRIT = 'h3 e5 a3 Bc5 b3 Nc6 a4 Qf6', QUIET = 'Nf3 Nf6 g3 g6 Bg2 Bg7 O-O O-O';
+const LONG = 'Na3 Nh6 Nb1 e6 h3 Ng8 f4 e5';
 
 async function questions({ url, browser, phone, lang, dev, check, dir }) {
   const en = lang === 'en';
@@ -176,11 +178,26 @@ async function questions({ url, browser, phone, lang, dev, check, dir }) {
   const question = () => page.waitForSelector('#showask', { timeout: 90000 });
   const tap = async sq => { await page.click(`#b rect[data-square="${sq}"]`, { force: true }); await page.waitForSelector('#cont', { timeout: 10000 }); await sleep(500); };
   const counted = () => page.evaluate(() => { const k = Object.keys(localStorage).find(x => x.startsWith('coachSave:')), g = JSON.parse(localStorage.getItem(k) || 'null'); return g && `${g.spotted}/${g.asked} ${g.asks}`; });
+  // the frame round the board and the question's box with its label: there while a question waits, gone after
+  const boxed = () => page.evaluate(() => { const w = document.querySelector('.boardwrap'), b = document.querySelector('#qbox'), l = document.querySelector('#qlabel');
+    const f = w.querySelector('svg .askframe'), s = w.querySelector('.board'), g = s.querySelector('svg'); return [!!f && getComputedStyle(f).stroke !== 'none' && f.nextElementSibling.classList.contains('coordinates') && Math.abs(g.getBoundingClientRect().width - s.getBoundingClientRect().width) < 1, b.classList.contains('askbox'), !l.hidden].join(); });
+  const open = async name => check(`ask ${name}: a frame round the board, a box with its label`, await boxed() === 'true,true,true', await boxed());
+  const gone = async name => check(`ask ${name}: the frame and the label go`, await boxed() === 'false,false,false' && !(await txt('#qnudge')), await boxed());
+  const middle = async sq => { const r = await (await page.$(`#b rect[data-square="${sq}"]`)).boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
+  // a piece dragged: with the mouse, or with a finger (a real touch gesture)
+  const drag = async (a, b, finger = false) => {
+    const p = await middle(a), q = await middle(b);
+    if (finger) {
+      const cdp = await ctx.newCDPSession(page), at = (type, o) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: o ? [o] : [] });
+      await at('touchStart', p); for (let k = 1; k <= 5; k++) await at('touchMove', { x: p.x + (q.x - p.x) * k / 5, y: p.y + (q.y - p.y) * k / 5 }); await at('touchEnd');
+    } else { await page.mouse.move(p.x, p.y); await page.mouse.down(); await page.mouse.move(q.x, q.y, { steps: 5 }); await page.mouse.up(); }
+    await sleep(900);
+  };
   let key = null;
   // continue an unfinished coached game at `sans`, as kept on this device
-  const cont = async (sans, asks = 'few') => {
-    await page.evaluate(([k, sans, asks]) => { for (const x of Object.keys(localStorage)) if (/^(ctCoach|coachSave):/.test(x)) localStorage.removeItem(x);
-      localStorage.setItem(k, JSON.stringify({ gid: `q${Date.now().toString(36)}`, color: 'w', sans: sans.split(' '), mode: 'coached', asks, prevW: 100, at: Date.now() })); }, [key, sans, asks]);
+  const cont = async (sans, asks = 'few', more = {}) => {
+    await page.evaluate(([k, sans, asks, more]) => { for (const x of Object.keys(localStorage)) if (/^(ctCoach|coachSave):/.test(x)) localStorage.removeItem(x);
+      localStorage.setItem(k, JSON.stringify({ gid: `q${Date.now().toString(36)}`, color: 'w', sans: sans.split(' '), mode: 'coached', asks, prevW: 100, at: Date.now(), ...more })); }, [key, sans, asks, more]);
     await page.goto('about:blank'); await openApp(page, 'play'); await page.click('#resume');
     await page.waitForFunction(() => window.__tb, null, { timeout: 60000 });
   };
@@ -201,10 +218,20 @@ async function questions({ url, browser, phone, lang, dev, check, dir }) {
     check('ask: it says why, with one quiet button and no "Nothing"', (await txt('#prompt')).length > 0 && !(await has('#nothing')) && await page.$$eval('#gact button', b => b.length === 1 && b[0].classList.contains('alt')), await txt('#gact'));
     if (en) check('ask: the words', await txt('#prompt') === 'He threatens something. Tap the piece in danger.', await txt('#prompt'));
     await english('question'); check('ask: no sideways scroll', (await noHorizontalScroll(page)).ok);
-    await snap('question');
+    await open('question'); await snap('question');
+    const boardAt = async () => JSON.stringify(await (await page.$('#b')).boundingBox());
+    const was = await boardAt();
+    for (const finger of phone ? [false, true] : [false]) {
+      await drag('f3', 'h2', finger);
+      check(`ask: a drag is not an answer (${finger ? 'finger' : 'mouse'})`, !(await has('#cont')) && await has('#showask') && await counted() !== '1/1 few' && !(await counted()).endsWith('/1 few'), await counted());
+    }
+    if (en) check('ask: ... it says so', await txt('#qnudge') === 'First the question: tap the piece in danger, or Show me.', await txt('#qnudge'));
+    check('ask: ... and nothing moves the board', await boardAt() === was, `${was} ${await boardAt()}`);
+    await english('drag'); await snap('drag');
+    await page.emulateMedia({ colorScheme: 'dark' }); await sleep(500); await snap('drag-dark'); await page.emulateMedia({ colorScheme: null });
     await tap('f3');
     check('ask: the right tap is spotted', await counted() === '1/1 few' && (!en || (await txt('#msg') === 'Spotted.' && /He threatens exf3/.test(await txt('#exp')))), `${await counted()} ${await txt('#msg')} ${await txt('#exp')}`);
-    await english('spotted'); await snap('spotted');
+    await english('spotted'); await gone('spotted'); await snap('spotted');
     await page.click('#cont'); await ready();
 
     await cont(HANGS); await question(); await tap('a1');
@@ -215,12 +242,39 @@ async function questions({ url, browser, phone, lang, dev, check, dir }) {
     if (en) check('ask: the end counts it', /Threats spotted: 0 of 1/.test(await txt('#exp')), await txt('#exp'));
 
     await cont(MATE); await question(); await sleep(500);
-    if (en) check('ask: a mate threat asks for the king', await txt('#prompt') === 'He threatens mate. Tap your king.', await txt('#prompt'));
-    await english('mate question'); await snap('mate-question');
+    if (en) check('ask: a mate in one asks for the piece that gives it', await txt('#prompt') === 'He threatens mate in one. Tap the piece that gives it.', await txt('#prompt'));
+    await english('mate question'); await open('mate question'); await snap('mate-question');
+    await drag('d2', 'd4');
+    if (en) check('ask: a drag on the mate question', await has('#showask') && await txt('#qnudge') === 'First the question: tap the piece that gives mate, or Show me.', await txt('#qnudge'));
+    await english('mate drag'); await snap('mate-drag');
     await page.click('#showask'); await page.waitForSelector('#cont', { timeout: 10000 }); await sleep(500);
-    check('ask: "Show me" shows it, not spotted and no verdict', await counted() === '0/1 few' && await txt('#msg') === '' && (!en || /He threatens mate, starting with Qxf2/.test(await txt('#exp'))), `${await counted()} ${await txt('#msg')} ${await txt('#exp')}`);
-    await english('shown'); await snap('shown');
+    check('ask: "Show me" shows it, not spotted and no verdict', await counted() === '0/1 few' && await txt('#msg') === '' && (!en || await txt('#exp') === 'He threatens Qxf2, checkmate.'), `${await counted()} ${await txt('#msg')} ${await txt('#exp')}`);
+    await english('shown'); await gone('mate shown'); await snap('shown');
     await page.click('#cont'); await ready();
+
+    // every piece that mates is a right answer; a wrong one gets the same sentence
+    await cont(MATE); await question(); await tap('c5');
+    check('ask: the other mating piece is right too', await counted() === '1/1 few' && (!en || (await txt('#msg') === 'Spotted.' && await txt('#exp') === 'He threatens Bxf2, checkmate.')), `${await counted()} ${await txt('#msg')} ${await txt('#exp')}`);
+    await english('mate spotted');
+    await cont(MATE); await question(); await tap('c6');
+    check('ask: a wrong piece on a mate in one', await counted() === '0/1 few' && (!en || (await txt('#msg') === 'Not quite.' && await txt('#exp') === 'He threatens Qxf2, checkmate.')), `${await counted()} ${await txt('#msg')} ${await txt('#exp')}`);
+    await english('mate wrong'); await snap('mate-wrong');
+
+    // it comes before the limit, the spacing and "Critical moment", which is not said then
+    await cont(CRIT, 'few', { asked: 3, askedAt: 4 }); await question(); await sleep(500);
+    check('ask: a mate in one beats the limit, the spacing and the critical moment', /mate|מט/.test(await txt('#prompt')) && !/Critical moment|רגע קריטי/.test(await txt('#view .panel')), await txt('#view .panel'));
+    await page.click('#showask'); await page.waitForSelector('#cont', { timeout: 10000 }); await page.click('#cont'); await ready(); await sleep(400);
+    check('ask: ... nor after the answer', !/Critical moment|רגע קריטי/.test(await txt('#view .panel')), await txt('#view .panel'));
+    await cont(CRIT, 'off'); await ready(); await sleep(1500);
+    check('ask: under "Off" a mate threat is not asked', !(await has('#showask')) && !/threatens|מאיים/.test(await txt('#view .panel')), await txt('#view .panel'));
+
+    // a longer mate: one line, no question, not counted, and not again within 5 of his moves
+    await cont(LONG); await ready(); await sleep(1500);
+    check('ask: a longer mate is one line, no question', !(await has('#showask')) && /Careful: he threatens mate\.|זהירות: הוא מאיים במט\./.test(await txt('#view .panel')), await txt('#view .panel'));
+    check('ask: ... not counted, and remembered', await page.evaluate(() => { const g = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(x => x.startsWith('coachSave:')))); return !g.asked && g.mateSaidAt === 4; }));
+    await english('long mate'); await snap('long-mate');
+    await cont(LONG, 'few', { mateSaidAt: 2 }); await ready(); await sleep(1500);
+    check('ask: ... not twice within 5 moves', !/threatens mate|מאיים במט/.test(await txt('#view .panel')), await txt('#view .panel'));
 
     // "Stop asking", with the question open
     await cont(HANGS); await question();
@@ -241,9 +295,26 @@ async function questions({ url, browser, phone, lang, dev, check, dir }) {
     await page.click('#showask'); await page.waitForSelector('#cont', { timeout: 10000 }); await page.click('#cont'); await ready();
     await page.evaluate(() => window.__tb.handle({ type: 'validateMoveInput', squareFrom: 'f3', squareTo: 'h2' }));
     await page.waitForSelector('#safe', { timeout: 90000 }); await sleep(500);
-    await english('every, after the move'); await snap('every-safe');
-    await page.click('#safe'); await ready();
+    await english('every, after the move'); await open('after the move'); await snap('every-safe');
+    await drag('h2', 'f3');
+    check('ask: a drag does not answer the check', await has('#safe') && !(await has('#takeback')) && (!en || await txt('#qnudge') === 'First the question: tap your piece he can take, or Safe.'), await txt('#qnudge'));
+    await english('every, a drag'); await snap('every-drag');
+    await page.click('#safe'); await gone('after "Safe"'); await page.waitForSelector('#safe, #takeback', { state: 'detached', timeout: 90000 }).catch(() => {});
+    if (await has('#playit')) await page.click('#playit');
+    await ready();
     check('ask: "Every move" goes on after "Safe"', await counted() === '0/1 every', await counted());
+
+    // "Stop asking" with that check open: the move is played, and nothing more is asked
+    await cont(HANGS, 'every'); await question();
+    await page.click('#showask'); await page.waitForSelector('#cont', { timeout: 10000 }); await page.click('#cont'); await ready();
+    await page.evaluate(() => window.__tb.handle({ type: 'validateMoveInput', squareFrom: 'f3', squareTo: 'h2' }));
+    await page.waitForSelector('#safe', { timeout: 90000 });
+    await page.click('.topbar .tmb'); await page.waitForSelector('.tsheet #stopask', { state: 'visible', timeout: 10000 }); await sleep(300);
+    await page.click('.tsheet #stopask'); await ready(); await sleep(600);
+    await gone('stopped in the check');
+    check('ask: "Stop asking" in the check plays the move', !(await has('#safe')) && !(await has('#showask')) && await counted() === '0/1 off' && /Nh2/.test(await txt('#pmoves')), `${await counted()} ${await txt('#pmoves')}`);
+    if (en) check('ask: ... and says so', /Questions are off, in this game and in new ones\./.test(await txt('#view .panel')), await txt('#view .panel'));
+    await english('stopped in the check'); await snap('stopped-check');
     check('ask: no page errors', !errs.list.filter(e => !/Failed to load resource|ERR_FAILED/.test(e)).length, errs.list.join(' | '));
   } catch (e) { check('ask: ran to the end', false, e.message.split('\n')[0]); await snap('crash').catch(() => {}); }
   await close();
