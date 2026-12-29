@@ -3494,6 +3494,215 @@ export const DRPIECES = [
    "answer": 0
   },
   "group": "Other second moves: 2.Bc4, 2.b3, 2.b4"
+ },
+ {
+  "id": "ad-5nxc6-e5",
+  "group": "Main line: other fifth and sixth moves",
+  "name": "5.Nxc6: 9.e5",
+  "requires": [
+   "ad-5nxc6"
+  ],
+  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nxc6 bxc6 Bc4 Bg7 O-O d6 Nc3 Nf6 e5 dxe5 Qxd8+ Kxd8 Re1 Bf5 Rxe5 Nd5",
+  "from": 16,
+  "why": {
+   "dxe5": "Take the pawn. The queens will come off and the game is about equal.",
+   "Kxd8": "Take the queen back with your king: it is the only way out of the check. With the queens gone, your king can stay in the middle.",
+   "Bf5": "Develop first and do not cling to the e5 pawn. When White takes it back, your knight has a strong answer.",
+   "Nd5": "Open your g7 bishop: it now attacks the rook on e5. The knight also attacks the c3 knight."
+  },
+  "quiz": {
+   "before": "dxe5",
+   "q": "White pushed 9.e5 at your knight on f6. What do you do?",
+   "mark": [
+    "e5",
+    "f6"
+   ],
+   "options": [
+    {
+     "san": "dxe5",
+     "t": "...dxe5, taking the pawn",
+     "why": "Right. If 10.Qxd8+ Kxd8 the queens come off and your bishops stay active."
+    },
+    {
+     "san": "Nd7",
+     "t": "...Nd7, stepping back",
+     "why": "After 10.exd6 your centre is broken up and White is clearly better."
+    },
+    {
+     "san": "Nh5",
+     "t": "...Nh5, to the edge",
+     "why": "10.g4 traps the knight: it has no safe square, and you lose a piece."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "The queens are off and the game is about equal. Keep your bishops active, support the knight on d5 with ...e6 and bring your rooks out. If his knight or bishop takes on d5 at move 13, take his rook on e5: ...Bxe5. Remember one thing: if White plays 11.Bxf7, answer ...e6 and his bishop has no safe square.",
+   "q": "What do you play if White takes on f7 at move 11?",
+   "options": [
+    "...e6, and the bishop is trapped",
+    "...Kc7, running away",
+    "...Rf8, offering the pawn"
+   ],
+   "answer": 0
+  }
+ },
+ {
+  "id": "ad-5be3-c3",
+  "group": "Main line: other fifth and sixth moves",
+  "name": "5.Be3 Bg7 6.c3",
+  "requires": [
+   "ad-trunk"
+  ],
+  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Be3 Bg7 c3 Nf6 Bd3 O-O",
+  "from": 8,
+  "why": {
+   "Bg7": "The same move as against 5.Nc3: the bishop aims at d4. If 6.Nc3, play ...Nf6 and you are in the main line.",
+   "Nf6": "Develop and hit e4. White's pawn on c3 takes that square away from his own knight.",
+   "O-O": "White guards e4 with his bishop. Castle now, and next hit the centre with ...d5."
+  },
+  "quiz": {
+   "before": "Nf6",
+   "q": "White played 6.c3 to hold up his centre. What do you play?",
+   "mark": [
+    "c3",
+    "e4"
+   ],
+   "options": [
+    {
+     "san": "Nf6",
+     "t": "...Nf6, hitting e4",
+     "why": "Right. You develop with an attack, and White's knight cannot use c3 to defend."
+    },
+    {
+     "san": "e5",
+     "t": "...e5, hitting the knight",
+     "why": "7.Nb5 jumps towards the hole on d6, and White is much better."
+    },
+    {
+     "san": "d5",
+     "t": "...d5, at once",
+     "why": "7.Bb5 pins your knight on c6 before your pieces are out, and White is a little better."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Castle and then play ...d5: it hits e4 and frees your game. If White takes your knight on c6, take back with the b-pawn, which also supports ...d5.",
+   "q": "What is your break against this set-up?",
+   "options": [
+    "...d5, hitting e4",
+    "...h5, attacking his king",
+    "...a5, pushing on the edge"
+   ],
+   "answer": 0
+  }
+ },
+ {
+  "id": "ad-qxd4",
+  "group": "Open centre: 2.d4 cxd4 3.Qxd4",
+  "name": "2.d4 cxd4 3.Qxd4",
+  "requires": [
+   "ad-start"
+  ],
+  "moves": "e4 c5 d4 cxd4 Qxd4 Nc6 Qd1 g6 Nf3 Bg7 Nc3 Nf6",
+  "from": 2,
+  "why": {
+   "cxd4": "Take the pawn. If the queen takes back, your knight comes out and hits her.",
+   "Nc6": "Develop and hit the queen at once: White has to move her again.",
+   "g6": "Your Dragon set-up: the bishop is going to g7.",
+   "Bg7": "The bishop takes the long diagonal.",
+   "Nf6": "Develop and hit e4. Next you castle."
+  },
+  "quiz": {
+   "before": "Nc6",
+   "q": "White took back on d4 with the queen. What is your move?",
+   "mark": [
+    "d4",
+    "b8"
+   ],
+   "options": [
+    {
+     "san": "Nc6",
+     "t": "...Nc6, hitting the queen",
+     "why": "Right. The knight develops with an attack, so you get a move for free."
+    },
+    {
+     "san": "e5",
+     "t": "...e5, hitting the queen",
+     "why": "4.Qxe5+ just takes the pawn, with check."
+    },
+    {
+     "san": "Qb6",
+     "t": "...Qb6, offering a trade",
+     "why": "4.Qxb6 axb6 leaves you with doubled pawns and nothing to show for it. White is clearly better."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Castle and play ...d6. The c-file is half-open for your rooks. White traded his d-pawn for your c-pawn: your d-pawn and e-pawn face only his e-pawn in the centre.",
+   "q": "What did you gain from the trade on d4?",
+   "options": [
+    "Two centre pawns against one, and the half-open c-file",
+    "A piece",
+    "White can no longer castle"
+   ],
+   "answer": 0
+  }
+ },
+ {
+  "id": "ad-2bc4-nc3",
+  "group": "Other second moves: 2.Bc4, 2.b3, 2.b4",
+  "name": "2.Bc4 e6 3.Nc3",
+  "requires": [
+   "ad-2bc4"
+  ],
+  "moves": "e4 c5 Bc4 e6 Nc3 Nc6 Nf3 Nf6 d3 d5 exd5 exd5 Bb5 Bd6",
+  "from": 4,
+  "why": {
+   "Nc6": "Develop a knight towards the centre. The ...d5 break comes a little later.",
+   "Nf6": "Hit e4 and add a defender to d5 before you push there.",
+   "d5": "Now the break: the pawn hits the bishop on c4 and opens the centre.",
+   "exd5": "Take back with the pawn. Your pawns on c5 and d5 hold the centre.",
+   "Bd6": "Develop and get ready to castle. The bishop is active on d6."
+  },
+  "quiz": {
+   "before": "d5",
+   "q": "White played 5.d3. Both your knights are out. What is your break?",
+   "mark": [
+    "c4",
+    "d5"
+   ],
+   "options": [
+    {
+     "san": "d5",
+     "t": "...d5, hitting the bishop",
+     "why": "Right. The pawn hits the bishop on c4, and you get your share of the centre."
+    },
+    {
+     "san": "b5",
+     "t": "...b5, hitting the bishop",
+     "why": "6.Bxb5 just takes a free pawn."
+    },
+    {
+     "san": "e5",
+     "t": "...e5, taking space",
+     "why": "6.Ng5 attacks f7 together with the c4 bishop, and you are in trouble."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Castle as soon as you can. If White checks with 8.Qe2+, block with ...Be6. If he drops the bishop to b3 at move 7, ...Be7 and castle is enough. Your pawns on c5 and d5 give you space.",
+   "q": "What do you do about a check on e2?",
+   "options": [
+    "Block it with ...Be6",
+    "Move the king and give up castling",
+    "Block it with ...Ne4"
+   ],
+   "answer": 0
+  }
  }
 ];
 
@@ -3548,9 +3757,12 @@ export const DRORDER = [
  "ad-f4-d4",
  "ad-c3",
  "ad-morra",
+ "ad-qxd4",
  "ad-morra-4bc4",
  "ad-5nxc6",
+ "ad-5nxc6-e5",
  "ad-be2q",
+ "ad-5be3-c3",
  "ad-6nde2",
  "ad-3nc3",
  "ad-3bc4",
@@ -3562,6 +3774,7 @@ export const DRORDER = [
  "ad-d3",
  "ad-d3-f4",
  "ad-2bc4",
+ "ad-2bc4-nc3",
  "ad-2b3",
  "ad-2b4"
 ];
@@ -4480,6 +4693,9 @@ export const BINI_FIFTH = {
    ],
    "answer": 0
   }
+ },
+ "ad-5be3-c3": {
+  "Nc6": "Hit the knight a second time: the knight on c6 and the bishop on g7 both attack d4. If 6.Nc3, ...Nf6 takes you into the main line."
  }
 };
 const BINI_DR_FIRST = ['adg-qxd4'];
