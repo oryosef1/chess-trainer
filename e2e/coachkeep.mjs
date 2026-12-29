@@ -1,0 +1,294 @@
+// A finished game against the coach is kept (docs/specs/2026-12-30-coach-games-kept.md): under five moves nothing is saved; a resigned game is
+// saved once, the end screen offers its review (one main button), it sits in the Games list as "vs Coach" after a reload, ending the same
+// game again makes no second copy, it is in none of his games (S.games), and it can be deleted. Phone and computer, English and Hebrew, on
+// the fake database of e2e/fakefb.mjs. Then a game against a person's bot (Chess.com mocked, e2e/persbot.mjs): its end screen, the Firestore
+// writes of one kept game, shared as "Bot" (sheet, PGN, file name, link page), "Review again", and one game ended in two tabs.
+//   CT_E2E=coachkeep node e2e/run.mjs   (CT_ONLY=phone-en,phone-he,computer-en,computer-he)   CT_SHOTS=<dir>: screenshots
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { Chess } from '../lib/chess.js';
+import { launch, errors, noHorizontalScroll, barClick, twiceIds, visibleEnglish, SHOTS } from './helpers.mjs';
+import { dbServer, installFake } from './fakefb.mjs';
+import { mock } from './persbot.mjs';
+import { USER } from '../tests/fixtures/persbot-games.mjs';
+import { read } from '../js/gamelink.js';
+
+const BAD = /undefined|NaN|\bnull\b|\[object|vs\s*(·|$)/;
+// quiet moves for White, the first legal one each turn (any legal move when none is)
+const PREF = ['e4', 'Nf3', 'Bc4', 'd3', 'O-O', 'h3', 'a3', 'Nc3', 'a4', 'h4', 'Kh2', 'Re1'];
+
+export async function coachkeep({ url, browser }) {
+  const fails = [], dir = process.env.CT_SHOTS || SHOTS; mkdirSync(dir, { recursive: true });
+  const only = process.env.CT_ONLY ? process.env.CT_ONLY.split(',') : null;
+  for (const [phone, lang] of [[true, 'en'], [true, 'he'], [false, 'en'], [false, 'he']]) {
+    const dev = `${phone ? 'phone' : 'computer'}-${lang}`, en = lang === 'en';
+    if (only && !only.includes(dev)) continue;
+    const check = (name, ok, info = '') => { if (!ok) fails.push(`${dev} ${name}: ${String(info).slice(0, 300)}`); console.log(`${ok ? 'ok  ' : 'FAIL'} ${dev} ${name}${ok ? '' : '  <= ' + String(info).slice(0, 300)}`); return ok; };
+    const db = await dbServer(0, { meta: { v: 1, ccUser: 'test_player', xp: { total: 0 }, startedAt: Date.now() - 20 * 864e5, introDone: true }, games: {}, reviews: {}, deck: {} });
+    const { page, ctx, close } = await launch({ phone, lang, baseURL: url, browser });
+    await ctx.route(/^https?:\/\/([^/]*\.)?(chess\.com|lichess\.org|lichess\.ovh)\//, r => r.abort());
+    await installFake(ctx);
+    await ctx.addInitScript(() => { try { localStorage.setItem('ctUid', 'u1'); } catch (e) { /* none */ } });
+    const errs = errors(page);
+    const sleep = ms => page.waitForTimeout(ms);
+    const at = hash => `${url}/?fscache=1&fsurl=${encodeURIComponent(db.url)}&dev=1#${hash}`;
+    const booted = p => p.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 60000 });
+    const open = async (hash, ms = 1800) => { await page.goto('about:blank'); await page.goto(at(hash), { waitUntil: 'commit' }); await booted(page); await sleep(ms); };
+    const go = async (hash, ms = 1500) => { await page.evaluate(h => { location.hash = h; }, hash); await sleep(ms); };
+    const text = (p = page) => p.evaluate(() => (document.querySelector('#view')?.innerText || '').replace(/\s+/g, ' '));
+    const snap = name => page.screenshot({ path: join(dir, `coachkeep-${name}-${dev}.png`) });
+    const full = name => page.screenshot({ path: join(dir, `coachkeep-${name}-${dev}.png`), fullPage: true });
+    const docs = () => Object.values(db.data.games || {});
+    // (until it is analysed it waits in the queue, then it is held in coachGames; never in games)
+    const held = () => page.evaluate(() => ({ games: window.__ct.S.games.length, coach: [...new Set([...window.__ct.S.coachGames, ...window.__ct.S.queue].map(g => g.id))] }));
+    const rows = (p = page) => p.$$eval('#view a[href^="#game-"]', a => a.map(x => x.innerText.replace(/\s+/g, ' ')));
+    const reviewed = () => page.waitForFunction(() => /\d/.test(document.querySelector('#rv-acc')?.textContent || ''), null, { timeout: 180000 });
+    const until = async (ok, ms = 180000) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(1000)) if (ok()) return true; return false; };
+    const myTurn = (not = '') => page.waitForFunction(f => window.__tb?.inputOn && window.__tb.fen() !== f && window.__tb.fen().split(' ')[1] === 'w', not, { timeout: 90000 });
+    const move = async () => {
+      const fen = await page.evaluate(() => window.__tb.fen()), c = new Chess(fen);
+      const m = PREF.map(san => c.moves({ verbose: true }).find(x => x.san === san)).find(Boolean) || c.moves({ verbose: true })[0];
+      await page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t }), [m.from, m.to]);
+      await myTurn(fen);
+    };
+    const start = async () => {
+      await page.waitForSelector('#go', { timeout: 30000 });
+      for (const [g, v] of [['color', 'w'], ['mode', 'exam'], ['clock', 'off']]) await page.click(`.chips[data-g="${g}"] [data-v="${v}"]`);
+      await page.click('#go'); await myTurn();
+    };
+    const resign = async () => { await page.click('#resign'); await page.click('#resign'); await page.waitForSelector('#again', { timeout: 20000 }); await sleep(600); };
+    const buttons = () => page.$$eval('#gact button', b => b.map(x => ({ id: x.id, main: !x.classList.contains('alt') && !x.classList.contains('quiet'), text: x.textContent.trim() })));
+    // the main buttons anywhere on the page
+    const mains = () => page.$$eval('#view button', b => b.filter(x => x.getClientRects().length && !x.matches('.alt, .quiet, .linklike, .item, .x, .icon, .tmb') && !x.closest('.topbar, .chips, .tmenu, .board, .cm-chessboard, .ckrow')).map(x => x.id || x.textContent.trim()));
+    const english = async (name, root) => { if (!en) { const left = await visibleEnglish(page, [], root); check(`${name}: no English left`, !left.length, JSON.stringify(left.slice(0, 5))); } };
+    try {
+      // ---- under five moves of his: nothing is saved, and the end screen is as before
+      await open('play'); await start();
+      for (let k = 0; k < 2; k++) await move();
+      await resign();
+      let b = await buttons();
+      check('two moves: no review offered, one main button', !b.some(x => x.id === 'greviewend') && b.filter(x => x.main).length === 1, JSON.stringify(b));
+      await sleep(1500);
+      check('two moves: nothing saved', !docs().length && !(await held()).coach.length, docs().length);
+      // ---- a game of five moves, resigned
+      await page.click('#again'); await start();
+      for (let k = 0; k < 5; k++) await move();
+      const place = await page.evaluate(() => { const k = Object.keys(localStorage).find(x => x.startsWith('coachSave:')); return k && [k, localStorage.getItem(k)]; });
+      check('the unfinished game is saved on the device', !!place);
+      await resign();
+      b = await buttons();
+      check('the end screen: review is the main button, a new game the quiet one', b.length === 2 && b[0].id === 'again' && !b[0].main && b[1].id === 'greviewend' && b[1].main && b[1].text === (en ? 'Review this game' : 'סקור את המשחק'), JSON.stringify(b));
+      const m = await mains();
+      check('one main button on the page', m.length === 1 && m[0] === 'greviewend', JSON.stringify(m));
+      check('no horizontal scroll', (await noHorizontalScroll(page)).ok);
+      await english('end screen', '#gact');
+      await snap('end'); await full('end-full');
+      check('held apart from his games', (await held()).games === 0 && (await held()).coach.length === 1, JSON.stringify(await held()));
+      // ---- its review
+      await page.click('#greviewend'); await sleep(900);
+      const route = await page.evaluate(() => location.hash), rid = route.slice(6, -5);
+      check('lands in the review', /^#game-otbcoach\w+-full$/.test(route), route);
+      await reviewed(); await sleep(1500);
+      let t = await text();
+      check('the review says the coach', t.includes(en ? 'Coach' : 'מאמן') && !BAD.test(t), t.slice(0, 200));
+      check('no id twice', !(await twiceIds(page)).length, await twiceIds(page));
+      await snap('review');
+      await until(() => docs().length === 1 && !docs()[0].pending);
+      const d = docs()[0];
+      check('one game saved', docs().length === 1 && d.otb === true && !!d.coach && d.coach.mode === 'exam' && d.opp === 'Coach' && d.color === 'w' && d.result === 'loss' && d.term === 'resigned' && !d.pending && d.san.length >= 9 && d.ev.length === d.san.length + 1,
+        JSON.stringify(docs().map(x => [x.id, x.coach, x.opp, x.result, x.term, x.pending, x.san?.length, x.ev?.length])));
+      // ---- after a reload: in the list, once, and nowhere else
+      await open('games', 2500);
+      let r = await rows();
+      check('in the Games list as a game against the coach, once', r.length === 1 && r[0].includes(en ? 'Coach' : 'מאמן') && r[0].includes(en ? 'Exam' : 'מבחן') && !BAD.test(r[0]), JSON.stringify(r));
+      check('still held apart after a reload', (await held()).games === 0 && (await held()).coach.length === 1, JSON.stringify(await held()));
+      await english('list', '#view a[href^="#game-"]');
+      check('no horizontal scroll in the list', (await noHorizontalScroll(page)).ok);
+      await snap('list');
+      await go('today', 2000);
+      t = await text();
+      check('Today does not ask him to review it', !(await page.$(`#view a[href^="#game-${rid}"]`)), t.slice(0, 200));
+      await snap('today');
+      // ---- the same game ended again (a page closed before its place was dropped): still one
+      await page.evaluate(([k, v]) => localStorage.setItem(k, v), place);
+      await go('play', 1500); await page.click('#resume'); await myTurn();
+      await resign();
+      await sleep(2000);
+      check('ending the same game again: one copy', docs().length === 1 && !docs()[0].pending && docs()[0].ev.length > 0 && (await held()).coach.length === 1, `${docs().length} ${JSON.stringify(await held())}`);
+      // ---- a second tab
+      const two = await ctx.newPage();
+      await two.goto(at('games'), { waitUntil: 'commit' }); await booted(two); await two.waitForTimeout(2500);
+      r = await rows(two);
+      check('a second tab has one copy', r.length === 1 && docs().length === 1, JSON.stringify(r));
+      await two.close();
+      // ---- delete
+      await open(`game-${rid}-full`, 2500); await reviewed();
+      await barClick(page, '#rvdel'); await sleep(400);
+      check('delete asks first', !!(await page.$('#otbdel')) && docs().length === 1);
+      await page.click('#otbyes'); await sleep(1500);
+      check('deleted: gone from the list and the database', await page.evaluate(() => location.hash) === '#games' && !docs().length && !(await rows()).length && !!(await page.$('#otbgone')), `${docs().length}`);
+      await snap('deleted');
+      await page.click('#otbundo'); await sleep(1500);
+      check('undo brings it back, still apart', docs().length === 1 && (await rows()).length === 1 && (await held()).games === 0, `${docs().length} ${JSON.stringify(await held())}`);
+      await go(`game-${rid}-full`, 2500); await reviewed();
+      await barClick(page, '#rvdel'); await sleep(400); await page.click('#otbyes'); await sleep(1500);
+      await open('games', 2500);
+      check('deleted stays deleted after a reload', !docs().length && !(await rows()).length && !(await held()).coach.length, `${docs().length}`);
+      check('no page errors', !errs.list.filter(e => !/Failed to load resource|ERR_FAILED/.test(e)).length, errs.list.join(' | '));
+    } catch (e) {
+      check('ran to the end', false, e.message.split('\n')[0]); await snap('crash').catch(() => {});
+    }
+    await close(); db.close();
+    await kept({ url, browser, phone, lang, dev, check, dir });
+  }
+  if (fails.length) console.log(`\ncoachkeep: ${fails.length} failed\n  ${fails.join('\n  ')}`);
+  return fails.length;
+}
+
+
+// His move that loses material when the board allows one (so the review has a moment to go through), otherwise a quiet one
+function pick(fen, blunder) {
+  const c = new Chess(fen), all = c.moves({ verbose: true }), worth = { q: 9, r: 5, b: 3, n: 3, p: 1 };
+  const hang = blunder ? all.map(m => { c.move(m.san); const lost = c.moves({ verbose: true }).some(x => x.to === m.to && x.captured); c.undo(); return lost ? { m, v: (worth[m.piece] || 0) - (worth[m.captured] || 0) } : null; })
+    .filter(Boolean).sort((a, b) => b.v - a.v)[0] : null;
+  return hang && hang.v > 1 ? hang.m : PREF.map(san => all.find(x => x.san === san)).find(Boolean) || all[0];
+}
+
+async function kept({ url, browser, phone, lang, dev, check, dir }) {
+  const en = lang === 'en', W = en ? { coach: 'Coach', bot: 'Bot' } : { coach: 'מאמן', bot: 'בוט' };
+  // (meta.devs: a note an older version of the app made from a coach game)
+  const db = await dbServer(0, { meta: { v: 1, ccUser: 'test_player', xp: { total: 0 }, startedAt: Date.now() - 20 * 864e5, introDone: true, devs: { old: { gid: 'otb-coach-old', end: 5, n: 1 } } }, games: {}, reviews: {}, deck: {} });
+  const { page, ctx, close } = await launch({ phone, lang, baseURL: url, browser });
+  await ctx.route(/^https?:\/\/([^/]*\.)?(lichess\.org|lichess\.ovh)\//, r => r.abort());
+  await installFake(ctx);
+  await ctx.addInitScript(() => { try { localStorage.setItem('ctUid', 'u1'); } catch (e) { /* none */ } });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin }).catch(() => {});
+  const errs = errors(page), sleep = ms => page.waitForTimeout(ms);
+  const at = hash => `${url}/?fscache=1&fsurl=${encodeURIComponent(db.url)}&dev=1#${hash}`;
+  const booted = p => p.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 60000 });
+  const open = async (p, hash, ms = 1800) => { await p.goto('about:blank'); await p.goto(at(hash), { waitUntil: 'commit' }); await booted(p); await p.waitForTimeout(ms); };
+  const snap = (name, p = page) => p.screenshot({ path: join(dir, `coachkeep-${name}-${dev}.png`) });
+  const docs = () => Object.values(db.data.games || {});
+  const myTurn = (p, not = '') => p.waitForFunction(f => window.__tb?.inputOn && window.__tb.fen() !== f && window.__tb.fen().split(' ')[1] === 'w', not, { timeout: 90000 });
+  const play = async (p, n, blunder = false) => {
+    for (let k = 0; k < n; k++) {
+      const fen = await p.evaluate(() => window.__tb.fen()), m = pick(fen, blunder && k >= 1);
+      await p.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t, promotion: 'q' }), [m.from, m.to]);
+      await myTurn(p, fen);
+    }
+  };
+  const resign = async p => { await p.click('#resign'); await p.click('#resign'); await p.waitForSelector('#greviewend', { timeout: 30000 }); await p.waitForTimeout(600); };
+  const writes = () => page.evaluate(() => (window.__fsCalls || []).filter(c => /^(set|delete) /.test(c)).map(c => c.split('/').slice(2).join('/')));
+  const until = async (ok, ms = 180000) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(1000)) if (await ok()) return true; return false; };
+  const sheet = async () => {
+    await barClick(page, '.topbar .shr'); await page.waitForSelector('#shsheet', { timeout: 10000 });
+    await page.evaluate(() => { const d = document.querySelector('#sh-more'); d.open = true; const x = document.querySelector('#sh-det'); if (x) { x.open = true; x.dispatchEvent(new Event('toggle')); } });
+    await sleep(500);
+  };
+  // the game on screen, shared: the sheet, the PGN, the file name, the link and the link's page
+  const shared = async (kind, forbidden) => {
+    const who = W[kind], head = kind === 'bot' ? 'Bot' : 'Coach';
+    await sheet();
+    const seen = await page.$eval('.shwho', e => e.textContent.trim()), pgn = await page.$eval('#sh-text', e => e.value);
+    const [file] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click('#sh-dl')]);
+    await page.click('#sh-link'); await sleep(400);
+    const link = await page.evaluate(() => navigator.clipboard.readText()), g = read(link.split('#g=')[1] || '') || {};
+    const clean = x => !forbidden.some(f => x.toLowerCase().includes(f.toLowerCase()));
+    await snap(`share-${kind}`);
+    check(`${kind}: the sheet says ${who}, no name, no rating`, seen.includes(who) && clean(seen) && !/\(\d{3,4}\)/.test(seen) && !BAD.test(seen), seen);
+    check(`${kind}: PGN names the opponent ${head}, without a username or a rating`, pgn.includes(`[Black "${head}"]`) && pgn.includes(`[Event "${head} game"]`) && !/\[BlackElo/.test(pgn) && clean(pgn), pgn.slice(0, 300));
+    check(`${kind}: the file name`, file.suggestedFilename().includes(head) && clean(file.suggestedFilename()), file.suggestedFilename());
+    check(`${kind}: the link`, g.black === head && !g.blackElo && clean(JSON.stringify([g.white, g.black, g.event])), JSON.stringify([g.white, g.black, g.blackElo]));
+    const other = await ctx.newPage(); await other.goto(link); await other.waitForSelector('.gname', { timeout: 20000 }); await other.waitForTimeout(500);
+    const body = (await other.evaluate(() => document.body.innerText)).replace(/\s+/g, ' '), title = await other.title();
+    check(`${kind}: the link page shows ${who}`, body.includes(who) && title.includes(who) && clean(body) && clean(title), `${title} | ${body.slice(0, 200)}`);
+    await snap(`link-${kind}`, other); await other.close();
+    await page.keyboard.press('Escape'); await sleep(300);
+  };
+  try {
+    // ---- a game against a person's bot, played and resigned
+    const hits = []; await mock(page, hits);
+    // (Today drops the old note, here and in the database; no screen ever shows it, dropped or not)
+    await open(page, 'today', 3000);
+    await until(() => !JSON.stringify(db.data.meta).includes('otb-coach-old'), 20000);
+    check('the old note from a coach game is dropped', !(await page.evaluate(() => window.__ct.S.meta.devs?.old)) && !JSON.stringify(db.data.meta).includes('otb-coach-old'), JSON.stringify(db.data.meta).slice(0, 300));
+    await open(page, `person-cc-${USER}`, 1000);
+    await page.waitForSelector('#pbplay', { timeout: 90000 });
+    for (const [g, v] of [['color', 'w'], ['mode', 'exam']]) await page.click(`.chips[data-g="${g}"] button[data-v="${v}"]`);
+    if (await page.$('.chips[data-g="clock"] button[data-v="off"]')) await page.click('.chips[data-g="clock"] button[data-v="off"]');
+    await page.click('#pbplay'); await myTurn(page);
+    await play(page, 6, true);
+    await sleep(2500);
+    const before = (await writes()).length;
+    await resign(page);
+    const b = await page.$$eval('#gact button', x => x.map(y => [y.id, !y.matches('.alt, .quiet')]));
+    check('bot end screen: review is the one main button', b.filter(x => x[1]).length === 1 && b.some(x => x[0] === 'greviewend' && x[1]), JSON.stringify(b));
+    const mains = await page.$$eval('#view :is(button, a.btnlink)', x => x.filter(y => y.getClientRects().length && !y.matches('.alt, .quiet, .linklike, .item, .x, .icon, .tmb') && !y.closest('.topbar, .chips, .tmenu, .board, .cm-chessboard, .ckrow')).map(y => y.id || y.textContent.trim()));
+    check('bot end screen: one main button on the page', mains.length === 1 && mains[0] === 'greviewend', JSON.stringify(mains));
+    check('bot end screen: no sideways scroll', (await noHorizontalScroll(page)).ok);
+    await snap('bot-end'); await page.screenshot({ path: join(dir, `coachkeep-bot-end-full-${dev}.png`), fullPage: true });
+    await until(() => docs().length === 1 && !docs()[0].pending);
+    await sleep(8000);
+    const w = (await writes()).slice(before);
+    console.log(`     ${dev} Firestore writes from resigning to the kept game analysed: ${w.length}: ${JSON.stringify(w)}`);
+    check('the bot game is kept once', docs().length === 1 && docs()[0].coach?.bot === 'cc' && docs()[0].opp === USER, JSON.stringify(docs().map(x => [x.id, x.coach, x.pending])));
+    // ---- its review, and sharing it
+    await page.click('#greviewend'); await sleep(900);
+    const rid = (await page.evaluate(() => location.hash)).slice(6, -5);
+    await page.waitForFunction(() => /\d/.test(document.querySelector('#rv-acc')?.textContent || ''), null, { timeout: 180000 }); await sleep(1500);
+    await shared('bot', [USER]);
+    // ---- "Review again": every key moment answered (Show me), Done, then opened again
+    await open(page, `game-${rid}`, 2500);
+    if (await page.$('#krgo')) await page.click('#krgo');
+    for (let k = 0; k < 40 && !(await page.locator('#krdone').isVisible()); k++) {
+      const step = page.locator('#show:visible, #hint:visible:not([disabled])').first();
+      if (await step.count()) await step.click(); else await page.locator('#act button:visible:not([disabled])').last().click({ timeout: 5000 }).catch(() => {});
+      await sleep(1200);
+    }
+    if (await page.locator('#krdone').isVisible()) await page.click('#krdone');
+    await sleep(1500);
+    await open(page, `game-${rid}`, 2500);
+    const go = await page.evaluate(() => document.querySelector('#krgo')?.textContent.trim() || '');
+    check('a kept game gone through offers "Review again"', go === (en ? 'Review again' : 'סקירה נוספת'), `${go} | ${(await page.evaluate(() => document.querySelector('#view').innerText)).replace(/\s+/g, ' ').slice(0, 200)}`);
+    if (go) {
+      await page.click('#krgo'); await sleep(2500);
+      check('"Review again" opens a moment', !(await page.$('#krgo')) && !!(await page.$('#view #b')), (await page.evaluate(() => document.querySelector('#view').innerText)).slice(0, 200));
+      await snap('review-again');
+    }
+    // ---- one game against the coach ended in two tabs: A resigns, B plays on and resigns
+    await open(page, 'play', 1000);
+    await page.waitForSelector('#go', { timeout: 30000 });
+    for (const [g, v] of [['color', 'w'], ['mode', 'exam'], ['clock', 'off']]) await page.click(`.chips[data-g="${g}"] [data-v="${v}"]`);
+    await page.click('#go'); await myTurn(page); await play(page, 5);
+    const two = await ctx.newPage(), errs2 = errors(two);
+    await open(two, 'play', 1500); await two.click('#resume'); await myTurn(two);
+    const played = await page.evaluate(() => window.__ct.S.meta.coach?.games || 0);
+    await resign(page);
+    await until(() => docs().length === 2 && docs().every(x => !x.pending));
+    const short = docs().find(x => !x.coach.bot);
+    await two.bringToFront(); await play(two, 2); await resign(two);
+    await two.click('#greviewend'); await two.waitForTimeout(900);
+    await two.waitForFunction(() => /\d/.test(document.querySelector('#rv-acc')?.textContent || ''), null, { timeout: 180000 });
+    await until(() => docs().some(x => !x.coach.bot && !x.pending && x.san.length > short.san.length && x.ev.length === x.san.length + 1));
+    const long = docs().find(x => !x.coach.bot);
+    const inB = await two.evaluate(id => { const S = window.__ct.S, g = S.byId[id] || S.queue.find(x => x.id === id); return g && g.san.length; }, long.id);
+    check('two tabs: one document, holding the longer ending', docs().length === 2 && long.id === short.id && long.san.length >= short.san.length + 3 && inB === long.san.length, JSON.stringify({ n: docs().length, short: short?.san.length, long: long?.san.length, inB }));
+    const count = await two.evaluate(() => window.__ct.S.meta.coach?.games || 0);
+    check('two tabs: the record counts one game', count === played + 1, `${played} -> ${count}`);
+    await snap('two-tabs', two);
+    await two.close();
+    await open(page, 'games', 3000);
+    const rows = await page.$$eval('#view a[href^="#game-"]', a => a.map(x => x.innerText.replace(/\s+/g, ' ')));
+    check('the list has the two kept games, once each', rows.length === 2 && rows.some(r => r.includes(W.coach)), JSON.stringify(rows));
+    await snap('list-two');
+    // ---- sharing the coach's game
+    const crid = await page.evaluate(id => window.__ct.S.coachGames.find(g => g.id === id)?.rid, long.id);
+    await open(page, `game-${crid}-full`, 2500);
+    await page.waitForFunction(() => /\d/.test(document.querySelector('#rv-acc')?.textContent || ''), null, { timeout: 180000 }); await sleep(800);
+    await shared('coach', ['Stockfish', 'Maia']);
+    check('no page errors (bot game, sharing, two tabs)', ![...errs.list, ...errs2.list].filter(e => !/Failed to load resource|ERR_FAILED/.test(e)).length, [...errs.list, ...errs2.list].join(' | '));
+  } catch (e) {
+    check('the bot and two-tab part ran to the end', false, e.message.split('\n')[0]); await snap('crash2').catch(() => {});
+  }
+  await close(); db.close();
+}

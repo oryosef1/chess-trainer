@@ -1,0 +1,54 @@
+# The coach's words in Play the coach
+
+After a mistake the coach says at most two short sentences, then the demo on the board shows the line. `js/coachwords.js` (pure) writes them.
+`tests/coachcheck.mjs` checks them: a second reader with its own code that proves or refutes every sentence on the board.
+
+## The two boxes
+
+"Why X doesn't work" (`coachWhy`, while the retry is open) says only what is wrong with X. It never names the better move. In order:
+
+1. a mate missed or allowed, or a move that ends the game in a draw (stalemate, neither side can mate);
+2. a pawn of his that becomes a queen, and does not in the better line;
+3. a win X missed, only as a hint: "There was something to win here: look at the captures and checks first." Said when the better move is a
+   capture or a check, X did not take the same piece, and what X loses is not nearly as large. It never says what there is to win;
+4. material his line wins: the tactic that starts it (a trapped or pinned piece, a piece he simply takes, a fork, a discovered attack), else his
+   first reply; then what the line wins;
+5. one positional fact, only when the line loses no material and X cost at most a pawn and a half;
+6. what his best answer takes or attacks;
+7. else his best answer and how you stand, in one sentence (when the word is the same before and after, it says which way it moved).
+
+"Why Y was better" (`coachBetter`, only after X is kept) says what Y does, when that can be proved, then what was wrong with X. Beside
+what Y wins or keeps safe: "g3 gives your king an escape square" (X allows a mate) and "It takes away his idea: Rxg2+ is no longer possible" (his
+reply was there before X, costs a piece or more, and cannot be played after Y).
+
+## What counts as won or lost
+
+- Material is counted on the board at a quiet point of the line, against the start, within fourteen half-moves with X counted (up to four more
+  while captures go on). Quiet: no check, no pawn about to queen, and no capture that wins something by exchange, for either side. A line that
+  stops on the capture of a piece, with no answer shown, has no count; a pawn taken so is left out. What is given
+  back later is not counted, and neither is a gain whose taker can itself be taken at the end.
+- A count is named only when the evaluation bears it out (to about a pawn; wider when the game is already decided). Else it is not named.
+- What also happens after the better move is not blamed on X.
+- A tactic is named only when the line carries it out.
+- "Can be taken" and "takes your X" need something won on that square by exchange: a guarded piece, or half of a trade, is not named.
+- A win smaller than a piece that the evaluation does not show is not named: the other side takes it back.
+- What the better line gives up as well (castling) is not blamed on X.
+- His capture that only takes back what X took is not called a piece taken.
+
+## The positional facts
+
+Castling lost (queens on), a knight of his on an outpost, the pawn gone from in front of your king, his rook on your second rank, a passed pawn
+for him, a pawn doubled or isolated, the bishop pair given up. A fact must be there by his second answer, stay to the end of the line, and be at
+no point of the best line. Said "After X" when X itself does it, else "In the line after X".
+
+## Rules for changing it
+
+- Every sentence is true on the board. If a rule can print a false one, change the rule. If nothing is provable, say less.
+- A new kind of sentence needs its own proof in `tests/coachcheck.mjs`: a sentence the checker cannot read fails. The checker shares no code
+  with `js/coachwords.js`, so do not make it agree by copying the rule.
+- After a change run the checker over many positions from games, not only over `tests/coach-fixture.mjs` (built-in games and made-up boards):
+  0 failures. Then read fresh boxes by eye: the checker proves that a sentence is true, not that it is the point.
+- Each fact has a position that shows it and a near miss that does not (`tests/coachwords.test.mjs`).
+- Hebrew: `js/i18n-he-coach.js`; the sentences that end with what a line wins are frames in `js/i18n-he-facts.js`.
+
+Game reviews and the other screens keep their own words (`js/explain.js`).

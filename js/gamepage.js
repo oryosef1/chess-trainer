@@ -4,10 +4,10 @@ import { read } from './gamelink.js';
 import { Board } from './board.js';
 import { LICHESS } from './pgn.js';
 
-const EN = { title: 'A chess game', first: 'Start', prev: 'Back', next: 'Forward', last: 'End', flip: 'Flip board', lichess: 'Analyze on Lichess', white: 'White', black: 'Black', moves: 'Moves',
+const EN = { title: 'A chess game', first: 'Start', prev: 'Back', next: 'Forward', last: 'End', flip: 'Flip board', lichess: 'Analyze on Lichess', white: 'White', black: 'Black', coach: 'Coach', bot: 'Bot', moves: 'Moves',
   bad: 'This link does not open', badSub: 'Part of it is missing. Ask for the link again and open all of it.',
   brilliant: 'Brilliant', great: 'Great', best: 'Best', excellent: 'Excellent', good: 'Good', book: 'Book', forced: 'Forced', inaccuracy: 'Inaccuracy', mistake: 'Mistake', miss: 'Miss', blunder: 'Blunder' };
-export const HE = { title: 'משחק שחמט', first: 'התחלה', prev: 'אחורה', next: 'קדימה', last: 'סוף', flip: 'הפוך לוח', lichess: 'נתח ב־Lichess', white: 'לבן', black: 'שחור', moves: 'מסעים',
+export const HE = { title: 'משחק שחמט', first: 'התחלה', prev: 'אחורה', next: 'קדימה', last: 'סוף', flip: 'הפוך לוח', lichess: 'נתח ב־Lichess', white: 'לבן', black: 'שחור', coach: 'מאמן', bot: 'בוט', moves: 'מסעים',
   bad: 'הקישור לא נפתח', badSub: 'חסר בו חלק. תבקש את הקישור שוב ותפתח את כולו.',
   brilliant: 'מבריק', great: 'נהדר', best: 'הכי טוב', excellent: 'מצוין', good: 'טוב', book: 'תיאוריה', forced: 'כפוי', inaccuracy: 'אי־דיוק', mistake: 'טעות', miss: 'החמצה', blunder: 'טעות גסה' };
 // the app's own language where he uses the app, else the phone's
@@ -24,6 +24,7 @@ let g = null, board = null, cur = 0, flip = false;
 function open() {
   g = read((/[#&]g=([^&]*)/.exec(location.hash) || [])[1] || ''); if (board) board.destroy(); board = null; cur = 0; root.textContent = '';
   if (!g) { document.title = W.title; root.className = 'gbad'; root.append(el('h1', '', W.bad), el('p', 'soft', W.badSub)); return; }
+  for (const k of ['white', 'black']) if (g[k] === 'Coach' || g[k] === 'Bot') g[k] = W[g[k].toLowerCase()]; // (a game against the coach or a bot, js/pgn.js botName)
   flip = g.flip; root.className = 'gview';
   document.title = g.white || g.black ? `${g.white || W.white} – ${g.black || W.black}` : W.title;
   const head = el('p', 'ghead note'), side = el('div', 'gside'), left = el('div', 'gboard'), nav = el('div', 'nav'), moves = el('div', 'gmoves'), foot = el('div', 'gfoot');

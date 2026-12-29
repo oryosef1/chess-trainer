@@ -16,7 +16,7 @@ export const currentProfile = () => { try { return localStorage.getItem('profile
 export function switchProfile(id) { try { localStorage.setItem('profile1', id); } catch (e) { /* no storage */ } }
 import * as fb from './fb.js';
 import { PAGE_START, nextPageSize } from './pagesize.js';
-import { apartFrom, equalDoc, mergeCards, mergeMeta, same } from './merge.js';
+import { apartFrom, coachBeats, equalDoc, mergeCards, mergeMeta, same } from './merge.js';
 import { mergeOwn, isOwnDoc } from './own.js';
 export let user = null;
 // Signed in with Google: progress lives in Firestore under users/<uid>/data/...
@@ -912,15 +912,16 @@ export const refuseWrites = f => { refuses = f; };
 // never replaces a finished copy. (id -> { e, g }; one of a profile erased or restored since, another epoch, does not count)
 const waitKey = () => cacheKey('otbwait:' + (user ? user.uid : ''));
 const waitChange = change => dbUpdate([waitKey()], ([r]) => { const m = r || {}; change(m); return [[waitKey(), m]]; }).catch(() => false);
-export const keepWaiting = g => waitChange(m => { m[g.id] = { e: epochOf(journalBase), g: JSON.parse(JSON.stringify(g)) }; });
-export const dropWaiting = id => waitChange(m => { delete m[id]; });
+// (the other tab may wait with a longer ending of the same coach game: that one stays, and a write of the shorter one does not take it off the list)
+export const keepWaiting = g => waitChange(m => { const e = epochOf(journalBase); if (m[g.id]?.e === e && coachBeats(m[g.id].g, g)) return; m[g.id] = { e, g: JSON.parse(JSON.stringify(g)) }; });
+export const dropWaiting = (id, sent = null) => waitChange(m => { if (!(sent && coachBeats(m[id]?.g, sent))) delete m[id]; });
 export async function waitingGames() {
   try { const [r] = await dbRead([waitKey()]); return Object.values(r || {}).filter(x => x.e === epochOf(journalBase)).map(x => x.g); } catch (e) { return []; }
 }
 export function put(coll, id, body) {
   if (!ready || refuses(coll, id)) return Promise.resolve();
   const b = JSON.parse(JSON.stringify({ ...body, v: SCHEMA }));
-  if (mode !== 'db') { mem[coll][id] = b; return Promise.resolve(); }
+  if (mode !== 'db') { if (!(coll === 'games' && coachBeats(mem[coll][id], b))) mem[coll][id] = b; return Promise.resolve(); }
   removed.delete(coll + '/' + id);
   if (coll === 'games' && b.otb && !b.pending) return hold(coll + '/' + id, id, b);
   if (!b.pending) deferred.delete(coll + '/' + id); // (a checkpoint kept here is older than this)
@@ -938,6 +939,8 @@ export function put(coll, id, body) {
 // A finished typed game goes the same way (put -> hold): another device may have typed and finished it. Only a finished copy with the same side,
 // result, name and time counts as this device's own and is replaced. Until the server has it, it is in the device's waiting list too.
 // Both wait for the writes the SDK still holds: a delete sent after them would remove what they wrote.
+// A coach game ended twice (merge.js coachBeats): the longer ending replaces the shorter, finished or not, and never the other way -> { longer: true }
+// when the stored longer one is still being analysed.
 const isPend = d => !!(d && (d.__json ? JSON.parse(d.__json).pending : d.pending));
 const deferred = new Map(), staleHooks = new Set();
 let flushTimer = null, flushing = false;
@@ -947,8 +950,12 @@ async function transactPending(coll, id, body) {
   if (refuses(coll, id)) return { gone: true };
   if (body.otb && fb.waitForPendingWrites) await withTimeout(fb.waitForPendingWrites(), 15000, 'Saving ' + id);
   const own = d => !body.pending && body.otb && ['color', 'result', 'opp', 'end'].every(k => unpackDoc(d)[k] === body[k]);
-  const r = await withTimeout(base.collection(coll).doc(id).transact(d => (refuses(coll, id) || (d && !isPend(d) && !own(d)) ? null : packDoc(body))), 15000, 'Saving ' + id);
-  return r.wrote ? { saved: true } : refuses(coll, id) ? { gone: true } : { finished: adopt(r.data) };
+  const keeps = d => { if (body.coach) { const o = unpackDoc(d); if (coachBeats(body, o)) return false; if (coachBeats(o, body)) return true; } return !isPend(d) && !own(d); };
+  const r = await withTimeout(base.collection(coll).doc(id).transact(d => (refuses(coll, id) || (d && keeps(d)) ? null : packDoc(body))), 15000, 'Saving ' + id);
+  if (r.wrote) return { saved: true };
+  if (refuses(coll, id)) return { gone: true };
+  const stored = adopt(r.data);
+  return stored.pending ? { longer: true } : { finished: stored };
 }
 function hold(key, id, b) {
   deferred.set(key, b); keepWaiting(b); flushDeferred();
@@ -963,7 +970,7 @@ async function flushDeferred() {
     for (const [key, body] of [...deferred]) {
       const [coll, id] = [key.slice(0, key.indexOf('/')), key.slice(key.indexOf('/') + 1)];
       let r; try { r = await transactPending(coll, id, body); } catch (e) { if (fatal(e)) deferred.delete(key); break; } // (still away: the rest wait too)
-      if (deferred.get(key) === body) { deferred.delete(key); if (body.otb && !body.pending) dropWaiting(id); }
+      if (deferred.get(key) === body) { deferred.delete(key); if (body.otb && !body.pending) dropWaiting(id, body); }
       if (r.saved && body.otb) base.collection(coll).doc(id).get?.().catch(() => {}); // (a transaction leaves the SDK's local copy as it was)
       if (r.finished) for (const f of staleHooks) { try { f(coll, id, r.finished); } catch (e) { /* a hook must not stop the flush */ } }
     }
@@ -978,7 +985,7 @@ export async function putPending(coll, id, body) {
   if (refuses(coll, id)) return { gone: true };
   removed.delete(coll + '/' + id);
   const b = JSON.parse(JSON.stringify({ ...body, v: SCHEMA, pending: true }));
-  if (mode !== 'db') { const d = mem[coll][id]; if (d && !isPend(d)) return { finished: JSON.parse(JSON.stringify(d)) }; mem[coll][id] = b; return { saved: true }; }
+  if (mode !== 'db') { const d = mem[coll][id]; if (d && !isPend(d) && !coachBeats(b, d)) return { finished: JSON.parse(JSON.stringify(d)) }; mem[coll][id] = b; return { saved: true }; }
   const key = coll + '/' + id;
   const older = () => !deferred.has(key) || deferred.get(key).pending; // (a finished copy held meanwhile is newer: it stays)
   try {

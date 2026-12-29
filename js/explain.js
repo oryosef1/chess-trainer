@@ -177,7 +177,9 @@ export function narrate(fen, pv, me, maxPlies = 16, credit = '') {
   // the closing words name the trade ("you get only a pawn for your bishop"), never a bare net count; part of the story: dropped with it
   if (out.loss >= 1) {
     const t = surer(tradeOf(fen, pv, me, maxPlies, credit), held);
-    out.lines.push((t.promo || inLine(t, fen, pv, me, credit)) && endWords(t, !!credit) || 'In the end he wins material.'); out.storyLen++;
+    const named = t.promo || inLine(t, fen, pv, me, credit);
+    out.words = named && wonWords(t) || 'material'; // (the closing sentence's amount alone, for whoever says the point without the story)
+    out.lines.push(named && endWords(t, !!credit) || 'In the end he wins material.'); out.storyLen++;
   }
   return out;
 }
@@ -521,7 +523,7 @@ export function explainBetter({ fenBefore, best, betterLine, betterEval, me, aft
   out.push(`The line ${line.join(' ')} leaves you ${cmp}.`);
   return out;
 }
-export { answerLine as _answerLine };
+export { answerLine as _answerLine, missedText as _missedText };
 
 // Words for an evaluation, from White's point of view (lines are stored in White's view).
 export function evalWords(line) {

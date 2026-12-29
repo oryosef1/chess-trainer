@@ -49,6 +49,23 @@ export function mergeReview(ours, theirs) {
 }
 export const mergeItem = (ours, theirs) => (isOwnDoc(ours) || isOwnDoc(theirs) ? mergeOwn(ours, theirs) : itemWins(theirs, ours) ? theirs : ours);
 
+// ---- one coach game ended twice (two tabs on one unfinished game, docs/specs/2026-12-30-coach-games-kept.md) ----
+// Both endings have the game's id. The longer one is the game; two of one length with other moves: the later. -> true when `a` takes `b`'s place
+export const coachBeats = (a, b) => !!(a && b && a.coach && b.coach && a.san && b.san) && (a.san.length !== b.san.length ? a.san.length > b.san.length : a.end > b.end && a.san.join(' ') !== b.san.join(' '));
+// What an ending adds to the coach's record: a game counts once, and the ending that takes the other's place takes its result's place too.
+// seen (this device's last games, both tabs read it): [{ id, coach, san, end, score, rec }] -> { rec, seen, first }
+export function countCoach(rec, seen, { id, san, end, score, mine = true }) {
+  const key = s => (s === 1 ? 'wins' : s === 0 ? 'losses' : 'draws'), mark = { id, coach: true, san, end, score }, old = seen.find(x => x.id === id), out = { ...rec };
+  if (old && !coachBeats(mark, old)) return { rec: out, seen, first: false };
+  if (mine) { // (not a game against a person's bot: that one is not on the coach's record)
+    if (!old) out.games++;
+    else { if (out.games < old.rec.games) Object.assign(out, old.rec); out[key(old.score)] = Math.max(0, out[key(old.score)] - 1); } // (the other tab's count may not have arrived)
+    out[key(score)]++;
+  }
+  const { games, wins, draws, losses } = out;
+  return { rec: out, seen: [...seen.filter(x => x.id !== id), { ...mark, rec: { games, wins, draws, losses } }].slice(-20), first: !old };
+}
+
 // ---- the settings document (S.meta) ----
 // Fields that count (both sides' work adds up: new - base from each side) and fields that only grow (the better of the two). A per-day map
 // (hist) and a per-id map (devs) merge key by key, a list of ids (converted, fzFixed, rookDone, bossBeaten, convBad, puz.seen ...) joins. What is

@@ -1,0 +1,58 @@
+// The second reader (tests/coachcheck.mjs) over the coach's words: every sentence printed for the kept positions is proved on the board, and the
+// reader itself is held to a list of sentences known to be false, each on a position where an earlier version of the words, or a near miss, said it.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+const { coachWhy, coachBetter } = await import('../js/coachwords.js');
+const { check } = await import('./coachcheck.mjs');
+const { BOXES } = await import('./coach-fixture.mjs');
+const read = (k, kind, lines) => check({ ...BOXES[k], fen: BOXES[k].fenBefore, kind, lines });
+
+test('every sentence of the kept positions is proved', () => {
+  for (const [k, x] of Object.entries(BOXES)) for (const [kind, lines] of [['why', coachWhy(x).lines], ['better', coachBetter(x)]])
+    assert.deepEqual(read(k, kind, lines).wrong, [], `${k} ${kind}`);
+});
+
+const FALSE = [
+  // [position, box, the sentences, what must be found]
+  ['P1', 'why', ['After Rdg5, your bishop on d6 can be taken.', 'He captures it with Qxe6+, and the line wins him a bishop for a pawn.'], /does not take it/],
+  ['P1', 'why', ["Your bishop on e6 was already under attack, and Rdg5 didn't deal with it.", 'He captures it with Qxe6+, and the line wins him a rook.'], /but the board shows/],
+  ['P2', 'why', ['After Bxc3, his line wins him a queen for a rook.'], /but the board shows/],
+  ['P4', 'why', ['Nxe4 wins a bishop and a pawn.'], /while the retry is open/],
+  ['P4', 'why', ['After Qh5+, his line wins him a pawn.', 'There was a pawn to win.'], /cannot read/],
+  ['P5', 'why', ['His best answer is Be7; you are still losing, and now by more.'], /his best answer is Bf5/],
+  ['P5', 'why', ['His best answer is Bf5, and after it you are losing, instead of about equal.'], /you were losing/],
+  ['P7', 'why', ['In the line after Bxf3, your pawns are doubled, on a7 and a6.'], /doubled/],
+  ['P8', 'better', ['Bg7 keeps your rook on a8 safe.'], /keeps your rook on a8/],
+  ['R2', 'why', ['The line wins him a queen.'], /but the board shows/],
+  ['R7', 'why', ['After exd5, Qxd5+ is a double attack: it hits your knight on c5 and king on d7.'], /is not there/],
+  ['R8', 'why', ['After Kg8, Nxc7+ is a pawn fork: it hits your rook on e8 and rook on a8.'], /does not make a pawn fork/],
+  ['R4b', 'why', ['The line wins him two pawns.'], /pieces are named in a line with a new queen|but the board shows|no quiet end/],
+  ['S1', 'why', ['The line wins him eight pawns.'], /cannot read the amount|no quiet end|but the board shows/],
+  ['S2', 'why', ['He answers Qa3, and later Qxd1 takes your queen on d1.', 'The line wins him a queen for a pawn.'], /only traded/], // (his queen is taken back)
+  ['K6', 'why', ['After c6 you can no longer castle.'], /castl|the move played is/],
+  ['N58', 'why', ['The line wins him three pawns.'], /but the board shows/], // (the line stops on a capture whose answer is not shown)
+  ['N6', 'why', ['After Bc5, your knight on c2 can be taken.'], /nothing is won on c2/], // (a bishop guards it: that is only a trade)
+  ['N26', 'why', ['After Kd7 you can no longer castle.'], /castl/], // (the best line walks the king to d7 too)
+  ['N5', 'better', ['Qd2 wins a pawn.'], /comes out at 0/], // (he takes one back)
+  ['N16', 'why', ['The line wins him a rook.'], /but the board shows/],
+  ['N34', 'better', ['Rxd2+ takes his bishop with check.'], /it does not/],
+  ['N40', 'better', ['Rd1 gives your king an escape square.'], /the better move is g3/],
+  ['N45', 'better', ['It takes away his idea: Bxd5 is no longer possible.'], /still possible/],
+  ['K6', 'why', ['He answers Qg6, and later Rxd3 takes your bishop on d3.'], /Rxd3/], // (half of a trade)
+  ['T5', 'why', ['He answers Re8+, and then Qxe8+ takes your rook on e8.', 'The line wins him a rook.'], /only takes back/], // (the rook he wins is the one on d5)
+  ['T42', 'why', ['He answers Be6, and later fxg6 takes your pawn on g6.', 'The line wins him a pawn.'], /only takes back/], // (the pawn he wins is the one on b3)
+  ['K7', 'why', ['The line wins him two knights for a rook.'], /./], // (the line stops in the middle)
+];
+test('a false or unreadable sentence is found', () => {
+  for (const [k, kind, lines, what] of FALSE) assert.match(read(k, kind, lines).wrong.join('\n'), what, `${k}: ${lines.join(' ')}`);
+});
+
+test('three sentences are too many', () => assert.match(read('P5', 'why', Array(3).fill('His best answer is Bf5; you are still losing, and now by more.')).wrong.join(), /more than two/));
+
+test('a true small point while the line loses real material misleads', () => {
+  const lone = coachWhy(BOXES.P6).lines.slice(0, 1); // the attack on the queen, without the queen and the rook that go
+  assert.match(read('P6', 'why', lone).wrong.join(), /a small point is named/);
+});
+
+test('a loss that is there and not said is reported', () => assert.equal(read('P6', 'why', ['His best answer is Nf3, and after it you are losing.']).silent, true));
