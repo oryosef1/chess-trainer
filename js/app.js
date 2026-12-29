@@ -11407,8 +11407,8 @@ function coachGame({ color, mode, asks: picked = null, clock = null, resume = nu
   const say = (t, cls = '') => { $('#msg').className = 'msg ' + cls; $('#msg').textContent = t; };
   const prompt = t => { $('#prompt').textContent = t; };
   // While a question waits: a frame round the board, and the question in its own box. A tap on the board answers (`answer`); a drag is no
-  // answer, it says so (`nudge`) and flashes the box once. -> closes it all
-  const openBox = (answer, nudge) => {
+  // answer, and neither is a tap on a square with no piece of `whose` colour: it says so (`nudge`) and flashes the box once. -> closes it all
+  const openBox = (answer, nudge, whose) => {
     const box = $('#qbox'), label = $('#qlabel'), note = $('#qnudge'), wrap = $('.boardwrap', view), el = $('#b');
     box.className = 'helpbox askbox'; label.hidden = false; wrap.classList.add('asking');
     // the frame: its own layer above the squares, so a redraw of the board keeps it; half of the stroke falls outside
@@ -11419,11 +11419,13 @@ function coachGame({ color, mode, asks: picked = null, clock = null, resume = nu
     const down = e => { from = [e.clientX, e.clientY]; dragged = false; };
     const up = e => {
       dragged = !!from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 12; from = null;
-      if (!dragged) return;
+      if (dragged) remind();
+    };
+    const remind = () => {
       note.textContent = nudge; box.classList.remove('flash'); void box.offsetWidth; box.classList.add('flash');
     };
     el.addEventListener('pointerdown', down); el.addEventListener('pointerup', up);
-    const off = board.onTap(sq => { if (!dragged) answer(sq); });
+    const off = board.onTap(sq => { if (dragged) return; const p = pieceOn(board.fen(), sq); if (p && p.color === whose) answer(sq); else remind(); });
     return () => { off(); el.removeEventListener('pointerdown', down); el.removeEventListener('pointerup', up); box.className = ''; label.hidden = true; note.textContent = ''; wrap.classList.remove('asking'); frame.remove(); };
   };
   const movesLine = () => { $('#pmoves').textContent = hist.slice(1).map((h, i) => (i % 2 === 0 ? `${i / 2 + 1}. ` : '') + h.san).join(' '); };
@@ -11639,7 +11641,7 @@ function coachGame({ color, mode, asks: picked = null, clock = null, resume = nu
       const restore = () => { $('#exp').replaceChildren(...shown); [$('#msg').textContent, $('#msg').className] = msg; resignBar(); resolve(); };
       prompt(mate1 ? 'He threatens mate in one. Tap the piece that gives it.' : 'He threatens something. Tap the piece in danger.');
       $('#gact').innerHTML = '<button type="button" class="alt" id="showask">Show me</button>';
-      const close = openBox(sq => answer(sq), mate1 ? 'First the question: tap the piece that gives mate, or Show me.' : 'First the question: tap the piece in danger, or Show me.');
+      const close = openBox(sq => answer(sq), mate1 ? 'First the question: tap the piece that gives mate, or Show me.' : 'First the question: tap the piece in danger, or Show me.', mate1 ? (color === 'w' ? 'b' : 'w') : color);
       openAsk = () => { openAsk = null; close(); restore(); return false; };
       $('#showask').onclick = () => answer(null);
       function answer(sq) { // sq null: "Show me" (asked, not spotted; no verdict and no sound)
@@ -11673,7 +11675,7 @@ function coachGame({ color, mode, asks: picked = null, clock = null, resume = nu
     say('After your move, can he win something? Tap the piece of yours he can take or win, or tap Safe.');
     $('#gact').innerHTML = '<button type="button" id="safe">Safe</button>';
     let done = false;
-    const close = openBox(sq => { const p = pieceOn(after, sq); if (p && p.color === color) answer(sq); }, 'First the question: tap your piece he can take, or Safe.');
+    const close = openBox(sq => answer(sq), 'First the question: tap your piece he can take, or Safe.', color);
     $('#safe').onclick = () => answer(null);
     openAsk = () => { // "Stop asking" with the check open: the move is played, unchecked
       openAsk = null; done = true; close(); say(''); resignBar();

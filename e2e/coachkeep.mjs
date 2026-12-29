@@ -234,7 +234,10 @@ async function questions({ url, browser, phone, lang, dev, check, dir }) {
     await english('spotted'); await gone('spotted'); await snap('spotted');
     await page.click('#cont'); await ready();
 
-    await cont(HANGS); await question(); await tap('a1');
+    await cont(HANGS); await question();
+    await page.click('#b rect[data-square="e4"]', { force: true }); await sleep(300); // (his pawn, no answer to "the piece in danger")
+    check('ask: a tap on his piece is no answer, it says what to tap', await has('#showask') && !(await has('#cont')) && !!(await txt('#qnudge')), await txt('#qnudge'));
+    await tap('a1');
     check('ask: a wrong tap is not', await counted() === '0/1 few' && (!en || await txt('#msg') === 'Not quite.'), `${await counted()} ${await txt('#msg')}`);
     await english('wrong'); await snap('wrong');
     await page.click('#cont'); await ready();
@@ -256,7 +259,10 @@ async function questions({ url, browser, phone, lang, dev, check, dir }) {
     await cont(MATE); await question(); await tap('c5');
     check('ask: the other mating piece is right too', await counted() === '1/1 few' && (!en || (await txt('#msg') === 'Spotted.' && await txt('#exp') === 'He threatens Bxf2, checkmate.')), `${await counted()} ${await txt('#msg')} ${await txt('#exp')}`);
     await english('mate spotted');
-    await cont(MATE); await question(); await tap('c6');
+    await cont(MATE); await question();
+    await page.click('#b rect[data-square="e2"]', { force: true }); await sleep(300); // (his own pawn, no answer to "the piece that gives it")
+    check('ask: a tap on your own piece is no answer to the mate question', await has('#showask') && !(await has('#cont')) && !!(await txt('#qnudge')), await txt('#qnudge'));
+    await tap('c6');
     check('ask: a wrong piece on a mate in one', await counted() === '0/1 few' && (!en || (await txt('#msg') === 'Not quite.' && await txt('#exp') === 'He threatens Qxf2, checkmate.')), `${await counted()} ${await txt('#msg')} ${await txt('#exp')}`);
     await english('mate wrong'); await snap('mate-wrong');
 
