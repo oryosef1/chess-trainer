@@ -30,6 +30,14 @@ after them, and nothing you were not shown is ever asked. Saving nothing would t
 
 "Continue it" keeps the line being taught (`teach` and `learned` in the saved game).
 
+## Show me a move
+
+After the book, up to your move 15, the ⋯ menu has "Show me a move", for when you have no idea what to do. It shows the engine's best move
+("Best move: Nf3." and a green arrow) with one sentence: what the move does when the board proves it (`explainBetter`), else only how you
+stand. Play it or anything else: the move you make there gets no blunder stop, no mistake note and no danger check, and the clock waits
+until you have moved. It is a menu row and not a button beside "Resign…", which is already the page's quiet button (the UI plan's one main
+and one quiet).
+
 ## Unchanged
 
 Exam mode, games against a person's bot, a player with no repertoire, and the danger check of "Thinking routine" (none on book moves). A
@@ -37,4 +45,4 @@ taught move is never called a blunder or a mistake.
 
 ## Tests
 
-`tests/coachteach.test.mjs`; `e2e/coachteach.mjs` (the whole line, the same cards and marker as the lesson, leaving early, a reload, Black).
+`tests/coachteach.test.mjs`; `e2e/coachteach.mjs` (the whole line, the same cards and marker as the lesson, leaving early, a reload, Black, "Show me a move").

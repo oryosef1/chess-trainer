@@ -11360,7 +11360,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     return true;
   }
   async function engineTurn(res = null) {
-    busy = true;
+    busy = true; hintRow(false);
     const top = hist[hist.length - 1];
     let u = null, pr = null;
     if (persona) { pr = await persona.move(hist.map(h => h.fen), gone); if (gone() || !pr) return; u = pr.uci; } // a person's bot: his book, then Maia at his level (js/persbotui.js)
@@ -11427,8 +11427,25 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     }
     prompt(bookHere ? (bookHere.teach && bookHere.teach.some(P => pieceItem(P)) ? 'Your move: you know this line.' : 'Your move: this is in your repertoire.') : 'Your move.');
     if (teach) showTeach();
+    hintRow(teaching && !bookHere && myMoves() < 15);
     busy = false; retryUsed = false;
     board.enable(color);
+  }
+  // After the book, in his first 15 moves, the menu offers the engine's move: for when he has no idea and would resign.
+  // The move he makes after asking is not checked (docs/specs/2026-12-29-coach-teaches.md)
+  let hintedAt = null; // the position he asked about
+  const hintRow = on => { menuAdd(view, [on && ['showme', 'Show me a move']]); if (on) $('#showme').onclick = showMove; };
+  function showMove() {
+    if (busy || ended || !mine || !mine.l.length) return;
+    const fen = hist[hist.length - 1].fen, best = mine.l[0].pv[0];
+    const mv = new Chess(fen).move({ from: best.slice(0, 2), to: best.slice(2, 4), promotion: best[4] || 'q' });
+    // what the move does, as far as the board proves it; else only how he stands
+    const why = explainBetter({ fenBefore: fen, best, betterLine: mine.l[0].pv, betterEval: mine.l[0], me: color }).find(t => !/^The line /.test(t)) || `${evalWords(mine.l[0])}.`;
+    hintedAt = fen; teachNow = true; stopClock();
+    prompt(`Best move: ${mv.san}.`); say('');
+    $('#hintwhy')?.remove(); $('#exp').insertAdjacentHTML('afterbegin', `<p id="hintwhy">${esc(why)}</p>`);
+    board.clearArrows(); board.arrow(mv.from + mv.to, 'good');
+    showBelowBoard($('#prompt'));
   }
   // a new move: shown before he has to guess it, with its reason; the clock waits
   function showTeach() {
@@ -11481,7 +11498,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
   const pieceOn = (fen, sq) => new Chess(fen).get(sq);
   board.onMove = async (uci, san, mv) => {
     if (busy || ended) return;
-    if (!routine || bookHere) return commit(uci, san, mv);
+    if (!routine || bookHere || hintedAt === hist[hist.length - 1].fen) return commit(uci, san, mv);
     busy = true; board.disable(); moveSound(mv);
     const before = hist[hist.length - 1].fen, after = board.fen();
     const replyP = new Chess(after).isGameOver() ? Promise.resolve(null) : safe(engine.search(after, { nodes: 120000, multipv: 5 }));
@@ -11525,7 +11542,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     if (busy || ended) return;
     busy = true; board.disable(); board.clearArrows(); if (!sounded) moveSound(mv);
     const before = hist[hist.length - 1].fen, after = board.fen();
-    const taught = !!teach && san === teach.san;
+    const taught = !!teach && san === teach.san, hinted = hintedAt === before; // (hinted: he asked to be shown a move here)
     if (taught) { keepTaught(treeOf(lesson.P), before, san); queueFirst(onTheWay(lesson.P).map(N => N.id)); } // (should the app be closed, the lesson comes first)
     teachNow = false;
     if (new Chess(after).isGameOver() || threefold([...hist.map(h => h.fen), after])) { hist.push({ fen: after, uci, san }); finishLesson(); movesLine(); myMoveDone(); return gameOver(); }
@@ -11561,12 +11578,12 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     async function afterChecks() {
     const w0 = winFor(mine.l[0], color), w1 = winFor(reply.l[0], color), drop = w0 - w1;
     const best = mine.l[0].pv[0], bestSan = uciToSan(before, best);
-    const blunder = !taught && drop >= 15 && !(w0 > 97 && w1 > 90) && uci !== best; // (a move the coach just taught is never called a blunder)
+    const blunder = !taught && !hinted && drop >= 15 && !(w0 > 97 && w1 > 90) && uci !== best; // (a move the coach just taught is never called a blunder)
     const keep = async () => {
       if (!taught && drop >= 8 && uci !== best && !(w0 > 97 && w1 > 90)) swings.push({ fen: before, uci, san, best, bestSan, drop, mine, reply, lastUci: hist[hist.length - 1].uci });
       hist.push({ fen: after, uci, san }); finishLesson(); keepGame(); movesLine(); myMoveDone();
       prevW = w1;
-      if (coached && !wasBook && drop >= 4 && !blunder && uci !== best && !(w0 > 97 && w1 > 90)) {
+      if (coached && !wasBook && !hinted && drop >= 4 && !blunder && uci !== best && !(w0 > 97 && w1 > 90)) {
         const bw = explainBetter({ fenBefore: before, best, betterLine: mine.l[0].pv, betterEval: mine.l[0], me: color, afterBadLine: reply.l[0], punishFirst: reply.l[0].pv[0], punishSan: uciToSan(after, reply.l[0].pv[0]), fenAfterBad: after });
         const t = `${san} ${drop >= 8 ? 'was a mistake' : 'was a little inaccurate'} (−${Math.round(drop)}%). Better was ${bestSan}.`;
         const html = `<div class="helpbox"><p><b>Why ${esc(bestSan)} was better</b></p>${bw.map(l => `<p>${esc(l)}</p>`).join('')}</div>`;
@@ -11574,7 +11591,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
       } else if (!blunder && !wasBook) say('');
       await engineTurn(reply);
     };
-    const mistake = !wasBook && !blunder && drop >= 8 && uci !== best && !(w0 > 97 && w1 > 90);
+    const mistake = !wasBook && !hinted && !blunder && drop >= 8 && uci !== best && !(w0 > 97 && w1 > 90);
     if (coached && (blunder || mistake) && !retryUsed) {
       retryUsed = true; sfx.bad();
       const mini = { startFen: before, color, san: [san], uci: [uci], clk: [], tc: '0', ev: [mine, { b: reply.l[0].pv[0], l: [reply.l[0]] }] };
@@ -11608,7 +11625,8 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     if (ended) return;
     S.guard = null; stopClock(); if (tick) clearInterval(tick);
     ended = true; busy = true; board.disable(); board.onMove = null;
-    if (teach) { teach = null; board.clearArrows(); } // (no move is being shown any more)
+    if (teach || hintedAt) { teach = null; board.clearArrows(); } // (no move is being shown any more)
+    hintRow(false);
     if (persona) persona.forget(); else coachForget(); // (only this game's place: a bot's game leaves the coach's unfinished game alone)
     if (score === 1) sfx.good(); else if (score === 0) sfx.bad();
     if (weak) S.meta.coachWeak = weakNext(weak, score); // (the coach's strength follows games against the coach only)

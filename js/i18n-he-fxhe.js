@@ -223,6 +223,7 @@ Object.assign(HE_FXHE, {
   'Line learned:': 'למדת וריאנט:',
   'Its new moves are due for review within ⟦0⟧ minutes.': 'המסעים החדשים שלו יגיעו לחזרה בתוך ⟦0⟧ דקות.',
   'Lines learned in this game:': 'וריאנטים שלמדת במשחק הזה:',
+  'Show me a move': 'הראה לי מסע', 'Best move: ⟦0⟧.': 'המסע הטוב ביותר: ⟦0⟧.',
 });
 // "Your games" on a tree page: up to four moves of your opponents' that the tree has no line for, each with its game count when over one
 for (let n = 1; n <= 4; n++) {

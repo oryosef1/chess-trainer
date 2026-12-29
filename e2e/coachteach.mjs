@@ -4,6 +4,7 @@
 //      end the line is learned: the same marker, move cards and day count as after the lesson of the same line. A move he knows is not shown again.
 //   2. he leaves early: the line is not learned, the moves he was shown keep their cards, and the lesson goes on after them
 //   3. a reload in the middle: the game goes on with the same line, and it ends learned
+//   4. after the book the menu offers "Show me a move"; the move made after asking is not checked (the same blunder without asking is)
 //   CT_E2E=coachteach npm run e2e   (CT_ONLY=phone-en picks one, CT_SHOTS=dir keeps the screenshots elsewhere)
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -82,6 +83,7 @@ export async function coachteach({ url, browser: given } = {}) {
       const page = await open();
       await start(page);
       const s0 = await state(page), before = await learnState(page);
+      check(!(await page.$('#showme')), 'in the book the menu offers no move');
       check(NEW.test(s0.prompt) && /1\.\u2069?[a-hNBRQKO]/.test(s0.prompt), 'his first move is new: it is shown', s0.prompt);
       await shot(page, '1-new-move');
       check(!before.marks.length && !before.cards.length, 'a new profile has no card', JSON.stringify(before).slice(0, 200));
@@ -157,6 +159,33 @@ export async function coachteach({ url, browser: given } = {}) {
       const s3 = await state(re), done = await learnState(re);
       check(!!s3.learned && done.marks.some(([k]) => k === 'k-' + id), 'and the line ends learned', s3.learned || s3.prompt);
       await re.click('#resign'); await re.click('#resign'); await re.waitForSelector('#again', { timeout: 20000 });
+
+      /* after the book: 1.d4 e5 2.dxe5 Nc6 is no line of his, and 3.Qd4 gives the queen away */
+      const out = await open();
+      await start(out); // (a game with one move made: it writes the save that the next one replaces)
+      const o0 = await state(out);
+      await move(out, o0.fen, 'e4'); await myTurn(out, o0.fen);
+      await out.evaluate(() => {
+        const k = Object.keys(localStorage).find(x => x.startsWith('coachSave:'));
+        localStorage.setItem(k, JSON.stringify({ color: 'w', mode: 'coached', routine: false, clock: '900+10', sans: ['d4', 'e5', 'dxe5', 'Nc6'], myTime: 600000, hisTime: 600000, at: Date.now() }));
+      });
+      await out.reload(); await booted(out); await sleep(900);
+      await out.click('#resume'); await myTurn(out);
+      const o = await state(out);
+      await move(out, o.fen, 'Qd4');
+      await out.waitForSelector('#retry', { timeout: 60000 });
+      check(true, 'a queen given away without asking is stopped');
+      await out.click('#retry'); await myTurn(out);
+      await out.click('.topbar .tmb');
+      check(!!(await out.$('.tsheet #showme')), 'out of the book the menu offers a move');
+      await shot(out, '7-menu');
+      await out.click('#showme'); await sleep(300);
+      const h = await out.evaluate(() => ({ prompt: document.querySelector('#prompt')?.textContent || '', why: document.querySelector('#hintwhy')?.textContent || '', arrow: !!document.querySelector('.ar-good'), running: !!document.querySelector('#ckMe.run') }));
+      check(/^(Best move|המסע הטוב ביותר):/.test(h.prompt) && !!h.why && h.arrow && !h.running, 'the move, an arrow, one sentence; the clock waits', JSON.stringify(h));
+      await shot(out, '8-shown');
+      const at = await state(out);
+      await move(out, at.fen, 'Qd4'); await myTurn(out, at.fen);
+      check(!(await out.$('#retry')) && !(await out.$('#keepit')), 'the move made after asking is not checked');
 
       /* as Black: a game resumed at his first move */
       const black = await open();
