@@ -6,12 +6,14 @@ const { DRPIECES, DRORDER } = await import('../js/dragon.js');
 const morra = DRPIECES.filter(P => P.id.startsWith('ad-morra'));
 const GROUP = 'Smith-Morra Gambit: 2.d4 cxd4 3.c3 dxc3';
 
-test('Smith-Morra: seven pieces in one group, all in the learning order, all through 3.c3 dxc3', () => {
-  assert.equal(morra.length, 7);
+// 2026-12-29: ad-morra-nf3 is the eighth: the same pawn offer after 2.Nf3 Nc6 3.d4 cxd4 4.c3 dxc3, the other seven unchanged
+const NF3 = 'ad-morra-nf3';
+test('Smith-Morra: eight pieces in one group, all in the learning order, seven through 3.c3 dxc3 and one through 2.Nf3 Nc6', () => {
+  assert.equal(morra.length, 8);
   for (const P of morra) {
     assert.equal(P.group, GROUP, P.id);
     assert.ok(DRORDER.includes(P.id), `${P.id} is in DRORDER`);
-    assert.ok(P.moves.startsWith('e4 c5 d4 cxd4 c3 dxc3 '), `${P.id}: ${P.moves}`);
+    assert.ok(P.moves.startsWith(P.id === NF3 ? 'e4 c5 Nf3 Nc6 d4 cxd4 c3 dxc3 ' : 'e4 c5 d4 cxd4 c3 dxc3 '), `${P.id}: ${P.moves}`);
   }
   assert.deepEqual(DRPIECES.filter(P => P.group === GROUP).map(P => P.id).sort(), morra.map(P => P.id).sort());
 });
