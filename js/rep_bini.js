@@ -1057,7 +1057,7 @@ const D_PIECES = [
     id: 'd-gr-4e3', group: 'The Grunfeld (2.c4 g6 3.Nc3 d5)', name: '4.e3 Bg7 5.Nf3 O-O', requires: ['d-gr'],
     moves: 'd4 Nf6 c4 g6 Nc3 d5 e3 Bg7 Nf3 O-O', from: 6,
     why: {
-      Bg7: 'The bishop takes the long diagonal and looks at d4.',
+      Bg7: 'The bishop takes the long diagonal, and you can castle.',
       'O-O': 'King safe. Next ...c5 or ...dxc4.',
     },
     quiz: { before: 'Bg7', q: 'White played 4.e3, holding d4. What do you play?', mark: ['g7', 'd4'],
@@ -1066,7 +1066,7 @@ const D_PIECES = [
         { san: 'e5', t: '...e5, hitting back', why: '5.dxe5 takes the pawn and attacks your knight.' },
         { san: 'Bg4', t: '...Bg4, hitting the queen', why: '5.Qb3 hits b7, which your bishop has just left.' },
       ], answer: 0 },
-    plan: { text: 'This is your 4.Nf3 e3 line: next ...c5 against Be2. If cxd5 comes instead, take back with ...Nxd5.',
+    plan: { text: 'This is your 4.Nf3 line with e3: next ...c5 against Be2. If cxd5 comes instead, take back with ...Nxd5.',
       q: 'He plays Be2. Your move?', options: ['...c5, hitting d4', '...e5, hitting back', '...b5, on the wing'], answer: 0 },
   },
   {

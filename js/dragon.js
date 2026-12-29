@@ -3382,7 +3382,7 @@ export const DRPIECES = [
    ],
    "answer": 0
   },
-  "group": "Other second moves: 2.Bc4, 2.b3, 2.b4"
+  "group": "Other second moves: 2.Bc4, 2.b3, 2.b4, 2.c4"
  },
  {
   "id": "ad-2b3",
@@ -3439,7 +3439,7 @@ export const DRPIECES = [
    "moves": "g6 Bxh8",
    "text": "After 3.Bb2 the long diagonal points at h8. If you play the Dragon move 3...g6?, 4.Bxh8 wins your rook."
   },
-  "group": "Other second moves: 2.Bc4, 2.b3, 2.b4"
+  "group": "Other second moves: 2.Bc4, 2.b3, 2.b4, 2.c4"
  },
  {
   "id": "ad-2b4",
@@ -3493,7 +3493,7 @@ export const DRPIECES = [
    ],
    "answer": 0
   },
-  "group": "Other second moves: 2.Bc4, 2.b3, 2.b4"
+  "group": "Other second moves: 2.Bc4, 2.b3, 2.b4, 2.c4"
  },
  {
   "id": "ad-5nxc6-e5",
@@ -3653,7 +3653,7 @@ export const DRPIECES = [
  },
  {
   "id": "ad-2bc4-nc3",
-  "group": "Other second moves: 2.Bc4, 2.b3, 2.b4",
+  "group": "Other second moves: 2.Bc4, 2.b3, 2.b4, 2.c4",
   "name": "2.Bc4 e6 3.Nc3",
   "requires": [
    "ad-2bc4"
@@ -3834,7 +3834,7 @@ export const DRPIECES = [
     {
      "san": "d5",
      "t": "...d5, hitting the centre",
-     "why": "3.cxd5 takes the pawn: your queen cannot take back, the e4 pawn guards d5."
+     "why": "3.cxd5 wins a pawn: if your queen takes back, exd5 takes her."
     },
     {
      "san": "b5",
@@ -3854,7 +3854,7 @@ export const DRPIECES = [
    ],
    "answer": 0
   },
-  "group": "Other second moves: 2.Bc4, 2.b3, 2.b4"
+  "group": "Other second moves: 2.Bc4, 2.b3, 2.b4, 2.c4"
  },
  {
   "id": "ad-2bc4-d3",
@@ -3905,7 +3905,7 @@ export const DRPIECES = [
    ],
    "answer": 0
   },
-  "group": "Other second moves: 2.Bc4, 2.b3, 2.b4"
+  "group": "Other second moves: 2.Bc4, 2.b3, 2.b4, 2.c4"
  },
  {
   "id": "ad-3bc4-d3",
@@ -3998,7 +3998,7 @@ export const DRPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "If 7.Ng5 comes, play ...e6. If e5 hits your knight on f6, jump to g4.",
+   "text": "If 7.Ng5 comes, play ...e6. If 7.e5 hits your knight, jump to g4.",
    "q": "He plays 7.Ng5, aiming at f7. What does ...e6 do?",
    "options": [
     "It closes the bishop's diagonal to f7",

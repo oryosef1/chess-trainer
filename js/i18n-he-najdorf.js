@@ -568,11 +568,8 @@ export const HE_NAJDORF = {
  "Next: The Classical: ⟦0⟧": "הבא: הקלאסי: ⟦0⟧",
  "Learn next: The Classical: ⟦0⟧": "ללמוד את הבא: הקלאסי: ⟦0⟧",
  "He played ⟦0⟧ and left ...⟦1⟧ for later. What do you play?": "הוא שיחק ⟦0⟧ והשאיר את ...⟦1⟧ לאחר כך. מה תשחק?",
- "⟦0⟧, guarding ⟦1⟧": "⟦0⟧, שומר על ⟦1⟧",
  "Right. After ...⟦0⟧ you are in your line with ⟦1⟧.": "נכון. אחרי ...⟦0⟧ אתה בווריאנט שלך עם ⟦1⟧.",
- "⟦0⟧, attacking ⟦1⟧": "⟦0⟧, תוקף את ⟦1⟧",
  "...⟦0⟧ takes the ⟦1⟧.": "...⟦0⟧ לוקח את ה⟦1⟧.",
  "If ⟦0⟧, answer ⟦1⟧ and castle long, as in your line against ⟦2⟧.": "אם ⟦0⟧, תענה ⟦1⟧ ותצריח ארוך, כמו בווריאנט שלך נגד ⟦2⟧.",
- "⟦0⟧, then castle long": "⟦0⟧, ואז הצרחה ארוכה",
- "⟦0⟧, jumping in": "⟦0⟧, קופץ פנימה"
+ "⟦0⟧, then castle long": "⟦0⟧, ואז הצרחה ארוכה"
 };
