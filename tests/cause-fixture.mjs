@@ -13,5 +13,14 @@ export const CAUSES = {
   trade1: ['2rq1rk1/1b2bppp/2p1p3/p2n4/2BP4/P1N1B2P/1PPQ1PP1/3R1RK1 w - - 1 18', 'c3d5', ['c', 259, 'c3a4 c8a8 a4c5 b7c8 b2b3 h7h6 f1e1 e7d6'], ['c', 150, 'c6d5 c4d3 d8b6 b2b4 a5b4 d1b1 e6e5 d4e5']],
   trade2: ['r7/5pb1/3kb1p1/2pp1P1p/3P2nN/1PN3P1/P2R4/1K3R2 b - - 0 30', 'g6f5', ['c', 56, 'g4e3 f5e6 e3f1 d2f2 c5d4 c3b5 d6c5 b5c7'], ['c', 372, 'h4f5 e6f5 f1f5 d6c6 f5h5 g4f6 h5f5 f6e4']],
   tradeNot: ['r2q1r1k/2p3pp/1p1p1n2/p5B1/2B1b1P1/7P/PPPQ4/2KR1R2 w - - 2 21', 'f1f6', ['c', 76, 'f1f4 d6d5 g5f6 g7f6 d2c3 d8e7 c4d5 e4d5'], ['c', -104, 'g7f6 g5h6 f8e8 d2c3 e8e5 h6f4 d8e7 f4e5']],
+  guard1: ['r1b1k2r/1p3pp1/p2ppb1p/q3n3/2B4P/2NQ1N2/PPP2PP1/2KR3R w kq - 0 13', 'd3d6', ['c', -186, 'f3e5 f6e5 c4b3 c8d7 g2g3 e8g8 f2f4 e5c3'], ['c', -605, 'e5c4 d6f4 a5b4 d1d3 e8g8 c3e4 b4b2 c1d1']],
+  guard2: ['2kr1br1/ppp2p2/2n1p3/3q2Np/5B1P/3P4/PPP1QPP1/R4RK1 b - - 0 13', 'f7f6', ['c', -58, 'e6e5 f4g3 f7f6 g5f3 f8c5 g1h1 c6e7 g3h2'], ['c', 300, 'e2e6 d8d7 e6f6 f8e7 f6c3 c6d4 f1e1 e7g5']],
+  guardNot: ['6r1/rp2Rppk/1p6/8/P2B1PP1/1b2R2P/8/6K1 b - - 1 36', 'b3a4', ['c', 25, 'b3c4 e3e5 a7a5 d4b6 a5e5 e7e5 g8c8 e5e7'], ['c', 244, 'e7f7 a4c6 e3e7 a7a3 f7g7 g8g7 e7g7 h7h6']],
+  square1: ['r3kb1r/pp2pppp/2p3b1/4B3/3P2P1/1B5q/P1P1QP2/R4RK1 w kq - 0 16', 'f2f4', ['c', 0, 'd4d5 h7h5 d5c6 b7c6 b3a4 a8c8 f1b1 f7f6'], ['c', -206, 'h3g3 e2g2 g3g2 g1g2 f7f6 f4f5 g6f7 e5g3']],
+  square2: ['1r3rk1/4ppbp/2pp2p1/1q6/pP2P3/2PQ3R/P4PPP/1N3RK1 w - - 1 20', 'd3g3', ['c', -57, 'b1a3 b5d3 h3d3 d6d5 e4d5 c6d5 d3d5 g7c3'], ['c', -193, 'b5c4 g3h4 h7h5 a2a3 g7f6 h4g3 c4e4 h3h5']],
+  squareNot: ['r1b2rk1/1p1nppbp/6p1/1N1Pq3/p3P3/B1P5/P2Q1PPP/R3KB1R w KQ - 2 16', 'd2d4', ['c', 331, 'f1d3 e5f6 f2f4 g7h6 e1g1 d7e5 g1h1 e5d3'], ['c', 148, 'e5f4 d4e3 f4e3 f2e3 g7f6 f1e2 b7b6 a1b1']],
+  opened1: ['2rq4/1p1r3k/p5p1/4Q2p/2P5/2Nb1R2/PP4PP/3R2K1 b - - 4 27', 'd3c4', ['c', 8, 'c8c4 e5e6 c4c7 e6e5 d3c4 d1d7 c7d7 h2h3'], ['c', 108, 'd1d7 d8d7 c3e4 d7d1 g1f2 c4a2 b2b3 a2b3']],
+  opened2: ['r2r2k1/pp3n1p/6p1/3P1bb1/2BP1Q2/8/P2B1PPP/5RK1 w - - 5 21', 'f4c7', ['c', 100, 'f4f3 g5d2 d5d6 d8f8 f1d1 d2g5 d1e1 a8c8'], ['c', -65, 'g5d2 c7b7 f7d6 b7a6 d6c4 a6c4 a8c8 c4b3']],
+  openedNot: ['rn1r2k1/pp3pp1/1q3n1p/8/1PP2Bb1/5N2/P1Q1BPPP/2R2RK1 w - - 8 20', 'f3e5', ['c', 397, 'b4b5 b6c5 f4e3 c5h5 h2h3 g4h3 g2h3 h5h3'], ['c', 63, 'g4e2 c2e2 b6b4 e2f3 b8d7 c1b1 b4a5 e5d7']],
 };
 export const causeArgs = k => { const [fenBefore, uci, m, r] = CAUSES[k], l = ([t, v, pv]) => ({ t, v, pv: pv.split(' ') }); return { fenBefore, uci, me: fenBefore.split(' ')[1], mine: l(m), reply: l(r) }; };

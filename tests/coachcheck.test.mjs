@@ -91,6 +91,15 @@ const FALSE_CAUSES = [
   ['chase1', ['d5 attacks his knight, but it moves with gain: Na5 attacks your rook on e1.'], /does not threaten/],
   ['chase1', ['d5 attacks his bishop, but it moves with gain: Na5 attacks your queen on b3.'], /no bishop of his/],
   ['trade1', ['Nxd5 is check, but he blocks it with cxd5.'], /no check is blocked/],
+  // left a job: a man or a square it did not guard, a line it was not in, a price that is not the line's
+  ['guard1', ['Your queen on d3 was guarding your knight on c3.'], /nothing is won on c3/],
+  ['guard1', ['Your queen on d3 was guarding your bishop on c4.', 'Now he can take it: O-O first, then Nxc4.'], /does not take it then/],
+  ['guard2', ['Your pawn on f7 was guarding your pawn on e6.', 'Now Qxe6+ wins a rook.'], /a rook/],
+  ['square1', ['Your pawn on f2 was guarding e3.'], /does not move to e3/],
+  ['square2', ['Your queen on d3 was guarding c4.', 'Now Qc4 is safe for him, with check.'], /no check/],
+  ['opened1', ['Your bishop on d3 was standing in the way of his rook on f3.'], /no move of a rook from f3/],
+  ['opened1', ['Now he can play Rxd7+.'], /what opened/],
+  ['openedNot', ['Your knight on f3 was standing in the way of his bishop on g4.', 'Now he can play Bxe2.'], /can simply be taken/],
 ];
 test('a false cause is found', () => {
   for (const [k, lines, what] of FALSE_CAUSES) assert.match(causeRead(k, 'why', lines).wrong.join('\n'), what, `${k}: ${lines.join(' ')}`);

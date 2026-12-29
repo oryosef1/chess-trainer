@@ -4,6 +4,7 @@
 import { Chess } from '../lib/chess.js';
 import { PIECE_NAME, VAL, seeGain, sameMove } from './core.js';
 import { passFen } from './see.js';
+import { between } from './threat.js';
 
 const play = (c, u) => { try { return c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { return null; } };
 const SEEN = 8; // half-moves read: the move, his answer, and six more
@@ -36,6 +37,55 @@ function taken(x, sq) {
     else if (m.color !== x.me && m.captured && m.to === at) return true;
   }
   return false;
+}
+
+const castled = m => /[kq]/.test(m.flags);
+
+/* ---- left a job: a man it was guarding, and now he takes it by his second move ---- */
+function guard(x) {
+  const { X, Y, S, P1, G, N, me, bad, ahead } = x;
+  if (!ahead || castled(X)) return null;
+  for (const k of [2, 4]) {
+    const m = bad[k] && bad[k].m, sq = m && m.to, man = m && S.get(sq);
+    if (!m || !m.captured || m.flags.includes('e') || !man || man.color !== me || man.type !== m.captured || sq === X.from || sq === X.to) continue;
+    if (bad.slice(2, k).some(z => z.m.to === sq || z.m.from === sq)) continue;
+    if (!S.attackers(sq, me).includes(X.from) || P1.attackers(sq, me).includes(X.to)) continue;
+    if (!wins(P1.fen(), sq) || (N && wins(N, sq)) || wins(G, sq)) continue; // (it can be won now, not before, and not after the better move)
+    if (k === 2 && pinned(x)) continue; // (another man of mine still looks at it and may not take back: the pin says more)
+    if (k > 2 && !P1.moves({ verbose: true }).some(n => n.from === m.from && n.to === sq)) continue; // ("now he can take it" must be so now)
+    const text = `Your ${PIECE_NAME[X.piece]} on ${X.from} was guarding your ${PIECE_NAME[man.type]} on ${sq}.`;
+    return { kind: 'guard', text: [text], alone: text, san: m.san, first: k > 2 ? Y.san : '', man: PIECE_NAME[man.type], from: X.from, sq, by: m.from, stake: VAL[man.type] };
+  }
+  return null;
+}
+
+/* ---- opened a line: his piece now goes through the square mine left ---- */
+const safe = x => !wins(x.P2.fen(), x.Y.to) || (x.P2.isCheck() && !!x.Y.captured && VAL[x.Y.captured] >= VAL[x.Y.piece]); // (his answer cannot be won where it lands; a check that took as much as it is will do)
+function opened(x) {
+  const { X, Y, P2, N, me, ahead } = x;
+  if (!N || castled(X) || !'qrbp'.includes(Y.piece) || Y.to === X.to || !between(Y.from, Y.to).includes(X.from) || before(x) || !safe(x)) return null;
+  if (!ahead && Y.piece === 'q' && Y.captured === 'q' && wins(P2.fen(), Y.to)) return null; // (an even queen trade: the open line is not the harm)
+  const t = threat(x);
+  if (!ahead && !P2.isCheck() && t === undefined) return null; // (no check, no new threat, nothing won: the open line is not the harm)
+  const lead = `Your ${PIECE_NAME[X.piece]} on ${X.from} was standing in the way of his ${PIECE_NAME[Y.piece]} on ${Y.from}.`;
+  const also = t && !idle(x, t) ? `, and it attacks your ${name(P2, t)} on ${t}` : '';
+  return { kind: 'opened', text: [lead, `Now he can play ${Y.san}${also}.`], alone: lead, san: Y.san, from: X.from, sq: Y.to, by: Y.from, stake: VAL[Y.captured || 'n'] };
+}
+
+/* ---- left a job: a square it was guarding, where his piece now lands ---- */
+function square(x) {
+  const { X, Y, S, P1, P2, N, me } = x;
+  const sq = Y.to;
+  if (!N || castled(X) || Y.captured || Y.piece === 'k' || sq === X.from || sq === X.to) return null;
+  if (!S.attackers(sq, me).includes(X.from) || P1.attackers(sq, me).includes(X.to) || wins(P2.fen(), sq)) return null;
+  const was = before(x);
+  if (!was || !wins(was.fen(), sq) || !was.moves({ square: X.from, verbose: true }).some(m => m.to === sq)) return null; // (before your move this piece could take there, and it paid)
+  let t = threat(x);
+  if (t && idle(x, t)) t = undefined;
+  if (t === undefined && !P2.isCheck()) return null; // (no check and no new threat: that his man may stand there now says nothing)
+  const lead = `Your ${PIECE_NAME[X.piece]} on ${X.from} was guarding ${sq}.`;
+  const now = `Now ${Y.san} is safe for him${t ? `, and it attacks your ${name(P2, t)} on ${t}` : P2.isCheck() ? ', with check' : ''}.`;
+  return { kind: 'square', text: [lead, now], alone: lead, san: Y.san, hit: !!t, from: X.from, sq: t || sq, by: sq, stake: t ? VAL[P2.get(t).type] : 3 };
 }
 
 /* ---- your move helped him: an even trade or a chase that he answers with a gain of time ---- */
@@ -124,7 +174,7 @@ function already(x) {
     alone: `He could already play ${Y.san} before your move, and ${X.san} does nothing about it.`, namesMove: true, from: Y.from, sq, by: Y.to, stake: VAL[P2.get(sq).type], old, lost };
 }
 
-const FAMILIES = [trade, chase, pinned, already];
+const FAMILIES = [guard, opened, square, trade, chase, pinned, already];
 
 // -> { kind, text (the cause in one or two sentences; with one, the price may follow), filler (said after it when there is no price), alone
 //      (the cause as one sentence by itself), from, sq, by, stake (what the man it is about is worth), old (the squares his move looked at

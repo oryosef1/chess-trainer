@@ -196,6 +196,32 @@ export function check({ fen, uci, me, mine, reply, kind, lines }) {
     if (after.attackers(sq, him).includes(y.from) && takeOn(after.fen(), sq, him) >= 1) no(`${sq} could be won before ${s}`);
     if (c.moves({ verbose: true }).some(m => m.from === sq && m.captured && V[m.captured] >= V[m.piece])) no(`the ${man} on ${sq} can take something as big`); weigh(sq, V[LETTER[man]]); };
   const evenTrade = () => { if (!bad[1].captured || V[bad[1].captured] !== V[bad[1].piece]) no('no even trade'); if (!y.captured || y.to !== bad[1].to) no('he does not take back there'); };
+  // ---- what my piece was doing before it left. `heldOn`: the square of the man named as guarded (the second square of the first sentence)
+  const heldOn = () => (/was guarding your \w+ on ([a-h][1-8])/.exec(lines[0] || '') || [])[1];
+  const left = (man, a) => { if (a !== uci.slice(0, 2) || !mine1(start, man, a)) no(`my move does not take a ${man} from ${a}`); };
+  // whether he ends the line's first six half-moves after his answer a pawn or more up on where it began
+  const gains6 = () => { const u = bad.slice(3, 9).slice(-2).map((z, i) => balance(new Chess(z.fen), him) - balance(start, him)); return u.length === 2 && Math.min(...u) >= 1; };
+  const guarded = (man, g, held, sq) => { left(man, g); major++; const t = uci.slice(2, 4);
+    if (!mine1(start, held, sq) || sq === g || sq === t) return no(`no ${held} of mine stays on ${sq}`);
+    if (!start.attackers(sq, me).includes(g) || after.attackers(sq, me).includes(t)) no(`${g} did not stop guarding ${sq}`);
+    if (takeOn(after.fen(), sq, him) < 1) no(`nothing is won on ${sq} now`); const was = passTurn(fen); if (was && takeOn(was, sq, him) >= 1) no(`${sq} could be won before`);
+    if (takeOn(good[1].fen, sq, him) >= 1) no('so it can after the better move');
+    const k = [2, 4].find(k => bad[k] && bad[k].color === him && bad[k].captured && bad[k].to === sq); if (!k) return no(`he does not take it by his second move`);
+    if (bad.slice(2, k).some(z => z.from === sq || z.to === sq)) no('something else happened on that square first'); if (!gains6()) no('he does not end up ahead'); };
+  const stood = (man, a, his, f) => { left(man, a); major++; if (!his1(start, his, f) || y.from !== f || !'qrbp'.includes(y.piece)) return no(`${y.san} is no move of a ${his} from ${f}`);
+    const df = file(y.to) - file(f), dr = +y.to[1] - +f[1], n = Math.max(Math.abs(df), Math.abs(dr)), path = Array.from({ length: n - 1 }, (_, i) => 'abcdefgh'[file(f) + Math.sign(df) * (i + 1)] + (+f[1] + Math.sign(dr) * (i + 1)));
+    if ((df && dr && Math.abs(df) !== Math.abs(dr)) || !path.includes(a)) no(`${a} is not in its way`);
+    const was = passTurn(fen); if (!was || make(new Chess(was), reply.pv[0])) no('he could play it before'); };
+  // his answer through the square my piece left: he may stand there, and it brings him something
+  const opening = () => { if (!lines.some(l => /standing in the way/.test(l))) no('what opened?'); if (y.to === uci.slice(2, 4)) no('it lands on my move'); const c = at(2), back = takeOn(c.fen(), y.to, me) >= 1;
+    if (back && !(c.isCheck() && y.captured && V[y.captured] >= V[y.piece])) no(`${y.san} can simply be taken`);
+    if (back && y.piece === 'q' && y.captured === 'q' && !gains6()) no('an even queen trade');
+    if (!gains6() && !c.isCheck() && !men(c).some(p => p.color === me && c.attackers(p.square, him).includes(y.to) && takeOn(c.fen(), p.square, him) >= 1)) no('it brings him nothing'); };
+  const threatens = (man, sq) => { const c = at(2); if (!mine1(c, man, sq)) return no(`no ${man} on ${sq}`); if (!c.attackers(sq, him).includes(y.to) || takeOn(c.fen(), sq, him) < 1) no(`${y.san} does not threaten ${sq}`);
+    if (after.attackers(sq, him).includes(y.from) && takeOn(after.fen(), sq, him) >= 1) no(`${sq} could be won before ${y.san}`); };
+  const watched = (man, a, sq) => { left(man, a); major++; if (y.to !== sq || y.captured) return no(`he does not move to ${sq}`); if (!start.attackers(sq, me).includes(a) || after.attackers(sq, me).includes(uci.slice(2, 4))) no(`${a} did not stop guarding ${sq}`);
+    const b = earlier(); if (!b) return no('he could not play it before the move'); if (!b.c.moves({ verbose: true }).some(m => m.from === a && m.to === sq) || takeOn(b.c.fen(), sq, me) < 1) no(`before the move the ${man} could not take there and gain`); };
+  const landing = s => { isReply(s); if (!lines.some(l => /was guarding [a-h]/.test(l))) no('safe since when?'); if (takeOn(at(2).fen(), y.to, me) >= 1) no(`${s} can simply be taken`); };
   const blocked = () => { if (!after.isCheck() || y.captured || y.piece === 'k') no('no check is blocked'); };
   const chased = man => { const s = uci.slice(0, 2), t = uci.slice(2, 4); if (man === 'pawn' || !his1(after, man, y.from) || y.captured) return no(`no ${man} of his is chased`);
     if (!after.attackers(y.from, me).includes(t) || start.attackers(y.from, me).includes(s)) no('the move does not start the attack'); const now = passTurn(bad[1].fen), was = passTurn(fen);
@@ -209,6 +235,17 @@ export function check({ fen, uci, me, mine, reply, kind, lines }) {
     [`^${SAN} attacks his ${MAN}, but it moves with gain: ${SAN} attacks your ${MAN} on ${SQ}\\.$`, (x, p, s, man, sq) => { chased(p); gains(x, s, man, sq); }],
     [`^${SAN} attacks his ${MAN}, but it moves with gain: ${SAN} is check\\.$`, (x, p, s) => { chased(p); gains(x, s); }],
     [`^${SAN} attacks his ${MAN}, but it moves with gain: ${SAN}\\.$`, (x, p, s) => { chased(p); isPlayed(x); isReply(s); }],
+    [`^Your ${MAN} on ${SQ} was guarding your ${MAN} on ${SQ}\\.$`, (man, g, held, sq) => guarded(man, g, held, sq)],
+    [`^Now ${SAN} takes it\\.$`, s => { isReply(s); if (!y.captured || y.to !== heldOn()) no('that is not the man it takes'); }],
+    [`^Now ${SAN} wins (.+)\\.$`, (s, w) => { isReply(s); if (!y.captured || y.to !== heldOn()) no('that is not the man it takes'); lossOk(w); }],
+    [`^Now he can take it: ${SAN} first, then ${SAN}\\.$`, (s, t) => { isReply(s); const z = bad[4]; if (!z || z.san !== t || !z.captured || z.to !== heldOn()) no('it does not take it then'); else if (!after.moves({ verbose: true }).some(m => m.from === z.from && m.to === z.to)) no('he cannot take it yet'); }],
+    [`^Your ${MAN} on ${SQ} was standing in the way of his ${MAN} on ${SQ}\\.$`, (man, a, his, f) => stood(man, a, his, f)],
+    [`^Now he can play ${SAN}\\.$`, s => { isReply(s); opening(); }],
+    [`^Now he can play ${SAN}, and it attacks your ${MAN} on ${SQ}\\.$`, (s, man, sq) => { isReply(s); opening(); threatens(man, sq); }],
+    [`^Now he can play ${SAN}, and the line wins him (.+)\\.$`, (s, w) => { isReply(s); if (lines.some(l => /was guarding [a-h]/.test(l))) landing(s); else opening(); lossOk(w); }],
+    [`^Your ${MAN} on ${SQ} was guarding ${SQ}\\.$`, (man, a, sq) => watched(man, a, sq)],
+    [`^Now ${SAN} is safe for him, with check\\.$`, s => { landing(s); if (!at(2).isCheck()) no('it is no check'); }],
+    [`^Now ${SAN} is safe for him, and it attacks your ${MAN} on ${SQ}\\.$`, (s, man, sq) => { landing(s); threatens(man, sq); }],
     [`^${SAN} was already possible before your move\\.$`, s => { wasHere(s, y.to); weigh(y.to, V[y.captured]); }],
     [`^He could already play ${SAN} before your move, attacking your ${MAN} on ${SQ}\\.$`, (s, man, sq) => { wasThreat(s, man, sq); weigh(sq, V[LETTER[man]]); }],
     [`^He could already play ${SAN} before your move, and ${SAN} does nothing about it\\.$`, (s, t) => { isReply(s); isPlayed(t); const b = earlier(); if (!b) return no('he could not play it before the move');
@@ -240,7 +277,7 @@ export function check({ fen, uci, me, mine, reply, kind, lines }) {
     [`^The line ${GAIN}\\.$`, w => { major++; lossOk(w); }],
     [`^After ${SAN}, his line ${GAIN}\\.$`, (s, w) => { isPlayed(s); major++; lossOk(w); }],
     [`^His best answer is ${SAN}, and the line that follows ${GAIN}\\.$`, (s, w) => { isReply(s); major++; lossOk(w); }],
-    [`^He captures it with ${SAN}, and the line ${GAIN}\\.$`, (s, w) => { isReply(s); major++; const p = / on ([a-h][1-8]) /.exec(lines[0] || ''); if (!p || !y.captured || y.to !== p[1]) no('that is not the piece he takes'); lossOk(w); }],
+    [`^He captures it with ${SAN}, and the line ${GAIN}\\.$`, (s, w) => { isReply(s); major++; const p = / on ([a-h][1-8]) /.exec(lines[0] || ''), sq = heldOn() || (p && p[1]); if (!sq || !y.captured || y.to !== sq) no('that is not the piece he takes'); lossOk(w); }],
     [`^After ${SAN}, your ${MAN} on ${SQ} can be taken\\.$`, (s, man, sq) => { isPlayed(s); if (!mine1(after, man, sq)) no(`no ${man} on ${sq}`); if (y.to !== sq || !y.captured) no(`${y.san} does not take it`); if (sq === bad[1].to && V[bad[1].captured] >= V[y.captured]) no('he only takes back'); hangs(sq); if (kind === 'why' && lines.length < 2) no('and what comes of it is not said'); shared(sq); }],
     [`^Your ${MAN} on ${SQ} was already under attack, and ${SAN} didn't deal with it\\.$`, (man, sq, s) => { isPlayed(s); if (!mine1(start, man, sq) || !mine1(after, man, sq) || uci.slice(2, 4) === sq) no(`no ${man} on ${sq}`); if (takeOn(fen, sq, him) < 1) no('it was not under attack'); if (y.to !== sq || !y.captured) no(`${y.san} does not take it`); hangs(sq); shared(sq); }],
     [`^After ${SAN}, ${SAN} is a (knight fork|pawn fork|double attack): it hits your ${MAN} on ${SQ} and ${MAN} on ${SQ}\\.$`, (s, f, ...r) => { isPlayed(s); forks(2, f, ...r); }],

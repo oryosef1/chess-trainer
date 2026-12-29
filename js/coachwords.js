@@ -385,26 +385,41 @@ export const HINT = 'There was something to win here: look at the captures and c
 
 /* ---- the cause in the box (js/cause.js): what the move changed or left alone first, the price second ---- */
 const HITS = /: it hits your/;
+// how he takes the man that was guarded, with what the line wins him when there are words for it
+function taking(c, words) {
+  if (c.first) return `Now he can take it: ${c.first} first, then ${c.san}.`;
+  if (!words) return `Now ${c.san} takes it.`;
+  const got = words.replace(/^the exchange \(/, '').split(' for ')[0]; // (only the man itself may be said to fall to that one move)
+  return new RegExp(`^(a|two|\\d+) ${c.man}s?$`).test(got) ? `Now ${c.san} wins ${words}.` : `He captures it with ${c.san}, and the line wins him ${words}.`;
+}
 // `lines` (the box without a cause) with the cause put first. -> [lines, the cause in one sentence], or null when the box stays as it is
 function withCause(x, lines, leaves) {
   if ([HINT, QUIET_WIN, QUIET_HIT].includes(lines[0])) return null;
   const c = cause(x);
   if (!c) return null;
   const helped = c.kind === 'trade' || c.kind === 'chase';
-  if (helped && lines.some(s => /mate|pins your|discovered/.test(s))) return null; // (there is more to his answer than the time it gains)
+  const left = c.kind === 'guard' || c.kind === 'opened' || c.kind === 'square';
+  if ((helped || left) && lines.some(s => /mate|pins your|discovered/.test(s))) return null; // (there is more to his answer than this)
   if (c.kind === 'already' && lines.some(s => /was already under attack|threatening mate|and attacking your/.test(s))) return null; // (said already, and well; or there is more to it)
   const fork = lines.find(s => HITS.test(s)); // a fork keeps its sentence, after the cause
   if (fork) {
     const targets = [...fork.slice(fork.indexOf('it hits your')).matchAll(/ on ([a-h][1-8])/g)].map(m => m[1]), his = x.bad[2].m.san;
     if (c.old && !targets.every(sq => c.old.includes(sq))) return null; // (it was not a fork before your move: then it was not already there)
+    if (c.kind === 'guard' && !targets.includes(c.sq)) return null; // (the man it guarded is no part of the fork)
+    if ((c.kind === 'square' || c.kind === 'opened') && !fork.startsWith(`After ${x.san}, ${his} is a`)) return null; // (a later fork: the square it left is not how it is given)
     if (c.namesMove && !fork.startsWith(`After ${x.san}, ${his} is a`)) return null;
     return [[c.lead || c.alone, c.namesMove ? fork.replace(`After ${x.san}, ${his} is a`, 'It is a') : fork], c.alone];
   }
+  const worse = c.man === 'pawn' ? /knight|bishop|rook|queen|piece|exchange/ : c.man === 'knight' || c.man === 'bishop' ? /rook|queen/ : c.man === 'rook' ? /queen/ : null;
+  if (worse && x.loss && x.loss.words && worse.test(x.loss.words.replace(/^the exchange.*/, 'exchange').split(' for ')[0])) return null; // (the line wins more than the man it guarded: that is not the reason)
   if (c.stake === 1 && SMALL(x.drop) && !(x.loss && x.loss.net > (c.kind === 'pinned' ? 0 : 1))) return null; // (a lone pawn is not the reason for so large a mistake, unless the line takes it for good)
   const won = x.loss && x.loss.words ? `The line wins him ${x.loss.words}.` : '';
   // (the line wins something else: the man the cause names is not the one that falls)
   if (c.lost === false && (c.kind === 'already' ? won : helped && lines.some(s => / takes your /.test(s)))) return null; // (what the line wins is not the man this names)
   if (c.kind === 'pinned') return [c.text, c.alone];
+  // (the price where the line wins him a piece's worth, or where there is nothing else to say of his move)
+  if (c.kind === 'opened' || c.kind === 'square') return [[c.text[0], x.loss && x.loss.words && (c.kind === 'opened' || !c.hit || x.loss.net >= 2) ? `Now he can play ${c.san}, and the line wins him ${x.loss.words}.` : c.text[1]], c.alone];
+  if (c.kind === 'guard') return [[c.text[0], taking(c, x.loss && x.loss.words)], c.alone];
   const price = (won && !(x.loss.net <= 1 && SMALL(x.drop)) ? won : '') || (c.filler || helped ? leaves[0] || c.filler : c.text[1]);
   return [price ? [c.text[0], price] : [c.text[0]], c.alone];
 }

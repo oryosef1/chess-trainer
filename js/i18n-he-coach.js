@@ -91,6 +91,15 @@ add(`${ph(0)} is check, but he blocks it with ${ph(1)}.`, `${ph(0)} נותן ש�
 add(`${ph(0)} attacks his ${ph(1)}, but it moves with gain: ${ph(2)} attacks your ${ph(3)} on ${ph(4)}.`, `${ph(0)} תוקף את ה${ph(1)} שלו, אבל ${ph(2)} בורח ומרוויח זמן: התקפה על ה${ph(3)} שלך ב־${ph(4)}.`);
 add(`${ph(0)} attacks his ${ph(1)}, but it moves with gain: ${ph(2)} is check.`, `${ph(0)} תוקף את ה${ph(1)} שלו, אבל ${ph(2)} בורח ומרוויח זמן: זה שח.`);
 add(`${ph(0)} attacks his ${ph(1)}, but it moves with gain: ${ph(2)}.`, `${ph(0)} תוקף את ה${ph(1)} שלו, אבל ${ph(2)} בורח ומרוויח זמן.`);
+add(`Your ${ph(0)} on ${ph(1)} was guarding your ${ph(2)} on ${ph(3)}.`, `ה${ph(0)} שלך ב־${ph(1)} שמר על ה${ph(2)} שלך ב־${ph(3)}.`);
+add(`Now ${ph(0)} takes it.`, `עכשיו ${ph(0)} לוקח שם.`);
+add(`Now he can take it: ${ph(0)} first, then ${ph(1)}.`, `עכשיו הוא יכול לקחת שם: קודם ${ph(0)}, ואז ${ph(1)}.`);
+add(`Your ${ph(0)} on ${ph(1)} was standing in the way of his ${ph(2)} on ${ph(3)}.`, `ה${ph(0)} שלך ב־${ph(1)} עמד בדרך של ה${ph(2)} שלו ב־${ph(3)}.`);
+add(`Now he can play ${ph(0)}.`, `עכשיו הוא יכול לשחק ${ph(0)}.`);
+add(`Now he can play ${ph(0)}, and it attacks your ${ph(1)} on ${ph(2)}.`, `עכשיו הוא יכול לשחק ${ph(0)}, וזה תוקף את ה${ph(1)} שלך ב־${ph(2)}.`);
+add(`Your ${ph(0)} on ${ph(1)} was guarding ${ph(2)}.`, `ה${ph(0)} שלך ב־${ph(1)} שמר על ${ph(2)}.`);
+add(`Now ${ph(0)} is safe for him, with check.`, `עכשיו ${ph(0)} בטוח בשבילו, ועם שח.`);
+add(`Now ${ph(0)} is safe for him, and it attacks your ${ph(1)} on ${ph(2)}.`, `עכשיו ${ph(0)} בטוח בשבילו, והוא תוקף את ה${ph(1)} שלך ב־${ph(2)}.`);
 
 export const HE_COACH = E;
 
