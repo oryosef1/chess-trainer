@@ -221,7 +221,7 @@
 "./js/opening.js": "b1ee6bb0db1f3bc74066cd770246b62a051dd814b743e2410aa3328b23e31d13",
 "./js/i18n-he-opening.js": "579c68d45b11a057e9995faddbe45d8206429e05f91c4d8643803ed0545d01af",
 "./js/trade.js": "36c26e4684fb4d187cb1e186edd7d20f2cdb1af468d77090bd5f63e0e82187f4",
-"./js/i18n-he-facts.js": "a645481d7de927a4f2266810b9c0914a2070ae51fbf338d8556f26e21405a729",
+"./js/i18n-he-facts.js": "a26a7719e647a838983e98c497ccd566444d0e535b100546e968913d5cfe686d",
 "./img/ranks/pawn1.webp": "d30b108746fef15d7d78c80ea1d4e0c4e305864e07b91a808fd013411a148c00",
 "./img/ranks/pawn2.webp": "369147ea25c2766b064cbe0db17c63d55e3444b2f3c5b5c6d2a8d5b90a36ea94",
 "./img/ranks/pawn3.webp": "fe43542d6b79cf9a2b4e1b925e77928d1839a4d7985683e931ab305abb4dc8d4",
@@ -361,8 +361,8 @@
 "./js/otb.js": "0d1c70c55ecfe7ab6a44bcba6fb27647e1887e3433dba0c15ae6273cc2438abc",
 "./js/otbui.js": "6a73f3ce544fa29d5e9ac761d3d7d523c89a3a41f763230d1471301f889d1c63",
 "./js/i18n-he-otb.js": "af5d6e867d4feb1f3450e52924cae81907e0d5207f4c2ada923d52a5f86d3aa0",
-"./js/coachwords.js": "c8f6e6cdb5295e6b69c92f205d13d34412ac249e2adc6af9ccab753627fad69a",
-"./js/i18n-he-coach.js": "5d5bf096c663b812c2480b7e56ac8d5eb0d148ce71c5c05e25d4ae76db527a42"
+"./js/coachwords.js": "b5bb3d6c270ea56873c999fd6231d56c940b285bde00623eeb10d1a65ba16202",
+"./js/i18n-he-coach.js": "d94549a64de47b610cbc664c8a0051e511ecebc270041682c67a6255ff6795bb"
 },
 "data": {
 "./data/games-seed-bi-p.json": "0cf9bb21e4ee0e2348bf4c30229040995fdd7a48f242a148e80b6a13f0466502",

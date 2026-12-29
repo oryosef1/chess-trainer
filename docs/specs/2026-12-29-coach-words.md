@@ -1,60 +1,46 @@
 # The coach's words in Play the coach
 
 After a mistake the coach says at most two short sentences, then the demo on the board shows the line. `js/coachwords.js` (pure) writes them.
+`tests/coachcheck.mjs` checks them: a second reader with its own code that proves or refutes every sentence on the board.
 
 ## The two boxes
 
 "Why X doesn't work" (`coachWhy`, while the retry is open) says only what is wrong with X. It never names the better move. In order:
 
 1. a mate missed or allowed, or a move that ends the game in a draw (stalemate, neither side can mate);
-2. a win X missed, only as a hint: "There was something to win here: look at the captures and checks first." Said when the better move is a
-   capture or a check, and what X loses is not nearly as large. It never says what there is to win;
-3. a pawn of his queens by his second answer, and after the better move not that soon;
-4. material: a trapped or pinned piece, then a piece his answer simply takes (said before any fork that capture also makes), then a fork, else
-   his first reply and what the line wins him;
-5. what his best answer does that can be seen, and one positional fact;
-6. a plain fault of X itself (below);
+2. a pawn of his that becomes a queen, and does not in the better line;
+3. a win X missed, only as a hint: "There was something to win here: look at the captures and checks first." Said when the better move is a
+   capture or a check, X did not take the same piece, and what X loses is not nearly as large. It never says what there is to win;
+4. material his line wins: the tactic that starts it (a trapped or pinned piece, a piece he simply takes, a fork, a discovered attack), else his
+   first reply; then what the line wins;
+5. one positional fact, only when the line loses no material and X cost at most a pawn and a half;
+6. what his best answer takes or attacks;
 7. else his best answer and how you stand, in one sentence (when the word is the same before and after, it says which way it moved).
 
-"Why Y was better" (`coachBetter`, only after X is kept, blunders included) says what Y does (it defends the piece X left, else from
-`explainBetter`), then what was wrong with X. A check is not said as a reason by itself, nor at all when X gave one too. A piece Y
-keeps is told once.
+"Why Y was better" (`coachBetter`, only after X is kept) says what Y does, when that can be proved, then what was wrong with X.
 
 ## What counts as won or lost
 
-- A loss is claimed only if it shows within twelve half-moves of his line and is not given back later. A line is not counted past its last move.
-- Material is named only as it stands on the board at a quiet point of the line (no capture, check or promotion pending), and only when it
-  agrees with the evaluation to about a pawn. Else it is not named. A queening is said as a queening, never as a count of pawns.
-  Two cases may differ from the evaluation: a piece lost for at most a pawn may count for less than it (a piece is worth well over three
-  pawns to the evaluation), and in a position already won or lost by three pawns or more, a loss of a rook or more stands as the board has it.
-- A tactic is named only when its line wins material.
-- What happens after both moves is not blamed on X: X's line must lose more than the best line loses anyway.
-- A missed gain must still be there at the end of the best line, and X's line must not win it too.
-- His capture that only takes back on the square X took on, or swaps a piece for one worth as much, is not called a piece taken. A recapture of yours counts only if it does not lose.
-- His reply that also comes after the better move, hitting the same kind of piece, is not what X did.
+- Material is counted on the board at a quiet point of the line (no capture, check or promotion pending), against the start, within fourteen
+  half-moves with X counted. What is given back later is not counted, and neither is a gain whose taker can itself be taken at the end.
+- A count is named only when the evaluation bears it out (to about a pawn; wider when the game is already decided). Else it is not named.
+- What also happens after the better move is not blamed on X.
+- A tactic is named only when the line carries it out.
+- His capture that only takes back what X took is not called a piece taken.
 
 ## The positional facts
 
-A fact is said only when it holds in the line after X and does not hold after the better move, in the same line length:
-castling lost (queens on), a knight of his on an outpost, the pawn gone from in front of your king, a knight or bishop with no move, a pawn
-isolated, backward or doubled (only one more of them than before), the bishop pair given up, his rook on your second rank or an open file (with at least eight pawns on the board), a passed pawn for him, both centre squares
-his. It must appear by your second move and stay to the end of the line, and material must not be the story. Said "After X" when X itself does it,
-else "In the line after X".
-
-Two facts are about the habit of the move: a developed knight or bishop moved again while others wait (first ten moves), and queens traded
-while behind in material.
-
-## Plain faults of the move
-
-Said when nothing above can be, and only when the better move does not have the same fault: a piece or pawn left attacked with nothing
-protecting it, castling given up, a pawn in front of your king moved, a new isolated or doubled pawn, a piece shut in, a developed piece moved
-again, the queen out early, a pawn move at the side that brings nothing out.
-
-The better move is not praised for attacking what X attacks too.
+Castling lost (queens on), a knight of his on an outpost, the pawn gone from in front of your king, his rook on your second rank, a passed pawn
+for him, a pawn doubled or isolated, the bishop pair given up. A fact must be there by his second answer, stay to the end of the line, and be at
+no point of the best line. Said "After X" when X itself does it, else "In the line after X".
 
 ## Rules for changing it
 
 - Every sentence is true on the board. If a rule can print a false one, change the rule. If nothing is provable, say less.
+- A new kind of sentence needs its own proof in `tests/coachcheck.mjs`: a sentence the checker cannot read fails. The checker shares no code
+  with `js/coachwords.js`, so do not make it agree by copying the rule.
+- After a change run the checker over many positions from games, not only over `tests/coach-fixture.mjs` (built-in games and made-up boards):
+  0 failures. Then read fresh boxes by eye: the checker proves that a sentence is true, not that it is the point.
 - Each fact has a position that shows it and a near miss that does not (`tests/coachwords.test.mjs`).
 - Hebrew: `js/i18n-he-coach.js`; the sentences that end with what a line wins are frames in `js/i18n-he-facts.js`.
 
