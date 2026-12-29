@@ -11785,7 +11785,7 @@ function coachGame({ color, mode, asks: picked = null, clock = null, resume = nu
       const pv = reply.l[0].pv || [], shown = pv.slice(0, demoEnd(after, pv, why.plies)), line = [uci, ...shown];
       const bare = shown.length > 0 && why.lines[0].startsWith('I found no single'); // (then the line is the explanation: "Show me" leads)
       $('#gact').innerHTML = `<button type="button" class="${bare ? 'ghost' : 'alt'}" id="keepit">Keep my move</button><button type="button" class="${bare ? 'alt' : ''}" id="retry">Try again</button>${bare ? '<button type="button" id="showline">Show me</button>' : ''}`;
-      const demo = boardDemo($('#demoBad'), { start: after, moves: shown, me: color, firstLast: uci, facts: stepNotes(before, line, color, 1), close: closeLine(before, line, color, stands(reply.l[0], color, after)),
+      const demo = boardDemo($('#demoBad'), { start: after, moves: shown, me: color, firstLast: uci, facts: stepNotes(before, line, color, 1), close: closeLine(before, line, color, stands(reply.l[0], color, after), why.lines),
         onStep: k => { const b = $('#showline'); if (!b) return; const end = k >= demo.n(); b.style.visibility = end ? 'hidden' : ''; $('#retry').classList.toggle('alt', !end); } }); // (hidden, not removed: a tap too many must not land on "Try again")
       demo(0);
       if (bare) $('#showline').onclick = () => demo(demo.at() + 1);

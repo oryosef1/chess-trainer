@@ -29,8 +29,8 @@ for (const [S, s, whose, hs, hwhose] of [['He', 's', 'your', 'הוא', 'שלך']
 }
 
 // the closing words
-add('You are checkmated.', 'אתה מומט.');
-add('He is checkmated.', 'הוא מומט.');
+add('You are checkmated.', 'קיבלת מט.');
+add('He is checkmated.', 'הוא קיבל מט.');
 add('You have a forced mate.', 'יש לך מט כפוי.');
 add('He has a forced mate.', 'יש לו מט כפוי.');
 add('End of the line.', 'סוף הווריאנט.');

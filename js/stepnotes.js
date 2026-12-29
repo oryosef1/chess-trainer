@@ -104,22 +104,35 @@ export function settled(fen) {
 // How far to show a line meant to be `plies` moves long: on to the first settled position within four more moves.
 export function demoEnd(start, pv, plies) {
   const c = new Chess(start), n = Math.min(plies, pv.length);
+  let end = n;
   for (let k = 0; k < Math.min(pv.length, plies + 4); k++) {
     if (!play(c, pv[k])) break;
-    if (k + 1 >= n && settled(c.fen())) return k + 1;
+    if (k + 1 >= n && settled(c.fen())) { end = k + 1; break; }
   }
-  return n;
+  // never on a capture that the line takes back at once: half a trade reads as a piece lost
+  const r = new Chess(start);
+  let last = null;
+  for (let k = 0; k < end; k++) last = play(r, pv[k]);
+  while (last && last.captured && end < pv.length) {
+    const next = play(r, pv[end]);
+    if (!next || !next.captured || next.to !== last.to) break;
+    last = next; end++;
+  }
+  return end;
 }
 
 // The closing line of a line shown from `before` (the player's move first): what material is gone (no promotion on the way), else how he stands (`standing`: the words of
 // explain.js stands for the engine's line). '' when the last position is not settled.
-export function closeLine(before, moves, me, standing = '') {
+// `box`: the sentences above the line. Where they name a price of their own, or say no reason was found, a count of the shown line could only
+// disagree with them: how he stands closes it then
+const OWN = /^I found no single|\bwins(?: him)? (?:an? |two |three |four |five |six |seven |eight |nine |the exchange|material)/;
+export function closeLine(before, moves, me, standing = '', box = []) {
   const c = new Chess(before);
   for (const u of moves) if (!play(c, u)) return '';
   if (c.isCheckmate()) return c.turn() === me ? 'You are checkmated.' : 'He is checkmated.';
   if (c.isDraw() || c.isStalemate() || !settled(c.fen())) return '';
   const t = tradeOf(before, moves, me, moves.length), words = wonWords(t);
-  if (words && !t.promo) { // (with a new queen on the way nothing need have been lost: then how he stands says it)
+  if (words && !t.promo && !box.some(l => OWN.test(l))) { // (with a new queen on the way nothing need have been lost: then how he stands says it)
     const balance = squares(c).reduce((s, p) => s + (p.color === me ? 1 : -1) * SEE_VAL[p.type], 0);
     return balance === -t.net && !/ for |exchange|worth/.test(words) ? `You are ${words} down.` : `You have lost ${words}.`;
   }

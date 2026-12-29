@@ -52,10 +52,22 @@ test('the closing line: what is gone, or how he stands, and nothing while a capt
   assert.equal(settled('4k3/8/8/3r4/8/8/8/3QK3 b - - 0 1'), false);
 });
 
+test('under a box that names a price, or says it found no reason, the line closes with how you stand', () => {
+  const fen = '3rk3/8/8/3p4/8/8/8/3RK3 w - - 0 1', under = box => closeLine(fen, ['d1d5', 'd8d5'], 'w', 'losing', box);
+  for (const box of [['His best answer is Rxd5.', 'The line wins him a rook for a pawn.'], ['I found no single clear reason. Best for him is Rxd5: you are losing.'], ['Now Rxd5 wins the exchange.']])
+    assert.equal(under(box), 'You are losing here.', box.join(' '));
+  assert.equal(under(['He answers Rxd5, taking your rook on d5.']), 'You have lost a rook for a pawn.'); // (no price above: the line's is said)
+  assert.equal(closeLine('6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', ['a1a8'], 'b', '', ['The line wins him a pawn.']), 'You are checkmated.');
+  assert.equal(HE['You are checkmated.'], 'קיבלת מט.');
+  assert.equal(HE['He is checkmated.'], 'הוא קיבל מט.');
+});
+
 test('a line is shown on until nothing hangs', () => {
   const fen = '3rk3/8/8/3p4/8/8/8/3RK3 w - - 0 1';
   assert.equal(demoEnd(fen, ['d1d5', 'd8d5', 'e1e2'], 1), 2);
   assert.equal(demoEnd(fen, ['e1e2', 'e8e7'], 6), 2);
+  // (a capture that is defended looks settled, and is still half a trade: on to the man that takes back)
+  assert.equal(demoEnd('3rk3/8/8/3p3R/8/8/8/3RK3 w - - 0 1', ['d1d5', 'd8d5', 'h5d5', 'e8e7'], 1), 3);
 });
 
 // more than a thousand real lines: the solutions of the puzzle file, and seeded lines that capture and check whenever they can (so that hanging

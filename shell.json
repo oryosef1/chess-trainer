@@ -83,7 +83,7 @@
 "./js/i18n-he-spar.js": "8d69a0b06563afe94214177b6c1e5492eb5cf8f0f7bde92d9342e15daf733104",
 "./js/pv.js": "b6904a5bccf8324c636ce784103e91f74b09a079da83a168260ace0f9d5a0af2",
 "./index.html": "b37dcf83a3eb817f5cc2928b272339ecf95a329218dc03a042df9736a93ba807",
-"./js/app.js": "354e95bd02bfcc9c6ef99f00efe19d37ad7062303a2352c7a6e0458e1daf6952",
+"./js/app.js": "948d13f8445e84a09e5a1c2083a087d28312bccf31bc76986498773c4b720ba0",
 "./js/looks.js": "7c14137db345295c92aa10472ea6cd1caa26baad61dd25d1279ff98963760cbb",
 "./js/motion.js": "a737895c26855d7fb80ac88f59344003d0d8ea2d7c6bec1eeb8f582061eadbe3",
 "./js/pics.js": "4a3d00bbb51b12ed25a32653dc92acd48da5368ce05f743828de1443e9a01a2b",
@@ -361,13 +361,13 @@
 "./js/otb.js": "3627c4ee652d00b5df3fe9c58ca93f276a562dc8785349dc531d75bbf5e29892",
 "./js/otbui.js": "6a73f3ce544fa29d5e9ac761d3d7d523c89a3a41f763230d1471301f889d1c63",
 "./js/i18n-he-otb.js": "b410f0837b86073f26ff66276c8c006657b260eec91a339d6e1385d9fa05fb4a",
-"./js/coachwords.js": "8e60e378df0b57430ad72f251dd39efd2e7fb4662764f7883bc6563a00516b29",
-"./js/i18n-he-coach.js": "7a9ef977e5615c774c0cd9d713b086ba25cb5c873eef9f3dc686ad37b84ba104",
+"./js/coachwords.js": "9e3a37d6d66338af798b42dc4c9f1447fdae36e3d0b510f9d86c4f74dbcbc82b",
+"./js/i18n-he-coach.js": "bbad578be6b98e153f068c070ebb5fd66e568623a7400fe635248e575b69f96c",
 "./js/coachopen.js": "cc19552e41cb017cc6a920bdc79ff700d4f6e6109a10ff19fd84d8ba49dc75a1",
 "./js/usual.js": "d230df4ad8cfb81806c2f92b57800731e3b5d58b266c0b6b1237a7e7fce5dbaf",
-"./js/cause.js": "dae5a623ee545a3ec371932751c92f62d7647d9b69edba6fd4b3691687deb37a",
-"./js/stepnotes.js": "91431a14574309ac486f97317de985e705079bdb5ab7f430ed8247446e67d6ea",
-"./js/i18n-he-stepnotes.js": "baec891dcd6c068472431ecbb85c062b8477b3ac2fa3e4509535b3da9708e1ba"
+"./js/cause.js": "44040de7f414db976789e67a80e84b176338ef17ba1cfbf197278bd6dcd50ee2",
+"./js/stepnotes.js": "7d8fa398de74de272fd439240a6a8e890cbe4a9d8c11fb8a9bca46476643ffd7",
+"./js/i18n-he-stepnotes.js": "2d4955cc87dced1c56d46d9c364d7b49e1d27a0cedb0e436a7f7bc9641ab2e38"
 },
 "data": {
 "./data/games-seed-bi-p.json": "0cf9bb21e4ee0e2348bf4c30229040995fdd7a48f242a148e80b6a13f0466502",

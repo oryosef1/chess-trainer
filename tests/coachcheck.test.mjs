@@ -77,6 +77,11 @@ test('every sentence of the cause examples is proved', () => {
 });
 
 const FALSE_CAUSES = [
+  // "now it attacks" of a man that piece attacked before it moved
+  ['attackedBefore', ['Nxe2+ is an even trade, but he takes back with Qxe2, and now his queen attacks your knight on c2.'], /was attacked by that piece already/],
+  // "now he can" of an answer he plays against the better move too; the man taken, named wrong
+  ['openedAnyway', ['Your queen on f4 was standing in the way of his bishop on g5.', 'Now he can play Bxd2.'], /against the better move too/],
+  ['openedTakes', ['Your knight on f3 was standing in the way of his queen on g4.', 'Now he can play Qxe2, taking your rook.'], /he takes no rook/],
   // already: what was not there before, or is stopped by nothing
   ['alreadyNot', ['He could already play Rxb7 before your move, attacking your knight on c6.'], /does not attack|nothing to win/],
   ['already1', ['He could already play c4 before your move, attacking your bishop on e7.'], /no bishop on e7 before your move/],

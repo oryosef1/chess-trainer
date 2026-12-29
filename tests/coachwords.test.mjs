@@ -125,7 +125,8 @@ test('a check alone is no reason for the better move', () => {
 /* ---- positions with the engine lines they were read with ---- */
 test('at most two sentences, and the better move is never named while the retry is open', () => {
   for (const [k, x] of Object.entries(BOXES)) {
-    assert.ok([1, 2].includes(coachWhy(x).lines.length) && [1, 2].includes(coachBetter(x).length), k);
+    const kept = coachBetter(x), paired = /^Your \w+ on [a-h][1-8] was (guarding|standing in the way)/.test(kept[1] || ''); // (a job left takes two)
+    assert.ok([1, 2].includes(coachWhy(x).lines.length) && [1, 2, paired ? 3 : 2].includes(kept.length), k);
     assert.ok(coachWhy(x).plies >= 4, k);
   }
   assert.equal(coachWhy(BOXES.P4).lines[0], HINT);
@@ -261,12 +262,10 @@ test('a passed pawn is a chance only when it starts moving at once', () => {
 const family = k => { const x = causeArgs(k), c = cause(x); return { kind: c && c.kind, why: keep(coachWhy(x).lines), kept: keep(coachBetter(x)) }; };
 
 test('it was already there: the same move did the same before yours, and the box says so', () => {
-  const a = family('already1'), b = family('already2');
-  assert.deepEqual([a.kind, b.kind], ['already', 'already']);
-  assert.deepEqual(a.why, ['He could already play c4 before your move, attacking your queen on d5.', 'Be7 does nothing about it.']);
+  const b = family('already2');
+  assert.equal(b.kind, 'already');
   assert.deepEqual(b.why, ['He could already play Nc6 before your move, and c5 does nothing about it.', 'It is a knight fork: it hits your rook on d8 and queen on e7.']);
-  assert.ok(a.kept.includes('He could already play c4 before your move, and Be7 does nothing about it.'), a.kept.join(' | ')); // (the kept box, the same cause)
-  assert.ok(b.kept.includes(b.why[0]), b.kept.join(' | '));
+  assert.ok(b.kept.includes(b.why[0]), b.kept.join(' | ')); // (the kept box, the same cause)
   const not = family('alreadyNot');
   assert.equal(not.kind, null); // (what he does now he could not do before)
   assert.doesNotMatch([...not.why, ...not.kept].join(' '), /already/);
@@ -301,20 +300,41 @@ test('your move helped him: a chase he answers with a gain of time, a check he b
 });
 
 test('a job your piece left: the man it was guarding, the square it was guarding, the line it was blocking', () => {
-  const [a, b, c, d, e, f] = ['guard1', 'guard2', 'square1', 'square2', 'opened1', 'opened2'].map(family);
+  const [a, b, c, d, e, f] = ['guard1', 'guard2', 'square1', 'square2', 'opened1', 'openedTakes'].map(family);
   assert.deepEqual([a.kind, b.kind, c.kind, d.kind, e.kind, f.kind], ['guard', 'guard', 'square', 'square', 'opened', 'opened']);
   assert.deepEqual(a.why, ['Your queen on d3 was guarding your bishop on c4.', 'Now Nxc4 wins a bishop for a pawn.']);
   assert.deepEqual(b.why, ['Your pawn on f7 was guarding your pawn on e6.', 'Now Qxe6+ wins two pawns.']);
   assert.deepEqual(c.why, ['Your pawn on f2 was guarding g3.', 'Now Qg3+ is safe for him, with check.']);
   assert.deepEqual(d.why, ['Your queen on d3 was guarding c4.', 'Now Qc4 is safe for him, and it attacks your pawn on e4.']);
-  assert.deepEqual(e.why, ['Your bishop on d3 was standing in the way of his rook on d1.', 'Now he can play Rxd7+.']);
-  assert.deepEqual(f.why, ['Your queen on f4 was standing in the way of his bishop on g5.', 'Now he can play Bxd2.']);
-  for (const x of [a, b, c, d, e, f]) assert.ok(x.kept.includes(x.why[0]), x.kept.join(' | ')); // (the kept box, the same cause)
+  assert.deepEqual(e.why, ['Your bishop on d3 was standing in the way of his rook on d1.', 'Now he can play Rxd7+, taking your rook.']);
+  assert.deepEqual(f.why, ['Your knight on f3 was standing in the way of his queen on g4.', 'Now he can play Qxe2, taking your bishop and attacking your rook on f1.']);
+  for (const x of [a, b, c, d, e, f]) assert.ok(x.kept.includes(x.why[0]) && x.kept.includes(x.why[1]), x.kept.join(' | ')); // (the kept box, the same cause, the whole thought)
   for (const k of ['guardNot', 'squareNot', 'openedNot']) {
     const not = family(k);
     assert.equal(not.kind, null, k);
     assert.doesNotMatch([...not.why, ...not.kept].join(' '), /was guarding|in the way/, k);
   }
+});
+
+test('not the cause: his answer comes after the better move too, or the man was attacked already', () => {
+  for (const k of ['openedAnyway', 'squareAnyway', 'guardAnyway', 'attackedBefore']) {
+    const not = family(k);
+    assert.equal(not.kind, null, k);
+    assert.doesNotMatch([...not.why, ...not.kept].join(' '), /was guarding|in the way|attacks your knight on c2/, k);
+  }
+});
+
+test('a missed win is not hidden behind "already": where to look is said, and not the move', () => {
+  const a = family('already1');
+  assert.equal(a.kind, 'missed');
+  assert.deepEqual(a.why, [HINT]);
+  assert.doesNotMatch(a.kept.join(' '), /already/);
+});
+
+test('a lone pawn the line takes for good is said, never "no single reason" alone', () => {
+  const { why } = family('lostPawn');
+  assert.equal(why[1], 'The line wins him a pawn.');
+  assert.doesNotMatch(why[0], /no single/);
 });
 
 test('every sentence has Hebrew with the same placeholders', () => {
@@ -332,6 +352,8 @@ test('every sentence has Hebrew with the same placeholders', () => {
   more.push('It is a pawn fork: it hits your knight on c6 and bishop on e6.', 'It is a double attack: it hits your rook on h2 and king on c7.', 'b5 was already possible before your move.', 'Nc5 does nothing about it.');
   more.push('Bb5+ is check, but he blocks it with c6.', 'd5 attacks his knight, but it moves with gain: Na5 is check.', 'd5 attacks his knight, but it moves with gain: Na5 attacks your queen on b3.',
     'Nxd5 is an even trade, but he takes back with cxd5.');
+  more.push('He could already play c4 before your move, attacking your queen on d5.', 'Be7 does nothing about it.', 'He could already play c4 before your move, and Be7 does nothing about it.',
+    'Now he can play Rxa8, taking your rook.', 'Now he can play Qxe2, taking your bishop and attacking your rook on f1.');
   more.push('Your king on d2 was guarding your bishop on e2.', 'Now Rxe2 takes it.', 'Now he can take it: Nxb2 first, then Qxc3.', 'Now he can play Qxg7, and it attacks your rook on h8.',
     'Now he can play Rxa8, and the line wins him a rook.', 'Now Nxf7 wins a pawn.');
   const missing = [...said, ...more].filter(s => !HE[mask(s).t]);

@@ -58,7 +58,7 @@ add(`In the line after ${ph(0)}, his ${ph(1)} gets through and becomes a ${ph(2)
 const BANDS = [['winning', 'בעמדה מנצחת'], ['clearly better', 'בעמדה עדיפה בבירור'], ['a bit better', 'בעמדה עדיפה מעט'], ['about equal', 'בעמדה שקולה בערך'],
   ['a bit worse', 'בעמדה נחותה מעט'], ['clearly worse', 'בעמדה נחותה בבירור'], ['losing', 'בעמדה מפסידה']];
 // (the verdict alone: no single reason was found, and it says so before the line is shown)
-const NOREASON = 'I found no single clear reason. Best for him is', HNOREASON = 'לא מצאתי סיבה אחת ברורה. הכי טוב בשבילו';
+const NOREASON = 'I found no single clear reason. Best for him is', HNOREASON = 'לא מצאתי סיבה אחת ברורה. המסע הכי טוב שלו הוא';
 for (const [a, ha] of BANDS) {
   add(`His best answer is ${ph(0)}, and after it you are ${a}.`, `התשובה הכי טובה שלו היא ${ph(0)}, ואחריה אתה ${ha}.`);
   add(`${NOREASON} ${ph(0)}: you are ${a}.`, `${HNOREASON} ${ph(0)}: אתה ${ha}.`);
@@ -102,6 +102,8 @@ add(`Now he can take it: ${ph(0)} first, then ${ph(1)}.`, `עכשיו הוא י�
 add(`Your ${ph(0)} on ${ph(1)} was standing in the way of his ${ph(2)} on ${ph(3)}.`, `ה${ph(0)} שלך ב־${ph(1)} עמד בדרך של ה${ph(2)} שלו ב־${ph(3)}.`);
 add(`Now he can play ${ph(0)}.`, `עכשיו הוא יכול לשחק ${ph(0)}.`);
 add(`Now he can play ${ph(0)}, and it attacks your ${ph(1)} on ${ph(2)}.`, `עכשיו הוא יכול לשחק ${ph(0)}, וזה תוקף את ה${ph(1)} שלך ב־${ph(2)}.`);
+add(`Now he can play ${ph(0)}, taking your ${ph(1)}.`, `עכשיו הוא יכול לשחק ${ph(0)}, ולקחת את ה${ph(1)} שלך.`);
+add(`Now he can play ${ph(0)}, taking your ${ph(1)} and attacking your ${ph(2)} on ${ph(3)}.`, `עכשיו הוא יכול לשחק ${ph(0)}, לקחת את ה${ph(1)} שלך ולתקוף את ה${ph(2)} ב־${ph(3)}.`);
 add(`Your ${ph(0)} on ${ph(1)} was guarding ${ph(2)}.`, `ה${ph(0)} שלך ב־${ph(1)} שמר על ${ph(2)}.`);
 add(`Now ${ph(0)} is safe for him, with check.`, `עכשיו ${ph(0)} בטוח בשבילו, ועם שח.`);
 add(`Now ${ph(0)} is safe for him, and it attacks your ${ph(1)} on ${ph(2)}.`, `עכשיו ${ph(0)} בטוח בשבילו, והוא תוקף את ה${ph(1)} שלך ב־${ph(2)}.`);

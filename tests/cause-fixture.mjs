@@ -20,7 +20,13 @@ export const CAUSES = {
   square2: ['1r3rk1/4ppbp/2pp2p1/1q6/pP2P3/2PQ3R/P4PPP/1N3RK1 w - - 1 20', 'd3g3', ['c', -57, 'b1a3 b5d3 h3d3 d6d5 e4d5 c6d5 d3d5 g7c3'], ['c', -193, 'b5c4 g3h4 h7h5 a2a3 g7f6 h4g3 c4e4 h3h5']],
   squareNot: ['r1b2rk1/1p1nppbp/6p1/1N1Pq3/p3P3/B1P5/P2Q1PPP/R3KB1R w KQ - 2 16', 'd2d4', ['c', 331, 'f1d3 e5f6 f2f4 g7h6 e1g1 d7e5 g1h1 e5d3'], ['c', 148, 'e5f4 d4e3 f4e3 f2e3 g7f6 f1e2 b7b6 a1b1']],
   opened1: ['2rq4/1p1r3k/p5p1/4Q2p/2P5/2Nb1R2/PP4PP/3R2K1 b - - 4 27', 'd3c4', ['c', 8, 'c8c4 e5e6 c4c7 e6e5 d3c4 d1d7 c7d7 h2h3'], ['c', 108, 'd1d7 d8d7 c3e4 d7d1 g1f2 c4a2 b2b3 a2b3']],
-  opened2: ['r2r2k1/pp3n1p/6p1/3P1bb1/2BP1Q2/8/P2B1PPP/5RK1 w - - 5 21', 'f4c7', ['c', 100, 'f4f3 g5d2 d5d6 d8f8 f1d1 d2g5 d1e1 a8c8'], ['c', -65, 'g5d2 c7b7 f7d6 b7a6 d6c4 a6c4 a8c8 c4b3']],
+  openedTakes: ['r3r1k1/1pp2pp1/2Pb1n1p/p7/N1P3q1/P4NPb/1P2BP2/R1BQ1RK1 w - - 1 16', 'f3h2', ['c', 151, 'f3d4 e8e2 d4e2 b7b5 c4b5 h3f1 d1f1 g4a4'], ['c', -141, 'g4e2 d1e2 e8e2 c6b7 a8b8 c4c5 d6g3 f2g3']],
+  // (his answer comes after the better move as well, so the move did not give it to him)
+  openedAnyway: ['r2r2k1/pp3n1p/6p1/3P1bb1/2BP1Q2/8/P2B1PPP/5RK1 w - - 5 21', 'f4c7', ['c', 100, 'f4f3 g5d2 d5d6 d8f8 f1d1 d2g5 d1e1 a8c8'], ['c', -65, 'g5d2 c7b7 f7d6 b7a6 d6c4 a6c4 a8c8 c4b3']],
+  squareAnyway: ['1r3rk1/4ppbp/2pp2p1/1q6/pP2P3/2PQ3R/P4PPP/1N3RK1 w - - 1 20', 'd3g3', ['c', -57, 'b1a3 b5c4 h3d3 d6d5'], ['c', -193, 'b5c4 g3h4 h7h5 a2a3 g7f6 h4g3 c4e4 h3h5']], // (made up: square2, with the same Qc4 in the better line)
+  guardAnyway: ['r1b1k2r/1p3pp1/p2ppb1p/q3n3/2B4P/2NQ1N2/PPP2PP1/2KR3R w kq - 0 13', 'd3d6', ['c', -186, 'f3d4 e5c4 g2g3 e8g8'], ['c', -605, 'e5c4 d6f4 a5b4 d1d3 e8g8 c3e4 b4b2 c1d1']], // (made up: guard1, the bishop falling in the better line too)
+  attackedBefore: ['r2qkb1r/ppp1pppp/8/8/3n4/2N2P2/PPn1N1PP/1RBQ1RK1 b kq - 1 11', 'd4e2', ['c', -260, 'd8d7 c1f4 e8c8 b1c1 e7e5 f4e5 f8c5 e2d4'], ['c', -24, 'd1e2 c2d4 e2e4 g7g6 c1g5 f8g7 f1e1 f7f6']],
+  lostPawn: ['1qr3k1/1Q3pp1/P3p2p/1n1pP3/3P4/1pP4P/5PP1/R4NK1 w - - 1 32', 'b7b8', ['c', 539, 'f1d2 b5c3 d2b3 b8a8 a1a5 c8b8 b7a8 b8a8'], ['c', -26, 'c8b8 a1b1 b5c3 b1b2 b8b4 a6a7 b4a4 f1g3']],
   openedNot: ['rn1r2k1/pp3pp1/1q3n1p/8/1PP2Bb1/5N2/P1Q1BPPP/2R2RK1 w - - 8 20', 'f3e5', ['c', 397, 'b4b5 b6c5 f4e3 c5h5 h2h3 g4h3 g2h3 h5h3'], ['c', 63, 'g4e2 c2e2 b6b4 e2f3 b8d7 c1b1 b4a5 e5d7']],
 };
 export const causeArgs = k => { const [fenBefore, uci, m, r] = CAUSES[k], l = ([t, v, pv]) => ({ t, v, pv: pv.split(' ') }); return { fenBefore, uci, me: fenBefore.split(' ')[1], mine: l(m), reply: l(r) }; };

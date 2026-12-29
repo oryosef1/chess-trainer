@@ -401,6 +401,10 @@ function withCause(x, lines, leaves) {
   if ([HINT, QUIET_WIN, QUIET_HIT].includes(lines[0])) return null;
   const c = cause(x);
   if (!c) return null;
+  if (c.kind === 'missed') { // where to look, only where the win is proven; else the box stays as it is
+    const m = x.good[1].m, hint = m.captured || /\+/.test(m.san) ? (x.gain || x.free ? HINT : '') : quietHint(x);
+    return hint === HINT || hint === QUIET_WIN || hint === QUIET_HIT ? [[hint], ''] : null;
+  }
   const helped = c.kind === 'trade' || c.kind === 'chase';
   const left = c.kind === 'guard' || c.kind === 'opened' || c.kind === 'square';
   if ((helped || left) && lines.some(s => /mate|pins your|discovered/.test(s))) return null; // (there is more to his answer than this)
@@ -447,7 +451,10 @@ function retry(x) {
     const lost = lossLines(x, leaves);
     out.lines = lost.lines; out.plies = lost.plies; free = !lost.keep;
     const small = loss.net <= 1 && SMALL(x.drop) && TAKES_PAWN.test(out.lines[0] || '');
-    if (small || out.lines.length < (loss.words ? 1 : 2)) out.lines = [quietHint(x) || verdict(y, s)]; // (what he hits, and no word of how much it costs, is too little)
+    if (small || out.lines.length < (loss.words ? 1 : 2)) { // (what he hits, and no word of how much it costs, is too little)
+      const hint = quietHint(x); // (no single reason is claimed beside a line that takes something for good: what it wins him is said)
+      out.lines = hint ? [hint] : loss.words ? [verdict(y, s, false), `The line wins him ${loss.words}.`] : [verdict(y, s)];
+    }
   }
   else if (x.fact && !POINT.test(x.attack)) { out.lines = x.attack ? [x.attack, x.fact] : [x.fact, ...leaves]; out.plies = 6; }
   else if (x.attack) out.lines = [x.attack, ...(leaves.length ? leaves : POINT.test(x.attack) && s.now ? [verdict(y, s, false)] : [])];
@@ -490,7 +497,7 @@ function stops({ fenBefore, bad, good, reply, me, loss, swing, mate }) {
   if (!y || !(y.captured || /\+/.test(y.san)) || !((loss && loss.net >= 3 && swing >= 3) || (mate && mate.allows)) || start.isCheck() || new Chess(good[1].fen).isCheck()) return '';
   return can(passTurn(fenBefore)) && !can(good[1].fen) ? `It takes away his idea: ${y.san} is no longer possible.` : '';
 }
-// at most two sentences (the move is kept by now): what the better move does or wins, then what was wrong with the move made, said of that
+// at most two sentences, three where the cause takes two (the move is kept by now): what the better move does or wins, then what was wrong with the move made, said of that
 // move by name (the header above speaks of the better one). -> [sentences]
 export function coachBetter({ fenBefore, uci, me, mine, reply }) {
   const x = diagnose({ fenBefore, uci, me, mine, reply });
@@ -502,11 +509,13 @@ export function coachBetter({ fenBefore, uci, me, mine, reply }) {
   if (mates(mine) && !mates(reply)) return [`With ${best} you have a forced mate in ${Math.abs(mine.v)}.`];
   const a = band(mine, me, fenBefore), b = band(reply, me, bad[1].fen), air = x.mate && x.mate.allows ? betterFact(fenBefore, mine.pv[0], uci) : '';
   const does = x.mate ? (/ an escape square\.$/.test(air) ? air : '') || stops(x) : (x.gain && x.gain.net < 3 && stops(x)) || betterDoes(x) || stops(x); // (a pawn won is not the point when his threat costs a piece)
-  // (the retry box's cause, said again here. The whole retry box is built only where there is a cause to take from it: it is the slow part, cause() is not)
-  const wrong = x.mate ? x.mate.allows : x.queens ? queenWords(x, y).replace(/^He answers /, `After ${san}, he answers `) : (cause(x) && retry(x).cause) || (loss && loss.words && !(loss.net <= 1 && SMALL(x.drop) && TAKES_PAWN.test(lossLines(x, []).lines[0] || '')) ? `After ${san}, his line wins him ${loss.words}.`
-    : x.fact || x.attack.replace(/^He answers /, `After ${san}, he answers `) || lasting(missedFact(fenBefore, uci, mine.pv[0], san)) || (quietFact(x) || {}).text);
-  const lines = [does, wrong].filter(Boolean);
-  if (lines.length === 2 || !a || !b || (x.mate && lines.length)) return lines;
+  // (the retry box's cause, said again here. The whole retry box is built only where there is a cause to take from it: it is the slow part, cause()
+  // is not. Where the cause is a job left, its first sentence is only what was there: the second, what he does now, comes with it)
+  const c = !x.mate && !x.queens && cause(x), r = c && retry(x), said = r && r.cause ? [r.cause, ...(/^(guard|square|opened)$/.test(c.kind) ? r.lines.slice(1) : [])] : [];
+  const wrong = said.length ? said : [x.mate ? x.mate.allows : x.queens ? queenWords(x, y).replace(/^He answers /, `After ${san}, he answers `) : loss && loss.words && !(loss.net <= 1 && SMALL(x.drop) && TAKES_PAWN.test(lossLines(x, []).lines[0] || '')) ? `After ${san}, his line wins him ${loss.words}.`
+    : x.fact || x.attack.replace(/^He answers /, `After ${san}, he answers `) || lasting(missedFact(fenBefore, uci, mine.pv[0], san)) || (quietFact(x) || {}).text];
+  const lines = [does, ...wrong].filter(Boolean);
+  if (lines.length >= 2 || !a || !b || (x.mate && lines.length)) return lines;
   if (a !== b) return [...lines, `With ${best} you are ${a}; after ${san} you are ${b}.`];
   if (lines.length) return lines;
   const little = winFor(mine, me) - winFor(reply, me) < 8 ? 'a little ' : ''; // (not said of a mistake)
