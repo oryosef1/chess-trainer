@@ -1053,6 +1053,39 @@ const D_PIECES = [
   {"id":"d-london-c3b","group":"The London and 2.Nc3","name":"London: 3.c3 Qb6 4.Qc2 cxd4","requires":["d-london-c3"],"moves":"d4 Nf6 Bf4 c5 c3 Qb6 Qc2 cxd4 cxd4 Nc6 Nf3 Nxd4 Nxd4 Qxd4 e3 Qb6 Nc3 d6 Qa4+ Bd7 Bb5 e6 O-O Be7","from":14,"why":{"Qb6":"Retreat: the queen is safe on b6 and you keep the pawn.","d6":"Solid: free your pieces.","Bd7":"Block the check.","e6":"Develop with safety.","Be7":"Develop (engine: Black a little better)."},"quiz":{"before":"Qb6","q":"White played e3, hitting your queen. Where does it go?","mark":["d4","b6"],"options":[{"san":"Qb6","t":"...Qb6, retreat","why":"Right. The queen is safe and you stay a pawn up."},{"san":"Qxb2","t":"...Qxb2","why":"After ...Qxb2?, Qxb2 wins your queen: the white queen on c2 guards b2."},{"san":"Qc5","t":"...Qc5","why":"After ...Qc5?, Qxc5 wins your queen: the white queen sees c5 along the c-file."}],"answer":0},"plan":{"text":"You are a pawn up: castle soon to end the Bb5 pin on your d7 bishop, then play ...Rc8. If Qa4+ comes, block with ...Bd7.","q":"What do you do about the check on a4?","options":["Block with ...Bd7","Ignore it","Run with the king"],"answer":0}},
   {"id":"d-jobava-ne5","group":"The London and 2.Nc3","name":"Jobava: 9.h3 Bh5 10.Ne5","requires":["d-jobava"],"moves":"d4 Nf6 Nc3 d5 Bf4 c5 e3 cxd4 exd4 a6 Nf3 Nc6 Be2 Bg4 O-O e6 h3 Bh5 Ne5 Bxe2 Nxe2 Bd6 Re1 Qc7","from":16,"why":{"Bh5":"Keep the pressure.","Bxe2":"Trade bishops: the e2 bishop was attacking yours, so you take first.","Bd6":"Trade White's good bishop.","Qc7":"Connect and back up your d6 bishop (engine: equal)."},"quiz":{"before":"Bxe2","q":"White played Ne5. It hits your c6 knight and uncovers the e2 bishop against your bishop on h5. What now?","mark":["h5","e2"],"options":[{"san":"Bxe2","t":"...Bxe2, trade","why":"Right. After Nxe2 Bd6 you trade White's good bishop."},{"san":"Nxd4","t":"...Nxd4, grab a pawn","why":"After ...Nxd4?, Qxd4 wins the knight, and your bishop on h5 is still hanging to Bxh5 (about +5.9)."},{"san":"Qb6","t":"...Qb6, hit b2","why":"After ...Qb6?, Bxh5 wins a piece: your bishop on h5 was attacked and the queen move did not save it (about +6)."}],"answer":0},"plan":{"text":"The game is equal. Your bishop on d6 hits e5 and your queen on c7 backs it up: trade pieces, castle and play on. If he trades with 13.Nxc6 Qxc6 14.Bxd6, take back with the queen: ...Qxd6.","q":"What do you trade?","options":["The bishops on d6 and f4","The queens","Nothing"],"answer":0}},
   {"id":"d-jobava-nf3","group":"The London and 2.Nc3","name":"Jobava: 3.Nf3 Bf5","requires":["d-jobava"],"moves":"d4 Nf6 Nc3 d5 Nf3 Bf5 Bf4 e6 e3 Bd6 Ne5 Nbd7 Be2 h5","from":4,"why":{"Bf5":"Get the bishop out before ...e6.","e6":"Solid: protect d5.","Bd6":"Trade the London bishop.","Nbd7":"Hit the knight on e5.","h5":"Stop g4 and stay flexible (engine: equal)."},"quiz":{"before":"Bf5","q":"White played the quiet Nf3. Your c8 bishop is still at home. What do you play?","mark":["c8","f5"],"options":[{"san":"Bf5","t":"...Bf5, out first","why":"Right. The bishop gets out before ...e6 closes the diagonal."},{"san":"Bg4","t":"...Bg4","why":"After ...Bg4?, Ne5 hits the bishop and you lose time with ...Be6 (about +0.4)."},{"san":"e5","t":"...e5","why":"After ...e5?, dxe5 Ne4 Qxd5 wins the d5 pawn and trades queens: White is a pawn up and more (about +3.6)."}],"answer":0},"plan":{"text":"...h5 stops g4, so your bishop on f5 stays put. Castle short and play ...c5; trade the London bishop with ...Bxf4 when it helps.","q":"What does ...h5 stop?","options":["g4, hitting your f5 bishop","Nb5, hitting c7","Bb5, pinning the knight"],"answer":0}},
+  {
+    id: 'd-gr-4e3', group: 'The Grunfeld (2.c4 g6 3.Nc3 d5)', name: '4.e3 Bg7 5.Nf3 O-O', requires: ['d-gr'],
+    moves: 'd4 Nf6 c4 g6 Nc3 d5 e3 Bg7 Nf3 O-O', from: 6,
+    why: {
+      Bg7: 'The bishop takes the long diagonal and looks at d4.',
+      'O-O': 'King safe. Next ...c5 or ...dxc4.',
+    },
+    quiz: { before: 'Bg7', q: 'White played 4.e3, holding d4. What do you play?', mark: ['g7', 'd4'],
+      options: [
+        { san: 'Bg7', t: '...Bg7, developing', why: 'Right. You castle next, and after Nf3 you are in a line you know.' },
+        { san: 'e5', t: '...e5, hitting back', why: '5.dxe5 takes the pawn and attacks your knight.' },
+        { san: 'Bg4', t: '...Bg4, hitting the queen', why: '5.Qb3 hits b7, which your bishop has just left.' },
+      ], answer: 0 },
+    plan: { text: 'This is your 4.Nf3 e3 line: next ...c5 against Be2. If cxd5 comes instead, take back with ...Nxd5.',
+      q: 'He plays Be2. Your move?', options: ['...c5, hitting d4', '...e5, hitting back', '...b5, on the wing'], answer: 0 },
+  },
+  {
+    id: 'd-gr-nf3-bg5', group: 'The Grunfeld (2.c4 g6 3.Nc3 d5)', name: '4.Nf3 Bg7 5.Bg5 Ne4', requires: ['d-gr-nf3'],
+    moves: 'd4 Nf6 c4 g6 Nc3 d5 Nf3 Bg7 Bg5 Ne4 cxd5 Nxg5 Nxg5 e6', from: 8,
+    why: {
+      Ne4: 'Move to e4 and attack the g5 bishop.',
+      Nxg5: 'Take the bishop.',
+      e6: 'Hit d5, and open your queen\'s path to g5.',
+    },
+    quiz: { before: 'Ne4', q: 'White played 5.Bg5, hitting your knight. What do you play?', mark: ['g5', 'f6'],
+      options: [
+        { san: 'Ne4', t: '...Ne4, hitting the bishop', why: 'Right. The knight attacks the bishop on g5 and the knight on c3.' },
+        { san: 'e5', t: '...e5, hitting back', why: '6.dxe5 takes the pawn and attacks your knight.' },
+        { san: 'h6', t: '...h6, asking the bishop', why: '6.Bxf6 Bxf6 7.cxd5 and White is a pawn up.' },
+      ], answer: 0 },
+    plan: { text: 'Next ...exd5 wins the pawn back. But look at g5 first: your queen sees that square now, so if his knight is left there with no guard, take it with ...Qxg5.',
+      q: 'He plays dxe6, and nothing guards his g5 knight. Your move?', options: ['...Qxg5, taking the knight', '...fxe6, taking the pawn', '...Bxe6, developing'], answer: 0 },
+  },
   // NEW-D-END
 ];
 
