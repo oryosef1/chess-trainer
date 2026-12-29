@@ -244,6 +244,11 @@ export async function mailsign({ url, browser }) {
     await says('#smsg', "This address can't use the app yet. Ask the person who invited you to add it, or sign in with another account.");
     await page.waitForTimeout(500);
     check(server.session === null, 'signed out again');
+    // which address was refused: on his screen, never in the address bar or kept
+    const unseen = async (who, what) => { const at = await page.evaluate(() => JSON.stringify([location.href, { ...localStorage }, { ...sessionStorage }])); check(!at.includes(who) && !at.includes(encodeURIComponent(who)), `${what}: the refused address is on the screen only`); };
+    await says('#sas', 'The address you signed in with:', STRANGER);
+    check(await page.evaluate(() => document.querySelector('#sas bdi')?.dir === 'ltr'), 'the address reads left to right');
+    await unseen(STRANGER, 'email');
     check(await page.locator('#gsign').isVisible() && await page.locator('#esign').isVisible(), 'the sign-in screen, both ways in');
     await look('12-not-listed');
 
@@ -282,6 +287,9 @@ export async function mailsign({ url, browser }) {
     await page.evaluate(() => { try { localStorage.removeItem('ctUid'); } catch (e) { /* none */ } });
     await start();
     await says('#smsg', "This Google account can't use the app yet. Ask the person who invited you to add it, or sign in with another account.");
+    await says('#sas', 'The address you signed in with:', GOOGLE);
+    await unseen(GOOGLE, 'Google');
+    await look('15-google-not-listed');
 
     // ---- nothing typed is in an address or kept on the device ----
     const kept = await page.evaluate(() => JSON.stringify([location.href, { ...localStorage }, { ...sessionStorage }]));

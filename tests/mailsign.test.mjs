@@ -73,7 +73,7 @@ test('every sentence has Hebrew', () => {
   assert.ok(lines.length >= 6);
   for (const s of [...lines, 'Use email instead', 'Sign in with email', 'Create an account', 'Forgot password?', 'Sign in', 'Email', 'Password', 'Show password', 'At least 8 characters.',
     'Opening…', 'Confirm your email', 'Check the spam folder too.', 'I opened the link', 'Send it again', 'Sign out', 'Back',
-    "This address can't use the app yet. Ask the person who invited you to add it, or sign in with another account."]) assert.ok(hasHebrew(s), s);
+    "This address can't use the app yet. Ask the person who invited you to add it, or sign in with another account.", 'The address you signed in with:']) assert.ok(hasHebrew(s), s);
 });
 
 test('making an account sends the confirmation email in the app\'s language, with no address of ours in it', async () => {

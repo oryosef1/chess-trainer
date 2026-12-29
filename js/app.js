@@ -571,18 +571,24 @@ const mailReady = u => mailSign().then(M => M.ready(u, { view })).catch(() => {
   $('#mailretry').onclick = () => location.reload();
   return false;
 });
-function signInScreen(msg = '') {
+// `address`: the one a refused sign-in used, said on his own screen only. It never goes into the address of a page or a log; the one move to
+// ?signin carries it in this tab's storage, read once
+const REFUSED = 'ctRefused';
+function signInScreen(msg = '', address = '') {
   // Google's sign-in popup can't report back to an isolated page: sign in on the plain page (?signin)
-  if (self.crossOriginIsolated && !/[?&]signin\b/.test(location.search)) { location.replace('./?signin' + (msg ? '&why=' + encodeURIComponent(msg) : '') + location.hash); return; }
+  if (self.crossOriginIsolated && !/[?&]signin\b/.test(location.search)) {
+    if (address) try { sessionStorage.setItem(REFUSED, address); } catch (e) { /* no storage: said without it */ }
+    location.replace('./?signin' + (msg ? '&why=' + encodeURIComponent(msg) : '') + location.hash); return; }
   if (!msg) { const m = /[?&]why=([^&#]*)/.exec(location.search); if (m) msg = decodeURIComponent(m[1]); }
+  try { address ||= (msg && sessionStorage.getItem(REFUSED)) || ''; sessionStorage.removeItem(REFUSED); } catch (e) { /* no storage */ }
   document.body.classList.add('setup');
   view.innerHTML = `<section class="hero next" style="margin-top:40px"><div class="nx">${ic('board', 'var(--brand)', 'big')}<div><h2>Chess trainer</h2><p>Your progress is saved to your account, on your phone and your computer.</p></div></div>
-    <button type="button" id="gsign">Sign in with Google</button><button type="button" class="ghost" id="esign">Use email instead</button><p class="msg bad" id="smsg">${esc(msg)}</p>
+    <button type="button" id="gsign">Sign in with Google</button><button type="button" class="ghost" id="esign">Use email instead</button><p class="msg bad" id="smsg">${esc(msg)}</p>${address ? `<p class="soft" id="sas" style="overflow-wrap:anywhere"><span>The address you signed in with:</span> <bdi dir="ltr" data-notr>${esc(address)}</bdi></p>` : ''}
     <div class="langsw" id="slang" role="group" aria-label="Language" data-notr>${[['en', 'English'], ['he', 'עברית']].map(([l, n]) => `<button type="button" class="ghost" data-l="${l}" aria-pressed="${getLang() === l}">${n}</button>`).join('')}</div></section>`;
   for (const b of view.querySelectorAll('#slang [data-l]')) b.onclick = () => { setLang(b.dataset.l); applyDir(); for (const x of view.querySelectorAll('#slang [data-l]')) x.setAttribute('aria-pressed', x === b); };
-  $('#esign').onclick = () => mailSign().then(M => M.openForm({ view, back: () => signInScreen(msg) })).catch(() => { $('#smsg').textContent = 'No connection. Try again.'; });
+  $('#esign').onclick = () => mailSign().then(M => M.openForm({ view, back: () => signInScreen(msg, address) })).catch(() => { $('#smsg').textContent = 'No connection. Try again.'; });
   $('#gsign').onclick = async () => {
-    $('#gsign').disabled = true; $('#smsg').textContent = '';
+    $('#gsign').disabled = true; $('#smsg').textContent = ''; $('#sas')?.remove();
     try { const u = await store.signIn(); if (u) location.replace('./' + location.hash); }
     catch (e) { // plain words; a code Firebase gave that the words do not cover stays as small print (js/neterr.js)
       $('#gsign').disabled = false; const f = signInFail(e, navigator.onLine);
@@ -14111,7 +14117,7 @@ function loadFailedScreen() {
   if (/permission/.test(String(S.loadError))) { // (a provisional user has no providers to tell by: the sentence about the address is true of any account)
     const u = store.user, google = !!u && !u.provisional && !passOnly(u);
     signInScreen(google ? "This Google account can't use the app yet. Ask the person who invited you to add it, or sign in with another account."
-      : "This address can't use the app yet. Ask the person who invited you to add it, or sign in with another account."); store.signOut(); return Promise.resolve(false); }
+      : "This address can't use the app yet. Ask the person who invited you to add it, or sign in with another account.", u?.email || ''); store.signOut(); return Promise.resolve(false); }
   return new Promise(resolve => {
     const draw = (msg, code) => {
       view.innerHTML = `<section class="hero" style="margin-top:24px"><h2>Your saved progress didn't load</h2>
