@@ -3,6 +3,7 @@
 // game is not offered as unfinished again, it is in none of his games (S.games), and it can be deleted. Phone and computer, English and Hebrew, on
 // the fake database of e2e/fakefb.mjs. Then a game against a person's bot (Chess.com mocked, e2e/persbot.mjs): its end screen, the Firestore
 // writes of one kept game, shared as "Bot" (sheet, PGN, file name, link page), "Review again", and one game ended in two tabs.
+// First, a mistake of a kind that is one of his usual ones (js/usual.js): said once a game, kept through a reload, one row at the end.
 //   CT_E2E=coachkeep node e2e/run.mjs   (CT_ONLY=phone-en,phone-he,computer-en,computer-he)   CT_SHOTS=<dir>: screenshots
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -24,6 +25,7 @@ export async function coachkeep({ url, browser }) {
     const dev = `${phone ? 'phone' : 'computer'}-${lang}`, en = lang === 'en';
     if (only && !only.includes(dev)) continue;
     const check = (name, ok, info = '') => { if (!ok) fails.push(`${dev} ${name}: ${String(info).slice(0, 300)}`); console.log(`${ok ? 'ok  ' : 'FAIL'} ${dev} ${name}${ok ? '' : '  <= ' + String(info).slice(0, 300)}`); return ok; };
+    await usual({ url, browser, phone, lang, dev, check, dir });
     const db = await dbServer(0, { meta: { v: 1, ccUser: 'test_player', xp: { total: 0 }, startedAt: Date.now() - 20 * 864e5, introDone: true }, games: {}, reviews: {}, deck: {} });
     const { page, ctx, close } = await launch({ phone, lang, baseURL: url, browser });
     await ctx.route(/^https?:\/\/([^/]*\.)?(chess\.com|lichess\.org|lichess\.ovh)\//, r => r.abort());
@@ -143,6 +145,98 @@ export async function coachkeep({ url, browser }) {
   return fails.length;
 }
 
+
+// 12 analyzed games of his, in each of them a piece left to be taken (1.e4 e5 2.Ba6 Nxa6), with stored evaluations
+const usualGames = () => Array.from({ length: 12 }, (_, k) => {
+  const c = new Chess(), san = ['e4', 'e5', 'Ba6', 'Nxa6', ['d3', 'd4', 'Nf3', 'Nc3'][k % 4], ['d6', 'c6', 'Nf6'][k % 3]];
+  const uci = san.map(m => c.move(m).lan), line = (v, u) => ({ b: u, l: [{ t: 'cp', v, pv: [u] }] });
+  const ev = [line(30, 'e2e4'), line(30, 'e7e5'), line(30, 'g1f3'), line(-300, 'b8a6'), line(-300, 'd2d4'), line(-300, 'g8f6'), line(-300, 'g1f3')];
+  return { id: `usual${k}`, url: `https://www.chess.com/game/live/90000${k}`, color: 'w', result: 'resigned', end: Math.floor(Date.now() / 1000) - 86400 * (k + 1), tc: '600', opp: 'someone', san, uci, clk: [], ev };
+});
+
+async function usual({ url, browser, phone, lang, dev, check, dir }) {
+  const en = lang === 'en';
+  const db = await dbServer(0, { meta: { v: 1, ccUser: 'test_player', xp: { total: 0 }, startedAt: Date.now() - 20 * 864e5, introDone: true }, games: {}, reviews: {}, deck: {} });
+  const { page, ctx, close } = await launch({ phone, lang, baseURL: url, browser });
+  await ctx.route(/^https?:\/\/([^/]*\.)?(chess\.com|lichess\.org|lichess\.ovh)\//, r => r.abort());
+  await installFake(ctx);
+  await ctx.addInitScript(() => { try { localStorage.setItem('ctUid', 'u1'); } catch (e) { /* none */ } });
+  const errs = errors(page), sleep = ms => page.waitForTimeout(ms);
+  const open = async (hash, ms = 1800) => {
+    await page.goto('about:blank'); await page.goto(`${url}/?fscache=1&fsurl=${encodeURIComponent(db.url)}&dev=1#${hash}`, { waitUntil: 'commit' });
+    await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 60000 }); await sleep(ms);
+  };
+  const snap = name => page.screenshot({ path: join(dir, `coachkeep-usual-${name}-${dev}.png`), fullPage: true });
+  const myTurn = (not = '') => page.waitForFunction(f => window.__tb?.inputOn && window.__tb.fen() !== f && window.__tb.fen().split(' ')[1] === 'w', not, { timeout: 90000 });
+  const tryMove = m => page.evaluate(([from, to]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: from, squareTo: to, promotion: 'q' }), [m.from, m.to]);
+  const fen = () => page.evaluate(() => window.__tb.fen());
+  const moveOf = async (san, blunder = false) => { const f = await fen(); return { f, m: san ? new Chess(f).moves({ verbose: true }).find(x => x.san === san) : pick(f, blunder) }; };
+  // plays it and waits for what comes: the coach's stop, or his turn again
+  const play = async (san, blunder = false) => {
+    const { f, m } = await moveOf(san, blunder);
+    await tryMove(m);
+    await page.waitForFunction(old => document.querySelector('#retry, #usebook') || (window.__tb?.inputOn && window.__tb.fen() !== old && window.__tb.fen().split(' ')[1] === 'w'), f, { timeout: 90000 });
+    if (await page.$('#usebook')) { await page.click('#keepit'); await page.waitForFunction(old => document.querySelector('#retry') || (window.__tb?.inputOn && window.__tb.fen() !== old && window.__tb.fen().split(' ')[1] === 'w'), f, { timeout: 90000 }); }
+  };
+  const said = () => page.$$eval('#view p.usual', x => x.map(y => y.innerText.trim()));
+  const start = async mode => {
+    await page.waitForSelector('#go', { timeout: 30000 });
+    for (const [g, v] of [['color', 'w'], ['mode', mode], ['clock', 'off']]) await page.click(`.chips[data-g="${g}"] [data-v="${v}"]`);
+    await page.click('#go'); await myTurn();
+  };
+  const resign = async () => { await page.click('#resign'); await page.click('#resign'); await page.waitForSelector('#again', { timeout: 20000 }); await sleep(600); };
+  const SENTENCE = en ? 'This is one of your usual mistakes: Hanging pieces, 12 times in your last 12 games.' : /זו אחת הטעויות הרגילות שלך: כלים תלויים, \D*12\D* פעמים/;
+  const isSentence = x => (en ? x === SENTENCE : SENTENCE.test(x));
+  const row = () => page.$$eval('#view #usualrow', x => x.map(y => y.innerText.trim()));
+  try {
+    await open('today', 2000);
+    await page.evaluate(g => window.__ct.ingest(g), usualGames());
+    await sleep(1500);
+    check('usual: 12 analyzed games, hanging pieces a weak spot', await page.evaluate(() => window.__ct.S.games.length === 12 && window.__ct.focusSpots().some(x => x.key === 'hung')), await page.evaluate(() => JSON.stringify([window.__ct.S.games.length, window.__ct.weakSpots().map(x => x.key)])));
+    await open('play'); await start('coached');
+    await play('e4');
+    await play('Ba6');
+    let s = await said();
+    check('usual: the stop says it, after the reason', s.length === 1 && isSentence(s[0]) && await page.$eval('#view .helpbox.warn', b => !!b.querySelector('p.usual')), JSON.stringify(s));
+    check('usual: no sideways scroll', (await noHorizontalScroll(page)).ok);
+    if (!en) { const left = await visibleEnglish(page, [], '#view .helpbox'); check('usual: no English left in the stop', !left.length, JSON.stringify(left.slice(0, 5))); }
+    await snap('stop');
+    await page.click('#retry'); await myTurn();
+    await play('Nf3');
+    // a reload keeps what was said, and what was made
+    await sleep(1500);
+    await open('play'); await page.click('#resume'); await myTurn();
+    await play(null, true);
+    check('usual: a second mistake of the kind stops him', !!(await page.$('#retry')), await page.evaluate(() => document.querySelector('#view').innerText.slice(0, 300)));
+    s = await said();
+    check('usual: once a game, after a reload too', !s.length, JSON.stringify(s));
+    const f = await fen(); await page.click('#keepit'); await myTurn(f);
+    s = await said();
+    check('usual: not said under the kept move either', !s.length, JSON.stringify(s));
+    await resign();
+    let r = await row();
+    check('usual: one row at the end', r.length === 1 && (en ? r[0] === 'Hanging pieces: 2 times in this game' : /כלים תלויים: \D*2\D* פעמים במשחק הזה/.test(r[0])), JSON.stringify(r));
+    const mains = await page.$$eval('#view button', b => b.filter(x => x.getClientRects().length && !x.matches('.alt, .quiet, .linklike, .item, .x, .icon, .tmb') && !x.closest('.topbar, .chips, .tmenu, .board, .cm-chessboard, .ckrow')).map(x => x.id || x.textContent.trim()));
+    check('usual: the row adds no main button', mains.length <= 1, JSON.stringify(mains));
+    if (!en) { const left = await visibleEnglish(page, [], '#usualrow'); check('usual: no English left in the row', !left.length, JSON.stringify(left.slice(0, 5))); }
+    await page.$eval('#usualrow', el => el.scrollIntoView({ block: 'center' })); await sleep(300);
+    await page.screenshot({ path: join(dir, `coachkeep-usual-end-${dev}.png`) }); // (the screen, not the full page: the bar at the bottom would cover the row)
+    await page.click('#usualrow'); await sleep(2500);
+    check('usual: the row opens the drill', !(await page.$('#usualrow')) && !!(await page.$('#view #b, #view .cm-chessboard')), await page.evaluate(() => location.hash + ' ' + document.querySelector('#view').innerText.slice(0, 200)));
+    await snap('drill');
+    // the exam says nothing while it plays
+    await open('play'); await start('exam');
+    await play('e4'); await play('Ba6');
+    check('usual: nothing said in the exam', !(await said()).length && !(await page.$('#retry')), JSON.stringify(await said()));
+    await resign();
+    r = await row();
+    check('usual: the exam\'s end has the row', r.length === 1 && (en ? r[0] === 'Hanging pieces: 1 time in this game' : /כלים תלויים: פעם אחת במשחק הזה/.test(r[0])), JSON.stringify(r));
+    check('usual: no page errors', !errs.list.filter(e => !/Failed to load resource|ERR_FAILED/.test(e)).length, errs.list.join(' | '));
+  } catch (e) {
+    check('usual: ran to the end', false, e.message.split('\n')[0]); await snap('crash').catch(() => {});
+  }
+  await close(); db.close();
+}
 
 // His move that loses material when the board allows one (so the review has a moment to go through), otherwise a quiet one
 function pick(fen, blunder) {

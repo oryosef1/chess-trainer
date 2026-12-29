@@ -141,6 +141,7 @@ import { coachBeats, countCoach } from './merge.js';
 import * as MG from './merge.js'; // merging what two devices saved (cards, deck items, settings): the start from this device's copy and the held writes
 import * as SU from './skillui.js'; // the Skills page: a rating per skill, its trend and the moments behind it
 import * as SX from './stats.js'; // one truth about him (docs/specs/2026-12-19-one-truth.md): every stat label, its window and the one name of each weak spot
+import { MIN_GAMES as USUAL_GAMES, usualKinds, coachKind as usualKindOf, gameState, emptyState, note as noteUsual, sentence as usualSentence, endRow as usualRow } from './usual.js';
 import { memo } from './memo.js';
 import { coreFiles, warmSoon } from './warm.js';
 import { keepOff, BOARDS, CONTROLS, TITLES } from './keepoff.js';
@@ -7559,12 +7560,12 @@ function weakSpots() {
 // the one week of the app (Sunday to Saturday, local time: js/roast.js weekOf): the weekly focus, the weeks bars and the weekly roast
 const weekKey = () => weekOf(Date.now()).key;
 // this week's three weak spots: picked on Sunday (or first visit of the week) and kept all week
-function focusSpots(all = weakSpots()) { // (a caller that has the weak spots already passes them: counting them twice is a long task)
+function focusSpots(all = weakSpots(), write = true) { // (a caller that has the weak spots already passes them: counting them twice is a long task)
   if (!all.length) return [];
   const f = SX.pickFocus(all, S.meta.focus, weekKey()); // the 3, at most one opening spot, kept all week (js/stats.js)
   // This runs while pages are drawn, and a page is drawn again when another device's settings arrive. So only the first pick of a week is written:
   // two devices with different games would each write their own over the other's, for ever. Both then show the stored one.
-  if (!(S.meta.focus && S.meta.focus.week >= f.week)) { S.meta.focus = f; saveMeta(); }
+  if (write && !(S.meta.focus && S.meta.focus.week >= f.week)) { S.meta.focus = f; saveMeta(); }
   return f.keys.map(k => all.find(x => x.key === k)).filter(Boolean);
 }
 const treeTouchedToday = T => Object.values(cardsOf(T)).filter(c => (c.last && localDate(c.last) === localDate()) || (c.learnedAt && localDate(c.learnedAt) === localDate())).length;
@@ -11322,7 +11323,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     if (ended) return;
     const g = { ...here(), mode, routine, clock, myTime: CK ? Math.max(1, Math.round(shownMine())) : 0, hisTime: Math.round(hisTime), curSpent: CK ? Math.round(curSpent + (runFrom ? Date.now() - runFrom : 0)) : 0, spent: spentLog,
       strength: { weak, window: win }, asked, spotted, playOn, swings, checks, checksRight, prevW: Math.round(prevW * 10) / 10, met: [...metLines], ...(bookLeft ? { left: { ply: bookLeft.ply, san: bookLeft.san, bk: bookLeft.bk } } : {}), ...(offBook ? { offBook } : {}),
-      ...(lesson ? { teach: lesson.P.id } : {}), ...(learned.length ? { learned } : {}), at: Date.now() };
+      ...(lesson ? { teach: lesson.P.id } : {}), ...(learned.length ? { learned } : {}), ...(emptyState(mistakes) ? {} : { usual: mistakes }), at: Date.now() };
     if (persona) { gid = persona.keep(g) || gid; return; } // a bot's game: js/persbotui.js adds the bot's own state
     gid = OPEN.put(g);
     OPEN.keepOld({ ...g, gid }); // (what versions before 105 read)
@@ -11334,6 +11335,10 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
   let bookTree = color === 'w' && hasRep() && !persona && !offBook ? slotBook('w') : null, bookHere = null, bookLeft = kept.left || null, bookPlan = null, checks = kept.checks || 0, checksRight = kept.checksRight || 0;
   const metLines = new Set(kept.met || []);
   let carry = null; // a note about your last move, kept on screen through his reply
+  // His usual mistakes (js/usual.js, docs/specs/2026-12-29-coach-words.md): the three weak spots Profile shows, counted once a game, and the ones made in this one
+  const mistakes = gameState(kept.usual);
+  let usual = null;
+  const usualNow = () => (usual ||= !persona && S.games.length >= USUAL_GAMES ? usualKinds(focusSpots(undefined, false), S.games, S.cls) : null);
   // Coached mode teaches a line he does not know as the game reaches it (js/coachteach.js, docs/specs/2026-12-29-coach-teaches.md)
   const teaching = coached && !persona && hasRep();
   let lesson = null, teach = null, teachNow = false, justLearned = null; // lesson: { P } the line being learned; teach: { san } the new move asked now
@@ -11668,14 +11673,19 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     const w0 = winFor(mine.l[0], color), w1 = winFor(reply.l[0], color), drop = w0 - w1;
     const best = mine.l[0].pv[0], bestSan = uciToSan(before, best);
     const blunder = !taught && !hinted && drop >= 15 && !(w0 > 97 && w1 > 90) && uci !== best; // (a move the coach just taught is never called a blunder)
+    // one of his usual mistakes? (not against a bot; the exam mode says it only at the end)
+    const ply = hist.length - 1, kind = blunder && !wasBook && !persona ? usualKindOf({ color, fen: before, san, uci, mine, reply }) : null;
+    if (kind && usualNow()) noteUsual(mistakes, ply, kind, usual);
+    const usualLine = open => { const s = coached && kind && usual ? usualSentence(mistakes, kind, usual, { open }) : null; return s ? `<p class="usual">${esc(s)}</p>` : ''; };
     const keep = async () => {
       if (!taught && !hinted && drop >= 8 && uci !== best && !(w0 > 97 && w1 > 90)) swings.push({ fen: before, uci, san, best, bestSan, drop, mine: shortEv(mine), reply: shortEv(reply), lastUci: hist[hist.length - 1].uci });
       hist.push({ fen: after, uci, san }); finishLesson(); movesLine(); myMoveDone();
+      const again = usualLine(false);
       prevW = w1; keepGame();
       if (coached && !wasBook && !taught && !hinted && drop >= 4 && uci !== best && !(w0 > 97 && w1 > 90)) { // (a kept blunder too: its better move is told now)
         const bw = coachBetter({ fenBefore: before, uci, me: color, mine: mine.l[0], reply: reply.l[0] });
         const t = `${san} ${blunder ? 'was a blunder' : drop >= 8 ? 'was a mistake' : 'was a little inaccurate'} (−${Math.round(drop)}%). Better was ${bestSan}.`;
-        const html = `<div class="helpbox"><p><b>Why ${esc(bestSan)} was better</b></p>${bw.map(l => `<p>${esc(l)}</p>`).join('')}</div>`;
+        const html = `<div class="helpbox"><p><b>Why ${esc(bestSan)} was better</b></p>${bw.map(l => `<p>${esc(l)}</p>`).join('')}${again}</div>`;
         carry = carry ? { ...carry, html: `<p class="note">${esc(t)}</p>${html}` } : { t, cls: 'warn', html }; // a blunder-check verdict stays the headline
       } else if (!blunder && !wasBook) say('');
       await engineTurn(reply);
@@ -11686,7 +11696,9 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
       const why = coachWhy({ fenBefore: before, uci, me: color, mine: mine.l[0], reply: reply.l[0] }); // (never names the better move: he may still try)
       prompt(blunder ? 'Blunder: one retry' : 'Mistake: one retry');
       say(dropLine(san, w0, w1), 'bad');
-      $('#exp').innerHTML = `<div class="helpbox warn"><p><b>Why ${esc(san)} doesn't work</b></p>${why.lines.map(sentences).join('')}<div id="demoBad"></div></div>`;
+      const said = usualLine(true);
+      $('#exp').innerHTML = `<div class="helpbox warn"><p><b>Why ${esc(san)} doesn't work</b></p>${why.lines.map(sentences).join('')}${said}<div id="demoBad"></div></div>`;
+      if (said && hist.length > 1) keepGame(); // (a reload does not say it again)
       $('#gact').innerHTML = '<button type="button" class="alt" id="keepit">Keep my move</button><button type="button" id="retry">Try again</button>';
       boardDemo($('#demoBad'), { start: after, moves: (reply.l[0].pv || []).slice(0, why.plies), me: color, firstLast: uci })(0);
       showBelowBoard($('#msg'));
@@ -11743,10 +11755,12 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     prompt(text);
     say(score === 1 ? 'Won' : score === 0 ? 'Lost' : 'Draw', score === 1 ? 'ok' : score === 0 ? 'bad' : '');
     const done = learned.map(pieceById).filter(Boolean);
+    const u = emptyState(mistakes) ? null : usualNow(), row = u && usualRow(mistakes, u); // (the row opens the drill Profile opens)
     const opening = bookTree || bookLeft || done.length ? `<div class="helpbox ${bookLeft ? 'warn' : ''}"><p><b>Opening</b></p><p>${bookLeft ? `You left your repertoire at move ${Math.floor(bookLeft.ply / 2) + 1} with ${esc(bookLeft.san)}. Your line is ${esc(bookLeft.bk)}.` : 'You stayed in your repertoire as long as it went.'}</p>
       ${done.length ? `<p id="learnedhere"><span>Lines learned in this game:</span> ${done.map(P => `<bdi>${esc(P.name)}</bdi>`).join('; ')}.</p>` : ''}
       ${toLearn.length ? `<p><span>Lines you met that you haven't learned yet:</span> ${toLearn.map(P => `<bdi>${esc(P.name)}</bdi>`).join('; ')}. <span>They are now first in your openings plan.</span></p><div class="row"><button type="button" class="alt" id="learnmet"><span>Learn</span> <bdi>${esc(toLearn[0].name)}</bdi></button></div>` : ''}</div>` : '';
     $('#exp').innerHTML = `${opening}${coached && asked ? `<p>Threats spotted: <b>${spotted} of ${asked}</b>.</p>` : ''}${routine && checks ? `<p>Blunder checks right: <b>${checksRight} of ${checks}</b>.</p>` : ''}
+      ${row ? `<div class="list"><button type="button" class="item" id="usualrow" data-vk="${row.kind}"><span>${esc(row.text)}</span></button></div>` : ''}
       ${persona ? personEnd() : `<p>Next game the engine plays ${coachStrength()}.</p>`}${clockReport()}
       ${top.length ? `<h3 style="margin:14px 0 8px">Your biggest swings</h3><div class="list">${top.map((sw, i) => `<button type="button" class="item" data-sw="${i}"><span><b>${esc(sw.san)}</b> <small>instead of ${esc(sw.bestSan)}</small></span><span class="tag loss">−${Math.round(sw.drop)}%</span></button>`).join('')}</div><div id="swing"></div>` : '<p>No big swings: a clean game.</p>'}
       ${kept && practice ? '<div class="row"><button type="button" class="alt" id="prac">Practise it</button></div>' : ''}`;

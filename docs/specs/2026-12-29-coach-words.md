@@ -1,6 +1,6 @@
 # The coach's words in Play the coach
 
-After a mistake the coach says at most two short sentences, then the demo on the board shows the line. `js/coachwords.js` (pure) writes them.
+After a mistake the coach says at most two short sentences (and, below, one about a usual mistake), then the demo on the board shows the line. `js/coachwords.js` (pure) writes them.
 `tests/coachcheck.mjs` checks them: a second reader with its own code that proves or refutes every sentence on the board.
 
 ## The two boxes
@@ -21,6 +21,21 @@ After a mistake the coach says at most two short sentences, then the demo on the
 "Why Y was better" (`coachBetter`, only after X is kept) says what Y does, when that can be proved, then what was wrong with X. Beside
 what Y wins or keeps safe: "g3 gives your king an escape square" (X allows a mate) and "It takes away his idea: Rxg2+ is no longer possible" (his
 reply was there before X, costs a piece or more, and cannot be played after Y).
+
+## His usual mistakes
+
+A third sentence, after the reason: "This is one of your usual mistakes: Hanging pieces, 14 times in your last 40 games." (`js/usual.js`)
+
+- Usual: one of the three weak spots Profile shows, made 5 times or more in his last 40 analyzed games. Under 10 games: nothing. The names and
+  the counts are `js/stats.js`'s.
+- The move's kind comes from the game review's classifier, run on the two searches the coach already made (no search is added). Said only for
+  hanging pieces, ignored threats and miscounted trades: on 286 costly moves the coach's searches gave the review's kind 45 times in 45 for these;
+  tactics, missed wins, unpunished mistakes, slipped wins and endgame errors were under 95 in 100. A hanging piece is not named while a winning
+  capture already stood against him (the review may call that an ignored threat). No kind said here names the better move.
+- Once a game per kind: in the box of the retry, or under "Why Y was better" when no retry came. Not in the exam while it plays, not against a bot.
+- At the end (coached or exam) at most one row, "Hanging pieces: 2 times in this game", which opens the drill Profile opens. A move taken back
+  counts.
+- The unfinished game keeps what was said and made (`usual`); older versions ignore it. Coach games still count in no weak spot, stat or drill.
 
 ## What counts as won or lost
 

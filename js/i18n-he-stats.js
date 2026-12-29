@@ -65,6 +65,10 @@ for (const [k, x] of Object.entries(NAMES)) {
   HE_STATS[x.name] = name; HE_STATS[x.you] = you; HE_STATS[x.name + ':'] = name + ':';
   HE_STATS[`Practice: ${x.name}`] = `תרגול: ${name}`;
   HE_STATS[`${x.you}. ⟦0⟧ this week: ⟦1⟧ a game, usually ⟦2⟧.`] = `${you}. ⟦0⟧ השבוע: ⟦1⟧ למשחק, בדרך כלל ⟦2⟧.`;
+  // Play the coach: a mistake of a usual kind, and the row at the end of the game (js/usual.js)
+  HE_STATS[`This is one of your usual mistakes: ${x.name}, ⟦0⟧ times in your last ⟦1⟧ games.`] = `זו אחת הטעויות הרגילות שלך: ${name}, ⟦0⟧ פעמים ב־⟦1⟧ המשחקים האחרונים שלך.`;
+  HE_STATS[`${x.name}: ⟦0⟧ time in this game`] = `${name}: פעם אחת במשחק הזה`;
+  HE_STATS[`${x.name}: ⟦0⟧ times in this game`] = `${name}: ⟦0⟧ פעמים במשחק הזה`;
   // the Must chip on Today: "Unpunished mistakes: 5 positions" (js/stats.js mustLabel)
   // the singular is only made for 1 (js/stats.js unitText): Hebrew writes it after its noun ("עמדה אחת"), not as a digit before it
   x.unit.forEach((u, i) => { HE_STATS[`${x.name}: ⟦0⟧ ${u}`] = i === 0 ? `${name}: ${UNIT_HE[u]} ${UNIT_ONE[u]}` : `${name}: ⟦0⟧ ${UNIT_HE[u]}`; });
