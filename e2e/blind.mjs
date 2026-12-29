@@ -33,7 +33,7 @@ export async function blind({ url, browser }) {
       /* ---- the See it blind group of Learn > Puzzles and its rows ---- */
       await go(page, 'train', 1500);
       const grp = await page.evaluate(() => [...document.querySelectorAll('[data-page="learn"] .p5list a')].map(a => a.getAttribute('href')));
-      check(dev, 'Learn has its four rows, Puzzles first', grp.length === 4 && grp[0] === '#puzzles', grp.join());
+      check(dev, 'Learn has its five rows, Puzzles first', grp.length === 5 && grp[0] === '#puzzles', grp.join());
       if (!phone) await shot(page, 'blind-train-3440');
       await noEnglish();
       await go(page, 'tr-see', 900);

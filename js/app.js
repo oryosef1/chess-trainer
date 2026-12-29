@@ -4307,6 +4307,7 @@ function vTrain() {
     { href: '#structure', t: 'Structures', sub: `${structNow().done} of ${SW.DAYS} done` },
     { href: '#endgames', t: 'Endgames', sub: `${ENDGAMES.filter(egItem).length} of ${ENDGAMES.length} lessons` },
     { href: '#lessons', t: 'Lessons', sub: `${LESSONS.filter(lessonItem).length} of ${LESSONS.length} done` },
+    { href: '#play', t: 'Play the coach', sub: 'A full game that stops to explain your mistakes' },
   ] });
   if (wait) { S.autoNext = false; todaySlices(run, SID, '.p5[data-page=learn] [data-pending]', vTrain); return; }
   wireMain(n && (() => dayAct(n, X)));
@@ -11206,7 +11207,7 @@ const coachForget = () => { try { localStorage.removeItem(coachKey()); } catch (
 function vPlay() {
   const pref = S.meta.coachPrefs || { color: 'r', mode: 'coached' };
   const rec = S.meta.coach || { games: 0, wins: 0, draws: 0, losses: 0, asked: 0, spotted: 0 };
-  view.innerHTML = `${topbar('Play the coach', { close: 'tr-play' })}
+  view.innerHTML = `${topbar('Play the coach', { close: 'train' })}
     <section class="hero" style="margin-top:8px"><h2>A full game against the engine</h2>
       <p><span>It plays ${coachStrength()} now and adjusts after each game so you win about half.</span>${weakElo() ? ' <span id="estimate">The rating is a rough estimate.</span>' : ''}${rec.games ? ` <span>Your record: ${rec.wins} won, ${rec.draws} drawn, ${rec.losses} lost.</span>` : ''}</p></section>
     ${coachSaved() ? `<section class="card next"><h2>Unfinished game</h2><p>You play ${coachSaved().color === 'w' ? 'White' : 'Black'}, ${Math.ceil(coachSaved().sans.length / 2)} move${Math.ceil(coachSaved().sans.length / 2) === 1 ? '' : 's'} played.</p><div class="row"><button type="button" id="resume" data-key="enter">Continue it</button><button type="button" class="alt" id="drop">Discard</button></div></section>` : ''}

@@ -1,7 +1,7 @@
 // Games, Learn and Profile (docs/specs/2026-12-22-ui-plan.md, step 5): a phone and a 3440 computer, English and Hebrew, a new empty
 // profile and (with CT_BACKUP) his. On every page: at most one main button and one quiet one beside it, text sizes 28/20/17/14, no sideways
 // scroll, no English in Hebrew. Games: a main button only when a game waits for review, 15 rows and "Show more", at most 2 phone screens
-// before it, filters and search behind one button, a reviewed and an unreviewed game, one tap opens the review. Learn: four rows, each page
+// before it, filters and search behind one button, a reviewed and an unreviewed game, one tap opens the review. Learn: five rows, each page
 // back to Learn. Profile: the order, a weak spot opens for training. Every old address lands on its page. Shots: e2e/shots/p5-*.
 //   CT_BACKUP=... CT_E2E=pages5 node e2e/run.mjs      (CT_ONLY=phone-en picks a variant)
 import { chromium } from 'playwright';
@@ -123,10 +123,10 @@ export async function pages5({ url, browser: given } = {}) {
         check(await page.evaluate(() => location.hash.startsWith('#game-')), 'one tap on a row opens the game');
       }
 
-      /* Learn and its four pages */
+      /* Learn: its four pages and the coach */
       await go('train'); check(await pageName() === 'learn', 'the Learn tab');
       const rowsNow = await page.evaluate(() => [...document.querySelectorAll('[data-page="learn"] .p5list a')].map(a => a.getAttribute('href')));
-      check(rowsNow.join() === '#puzzles,#structure,#endgames,#lessons', `exactly four rows (${rowsNow})`);
+      check(rowsNow.join() === '#puzzles,#structure,#endgames,#lessons,#play', `exactly five rows (${rowsNow})`);
       check(await page.evaluate(() => !!document.querySelector('[data-page="learn"] #p5go, [data-page="learn"] .p5done')), 'the next item or "done"');
       await rules('learn');
       for (const [hash, want] of [['puzzles', 'puzzles'], ['endgames', 'endgames'], ['lessons', 'lessons']]) {
