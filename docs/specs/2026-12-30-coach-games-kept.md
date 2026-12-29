@@ -1,8 +1,8 @@
 # A finished game against the coach is kept
 
 A coach game (or a game against one of the app's bots) that ends by mate, draw, resign or time, with at least 5 of the player's
-moves, is saved once and by itself, and can be reviewed later. A shorter one, and a game left unfinished, is not saved (an unfinished
-game is not synced between devices either).
+moves, is saved once and by itself, and can be reviewed later. A shorter one, and a game left unfinished, is not in the games list (an
+unfinished game continues on his other devices: `2026-12-29-coach-sync.md`).
 
 ## The record
 The game typed on the board (js/otb.js), plus `coach: { mode, clock, full?, bot? }`, `source` being the presence of that field:
