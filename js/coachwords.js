@@ -528,6 +528,21 @@ export function coachWhy({ fenBefore, uci, me, mine, reply }) {
   return { lines, plies };
 }
 
+/* ---- the same reason in the game review (js/explain.js) ---- */
+// The retry box only hints where there was something better; a review may name it, with the kept box's sentences.
+const HINTS = /^There was (a (move|chance) here|something to win here)|there was something to win here/;
+// -> { lines (the reason and the price, as the coach says them), hidden (the same without the better move, when `lines` names it),
+//    cause (the reason is one proved on the board by cause.js or a last resort, not a count or an answer) }, or null where the coach has none
+export function reviewReason(a) {
+  const x = a.reply && diagnose(a);
+  if (!x) return null;
+  const r = retry(x), y = x.bad[2] ? x.bad[2].m.san : '', s = standing(x);
+  if (!r.lines.length || (y && s.now && (r.lines[0] === verdict(y, s) || (r.lines.length === 1 && r.lines[0] === verdict(y, s, false))))) return null;
+  if (!HINTS.test(r.lines[0])) return { lines: r.lines, hidden: null, cause: !!r.cause };
+  const kept = coachBetter(a);
+  return kept.length ? { lines: kept, hidden: r.lines, cause: false } : null;
+}
+
 /* ---- what the better move does ---- */
 // facts of js/facts.js betterFact that are worth a sentence here, each proved there against the move made
 const WORTH = / (threatens mate|traps his |pins his |keeps your |moves your \w+ out of danger|takes your king out|attacks his |pushes your passed|brings out your |adds a defender|puts your rook on (the seventh|an open)|brings your king towards)/;

@@ -9,6 +9,7 @@ import { verify } from './swap.js';
 import { T as ST, swapReview, swapExplain } from './swaptext.js';
 import { looseOf, looseFree } from './conv.js';
 import { T as CT } from './convtext.js';
+import { reviewReason } from './coachwords.js'; // (it imports from here too: neither file uses the other while loading)
 
 // How a position stands for `me`, in words (absolute bands: what "better" and "worse" mean everywhere in the coach).
 export function stands(line, me, fen) {
@@ -216,6 +217,7 @@ function wonBack(fen, pv, me, credit) {
 export function lessBest(x, ...sans) {
   sans = sans.filter(Boolean);
   const names = l => sans.some(s => l.includes(s));
+  if (x.hidden) return x.hidden.filter(l => !names(l)); // (the retry box's words, which never name the better move)
   const story = x.storyAt != null ? x.lines.slice(x.storyAt, x.storyAt + x.storyLen) : [];
   const dropStory = story.some(names);
   return x.lines.filter((l, i) => !names(l) && !(dropStory && i >= x.storyAt && i < x.storyAt + x.storyLen));
@@ -263,6 +265,30 @@ export function replyCount(fenAfter, reply, me, credit, cpDrop) {
   return { vis, trade, loss, words: loss >= 1 ? lineWords(trade, fenAfter, reply, me, credit) || 'material' : '' };
 }
 export function explain(g, e) {
+  const own = explainOwn(g, e);
+  if (own.mate || own.swap) return own; // (mateWords is the coach's too; a swap counted out is the reason, at more length)
+  const before = g.ev[e.ply], after = g.ev[e.ply + 1];
+  const why = reviewReason({ fenBefore: fensOf(g)[e.ply], uci: e.uci || g.uci[e.ply], me: g.color, mine: before.l[0], reply: after && after.l[0] });
+  return why && (why.cause || !saysWhy(own)) ? coachFirst(own, why) : own;
+}
+// The review's lines that only say how much worse the position got: the coach's reason takes their place.
+const VERDICT = /^(After \S+ you are |You were |With \S+ you are |His best answer is \S+\.$|Both moves |I found no single )/;
+// Beside those: where the better move goes, a lesson for next time, and that the move is not counted. None says why this move was bad.
+const ASIDE = /^(This one is beyond |The better move was |Better was |\S+ kept the |\S+ held on best)/;
+// Does the review give a reason itself? Any other line, or a story of his line that ends in a count.
+function saysWhy(x) {
+  const story = x.storyAt != null ? x.lines.slice(x.storyAt, x.storyAt + x.storyLen) : [];
+  return /^In the end /.test(story[story.length - 1] || '') || x.lines.some((l, i) => !(i >= x.storyAt && i < x.storyAt + x.storyLen) && !VERDICT.test(l) && !ASIDE.test(l));
+}
+// The coach's reason and price first, in its words; then what the review adds to it (the story of his line, the better line).
+function coachFirst(own, why) {
+  const lines = [...why.lines, ...own.lines.filter(l => !VERDICT.test(l) && !why.lines.includes(l))];
+  const out = { ...own, lines };
+  if (own.storyAt != null) out.storyAt = lines.indexOf(own.lines[own.storyAt], why.lines.length);
+  if (why.hidden) out.hidden = why.hidden;
+  return out;
+}
+function explainOwn(g, e) {
   const fens = fensOf(g), me = g.color;
   const before = g.ev[e.ply], after = g.ev[e.ply + 1];
   const fenBefore = fens[e.ply], fenAfter = fens[e.ply + 1];
@@ -287,6 +313,7 @@ export function explain(g, e) {
   const mate = mateWords({ fenBefore, fenAfter, uci: e.uci || g.uci[e.ply], me, best: before.l[0], reply: after && after.l[0] });
   if (mate) { // nothing else is worth a word beside a mate
     out.lines.push(mate.allows || mate.misses);
+    out.mate = true;
     if (e.spent != null && e.clk != null) out.clock = `You spent ${Math.round(e.spent)} s on ${e.san}, with ${mmss(e.clk)} left on your clock.`;
     return out;
   }

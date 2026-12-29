@@ -133,6 +133,11 @@ null. The coach and `explain()` both call it, and both put it first. `pinLeft` m
 function too: where the coach finds a fork, the review must not say "attacking", and the other way round. A test runs both on the same 200
 mistakes and fails if the kinds differ.
 
+**As built (step 5).** `explain()` asks `reviewReason()` (js/coachwords.js, the retry box's own rules). A cause proved on the board leads the
+review, in the coach's words, and the review's story and better line follow. Where the coach answers with a count or an attack and the review
+already counts the same line, the review keeps its own words (they are longer and name the trade). Where the review only had how much worse it
+got, it now says the coach's reason. A test is `tests/reviewcoach.test.mjs`. `pinLeft` has not moved.
+
 ## 4. The five families, exactly
 Words used below. **Before**: the position before your move, with him to move instead (not used if you were in check). **After**: after your move.
 **Better**: after the better move. **Wins on a square**: counting all captures there, he gains a pawn or more. **Ahead**: over the last two of the first
