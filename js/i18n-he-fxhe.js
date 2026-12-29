@@ -217,6 +217,13 @@ for (let n = 1; n <= 4; n++) {
 
 // A line that starts at move 1: your own first move has no move of his before it
 HE_FXHE['Play ⟦0⟧ (green arrow).'] = 'תשחק ⟦0⟧ (החץ הירוק).';
+// the coach teaches a new line in the game (docs/specs/2026-12-29-coach-teaches.md)
+Object.assign(HE_FXHE, {
+  'New move: ⟦0⟧.': 'מסע חדש: ⟦0⟧.',
+  'Line learned:': 'למדת וריאנט:',
+  'Its new moves are due for review within ⟦0⟧ minutes.': 'המסעים החדשים שלו יגיעו לחזרה בתוך ⟦0⟧ דקות.',
+  'Lines learned in this game:': 'וריאנטים שלמדת במשחק הזה:',
+});
 // "Your games" on a tree page: up to four moves of your opponents' that the tree has no line for, each with its game count when over one
 for (let n = 1; n <= 4; n++) {
   for (let counted = 0; counted < 1 << n; counted++) {

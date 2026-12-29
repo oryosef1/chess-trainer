@@ -1,0 +1,40 @@
+# Play the coach teaches the lines you don't know (2026-12-29)
+
+A line of your repertoire that you meet in a coached game and don't know is taught there, and counts as learned as if you had done its
+lesson in Openings. Code: `coachGame` in `js/app.js`, the pure parts in `js/coachteach.js`.
+
+## When a move is taught
+
+- Coached mode, your turn, the position is in your repertoire, and none of the right moves there is one you know. "Known" is the lesson's
+  meaning: it has a move card, or it is in a learned line, in any active tree of that colour (`knownOf`). A line you reset counts as not known.
+- The line taught is one that the game has followed so far: first one you met before and did not learn, then one whose earlier lines are
+  learned, then the repertoire's order. `joinLesson` widens it as in Openings (a lesson of one new move goes on into the next line).
+- You see "New move: 7...d6.", a green arrow and the reason the lesson gives for that move, and you play it. The clock waits.
+- A move of the line you already know is yours to find.
+- The engine then stays in that line until it ends.
+
+## Learned
+
+When the whole line is on the board it is marked exactly as the lesson marks it: both call `keepLearned` (the `k-<id>` marker, the move
+cards, the day count, XP), for the line and for the shorter lines wholly contained in it. The coach says "Line learned: <name>. Its new moves
+are due for review within 30 minutes.", then the plan, and the game goes on. When your
+repertoire goes on into a longer line, its next move is shown at the same time, with its reason above those two. The end screen lists the lines learned in the game; "Lines you
+met that you haven't learned yet" lists only the rest. There is no limit on lines per day.
+
+## Leaving early
+
+The game leaves the line (you keep another move, resign, close the app, or play another of your moves): the line is not marked. Each move you
+were shown and played keeps its card (`keepTaught`), and the line goes first in the openings queue. Why keep them: the card model already
+holds cards for a line that is not learned (they are reviewed like any other, `ensureCards` never deletes them), so the lesson simply starts
+after them, and nothing you were not shown is ever asked. Saving nothing would throw the work away whenever the app is closed.
+
+"Continue it" keeps the line being taught (`teach` and `learned` in the saved game).
+
+## Unchanged
+
+Exam mode, games against a person's bot, a player with no repertoire, and the danger check of "Thinking routine" (none on book moves). A
+taught move is never called a blunder or a mistake.
+
+## Tests
+
+`tests/coachteach.test.mjs`; `e2e/coachteach.mjs` (the whole line, the same cards and marker as the lesson, leaving early, a reload, Black).
