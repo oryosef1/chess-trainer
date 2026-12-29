@@ -21,7 +21,7 @@ test('Anti-Sicilians: five groups with the lines that belong to them, all in the
   }
   assert.ok(!byId.has('ad-2f4') && !DRORDER.includes('ad-2f4'), 'one move per position: 2...Nc6 replaces 2...d5 against 2.f4');
   assert.deepEqual([...DRORDER].sort(), DRPIECES.map(P => P.id).sort());
-  assert.equal(DRPIECES.length, 75);
+  assert.equal(DRPIECES.length, 79);
   for (const g of Object.keys(GROUPS)) assert.ok(DRPIECES.findIndex(P => P.group === g) >= 0);
   for (const [g, ids] of Object.entries(GROUPS)) for (const id of ids) assert.ok(BINI_DRPIECES.some(P => P.id === id), `the second profile shares ${id} (${g})`);
 });
