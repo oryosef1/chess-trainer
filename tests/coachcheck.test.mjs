@@ -40,6 +40,8 @@ const FALSE = [
   ['N40', 'better', ['Rd1 gives your king an escape square.'], /the better move is g3/],
   ['N45', 'better', ['It takes away his idea: Bxd5 is no longer possible.'], /still possible/],
   ['K6', 'why', ['He answers Qg6, and later Rxd3 takes your bishop on d3.'], /Rxd3/], // (half of a trade)
+  ['T5', 'why', ['He answers Re8+, and then Qxe8+ takes your rook on e8.', 'The line wins him a rook.'], /only takes back/], // (the rook he wins is the one on d5)
+  ['T42', 'why', ['He answers Be6, and later fxg6 takes your pawn on g6.', 'The line wins him a pawn.'], /only takes back/], // (the pawn he wins is the one on b3)
   ['K7', 'why', ['The line wins him two knights for a rook.'], /./], // (the line stops in the middle)
 ];
 test('a false or unreadable sentence is found', () => {

@@ -139,4 +139,13 @@ export const BOXES = {
   N60: { fenBefore: 'r2qr1k1/p3pp1p/1p1n2p1/2pPQb2/2P5/5N1P/PP1N1PP1/R3R1K1 b - - 0 19', uci: 'd8d7', me: 'b',
     mine: { t: 'c', v: 47, pv: 'e7e6 e5f4 f7f6 g2g4 e6e5 f4g3 e5e4 f3h4 f5c8 a1d1 f6f5 h4g2 d8e7 g4g5 e7f8 h3h4 c8d7'.split(' ') },
     reply: { t: 'c', v: 246, pv: 'g2g4 f5g4 h3g4 d6c4 e5f4 c4d2 f3d2 d7d5 b2b3 g6g5'.split(' ') } },
+  T5: { fenBefore: 'r2r3k/1p2R1p1/p5Q1/7p/8/1P6/5PPK/q7 b - - 4 27', uci: 'd8d5', me: 'b',
+    mine: { t: 'c', v: -711, pv: 'a1f6 g6f6 g7f6 e7c7 b7b6 b3b4'.split(' ') },
+    reply: { t: 'c', v: -2, pv: 'e7e8 a8e8 g6e8 h8h7 e8e4 g7g6 e4d5 a1g7 h2g1 g7e7 d5d2 e7e6 b3b4 e6b6 g1h2'.split(' ') } },
+  T8: { fenBefore: 'r1b4r/3q1kb1/p2p1pn1/1p1PpNpp/P1p1P3/1PP2P1P/2Q3PN/R1B1R1K1 b - - 0 21', uci: 'f7f8', me: 'b',
+    mine: { t: 'c', v: 132, pv: 'g6e7 f5e3 c4b3 c2b3 b5a4 b3b6 d7a7 b6a7 a8a7 c1a3 a7c7'.split(' ') },
+    reply: { t: 'c', v: 311, pv: 'h2f1 g6e7 f5e3 c4b3 c2b3 b5a4 a1a4 f8f7 c3c4 e7g6 c1a3 g5g4 f3g4 h5g4 e3g4'.split(' ') } },
+  T42: { fenBefore: 'r1b1kb1r/1p3p1p/2n3p1/p1pqp3/8/PP2P3/2QPNPPP/R1B1KB1R w KQkq - 0 10', uci: 'h2h4', me: 'w',
+    mine: { t: 'c', v: 39, pv: 'e2c3 d5d8 c3e4 c8f5 c1b2 f8g7 h2h4 e8g8'.split(' ') },
+    reply: { t: 'c', v: -49, pv: 'c8e6 h4h5 d5b3 c2b3 e6b3 h5g6 f7g6 e2c3'.split(' ') } },
 };

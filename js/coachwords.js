@@ -183,8 +183,8 @@ const fallsAt = (line, sq) => { const k = line.findIndex((x, i) => i >= 4 && i <
 // his capture that the loss comes from: the most valuable piece of the count, the first time it is taken
 function fallOf(line, k, t) {
   const { m } = settle(t), kind = x => ('nb'.includes(x) ? 'n' : x), want = new Set(ORDER.filter(p => m[p] > 0).map(kind));
-  // (a capture that is taken back at once for as much is half of a trade, not what he wins)
-  const swap = i => { const a = line[i].m, b = line[i + 1] && line[i + 1].m; return b && b.captured && b.to === a.to && VAL[b.captured] >= VAL[a.captured]; };
+  // (a capture that is taken back at once for as much, or that only takes back what was just taken there, is half of a trade, not what he wins)
+  const half = (a, b) => !!(a && b && a.captured && b.captured && b.to === a.to), swap = i => { const a = line[i].m, b = line[i + 1] && line[i + 1].m, z = line[i - 1].m; return (half(a, b) && VAL[b.captured] >= VAL[a.captured]) || (half(z, a) && VAL[z.captured] >= VAL[a.captured]); };
   const takes = line.slice(0, k + 1).map((x, i) => ({ i, m: x.m })).filter(x => x.i >= 2 && x.i % 2 === 0 && x.m.captured && !swap(x.i));
   const of = list => list.sort((a, b) => VAL[b.m.captured] - VAL[a.m.captured] || a.i - b.i)[0];
   return of(takes.filter(x => want.has(kind(x.m.captured)))) || null;
