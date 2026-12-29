@@ -112,7 +112,7 @@ late in the line. A wider hint would mostly be noise. What helps there is seeing
   left a job (piece), opened a line, left a job (square), even trade, chased, pinned guard, already there.
 - Mate, stalemate, a new queen, a trapped or pinned piece, a discovered attack and the missed-win hint keep their place and words. A fork
   keeps its fork sentence second: the cause goes before it.
-- No cause: the box is as today. A bare verdict gets shorter and honest: "No single reason shows on the board. Best for him is
+- No cause: the box is as today. A bare verdict gets shorter and honest: "I found no single clear reason. Best for him is
   e5: you are clearly worse, instead of about equal." The line is then the explanation, so "Show me" is the first button.
 - The better move is never named or hinted by square while the retry is open. "Be7 does nothing about it" says what to deal with, not how; the
   sentence "didn't deal with it" already does the same.

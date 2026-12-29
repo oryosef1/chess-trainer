@@ -339,7 +339,7 @@ function standing({ fenBefore, bad, me, mine, reply }) {
 // about the move stands before it.
 function verdict(y, { now, was }, bare = true) {
   const i = BANDS.indexOf(now);
-  const head = bare ? `No single reason shows on the board. Best for him is ${y}: you are` : `His best answer is ${y}`;
+  const head = bare ? `I found no single clear reason. Best for him is ${y}: you are` : `His best answer is ${y}`;
   const after = bare ? head : `${head}, and after it you are`, still = bare ? head : `${head}; you are`;
   if (was) return `${after} ${now}, instead of ${was}.`;
   if (i < 3) return `${still} still ${now}, but by less than before.`;

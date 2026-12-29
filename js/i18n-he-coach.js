@@ -58,7 +58,7 @@ add(`In the line after ${ph(0)}, his ${ph(1)} gets through and becomes a ${ph(2)
 const BANDS = [['winning', 'בעמדה מנצחת'], ['clearly better', 'בעמדה עדיפה בבירור'], ['a bit better', 'בעמדה עדיפה מעט'], ['about equal', 'בעמדה שקולה בערך'],
   ['a bit worse', 'בעמדה נחותה מעט'], ['clearly worse', 'בעמדה נחותה בבירור'], ['losing', 'בעמדה מפסידה']];
 // (the verdict alone: no single reason was found, and it says so before the line is shown)
-const NOREASON = 'No single reason shows on the board. Best for him is', HNOREASON = 'אין על הלוח סיבה אחת ברורה. הכי טוב בשבילו';
+const NOREASON = 'I found no single clear reason. Best for him is', HNOREASON = 'לא מצאתי סיבה אחת ברורה. הכי טוב בשבילו';
 for (const [a, ha] of BANDS) {
   add(`His best answer is ${ph(0)}, and after it you are ${a}.`, `התשובה הכי טובה שלו היא ${ph(0)}, ואחריה אתה ${ha}.`);
   add(`${NOREASON} ${ph(0)}: you are ${a}.`, `${HNOREASON} ${ph(0)}: אתה ${ha}.`);

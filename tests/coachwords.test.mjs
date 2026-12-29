@@ -88,8 +88,8 @@ test('a gain a dozen moves deep in his line is not claimed', () => {
 
 test('the same word for the standing says which way it moved', () => {
   const at = (v, w) => coachWhy({ fenBefore: '4k3/8/8/8/8/8/8/R3K3 w - - 0 1', uci: 'e1d2', me: 'w', mine: { t: 'c', v, pv: ['a1a2', 'e8d7'] }, reply: { t: 'c', v: w, pv: ['e8d7', 'd2e3'] } });
-  assert.deepEqual(keep(at(900, 500).lines), ['No single reason shows on the board. Best for him is Kd7: you are still winning, but by less than before.']);
-  assert.deepEqual(keep(at(-500, -900).lines), ['No single reason shows on the board. Best for him is Kd7: you are still losing, and now by more.']);
+  assert.deepEqual(keep(at(900, 500).lines), ['I found no single clear reason. Best for him is Kd7: you are still winning, but by less than before.']);
+  assert.deepEqual(keep(at(-500, -900).lines), ['I found no single clear reason. Best for him is Kd7: you are still losing, and now by more.']);
 });
 
 const hung = { fenBefore: '4k3/1b6/8/8/8/8/8/R3K3 w - - 0 1', uci: 'a1a6', me: 'w', mine: { t: 'c', v: 200, pv: ['a1b1', 'e8d7'] }, reply: { t: 'c', v: -300, pv: ['b7a6', 'e1d2'] } };
@@ -106,7 +106,7 @@ test('a piece left to be taken: two sentences, never the better move; the better
 
 test('nothing to point at: it says so, with his best answer and how you stand', () => {
   const x = { fenBefore: '4k3/pppp4/8/8/8/8/PPPP4/4K3 w - - 0 30', uci: 'a2a3', me: 'w', mine: { t: 'c', v: 0, pv: ['e1e2', 'e8e7'] }, reply: { t: 'c', v: -200, pv: ['e8e7', 'e1e2'] } };
-  assert.deepEqual(keep(coachWhy(x).lines), ['No single reason shows on the board. Best for him is Ke7: you are clearly worse, instead of about equal.']);
+  assert.deepEqual(keep(coachWhy(x).lines), ['I found no single clear reason. Best for him is Ke7: you are clearly worse, instead of about equal.']);
   keep(coachBetter(x));
 });
 
@@ -143,7 +143,7 @@ test('a piece that is simply taken is said before the fork the capture makes', (
 
 test('what is lost after both moves is not blamed on the move', () => {
   assert.doesNotMatch(box.P2.why + box.P2.better, /queen|taking your bishop/);
-  assert.equal(box.P5.why, 'No single reason shows on the board. Best for him is Bf5: you are still losing, and now by more.');
+  assert.equal(box.P5.why, 'I found no single clear reason. Best for him is Bf5: you are still losing, and now by more.');
   assert.doesNotMatch(box.P3.why + box.P3.better, /misses|wins a pawn/); // (a gain that is gone by the end of the line)
 });
 

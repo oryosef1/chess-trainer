@@ -299,8 +299,8 @@ export function check({ fen, uci, me, mine, reply, kind, lines }) {
       ['outpost', `his knight stands on ${SQ}, and none of your pawns can chase it away`], ['seventh', `his rook gets to your second rank, on ${SQ}`], ['cover', `your king has lost the pawn from ${SQ} that covered it`],
       ['pair', 'he has both bishops and you do not']].map(([n, w]) => [`^(After|In the line after) ${SAN}, ${w}\\.$`, (lead, s, ...sq) => { isPlayed(s); fact(n, lead === 'After', ...sq); }]),
     // (the bare verdict says that no single reason shows, so nothing may stand beside it; after a sentence about the move it keeps the old words)
-    [`^(?:His best answer is ${SAN}, and after it you are|No single reason shows on the board\\. Best for him is ${SAN}: you are) ${STAND}(?:, instead of ${STAND})?\\.$`, (s, t, a, b) => { isReply(s || t); alone(t); stand(a, b); }],
-    [`^(?:His best answer is ${SAN}; you are|No single reason shows on the board\\. Best for him is ${SAN}: you are) still ${STAND}, (but by less than before|and now by more)\\.$`, (s, t, a, w) => { isReply(s || t); alone(t); stand(a); if (word(mine, me) !== a) no('the word was another one before'); if ((w[0] === 'b') !== (ORDER.indexOf(a) < 3) || a === 'about equal') no('less or more'); }],
+    [`^(?:His best answer is ${SAN}, and after it you are|I found no single clear reason\\. Best for him is ${SAN}: you are) ${STAND}(?:, instead of ${STAND})?\\.$`, (s, t, a, b) => { isReply(s || t); alone(t); stand(a, b); }],
+    [`^(?:His best answer is ${SAN}; you are|I found no single clear reason\\. Best for him is ${SAN}: you are) still ${STAND}, (but by less than before|and now by more)\\.$`, (s, t, a, w) => { isReply(s || t); alone(t); stand(a); if (word(mine, me) !== a) no('the word was another one before'); if ((w[0] === 'b') !== (ORDER.indexOf(a) < 3) || a === 'about equal') no('less or more'); }],
     [`^That leaves you ${STAND}, instead of ${STAND}\\.$`, (a, b) => stand(a, b)],
     // the better move, once the move made is kept
     [`^${SAN} is checkmate\\.$`, s => { isBest(s); major++; if (!at(1, good).isCheckmate()) no('it is not mate'); }],
