@@ -300,61 +300,23 @@ function worst(fen, line, me) {
 }
 // a piece, for nothing or for one pawn back
 const clean = t => { const { h } = settle(t); return t.net >= 2 && !h.q && !h.r && !h.b && !h.n && h.p <= 1; };
-// The count of `loser`'s material that may be named along `line`: what stands on the board at a quiet point (or once the captures at the end of a
-// short line are played out), no smaller at any later one, more than the other line costs him anyway, and within about a pawn of what the
-// evaluation lost (`drop`, in pawns). A piece for nothing may be under it (the evaluation puts a piece well above three). In a position
-// already decided the evaluation no longer counts in pawns, so a rook or more stands as the board has it. The first such point is told.
+// The count of `loser`'s material that may be named along `line`: what stands on the board at a quiet point, no smaller at any later one, more
+// than the other line costs him anyway, and within about a pawn of what the evaluation lost
+// (`drop`, in pawns). A piece for nothing may be under it (the evaluation puts a piece well above three). In a position already decided the
+// evaluation no longer counts in pawns, so a loss a rook or more over the other line stands as the board has it. The first such point is told.
 // -> { words, loss (pawns), at (half-moves until it shows) } or null.
 function claim(fen, line, other, loser, drop, decided) {
   const points = quiet(fen, line, loser), base = worst(fen, other, loser), fits = n => Math.abs(n - drop) <= 1.25;
-  if (line.length <= 12 && points.at(-1)?.k !== line.length) points.push({ k: line.length, t: settledTrade(fen, line, loser, line.length) });
   for (const [i, p] of points.entries()) {
     if (p.k < 2 || p.k > 12 || p.t.promo || p.t.net < 1 || p.t.net - base < 1 || points.slice(i).some(q => q.t.net < p.t.net)) continue;
-    const own = beyond(p.t, fen, line.slice(0, p.k), other, loser); // (without what the other line loses in the same way)
-    const under = x => clean(x) && x.net <= drop + 1.25; // (the piece itself)
-    const t = fits(p.t.net) || (decided && p.t.net >= 5) || (under(p.t) && p.t.net - base >= 2) ? p.t : own.net >= 1 && (fits(own.net) || under(own)) ? own : null;
-    if (!t) continue;
+    const t = p.t, piece = clean(t) && t.net <= drop + 1.25 && t.net - base >= 2; // (the piece itself)
+    if (!(fits(t.net) || (decided && t.net >= 5 && t.net - base >= 5) || piece)) continue;
     const words = wordsOf(t, fen, line.slice(0, p.k), loser);
     if (words && !vague(words, t.net)) return { words, loss: t.net, at: p.k - 1 };
   }
   return null;
 }
 const decided = e => e.t === 'm' || Math.abs(e.v) >= 300;
-// The exchanges of a line: captures that follow each other on one square, as what each side loses in them (a knight and a bishop one kind).
-// A pawn that just drops is told by the square it started on: losing the d4 pawn either way is the same loss, losing another pawn is not.
-function exchanges(fen, line, me) {
-  const c = new Chess(fen), from = {}, out = [];
-  let last = '';
-  for (const u of line) {
-    const m = play(c, u); if (!m) break;
-    const at = m.flags.includes('e') ? m.to[0] + m.from[1] : m.to, origin = from[at] || at;
-    if (m.captured) delete from[at];
-    from[m.to] = from[m.from] || m.from; delete from[m.from];
-    if (/[kq]/.test(m.flags)) { const r = m.to[1], short = m.flags.includes('k'); from[(short ? 'f' : 'd') + r] = (short ? 'h' : 'a') + r; }
-    if (!m.captured) { last = ''; continue; }
-    if (m.to !== last) out.push({ mine: [], his: [], origin });
-    out[out.length - 1][m.color === me ? 'his' : 'mine'].push(m.captured);
-    last = m.to;
-  }
-  const kinds = list => list.map(t => (t === 'b' ? 'n' : t)).sort().join('');
-  const sum = list => list.reduce((v, t) => v + VAL[t], 0);
-  return out.map(x => ({ ...x, key: kinds(x.mine) === 'p' && !x.his.length ? 'p@' + x.origin : kinds(x.mine) + '/' + kinds(x.his), net: sum(x.mine) - sum(x.his) }));
-}
-// The count `t` of a line (js/trade.js shape, `me` the side whose losses are `mine`) without the exchanges that lose me the same in the other
-// line: a queen that goes for a rook either way, the pawn that drops either way. A rook the other line sells for a knight is not the same loss.
-export function beyond(t, fen, line, other, me) {
-  const out = { mine: { ...t.mine }, his: { ...t.his }, net: t.net, promo: t.promo };
-  const theirs = exchanges(fen, other.slice(0, 12), me).filter(x => x.net > 0);
-  for (const x of exchanges(fen, line, me)) {
-    const i = theirs.findIndex(y => y.key === x.key);
-    if (i < 0 || !['mine', 'his'].every(side => x[side].every(k => out[side][k] >= x[side].filter(z => z === k).length))) continue;
-    theirs.splice(i, 1);
-    for (const k of x.mine) out.mine[k]--;
-    for (const k of x.his) out.his[k]--;
-    out.net -= x.net;
-  }
-  return out;
-}
 // the words for a count told of a line: the pieces only when the line shows each of them taken, else their value
 function wordsOf(t, fen, line, me) {
   const c = new Chess(fen), taken = { mine: {}, his: {} };

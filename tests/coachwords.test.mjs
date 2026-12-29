@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
-const { positionFact, habitFact, replyDoes, coachWhy, coachBetter, beyond, moveFault, HINT } = await import('../js/coachwords.js');
+const { positionFact, habitFact, replyDoes, coachWhy, coachBetter, moveFault, HINT } = await import('../js/coachwords.js');
 const { HE } = await import('../js/i18n-he.js');
 const { HE_COACH } = await import('../js/i18n-he-coach.js');
 const { mask } = await import('../js/i18n.js');
@@ -183,7 +183,8 @@ const P2 = { fenBefore: 'r3k2r/ppp2ppp/4bn2/4N3/2Pb4/1PN5/P1QPBPPP/q1B2RK1 b kq 
   reply: { t: 'c', v: 672, pv: 'd2c3 a8d8 c1g5 e6f5 c2f5 a1c3 g5f6 g7f6'.split(' ') } };
 test('what is lost after both moves is not blamed on the move, and his recapture is not called a loss', () => {
   const { why, better } = boxes(P2);
-  assert.equal(why, 'His best answer is dxc3, and the line that follows wins him a piece.');
+  // (the piece is down on the board only while his capture of a pawn is still to come: no quiet point shows it, so no material is named)
+  assert.equal(why, 'His best answer is dxc3, and after it you are losing, instead of clearly worse.');
   assert.doesNotMatch(why + better, /queen|taking your bishop/);
 });
 
@@ -241,16 +242,6 @@ test('the pieces are counted where the line is quiet', () => {
   const { why, better } = boxes(P8);
   assert.match(why, /wins him a rook for a pawn/);
   assert.doesNotMatch(why + better, /two pawns/);
-});
-
-test('an exchange both lines have is taken out of the count, one that is only like it is not', () => {
-  const t = (mine, his, net) => ({ mine: { q: 0, r: 0, b: 0, n: 0, p: 0, ...mine }, his: { q: 0, r: 0, b: 0, n: 0, p: 0, ...his }, net, promo: false });
-  const fen = '3rk3/8/8/8/8/8/P2Q3P/4K3 w - - 0 1', lost = t({ q: 1 }, { r: 1 }, 4);
-  assert.equal(beyond(lost, fen, ['a2a3', 'd8d2', 'e1d2'], ['h2h3', 'd8d2', 'e1d2'], 'w').net, 0); // (the queen goes for the rook either way)
-  assert.equal(beyond(lost, fen, ['a2a3', 'd8d2', 'e1d2'], ['h2h3', 'e8e7'], 'w').net, 4);
-  const two = '4k3/8/8/1r4r1/8/8/P6P/4K3 w - - 0 1', pawn = t({ p: 1 }, {}, 1);
-  assert.equal(beyond(pawn, two, ['e1d1', 'g5g2', 'd1c1', 'g2h2'], ['e1f1', 'g5g2', 'f1e1', 'g2h2'], 'w').net, 0); // (the h-pawn either way)
-  assert.equal(beyond(pawn, two, ['e1d1', 'g5g2', 'd1c1', 'g2h2'], ['e1f1', 'b5b2', 'f1e1', 'b2a2'], 'w').net, 1); // (that one loses the a-pawn)
 });
 
 test('a check alone is no reason for the better move', () => {
@@ -370,6 +361,16 @@ test('a pawn move at the side that develops nothing, and not one that makes a bi
   assert.equal(fault(OPENING, 'a2a3', 'g1f3'), 'a3 brings out no knight or bishop, and 4 of yours have not moved yet.');
   assert.equal(fault(OPENING, 'a2a3', 'd2d4'), '');
   assert.equal(fault(OPENING, 'g2g3', 'g1f3'), '');
+});
+
+const SHORT = [{ fenBefore: '4rkr1/pp2q2p/2p2n2/4NQp1/8/7P/PPP2PP1/3RR1K1 b - - 0 20', uci: 'e7g7', me: 'b',
+  mine: { t: 'c', v: 601, pv: 'f8g7 e5f3 e7f7 f5g5 f7g6 g5g6 h7g6 g1f1 f6d5 e1e8 g8e8 d1d4 a7a5 a2a3 e8d8 c2c3 g7f6'.split(' ') }, reply: { t: 'c', v: 1074, pv: 'd1d6 f8e7 d6f6 g7f6 e5g4 e7d8 f5f6 d8c8'.split(' ') } },
+  { fenBefore: 'r1b1k2r/1pp1bppp/p3n3/8/8/5N1P/qP1B1PP1/2RQR1K1 w kq - 0 16', uci: 'b2b3', me: 'w',
+  mine: { t: 'c', v: -501, pv: 'd2c3 e8g8 f3e5 c7c6 b2b3 a2a3 e5c4 a3c5 e1e5 c5a7 e5h5 b7b5 c4e5 a7c7'.split(' ') }, reply: { t: 'c', v: -612, pv: 'a2a3 c1c4 b7b5 c4g4 a3d6 g4g3 e8g8 d2h6 d6d1 h6g7 e6g7'.split(' ') } }];
+test('a short line is not counted past its last move: no capture that was never played', () => {
+  const [eight, none] = SHORT.map(x => boxes(x));
+  assert.doesNotMatch(eight.why + eight.better, /eight pawns/); // (the board at the end of the line is seven ahead, not eight)
+  assert.doesNotMatch(none.why + none.better, /wins him|worth|pawns? better/); // (nothing is taken in the whole line)
 });
 
 test('every sentence has Hebrew with the same placeholders', () => {
