@@ -3703,6 +3703,311 @@ export const DRPIECES = [
    ],
    "answer": 0
   }
+ },
+ {
+  "id": "ad-3nc3-d4",
+  "name": "3.Nc3 g6 4.d4 cxd4 5.Nxd4 Bg7",
+  "requires": [
+   "ad-3nc3"
+  ],
+  "moves": "e4 c5 Nf3 Nc6 Nc3 g6 d4 cxd4 Nxd4 Bg7",
+  "from": 6,
+  "why": {
+   "cxd4": "Take: this brings you into your Dragon.",
+   "Bg7": "The bishop takes its long diagonal and hits the knight on d4."
+  },
+  "quiz": {
+   "before": "cxd4",
+   "q": "White played 4.d4. What do you play?",
+   "mark": [
+    "c5",
+    "d4"
+   ],
+   "options": [
+    {
+     "san": "cxd4",
+     "t": "...cxd4, taking in the centre",
+     "why": "Right. The knight takes back, and ...Bg7 gives you your Dragon."
+    },
+    {
+     "san": "Bg7",
+     "t": "...Bg7, developing first",
+     "why": "5.d5 chases your knight and takes a lot of space."
+    },
+    {
+     "san": "Nf6",
+     "t": "...Nf6, hitting e4",
+     "why": "5.d5 Na5 6.e5 drives your knight back."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "You are in your Dragon with 5.Nc3: against 6.Be3 play ...Nf6.",
+   "q": "White plays 6.Be3. Your move?",
+   "options": [
+    "...Nf6, as in your Dragon",
+    "...b5, grabbing space",
+    "...e5, hitting the knight"
+   ],
+   "answer": 0
+  },
+  "group": "Other third moves: Rossolimo, 3.c3, 3.Nc3, 3.Bc4"
+ },
+ {
+  "id": "ad-3bc4-d4",
+  "name": "3.Bc4 e6 4.d4 d5",
+  "requires": [
+   "ad-3bc4"
+  ],
+  "moves": "e4 c5 Nf3 Nc6 Bc4 e6 d4 d5 exd5 exd5 Bb5 Bd6",
+  "from": 6,
+  "why": {
+   "d5": "Hit the bishop and take the centre at once.",
+   "exd5": "Take back with the e-pawn: your c8 bishop gets a free diagonal.",
+   "Bd6": "Develop the bishop to an active square and get ready to castle."
+  },
+  "quiz": {
+   "before": "d5",
+   "q": "White played 4.d4. What do you play?",
+   "mark": [
+    "c4",
+    "d5"
+   ],
+   "options": [
+    {
+     "san": "d5",
+     "t": "...d5, hitting the bishop",
+     "why": "Right. You take the centre while the bishop has to move or trade."
+    },
+    {
+     "san": "b5",
+     "t": "...b5, chasing the bishop",
+     "why": "5.Bxb5 takes the pawn."
+    },
+    {
+     "san": "Qa5+",
+     "t": "...Qa5+, giving check",
+     "why": "5.Bd2 blocks and attacks your queen."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Next ...Nge7 and castle. If he takes on c5, your bishop takes back.",
+   "q": "He takes on c5. What takes back?",
+   "options": [
+    "...Bxc5, taking back",
+    "...Nf6, developing first",
+    "...d4, pushing past"
+   ],
+   "answer": 0
+  },
+  "group": "Other third moves: Rossolimo, 3.c3, 3.Nc3, 3.Bc4"
+ },
+ {
+  "id": "ad-2c4",
+  "name": "2.c4 Nc6 3.Nc3 g6",
+  "requires": [
+   "ad-start"
+  ],
+  "moves": "e4 c5 c4 Nc6 Nc3 g6 Nf3 Bg7",
+  "from": 2,
+  "why": {
+   "Nc6": "Develop and watch the d4 square.",
+   "g6": "The Dragon move: the bishop goes to g7.",
+   "Bg7": "The bishop takes its long diagonal."
+  },
+  "quiz": {
+   "before": "Nc6",
+   "q": "White played 2.c4. What do you play?",
+   "mark": [
+    "c4",
+    "d4"
+   ],
+   "options": [
+    {
+     "san": "Nc6",
+     "t": "...Nc6, developing",
+     "why": "Right. Then ...g6 and ...Bg7, your Dragon set-up."
+    },
+    {
+     "san": "d5",
+     "t": "...d5, hitting the centre",
+     "why": "3.cxd5 takes the pawn: your queen cannot take back, the e4 pawn guards d5."
+    },
+    {
+     "san": "b5",
+     "t": "...b5, hitting c4",
+     "why": "3.cxb5 takes the pawn."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "If 5.d4, take with ...cxd4. If the f3 knight takes back, ...Bxd4 wins it: Qxd4 meets ...Nxd4.",
+   "q": "He plays 5.d4. Your move?",
+   "options": [
+    "...cxd4, opening the centre",
+    "...e5, blocking the centre",
+    "...b5, hitting c4"
+   ],
+   "answer": 0
+  },
+  "group": "Other second moves: 2.Bc4, 2.b3, 2.b4"
+ },
+ {
+  "id": "ad-2bc4-d3",
+  "name": "2.Bc4 e6 3.d3 d5",
+  "requires": [
+   "ad-2bc4"
+  ],
+  "moves": "e4 c5 Bc4 e6 d3 d5 exd5 exd5 Bb3 Nf6",
+  "from": 4,
+  "why": {
+   "d5": "Hit the bishop and take the centre at once.",
+   "exd5": "Take back with the e-pawn: your c8 bishop gets a free diagonal.",
+   "Nf6": "Develop and guard d5."
+  },
+  "quiz": {
+   "before": "d5",
+   "q": "White played 3.d3. What do you play?",
+   "mark": [
+    "c4",
+    "d5"
+   ],
+   "options": [
+    {
+     "san": "d5",
+     "t": "...d5, hitting the bishop",
+     "why": "Right. The same push as against 3.Nf3."
+    },
+    {
+     "san": "b5",
+     "t": "...b5, chasing the bishop",
+     "why": "4.Bxb5 takes the pawn."
+    },
+    {
+     "san": "Qg5",
+     "t": "...Qg5, hitting g2",
+     "why": "4.Bxg5 takes your queen."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Next ...Nc6, ...Be7 and castle. If he pins with Bg5, ...Be7 unpins.",
+   "q": "He pins your knight with 6.Bg5. What does ...Be7 do?",
+   "options": [
+    "It unpins your knight",
+    "It attacks the bishop on b3",
+    "It attacks the pawn on d3"
+   ],
+   "answer": 0
+  },
+  "group": "Other second moves: 2.Bc4, 2.b3, 2.b4"
+ },
+ {
+  "id": "ad-3bc4-d3",
+  "name": "3.Bc4 e6 4.d3 d5",
+  "requires": [
+   "ad-3bc4"
+  ],
+  "moves": "e4 c5 Nf3 Nc6 Bc4 e6 d3 d5 exd5 exd5 Bb3 Nf6",
+  "from": 6,
+  "why": {
+   "d5": "Hit the bishop and take the centre at once.",
+   "exd5": "Take back with the e-pawn: your c8 bishop gets a free diagonal.",
+   "Nf6": "Develop and guard d5."
+  },
+  "quiz": {
+   "before": "d5",
+   "q": "White played 4.d3. What do you play?",
+   "mark": [
+    "c4",
+    "d5"
+   ],
+   "options": [
+    {
+     "san": "d5",
+     "t": "...d5, hitting the bishop",
+     "why": "Right. You take the centre at once."
+    },
+    {
+     "san": "b5",
+     "t": "...b5, chasing the bishop",
+     "why": "5.Bxb5 takes the pawn."
+    },
+    {
+     "san": "g5",
+     "t": "...g5, taking space",
+     "why": "5.Bxg5 takes the pawn: if the queen takes back, Nxg5 takes her."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Next ...Be7 and castle. If he pins with Bg5, ...Be7 unpins.",
+   "q": "He pins your knight with 7.Bg5. What does ...Be7 do?",
+   "options": [
+    "It unpins your knight",
+    "It attacks the bishop on b3",
+    "It attacks the pawn on d3"
+   ],
+   "answer": 0
+  },
+  "group": "Other third moves: Rossolimo, 3.c3, 3.Nc3, 3.Bc4"
+ },
+ {
+  "id": "ad-3nc3-bc4",
+  "name": "3.Nc3 g6 4.Bc4 Bg7",
+  "requires": [
+   "ad-3nc3"
+  ],
+  "moves": "e4 c5 Nf3 Nc6 Nc3 g6 Bc4 Bg7 d3 Nf6 O-O O-O",
+  "from": 6,
+  "why": {
+   "Bg7": "The bishop takes its long diagonal.",
+   "Nf6": "Develop and hit e4.",
+   "O-O": "Castle: your king is safe behind the bishop."
+  },
+  "quiz": {
+   "before": "Bg7",
+   "q": "White played 4.Bc4. What do you play?",
+   "mark": [
+    "c4",
+    "f7"
+   ],
+   "options": [
+    {
+     "san": "Bg7",
+     "t": "...Bg7, developing",
+     "why": "Right. Then ...Nf6 and castle."
+    },
+    {
+     "san": "b5",
+     "t": "...b5, chasing the bishop",
+     "why": "5.Bxb5 takes the pawn."
+    },
+    {
+     "san": "d5",
+     "t": "...d5, hitting the bishop",
+     "why": "5.Bxd5 wins a pawn: if your queen takes back, Nxd5 takes her."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "If 7.Ng5 comes, play ...e6. If e5 hits your knight on f6, jump to g4.",
+   "q": "He plays 7.Ng5, aiming at f7. What does ...e6 do?",
+   "options": [
+    "It closes the bishop's diagonal to f7",
+    "It attacks the knight on g5",
+    "It attacks the pawn on d3"
+   ],
+   "answer": 0
+  },
+  "group": "Other third moves: Rossolimo, 3.c3, 3.Nc3, 3.Bc4"
  }
 ];
 
@@ -3765,7 +4070,11 @@ export const DRORDER = [
  "ad-5be3-c3",
  "ad-6nde2",
  "ad-3nc3",
+ "ad-3nc3-d4",
+ "ad-3nc3-bc4",
  "ad-3bc4",
+ "ad-3bc4-d4",
+ "ad-3bc4-d3",
  "ad-morra2",
  "ad-morra-rd1",
  "ad-morra-bf4",
@@ -3775,6 +4084,8 @@ export const DRORDER = [
  "ad-d3-f4",
  "ad-2bc4",
  "ad-2bc4-nc3",
+ "ad-2c4",
+ "ad-2bc4-d3",
  "ad-2b3",
  "ad-2b4"
 ];
