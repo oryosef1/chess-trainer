@@ -339,6 +339,8 @@ export function check({ fen, uci, me, mine, reply, kind, lines }) {
       if (!L || (L.lost[LETTER[man]] - L.won[LETTER[man]] < 1 && !('nb'.includes(LETTER[man]) && L.lost.n + L.lost.b > L.won.n + L.won.b))) no(`the ${man} is only traded`); }],
     [`^After ${SAN} you can no longer castle\\.$`, s => { isPlayed(s); minor++; if (!canCastle(fen, me) || canCastle(bad[1].fen, me) || /O-O/.test(played)) no('castling'); if (!good.some(x => x.color === me && /O-O/.test(x.san)) && !canCastle(good.at(-1).fen, me)) no('the better move gives it up too'); }],
     [`^In the line after ${SAN}, you lose the right to castle\\.$`, s => { isPlayed(s); minor++; if (!canCastle(fen, me) || !canCastle(bad[1].fen, me) || canCastle(bad.at(-1).fen, me) || bad.some(x => x.color === me && /O-O/.test(x.san))) no('castling'); if (!good.some(x => x.color === me && /O-O/.test(x.san)) && !canCastle(good.at(-1).fen, me)) no('the better line gives it up too'); }],
+    [`^He answers ${SAN}: your king has to move, and you can no longer castle\\.$`, s => { isReply(s); forced(2); }],
+    [`^In the line after ${SAN}, ${SAN} makes your king move, and you can no longer castle\\.$`, (s, t) => { isPlayed(s); const k = bad.findIndex((x, i) => i > 2 && x.san === t && x.color === him); if (k < 0) return no(`${t} is not there`); forced(k); }],
     ...[['doubled', `your pawns are doubled, on ${SQ} and ${SQ}`], ['isolated', `your pawn on ${SQ} is left with no pawn beside it to protect it`], ['passed', `he gets a passed pawn on ${SQ}`],
       ['outpost', `his knight stands on ${SQ}, and none of your pawns can chase it away`], ['seventh', `his rook gets to your second rank, on ${SQ}`], ['cover', `your king has lost the pawn from ${SQ} that covered it`],
       ['pair', 'he has both bishops and you do not']].map(([n, w]) => [`^(After|In the line after) ${SAN}, ${w}\\.$`, (lead, s, ...sq) => { isPlayed(s); fact(n, lead === 'After', ...sq); }]),
@@ -378,6 +380,13 @@ export function check({ fen, uci, me, mine, reply, kind, lines }) {
   function isBest(s) { if (s !== best) no(`the better move is ${best}, not ${s}`); if (kind === 'why') no('the better move is named while the retry is open'); }
   function stand(a, b) { if (word(reply, me) !== a) no(`you are ${word(reply, me)}, not ${a}`); if (b && (word(mine, me) !== b || ORDER.indexOf(b) >= ORDER.indexOf(a))) no(`you were ${word(mine, me)}, not ${b}`); }
   function queens(k) { major++; if (!bad[k] || bad[k].promotion !== 'q' || bad[k].color !== him) return no('no pawn of his queens there'); if (gone(good) > 0 && gone(good) < k + 4) no('it queens as soon in the better line'); if (L && G && L.k >= k && swing < 1) no('and it costs nothing'); }
+  // his check that takes the castle away: only a king move answers it, my king could still castle before and cannot after, his queen is there to
+  // make use of it, and in the better line I castle or may still castle (seven half-moves on)
+  function forced(k) { minor++; const c = at(k); if (!c.isCheck() || !bad[k + 1]) return no('no check to answer'); if (c.moves({ verbose: true }).some(m => m.piece !== 'k')) no('the check can be blocked, or the piece taken');
+    if (!canCastle(c.fen(), me)) no('there was no castle to lose'); if (canCastle(bad[k + 1].fen, me)) no('the castle is not lost');
+    const n = Math.min(good.length - 1, 7); if (!good.slice(1, n + 1).some(x => x.color === me && /O-O/.test(x.san)) && !canCastle(good[n].fen, me)) no('the better line gives it up too');
+    if (good[2] && good[2].from === bad[k].from && good[2].to === bad[k].to) no(`he plays ${bad[k].san} against the better move too`);
+    if (!men(at(k + 1)).some(p => p.type === 'q' && p.color === him)) no('his queen is gone: the king is in no danger'); }
   function pinned(c, sq, behind) { // take the piece away: his moved piece then looks at the one behind
     const d = new Chess(c.fen()), t = men(d).filter(p => p.color === me && p.type === LETTER[behind]).map(p => p.square); d.remove(sq);
     if (!t.some(q => d.attackers(q, him).includes(y.to) && !c.attackers(q, him).includes(y.to))) no(`${sq} is not pinned to the ${behind}`);

@@ -383,6 +383,38 @@ function diagnose({ fenBefore, uci, me, mine, reply }) {
 }
 const queenWords = (x, y) => (x.queens.k === 2 ? `He answers ${y}, and his pawn becomes a queen.` : x.queens.k === 4 ? `After ${x.san}, he gets a new queen: ${y}, then ${x.queens.san}.` : `In the line after ${x.san}, his pawn gets through and becomes a queen: ${x.queens.san}.`);
 
+/* ---- causes looked for only where nothing else gives a reason: the box would be the bare verdict ---- */
+const bareSo = x => !x.mate && !x.loss && !x.gain && !x.free && !x.queens && !x.fact && !x.attack && x.bad.length > 3;
+const hisQueen = (fen, me) => pieces(new Chess(fen)).some(p => p.type === 'q' && p.color !== me);
+// my castle is gone for good, by my own step or by his check, and in the best line I castle or may still (seven half-moves on). His queen must
+// still be there, else the king may well stand in the middle. -> { line, plies } or null
+function castleLost(x) {
+  const { bad, good, me, drop, san } = x;
+  if (!bareSo(x) || drop < 0.9 || drop > 3 || !rights(bad[0].fen, me) || castled(bad[1].m)) return null;
+  const n = Math.min(good.length - 1, 7);
+  if (!good.slice(1, n + 1).some(z => castled(z.m) && z.m.color === me) && !rights(good[n].fen, me)) return null;
+  if (!rights(bad[1].fen, me)) return hisQueen(bad[3].fen, me) ? { line: `After ${san} you can no longer castle.`, plies: 4 } : null;
+  for (const k of [2, 4]) {
+    const z = bad[k], next = bad[k + 1];
+    if (!z || !next || !rights(z.fen, me)) return null;
+    const c = new Chess(z.fen);
+    if (!c.isCheck() || c.moves({ verbose: true }).some(m => m.piece !== 'k')) continue; // (a check that can be blocked or taken does not force the king)
+    if (rights(next.fen, me) || !hisQueen(next.fen, me) || (good[2] && good[2].m.from === z.m.from && good[2].m.to === z.m.to)) continue;
+    return { line: k === 2 ? `He answers ${z.m.san}: your king has to move, and you can no longer castle.` : `In the line after ${san}, ${z.m.san} makes your king move, and you can no longer castle.`, plies: k + 2 };
+  }
+  return null;
+}
+// a pawn of his gets through later in his line, where the line was cut for the count before it did (so x.queens does not have it): only a queen
+// that stays on the board, none of mine beside it, and none of his in the best line. -> { line, plies } or null
+function queensLater(x) {
+  const { bad, good, me, drop } = x;
+  if (!bareSo(x) || drop < 1.5 || good.some(z => z.m && z.m.color !== me && z.m.promotion) || bad.some(z => z.m && z.m.color === me && z.m.promotion)) return null;
+  const q = bad.findIndex(z => z.m && z.m.color !== me && z.m.promotion === 'q'), after = bad[q + 1];
+  if (q < 4 || (after && after.m.captured && after.m.to === bad[q].m.to)) return null;
+  return { line: queenWords({ ...x, queens: { k: q, san: bad[q].m.san } }, bad[2].m.san), plies: q };
+}
+const lastResort = x => queensLater(x) || castleLost(x);
+
 const POINT = /taken\.$|deal with it\.$|: it hits your/; // sentences that name what he wins, not only what he threatens
 // what the retry box may say of a win that was missed: where to look, never what it wins
 export const HINT = 'There was something to win here: look at the captures and checks first.';
@@ -482,6 +514,10 @@ function retry(x) {
   else if (s.now) { const does = answerDoes(x), fact = does ? null : quietFact(x), said = does || (fact ? fact.text : quietHint(x)); out.lines = said ? [said, ...leaves] : [verdict(y, s)]; if (fact) out.plies = fact.plies; }
   const said = free && withCause(x, out.lines, leaves);
   if (said) [out.lines, out.cause] = said;
+  else if (y && s.now && out.lines[0] === verdict(y, s)) {
+    const last = lastResort(x);
+    if (last) { out.lines = [last.line, ...leaves]; out.cause = last.line; out.plies = last.plies; }
+  }
   out.plies = Math.max(4, Math.min(LONG - 1, out.plies));
   return out;
 }
@@ -535,7 +571,7 @@ export function coachBetter({ fenBefore, uci, me, mine, reply }) {
   const does = x.mate ? (/ an escape square\.$/.test(air) ? air : '') || stops(x) : (x.gain && x.gain.net < 3 && stops(x)) || betterDoes(x) || stops(x); // (a pawn won is not the point when his threat costs a piece)
   // (the retry box's cause, said again here. The whole retry box is built only where there is a cause to take from it: it is the slow part, cause()
   // is not. Where the cause is a job left, its first sentence is only what was there: the second, what he does now, comes with it)
-  const c = !x.mate && !x.queens && cause(x), r = c && retry(x), said = r && r.cause ? [r.cause, ...(/^(guard|square|opened)$/.test(c.kind) ? r.lines.slice(1) : [])] : [];
+  const c = !x.mate && !x.queens && cause(x), r = (c || (!x.mate && lastResort(x))) && retry(x), said = r && r.cause ? [r.cause, ...(c && /^(guard|square|opened)$/.test(c.kind) ? r.lines.slice(1) : [])] : [];
   const wrong = said.length ? said : [x.mate ? x.mate.allows : x.queens ? queenWords(x, y).replace(/^He answers /, `After ${san}, he answers `) : loss && loss.words && !(loss.net <= 1 && SMALL(x.drop) && TAKES_PAWN.test(lossLines(x, []).lines[0] || '')) ? `After ${san}, his line wins him ${loss.words}.`
     : x.fact || x.attack.replace(/^He answers /, `After ${san}, he answers `) || lasting(missedFact(fenBefore, uci, mine.pv[0], san)) || (quietFact(x) || {}).text];
   const lines = [does, ...wrong].filter(Boolean);

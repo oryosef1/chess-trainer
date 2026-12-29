@@ -16,6 +16,8 @@ for (const [lead, hlead] of [[`After ${ph(0)}, `, `אחרי ${ph(0)}, `], [`In t
   fact(`he gets a passed ${ph(1)} on ${ph(2)}.`, `יהיה לו ${ph(1)} עובר ב־${ph(2)}.`);
 }
 add(`In the line after ${ph(0)}, you lose the right to castle.`, `בווריאנט שאחרי ${ph(0)} תאבד את הזכות להצריח.`);
+add(`He answers ${ph(0)}: your ${ph(1)} has to move, and you can no longer castle.`, `הוא עונה ${ph(0)}: ה${ph(1)} שלך יהיה חייב לזוז, וכבר לא תוכל להצריח.`);
+add(`In the line after ${ph(0)}, ${ph(1)} makes your ${ph(2)} move, and you can no longer castle.`, `בווריאנט שאחרי ${ph(0)}, ${ph(1)} יאלץ את ה${ph(2)} שלך לזוז, וכבר לא תוכל להצריח.`);
 
 for (const [en, he] of [['queens', 'מלכות'], ['rooks', 'צריחים'], ['bishops', 'רצים'], ['knights', 'פרשים']]) add(`${ph(0)} trades ${en}.`, `${ph(0)} מחליף ${he}.`);
 

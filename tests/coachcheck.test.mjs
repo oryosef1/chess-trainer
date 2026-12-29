@@ -119,6 +119,12 @@ const FALSE_CAUSES = [
   ['opened1', ['Your bishop on d3 was standing in the way of his rook on f3.'], /no move of a rook from f3/],
   ['opened1', ['Now he can play Rxd7+.'], /what opened/],
   ['openedNot', ['Your knight on f3 was standing in the way of his bishop on g4.', 'Now he can play Bxe2.'], /can simply be taken/],
+  // the castle: no check there, a check the better line has as well, a step that gives nothing up, a pawn that does not queen there
+  ['castle2', ['He answers Ndb5: your king has to move, and you can no longer castle.'], /no check to answer/],
+  ['castle1', ['In the line after Nc6, Qxg4 makes your king move, and you can no longer castle.'], /no check to answer/],
+  ['castleNot', ['He answers Bxf7+: your king has to move, and you can no longer castle.'], /the better line gives it up too[\s\S]*against the better move too/],
+  ['castle2', ['After Bg7 you can no longer castle.'], /castling/],
+  ['runner', ['He answers Nb3+, and his pawn becomes a queen.'], /no pawn of his queens there/],
 ];
 test('a false cause is found', () => {
   for (const [k, lines, what] of FALSE_CAUSES) assert.match(causeRead(k, 'why', lines).wrong.join('\n'), what, `${k}: ${lines.join(' ')}`);

@@ -35,5 +35,12 @@ export const CAUSES = {
   // (made up: the queen and king stay on the line with either move, so the skewer is not what this move did)
   skewerNot: ['6Q1/8/3k4/8/6K1/8/P1q5/8 w - - 0 57', 'a2a3', ['c', -900, 'a2a4 c2g2 g4f4 g2g8 f4e3 d6e5 e3d2 e5e4'], ['c', -992, 'c2g2 g4f4 g2g8 f4e3 d6e5 e3d2 e5e4 d2c3']],
   missed2: ['rn3rk1/pBp2ppp/6q1/8/8/8/bP1Q1PPP/2KR2NR w - - 0 14', 'd2c2', ['c', 186, 'd2d3 g6b6 b7a8 b8a6 a8f3 a6c5 d3c3 c5b3'], ['c', -86, 'g6b6 b7a8 a2b3 c2d3 b3d1 d3d1 c7c6 g1f3']],
+  // the castle taken by a check (at once, later), given up by the king's own step, and a pawn that runs through behind the line's count
+  castle1: ['rn1qk2r/pp2ppbp/6p1/2p5/2BPP1b1/2P1BN2/P4PPP/R2QK2R b KQkq - 3 9', 'b8c6', ['c', -9, 'g4f3 d1f3 e8g8 e4e5 b8c6 f3e4 a8c8 e1g1'], ['c', 239, 'c4f7 e8f7 f3g5 f7e8 d1g4 c5d4 g5e6 d8a5']],
+  castle2: ['r1bqkbnr/pp1p1p1p/2n1p1p1/8/2BNP3/2N5/PPP2PPP/R1BQK2R b KQkq - 0 6', 'f8g7', ['c', 93, 'd7d6 c1e3 g8f6 d1d2 f8e7 c4e2 e6e5 d4b3'], ['c', 222, 'd4b5 a7a6 b5d6 e8f8 c1e3 b7b5 c4e2 h7h5']],
+  castle3: ['r2q1rk1/ppp1bpp1/3p4/3P4/3Q1Pn1/1PN5/PBb5/R3K1NR w KQ - 0 16', 'e1d2', ['c', -77, 'c3e4 e7f6 e4f6 d8f6 d4f6 g4f6 b2f6 c2e4'], ['c', -353, 'e7f6 d4c4 f8e8 g1e2 c2g6 a1g1 g4e3 c4a4']],
+  runner: ['2k5/5n1p/4R3/2n1P3/4bPP1/3p3P/3K4/8 w - - 1 41', 'e6e7', ['c', -295, 'e6b6 c8d7 d2e3 e4d5 b6b5 d7c6 b5b8 d5c4'], ['c', -582, 'c5b3 d2e1 d3d2 e1e2 e4f3 e2f3 d2d1q f3f2']],
+  // (made up: castle1 where the same check comes after the better move too)
+  castleNot: ['rn1qk2r/pp2ppbp/6p1/2p5/2BPP1b1/2P1BN2/P4PPP/R2QK2R b KQkq - 3 9', 'b8c6', ['c', -9, 'g4f3 c4f7 e8f7 d1f3 f7e8 e1g1'], ['c', 239, 'c4f7 e8f7 f3g5 f7e8 d1g4 c5d4 g5e6 d8a5']],
 };
 export const causeArgs = k => { const [fenBefore, uci, m, r] = CAUSES[k], l = ([t, v, pv]) => ({ t, v, pv: pv.split(' ') }); return { fenBefore, uci, me: fenBefore.split(' ')[1], mine: l(m), reply: l(r) }; };

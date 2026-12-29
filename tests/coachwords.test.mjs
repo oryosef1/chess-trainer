@@ -344,6 +344,16 @@ test('a line of your own shut by your move, and a skewer: both pieces named', ()
   assert.equal(family('skewerNot').kind, null); // (the better move does not get them off the line either)
 });
 
+test('where nothing else gives a reason: the castle taken or given up, and a pawn that runs through', () => {
+  const [now, later, step, run] = ['castle1', 'castle2', 'castle3', 'runner'].map(family);
+  assert.deepEqual(now.why, ['He answers Bxf7+: your king has to move, and you can no longer castle.', 'That leaves you clearly worse, instead of about equal.']);
+  assert.equal(later.why[0], 'In the line after Bg7, Nd6+ makes your king move, and you can no longer castle.');
+  assert.equal(step.why[0], 'After Kd2 you can no longer castle.');
+  assert.equal(run.why[0], 'In the line after Re7, his pawn gets through and becomes a queen: d1=Q+.');
+  for (const x of [now, later, step, run]) assert.ok(x.kept.includes(x.why[0]), x.kept.join(' | '));
+  assert.match(family('castleNot').why[0], /no single clear reason/); // (the same check comes after the better move too)
+});
+
 test('a lone pawn the line takes for good is said, never "no single reason" alone', () => {
   const { why } = family('lostPawn');
   assert.equal(why[1], 'The line wins him a pawn.');
