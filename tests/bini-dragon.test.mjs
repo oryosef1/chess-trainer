@@ -38,7 +38,7 @@ test("the owner's tree is exactly what it was: the same pieces, the same order, 
   const before = JSON.stringify([DRPIECES, DRORDER]);
   const again = binisDragon(DRPIECES); binisOrder(DRORDER, again);
   assert.equal(JSON.stringify([DRPIECES, DRORDER]), before, 'building the 2...g6 tree changes nothing of the owner\'s');
-  assert.equal(sha([DRPIECES, DRORDER]), 'a152b60cc378e416e7aeda850a12d5238ef1f4db803ebd476d7eb56418522a26', "the owner's Dragon changed");
+  assert.equal(sha([DRPIECES, DRORDER]), '830add5feb101cbfcc7d6d09e5f4a365f3f24228784f72a9ed83edfb73b3a6c1', "the owner's Dragon changed");
   assert.equal(or.get('ad-nf3').moves, 'e4 c5 Nf3 Nc6'); assert.equal(or.get('ad-trunk').moves, OR_TRUNK);
   for (const P of BINI_DRPIECES) if (or.get(P.id) && P.moves !== or.get(P.id).moves) assert.notEqual(P, or.get(P.id), `${P.id}: the 2...g6 copy is a new object`);
   assert.deepEqual(JSON.parse(JSON.stringify(binisDragon(DRPIECES))), JSON.parse(JSON.stringify(BINI_DRPIECES)), 'the transform is pure: the same input gives the same tree');

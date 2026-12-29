@@ -3537,7 +3537,7 @@ export const DRPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "The queens are off and the game is about equal. Keep your bishops active, support the knight on d5 with ...e6 and bring your rooks out. If he takes on d5 at move 13, take his rook first: ...Bxe5. Remember one thing: if White plays 11.Bxf7, answer ...e6 and his bishop has no safe square.",
+   "text": "The queens are off and the game is about equal. Keep your bishops active, support the knight on d5 with ...e6 and bring your rooks out. If his knight or bishop takes on d5 at move 13, take his rook on e5: ...Bxe5. Remember one thing: if White plays 11.Bxf7, answer ...e6 and his bishop has no safe square.",
    "q": "What do you play if White takes on f7 at move 11?",
    "options": [
     "...e6, and the bishop is trapped",
@@ -3582,7 +3582,7 @@ export const DRPIECES = [
     {
      "san": "d5",
      "t": "...d5, at once",
-     "why": "7.Bb5 pins your knight on c6 before your pieces are out, and White is better."
+     "why": "7.Bb5 pins your knight on c6 before your pieces are out, and White is a little better."
     }
    ],
    "answer": 0
@@ -3698,8 +3698,8 @@ export const DRPIECES = [
    "q": "What do you do about a check on e2?",
    "options": [
     "Block it with ...Be6",
-    "Move the king",
-    "Block it with the queen and lose her"
+    "Move the king and give up castling",
+    "Block it with ...Ne4"
    ],
    "answer": 0
   }

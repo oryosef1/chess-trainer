@@ -2472,7 +2472,7 @@ export const DPIECES = [
    "q": "Why does ...Qa5+ win a piece?",
    "options": [
     "It gives check and attacks the g5 bishop at once",
-    "It pins the white queen",
+    "It attacks the white queen on d1",
     "It threatens mate"
    ],
    "answer": 0
