@@ -88,7 +88,7 @@ async function device(disk = new Map()) {
   await store.loadAll(); // (ready to write; the games are put in by the test)
   await store.journalLoad();
   delete globalThis.window; delete globalThis.document;
-  const S = { meta: clone(server.get(APP)) ? store.unpackDoc(clone(server.get(APP))) : { v: 1 }, games: [], queue: [], byId: {}, byRid: {}, cls: {}, labels: {}, labm: {}, skf: {}, reviews: {}, deck: {}, imported: new Set(), sync: { skip: new Map(), ready: null } };
+  const S = { meta: clone(server.get(APP)) ? store.unpackDoc(clone(server.get(APP))) : { v: 1 }, games: [], coachGames: [], queue: [], byId: {}, byRid: {}, cls: {}, labels: {}, labm: {}, skf: {}, reviews: {}, deck: {}, imported: new Set(), sync: { skip: new Map(), ready: null } };
   store.setBase(S.meta);
   const names = { S, store, ...OTB, sameTyped: OTB.findSame, routes: [], go: () => {}, route: () => {}, saveMeta: () => store.saveMeta(S.meta).catch(() => {}),
     enqueue: list => { for (const g of list) { g.pending = true; S.queue.push(g); savePendingGame(g, { putPending: (c, id, d) => store.putPending(c, id, d).catch(() => ({ deferred: true })), byId: S.byId, skip: S.sync.skip }); } },

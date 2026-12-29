@@ -1,0 +1,38 @@
+# A finished game against the coach is kept
+
+A coach game (or a game against one of the app's bots) that ends by mate, draw, resign or time, with at least 5 of the player's
+moves, is saved once and by itself, and can be reviewed later. A shorter one, and a game left unfinished, is not saved (an unfinished
+game is not synced between devices either).
+
+## The record
+The game typed on the board (js/otb.js), plus `coach: { mode, clock, full?, bot? }`, `source` being the presence of that field:
+`otb: true`, `opp` ("Coach" or the bot's name), `oppElo` (the level played; 0 at full strength), colour, result, `term`, date, moves.
+The moves are the ones finally played: a taken back or retried move is not in them (the app keeps no record of those).
+Same collection, queue, analysis, review and delete as a typed game. No new Firestore path, so no rules change.
+
+One copy: the id is `otb-coach-<gid>`, `gid` made when the game starts and saved with the unfinished place. A reload, a second tab
+and an offline game write the same document, and a finished one is never replaced by a pending one (store.putPending).
+Size: one document per game (limit 1 MiB each, a few tens of KB analysed, moves stop at 120 per side). No count limit on the
+collection, and the app never deletes a game by itself; only Delete game does.
+
+## Where it shows
+The end screen: "Review this game" (main) and "New game" (quiet); Back leaves. A game too short to keep keeps the old pair.
+Games: in the list by date, "vs Coach" (or the bot) with the level and "Coached" / "Exam" / "Bot game". Delete game and Undo work.
+
+## Where it does not count
+In memory it is in `S.coachGames`, not `S.games`, so whatever reads his games leaves it out without asking:
+rating and level; results, streaks and the day's score; time, tilt and blunder stats; skills; "your usual mistakes" and drills made from
+games; roast; weekly and year reports; openings stats and line checks (cards); surprises; lessons from own games; the personal bot;
+scouting and opponents; fair play; structures; "review your last game"; the day's games to play or review.
+Where the waiting queue or both lists are read, it is left out by name: the week's review pool, the weekly report's wait, the import's
+"ready / more later" and deep check budget (js/sync.js), the cloud job (tools/cloud/analyze.mjs), XP for an imported game.
+It is read, on purpose, by: the Games list and its search and filters, its review, delete, the backup file, the PGN share
+("Coach game"), and the check that a game typed on the board is one already kept.
+
+## Choices
+- A review of a coach game gives review XP and counts as a game reviewed today: the reviewing is real study.
+- The review makes no cards by itself. "Fix my mistakes" in it drills this game's moves, as for any game. The drills that collect
+  mistakes across games do not take coach games. (An exam game still grades opening cards as it ends, as before.)
+- The cloud job does not analyse it; the device that opens the app does.
+- An older app version sees a game typed on the board ("Over the board"): shown and deletable, out of rating and results, but in its
+  mistake and opening numbers until it updates.

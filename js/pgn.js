@@ -43,7 +43,7 @@ export const resultOf = (score, color) => (score == null ? '*' : score === 0.5 ?
 export function gameHeaders(g, { me = '', score = null, opening = '', eco = '' } = {}) {
   const li = g.site === 'lichess' || String(g.id || '').startsWith('li-'), w = g.color === 'w';
   const t = g.end ? g.end * 1000 : null, h = [
-    ['Event', g.otb ? 'Over the board' : li ? 'Lichess game' : 'Live Chess'], ['Site', g.otb ? '?' : li ? 'Lichess.org' : 'Chess.com'], ['Date', t ? pgnDate(t) : '????.??.??'], ['Round', '-'],
+    ['Event', g.coach ? 'Coach game' : g.otb ? 'Over the board' : li ? 'Lichess game' : 'Live Chess'], ['Site', g.otb ? '?' : li ? 'Lichess.org' : 'Chess.com'], ['Date', t ? pgnDate(t) : '????.??.??'], ['Round', '-'],
     ['White', (w ? me : g.opp) || (g.otb ? 'White' : '?')], ['Black', (w ? g.opp : me) || (g.otb ? 'Black' : '?')], ['Result', g.pending ? '*' : resultOf(score, g.color)],
   ];
   if (g.myElo) h.push([w ? 'WhiteElo' : 'BlackElo', g.myElo]);
