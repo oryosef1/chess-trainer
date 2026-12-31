@@ -121,7 +121,7 @@ export const HE_FIXB = {
   "Black's ⟦0⟧ must go after your a-⟦1⟧.": "ה⟦0⟧ של השחור חייב לרדוף אחרי ה⟦1⟧ שלך בטור a.",
   "Black's ⟦0⟧ keeps chasing the a-⟦1⟧.": "ה⟦0⟧ של השחור ממשיך לרדוף אחרי ה⟦1⟧ בטור a.",
   "⟦0⟧: you take his ⟦1⟧, far away from his ⟦2⟧.": "⟦0⟧: אתה לוקח לו את ה⟦1⟧, הרחק מה⟦2⟧ שלו.",
-  "...⟦0⟧: he takes your a-⟦1⟧, but his ⟦2⟧ is now in the corner.": "...⟦0⟧: הוא לוקח לך את ה⟦1⟧ בטור a, אבל ה⟦2⟧ שלו עכשיו בפינה.",
+  "...⟦0⟧: he takes your a-⟦1⟧, but now his ⟦2⟧ is far from your g-⟦3⟧.": "...⟦0⟧: הוא לוקח לך את ה⟦1⟧ בטור a, אבל עכשיו ה⟦2⟧ שלו רחוק מה⟦3⟧ שלך בטור g.",
   "⟦0⟧: step aside, so your ⟦1⟧ can run.": "⟦0⟧: תצא הצידה, כדי שה⟦1⟧ שלך יוכל לרוץ.",
   "His ⟦0⟧ runs back.": "ה⟦0⟧ שלו רץ חזרה.",
   "⟦0⟧: the ⟦1⟧ runs, and his ⟦2⟧ can't catch it.": "⟦0⟧: ה⟦1⟧ רץ, וה⟦2⟧ שלו לא יכול לתפוס אותו.",

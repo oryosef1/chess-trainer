@@ -7176,7 +7176,7 @@ function tradeStep(list, i, right) {
     const pawnsTxt = x.pawnDiff > 0 ? `you are ${x.pawnDiff === 1 ? 'a pawn' : x.pawnDiff + ' pawns'} up` : x.pawnDiff < 0 ? `you are ${-x.pawnDiff === 1 ? 'a pawn' : -x.pawnDiff + ' pawns'} down` : 'the pawns are equal';
     bsSet(view, ok ? 'right' : 'wrong', { say: x.yes ? `Trade: the pawn ending is ${cpWords(x.tradeEval)}.` : `Keep the pieces: the pawn ending is only ${cpWords(x.tradeEval)}.` });
     $('#why').innerHTML = moreBox(`<div class="helpbox ${ok ? '' : 'warn'}"><div id="sd"></div>
-      <p><span>After the trade ${pawnsTxt}.</span> <span>${x.yes ? (x.pawnDiff > 0 ? 'With the pieces gone nothing can stop your extra pawn.' : 'Your king or your passed pawn decides the race.') : x.tradeEval < -150 ? 'The pawn ending is lost for you.' : `The pawn ending is only a draw${x.pawnDiff > 0 ? ', even a pawn up' : ''}.`}</span> <span>The line: ${esc(x.tradeLine.join(' '))}.</span></p>
+      <p><span>After the trade ${pawnsTxt}.</span> <span>${x.yes ? 'The engine\'s line shows how to win it.' : x.tradeEval < -150 ? 'The pawn ending is lost for you.' : `The pawn ending is only a draw${x.pawnDiff > 0 ? ', even a pawn up' : ''}.`}</span> <span>The line: ${esc(x.tradeLine.join(' '))}.</span></p>
       ${x.yes ? '' : `<p><b>Better: ${esc(x.altSan)}</b> <span>(<span>${cpWords(x.altEval)}</span>).</span> <span>Line: ${esc(x.altLine.join(' '))}.</span></p>`}</div>`);
     boardDemo($('#sd'), { start: x.fen, moves: x.yes ? x.tradePv : x.altPv, me })(0);
     $('#act').innerHTML = btns(['more', 'Show me', 'alt'], ['nx', 'Next']); wireMore(view, true);
@@ -10826,7 +10826,7 @@ function punNear(lines, win, gap = null) {
 // the lesson "Finishing a won game": the steps come from data/conv-lesson.json (tools/make_conv_lesson.py)
 async function finishCourse(L) {
   let data = { examples: [], simplify: [] }; try { data = await (await fetch('data/conv-lesson.json')).json(); } catch (e) { /* the lesson then has the ideas and questions only */ }
-  return { ...L, steps: convLessonSteps(data, { simplifyHint: CONCEPT_HINT.simplify }) };
+  return { ...L, steps: convLessonSteps(data, { simplifyHint: CONCEPT_HINT.simplify, own: ownGames() }) };
 }
 
 /* ---- the opening explorer panel (js/explorer.js): what people play from this position; loaded the first time a panel is on screen ---- */

@@ -111,7 +111,7 @@ export const ENDGAMES = [
       "Then your remaining pawn becomes a queen before his king can come back.",
     ],
     marks: ["a4"],
-    demo: { fen: "8/8/3k4/6p1/P5P1/5K2/8/8 w - - 0 1", moves: "f3e4 d6c5 e4f5 c5b4 f5g5 b4a4 g5f6 a4b5 g4g5", notes: ["Ke4: your king heads for his g5 pawn.", "Black's king must go after your a-pawn.", "Kf5.", "Black's king keeps chasing the a-pawn.", "Kxg5: you take his pawn, far away from his king.", "...Kxa4: he takes your a-pawn, but his king is now in the corner.", "Kf6: step aside, so your pawn can run.", "His king runs back.", "g5: the pawn runs, and his king can't catch it."] },
+    demo: { fen: "8/8/3k4/6p1/P5P1/5K2/8/8 w - - 0 1", moves: "f3e4 d6c5 e4f5 c5b4 f5g5 b4a4 g5f6 a4b5 g4g5", notes: ["Ke4: your king heads for his g5 pawn.", "Black's king must go after your a-pawn.", "Kf5.", "Black's king keeps chasing the a-pawn.", "Kxg5: you take his pawn, far away from his king.", "...Kxa4: he takes your a-pawn, but now his king is far from your g-pawn.", "Kf6: step aside, so your pawn can run.", "His king runs back.", "g5: the pawn runs, and his king can't catch it."] },
     positions: [
       {"fen": "8/8/3k4/6p1/P5P1/5K2/8/8 w - - 0 1", "task": "Make a queen and keep the win.", "goal": {"type": "promote", "max": 30}},
       {"fen": "8/8/4k3/p4pp1/6P1/5PK1/8/8 b - - 0 1", "color": "b", "task": "You are Black, with the outside a-pawn. Make a queen.", "goal": {"type": "promote", "max": 30}},

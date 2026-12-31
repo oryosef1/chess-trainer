@@ -8,6 +8,8 @@
 // A set of hand-made items needs a yes for each. A machine-made set (`sample`) needs one yes for the file as it is now ("*"), given after
 // reading `sample` random rows with at most 1 in 15 poor; a sampled row read as poor must be gone.
 // A set named in NOT_READ only warns. The aim is an empty list: take a set out of it once its review file is complete.
+import { easyThrGame, easyThrItem } from '../js/threat.js';
+import { nullMoveFen } from '../js/core.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -53,6 +55,7 @@ export function board(fen, side) {
 }
 
 // ---- the sets. An entry: { id, item, lesson, fen, side, ask, answers, why, more: [lines] }; `item` is what is hashed (the data as it is).
+const demoLine = (fen, moves, notes) => { const san = lineSan(fen, moves).split(' '); return [`line: ${san.join(' ')}`, ...(notes || []).map((n, k) => n && `  after ${san[k]}: ${n}`).filter(Boolean)]; };
 const course = (id, name, intro, steps) => steps.map((s, i) => ({
   id: `${id}:${i}`, item: s, lesson: `${name}. ${intro}`, fen: s.fen, side: s.me,
   ask: s.ask || s.q || s.title || (s.t === 'sum' ? 'Remember' : ''),
@@ -61,7 +64,7 @@ const course = (id, name, intro, steps) => steps.map((s, i) => ({
   more: [`step: ${s.t}${s.exact ? ' (tablebase position: only the stored move counts)' : ''}`,
     ...Object.entries(s.wrong || {}).map(([m, t]) => `if he plays ${m}: ${t}`),
     ...(s.options || []).map(o => `after "${o.t}": ${[].concat(o.why).join(' ')}`),
-    ...(s.hint ? [`hint: ${s.hint}`] : []), ...(s.moves ? [`shown line: ${s.moves.join(' ')}`, ...(s.notes || []).map((n, k) => n && `  ${s.moves[k]}: ${n}`).filter(Boolean)] : []),
+    ...(s.hint ? [`hint: ${s.hint}`] : []), ...(s.moves ? demoLine(s.fen, s.moves, s.notes) : []),
     ...(s.own ? [`his-opening wording: ${JSON.stringify(s.own.say)}`] : [])],
 }));
 const courses = () => [...COURSES.flatMap(c => course(c.id, c.name, c.intro, c.steps)), ...course('ctrades', 'Finishing a won game (closing steps)', '', CTRADES_STEPS)];
@@ -82,9 +85,9 @@ const convLesson = () => {
       ask: x.prev ? `He just played ${x.prev}. Find the move.` : 'Find the move.', answers: x.accept.map(a => `${a.san} (${a.win}% to win)`),
       why: [CONV.exNote?.[x.key] || ''].filter(Boolean), more: [`line: ${x.line.join(' ')}`, `in the game: ${x.played} (${x.playedWin}%) ${(x.refute || []).join(' ')}`],
     })),
-    ...d.simplify.map((x, i) => ({
+    ...d.simplify.slice(0, 3).map(x => ({
       id: `s-${x.id}`, item: x, lesson: `Finishing a won game, idea "simplify". ${CONV.idea5a} ${CONV.idea5b}`, fen: x.fen, side: x.me, ask: CONV.simplifyAsk,
-      answers: x.accept, why: [x.why], more: [i < 3 ? 'shown in the lesson (one of the first three)' : 'not shown now: the lesson takes the first three'],
+      answers: x.accept, why: [x.why], more: [], // (the lesson takes the first three: js/convlesson.js)
     })),
   ];
 };
@@ -101,7 +104,6 @@ const rookend = () => read('rookend.json').filter(x => !x.off).map(x => ({
   ask: x.goal === 'draw' ? 'Hold the draw.' : 'Win it (or keep the win).', answers: [], why: [], more: [`goal: ${x.goal}; source: ${x.src}${x.title ? `, ${x.title}` : ''}; stored eval ${x.cp}`],
 }));
 
-const demoLine = (fen, moves, notes) => [`line: ${lineSan(fen, moves)}`, ...(notes || []).map((n, k) => n && `  ${lineSan(fen, moves.slice(0, k + 1)).split(' ').pop()}: ${n}`).filter(Boolean)];
 const endgames = () => ENDGAMES.flatMap(L => [
   { id: `${L.id}:idea`, item: { name: L.name, idea: L.idea, hint: L.hint, marks: L.marks, demo: L.demo }, lesson: L.name, fen: L.demo.fen, side: L.demo.fen.split(' ')[1],
     ask: 'The idea and the example line', answers: [], why: L.idea, more: [`hint: ${L.hint}`, `marked: ${(L.marks || []).join(' ')}`, ...demoLine(L.demo.fen, L.demo.moves.split(' '), L.demo.notes)] },
@@ -183,6 +185,12 @@ const punRow = r => {
   const [id, fen, two, rating, kind, lines] = r, [mistake, pun] = two.split(' '), after = fenAfter(fen, [mistake]);
   return { id, fen: after, side: after.split(' ')[1], answers: [sans(after, [pun])[0]], more: [`he just played ${sans(fen, [mistake])[0]}`, `engine (move, win %): ${lines.map(([u, w]) => `${sans(after, [u])[0]} ${w}`).join(', ')}`, `rating ${rating}, kind ${kind}`] };
 };
+// the position the player sees is the one after his move; the answer is what js/threat.js makes of the stored lines
+const thrRow = x => {
+  const g = easyThrGame(x), it = easyThrItem(g, x), after = fenAfter(x.fen, [x.m]);
+  const ans = !it ? 'NOT SHOWN: the lines no longer give an item' : it.kind === 'none' ? `nothing (it looks like he threatens ${sans(nullMoveFen(after), [it.tempt])[0]}, but it wins nothing)` : `${sans(nullMoveFen(after), [it.move])[0]} (worth ${it.cost}, ${it.type || 'threat'}${it.mate ? ', mate' : ''})`;
+  return { id: x.id, fen: after, side: after.split(' ')[1], answers: [ans], more: [`he just played ${g.san[0]}`, `kind ${x.k}, level ${x.level}`, `eval for White now: ${x.ev[0] === 'm' ? 'mate ' : ''}${x.ev[1]}`, `if you pass (eval for White, line): ${x.nm.slice(0, 3).map(l => l.join(' ')).join(' | ')}`] };
+};
 const swapRow = x => {
   const rows = read('lessons2.json').capture, src = rows[x.n];
   return { id: String(x.n), fen: src.fen, side: src.fen.split(' ')[1], answers: [x.net < 0 ? 'No: the capture loses' : x.net > 0 ? 'Yes: it wins' : 'Even'],
@@ -205,7 +213,7 @@ export const SETS = [
   { id: 'easy-swap', what: 'data/easy-swap.json: count the swap, for a beginner', sample: 30, items: pz('easy-swap.json', 'Count the swap: take, or keep?', 'Is the capture good?', x => ({ id: String(x.n), fen: x.fen, side: x.fen.split(' ')[1], answers: [x.net > 0 ? 'Yes: it wins' : x.net < 0 ? 'No: it loses' : 'Even'], more: [`capture ${sans(x.fen, [x.uci])[0]}, net ${x.net} points`] })) },
   { id: 'easy-punish', what: 'data/easy-punish.json: punish his mistake, for a beginner', sample: 30, items: pz('easy-punish.json', 'Punish his mistake', 'He has just made a mistake: punish it.', punRow) },
   { id: 'conv-pz', what: 'data/conv-pz.json: punish his mistake, from puzzles', sample: 30, items: pz('conv-pz.json', 'Punish his mistake', 'He has just made a mistake: punish it.', punRow) },
-  { id: 'easy-threats', what: 'data/easy-threats.json: his threats, for a beginner', sample: 30, items: pz('easy-threats.json', 'His threats', 'What does he threaten? Then deal with it.', x => ({ id: x.id, fen: x.fen, side: x.fen.split(' ')[1], answers: [], more: [`the move before the question: ${x.m}`, `kind ${x.k}, level ${x.level}`, `after it (eval for White, line): ${x.ev.join(' ')}`, `if you pass (eval for White, line): ${x.nm.slice(0, 3).map(l => l.join(' ')).join(' | ')}`] })) },
+  { id: 'easy-threats', what: 'data/easy-threats.json: his threats, for a beginner', sample: 30, items: pz('easy-threats.json', 'His threats', 'What does he threaten? Then deal with it.', thrRow) },
 ];
 
 // Sets whose review file is not complete yet: the test warns instead of failing.

@@ -500,6 +500,36 @@
  ],
  "simplify": [
   {
+   "id": "m6wbcl7",
+   "fen": "8/8/1kn5/3B3R/7P/pP1P2P1/1r3PK1/8 w - - 0 40",
+   "me": "w",
+   "accept": [
+    "Bxc6"
+   ],
+   "why": "Bxc6 trades off his knight. Then your rook can get behind his a-pawn, and your extra pawns decide.",
+   "win": 90.0
+  },
+  {
+   "id": "mjfw0da",
+   "fen": "r3r1k1/5pbp/2Np2p1/4p1n1/2PP2q1/1P1Q2P1/P3RP1P/2BR2K1 w - - 0 23",
+   "me": "w",
+   "accept": [
+    "Bxg5"
+   ],
+   "why": "His knight can check on f3 and start an attack. Bxg5 trades it off, and your two extra pawns stay.",
+   "win": 88.8
+  },
+  {
+   "id": "m3thfnl",
+   "fen": "1R6/4bk2/3p4/p2n4/Pn2B3/6RP/1p3PPK/8 w - - 0 41",
+   "me": "w",
+   "accept": [
+    "Bxd5+"
+   ],
+   "why": "Bxd5+ trades a knight with check. If his b4 knight takes back, your b8 rook can take his b2 pawn.",
+   "win": 94.3
+  },
+  {
    "id": "gzdwu5v",
    "fen": "6r1/5k2/6R1/6KP/6P1/8/8/8 w - - 3 56",
    "me": "w",
@@ -742,16 +772,6 @@
    "win": 91.1
   },
   {
-   "id": "m6wbcl7",
-   "fen": "8/8/1kn5/3B3R/7P/pP1P2P1/1r3PK1/8 w - - 0 40",
-   "me": "w",
-   "accept": [
-    "Bxc6"
-   ],
-   "why": "Bxc6 trades a knight while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
-   "win": 90.0
-  },
-  {
    "id": "m3xhmhu",
    "fen": "r5rk/3qp3/1p1p1pR1/p1nP1P1P/PnP5/4B3/4B3/1Q3K2 b - - 3 26",
    "me": "b",
@@ -823,16 +843,6 @@
    "win": 88.3
   },
   {
-   "id": "m3thfnl",
-   "fen": "1R6/4bk2/3p4/p2n4/Pn2B3/6RP/1p3PPK/8 w - - 0 41",
-   "me": "w",
-   "accept": [
-    "Bxd5+"
-   ],
-   "why": "Bxd5+ trades a knight while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
-   "win": 94.3
-  },
-  {
    "id": "m15e6ch",
    "fen": "3rr1k1/p4ppp/6b1/1P1Q3B/8/2B1q3/6PP/R4R1K w - - 4 24",
    "me": "w",
@@ -902,16 +912,6 @@
    ],
    "why": "Qxg4+ trades a queen while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
    "win": 91.9
-  },
-  {
-   "id": "mjfw0da",
-   "fen": "r3r1k1/5pbp/2Np2p1/4p1n1/2PP2q1/1P1Q2P1/P3RP1P/2BR2K1 w - - 0 23",
-   "me": "w",
-   "accept": [
-    "Bxg5"
-   ],
-   "why": "Bxg5 trades a knight while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
-   "win": 88.8
   },
   {
    "id": "mjbnym1",
