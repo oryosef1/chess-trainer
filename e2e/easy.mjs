@@ -1,14 +1,65 @@
 // The easy questions of "Count the swap", "His threats" and "Punish his mistake" (data/easy-*.json), on the phone in English and Hebrew: a
-// player at 450 gets them and can answer them; a player at 1500 gets the usual ones and the easy files are never asked for.
+// player at 450 gets them and can answer them; a player at 1500 gets the usual ones and the easy files are never asked for. A saved card whose
+// position a rebuilt file dropped is not due, not counted and not shown; a card of a kept position still is.
 //   CT_E2E=easy node e2e/run.mjs   (CT_ONLY=phone-en picks one, CT_SHOTS=dir keeps the screenshots elsewhere)
 import { chromium } from 'playwright';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, openApp, errors, noHorizontalScroll, SHOTS } from './helpers.mjs';
 import { measure } from './uirules.mjs';
+import { thrId } from '../js/threat.js';
+import { pzItemId } from '../js/conv.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DRILLS = [['swap', 'swapdrill'], ['thr', 'thrdrill'], ['pun', 'pundrill']];
+
+// for each drill: the card of a position its file still has, and the card of one it does not (swap: a number the file has given up; the others
+// name a puzzle)
+function savedCards() {
+  const read = f => JSON.parse(readFileSync(new URL(`../data/${f}.json`, import.meta.url), 'utf8'));
+  const swap = read('easy-swap').items, ns = new Set(swap.map(r => r.n));
+  let dropped = 100000; while (ns.has(dropped)) dropped++;
+  const card = (id, kind, more) => ({ id, kind, due: '2000-01-01', step: 0, reps: 1, lapses: 0, ...more });
+  const sw = n => card(`swap-p${n}`, 'swap', { st: n });
+  const th = pid => card(thrId(`ez~${pid}`, 1), 'thr', { gameId: `ez~${pid}`, ply: 1 });
+  const pu = pid => card(pzItemId(pid), 'pun', { gameId: `pz~${pid}`, ply: 1, ez: 1 });
+  return {
+    swap: { kept: sw(swap[0].n), gone: sw(dropped) },
+    thr: { kept: th(read('easy-threats').items[0].id), gone: th('gone0') },
+    pun: { kept: pu(read('easy-punish').items[0][0]), gone: pu('gone0') }
+  };
+}
+
+async function droppedCards(browser, url, lang, fail) {
+  const L = await launch({ phone: true, lang, baseURL: url, browser });
+  await L.page.context().route(/^https?:\/\/([^/]*\.)?(chess\.com|lichess\.org|lichess\.ovh)\//, r => r.abort());
+  const { page } = L, errs = errors(page), cards = savedCards();
+  const check = (ok, what, detail) => { if (!ok) fail(`dropped cards: ${what}`, detail); };
+  try {
+    await openApp(page, 'today', { wait: 1500 });
+    // both cards of each drill are due: only the kept one is counted and asked
+    const got = await page.evaluate(async all => {
+      const c = window.__ct;
+      for (const g of c.S.games) g.myElo = 450;
+      Object.assign(c.S.meta, { selfRating: 450, unrated: false, swapDrill: {}, thrDrill: {}, convDrill: {} }); delete c.S.meta.puz;
+      for (const d of Object.values(c.S.deck)) if (['swap', 'thr', 'pun'].includes(d.kind)) delete c.S.deck[d.id];
+      for (const x of Object.values(all)) for (const d of [x.kept, x.gone]) c.S.deck[d.id] = structuredClone(d);
+      await c.ensureCardFiles(); await c.ensureConvOk();
+      return { count: c.dueCounts(), due: { swap: c.swapDue().map(i => i.id), thr: c.thrDue().map(i => i.id), pun: c.punDue().map(i => i.id) } };
+    }, cards);
+    for (const [key, route] of DRILLS) {
+      check(got.count[key] === 1, `${key}: one due`, JSON.stringify(got.count));
+      check(got.due[key].join() === cards[key].kept.id, `${key}: the kept one is asked`, got.due[key].join());
+      await page.evaluate(x => { location.hash = x; }, `${route}-due`);
+      await page.waitForFunction(([k, id]) => document.body.dataset[k] === id, [key, cards[key].kept.id], { timeout: 90000 });
+    }
+    // only the dropped ones left: nothing is due anywhere
+    const left = await page.evaluate(ids => { const c = window.__ct; location.hash = 'today'; for (const id of ids) delete c.S.deck[id]; return c.dueCounts(); }, Object.values(cards).map(x => x.kept.id));
+    check(!left.swap && !left.thr && !left.pun, 'nothing due when only dropped ones are left', JSON.stringify(left));
+    if (errs.list.length) fail('dropped cards: page errors', errs.list.slice(0, 3).join(' | '));
+  } catch (e) { fail('dropped cards: crash', e.message.split('\n')[0]); }
+  await L.close();
+}
 
 export async function easy({ url, browser: given } = {}) {
   const browser = given || await chromium.launch(), fails = [], dir = process.env.CT_SHOTS || SHOTS;
@@ -16,6 +67,8 @@ export async function easy({ url, browser: given } = {}) {
   for (const lang of ['en', 'he']) {
     const dev = `phone-${lang}`;
     if (process.env.CT_ONLY && !process.env.CT_ONLY.split(',').includes(dev)) continue;
+    await droppedCards(browser, url, lang, (what, detail) => { fails.push(`${dev} ${what}: ${detail}`); console.log(`FAIL ${dev} ${what}: ${detail}`); });
+    console.log(`${dev} dropped cards: checked`);
     for (const elo of [450, 1500]) {
       const L = await launch({ phone: true, lang, baseURL: url, browser });
       await L.page.context().route(/^https?:\/\/([^/]*\.)?(chess\.com|lichess\.org|lichess\.ovh)\//, r => r.abort()); // no outside service from a test

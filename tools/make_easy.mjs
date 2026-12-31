@@ -18,7 +18,7 @@ const root = new URL('../', import.meta.url);
 const arg = (name, d = null) => { const i = process.argv.indexOf(name); return i < 0 ? d : process.argv[i + 1]; };
 const load = f => JSON.parse(readFileSync(new URL(f, root), 'utf8'));
 const CC0 = 'Positions from the Lichess puzzle database (CC0). Made by tools/make_easy.mjs.';
-const write = (file, about, items) => writeFileSync(new URL(file, root), `{"about":${JSON.stringify(about)},"items":[\n${items.map(x => JSON.stringify(x)).join(',\n')}\n]}\n`);
+const write = (file, about, items, head = '') => writeFileSync(new URL(file, root), `{"about":${JSON.stringify(about)},${head}"items":[\n${items.map(x => JSON.stringify(x)).join(',\n')}\n]}\n`);
 
 // the same order on every run
 const order = (rows, salt) => rows.map(r => [createHash('sha1').update(salt + r[0]).digest('hex'), r]).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(x => x[1]);
@@ -65,6 +65,14 @@ async function swapGap(fen, u) {
   const win = c.isCheckmate() ? 100 : c.isDraw() ? 50 : winFor((await search(next, 300000, 1))[0], me);
   return winFor(before[0], me) - win;
 }
+// A saved card names a swap row by its number: an unchanged position (same fen and move) keeps the number it had, any other takes one never
+// used before. `next` stays in the file, so the number of a dropped row is not given out again by a later rebuild.
+export function numberSwaps(prev, rows) {
+  const old = new Map(prev.items.map(r => [`${r.fen}|${r.uci}`, r.n]));
+  let next = Math.max(prev.next || 200000, ...prev.items.map(r => r.n + 1));
+  const items = rows.map(x => ({ n: old.get(`${x.fen}|${x.uci}`) ?? next++, fen: x.fen, uci: x.uci, net: x.net, level: x.level }));
+  return { next, items };
+}
 async function makeSwap() {
   const got = SWAP_STEPS.map(() => []), seen = new Set();
   for (const row of order(puzzles(), 'swap')) {
@@ -88,8 +96,8 @@ async function makeSwap() {
       seen.add(key); g.push({ fen: f.fen, uci: f.uci, net: f.s.net, level: st.level, target: f.s.target }); break;
     }
   }
-  const items = got.flat().map((x, i) => ({ n: 100000 + i, fen: x.fen, uci: x.uci, net: x.net, level: x.level }));
-  write('data/easy-swap.json', CC0 + ' net: points won or lost on the square, by js/see.js.', items);
+  const { next, items } = numberSwaps(load('data/easy-swap.json'), got.flat());
+  write('data/easy-swap.json', CC0 + ' net: points won or lost on the square, by js/see.js.', items, `"next":${next},`);
   console.log('swap', got.map((g, i) => `${SWAP_STEPS[i].level}:${g.length}`).join(' '), 'total', items.length);
 }
 
