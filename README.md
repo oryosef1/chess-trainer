@@ -386,6 +386,20 @@ detail it opens (`deskSplit`/`deskAttach` in `js/app.js`: a game's summary, the 
 is `calc(Npx*var(--desk-scale,1))`, 1 below desktop mode, so after adding CSS with a px font size run `node tools/desk_scale.mjs` (`tests/desk.test.mjs` fails
 until then). `e2e/desktop.mjs` checks every route at 3440, 2560 and 1920 (shots `desktop-<screen>-3440[-he]`).
 
+## Lessons are read before they are shown
+
+Spec: `docs/specs/2026-12-31-lesson-check.md`. A position or question a lesson asks is shown only after a fresh reader (not its maker) said yes to it.
+The yes is kept in `tests/fixtures/review/<set>.json` with a hash of the item; `tools/lesson_gate.mjs` lists the sets (where the items live, what the
+reader sees), and `tests/lessongate.test.mjs` fails when an item has no matching yes. A changed item has another hash and must be read again. A set in
+`NOT_READ` (same file) only warns: take it out once its review file is complete.
+
+    node tools/lesson_gate.mjs                                the sets and how far each is read
+    node tools/lesson_gate.mjs --sheet <set> [--todo]         the reader's sheets (board from the solver's side, question, answers, explanation)
+    node tools/lesson_gate.mjs --stamp <set> <verdicts.json>  write the verdicts into the review file
+
+Hand-made sets need a yes per item. Machine-made sets (swaps, the punishments, the easy questions) need a yes for the file as it is, after reading 30
+random rows with at most 2 poor; a row read as poor must be gone.
+
 ## Tests
 
     npm install                                  # playwright 1.64.1 (Chromium comes from ~/Library/Caches/ms-playwright, or: npx playwright install chromium)
