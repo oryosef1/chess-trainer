@@ -97,12 +97,18 @@ test('4 the lessons\' positions from the owner\'s games ship without opponents\'
     assert.deepEqual(left, [], `${f}: opponents' usernames`);
     for (const x of walk(JSON.parse(text), [])) {
       if (x.src === 'master') { assert.ok(x.title, `${f}: a master game keeps its title`); continue; }
+      if (x.src === 'real') { // another player's game (the second seed): never shown as the owner's, and it carries no move of his
+        const id = x.id.replace(/-\d+$/, '');
+        assert.ok(!x.game && !x.end, `${f}: ${x.id}: no game of the owner's`);
+        assert.ok(bini.some(g => g.id.startsWith(id)) && !seed.some(g => g.id.startsWith(id)), `${f}: ${x.id}: it is the other player's game`);
+        continue;
+      }
       const end = x.end || (x.game && x.game.end);
       assert.ok(ends.has(end), `${f}: ${x.fen}: its game (end ${end}) is in the owner's seed, so the owner's screens name the opponent`);
       own++;
     }
   }
-  assert.equal(own, 131 + 94 + 4); // (one lesson position of data/positional.json was dropped: its answer was not the best move)
+  assert.equal(own, 131 + 18 + 4); // (data/positional.json was rebuilt to the lesson check: 18 of its positions are from the owner's games)
 });
 
 test('5 a profile that is not a legacy one gets the defaults once it has a username or progress; a fresh one gets nothing', () => {

@@ -248,7 +248,7 @@ Object.assign(HE_SYNC, {
   'Which ⟦0⟧ move would attack one of his pawns?': 'איזה מסע ⟦0⟧ יתקוף אחד מהרגלים שלו?',
   'Which of his pawns has no pawns next to it?': 'לאיזה רגלי שלו אין רגלים לידו?',
   'Which of his chain pawns has no ⟦0⟧ protecting it?': 'על איזה רגלי בשרשרת שלו אף ⟦0⟧ לא מגן?',
-  'Which ⟦0⟧ or piece goes towards his ⟦1⟧?': 'איזה ⟦0⟧ או כלי הולך לכיוון ה⟦1⟧ שלו?',
+  'Which of your pawns can go forward at his ⟦0⟧?': 'איזה מהרגלים שלך יכול להתקדם לעבר ה⟦0⟧ שלו?',
   'Which piece is still at home, or is your ⟦0⟧ still in the middle?': 'איזה כלי עוד בבית, או שה⟦0⟧ שלך עוד באמצע?',
   'Which square can his pawns never attack?': 'איזו משבצת הרגלים שלו לעולם לא יוכלו לתקוף?',
   'Can a ⟦0⟧ reach your ⟦1⟧th rank (his second)?': 'אפשר להביא ⟦0⟧ לשורה ה־⟦1⟧ שלך (השנייה שלו)?',

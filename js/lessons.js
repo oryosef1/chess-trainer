@@ -126,14 +126,26 @@ export const LESSONS = [
     'With your own isolated pawn, it\'s the reverse: keep pieces active and look for its advance.'] },
   { id: 'chains', track: 'Pawn structure', source: 'games', concept: 'chain', name: 'Pawn chains', idea: [
     'A pawn chain is a diagonal line of pawns, each one protecting the next, like White\'s d4 and e5 in the French or Caro-Kann Advance.',
-    'Attack the chain at its base: the last pawn, the one no other pawn protects. Against d4-e5 that means ...c5 and pieces on d4 (...Nc6, ...Qb6).',
+    'Attack the chain at its base: the last pawn, the one no other pawn protects. Against d4-e5 that means ...c5 and pieces aimed at d4 (...Nc6, ...Qb6).',
     'Attacking the head of the chain (e5) is harder, because the base defends it.'] },
   { id: 'storms', track: 'Pawn structure', source: 'games', concept: 'storm', name: 'Opposite-side castling', idea: [
     'When the kings castle on opposite sides, it is a race: each side attacks the other king.',
-    'Push the pawns in front of his king. They open files for your rooks and queen, and moving them does not weaken your own king.',
+    'Push your pawns on the side where his king is. They open files for your rooks and queen, and moving them does not weaken your own king.',
     'Speed beats material here: a pawn sacrificed to open a file is often worth it. Check each move: is his attack faster than yours?'] },
   { id: 'passed', track: 'Pawn structure', theme: 'advancedPawn', name: 'Passed pawns', idea: [
     'A passed pawn has no enemy pawn in front of it, on its own file or on the files next to it.',
     'Push it when you can: every step forward forces his pieces into passive guarding.',
     'Against his passed pawn, blockade it: put a piece, ideally a knight, on the square right in front of it.'] },
 ];
+
+// Which positions a lesson from games shows (data/positional.json, `level` 1 easy to 3 hard): up to 9 of them, his own misses among them
+// (up to 3, the costliest first), the rest at random. The easiest is the example; the others are asked from easy to hard, a miss first
+// within its level. own(x): is it a position from his own game. rnd(list): a shuffled copy.
+export function gamePick(all, { own = () => false, rnd = a => a, n = 9 } = {}) {
+  const lost = x => (own(x) && x.game && x.game.lost >= 40 ? x.game.lost : 0), level = x => x.level || 2;
+  const missed = all.filter(lost).sort((a, b) => lost(b) - lost(a)).slice(0, 3);
+  const picked = [...missed, ...rnd(all.filter(x => !missed.includes(x)))].slice(0, n)
+    .sort((a, b) => level(a) - level(b) || lost(b) - lost(a));
+  const example = picked.find(x => !lost(x)) || picked[0];
+  return { example, list: picked.length > 1 ? picked.filter(x => x !== example) : picked };
+}
