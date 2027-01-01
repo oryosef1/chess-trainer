@@ -416,7 +416,11 @@ export async function newuser({ url, browser }) {
     await d.page.evaluate(() => { window.__ct.S.meta.madeAt -= 2 * 86400000; });
     await d.go('train', 300); await d.go('today', 900);
     got = await shown();
-    check('first day: from the next day the rank card shows as before', got.sheet, JSON.stringify(got));
+    check('first day: a new account meets no rank card on later days either (js/lite.js)', !got.sheet, JSON.stringify(got));
+    await d.page.evaluate(() => { window.__ct.S.meta.showAll = true; });
+    await d.go('train', 300); await d.go('today', 900);
+    got = await shown();
+    check('first day: with "Show everything" the rank card shows as before', got.sheet, JSON.stringify(got));
     check('first day: no errors', d.errs.list.length === 0, d.errs.list.join(' | '));
     await d.close();
   });

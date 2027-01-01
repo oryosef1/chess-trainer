@@ -72,7 +72,8 @@ export async function settings6({ url, browser: given } = {}) {
       const start = async () => {
         if (v.who === 'new') { await page.goto(`${url}/?dev&fresh#today`); await ready(); await sleep(900); }
         else { await openApp(page, 'today'); await loadBackup(page, backup); }
-        await page.evaluate(() => Object.assign(window.__ct.S.meta, { introDone: true, noMove: true, rankSeen: 99 }));
+        // (a new account is spared some drills and pages, js/lite.js: e2e/firstrun.mjs checks that. This sweep is about every row, so the new profile shows everything)
+        await page.evaluate(all => Object.assign(window.__ct.S.meta, { introDone: true, noMove: true, rankSeen: 99 }, all ? { showAll: true } : {}), v.who === 'new');
       };
       await start();
       const go = async (h, wait = 600) => { await page.evaluate(h => { location.hash = h; }, h); await sleep(wait); };

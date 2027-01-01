@@ -11342,7 +11342,7 @@ const myLevel = (self = S.meta.selfRating) => ratedLevel(SX.onSite(resGames(S.ga
 // the coach starts a little above your level, then moves with your results
 const coachWindow = () => S.meta.coachWindow ?? (myLevel() || newcomer() ? winForElo((myLevel() || NEW_LEVEL) + 100) : 60); // (a newcomer with no rating anywhere: NEW_LEVEL, never a strong coach)
 // his level where it is known (js/level.js), and the weak coach's rating when he is under 1000 (else null): it follows his games
-const knownLevel = () => playerLevel({ elos: [myLevel(null)], self: S.meta.selfRating, unrated: S.meta.unrated, puz: S.meta.puz }) ?? (newcomer() ? S.meta.selfRating || NEW_LEVEL : null); // (a newcomer is never "level unknown")   // (myLevel(null): what his games alone say)
+const knownLevel = () => playerLevel({ elos: [myLevel(null)], self: S.meta.selfRating, unrated: S.meta.unrated, puz: S.meta.puz }) ?? (S.meta.simple ? S.meta.selfRating || NEW_LEVEL : null); // (a new account that has been through the welcome is never "level unknown")   // (myLevel(null): what his games alone say)
 const weakElo = () => { const l = knownLevel(); return weakCoach(l) ? S.meta.coachWeak || weakStart(l) : null; };
 const coachStrength = (e = weakElo(), w = coachWindow()) => { if (e) return `about ${e}`; return w <= 3 ? 'near full strength' : `about ${Math.round(eloForWin(w) / 50) * 50}`; };
 // The rows of unfinished games: the newest one's text, and the others below it with their own two buttons. Two copies of one game that went different
@@ -13607,7 +13607,7 @@ function settingsValues() {
     games: join([LI.sitesOf(S.meta).some(k => (k === 'lichess' ? liUser() : USER)) ? `<bdi dir="ltr">${acctHtml('span')}</bdi>` : t('No username yet'), t(gamesMode() === 'rapid' ? 'Rapid only' : 'Rapid and blitz')]),
     language: n(he ? 'עברית' : 'English'),
     data: mail ? n(mail) : t('Not signed in'),
-    engine: spared('engine') ? '' : t(engine.wanted() === 'full' ? 'Full engine' : 'Lite engine'),
+    engine: t(engine.wanted() === 'full' ? 'Full engine' : 'Lite engine'),
   };
 }
 // Back to the page above this one: the way he came, when he came from there (the history keeps its order), else that page itself. In its place in the history,
