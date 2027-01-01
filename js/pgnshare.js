@@ -1,12 +1,13 @@
 // The Share sheet (decided 2026-12-21): a small in-app sheet, never a browser dialog, over the game review, the analysis board and
 // the Games list. First the link that opens the game on a board for whoever gets it (js/gamelink.js; 2026-12-23), then, under "PGN": Copy PGN, Share (the phone's own share sheet, only where the browser has one), Download .pgn, Open in Lichess analysis (a link he taps),
 // Copy FEN, and two remembered options: the side lines as variations, the labels and evaluations as NAGs and comments. The text itself is js/pgn.js's.
+// The link carries the game's analysis unless he turns "Include the analysis" off (docs/specs/2027-01-01-shared-analysis.md).
 import { T } from './pgntext.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // the phone's share sheet: only a browser that has one (Chrome on Android, Safari, Windows Chrome) gets the button
 export const canShareApi = () => typeof navigator !== 'undefined' && typeof navigator.share === 'function';
-export const PREF_VARS = 'pgnVars', PREF_LABELS = 'pgnLabels', PREF_LINK = 'linkLabels'; // linkLabels: the labels in the link, off until he turns it on; vars: on unless he turned it off; labels: off until he turns it on
+export const PREF_VARS = 'pgnVars', PREF_LABELS = 'pgnLabels', PREF_LINK = 'linkAna'; // linkAna: the analysis in the link, on unless he turned it off; vars: on unless he turned it off; labels: off until he turns it on
 export const optsOf = pref => ({ vars: pref.get(PREF_VARS) !== false, labels: pref.get(PREF_LABELS) === true });
 
 // a short word at the top of the screen, over the sheet's scrim
@@ -33,7 +34,7 @@ export const linkData = (url, who) => ({ title: who || 'Chess', ...(who ? { text
 
 let OPEN = null;
 // env: { tr(s), pref: { get(k), set(k, v) } }
-// ctx: { kind: 'game' | 'analysis', who: names for the heading, file: 'me-vs-opp-2026-12-21.pgn', build({ vars, labels }) -> { pgn, url }, counts() -> { vars }, fen() -> FEN or null, link({ labels }) -> the address of the shared game or null }
+// ctx: { kind: 'game' | 'analysis', who: names for the heading, file: 'me-vs-opp-2026-12-21.pgn', build({ vars, labels }) -> { pgn, url }, counts() -> { vars }, fen() -> FEN or null, hasAna() -> is there an analysis to send, link({ ana }) -> the address of the shared game or null }
 export function openShare(env, ctx) {
   if (OPEN) OPEN();
   const { tr, pref } = env, opener = document.activeElement;
@@ -46,7 +47,7 @@ export function openShare(env, ctx) {
     <div class="shacts" id="sh-linkbox"><button type="button" id="sh-send"${canShareApi() ? '' : ' hidden'}>${esc(T.sendLink)}</button>
       <button type="button"${canShareApi() ? ' class="alt"' : ''} id="sh-link">${esc(T.copyLink)}</button></div>
     <p class="note" id="sh-lnote">${esc(T.linkNote)}</p>
-    <div class="list shopts" id="sh-lopts">${opt('sh-llab', T.optLink, T.optLinkSub, pref.get(PREF_LINK) === true)}</div>
+    <div class="list shopts" id="sh-lopts">${opt('sh-lana', T.optLink, T.optLinkSub, pref.get(PREF_LINK) !== false)}</div>
     <details class="shpgn" id="sh-more"><summary>${esc(T.more)}</summary>
     <div class="list shopts">${opt('sh-vars', T.optVars, T.optVarsSub, o0.vars, ` <span class="tag" data-notr>${nVars}</span>`)}${opt('sh-labels', T.optLabels, T.optLabelsSub, o0.labels)}</div>
     <div class="shacts"><button type="button" class="alt" id="sh-copy">${esc(T.copyPgn)}</button>
@@ -64,7 +65,12 @@ export function openShare(env, ctx) {
     const a = $('#sh-li'); a.hidden = !cur.url; if (cur.url) a.href = cur.url; $('#sh-note').hidden = !!cur.url;
   };
   paint();
-  let link = null; const paintLink = () => { link = ctx.link ? ctx.link({ labels: pref.get(PREF_LINK) === true }) : null; for (const q of ['#sh-linkbox', '#sh-lnote', '#sh-lopts']) $(q).hidden = !link; if (!link) $('#sh-more').open = true; };
+  const has = !!(ctx.link && (!ctx.hasAna || ctx.hasAna())); // (a game not analysed yet: the note says so, the plain game is shared)
+  let link = null; const paintLink = () => {
+    const ana = has && pref.get(PREF_LINK) !== false;
+    link = ctx.link ? ctx.link({ ana }) : null; for (const q of ['#sh-linkbox', '#sh-lnote', '#sh-lopts']) $(q).hidden = !link; if (!link) $('#sh-more').open = true;
+    $('#sh-lopts').hidden = !link || !has; $('#sh-lnote').textContent = tr(!has ? T.linkNoAna : ana ? T.linkNoteAna : T.linkNote);
+  };
   paintLink();
   const say = t => toast(t, tr);
   const close = () => { if (OPEN !== close) return; OPEN = null; window.removeEventListener('keydown', onKey, true); el.remove(); if (opener && opener.isConnected && opener.focus) try { opener.focus({ preventScroll: true }); } catch (e) { /* gone */ } };
@@ -79,7 +85,7 @@ export function openShare(env, ctx) {
   el.onclick = e => { if (e.target.closest('#shx') || e.target.dataset.x) close(); };
   $('#sh-vars').onchange = e => { pref.set(PREF_VARS, e.target.checked); paint(); };
   $('#sh-labels').onchange = e => { pref.set(PREF_LABELS, e.target.checked); paint(); };
-  $('#sh-llab').onchange = e => { pref.set(PREF_LINK, e.target.checked); paintLink(); };
+  $('#sh-lana').onchange = e => { pref.set(PREF_LINK, e.target.checked); paintLink(); };
   const copyLink = async () => { const a = $('#sh-text'), was = a.value; a.value = link; const ok = await copyText(link, a); a.value = was; return ok; };
   $('#sh-link').onclick = async () => say(await copyLink() ? T.linkCopied : T.shareFailed);
   $('#sh-send').onclick = async () => { try { await navigator.share(linkData(link, ctx.who)); } catch (e) { if (!e || e.name !== 'AbortError') say(await copyLink() ? T.linkInstead : T.shareFailed); } };

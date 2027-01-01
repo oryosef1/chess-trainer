@@ -27,7 +27,7 @@ export function readWorker(src) {
 // WebKit hands the next page the modules it still has in memory, without asking the worker: after an update, one release's page ran another's
 // code. So every module's address carries the release (?v=ct-vN): an import map says it for every import, the preloads and the page's own script
 // say it themselves. Written here from sw.js V and SHELL, between the two marker lines of each page.
-export const PAGES = ['index.html', 'game.html'];
+export const PAGES = ['index.html', 'game.html', 'view.html'];
 export const modulesOf = shell => shell.filter(e => /^\.\/(?:js|lib)\/.+\.js$/.test(e)).sort();
 const OPEN = '<!-- release: written by tools/stamp.mjs, not by hand -->\n', CLOSE = '<!-- /release -->';
 export function pageText(html, v, shell) {

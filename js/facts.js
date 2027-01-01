@@ -30,17 +30,23 @@ export function threatensMate(fen) {
   return !!n && new Chess(n).moves().some(m => m.endsWith('#'));
 }
 
-// What his answer `uci` in `fenAfter` (after my move) threatens: "He answers X, threatening mate." / "He answers X, attacking your knight on f6."
-// (a piece the moved piece did not attack before and that he can now win, or a queen or rook hit by something cheaper) -> '' when neither.
-export function threatLine(fenAfter, uci, me) {
+// What his answer `uci` in `fenAfter` (after my move) threatens: a mate, or a piece of mine the moved piece did not attack before and that he can
+// now win (or a queen or rook hit by something cheaper). -> { san, mate: true } | { san, piece, square } | null. The words: threatLine here,
+// js/sharetext.js on a shared game's page.
+export function threatFact(fenAfter, uci, me) {
   const c = new Chess(fenAfter), before = new Chess(fenAfter), mv = play(c, uci);
-  if (!mv || c.isCheckmate()) return '';
-  if (!c.inCheck() && threatensMate(c.fen())) return `He answers ${mv.san}, threatening mate.`;
+  if (!mv || c.isCheckmate()) return null;
+  if (!c.inCheck() && threatensMate(c.fen())) return { san: mv.san, mate: true };
   const was = new Set(attacksFrom(before, mv.from)), after = c.fen();
   const hit = attacksFrom(c, mv.to).map(sq => ({ sq, p: c.get(sq) }))
     .filter(x => x.p && x.p.color === me && x.p.type !== 'k' && !was.has(x.sq) && seeGain(after, x.sq) >= 1 && seeGain(fenAfter, x.sq) < 1) // (what already hung is no news)
     .sort((a, b) => VAL[b.p.type] - VAL[a.p.type])[0];
-  return hit ? `He answers ${mv.san}, attacking your ${PIECE_NAME[hit.p.type]} on ${hit.sq}.` : '';
+  return hit ? { san: mv.san, piece: hit.p.type, square: hit.sq } : null;
+}
+// -> "He answers X, threatening mate." / "He answers X, attacking your knight on f6.", '' when neither
+export function threatLine(fenAfter, uci, me) {
+  const t = threatFact(fenAfter, uci, me);
+  return !t ? '' : t.mate ? `He answers ${t.san}, threatening mate.` : `He answers ${t.san}, attacking your ${PIECE_NAME[t.piece]} on ${t.square}.`;
 }
 
 // What his answer does to the shape of my game, when it attacks nothing he can win yet: it pins a piece of mine, or brings a pawn of his to one

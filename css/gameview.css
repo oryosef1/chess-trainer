@@ -1,0 +1,98 @@
+/* A shared game with its analysis (js/gamepage.js, docs/specs/2027-01-01-shared-analysis.md), over game.css and base.css (whose review pieces it
+   uses: .rvwrap .rvbd .rvlayer .rvgraph .evbar .rvtab). A file of its own: an older installed copy of the app answers game.css from its cache.
+   Phone: names, board, buttons; the summary at the start, the move's card once on a move; the main button stays at the bottom. Computer: the
+   board left, as high as the window, the rest in a column right of it. Text sizes 28 / 20 / 17 / 14. */
+main.gana{--bw:min(100%,max(260px,calc(100svh - 400px)),720px);padding:8px 16px 0;display:flex;flex-direction:column;font-variant-numeric:lining-nums tabular-nums}
+.gana .gboard .board{width:var(--bw);min-width:0;flex:none;margin:0}
+.gana .gboard .gwho{width:var(--bw);min-width:0;min-height:36px;margin:0 auto}
+.gana .gwho .soft{font-size:calc(14px*var(--desk-scale,1))}
+.gana .gwho .dot{flex:none}
+.gclk{margin-inline-start:auto;padding:2px 12px;border-radius:var(--r-chip,99px);background:var(--tonal);font-weight:700;font-size:calc(17px*var(--desk-scale,1))}
+.gclk + .gpt{margin-inline-start:0}
+.gana .gwho .gpt{flex:none}
+.gana .gboard .evh{padding:2px 0 0;width:var(--bw);margin:0 auto}
+.gana .gboard .evh[hidden]{display:none}
+.gana .gboard .evh .evbar{height:6px}
+.gana .nav{padding:8px 0;justify-content:center;gap:8px}
+.gana .nav button{min-height:44px}
+.gana .gside{display:flex;flex-direction:column;gap:12px;min-width:0}
+
+/* how it ended, both accuracies, the graph */
+.gsum{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:var(--r);background:var(--tonal);border:var(--line-w,1px) solid var(--line)}
+.gsum[hidden]{display:none}
+.gend{margin:0;font:700 calc(20px*var(--desk-scale,1))/1.2 var(--f-head)}
+.gacc{display:flex;flex-wrap:wrap;align-items:center;column-gap:16px;row-gap:4px;margin:0;color:var(--soft);font-size:calc(14px*var(--desk-scale,1))}
+.gap{display:inline-flex;align-items:center;gap:6px}
+.gacc b{color:var(--ink);font-size:calc(17px*var(--desk-scale,1))}
+.gsum .rvgraph{height:64px;margin:0;flex:none;touch-action:pan-y}
+
+/* the move: its chip, label and eval, then what is said */
+.gmv{order:-1} /* (phone: on a move it stands first; at the start it is empty and the summary is first) */
+.gmv.empty{display:none}
+.gchips{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.gmvno{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 14px 0 11px;border-radius:var(--r-chip,99px);background:var(--ink);color:var(--bg);font-weight:700;font-size:calc(17px*var(--desk-scale,1));line-height:1}
+.gmvno .dot{flex:none;box-shadow:0 0 0 1.5px var(--bg)}
+.gmvlab{display:inline-flex;align-items:center;min-height:30px;padding:0 12px;border-radius:var(--r-chip,99px);font-weight:600;font-size:calc(14px*var(--desk-scale,1));
+  background:color-mix(in srgb,var(--c) 18%,var(--surface));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 55%,transparent)}
+.gevn{display:inline-flex;align-items:center;min-height:30px;padding:0 12px;border-radius:var(--r-chip,99px);background:var(--tonal);font-weight:700;font-size:calc(14px*var(--desk-scale,1));white-space:nowrap}
+.gevn[data-adv=w]{background:var(--ev-light);color:#1b201c;box-shadow:inset 0 0 0 1.5px var(--ev-ring)}
+.gevn[data-adv=b]{background:var(--ev-dark);color:#f4f4ef;box-shadow:inset 0 0 0 1.5px var(--ev-ring)}
+.gevn[data-mate="1"]{font-weight:800;outline:2px solid var(--acc);outline-offset:1px}
+.gsaid{margin:8px 0 0;font-size:calc(17px*var(--desk-scale,1));line-height:1.4}
+.gsaid bdi{font-weight:700}
+.gline{margin:8px 0 0;font-size:calc(17px*var(--desk-scale,1));line-height:1.5}
+.gpv{display:inline-block;font-family:var(--f-move);color:var(--soft)}
+.gpv b{color:var(--ink)}
+.gana button.gproof{display:inline-flex;align-items:center;gap:10px;min-height:44px;max-width:100%;margin:8px 0 0;padding:6px 16px;text-align:start;font-size:calc(17px*var(--desk-scale,1));line-height:1.35;white-space:normal}
+.gproof bdi{font-family:var(--f-move);text-transform:none;letter-spacing:0}
+.gplay{flex:none;width:0;height:0;border-block:6px solid transparent;border-left:10px solid currentColor}
+
+.gana .ghead{font-size:calc(14px*var(--desk-scale,1))}
+.gdate{white-space:nowrap}
+
+/* the moves, with the side lines under the move they leave */
+.gana .gmove{min-height:44px;font-size:calc(17px*var(--desk-scale,1))}
+.gana .gno{font-size:calc(14px*var(--desk-scale,1))}
+.gvar{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:0 2px;margin:0 0 4px 20px;padding:0 8px;border-inline-start:3px solid var(--line);border-radius:4px;background:var(--tonal)}
+.gvm{display:inline-flex;align-items:center;gap:4px;min-height:44px;min-width:44px;justify-content:center;padding:0 6px;border-radius:8px;background:none;color:var(--ink);box-shadow:none;font:600 calc(14px*var(--desk-scale,1))/1 var(--f-move)}
+.gvm.on{background:var(--brand);color:var(--brand-ink)}
+.gvm.on .gno{color:inherit}
+.gvm .gno{min-width:0}
+.gvm .glab{width:16px;height:16px}
+.gp{color:var(--soft)}
+
+.gana .gcounts{margin:0}
+.gana .gcounts .glab{width:20px;height:20px}
+.gana .gfoot{margin:0}
+.gana .gfoot button{min-height:44px}
+
+/* one main button and one quiet one, always in reach */
+.gacts{position:sticky;bottom:0;z-index:5;display:flex;gap:8px;margin:0 -16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--bg)}
+.gacts button{flex:1 1 auto;min-height:48px;padding:4px 12px;font-size:calc(17px*var(--desk-scale,1));line-height:1.2} /* (a long label wraps before it is cut) */
+.gacts #main{flex:1.4 1 auto}
+.gacts button[hidden]{display:none}
+.gacts:not(:has(> :not([hidden]))){padding:0;height:16px}
+
+@media (max-height:720px) and (max-width:899px){
+  .gana .gboard .gwho{min-height:28px}
+  .gana .gpt{height:24px}
+  .gana .nav{padding:4px 0}
+  .gacts{padding-block:6px}
+}
+
+@media (min-width:900px){
+  main.gana{--side:calc(400px*var(--desk-scale,1));--bw:min(calc(100vh - 170px*var(--desk-scale,1)),calc(100vw - var(--side) - 90px));
+    display:grid;grid-template-columns:auto var(--side);justify-content:center;align-items:start;gap:28px;max-width:none;height:100vh;min-height:0;box-sizing:border-box;padding:12px 20px;overflow:hidden}
+  main.gana > *{margin:0;max-width:none;width:auto}
+  html.rtl main.gana{direction:ltr}html.rtl main.gana :is(.gside,.gwho){direction:rtl} /* (the board on the left in Hebrew too, as in the review) */
+  .gana .gboard{align-self:center;width:calc(var(--bw) + 18px)}
+  .gana .gboard .gwho{min-height:calc(36px*var(--desk-scale,1))}
+  .gana .gboard .evh{display:none}
+  .gana .gside{height:100%;overflow-y:auto;overscroll-behavior:contain;padding-inline-end:4px;scrollbar-width:thin}
+  .gana .gside > *{flex:none}
+  .gsum .gend{font-size:calc(28px*var(--desk-scale,1))}
+  .gsum .rvgraph{height:calc(110px*var(--desk-scale,1))}
+  .gmv{order:0}
+  .gana .gmoves{max-height:none;overflow:visible}
+  .gacts{margin:auto 0 0;padding:10px 0 4px}
+}

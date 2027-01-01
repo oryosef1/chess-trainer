@@ -70,6 +70,7 @@ import { seedVars, badMove } from './setup.js';
 import { T as LT } from './rvlinestext.js';
 import * as PGN from './pgn.js'; // PGN export (a game or the analysis board as text)
 import { openShare, closeShare, download, toast as shToast } from './pgnshare.js';
+import { endCode, analysed, gameAna, boardAna } from './shareana.js';
 import * as OR from './openreset.js'; // starting an opening over (Openings, More)
 import * as OWN from './own.js'; // his own openings: changes and lines of his own, laid over a tree's lines
 import * as LO from './learnown.js'; // learning them: the order, his notes, the engine on his moves
@@ -1994,12 +1995,16 @@ const shareWho = (g, me) => (g.otb ? `${me || trNow(g.color === 'w' ? 'White' : 
 // a typed game's PGN says 'White' or 'Black' where a name is missing; its link carries no name there, so whoever opens it reads that in their language
 const linkHeaders = (g, me, headers) => { if (!g.otb) return headers; const opp = PGN.botName(g) || g.opp, names = { White: g.color === 'w' ? me : opp, Black: g.color === 'w' ? opp : me }; return headers.map(([k, v]) => (k in names ? [k, names[k] || '?'] : [k, v])); };
 // the share context of one of his games. LB(): its labels (the review's own, else made from the stored analysis), lines(): the side lines of this session
-// ({ at, moves }), evOf(fen): the engine's first line of a position a side line reached, fen(): the position on screen or null
-function gameShare(g, { LB = null, lines = () => [], evOf = () => null, fen = () => null } = {}) {
+// ({ at, moves }), evOf(fen): the engine's first line of a position a side line reached, resOf(fen): that search's whole result, fen(): the position on screen or null
+function gameShare(g, { LB = null, lines = () => [], evOf = () => null, resOf = () => null, fen = () => null } = {}) {
   const me = myName(g), c = S.cls[g.id], headers = PGN.gameHeaders(g, { me, score: c ? c.score : null, opening: openingName(g, S.openings), eco: PGN.ecoCode(g, S.openings) });
   const usable = () => lines().filter(v => v.moves.length && v.at < g.san.length);
   return { kind: 'game', who: shareWho(g, me), file: PGN.fileName(g, me), fen, counts: () => ({ vars: usable().length }),
-    link: ({ labels }) => gameLink({ headers: linkHeaders(g, me, headers), startFen: g.startFen, san: g.san, flip: g.color === 'b', labels: labels ? (LB ? LB() : labelGame(g, { book: bookNow() })).map(x => x && x.label) : null }, location.href),
+    hasAna: () => analysed(g),
+    link: ({ ana }) => {
+      const a = ana ? gameAna(g, { LB: LB ? LB() : null, book: bookNow(), vars: lines(), resOf }) : null;
+      return gameLink({ headers: linkHeaders(g, me, headers), startFen: g.startFen, san: g.san, flip: g.color === 'b', labels: a && a.labels, ana: a && a.ana }, location.href);
+    },
     build: ({ vars, labels }) => {
       const o = { headers, startFen: g.startFen || PGN.START_FEN, moves: PGN.gameMoves(g, { LB: labels ? (LB ? LB() : labelGame(g, { book: bookNow() })) : null, vars: vars ? usable() : [], evOf }) };
       return { pgn: PGN.buildPgn(o, { vars, labels }), url: PGN.lichessUrl({ ...o, fen: fen() }, { vars }) };
@@ -2576,16 +2581,8 @@ function vIntro(step = '1') {
 /* ---- games list & game ---- */
 // how a game ended, in a few words
 function endWord(g, score) {
-  const t = (g.term || '').toLowerCase(), r = g.otb ? '' : (g.result || '').toLowerCase(); // (a typed draw is not an agreed one)
-  if (/checkmate/.test(t) || r === 'checkmated') return 'checkmate';
-  if (/resign/.test(t) || r === 'resigned') return score === 1 ? 'he resigned' : 'you resigned';
-  if (/time/.test(t) || r === 'timeout') return 'on time';
-  if (/abandon/.test(t) || r === 'abandoned') return 'abandoned';
-  if (/stalemate/.test(t) || r === 'stalemate') return 'stalemate';
-  if (/repetition/.test(t) || r === 'repetition') return 'repetition';
-  if (/agreement/.test(t) || r === 'agreed') return 'agreed';
-  if (/insufficient/.test(t) || r === 'insufficient') return 'not enough material';
-  return '';
+  const k = endCode(g);
+  return k === 'resigned' ? (score === 1 ? 'he resigned' : 'you resigned') : { time: 'on time', material: 'not enough material' }[k] || k;
 }
 // Games: the newest first, by day, GU.PAGE at a time; one main button only when a game waits for review (js/gamesui.js)
 // said where a new account finds nothing: a blitz player's games do not come in unless he asks for them
@@ -2819,7 +2816,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   const rv = RVL.make({ id, g, fens, LB: () => LB, alive: () => sid === SID, change: () => vRefresh(), icon: (l, key) => lbIcon(l, 'sm', key), book: bookNow,
     search: (fen, owner, front) => engine.search(fen, { nodes: Math.max(120000, engine.budget('quick')), multipv: 3, owner, front }), cancel: owner => engine.cancelOwner(owner),
     quick: fen => quickMem[fen] || (quickMem[fen] = engine.quickMove(fen, QUICK_DEPTH)), del: () => trNow(LT.del), group: () => trNow(LT.group) });
-  SHARE = gameShare(g, { LB: () => LB, lines: () => rv.rec.vars, evOf: fen => firstLine(rv.done.get(fen)), fen: () => (mode !== 'step' && mode !== 'play' ? null : rv.inLine() ? rv.fen() : fens[cur]) });
+  SHARE = gameShare(g, { LB: () => LB, lines: () => rv.rec.vars, evOf: fen => firstLine(rv.done.get(fen)), resOf: fen => rv.done.get(fen), fen: () => (mode !== 'step' && mode !== 'play' ? null : rv.inLine() ? rv.fen() : fens[cur]) });
   LEAVERS.add(() => { SHARE = null; rv.dispose(); if (swipeH) window.removeEventListener('pointerup', swipeH, true); });
 
   /* ----- the graph: White's winning chances, move by move ----- */
@@ -11233,13 +11230,16 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
   const doneLine = fen => firstLine(done[fen]);
   // the game of his this main line is, whole (handed over, and nothing added)
   function srcGame() { const g = src && S.byRid[src]; return g && g.uci.length === main.length && g.uci.every((u, i) => u === main[i].uci) ? g : null; }
+  // what the link carries of this board: what was searched here, and the stored analysis of the game it starts with (js/shareana.js)
+  const linkAna = () => { const g = src && S.byRid[src]; return main.length ? boardAna({ start: R.fen, main, vars: rec.vars, done, base: g && (g.startFen || ANA_START) === R.fen ? { g, LB: null } : null, book: bookNow() }) : null; };
   const shareOf = () => { // (made again when the board starts over: another start, no game)
     const srcG = srcGame(); // (a game handed over whole keeps its names, clocks and stored analysis)
     const g = srcG, me = g ? myName(g) : '', c = g && S.cls[g.id];
     const headers = g ? PGN.gameHeaders(g, { me, score: c ? c.score : null, opening: openingName(g, S.openings), eco: PGN.ecoCode(g, S.openings) }) : PGN.analysisHeaders();
     return { kind: 'analysis', who: g ? shareWho(g, me) : '', file: g ? PGN.fileName(g, me) : `analysis-${PGN.fileDate(Date.now())}.pgn`, fen: () => line[cur].fen,
       counts: () => ({ vars: rec.vars.filter(v => v.moves.length && v.at < main.length).length }),
-      link: ({ labels }) => (main.length ? gameLink({ headers: g ? linkHeaders(g, me, headers) : headers, startFen: R.fen, san: main.map(h => h.san), flip: orient === 'b', labels: !labels ? null : g ? labelGame(g, { book: bookNow() }).map(x => x && x.label) : main.map(h => h.lab && h.lab.label) }, location.href) : null),
+      hasAna: () => !!linkAna(),
+      link: ({ ana }) => { if (!main.length) return null; const a = ana ? linkAna() : null; return gameLink({ headers: g ? linkHeaders(g, me, headers) : headers, startFen: R.fen, san: main.map(h => h.san), flip: orient === 'b', labels: a && a.labels, ana: a && a.ana }, location.href); },
       build: ({ vars, labels }) => {
         const lines = vars ? rec.vars : [];
         let moves;
