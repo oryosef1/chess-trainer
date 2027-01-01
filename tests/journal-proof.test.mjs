@@ -400,7 +400,7 @@ test('random histories: every change he made is there once, and nothing went bac
   for (let seed = FROM; seed < FROM + runs; seed++) {
     try { await check(seed); } catch (e) { bad.push(seed); first ||= e; }
     done++;
-    if (!process.env.CT_RUNS && performance.now() - t0 > 9000) break; // (a loaded machine: fewer histories rather than a slow suite)
+    if (!process.env.CT_RUNS && done >= 500 && performance.now() - t0 > 9000) break; // (a loaded machine: fewer histories, never under 500)
   }
   assert.ok(done >= 500, `only ${done} histories in the time`);
   if (bad.length) { first.message = `${bad.length} of ${done} histories failed (seeds ${bad.slice(0, 12).join(', ')}); the first: ${first.message}`; throw first; }
@@ -446,7 +446,7 @@ test('random histories with his own lines: every line added on either device is 
   for (let seed = FROM; seed < FROM + runs; seed++) {
     try { added += await checkOwn(seed); } catch (e) { bad.push(seed); first ||= e; }
     done++;
-    if (!process.env.CT_RUNS && performance.now() - t0 > 2500) break;
+    if (!process.env.CT_RUNS && done >= 100 && performance.now() - t0 > 2500) break;
   }
   assert.ok(done >= 100 && added > done / 2, `only ${done} histories, ${added} lines`);
   if (bad.length) { first.message = `${bad.length} of ${done} histories failed (seeds ${bad.slice(0, 12).join(', ')}); the first: ${first.message}`; throw first; }
