@@ -143,3 +143,12 @@ test('a newcomer\'s lesson puzzles may start under 900; others as before', () =>
   assert.equal(lessonTargets(600, 8, 600)[0], 600);
   assert.ok(hasHebrew('For 600 and up'));
 });
+
+test('what a newcomer is spared is one list; "Show everything" and an older profile spare nothing', () => {
+  const young = { simple: 1, cfg: {} }, old = { cfg: {} };
+  for (const n of ['#rush', '#see-gm', 'seeplan', '#me-level', 'engine', '#rcdrill', 'rcnew']) assert.ok(LITE.spares(young, true, n), n);
+  for (const n of ['#play', '#patterns', '#deck', '#settings', 'mix', 'calc', undefined]) assert.ok(!LITE.spares(young, true, n), String(n));
+  assert.ok(!LITE.spares(old, true, '#rush'));
+  assert.ok(!LITE.spares({ ...young, showAll: true }, true, '#rush'));
+  assert.ok(hasHebrew('Show everything') && hasHebrew('Every drill, page and option'));
+});

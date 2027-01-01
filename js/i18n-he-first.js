@@ -59,4 +59,7 @@ export const HE_FIRST = {
   'Checkmate. A game under ⟦0⟧ moves each cannot be reviewed.': 'מט. אי אפשר לסקור משחק של פחות מ־⟦0⟧ מסעים לכל צד.',
   // a newcomer's lessons (js/lessonlevel.js)
   'For ⟦0⟧ and up': 'מ־⟦0⟧ ומעלה',
+  // Settings, for a newcomer (js/lite.js)
+  'Show everything': 'להציג הכל',
+  'Every drill, page and option': 'כל התרגילים, הדפים והאפשרויות',
 };

@@ -169,6 +169,22 @@ export async function firstrun({ url, browser }) {
     check(`${d.tag}: Defending and Quiet moves ${level < 1600 ? 'not listed' : 'listed'}`, L.links.includes('defend') === (level >= 1600) && L.links.includes('quiet') === (level >= 1600), L.links.join());
   };
 
+  // less to meet: none of the spared entries on the pages a newcomer has, and "Show everything" brings them back
+  const SPARED_LINKS = ['#surprise', '#scout', '#rush', '#bforce', '#rcdrill', '#refute', '#blind', '#vision', '#rookend', '#person', '#boss', '#extras', '#me-weeks', '#me-ratings', '#me-level', '#me-lines', '#trophies', '#see-gm'];
+  const linksOn = async (d, page) => { await d.go(page, 1200); return d.ct(list => [...document.querySelectorAll('#view a[href]')].map(a => a.getAttribute('href')).filter(h => list.includes(h)).concat(document.querySelector('#view #opfind') ? ['#opfind'] : []), SPARED_LINKS); };
+  const lessToMeet = async d => {
+    for (const page of ['openings', 'train', 'puzzles', 'endgames', 'me', 'tr-calc', 'tr-mine', 'settings']) {
+      const got = await linksOn(d, page);
+      check(`${d.tag}: ${page}: nothing spared is listed`, !got.length, got.join());
+      await d.screen('lite-' + page);
+    }
+    await d.go('settings-engine', 900);
+    check(`${d.tag}: no engine choice, the credits stay`, !(await d.page.$('[data-eng]')) && !!(await d.page.$('#view .t2')));
+    await d.go('settings', 900); await d.page.click('#showall'); await d.page.waitForTimeout(400);
+    check(`${d.tag}: "Show everything" brings them back`, (await linksOn(d, 'openings')).includes('#surprise') && (await linksOn(d, 'me')).includes('#extras'));
+    await d.go('settings', 900); await d.page.click('#showall'); await d.page.waitForTimeout(300);
+  };
+
   await run('600', async d => {
     await d.screen('welcome');
     await isThisYou(d, PLAYERS.maple);
@@ -176,6 +192,7 @@ export async function firstrun({ url, browser }) {
     const meta = await d.ct(() => window.__ct.S.meta);
     check(`${d.tag}: the name and the site's rating are kept`, meta.ccUser === 'maple-demo' && meta.selfRating === 600, JSON.stringify([meta.ccUser, meta.selfRating]));
     await atLevel(d, 600);
+    await lessToMeet(d);
   });
   await run('1200', async d => {
     await isThisYou(d, PLAYERS.cedar);

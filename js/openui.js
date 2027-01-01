@@ -60,13 +60,19 @@ export const gambitStartHtml = o => `<div class="t2 op" data-page="gambit" data-
 // (in an opening's More) putting a gambit away
 export const gambitAwayHtml = about => `<section id="gambitaway">${about.map(t => `<p class="note">${esc(t)}</p>`).join('')}<div class="list"><button type="button" class="item" id="gaway"><span class="optext"><b>Put it away</b><small>It leaves your plan. Your progress is kept.</small></span></button></div></section>`;
 
+// the opponents' rows: the saved preps, "Next opponent" and "Find a position" (o.scout, o.find: false leaves one out, js/lite.js)
+const oppHtml = ({ preps, scout = true, find = true }) => { const rows = preps.map(prepRow).join('')
+  + (scout ? '<a class="item oprow" id="opnext" href="#scout"><span class="optext"><b>Next opponent</b><small>Scout him, or pick a saved one</small></span></a>' : '')
+  + (find ? '<button type="button" class="item oprow" id="opfind"><span class="optext"><b>Find a position</b><small>Play the moves to see your move</small></span></button>' : '');
+  return rows ? `<div class="list" id="opopp">${rows}</div>` : ''; };
+
 // o: { profileLabel, notices (HTML), ask, away, awayOpen, rows, gambits, gambitsLater (below 1000), preps, choose (a starter player: the row to #choose), main: {id,label}|null, quiet, reason (HTML), more (HTML), moreOpen }
 export function openingsHtml(o) {
   return `<div class="t2 op" data-page="openings"><div class="t2head"><h1>Openings</h1>${profileButton(o.profileLabel)}</div>
     <div class="t2one">${o.notices || ''}${askHtml(o.ask)}
     <div class="list" id="oprows">${rowsHtml(o.rows, o.gambits, o.gambitsLater)}</div>
     ${o.choose ? '<div class="list" id="opchoose"><a class="item oprow" href="#choose"><span class="optext"><b>Choose your openings</b></span></a></div>' : ''}
-    <div class="list" id="opopp">${o.preps.map(prepRow).join('')}<a class="item oprow" id="opnext" href="#scout"><span class="optext"><b>Next opponent</b><small>Scout him, or pick a saved one</small></span></a><button type="button" class="item oprow" id="opfind"><span class="optext"><b>Find a position</b><small>Play the moves to see your move</small></span></button></div>
+    ${oppHtml(o)}
     ${awayHtml(o.away, o.awayOpen)}
     ${moreHtml(o.more, { open: o.moreOpen })}
     ${act(o.main, o.reason, o.quiet)}</div></div>`;

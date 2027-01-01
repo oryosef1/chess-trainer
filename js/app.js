@@ -1464,6 +1464,7 @@ function rankCheck(stepEnded = false) {
   if (firstDay() && !stepEnded) return;
   if (S.meta.rankSeen === undefined && !S.meta.madeAt) { S.meta.rankSeen = rankOf(xpLevel(xp().total)).index; saveMeta(); return; }
   const rk = rankOf(xpLevel(xp().total));
+  if (spared('me-level')) return;
   if (rk.index > (S.meta.rankSeen ?? 0)) { S.meta.rankSeen = rk.index; saveMeta(); showRankUp(rk); }
 }
 function showRankUp(rk) {
@@ -2240,6 +2241,7 @@ function dayState() {
       ...(hasRep() ? [{ id: 'cards', kind: 'card', n: oD, act: 'cards' }] : []), ...(sparSc ? [{ id: 'spar', kind: 'spar', n: 3, act: 'spar' }] : []),
       ...(hasRep() ? [{ id: 'new', kind: 'newmove', n: newT ? treeBudget(newT).left : 0, act: 'learn', tree: newT ? newT.key : '' }] : [])],
   };
+  for (const k in queues) queues[k] = queues[k].filter(x => x.id === 'rookend' || !spared(x.id)); // (a newcomer's day holds none of the drills spared; its rook ending goes by level, rookToday)
   const wk = weekNow(); if (wk && wk.entry) queues.lesson.unshift(wk.entry);
   goalFirst(queues, S.meta.weekGoal, weekKey()); // Your week's focus (js/weekly.js)
   const mustAll = must.map(x => { const [block, kind, mult] = MUST_AT[x.task.spar ? 'opspar' : x.key.startsWith('op:') ? 'op' : x.key] || ['tactics', 'puzzle', 1], todo = Math.max(0, x.task.target - focusDone(x)); return { x, id: 'must:' + x.key, block, kind, mult, n: todo * mult, todo, act: 'fz:' + x.key, label: x.task.label }; });
@@ -2397,6 +2399,7 @@ async function todaySlices(run, sid, waiting = '.t2[data-page=today]', draw = vT
   const y = window.scrollY; draw(); window.scrollTo(0, y);
 }
 /* ---------- a newcomer's first game (docs/specs/2027-01-01-first-run.md) ---------- */
+const spared = name => LITE.spares(S.meta, hasProgress(), name); // what a newcomer does not meet (js/lite.js: the one list)
 const newcomer = () => LITE.isNew(S.meta, hasProgress());
 const myOwnGames = () => S.games.filter(g => !g.coach && !g.otb && !g.pending);
 // the newest game of his that can be reviewed, once no newer one is still being read
@@ -4373,7 +4376,7 @@ function trainGroups() {
       { href: '#person', icon: 'swords', t: PBT.title, sub: PBT.rowSub },
       { href: '#analysis', icon: 'search', t: 'Analysis board', sub: 'Move freely, the coach explains' },
     ] },
-  ].map(g => ({ ...g, rows: g.rows.filter(Boolean) }));
+  ].map(g => ({ ...g, rows: g.rows.filter(r => r && !spared(r.href || r.act)) })).filter(g => g.rows.length);
 }
 const trRow = (x, color) => {
   const inner = `${ic(x.icon, color)}<span><b>${esc(x.t)}</b><br><small>${esc(x.sub)}</small></span>${x.right ? `<span class="tag">${esc(x.right)}</span>` : ''}`;
@@ -4509,8 +4512,8 @@ function vOpenings() {
     <div class="list"><button type="button" class="item" id="ownimport"><span class="optext"><b>Bring your own lines</b><small>From a PGN file</small></span></button>${mine ? `<button type="button" class="item" id="ownlist"><span class="optext"><b>Your changes</b><small>${changesText(mine)}</small></span></button>` : ''}</div>
     ${resetRow(allTrees())}
     ${preps.length ? `<div class="list" id="prepcards">${preps.map(T => `<div data-prep="${T.key}"><a class="item" href="#${T.route}"><span class="optext"><b>${esc(T.name)}</b></span></a>${planSwitch(prepOn(T), `data-prep="${T.key}"`)}</div>`).join('')}</div>` : ''}
-    <div class="list">${trRow({ href: '#spar', icon: 'swords', t: SPT.title, sub: SPT.entrySub }, GC.openings)}${trRow({ href: '#surprise', icon: 'spark', t: 'Opening surprises', sub: 'Moves outside your lines' }, GC.openings)}</div>`;
-  view.innerHTML = openingsHtml({ choose: SR.useStarter(S.meta), profileLabel: trNow('Profile'), notices: resetNotice(allTrees()) + plines.map(t => `<p class="note pnote">${esc(t)}</p>`).join(''), ask, away, awayOpen: opOpen().has('tab:away'), rows, gambits, gambitsLater: weakCoach(knownLevel() ?? myLevel()), preps: coming, main, quiet, reason, more, moreOpen: opOpen().has('tab:more') });
+    <div class="list">${trRow({ href: '#spar', icon: 'swords', t: SPT.title, sub: SPT.entrySub }, GC.openings)}${spared('surprise') ? '' : trRow({ href: '#surprise', icon: 'spark', t: 'Opening surprises', sub: 'Moves outside your lines' }, GC.openings)}</div>`;
+  view.innerHTML = openingsHtml({ choose: SR.useStarter(S.meta), profileLabel: trNow('Profile'), notices: resetNotice(allTrees()) + plines.map(t => `<p class="note pnote">${esc(t)}</p>`).join(''), ask, away, awayOpen: opOpen().has('tab:away'), rows, gambits, gambitsLater: weakCoach(knownLevel() ?? myLevel()), preps: coming, main, quiet, reason, more, moreOpen: opOpen().has('tab:more'), scout: !spared('scout'), find: !spared('find') });
   keepOpen('tab');
   if ($('#opreset')) $('#opreset').onclick = () => resetSheet(allTrees().map(T => T.key));
   if ($('#opundo')) $('#opundo').onclick = () => bringBack(S.opJust.keys);
@@ -12598,7 +12601,7 @@ function vEndgames() {
   const row = L => GU.rowHtml({ href: `#eg-${L.id}`, title: esc(L.name), sub: `${L.positions.length} position${L.positions.length === 1 ? '' : 's'} against the engine`, side: egTag(L) });
   const rc = RK.doneCount(RK_LESSONS, S.meta.rookc || {}), trd = dueItems('trd').length;
   const rows = `<div id="rookc-card">${GU.listHtml([GU.rowHtml({ href: '#rookc', title: 'Rook endgame course', sub: `<span>${esc(RKT.cardSub)}</span>`, side: `${rc}/${RK_LESSONS.length}` })])}</div>
-    ${GU.listHtml([GU.rowHtml({ href: '#rookend', title: 'Real rook endings', sub: '<span>Win or hold rook endings from master games and yours</span>' }),
+    ${GU.listHtml([spared('rookend') ? '' : GU.rowHtml({ href: '#rookend', title: 'Real rook endings', sub: '<span>Win or hold rook endings from master games and yours</span>' }),
       GU.rowHtml({ href: '#trades', title: 'Trade or keep?', sub: '<span>Go into the pawn ending, or keep the pieces?</span>', side: trd ? `${trd} due` : '' }),
       GU.rowHtml({ attrs: 'id="mine"', title: 'Your endgames', sub: `<span>${egMoments().length === 1 ? 'One endgame position you misplayed: win or hold it now' : `${egMoments().length} endgame positions you misplayed: win or hold them now`}</span>` })])}`;
   const puz = LU.foldHtml({ k: 'eg-puz', title: 'Endgame puzzles', open: foldOpen('eg-puz'), body: GU.listHtml(EG_PUZ.map(([t, n]) => GU.rowHtml({ attrs: `data-t="${t}"`, title: n, side: '10' }))) });
@@ -12767,7 +12770,7 @@ function otherRating() {
 // Profile's first line: rating now, +N in your last 40 games, and Lv (it opens Level and rank)
 function meTop(sn) {
   const R = sn.recent, lv = xpLevel(xp().total);
-  return PU.ratingHtml({ now: R.now, kind: isBlitz() ? 'rapid and blitz' : 'rapid', other: otherRating(), diff: R.diff, n: R.n, lv: `<a class="tag lvtag" href="#me-level" data-st="lv" data-v="${lv}">${esc(SX.lvText(lv))}</a>` });
+  return PU.ratingHtml({ now: R.now, kind: isBlitz() ? 'rapid and blitz' : 'rapid', other: otherRating(), diff: R.diff, n: R.n, lv: spared('me-level') ? '' : `<a class="tag lvtag" href="#me-level" data-st="lv" data-v="${lv}">${esc(SX.lvText(lv))}</a>` });
 }
 // your focus (D4): the 3 focus spots, one tap to each drill (Me and the report); Must explained once, from js/stats.js
 function focusCard(m, id = 'me-focus') {
@@ -12795,7 +12798,7 @@ function detailsRows() {
     ...(hasRep() ? [row('me-lines', 'Lines', '<span>The opening lines you remember</span>')] : []),
     row('extras', 'Extras', '<span>Play the coach, the boss, rush, trophies and more</span>'),
     row('settings', 'Settings', '<span>Training, board, look, account and your data</span>'),
-  ];
+  ].filter(x => !spared(x.href));
 }
 // Past weeks: the calendar weeks, named by their dates (js/stats.js calWeeks): the bars and the rows read the same weeks, and each row opens its roast
 function weeksBars(weeks) {
@@ -13155,13 +13158,13 @@ function skillTasks() {
     cards: { has: () => !!skillCardTree(), start: () => reviewMoves({ treeKeys: [skillCardTree().key] }) },
     tactic: { has: () => true, start: () => { const x = weakSpots().find(y => y.key === 'tactic'); if (x) return x.task.start(); return drill({ title: 'Tactics', themes: PZ.VILLAIN_THEMES.tactic, n: 10, showTheme: true }); } },
     thrpos: { has: () => !!thrKind(), start: () => focusMoments(thrKind()) },
-    rc: { has: () => S.games.length > 0 && (RCD.dueCount() > 0 || RCD.newLeft() > 0), start: () => go(RCD.dueCount() ? 'rcdrill-due' : 'rcdrill-new') },
+    rc: { has: () => !spared('rcdrill') && S.games.length > 0 && (RCD.dueCount() > 0 || RCD.newLeft() > 0), start: () => go(RCD.dueCount() ? 'rcdrill-due' : 'rcdrill-new') },
     bc: { has: () => S.games.length > 0, start: () => go('bcdrill-new') },
     swap: { has: () => swapDueCount() + swapNewCount() > 0, start: () => go(swapDueCount() ? 'swapdrill-due' : 'swapdrill-new') },
     calc: { has: () => true, start: () => calcSession(2) },
     lesson: { has: () => !!skillLesson(), start: () => go('lesson-' + skillLesson().id) },
     egmine: { has: () => egMoments().some(x => !x.done), start: () => egMine(egMoments().filter(x => !x.done).slice(0, 2), 0, 0) },
-    rush: { has: () => true, start: () => go('rush') },
+    rush: { has: () => !spared('rush'), start: () => go('rush') },
     rookc: { has: () => !!rookcNext(), start: () => go('rookc-' + rookcNext().id) },
   };
 }
@@ -13604,7 +13607,7 @@ function settingsValues() {
     games: join([LI.sitesOf(S.meta).some(k => (k === 'lichess' ? liUser() : USER)) ? `<bdi dir="ltr">${acctHtml('span')}</bdi>` : t('No username yet'), t(gamesMode() === 'rapid' ? 'Rapid only' : 'Rapid and blitz')]),
     language: n(he ? 'עברית' : 'English'),
     data: mail ? n(mail) : t('Not signed in'),
-    engine: t(engine.wanted() === 'full' ? 'Full engine' : 'Lite engine'),
+    engine: spared('engine') ? '' : t(engine.wanted() === 'full' ? 'Full engine' : 'Lite engine'),
   };
 }
 // Back to the page above this one: the way he came, when he came from there (the history keeps its order), else that page itself. In its place in the history,
@@ -13622,7 +13625,7 @@ function settingsData(sub) {
   if (sub === 'board') o.setCard = setCard();
   if (sub === 'look') { loadPreviewFonts(); o.looks = LOOK_IDS.map(lookOpt).join(''); }
   if (sub === 'sound') Object.assign(o, { sounds: soundsCard(), voices: coachCard() });
-  if (sub === 'games') Object.assign(o, { username: USER, src: srcCard(), gamesMode: gamesMode(), fp: { on: fpCountThem(), label: FP.T.setting, sub: FP.T.settingSub },
+  if (sub === 'games') Object.assign(o, { username: USER, src: srcCard(), gamesMode: gamesMode(), fp: spared('cheaters') ? null : { on: fpCountThem(), label: FP.T.setting, sub: FP.T.settingSub },
     gmNote: LI.sourceOf(S.meta) === 'chesscom' ? 'Which of your Chess.com games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.' : 'Which of your games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.' });
   if (sub === 'language') o.lang = getLang();
   if (sub === 'data') {
@@ -13631,14 +13634,16 @@ function settingsData(sub) {
       online: navigator.onLine !== false, synced: navigator.onLine !== false && !S.syncing && !store.unsaved(),
       profiles: { signedIn, on: signedIn && !!S.profilesOk, addIcon: pi('wq'), acct: acctHtml('span'), list: plist.map(p => ({ id: p.id, name: p.name, active: p.id === cur, icon: pi(p.id === cur ? 'wk' : 'wp') })) } });
   }
-  if (sub === 'engine') Object.assign(o, { wanted: engine.wanted(), credits: creditsCard() });
+  if (sub === 'engine') Object.assign(o, { wanted: engine.wanted(), credits: creditsCard(), spare: spared('engine') });
   return o;
 }
 function vSettings(arg) {
   const sub = SG.subOf(arg);
   if (!sub) {
-    view.innerHTML = SG.mainHtml({ values: settingsValues(), backLabel: trNow('Back') });
+    view.innerHTML = SG.mainHtml({ values: settingsValues(), backLabel: trNow('Back'), all: S.meta.simple ? { on: !!S.meta.showAll } : null });
     wireUp(SG.parentOf(sub));
+    const every = view.querySelector('#showall');
+    if (every) every.onclick = () => { S.meta.showAll = !S.meta.showAll; saveMeta(); vSettings(); };
     if (!setList().length) setsReady.then(() => { if (location.hash === '#settings') vSettings(); }); // the set's name, once sets.json is here
     return;
   }
