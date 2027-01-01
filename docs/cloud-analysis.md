@@ -82,6 +82,7 @@ after 60 days without any activity in the repo: Run workflow once, or push anyth
   its own `package.json` (only `firebase-admin`): `npm ci --prefix tools/cloud`.
 - `npm run test:cloud`: the whole job against the Firestore emulator and a local Chess.com (skips cleanly without Java, the job's packages
   or native Stockfish; `CT_STOCKFISH` names the binary). `tests/cloud-unit.test.mjs` is in `npm test`.
-- Knobs for tests and tuning: `CT_CLOUD_MAX_GAMES`, `CT_CLOUD_MAX_MIN`, `CT_CLOUD_PARALLEL`, `CT_CLOUD_NODES`, `CT_CLOUD_DEEP_NODES`
+- A stored game is not trusted with the engine: its positions are made from its moves (a stored `_fens` is dropped), only a position in FEN characters and moves in UCI are sent (`tools/sfnode.mjs`), and a search that takes more than `CT_CLOUD_SEARCH_MS` (2 minutes) kills the engine and counts the game as failed.
+- Knobs for tests and tuning: `CT_CLOUD_MAX_GAMES`, `CT_CLOUD_MAX_MIN`, `CT_CLOUD_PARALLEL`, `CT_CLOUD_NODES`, `CT_CLOUD_DEEP_NODES`, `CT_CLOUD_SEARCH_MS`
   (head of `analyze.mjs`). If the app's analysis changes (its budgets, CLSV, LABV, the deep rule), the job follows by importing the same
   modules; the budgets in `analyze.mjs` mirror `tools/seedgen.mjs` and must be changed together with it.
