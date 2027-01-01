@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { detect, read, netGain, see, between, pinsOn, threatsIn, THEMES } from '../tools/puzzle_themes.mjs';
+import { detect, read, netGain, see, between, pinsOn, threatsIn, lastLook, THEMES } from '../tools/puzzle_themes.mjs';
 import { LESSONS } from '../js/lessons.js';
 import { Chess } from '../lib/chess.js';
 
@@ -21,6 +21,10 @@ for (const [theme, ids] of Object.entries(F.yes)) {
 for (const [theme, cases] of Object.entries(F.no)) {
   test(`${theme}: leaves out ${cases.map(c => c[1]).join(', ')}`, () => { for (const [id, why] of cases) assert.equal(detect(theme, row(id)), null, `${theme} ${id}: ${why}`); });
 }
+test('the last look takes out the thin ones of four lessons, and keeps the clear ones', () => {
+  for (const [theme, id, why] of F.late) assert.match(lastLook(theme, read(row(id))), new RegExp(why), `${theme} ${id}`);
+  for (const [theme, id] of F.kept) assert.equal(lastLook(theme, read(row(id))), '', `${theme} ${id}`);
+});
 test('the move of the motif: first or second, never later', () => {
   assert.deepEqual(detect('fork', row('EFDqU')), { at: 0 });
   assert.deepEqual(detect('fork', row('8uQ2O')), { at: 1 });

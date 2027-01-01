@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Chess } from '../lib/chess.js';
 import { winW } from '../js/core.js';
-import { read, detect, detectIn, backRankIdea, openingKind, likeness } from './puzzle_themes.mjs';
+import { read, detect, detectIn, backRankIdea, openingKind, likeness, lastLook } from './puzzle_themes.mjs';
 import { LESSONS } from '../js/lessons.js';
 import { puzzleRows } from './puzzle_engine.mjs';
 
@@ -41,6 +41,8 @@ export function wrongWhy(p, themes) {
   }
   return '';
 }
+// the last move of the answer leaves the solver no better than level
+export const endsLevel = p => { const s = p[p.length - 1][1]; return s !== 'mate' && s !== 'only' && s !== '?' && win(s) < 60; };
 export function doubtfulWhy(p) {
   for (const [, s, , o] of p) {
     if (s === 'mate' || s === 'only') continue;
@@ -207,6 +209,14 @@ async function main() {
     report.push({ theme, found: found.length, pass: ok.length, why });
   }
   const lists = assign(passing, rows, main_, eng, wrong);
+  // the last look takes out, and puts nothing in its place
+  for (const [theme, chosen] of Object.entries(lists)) {
+    lists[theme] = chosen.filter(([id]) => {
+      const w = lastLook(theme, read(rows.get(id))) || (theme === 'advancedPawn' && endsLevel(eng.get(id).p) ? 'it ends in a draw' : '');
+      if (w) { const why = report.find(r => r.theme === theme).why; why[w] = (why[w] || 0) + 1; }
+      return !w;
+    });
+  }
   for (const r of report) { r.kept = lists[r.theme].length; r.first = lists[r.theme].filter(c => !c[1]).length; }
   for (const [theme, id] of Object.entries(EXAMPLES)) if (lists[theme] && !lists[theme].some(c => c[0] === id)) console.log('the worked example picked by hand is not in its list:', theme, id);
 

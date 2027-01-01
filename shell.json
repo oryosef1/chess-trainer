@@ -151,7 +151,7 @@
 "./js/tb.js": "e7f141858ecf13860d4a1c3604143ecc61831c17cca93ae25f658c5de0445412",
 "./js/scout.js": "e273a3ad6ab42d0407ccdbef655020703da55a717d1c95d4a806fa54c9deb9bf",
 "./js/i18n-he.js": "6982feb81c9ca4b3a1e8f1e437cb348cfa545f3d96f45907ed711ede287caee1",
-"./js/i18n-he-lessons.js": "eb053adb2c03093eeb8cba29c8b0de543bfc97c54b41e49c2f94b263e0a3e24b",
+"./js/i18n-he-lessons.js": "303927a0351753ec956a4416206259dfbe58a6fc1770cf8484a079d667cc3b20",
 "./js/i18n-he-caro.js": "3a99a4f7fddca23815a3e058f174ec7ecc42395dbd1354fee5527705d7775621",
 "./js/i18n-he-dtree.js": "3b7bda9610cfbc84a7036a7b73e35219240f7b0257957c1f9caf7be7f1ec8eee",
 "./js/i18n-he-white.js": "9c633d832507821c1e2f6b5e51d40bc8ff1d7c3bace6ba380680152a0bf0f60b",
@@ -372,7 +372,7 @@
 "data": {
 "./data/games-seed-bi-p.json": "0cf9bb21e4ee0e2348bf4c30229040995fdd7a48f242a148e80b6a13f0466502",
 "./data/games-seed.json": "4a603736bbb5b1c58676ccf67dc8106613472aab2dd6720de82f6029f006b5d4",
-"./data/lesson-pz.json": "07e10f52b8c2ba768e8a438770d1ef217c760553ddc3a5ea9eb041d474cae116",
+"./data/lesson-pz.json": "1a092d58c4e8751967aad73e4120fcbfd6b29d60de41ad4e9ff7bb77838640bd",
 "./data/lessons2.json": "3aaab8a6add3794d3527dec6dcfddfdde87025f8bac78301be87c11444470596",
 "./data/models.json": "681f26bca2fcf4f28762b7eef58998841a2f8492ee18c65440b7d24231c3b93a",
 "./data/opening-lines.json": "44afcb4b987461dd45b391dcf4313de163424133f9541f45883f945ec53a69d3",
