@@ -12,7 +12,7 @@ import { sideSheet, deleteSheet } from './otbui.js';
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { tone as VT, opener as VO, signoff as VS, VOICES, NAME as VNAME, BLURB as VBLURB, PREVIEW as VPREV } from './voice.js'; // the coach's voice (docs/specs/2026-12-19-coach-voices.md)
 import { hasClocks, clockAt, spentAt, timeStats, clockText, spentText, spentTone, TROUBLE } from './rvtime.js'; // the review's clocks (js/rvtime.js)
-import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, labelsOfAsync, labelsReady, compactLabels, primeLabels, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
+import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, labelsOfAsync, labelsReady, compactLabels, primeLabels, mendMiss, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
 import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, askedAt, missedWin, endgameEvents } from './core.js';
 import { drawHeld } from './kpk.js';
@@ -1235,7 +1235,7 @@ function addGame(g, cls, { lazy = false } = {}) {
   (g.coach ? S.coachGames : S.games).push(g); // (a game against the coach is held apart: whatever reads S.games, i.e. every count of his play, never sees it)
   S.gamesV = (S.gamesV || 0) + 1; S.byId[g.id] = g; S.byRid[rid] = g; S.cls[g.id] = cls || classifyGame(g);
   if (SX.SK.factsFresh(g.skf, g.skfv, g)) S.skf[g.id] = g.skf; delete g.skf; delete g.skfv; // the skill facts kept with the game (made again when its rules or labels changed)
-  if (g.lab && g.labv === LABV) { S.labels[g.id] = g.lab; if (typeof g.labm === 'string') S.labm[g.id] = { c: g.labm, counts: g.lab }; if (g.qp) QK.todo.add(g.id); }
+  if (g.lab && g.labv === LABV) { const m = mendMiss(g, g.lab, g.labm), c = m ? m.code : g.labm; S.labels[g.id] = m ? m.lab : g.lab; if (typeof c === 'string') S.labm[g.id] = { c, counts: S.labels[g.id] }; if (g.qp) QK.todo.add(g.id); }
   else if (lazy) { S.labels[g.id] = { ...Object.fromEntries([...LABELS, 'blunders'].map(k => [k, 0])), opp: Object.fromEntries([...LABELS, 'blunders'].map(k => [k, 0])) }; Object.defineProperty(S.labels[g.id], 'lazy', { value: true }); }
   else setLabels(g);
   delete g.lab; delete g.labv; delete g.labm;
@@ -3005,6 +3005,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
         const told = all.some(l => [].concat(l).some(t => /^In the end (he wins|you get only)|checkmate\.$|^The line (.* )?wins |(line|follow-up) wins him /.test(t)));
         if (bcIt) d.bc = [T.finds(uciToSan(fens[e.ply + 1], bcIt.answer), bcIt.label), ...(told ? [] : bcCons(g, bcIt))];
       } else if (bestSan && differs) d.lines = [RT.bestWas(bestSan)];
+      if (!d.lines.length && bestSan) d.lines = [differs ? RT.bestWas(bestSan) : RT.topLine]; // (never an empty coach beside a label)
     } else { // his move: what it allows, and whether he took it
       d.warn = false;
       const nx = LB[p + 1], ans = g.ev[p + 1] && g.ev[p + 1].l.length ? g.ev[p + 1].l[0].pv[0] : null;

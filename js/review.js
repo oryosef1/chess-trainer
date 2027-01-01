@@ -130,6 +130,9 @@ function missed(fen, fenAfter, evNext, w, L, prevLoss) {
   const d = sacrifice(fen, fenAfter, evNext && evNext.l.length ? evNext.l[0] : null).deficits;
   return !(d.length >= 3 && d[1] >= 1 && d[2] >= 1);
 }
+// The engine's own move: the one its search names, or the first move of its first line. It is never a Miss or worse, whatever the next position's
+// search says (the two searches differ at the edges: 19.Qxf7 was the best move of one and "lost 12%" by the other). missed() is asked only for another move.
+export const engineMove = (ev, uci) => !!ev && (uci === ev.b || (!!ev.l && !!ev.l[0] && uci === ev.l[0].pv[0]));
 // The label of ONE move: the single rule set behind labelGame (every move of a game) and the analysis board (every move he plays there).
 // { fen, fenAfter, uci } the position before, after and the move (e2e4, e7e8q); { ev, evNext } the engine's results for the position before and after
 // ({ b, l: lines in White's view, q: the quick search's move } each; evNext null = game over); prevLoss = the loss of the move just before (null when there is none);
@@ -142,7 +145,7 @@ export function labelMove({ fen, fenAfter, uci, ev, evNext, prevLoss = null, pre
   const mover = fen.split(' ')[1], w = winsOf(ev, evNext, fenAfter, mover);
   if (!w) return null;
   const L = Math.max(0, w.wb - w.wa);
-  const isBest = uci === ev.b || uci === ev.l[0].pv[0] || L < 1;
+  const own = engineMove(ev, uci), isBest = own || L < 1;
   const c = new Chess(fen), nLegal = c.moves().length;
   let label = null, quick = null, retryLine = false;
   if (ply < 30 && L <= 5 && book && book.has(posKey(fen)) && book.has(posKey(fenAfter))) label = 'book';
@@ -153,7 +156,7 @@ export function labelMove({ fen, fenAfter, uci, ev, evNext, prevLoss = null, pre
     if (sp.wait2) label = sp.great ? 'great' : null; // (the deep second line first: labelled again when it is there)
     else if (sp.kind === 'brilliant' && (ev.q || sp.free)) label = sp.free || ev.q !== uci ? 'brilliant' : sp.great ? 'great' : null;
     else if (sp.kind === 'great') label = 'great';
-    if (!label) label = missed(fen, fenAfter, evNext, w, L, prevLoss) ? 'miss' : isBest ? 'best'
+    if (!label) label = !own && missed(fen, fenAfter, evNext, w, L, prevLoss) ? 'miss' : isBest ? 'best'
       : L < 2 ? 'excellent' : L < 5 ? 'good' : L < 10 ? 'inaccuracy' : L < 20 ? 'mistake' : 'blunder';
     if (sp.wait2) quick = 's2';
     else if (sp.kind === 'brilliant' && !ev.q && !sp.free) quick = 'brilliant';
