@@ -75,9 +75,9 @@ const opName = name => (name ? `<bdi data-notr>${esc(name)}</bdi>` : '<span>No o
 // r: { href, name, n, w, d, l, counted, pct (null: no percentage), few }
 const openingRow = r => `<a class="item p5row p5op" href="${esc(r.href)}"><span class="p5tx"><b>${opName(r.name)}</b><small>${gamesN(r.n)}</small>${r.pct === null ? '' : barHtml(r)}</span>${pctHtml(r, r.few)}</a>`;
 const foldHtml = (k, title, n, body, open) => `<details class="p5fold" data-k="${k}"${open ? ' open' : ''}><summary><b>${title}</b><small data-notr>${n}</small></summary>${body}</details>`;
-// m: { say: { best, worst } (each { name, color, pct, n }) | null, sides: [{ color 'w'|'b', n, rows: [row], other: [row], open }] }
+// m: { empty (he has no game at all), say: { best, worst } (each { name, color, pct, n }) | null, sides: [{ color 'w'|'b', n, rows: [row], other: [row], open }] }
 export function openingsListHtml(m) {
-  if (!m.sides.length) return '<p class="note">No games here.</p>';
+  if (!m.sides.length) return m.empty ? '' : '<p class="note">No games here.</p>';
   const as = c => `<span>${c === 'w' ? 'as White' : 'as Black'}</span>`;
   const line = (label, r) => `<p><span>${label}</span> <b>${opName(r.name)}</b> ${as(r.color)}: <span data-notr>${r.pct}%</span> · ${gamesN(r.n)}</p>`;
   const say = m.say ? `<div class="opsay" id="opsay">${line('Best:', m.say.best)}${line('Weakest:', m.say.worst)}</div>` : '';
@@ -89,7 +89,7 @@ const recordHtml = t => [[t.w, 'win', 'wins'], [t.d, 'draw', 'draws'], [t.l, 'lo
 export function openingPageHtml(m) {
   const t = m.sum;
   const score = `<div class="opsum">${pctHtml(t, m.few, 'p5big')}<div class="opsumtx"><p><span>${m.color === 'w' ? 'As White' : 'As Black'}</span> · ${gamesN(t.n)}</p>${t.counted ? `<p class="opsoft">${recordHtml(t)}</p>` : ''}</div>${barHtml(t)}</div>`;
-  const out = m.out ? `<section class="opsec" id="opout"><h2>Out of the opening</h2><p><span>After move 12 you are usually ${m.out.state}.</span> <b data-notr>${m.out.pawns}</b></p><p class="opsoft"><span>The middle evaluation of ${m.out.n} games.</span></p></section>` : '';
+  const out = m.out ? `<section class="opsec" id="opout"><h2>Out of the opening</h2><p><span>After move 12 you are usually ${m.out.state}.</span> <b><bdi dir="ltr" data-notr>${m.out.pawns}</bdi></b></p><p class="opsoft"><span>The middle evaluation of ${m.out.n} games.</span></p></section>` : '';
   const vars = m.variations.length > 1 || (m.variations[0] && m.variations[0].name) ? (() => {
     const row = v => `<div class="item p5row p5var"><span class="p5tx"><b>${v.name ? `<bdi data-notr>${esc(v.name)}</bdi>` : '<span>No named variation</span>'}</b><small>${gamesN(v.n)}</small></span>${pctHtml(v, v.counted < m.sure)}</div>`;
     const top = m.variations.slice(0, 5), rest = m.variations.slice(5);
@@ -101,7 +101,7 @@ export function openingPageHtml(m) {
 }
 // s: { count, move, best (each a numbered move, "8.Nxd4"), practise ('this' | 'others' | null: what can be practised) }; 'wait': still being worked out
 export const slipHtml = s => (!s ? '' : s === 'wait' ? '<section class="opsec"><h2>Where it usually goes wrong</h2><p class="opsoft">Looking through your games…</p></section>'
-  : `<section class="opsec"><h2>Where it usually goes wrong</h2><p><span>Your first slip in ${s.count} of these games was here.</span></p><div class="board" id="opboard"></div><p><span>You played</span> <b class="opbad" data-notr>${esc(s.move)}</b></p><p><span>Better:</span> <b class="opgood" data-notr>${esc(s.best)}</b></p>${s.practise ? mainBtn(s.practise === 'this' ? 'Practise this' : 'Practise your repeated mistakes') : ''}<button type="button" class="alt" id="opsee">Open on the board</button></section>`);
+  : `<section class="opsec"><h2>Where it usually goes wrong</h2><p><span>Your first slip in ${s.count} of these games was here.</span></p><div class="board" id="opboard"></div><p><span>You played</span> <b class="opbad"><bdi dir="ltr" data-notr>${esc(s.move)}</bdi></b></p><p><span>Better:</span> <b class="opgood"><bdi dir="ltr" data-notr>${esc(s.best)}</bdi></b></p>${s.practise ? mainBtn(s.practise === 'this' ? 'Practise this' : 'Practise your repeated mistakes') : ''}<button type="button" class="alt" id="opsee">Open on the board</button></section>`);
 
 // o: { notices (HTML), review: { opp, label } | null, panel, f, q, list: daysHtml(), empty, alone (he plays no games online), analysing (empty, with games on their way), hint (HTML, when empty) }
 export function gamesHtml(o) {

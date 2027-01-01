@@ -71,9 +71,9 @@ html.rtl .p5 .p5tx > small{unicode-bidi:isolate}
 .opsum .opbar{max-width:none}
 .opsec{display:flex;flex-direction:column;gap:6px}
 .p5 .opsoft{color:var(--soft);font-size:calc(14px*var(--desk-scale,1))}
-.p5 #opboard{width:100%;max-width:340px;align-self:center;cursor:pointer}
+.p5 #opboard{direction:ltr;width:100%;max-width:340px;align-self:center;cursor:pointer}
 .p5 #opslip:empty{display:none}
-.p5 #opsee{align-self:center;min-height:44px}
+.p5 #opsee{align-self:center;min-height:44px;font-size:calc(17px*var(--desk-scale,1))}
 .p5 #opglist{display:flex;flex-direction:column;gap:12px}
 
 /* folded groups (Puzzles, Structures, Endgames, Lessons) */

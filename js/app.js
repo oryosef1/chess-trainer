@@ -2726,7 +2726,7 @@ function openingsList(games) {
     const mine = rows.filter(r => r.color === color), { shown, other } = BO.splitRows(mine);
     return { color, n: mine.reduce((a, r) => a + r.n, 0), rows: shown.map(row), other: other.map(row), open: S.opFold.has(color) };
   }).filter(s => s.n);
-  return GU.openingsListHtml({ say: v ? { best: said(v.best), worst: said(v.worst) } : null, sides });
+  return GU.openingsListHtml({ empty: !S.games.length, say: v ? { best: said(v.best), worst: said(v.worst) } : null, sides });
 }
 // a fold he opened stays open when the page is drawn again (Back from an opening's page)
 const wireOpFolds = el => { for (const d of el.querySelectorAll('details.p5fold')) d.addEventListener('toggle', () => { if (d.isConnected) S.opFold[d.open ? 'add' : 'delete'](d.dataset.k); }); };
