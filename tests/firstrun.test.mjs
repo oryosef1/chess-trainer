@@ -104,3 +104,14 @@ test('each state of the first game has at most one main and one quiet button, an
     for (const t of text) assert.ok(hasHebrew(t), t);
   }
 });
+
+const A = await import('../js/addgameui.js');
+test('a game typed on a board: the kept moves stop at the first that cannot be, and the line says whose move', () => {
+  assert.deepEqual(A.keptMoves('e2e4 e7e5 e2e4 g1f3'), ['e2e4', 'e7e5']);
+  assert.equal(A.moveText(['e2e4', 'e7e5', 'g1f3']), '1. e4 e5 2. Nf3');
+  assert.equal(A.say([]), "White's move."); assert.equal(A.say(['e2e4']), "Black's move.");
+  assert.equal(A.say(['f2f3', 'e7e5', 'g2g4', 'd8h4']), 'Checkmate. A game under 10 moves each cannot be reviewed.');
+  for (const s of [A.say([]), A.say(['e2e4']), A.say(['f2f3', 'e7e5', 'g2g4', 'd8h4']), 'Checkmate.', 'Take back', "Play both sides' moves, from the first one.", 'The review opens from 10 moves each.',
+    'Add a game you played', 'Played on a real board', 'I play over the board', 'Your rating, any kind']) assert.ok(hasHebrew(s), s);
+  for (const s of [...S.LEVELS.map(x => x[1]), 'How strong are you?', 'Not now', 'Over the board']) assert.ok(hasHebrew(s), s);
+});

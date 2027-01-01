@@ -79,3 +79,18 @@ export function mountFirst({ view, state, pz, go, review, retry }) {
   const tick = setInterval(draw, 400);
   draw();
 }
+
+// Somebody who plays over the board: how strong they are, when no rating was given, and one way to bring in a game.
+// o: { view, ask, go(hash), pick(level) }
+export const LEVELS = [[700, 'Under 1000'], [1250, '1000 to 1500'], [1750, '1500 to 2000'], [2100, 'Over 2000']];
+export const boardStartHtml = ask => `<div class="t2" data-page="first"><div class="t2head"><h1>Over the board</h1></div><div class="t2one">
+  ${ask ? `<section class="t2card"><h2>How strong are you?</h2><div class="chips fr-lv" role="group" aria-label="How strong are you?">${LEVELS.map(([v, t]) => `<button type="button" data-lv="${v}" aria-pressed="false">${t}</button>`).join('')}</div></section>` : ''}
+  <p>Type in a game you played, move by move. The trainer shows where it turned.</p>
+  <div class="t2act"><button type="button" class="t2main" id="fr-add" data-key="enter">Add a game you played</button><button type="button" class="alt t2quiet" id="fr-today">Not now</button></div></div></div>`;
+export function mountBoardStart({ view, ask, go, pick }) {
+  view.innerHTML = boardStartHtml(ask);
+  const chips = view.querySelectorAll('.fr-lv button');
+  for (const b of chips) b.onclick = () => { for (const o of chips) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); } pick(Number(b.dataset.lv)); };
+  view.querySelector('#fr-add').onclick = () => go('addgame');
+  view.querySelector('#fr-today').onclick = () => go('today');
+}

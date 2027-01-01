@@ -121,3 +121,5 @@ a.t2week{display:flex;justify-content:space-between;align-items:center;gap:8px;m
 /* a newcomer's first game (js/firstrunui.js): the state, then a puzzle for the wait */
 .t2 .fr-state .progress{margin:10px 0 6px}.t2 .fr-h{margin-top:4px}.t2[data-page=first] .board{width:min(100%,420px,max(240px,calc(100svh - 420px)));margin-top:6px}.t2[data-page=first] .msg{min-height:1.4em;text-align:center}
 .t2 .board svg{fill:initial;stroke:none;stroke-width:1;stroke-linecap:butt;stroke-linejoin:miter} /* (a board is not one of Today's line icons) */
+.t2 .fr-lv{justify-content:center}.t2 .fr-lv button{min-height:44px}
+.ag-moves{min-height:1.5em;max-height:7.5em;overflow-y:auto;overflow-wrap:anywhere;font-weight:600}

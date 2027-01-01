@@ -169,6 +169,46 @@ export async function firstrun({ url, browser }) {
     check(`${d.tag}: the Lichess name and rating are kept`, meta.liUser === 'cedar_demo' && meta.selfRating === 1200, JSON.stringify([meta.liUser, meta.selfRating]));
   });
 
+  // an 1800: the same way in, and what waits there is at that level
+  await run('1800', async d => {
+    await isThisYou(d, PLAYERS.birch);
+    await firstGame(d);
+    const got = await d.ct(() => [window.__ct.S.meta.selfRating, window.__ct.S.meta.ccUser]);
+    check(`${d.tag}: 1800 kept from the site`, got[0] === 1800 && got[1] === 'birch-demo', String(got));
+  });
+  // somebody who plays over the board: no name, their level, a game typed on the board, its review
+  await run('otb', async d => {
+    await d.screen('welcome');
+    await d.page.click('#ccno');
+    check(`${d.tag}: "Add a game you played" at once`, await d.has('#fr-add'));
+    await d.screen('over-the-board'); await onePrimary(d, 'over the board');
+    await d.page.click('.fr-lv [data-lv="1250"]');
+    check(`${d.tag}: the level chosen is kept`, (await d.ct(() => [window.__ct.S.meta.selfRating, !!window.__ct.S.meta.unrated]).then(String)) === '1250,false');
+    await d.go('games', 1200); await d.screen('games-empty');
+    check(`${d.tag}: Games offers it too`, await d.page.isVisible('#gadd'));
+    await d.page.click('#gadd');
+    await d.has('#ag-go'); await d.screen('add-empty');
+    const play = u => d.page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t, promotion: 'q' }), [u.slice(0, 2), u.slice(2, 4)]).then(() => d.page.waitForTimeout(120));
+    const moves = uciOf(GAME);
+    for (const u of moves.slice(0, 10)) await play(u);
+    await play('a2a3'); await d.page.click('#ag-back'); await d.page.waitForTimeout(500); // (a slip, taken back)
+    check(`${d.tag}: not before 10 moves each`, await d.page.isDisabled('#ag-go'));
+    await d.go('games', 600); await d.go('addgame', 900);
+    check(`${d.tag}: the moves wait when the page is left`, (await d.text('#ag-moves')).startsWith('1. e4 e5'), await d.text('#ag-moves'));
+    for (const u of moves.slice(10)) await play(u);
+    await d.screen('add-full');
+    check(`${d.tag}: "Review this game" from 10 moves each`, await d.page.isEnabled('#ag-go'));
+    await d.page.click('#ag-go');
+    await d.page.click('[data-res="lost"]');
+    await d.screen('add-sheet');
+    await d.page.click('#otbgo');
+    await walk(d);
+    await d.page.waitForTimeout(800); await d.screen('add-review-end');
+    await d.page.click('#krdone'); await d.page.waitForTimeout(1500);
+    check(`${d.tag}: Done leads to Today`, (await d.ct(() => location.hash)) === '#today', await d.ct(() => location.hash));
+    await d.screen('today-after');
+  });
+
   // a wrong name: its games arrive; corrected in Settings they are asked about and removed; what was reviewed stays
   await run('wrong', async d => {
     await typeName(d, PLAYERS.other); await d.has('#isyes'); await d.page.click('#isyes');

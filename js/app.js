@@ -10,7 +10,8 @@ import * as LI from './sites.js'; // games from Lichess (docs/specs/2026-12-19-n
 import { canReview, certainEnd, makeGame, ridOf, findSame as sameTyped, isDeleted, markDeleted, playedAt, makeCoachGame, withCoach, isCoachId } from './otb.js'; // a game typed on the analysis board
 import { sideSheet, deleteSheet } from './otbui.js';
 import * as LITE from './lite.js'; // who is a newcomer, and what a newcomer is spared
-import { mountFirst } from './firstrunui.js'; // a newcomer's first game
+import { mountFirst, mountBoardStart } from './firstrunui.js'; // a newcomer's first game
+import { mountAddGame, forget as forgetAdded } from './addgameui.js'; // a game played on a board, typed in move by move
 import { lookUp as whoIs, whoHtml, enterName, stamp, dropped, removable, isWrong, markWrong, inForce } from './whois.js'; // "Is this you?" and a wrong name put right
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { tone as VT, opener as VO, signoff as VS, VOICES, NAME as VNAME, BLURB as VBLURB, PREVIEW as VPREV } from './voice.js'; // the coach's voice (docs/specs/2026-12-19-coach-voices.md)
@@ -690,12 +691,12 @@ function vWelcome() {
       <label for="ccu"><b id="ccul">Your Chess.com username</b></label>
       <input id="ccu" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(USER || ask || '')}">
       <p class="soft">Your rapid games come in by themselves, or your blitz games if you have no rapid ones.</p>
-      <label for="ccr"><b>Your rapid rating, roughly</b></label>
+      <label for="ccr"><b>Your rating, any kind</b></label>
       <input id="ccr" inputmode="numeric" placeholder="${esc(trNow('for example 1200'))}" autocomplete="off" class="field" value="${S.meta.selfRating || ''}">
       <p class="soft">Puzzles and the engine start at your level. If you don't know, leave it empty.</p>
       ${fresh ? `<p><b>How long do you want to train a day?</b></p>
       <div class="chips" id="whours" role="group" aria-label="How long do you want to train a day?">${[[0.5, '30 min'], [1, '1 hour'], [2, '2 hours or more']].map(([h, t]) => `<button type="button" data-h="${h}" class="${h === 1 ? 'on' : ''}" aria-pressed="${h === 1}">${t}</button>`).join('')}</div>` : ''}
-      <div class="row"><button type="button" id="ccgo">Start</button><button type="button" class="ghost" id="ccno">I don't play online</button></div><p class="msg" id="ccmsg" role="status"></p>
+      <div class="row"><button type="button" id="ccgo">Start</button><button type="button" class="ghost" id="ccno">I play over the board</button></div><p class="msg" id="ccmsg" role="status"></p>
       <details class="helpbox" style="margin-top:12px"><summary><b>Bring over progress from a backup file</b></summary><p>Replaces this profile's progress with the backup's.</p><div id="bkin"></div></details></div></section>`;
   const done = () => { const h = fresh && syncOn() && !noOnline() ? '#first' : introReady() && !S.meta.introDone ? '#intro-1' : '#today'; if (location.hash === h) route(); else location.hash = h; };
   let hours = 1;
@@ -741,7 +742,8 @@ function vWelcome() {
   $('#ccno').onclick = () => {
     keep(); S.meta.noSite = true; noRating();
     if (!S.loadError) saveMeta();
-    applyConfig(); ensureCards(); done();
+    applyConfig(); ensureCards();
+    if (fresh) location.hash = '#first'; else done();
   };
   $('#ccgo').onclick = go1; $('#ccu').onkeydown = e => { if (e.key === 'Enter') go1(); };
   if (ask) { $('#whoyes').onclick = async () => { $('#whoyes').disabled = true; await setUsername(ask); done(); }; $('#whochange').onclick = () => { $('#whoask').hidden = true; $('#whoform').hidden = false; $('#ccu').focus(); }; }
@@ -1784,7 +1786,7 @@ function route(nav, stay) {
   cleanup();
   if (nav) wantNames(); // (a page he went to, not a redraw)
   const h = location.hash.replace('#', '') || (S.meta.introDone || !configured() || !introReady() ? 'today' : 'intro-1');
-  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', rcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', weekly: 'today', rush: 'train', roast: 'me', rookend: 'train', rookc: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', evans: 'openings', evansline: 'openings', vienna: 'openings', viennaline: 'openings', qg: 'openings', qgline: 'openings', kid: 'openings', kidline: 'openings', choose: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today', first: 'today', dayplay: 'today', daydone: 'today', extras: 'me', puzzles: 'train', learn: 'train', structure: 'train', slow: 'train' };
+  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', rcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', weekly: 'today', rush: 'train', roast: 'me', rookend: 'train', rookc: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', evans: 'openings', evansline: 'openings', vienna: 'openings', viennaline: 'openings', qg: 'openings', qgline: 'openings', kid: 'openings', kidline: 'openings', choose: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today', first: 'today', addgame: 'games', dayplay: 'today', daydone: 'today', extras: 'me', puzzles: 'train', learn: 'train', structure: 'train', slow: 'train' };
   Object.assign(TAB, PERS_TABS);
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
   // Inside a step of Today's plan (S.fromPlan: its end says "Next in plan") is kept for the day, so a reload, or a phone that closed the app,
@@ -1803,7 +1805,7 @@ function route(nav, stay) {
   if (name !== 'fix' && name !== 'intro') S.introNext = null;   // the intro's "find better" detour ends when the intro or the fix screen is left
   if (HOLD_ROUTES.includes(name)) holdEngine();
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
-  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, weekly: vWeekly, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, qg: () => vTree(TREES.qg), qgline: vWhiteLine, kid: () => vTree(TREES.kid), kidline: vWhiteLine, choose: vChoose, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: vNajdorf, najline: vWhiteLine, evans: vEvans, vienna: vVienna, evansline: vWhiteLine, viennaline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: () => vPuzzles('tactics'), tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, first: vFirst, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => swapTo('#train'), structure: (a, b) => structUI().route(startsStruct(a, b), b), slow: () => SLOW.run() };
+  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, weekly: vWeekly, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, qg: () => vTree(TREES.qg), qgline: vWhiteLine, kid: () => vTree(TREES.kid), kidline: vWhiteLine, choose: vChoose, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: vNajdorf, najline: vWhiteLine, evans: vEvans, vienna: vVienna, evansline: vWhiteLine, viennaline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: () => vPuzzles('tactics'), tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, first: vFirst, addgame: vAddGame, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => swapTo('#train'), structure: (a, b) => structUI().route(startsStruct(a, b), b), slow: () => SLOW.run() };
   Object.assign(views, PERSON.views);
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'evans', 'evansline', 'vienna', 'viennaline', 'qg', 'qgline', 'kid', 'kidline', 'choose', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
   else if ((name === 'evans' || name === 'vienna') ? !mayGambit() || TREES[name].notHis : (name === 'evansline' || name === 'viennaline') && TREES[name.slice(0, -4)].off) swapTo('#openings'); // (a gambit not started has its own page with the Start button, and no line pages)
@@ -2422,6 +2424,8 @@ function firstState() {
 }
 function vFirst() {
   if (!configured()) return vWelcome();
+  if (noOnline()) return mountBoardStart({ view, ask: !!S.meta.unrated, go,
+    pick: lv => { S.meta.selfRating = lv; delete S.meta.unrated; delete S.meta.coachWeak; delete S.meta.coachWindow; saveMeta(); } });
   const seen = new Set(), sid = SID;
   const next = async () => {
     try {
@@ -2648,6 +2652,7 @@ function vGames() {
     hint: !isBlitz() && LI.sitesOf(S.meta).some(k => (k === 'lichess' ? liUser() : USER)) ? speedsHtml() : '', profileLabel: trNow('Profile') });
   // (the handlers hold the page's own element: on a computer the list is moved beside a game)
   const root = view.querySelector('[data-page="games"]'), $r = sel => root.querySelector(sel);
+  addGameEntry(root);
   const redraw = () => { $r('#glist').innerHTML = list(); wireMore(); if (SPLIT && SPLIT.aside.contains(root)) deskMark(SPLIT.aside); };
   const wireMore = () => { const m = $r('#gmore'); if (m) m.onclick = () => { S.gameShown = (S.gameShown || GU.PAGE) + GU.PAGE; redraw(); }; };
   wireMore();
@@ -2665,12 +2670,26 @@ function vGames() {
   for (const b of root.querySelectorAll('#gf [data-f]')) b.onclick = () => { S.gameFilter = b.dataset.f; S.gameShown = 0; if (!SPLIT) return vGames(); route(); const c = document.querySelector(`.dsk-list #gf [data-f="${CSS.escape(b.dataset.f)}"]`); if (c) c.focus({ preventScroll: true }); };
 }
 
+// "Add a game you played" (js/addgameui.js), on Games for a newcomer and for whoever plays no games online
+function addGameEntry(root) {
+  if (!(newcomer() || noOnline())) return;
+  const main = noOnline() && !root.querySelector('.t2main');
+  root.querySelector('.t2head').insertAdjacentHTML('afterend', main ? '<div class="p5act"><button type="button" class="t2main" id="gadd" data-key="enter">Add a game you played</button></div>'
+    : GU.listHtml([GU.rowHtml({ href: '#addgame', attrs: 'id="gadd"', title: 'Add a game you played', sub: '<span>Played on a real board</span>' })]));
+  if (main) root.querySelector('#gadd').onclick = () => go('addgame');
+}
+function vAddGame() {
+  if (!configured()) return vWelcome();
+  board = mountAddGame({ view, bar: topbar('Add a game you played', { close: 'games' }), Board, sfx,
+    review: ucis => sideSheet(view, { color: 'w', end: certainEnd(ucis), onReview: o => { forgetAdded(); S.firstReview = ridOf(makeGame({ ucis, color: o.color, outcome: o.outcome, now: 0 }).id); reviewTyped(ucis, o.color, o.outcome, o.opp, o.day, newcomer() ? '' : '-full'); } }) }); // (a newcomer goes through it: the review's own questions)
+}
+
 /* ---- games typed on the analysis board (js/otb.js): made into one of his games, and removed again (only these can be) ---- */
 // A typed game he deleted, on this device or another (the mark is in the settings, js/otb.js): not shown, and not written again
 const typedGone = id => isDeleted(S.meta, id) || isWrong(S.meta, id); // (or brought by a wrong name and removed, js/whois.js)
 store.refuseWrites((coll, id) => (coll === 'games' || coll === 'reviews') && typedGone(id));
 function markTyped(id, off) { markDeleted(S.meta, id, off); saveMeta(); }
-function reviewTyped(ucis, color, outcome, opp, day) {
+function reviewTyped(ucis, color, outcome, opp, day, page = '-full') {
   const same = sameTyped([...S.games, ...S.coachGames, ...S.queue], ucis, color);
   if (same) return go(`game-${ridOf(same.id)}-full`);
   const g = makeGame({ ucis, color, outcome, opp, now: playedAt(day, Date.now()) });
@@ -2680,7 +2699,7 @@ function reviewTyped(ucis, color, outcome, opp, day) {
   // No site can bring it again, so this device keeps it until it is analysed, through a reload too. It goes to the database the way any waiting game
   // does (enqueue: savePending), which never replaces a finished copy: another device may have typed and analysed it already
   store.keepWaiting(g);
-  enqueue([g]); go(`game-${ridOf(g.id)}-full`);
+  enqueue([g]); go(`game-${ridOf(g.id)}${page}`);
 }
 // the review's address while the game is still being analysed: how far it is (pumpQueue draws the review here when it is in)
 function vGameWait(q) {
