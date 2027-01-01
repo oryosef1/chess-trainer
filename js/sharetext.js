@@ -3,6 +3,7 @@
 // line (js/facts.js winLine); a mate, by the mate at its end; a threat, by js/facts.js threatFact. Where nothing is proved, nothing is said.
 // Pure: no DOM. A sentence is an array of parts, each a string or { m: 'a move' } (the page sets a move left to right inside Hebrew).
 import { takenOf, pvToSan } from './core.js';
+import { Chess } from '../lib/chess.js';
 import { winLine, threatFact } from './facts.js';
 import { tradeOf, settle, ORDER } from './trade.js';
 
@@ -41,6 +42,17 @@ export function moveFacts(g, i) {
     const wins = s.trade && !(played.words && played.gain >= s.gain);
     out.better = { kind: 'better', pv: s.mate || wins ? s.pv : best, mate: s.mate, trade: wins ? s.trade : null };
   }
+  return out;
+}
+
+// the link's evals as js/review.js reads a game (evShow, graphPoints): { ev, san, uci } with the fens beside it; a position where the game is
+// over is null (the review writes its result), one never searched is undefined
+export function evsOf(g, ev) {
+  const over = f => { const c = new Chess(f); return c.isCheckmate() || c.isStalemate() || c.isInsufficientMaterial(); };
+  // (a draw by repetition or by the 50 moves is over only with the moves that led there: the last position alone)
+  const drawn = () => { const c = new Chess(g.fens[0]); try { for (const san of g.san) c.move(san); } catch (e) { return false; } return c.isGameOver(); };
+  const N = g.san.length, out = { ev: g.fens.map((f, i) => (ev && ev[i] ? { l: [ev[i]] } : over(f) || (i === N && N && drawn()) ? null : undefined)), san: g.san, uci: g.uci };
+  Object.defineProperty(out, '_fens', { value: g.fens, enumerable: false });
   return out;
 }
 

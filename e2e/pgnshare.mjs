@@ -91,11 +91,17 @@ export async function pgnshare({ url, browser }) {
       await page.evaluate(() => { document.querySelector('#sh-more').open = false; }); await sleep(page, 500); await shot(page, `pgnshare-link-${phone ? 'phone' : '3440'}-${lang}`); await more(page);
       const linked = async () => { await page.click('#sh-link'); await sleep(page, 300); const u = await clip(page); return { u, g: read(u.split('#g=')[1] || '') }; };
       let LK = await linked();
-      check(dev, 'Copy link: game.html#g=..., the same moves, the names on their sides, his side at the bottom, no labels', /\/game\.html#g=1[\w-]+$/.test(LK.u) && !!LK.g && LK.g.san.join(' ') === info.san.join(' ') && LK.g[info.color === 'w' ? 'black' : 'white'] === info.opp && LK.g.flip === (info.color === 'b') && !LK.g.labels, LK.u.slice(0, 80));
-      await page.click('#sh-llab'); LK = await linked();
-      check(dev, 'Show labels puts the labels in the link', !!LK.g && !!LK.g.labels && LK.g.labels.some(Boolean)); await page.click('#sh-llab');
-      const visitor = await browser.newContext({ baseURL: url, serviceWorkers: 'block' }), vp = await visitor.newPage(); await vp.goto(LK.u.replace(/^https?:\/\/[^/]+/, url));
-      check(dev, 'the link opens for a visitor who never signed in', await waitFor(vp, () => window.__game && window.__game().n > 0, 15000)); await visitor.close();
+      const note = () => page.evaluate(() => document.querySelector('#sh-lnote').textContent.trim());
+      check(dev, 'Copy link: view.html#g=2..., the same moves, the names on their sides, his side at the bottom, with the analysis (on until he turns it off)', /\/view\.html#g=2[\w-]+$/.test(LK.u) && !!LK.g && LK.g.san.join(' ') === info.san.join(' ') && LK.g[info.color === 'w' ? 'black' : 'white'] === info.opp && LK.g.flip === (info.color === 'b') && !!LK.g.labels && LK.g.labels.some(Boolean) && !!LK.g.ana.ev && !!LK.g.ana.acc, LK.u.slice(0, 80));
+      check(dev, 'the note says the reader sees the analysis', (en ? /its analysis/ : /הניתוח/).test(await note()), await note());
+      const visit = async u => { const visitor = await browser.newContext({ baseURL: url, serviceWorkers: 'block' }), vp = await visitor.newPage(); await vp.goto(u.replace(/^https?:\/\/[^/]+/, url)); const ok = await waitFor(vp, () => window.__game && window.__game().n > 0, 15000); await visitor.close(); return ok; };
+      check(dev, 'the link with analysis opens for a visitor who never signed in', await visit(LK.u));
+      await page.click('#sh-lana'); LK = await linked();
+      check(dev, 'Include the analysis off: game.html#g=1, the plain game without labels', /\/game\.html#g=1[\w-]+$/.test(LK.u) && !!LK.g && !LK.g.labels && !LK.g.ana && LK.g.san.join(' ') === info.san.join(' '), LK.u.slice(0, 80));
+      check(dev, 'the note no longer speaks of the analysis', !(en ? /its analysis/ : /הניתוח/).test(await note()), await note());
+      check(dev, 'the plain link opens for a visitor too', await visit(LK.u));
+      check(dev, 'the choice is remembered', (await page.evaluate(() => JSON.parse(localStorage.getItem('prefs1') || '{}').linkAna)) === false);
+      await page.click('#sh-lana');
       await page.click('#sh-copy'); await sleep(page, 400);
       const text = await clip(page), P = parsePgn(text), toast = await toastText(page);
       check(dev, 'a short "Copied" toast', en ? toast === 'Copied' : toast === 'הועתק', toast);
@@ -171,6 +177,8 @@ export async function pgnshare({ url, browser }) {
       await openSheet(page); s = await sheet(page);
       check(dev, 'a side line: the count says 1, the box is ticked', s.nvars === 1 && s.vars === true, `${s.nvars} ${s.vars}`);
       let V = variationsOf(s.text), P2 = parsePgn(s.text);
+      await page.click('#sh-link'); await sleep(page, 300); let K = read((await clip(page)).split('#g=')[1] || '');
+      check(dev, 'the link carries the side line, with its move and where it leaves the game', !!K && !!K.ana && K.ana.vars.length === 1 && K.ana.vars[0].at === 10 && K.ana.vars[0].moves[0].uci === alt, JSON.stringify(K && K.ana && K.ana.vars));
       check(dev, 'the side line is in the PGN as a variation (RAV) after the game move it replaces; the main line is unchanged', V.length === 1 && V[0].at === 10 && V[0].sans[0] === new Chess(await page.evaluate(() => window.__ct.review.fens[10])).moves({ verbose: true }).find(m => m.from + m.to + (m.promotion || '') === alt).san && !!P2 && P2.moves.length === info.san.length, JSON.stringify(V));
       check(dev, 'the variation is legal where it stands (chess.js replays it from the position before the move it replaces)', (() => { try { const c = new Chess(); for (const m of info.san.slice(0, 10)) c.move(m); for (const m of V[0].sans) c.move(m); return true; } catch (e) { return false; } })());
       await page.click('#sh-fen'); await sleep(page, 300);
@@ -208,6 +216,8 @@ export async function pgnshare({ url, browser }) {
       await playUci(page, aalt); await waitFor(page, () => !!document.querySelector('#mv .rvvar'), 8000); await sleep(page, 600);
       await openAnaShare(); s = await sheet(page); V = variationsOf(s.text);
       check(dev, 'a variation on the analysis board is in its PGN after the move it replaces; the count says 1', s.nvars === 1 && V.length === 1 && V[0].at === 13 && !!parsePgn(s.text) && parsePgn(s.text).moves.length === info.san.length, JSON.stringify({ n: s.nvars, V }));
+      await page.click('#sh-link'); await sleep(page, 300); K = read((await clip(page)).split('#g=')[1] || '');
+      check(dev, 'the analysis board\'s link: the game\'s stored analysis and the variation made there', !!K && !!K.ana && !!K.ana.ev && !!K.labels && K.san.join(' ') === info.san.join(' ') && K.ana.vars.length === 1 && K.ana.vars[0].at === 13 && K.ana.vars[0].moves[0].uci === aalt, JSON.stringify(K && K.ana && { v: K.ana.vars, ev: !!K.ana.ev }).slice(0, 200));
       if (phone) { const h = await noHorizontalScroll(page); check(dev, 'no horizontal scroll (analysis board with the sheet)', h.ok, `${h.scrollWidth}>${h.clientWidth}`); }
       await shot(page, `pgnshare-ana-${phone ? 'phone' : '3440'}-${lang}`);
       await closeSheet(page);

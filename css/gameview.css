@@ -4,7 +4,7 @@
    board left, as high as the window, the rest in a column right of it. Text sizes 28 / 20 / 17 / 14. */
 main.gana{--bw:min(100%,max(260px,calc(100svh - 400px)),720px);padding:8px 16px 0;display:flex;flex-direction:column;font-variant-numeric:lining-nums tabular-nums}
 .gana .gboard .board{width:var(--bw);min-width:0;flex:none;margin:0}
-.gana .gboard .gwho{width:var(--bw);min-width:0;min-height:36px;margin:0 auto}
+.gana .gboard .gwho{width:100%;min-width:0;min-height:36px;margin:0 auto} /* (a phone: the names have the whole width, also where the board is narrower) */
 .gana .gwho .soft{font-size:calc(14px*var(--desk-scale,1))}
 .gana .gwho .dot{flex:none}
 .gclk{margin-inline-start:auto;padding:2px 12px;border-radius:var(--r-chip,99px);background:var(--tonal);font-weight:700;font-size:calc(17px*var(--desk-scale,1))}
@@ -59,9 +59,11 @@ main.gana{--bw:min(100%,max(260px,calc(100svh - 400px)),720px);padding:8px 16px 
 .gvm.on .gno{color:inherit}
 .gvm .gno{min-width:0}
 .gvm .glab{width:16px;height:16px}
-.gp{color:var(--soft)}
+.gp{color:var(--soft);font-size:calc(14px*var(--desk-scale,1))}
 
 .gana .gcounts{margin:0}
+.gana .gcounts :is(th,td){font-size:calc(14px*var(--desk-scale,1))}
+.gana :is(.gname,.gpt,.glink,.gfoot button){font-size:calc(17px*var(--desk-scale,1))}
 .gana .gcounts .glab{width:20px;height:20px}
 .gana .gfoot{margin:0}
 .gana .gfoot button{min-height:44px}
@@ -86,7 +88,7 @@ main.gana{--bw:min(100%,max(260px,calc(100svh - 400px)),720px);padding:8px 16px 
   main.gana > *{margin:0;max-width:none;width:auto}
   html.rtl main.gana{direction:ltr}html.rtl main.gana :is(.gside,.gwho){direction:rtl} /* (the board on the left in Hebrew too, as in the review) */
   .gana .gboard{align-self:center;width:calc(var(--bw) + 18px)}
-  .gana .gboard .gwho{min-height:calc(36px*var(--desk-scale,1))}
+  .gana .gboard .gwho{width:var(--bw);min-height:calc(36px*var(--desk-scale,1))}
   .gana .gboard .evh{display:none}
   .gana .gside{height:100%;overflow-y:auto;overscroll-behavior:contain;padding-inline-end:4px;scrollbar-width:thin}
   .gana .gside > *{flex:none}

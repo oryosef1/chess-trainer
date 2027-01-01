@@ -9,7 +9,7 @@ import { Board } from './board.js';
 import { LICHESS } from './pgn.js';
 import { evShow, graphPoints, TABLE, LABEL_SYM, LABEL_COLOR } from './review.js';
 import { clockAt, clockText } from './rvtime.js';
-import { sentences, numbered } from './sharetext.js';
+import { sentences, numbered, evsOf } from './sharetext.js';
 import { DESK_QUERY, deskScale } from './desk.js';
 
 const EN = { title: 'A chess game', first: 'Start', prev: 'Back', next: 'Forward', last: 'End', flip: 'Flip board', lichess: 'Analyze on Lichess', white: 'White', black: 'Black', coach: 'Coach', bot: 'Bot', moves: 'Moves',
@@ -144,14 +144,10 @@ function show(p) {
 
 /* ---------- the game with its analysis ---------- */
 const KEY = ['mistake', 'miss', 'blunder', 'great', 'brilliant'], ARROW = ['good', 'inaccuracy', 'mistake', 'miss', 'blunder']; // (ARROW: the review's)
-const over = fen => { const f = new Chess(fen); return f.isCheckmate() || f.isStalemate() || f.isInsufficientMaterial(); };
 const play = (c, u) => c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san;
 function openAna() {
   const a = g.ana, N = g.san.length;
-  // the evals as the review's own functions read them: null where the game is over, nothing where a position was never searched
-  const ev = g.fens.map((f, i) => (a.ev && a.ev[i] ? { l: [a.ev[i]] } : over(f) ? null : undefined));
-  const evg = { ev, san: g.san, uci: g.uci }; Object.defineProperty(evg, '_fens', { value: g.fens });
-  const known = ev.filter(e => e !== undefined).length;
+  const evg = evsOf(g, a.ev), known = evg.ev.filter(e => e !== undefined).length;
   A = { evg, anyEv: !!a.ev, graph: a.ev && known * 2 > N + 1 ? graphPoints(evg) : null,
     keys: g.labels ? g.labels.map((l, i) => (KEY.includes(l) ? i + 1 : 0)).filter(Boolean) : [],
     facts: { fens: g.fens, san: g.san, uci: g.uci, labels: g.labels, best: a.best, reply: a.reply } };
@@ -274,8 +270,7 @@ function evHere() {
   if (!A.anyEv) return null;
   if (!line) return evShow(A.evg, cur);
   if (line.kind !== 'side' || !line.k) return evShow(A.evg, line.base); // (a shown line: the value of best play from where it starts)
-  const e = line.moves[line.k - 1].ev, fen = line.fens[line.k], x = { ev: [e ? { l: [e] } : over(fen) ? null : undefined], san: [], uci: [] }; Object.defineProperty(x, '_fens', { value: [fen] });
-  return evShow(x, 0);
+  return evShow(evsOf({ fens: [line.fens[line.k]], san: [], uci: [] }, [line.moves[line.k - 1].ev]), 0);
 }
 function chip(fen, san) {
   const n = el('span', 'gmvno'), w = fen.split(' ')[1] === 'w';
