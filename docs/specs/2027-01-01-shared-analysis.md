@@ -77,3 +77,17 @@ switch is turned on. Everything the review knows stays behind.
   this change still open the same; every sentence true on the board over all seed games (who wins what is checked by playing the line); Hebrew for every sentence.
 - What the page shows equals what the review shows for the same game: accuracy, labels, counts, eval chip, best move (a test over the seeds).
 - Browser: `e2e/gamelink.mjs` and `e2e/pgnshare.mjs`, phone and computer, both languages, light and dark.
+
+## Trying moves on the shared page (version 115)
+Why: the owner asked whether a side line can be tried there. It could not: the page only played the lines that were sent.
+1. **Move a piece, by tap or by drag, for the side to move, at any position:** the game, a shown line or a side line. The game's own next move just steps on. Any other move starts (or goes on with)
+   a line of the reader's own, shown in brackets under the move it leaves, like the sent ones, and tappable. Another move inside a line makes another line. A promotion asks for the piece.
+2. **The engine answers.** The small engine is fetched only after the first move of the reader's own, never on opening the page; it runs on the device. The position then gets the eval bar, the eval chip and the best
+   reply as an arrow. Until it is ready, or if it cannot run, the board still works and the page says so in a few words. Leaving the position stops the search.
+   No label is given to a tried move unless it is the review's own rule on the same kind of search.
+3. **The main button in a line is "Back to the game"**, to the move the line left. A quiet way to remove a line of the reader's own; sent lines cannot be removed.
+4. **Kept on that device** for that link (small, capped, every storage error harmless), so a reload does not lose them. Nothing is uploaded. Lines sent and lines of the reader's own can be told apart.
+5. **Every shared link works this way,** plain ones of format 1 too. "Share my lines" from this page is not part of this.
+## Side lines in the review are kept
+Lines tried in a game's review live in memory and are gone after a reload, so a game shared later went without them. They are stored on the device by game id (the moves only; labels and evals are made again),
+at most 12 lines a game and the 100 games touched last, and come back in the review, in Share and in the PGN. Removing a line removes it from the store. Bad stored data is dropped, never an error.
