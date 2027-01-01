@@ -57,4 +57,6 @@ export const HE_FIRST = {
   "White's move.": 'תור הלבן.',
   "Black's move.": 'תור השחור.',
   'Checkmate. A game under ⟦0⟧ moves each cannot be reviewed.': 'מט. אי אפשר לסקור משחק של פחות מ־⟦0⟧ מסעים לכל צד.',
+  // a newcomer's lessons (js/lessonlevel.js)
+  'For ⟦0⟧ and up': 'מ־⟦0⟧ ומעלה',
 };

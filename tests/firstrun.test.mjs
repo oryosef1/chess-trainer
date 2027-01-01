@@ -84,7 +84,7 @@ test('a removed game is marked, the mark merges like a deleted typed game, and c
 });
 
 const { configure, CFG_FIELDS } = await import('../js/profile.js');
-const { isNew } = await import('../js/lite.js');
+const LITE = await import('../js/lite.js'), { isNew } = LITE;
 const S = await import('../js/firstrunui.js');
 test('only a profile made from nothing is a newcomer; one with a config or saved work never becomes one', () => {
   const fresh = {};
@@ -114,4 +114,32 @@ test('a game typed on a board: the kept moves stop at the first that cannot be, 
   for (const s of [A.say([]), A.say(['e2e4']), A.say(['f2f3', 'e7e5', 'g2g4', 'd8h4']), 'Checkmate.', 'Take back', "Play both sides' moves, from the first one.", 'The review opens from 10 moves each.',
     'Add a game you played', 'Played on a real board', 'I play over the board', 'Your rating, any kind']) assert.ok(hasHebrew(s), s);
   for (const s of [...S.LEVELS.map(x => x[1]), 'How strong are you?', 'Not now', 'Over the board']) assert.ok(hasHebrew(s), s);
+});
+
+const LL = await import('../js/lessonlevel.js');
+const { LESSONS } = await import('../js/lessons.js');
+const { COURSES } = await import('../js/courses.js');
+const { lessonTargets } = await import('../js/puzzles.js');
+test('one ordered list of lessons with a level each: mates, forks and loose pieces first; the hard ideas from 1400; Defending and Quiet from 1600', () => {
+  const all = [...LESSONS, ...COURSES, { id: 'bcheck' }, { id: 'histhreats' }, { id: 'swap' }, { id: 'finish' }];
+  for (const L of all) assert.ok(LL.ORDER.includes(L.id), 'no level: ' + L.id);
+  assert.equal(new Set(LL.ORDER).size, LL.ORDER.length);
+  for (const id of ['backrank', 'fork', 'loose']) assert.equal(LL.levelOf(id), 600, id);
+  for (const id of ['creti', 'cvancura', 'ctriangle', 'cchain', 'choles', 'zugzwang']) assert.ok(LL.levelOf(id) >= 1400, id);
+  assert.deepEqual(['defend', 'quiet'].map(LL.levelOf), [1600, 1600]);
+  assert.ok(!LL.offer(all, 1500).some(L => L.id === 'quiet' || L.id === 'defend'));
+  assert.ok(LL.offer(all, 1700).some(L => L.id === 'quiet'));
+});
+test('the next lesson is from his own level up, then from below', () => {
+  const list = [...LESSONS, ...COURSES];
+  assert.equal(LL.offer(list, 600)[0].id, 'backrank');
+  assert.equal(LL.levelOf(LL.offer(list, 1250)[0].id), 1200);
+  assert.equal(LL.levelOf(LL.offer(list, 1800)[0].id), 1600);
+  const mine = LL.offer(list, 1250), last = mine.map(L => LL.levelOf(L.id));
+  assert.ok(last.indexOf(600) > last.lastIndexOf(1400), 'the easier ones come after');
+});
+test('a newcomer\'s lesson puzzles may start under 900; others as before', () => {
+  assert.equal(lessonTargets(600)[0], 900);
+  assert.equal(lessonTargets(600, 8, 600)[0], 600);
+  assert.ok(hasHebrew('For 600 and up'));
 });

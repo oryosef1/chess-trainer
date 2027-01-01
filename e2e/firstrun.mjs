@@ -155,12 +155,27 @@ export async function firstrun({ url, browser }) {
     await d.screen('today-after');
   };
 
+  // the level a newcomer is met at: coach, lessons list, rook ending
+  const atLevel = async (d, level) => {
+    const c = await d.ct(() => window.__ct.coachNow());
+    const elo = Number((c.says.match(/\d{3,4}/) || [0])[0]); // ("about 1900")
+    check(`${d.tag}: the coach meets a ${level}`, level < 1000 ? c.weak != null && c.weak <= level : c.weak == null && elo >= level - 100 && elo <= level + 250, JSON.stringify(c));
+    check(`${d.tag}: ${level < 1500 ? 'no' : 'a'} master rook ending in the day`, level < 1500 ? c.rook === 0 : c.rook === 1, JSON.stringify(c));
+    await d.go('lessons', 1800); await d.screen('lessons'); await onePrimary(d, 'lessons');
+    const L = await d.ct(() => ({ links: [...document.querySelectorAll('#view a[href^="#lesson-"]')].map(a => a.getAttribute('href').slice(8)), subs: [...document.querySelectorAll('#view a[href^="#lesson-"]')].every(a => /\d{3,4}/.test(a.textContent)),
+      actions: [...document.querySelectorAll('#view a, #view button, #view summary')].filter(e => e.getClientRects().length && !e.closest('details:not([open]) > :not(summary)')).length }));
+    check(`${d.tag}: every lesson row says its level`, L.subs);
+    check(`${d.tag}: at most 12 actions`, L.actions <= 12, String(L.actions));
+    check(`${d.tag}: Defending and Quiet moves ${level < 1600 ? 'not listed' : 'listed'}`, L.links.includes('defend') === (level >= 1600) && L.links.includes('quiet') === (level >= 1600), L.links.join());
+  };
+
   await run('600', async d => {
     await d.screen('welcome');
     await isThisYou(d, PLAYERS.maple);
     await firstGame(d);
     const meta = await d.ct(() => window.__ct.S.meta);
     check(`${d.tag}: the name and the site's rating are kept`, meta.ccUser === 'maple-demo' && meta.selfRating === 600, JSON.stringify([meta.ccUser, meta.selfRating]));
+    await atLevel(d, 600);
   });
   await run('1200', async d => {
     await isThisYou(d, PLAYERS.cedar);
@@ -175,6 +190,7 @@ export async function firstrun({ url, browser }) {
     await firstGame(d);
     const got = await d.ct(() => [window.__ct.S.meta.selfRating, window.__ct.S.meta.ccUser]);
     check(`${d.tag}: 1800 kept from the site`, got[0] === 1800 && got[1] === 'birch-demo', String(got));
+    await atLevel(d, 1800);
   });
   // somebody who plays over the board: no name, their level, a game typed on the board, its review
   await run('otb', async d => {

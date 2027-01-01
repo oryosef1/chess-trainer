@@ -10,6 +10,7 @@ import * as LI from './sites.js'; // games from Lichess (docs/specs/2026-12-19-n
 import { canReview, certainEnd, makeGame, ridOf, findSame as sameTyped, isDeleted, markDeleted, playedAt, makeCoachGame, withCoach, isCoachId } from './otb.js'; // a game typed on the analysis board
 import { sideSheet, deleteSheet } from './otbui.js';
 import * as LITE from './lite.js'; // who is a newcomer, and what a newcomer is spared
+import * as LL from './lessonlevel.js'; // the lessons' levels and their one order, for a newcomer
 import { mountFirst, mountBoardStart } from './firstrunui.js'; // a newcomer's first game
 import { mountAddGame, forget as forgetAdded } from './addgameui.js'; // a game played on a board, typed in move by move
 import { lookUp as whoIs, whoHtml, enterName, stamp, dropped, removable, isWrong, markWrong, inForce } from './whois.js'; // "Is this you?" and a wrong name put right
@@ -2168,9 +2169,9 @@ function oldGameToReview() {
   return g && beforeProfile(g) && S.imported.has(g.id) && !g.pending && S.cls[g.id] && !PL.reviewsItself(g) && !(S.reviews[g.id] && S.reviews[g.id].done) ? g : null;
 }
 // one real rook ending a day in the Endgames block (learning review, finding 11): while one is left that he has not passed
-const rookToday = () => (daily().rookend || daily().rookSkip || (ROOKEND && rookNext(ROOKEND, new Set(S.meta.rookDone || [])) < 0) ? 0 : 1);
+const rookToday = () => (daily().rookend || daily().rookSkip || (newcomer() && lessonLv() < 1500) || (ROOKEND && rookNext(ROOKEND, new Set(S.meta.rookDone || [])) < 0) ? 0 : 1);
 // the placement test (docs/specs/2026-12-19-today-plan.md D3 (8)): once, while 5 or more lessons of puzzles are untouched
-const placeNow = () => (S.meta.placeDone || !S.games.length ? [] : PL.placeLessons(LESSONS, lessonItem));
+const placeNow = () => (S.meta.placeDone || !S.games.length ? [] : PL.placeLessons(newcomer() ? LESSONS.filter(L => LL.listed(L.id, lessonLv())) : LESSONS, lessonItem));
 const newLessonsN = () => LESSONS.filter(L => !lessonItem(L) && !L.calc).length;
 const prepLine = (n, d) => (n === 1 ? (d == null ? 'Prep: one new move today' : `Prep: one new move today (game in ${d} days)`)
   : d == null ? `Prep: ${n} new today` : `Prep: ${n} new today (game in ${d} days)`);
@@ -4403,7 +4404,7 @@ function vTrain() {
     { href: '#puzzles', t: 'Puzzles', sub: `Puzzle rating ${puzState().rating}` },
     { href: '#structure', t: 'Structures', sub: `${structNow().done} of ${SW.DAYS} done` },
     { href: '#endgames', t: 'Endgames', sub: `${ENDGAMES.filter(egItem).length} of ${ENDGAMES.length} lessons` },
-    { href: '#lessons', t: 'Lessons', sub: `${LESSONS.filter(lessonItem).length} of ${LESSONS.length} done` },
+    { href: '#lessons', t: 'Lessons', sub: `${LESSONS.filter(lessonItem).length} of ${newcomer() ? LESSONS.filter(L => lessonItem(L) || LL.listed(L.id, lessonLv())).length : LESSONS.length} done` },
     { href: '#play', t: 'Play the coach', sub: 'A full game that stops to explain your mistakes' },
   ] });
   if (wait) { S.autoNext = false; todaySlices(run, SID, '.p5[data-page=learn] [data-pending]', vTrain); return; }
@@ -4412,7 +4413,7 @@ function vTrain() {
 // Puzzles: the day's puzzle item when it is next, else puzzles; the drills in four folded groups (open: the one an old #tr- address asks for)
 function vPuzzles(open = '') {
   const G = trainGroups(), { X } = dayState(), n = LU.nextLearn(X.input()), mine = n && (n.part === 'warm' || n.part === 'tactics') ? n : null;
-  const folds = PUZZLE_GROUPS.map(k => G.find(g => g.k === k)).map(g => LU.foldHtml({ k: g.k, title: g.name, side: g.status, open: g.k === open || foldOpen(g.k, !open && g.k === 'tactics'), body: GU.listHtml(g.rows.map(LU.plainRow)) })).join('');
+  const folds = PUZZLE_GROUPS.map(k => G.find(g => g.k === k)).filter(Boolean).map(g => LU.foldHtml({ k: g.k, title: g.name, side: g.status, open: g.k === open || foldOpen(g.k, !open && g.k === 'tactics'), body: GU.listHtml(g.rows.map(LU.plainRow)) })).join('');
   underLearn({ page: 'puzzles', title: 'Puzzles', main: mine ? { label: mine.label, why: LU.reason(mine.why) } : { label: 'Start puzzles' }, body: folds });
   wireMain(mine ? () => dayAct(mine, X) : () => trainAct('mix'));
   for (const b of view.querySelectorAll('[data-act]')) b.onclick = () => trainAct(b.dataset.act);
@@ -4516,7 +4517,7 @@ function vOpenings() {
   if ($('#ownlist')) $('#ownlist').onclick = () => ownList(() => { if (location.hash === '#openings') vOpenings(); });
   $('#ownimport').onclick = () => ownImport(() => { if (location.hash === '#openings') vOpenings(); });
   if ($('#opgo')) $('#opgo').onclick = () => (dueN ? reviewMoves() : startLearn(next));
-  $('#opfind').onclick = () => openAnalysis(ANA_START, 'w', 'openings');
+  if ($('#opfind')) $('#opfind').onclick = () => openAnalysis(ANA_START, 'w', 'openings');
   if ($('#oplearn')) $('#oplearn').onclick = () => startLearn(next);
   for (const b of view.querySelectorAll('[data-ans]')) b.onclick = () => { prepAnswer(asked.id, b.dataset.ans); vOpenings(); };
   for (const b of view.querySelectorAll('[data-back]')) b.onclick = () => { prepAnswer(b.dataset.back, 'keep'); vOpenings(); };
@@ -5050,7 +5051,7 @@ function prepSparSummary(sess) {
 
 function vPatterns() {
   view.innerHTML = `${topbar('One pattern', { sub: '10 puzzles, pattern named', close: 'tr-tactics' })}
-    <div class="list" style="margin-top:8px">${PZ.DRILL_THEMES.map(t => `<button type="button" class="item" data-t="${t}" style="min-height:54px"><span><b>${esc(PZ.THEME_NAMES[t])}</b></span></button>`).join('')}</div>`;
+    <div class="list" style="margin-top:8px">${PZ.DRILL_THEMES.filter(t => !(newcomer() && lessonLv() < 1600 && (t === 'defensiveMove' || t === 'quietMove'))).map(t => `<button type="button" class="item" data-t="${t}" style="min-height:54px"><span><b>${esc(PZ.THEME_NAMES[t])}</b></span></button>`).join('')}</div>`;
   for (const b of view.querySelectorAll('[data-t]')) b.onclick = () => drill({ title: PZ.THEME_NAMES[b.dataset.t], themes: [b.dataset.t], n: 10, showTheme: true });
 }
 
@@ -8854,7 +8855,7 @@ function clockCard() {
 /* ---- tactics and calculation ---- */
 function puzState() {
   // a new player starts near his game rating, not at 1600
-  const start = () => { const m = myLevel(); return m ? Math.max(S.meta.unrated ? NEW_LEVEL : 700, Math.min(2700, Math.round(m / 50) * 50)) : NEW_LEVEL; };
+  const start = () => { const m = myLevel(); return m ? Math.max(S.meta.unrated || newcomer() ? NEW_LEVEL : 700, Math.min(2700, Math.round(m / 50) * 50)) : NEW_LEVEL; };
   S.meta.puz ||= { rating: start(), games: 0, solved: 0, seen: [] };
   S.meta.calc ||= { rating: start(), games: 0, solved: 0 };
   // a rating no answer has moved yet follows his games: the first visit may come before they are in; with nothing to go on, a beginner's
@@ -11336,9 +11337,9 @@ const eloForWin = w => lerp(-w, WIN_ELO.map(([e, x]) => [-x, e]));
 // your own level: the middle of your recent game ratings, else what you said at setup
 const myLevel = (self = S.meta.selfRating) => ratedLevel(SX.onSite(resGames(S.games).filter(g => !g.otb), mainSite()).slice(0, 30).map(g => g.myElo), self);
 // the coach starts a little above your level, then moves with your results
-const coachWindow = () => S.meta.coachWindow ?? (myLevel() ? winForElo(myLevel() + 100) : 60);
+const coachWindow = () => S.meta.coachWindow ?? (myLevel() || newcomer() ? winForElo((myLevel() || NEW_LEVEL) + 100) : 60); // (a newcomer with no rating anywhere: NEW_LEVEL, never a strong coach)
 // his level where it is known (js/level.js), and the weak coach's rating when he is under 1000 (else null): it follows his games
-const knownLevel = () => playerLevel({ elos: [myLevel(null)], self: S.meta.selfRating, unrated: S.meta.unrated, puz: S.meta.puz });   // (myLevel(null): what his games alone say)
+const knownLevel = () => playerLevel({ elos: [myLevel(null)], self: S.meta.selfRating, unrated: S.meta.unrated, puz: S.meta.puz }) ?? (newcomer() ? S.meta.selfRating || NEW_LEVEL : null); // (a newcomer is never "level unknown")   // (myLevel(null): what his games alone say)
 const weakElo = () => { const l = knownLevel(); return weakCoach(l) ? S.meta.coachWeak || weakStart(l) : null; };
 const coachStrength = (e = weakElo(), w = coachWindow()) => { if (e) return `about ${e}`; return w <= 3 ? 'near full strength' : `about ${Math.round(eloForWin(w) / 50) * 50}`; };
 // The rows of unfinished games: the newest one's text, and the others below it with their own two buttons. Two copies of one game that went different
@@ -12011,9 +12012,25 @@ const lessonTag = L => { const it = lessonItem(L); if (!it) return ''; const d =
 const lessonDue = () => LESSONS.filter(L => lessonItem(L) && !lessonItem(L).retired && lessonItem(L).due <= localDate());
 // the next lesson: at 1500 and above the Fundamentals are skipped, and the blunder check too unless his games ask for it (they stay in the list to
 // open any time)
-const lessonNext = () => { const lv = myLevel() || 1500; return LESSONS.find(L => !lessonItem(L) && !L.calc && !(lv >= 1500 && L.track === 'Fundamentals') && !(L.id === 'bcheck' && !bcWanted())) || LESSONS.find(L => !lessonItem(L) && !L.calc); };
+const lessonLv = () => knownLevel() || NEW_LEVEL; // a newcomer's level for lessons (js/lessonlevel.js)
+const lessonNext = () => { if (newcomer()) return LL.offer(LESSONS.filter(L => !lessonItem(L) && !L.calc && !(L.id === 'bcheck' && !bcWanted())), lessonLv())[0] || null; const lv = myLevel() || 1500; return LESSONS.find(L => !lessonItem(L) && !L.calc && !(lv >= 1500 && L.track === 'Fundamentals') && !(L.id === 'bcheck' && !bcWanted())) || LESSONS.find(L => !lessonItem(L) && !L.calc); };
+// A newcomer's lessons: one ordered list with a level on every row, the next three, then the rest by level
+function vLessonsNew() {
+  const lv = lessonLv(), due = lessonDue(), newOk = PL.newLessonsLeft(daily().lessonNew) > 0, next = newOk ? lessonNext() : null, pick = due[0] || next;
+  const row = L => GU.rowHtml({ href: `#lesson-${L.id}`, title: esc(L.name), sub: `<span>${LL.levelWords(LL.levelOf(L.id))}</span>`, side: lessonTag(L) });
+  const dueList = due.length > 1 ? due : [], listed = new Set(dueList.map(L => L.id));
+  const done = LESSONS.filter(L => lessonItem(L) && !listed.has(L.id)), open = LESSONS.filter(L => !lessonItem(L) && LL.listed(L.id, lv));
+  const up = LL.offer(open.filter(L => L !== pick && !L.calc), lv).slice(0, 3);
+  const fold = (k, title, of, body = GU.listHtml(of.map(row))) => (of.length ? LU.foldHtml({ k, title, side: String(of.length), open: foldOpen(k), body }) : '');
+  underLearn({ page: 'lessons', title: 'Lessons',
+    main: pick ? { label: due.length ? 'Review the lesson' : 'Start the lesson', why: `<span>${esc(pick.name)}</span>` } : null,
+    top: !pick && !newOk && lessonNext() ? '<p class="note">2 new lessons today. More tomorrow.</p><p class="note">Ideas stick better spaced out. Your lesson reviews are open any time.</p>' : '',
+    body: `${fold('ls-due', 'Due for review', dueList)}${up.length ? `<h2>Next</h2>${GU.listHtml(up.map(row))}` : ''}${LL.BANDS.map(b => fold('ls-lv' + b, LL.levelWords(b), LL.inOrder(open.filter(L => LL.levelOf(L.id) === b)))).join('')}${fold('ls-done', 'Finished', done)}` });
+  wireMain(pick && (() => go('lesson-' + pick.id)));
+}
 // Lessons: the next one first, the ones to do by track, the finished ones folded
 async function vLessons() {
+  if (newcomer()) return vLessonsNew();
   const tracks = [...new Set(LESSONS.map(L => L.track))];
   const due = lessonDue(), newOk = PL.newLessonsLeft(daily().lessonNew) > 0, next = newOk ? lessonNext() : null, pick = due[0] || next;
   const row = L => GU.rowHtml({ href: `#lesson-${L.id}`, title: esc(L.name), side: lessonTag(L) });
@@ -12246,7 +12263,7 @@ function lessonSession(L, skipId) {
     title: L.name, themes: [L.theme], showTheme: PZ.lessonThemeName(L.theme), lessonPz: L.theme, // (the lesson's pattern, not the puzzle's first tag)
     // eight puzzles from easy to hard, around your puzzle rating: from 100 under it to 150 over it (js/puzzles.js pickLesson;
     // learning review 2026-12-17: they started 400 under it, far too easy)
-    preset: () => PZ.pickLesson(PZ.lessonList(L.theme), P.rating, 8, new Set([...P.seen, skipId]), Math.random, PZ.lessonLater(L.theme)),
+    preset: () => PZ.pickLesson(PZ.lessonList(L.theme), P.rating, 8, new Set([...P.seen, skipId]), Math.random, PZ.lessonLater(L.theme), newcomer() ? NEW_LEVEL : undefined),
     onFinish: (right, total, delta) => lessonFinish(L, right, total, `Puzzle rating ${delta >= 0 ? '+' : ''}${delta}.`),
   });
 }
@@ -14490,7 +14507,7 @@ async function bootWarm(rep, url) {
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { store, addXP, setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, gradeCard, treeDue, nowCtx, daily, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, leftOwnLine, bossCandidates, reviewMoves, PREF, engineRequests: () => engine.requests(), ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, startOver, bringBack, resetOf, oldLeft, dayLimit, mergeServer, startLearn, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), ingest: ingestGames, thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { RC: RCD, resultScreen, lessonList: () => LESSONS, navState: () => ({ inSession, guard: !!S.guard, ana: !!ANA, depth: S.navDepth || 0 }) }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { RC: RCD, resultScreen, lessonList: () => LESSONS, coachNow: () => ({ weak: weakElo(), window: coachWindow(), level: knownLevel(), rook: rookToday(), says: coachStrength() }), navState: () => ({ inSession, guard: !!S.guard, ana: !!ANA, depth: S.navDepth || 0 }) }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
   // dev only (e2e/todaywork.mjs): Today counted again from nothing: every game at once, as before the slices, or all of it in slices; keep: the page shown stays
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { weakSpots, todayAgain: ({ sliced = false, keep = false } = {}) => { punCache = swapCache = todayJob = null; matchCache.clear(); for (const g of S.games) thrKept.delete((S.cls[g.id] || {}).events); if (!sliced) { swapPoolNow(); convPoolNow(); } else todayBudget = 0; if (!keep) view.innerHTML = ''; route(); todayBudget = TODAY_MS; } });
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { ensureCardFiles, dueCounts: () => ({ swap: swapDueCount(), thr: thrDueCount(), pun: punDueCount() }), thrDue: () => thrDue() }); // dev only: cards of dropped positions (e2e/easy.mjs)
