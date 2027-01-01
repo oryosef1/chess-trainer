@@ -671,8 +671,8 @@ function stuckCard(mixed) {
   if (mixed === true || window.__boot === 'code') {
     card.innerHTML = '<p><b>' + say('The app is stuck while loading the page.', 'האפליקציה נתקעה בזמן טעינת הדף.') + '</b></p>'
       + '<p><button type="button" onclick="window.__fixCode()">' + again + '</button></p>'
-      + '<p>' + say('If nothing changes within a minute, tap Try again. If it stays stuck: close ' + browser + ' fully' + how + ', then open the app again. Send Claude a screenshot of this if that does not help.',
-        'אם שום דבר לא משתנה תוך דקה, תלחץ על "נסה שוב". אם זה נשאר תקוע: תסגור את ' + browser + ' לגמרי' + how + ' ותפתח את האפליקציה מחדש. אם גם זה לא עוזר, תשלח ל-Claude צילום מסך של זה.') + '</p>' + err;
+      + '<p>' + say('If nothing changes within a minute, tap Try again. If it stays stuck: close ' + browser + ' fully' + how + ', then open the app again. If it then offers Open offline, tap that: the app opens with what this device has saved.',
+        'אם שום דבר לא משתנה תוך דקה, תלחץ על "נסה שוב". אם זה נשאר תקוע: תסגור את ' + browser + ' לגמרי' + how + ' ותפתח את האפליקציה מחדש. אם אז מופיע הכפתור "פתח בלי רשת", תלחץ עליו: האפליקציה נפתחת עם מה ששמור במכשיר הזה.') + '</p>' + err;
   } else {
     card.innerHTML = '<p><b>' + say('Still loading.', 'עדיין בטעינה.') + '</b></p>'
       + '<p><button type="button" class="alt" onclick="location.reload()">' + again + '</button> <button type="button" id="openoffline">' + say('Open offline', 'פתח בלי רשת') + '</button></p>'
