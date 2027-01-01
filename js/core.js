@@ -358,10 +358,15 @@ function threatRules(nm, line, me, wb) {
   }
   return { ...out, real: true, why: null };
 }
+// after `uci` in `fen` the other side has mate in one
+function matesAtOnce(fen, uci) {
+  const c = new Chess(fen); moveFromUci(c, uci);
+  return c.moves({ verbose: true }).some(m => m.san.endsWith('#'));
+}
 // threatOf(fen, lines, me, wb): `fen` has the player (`me`) to move, `lines` the stored search of nullMoveFen(fen) (MultiPV 3, white POV), `wb` his win chance in `fen`.
 // -> null (he is in check, or no lines) | { nm, real, why, move, pv, loss, at, mate, cost, type, accepted }. `accepted`: the uci of every answer that names
 // the threat (the lines within 5 points of the top for the opponent that are real threats themselves, and his captures in nm of the same piece on the
-// same square with captureNet >= 2).
+// same square with captureNet >= 2, unless the search or a mate in one refutes them).
 function threatOf0(fen, lines, me, wb) {
   const nm = nullMoveFen(fen);
   if (!nm || !Array.isArray(lines) || !lines.length || !lines[0].pv || !lines[0].pv.length) return null;
@@ -378,7 +383,13 @@ function threatOf0(fen, lines, me, wb) {
     const t = firstTaken(nm, top.pv, me);
     if (t) {
       let ms = []; try { ms = new Chess(nm).moves({ verbose: true }); } catch (e) { ms = []; }
-      for (const m of ms) { const u = m.from + m.to + (m.promotion || ''); if (m.to === t.sq && m.captured === t.piece && !accepted.some(a => sameMove(a, u)) && captureNet(nm, u) >= 2) accepted.push(u); }
+      for (const m of ms) {
+        const u = m.from + m.to + (m.promotion || '');
+        if (m.to !== t.sq || m.captured !== t.piece || accepted.some(a => sameMove(a, u)) || captureNet(nm, u) < 2) continue;
+        const own = lines.find(l => l.pv && sameMove(l.pv[0], u)); // the count looks at one square: a capture the search puts far below, or that lets him mate at once, is no threat
+        if ((own && topW - winFor(own, opp) > 15) || matesAtOnce(nm, u)) continue;
+        accepted.push(u);
+      }
     }
   }
   return { nm, real: R.real, why: R.why, move, pv: top.pv, loss: R.loss, at: R.at, mate: R.mate, cost: R.cost, type: R.type, accepted };

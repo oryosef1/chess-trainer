@@ -9,7 +9,7 @@ import { isLow, easyDrill, drillStart, EASY_DRILL_UNDER } from '../js/level.js';
 import { swapOf } from '../js/see.js';
 import { staticItem, swapRating, EASY_SWAP_FROM, swapChips } from '../js/swap.js';
 import { pzItem, pzRead, pzRec, pzPid, judgeMove } from '../js/conv.js';
-import { thrFacts, easyThrGame, easyThrItem, isEasyGame } from '../js/threat.js';
+import { thrFacts, threatAt, easyThrGame, easyThrItem, isEasyGame } from '../js/threat.js';
 import { typeSays } from '../js/thrtext.js';
 import { SWAP_STEPS, swapShape, threatShape, threatJudge, PUNISH_KINDS, numberSwaps } from '../tools/make_easy.mjs';
 
@@ -134,4 +134,10 @@ test('Punish his mistake: every easy one wins something real, and no other move 
   }
   spread(PUN.map(r => r[3]), 'punish');
   assert.equal(PUNISH_KINDS.length, 4);
+});
+
+test('His threats: a second capture counts as the threat only when it works (not one that is mated, or that the search refutes)', () => {
+  const acc = id => { const row = THR.find(r => r.id === id); return row && threatAt(easyThrGame(row), 1).accepted; };
+  for (const [id, only] of [['6KEHn', 'e4e3'], ['B9in1', 'h6g5']]) { const a = acc(id); if (a) assert.deepEqual(a, [only], id); }
+  assert.ok(THR.some(r => acc(r.id).length > 1), 'others keep their second answer');
 });
