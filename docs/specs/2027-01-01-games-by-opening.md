@@ -51,3 +51,5 @@ Browser test `e2e/byopening.mjs`: phone and computer, English and Hebrew, no gam
 - **Study / Learn it:** the link goes to an active tree of that colour with lines that end in this opening. "Learn it" goes to a gambit he can
   start, or (a starter profile) to "Choose your openings"; other profiles get no "Learn it", having no page that starts a tree.
 - **The last view** is a device setting (`prefs1.gamesView`). On a computer the page Games opens beside the list stays a game, as now.
+- **Measured** (Node on the Mac): 3,000 games with the sites' opening names into rows, 36 ms the first time and under 10 ms after. Games with no
+  name of their own (typed ones) are named from `data/openings.json`: 0.4 s for 3,000 such games, once a session (over the 50 ms; not sliced).
