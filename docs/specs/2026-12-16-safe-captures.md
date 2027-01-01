@@ -88,7 +88,7 @@ like a lost piece. On the first seed plus backup (234 games) 66 events are `hung
     capture and no retake are allowed, marked `free`, at most 25% of any session and of the static pool. Static ids
     `swap-p<n>` store `fen` and `uci`.
     Since 2027-01-01 every row also passes `tools/swap_check.mjs` (the whole board, not the square alone: no forced mate, the
-    material of the engine's line equals the count, the verdict agrees with the engine); `tools/swap_filter.mjs` drops the rest
+    material of the engine's line equals the count, every counted recapture is playable, the verdict agrees with the engine); `tools/swap_filter.mjs` drops the rest
     and adds Lichess puzzle positions that pass.
   - *Verified answer.* `net` and `seq` come from `swapOf`. Game items: the stored line after his capture must agree on
     material, `|lineNet - net| <= 1`, where `lineNet` is the material for him over the leading run of captures on the target square in

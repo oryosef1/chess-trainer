@@ -229,7 +229,7 @@ export const SETS = [
 ];
 
 // Sets whose review file is not complete yet: the test warns instead of failing.
-export const NOT_READ = new Set(['swaps', 'easy-swap', 'easy-threats']);
+export const NOT_READ = new Set(['swaps', 'easy-swap']);
 
 export const reviewFile = id => path.join(REVIEW_DIR, `${id}.json`);
 export const reviewOf = id => (fs.existsSync(reviewFile(id)) ? JSON.parse(fs.readFileSync(reviewFile(id), 'utf8')) : {});
@@ -267,7 +267,7 @@ export function sheet(set, { ids = null, todo = false, match = null, sample = 0 
   if (ids) items = all.filter(x => ids.includes(x.id));
   if (match) items = items.filter(x => new RegExp(match).test(x.id));
   if (todo && !set.sample) items = items.filter(x => !review[x.id] || review[x.id].h !== itemHash(x.item) || !review[x.id].ok);
-  const head = [`SET ${set.id}: ${set.what}`, `${items.length} of ${all.length} items${set.sample ? ` (a random sample; the file is read as poor if more than ${MAX_POOR(items.length)} are)` : ''}`,
+  const head = [`SET ${set.id}: ${set.what}`, `${items.length} of ${all.length} items${set.sample && !ids ? ` (a random sample; the file is read as poor if more than ${MAX_POOR(items.length)} are)` : ''}`,
     'For each: would a 1500 player who solved this have learned this lesson? Is the question clear, is every sentence true on the board?', ...(set.note ? [set.note] : []), ''];
   return head.concat(items.map(x => [
     `===== ${x.id}  [${itemHash(x.item)}]`, `Lesson: ${x.lesson}`,

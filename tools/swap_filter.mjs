@@ -1,6 +1,7 @@
 // Holds data/swaps.json to tools/swap_check.mjs: searches what is not stored yet, drops every row that fails, and fills the pool up again
 // from Lichess puzzle positions (data/puzzles.json, CC0) that pass the same check. tools/make_swaps.py ends with it.
-//   nice -n 15 node tools/swap_filter.mjs [--facts]      (--facts: only search and store the rows of both swap files)
+//   nice -n 15 node tools/swap_filter.mjs [--facts|--drop]   (--facts: only search and store the rows of both swap files;
+//                                                           --drop: remove the failing rows of both files, add nothing)
 // data/easy-swap.json has its own maker with the same check: node tools/make_easy.mjs swap
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -8,7 +9,7 @@ import { Chess } from '../lib/chess.js';
 import { swapOf } from '../js/see.js';
 import { uci } from './sfnode.mjs';
 import { looksReal } from './make_easy.mjs';
-import { NODES, key, loadStore, saveStore, engineFacts, swapFault, winPct } from './swap_check.mjs';
+import { NODES, key, loadStore, saveStore, engineFacts, recaptureFacts, swapFault, winPct } from './swap_check.mjs';
 
 const root = new URL('../', import.meta.url);
 const load = f => JSON.parse(readFileSync(new URL(f, root), 'utf8'));
@@ -23,10 +24,12 @@ async function pool(jobs, fn) {
   await Promise.all(engines.map(async e => { while (i < jobs.length) { const j = i++; await fn(jobs[j], e, j); } }));
 }
 async function facts(rows) {
-  const todo = rows.filter(r => !(key(r.fen, r.uci) in store));
+  const todo = rows.filter(r => { const f = store[key(r.fen, r.uci)]; return f === undefined || (f && !f.r); });
   let done = 0;
   await pool(todo, async (r, e) => {
-    store[key(r.fen, r.uci)] = await engineFacts(e, r.fen, r.uci);
+    const k = key(r.fen, r.uci);
+    if (store[k]) store[k].r = await recaptureFacts(e, r.fen, r.uci);
+    else store[k] = await engineFacts(e, r.fen, r.uci);
     if (++dirty % 20 === 0) saveStore(store);
     if (++done % 50 === 0) console.log('searched', done, 'of', todo.length);
   });
@@ -35,7 +38,20 @@ async function facts(rows) {
 
 const swaps = load('data/swaps.json');
 await facts([...swaps.items, ...load('data/easy-swap.json').items]);
-if (!process.argv.includes('--facts')) {
+if (process.argv.includes('--drop')) {
+  for (const f of ['data/swaps.json', 'data/easy-swap.json']) {
+    const file = load(f);
+    const items = file.items.filter(r => {
+      const why = swapFault(r.fen, r.uci, r.net, store[key(r.fen, r.uci)]);
+      if (why) console.log('drop', f, r.n, verdict(r.net), why);
+      return !why;
+    });
+    const count = v => items.filter(r => verdict(r.net) === v).length;
+    const stats = file.stats && { ...file.stats, kept: items.length, free: items.filter(r => r.free).length, wins: count('wins'), even: count('even'), loses: count('loses') };
+    writeFileSync(new URL(f, root), `{"about":${JSON.stringify(file.about)},${stats ? `"stats":${JSON.stringify(stats)},` : ''}"next":${file.next},"items":[\n${items.map(x => JSON.stringify(x)).join(',\n')}\n]}\n`);
+    console.log(f, file.items.length, '->', items.length, 'wins', count('wins'), 'even', count('even'), 'loses', count('loses'));
+  }
+} else if (!process.argv.includes('--facts')) {
   const why = {};
   const items = swaps.items.filter(r => {
     const f = swapFault(r.fen, r.uci, r.net, store[key(r.fen, r.uci)]);
