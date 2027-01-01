@@ -3,9 +3,10 @@
 //   CT_E2E=firstrun npm run e2e        (CT_FR='600,wrong' runs those parts only; CT_SHOTS=<folder> keeps the screenshots there)
 //   CT_BACKUP=<file> adds the check that a profile with a backup sees the app as before (CT_BASE=<a checkout of main> to compare with)
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { Chess } from '../lib/chess.js';
-import { launch, errors, noHorizontalScroll, visibleEnglish, SHOTS } from './helpers.mjs';
+import { launch, errors, noHorizontalScroll, visibleEnglish, SHOTS, openApp, loadBackup } from './helpers.mjs';
+import { serve } from './serve.mjs';
 
 const OUT = process.env.CT_SHOTS || join(SHOTS, 'firstrun');
 const HEADERS = { 'access-control-allow-origin': '*' };
@@ -258,5 +259,48 @@ export async function firstrun({ url, browser }) {
     check(`${d.tag}: the rating follows the new name`, got.rating === 600 && got.elos.every(e => e === 600), JSON.stringify(got));
     await d.screen('after-remove');
   });
+
+  // a profile that was there before: nothing of what it sees changes. CT_BACKUP: its backup file, read into memory only (never copied,
+  // and nothing of it is printed or photographed: only whether the pages are the same). CT_BASE: a checkout of main, served beside this one.
+  const { CT_BACKUP: backup, CT_BASE: baseDir, CT_FR: parts } = process.env;
+  if (backup && baseDir && (!parts || parts.split(',').includes('existing'))) {
+    const was = await serve({ root: resolve(baseDir) });
+    const PAGES = ['today', 'train', 'lessons', 'puzzles', 'endgames', 'openings', 'games', 'me', 'extras', 'settings', 'settings-games', 'settings-engine', 'tr-see'];
+    const see = async (server, v) => {
+      const { page, close } = await launch({ phone: v.phone, lang: v.lang, baseURL: server, browser });
+      const errs = errors(page);
+      await openApp(page, 'today');
+      await loadBackup(page, backup);
+      await page.waitForTimeout(4000);
+      const lessons = () => page.evaluate(() => JSON.stringify(window.__ct.S.meta.lessons || {}));
+      const before = await lessons(), seen = {};
+      const loaded = await page.evaluate(() => window.__ct.S.games.length > 20 && Object.keys(window.__ct.S.meta.lessons || {}).length > 0); // (a comparison of empty pages would say nothing)
+      for (const h of PAGES) {
+        await page.evaluate(x => { location.hash = x; }, h);
+        const read = () => page.evaluate(() => [...document.querySelectorAll('#view, nav')].map(e => e.innerText + '\n' + [...e.querySelectorAll('a[href]')].map(a => a.getAttribute('href')).join(' ')).join('\n'));
+        await page.waitForTimeout(1500);
+        let text = await read();
+        for (let i = 0; i < 20; i++) { await page.waitForTimeout(700); const next = await read(); if (next === text) break; text = next; }
+        seen[h] = text;
+      }
+      seen['lesson progress'] = before === await lessons() ? before : 'changed on the way';
+      const n = errs.list.filter(x => !/Failed to load resource/.test(x)).length;
+      await close();
+      return { seen, n, loaded };
+    };
+    for (const v of [{ phone: true, lang: 'en' }, { phone: false, lang: 'he' }]) {
+      const tag = `existing-${v.phone ? 'phone' : 'computer'}-${v.lang}`;
+      try {
+        const a = await see(was.url, v), b = await see(url, v);
+        check(`${tag}: the backup is in, with its games and lessons`, a.loaded && b.loaded);
+        for (const k of Object.keys(a.seen)) {
+          const x = a.seen[k].split('\n'), y = b.seen[k].split('\n'), differ = x.filter(l => !y.includes(l)).length + y.filter(l => !x.includes(l)).length;
+          check(`${tag}: ${k}: as before`, a.seen[k] === b.seen[k], `${differ} lines differ`);
+        }
+        check(`${tag}: no new errors`, b.n <= a.n, `${a.n} before, ${b.n} now`);
+      } catch (e) { check(`${tag}: ran`, false, e.message.split('\n')[0].slice(0, 120)); }
+    }
+    await was.close();
+  }
   return fails;
 }
