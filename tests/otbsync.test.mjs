@@ -10,6 +10,7 @@ import { pathToFileURL } from 'node:url';
 import * as OTB from '../js/otb.js';
 import * as MG from '../js/merge.js';
 import * as CO from '../js/coachopen.js';
+import { isWrong } from '../js/whois.js';
 const { mergeMeta, DEL_KEPT = 200 } = MG;
 import { savePendingGame, newestFirst } from '../js/sync.js';
 import { Chess } from '../lib/chess.js';
@@ -91,7 +92,7 @@ async function device(disk = new Map()) {
   delete globalThis.window; delete globalThis.document;
   const S = { meta: clone(server.get(APP)) ? store.unpackDoc(clone(server.get(APP))) : { v: 1 }, games: [], coachGames: [], queue: [], byId: {}, byRid: {}, cls: {}, labels: {}, labm: {}, skf: {}, reviews: {}, deck: {}, imported: new Set(), sync: { skip: new Map(), ready: null } };
   store.setBase(S.meta);
-  const names = { S, store, ...OTB, sameTyped: OTB.findSame, coachBeats: MG.coachBeats, otherGame: CO.otherGame, routes: [], go: () => {}, route: () => {}, saveMeta: () => store.saveMeta(S.meta).catch(() => {}),
+  const names = { S, store, ...OTB, isWrong, sameTyped: OTB.findSame, coachBeats: MG.coachBeats, otherGame: CO.otherGame, routes: [], go: () => {}, route: () => {}, saveMeta: () => store.saveMeta(S.meta).catch(() => {}),
     enqueue: list => { for (const g of list) { g.pending = true; S.queue.push(g); savePendingGame(g, { putPending: (c, id, d) => store.putPending(c, id, d).catch(() => ({ deferred: true })), byId: S.byId, skip: S.sync.skip }); } },
     QK: { todo: new Set() }, REST: { q: new Set() }, gameDoc: g => ({ ...g }), addGame: g => { g.rid ||= OTB.ridOf(g.id); S.byId[g.id] = g; S.byRid[g.rid] = g; S.games.push(g); },
     CLSV: 1, LABV: 1, nameGames: () => {}, relabelLater: () => {}, setSkill: () => {}, finishXP: () => {}, caroCheckGames: () => {}, surpriseScan: () => {}, showTyped: () => {}, restCheck: () => {},
