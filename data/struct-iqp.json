@@ -1226,7 +1226,7 @@
       "accept": [
        "d6d5"
       ],
-      "note": "The rook takes back, so the d-file stays open. The d5 rook and the g7 bishop hit d4, and the d2 rook is its only guard.",
+      "note": "The rook takes back, so the d-file stays half-open for your rooks. The d5 rook and the g7 bishop hit d4, and the d2 rook is its only guard.",
       "check": [
        [
         "after",

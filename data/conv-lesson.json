@@ -301,35 +301,147 @@
    ]
   },
   {
-   "key": "safe3",
+   "key": "safe4",
    "idea": 4,
-   "id": "33230718-f523-11f1-b87a-4389cf01000f",
-   "moveNo": 22,
+   "id": "385f7467-eb8a-11f1-af89-cba78e01000f",
+   "moveNo": 17,
    "me": "b",
-   "fen": "r4rk1/1R1bn1p1/2p1p2p/3pPp2/P2N1P2/R1b1B1P1/2P1K2P/8 b - - 1 22",
-   "prev": "Ra3",
-   "prevUci": "a1a3",
+   "fen": "r4rk1/1p4p1/p2b1n1p/3pp3/1P6/P1q4P/2P2PP1/1RBQ1RK1 b - - 1 17",
+   "prev": "Rb1",
+   "prevUci": "a1b1",
    "refute": [
-    "Bxd4",
-    "Rfd8",
-    "Bb6",
-    "c5"
+    "Qxd5+",
+    "Rf7",
+    "Qxe4",
+    "Rc8"
    ],
-   "played": "Bxd4",
-   "playedWin": 50.0,
+   "played": "Ne4",
+   "playedWin": 38.0,
    "accept": [
     {
-     "san": "Bc8",
-     "win": 88.2
+     "san": "Qc6",
+     "win": 93.8
+    },
+    {
+     "san": "Rac8",
+     "win": 94.1
+    },
+    {
+     "san": "Rfc8",
+     "win": 93.9
+    },
+    {
+     "san": "Rae8",
+     "win": 93.8
+    },
+    {
+     "san": "Qc7",
+     "win": 93.8
+    },
+    {
+     "san": "Qc4",
+     "win": 93.7
+    },
+    {
+     "san": "Kh8",
+     "win": 93.7
+    },
+    {
+     "san": "Rad8",
+     "win": 93.7
+    },
+    {
+     "san": "Rf7",
+     "win": 93.6
+    },
+    {
+     "san": "Bc7",
+     "win": 93.6
+    },
+    {
+     "san": "e4",
+     "win": 93.3
+    },
+    {
+     "san": "Bb8",
+     "win": 93.3
+    },
+    {
+     "san": "Qc8",
+     "win": 93.3
+    },
+    {
+     "san": "a5",
+     "win": 93.2
+    },
+    {
+     "san": "b5",
+     "win": 93.1
+    },
+    {
+     "san": "d4",
+     "win": 93.0
+    },
+    {
+     "san": "Kh7",
+     "win": 93.0
+    },
+    {
+     "san": "Rab8",
+     "win": 93.0
+    },
+    {
+     "san": "Rfe8",
+     "win": 92.9
+    },
+    {
+     "san": "Ra7",
+     "win": 92.6
+    },
+    {
+     "san": "Rfd8",
+     "win": 92.6
+    },
+    {
+     "san": "h5",
+     "win": 92.5
+    },
+    {
+     "san": "b6",
+     "win": 92.5
+    },
+    {
+     "san": "Be7",
+     "win": 92.5
+    },
+    {
+     "san": "Kf7",
+     "win": 92.3
+    },
+    {
+     "san": "Rfb8",
+     "win": 92.2
+    },
+    {
+     "san": "Qd4",
+     "win": 91.9
+    },
+    {
+     "san": "g6",
+     "win": 90.2
+    },
+    {
+     "san": "Ne8",
+     "win": 89.7
     }
    ],
    "line": [
-    "Bc8",
-    "Rb1",
-    "Ba5",
-    "Bd2",
-    "c5",
-    "Bxa5"
+    "Qc6",
+    "Rb3",
+    "Rac8",
+    "Rf3",
+    "Qc7",
+    "Rf5"
    ]
   },
   {

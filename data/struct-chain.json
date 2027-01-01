@@ -1895,17 +1895,15 @@
  "check": [
   {
    "key": "c1",
-   "fen": "1k1r2r1/pp3R1p/1qn1p3/3pP1bP/3P4/2N1BQ2/PP1R2P1/6K1 b - - 0 24",
-   "last": "f4f7",
-   "why": "Nxe5 takes the front pawn of the chain. If dxe5, Bxe3+ takes a bishop with check and hits the d2 rook. If Bf4 pins your knight, Ka8 steps out of the pin.",
-   "src": "master",
-   "title": "Nasuta vs Kosakowski, 2025",
-   "url": "https://lichess.org/broadcast/szansa-chess-open-2025/round-8/xmOP7Zid/hthcC08p",
+   "fen": "r1bqkb1r/pp1n1ppp/2n1p3/2ppP3/3P4/P1PB4/1P1N1PPP/R1BQK1NR b KQkq - 0 7",
+   "last": "a2a3",
+   "why": "cxd4 takes the base of the chain. If cxd4, your c6 knight takes on d4 next: his d2 knight blocks his queen.",
+   "book": true,
    "check": [
     [
      "piece",
-     "e5",
-     "P"
+     "c5",
+     "p"
     ],
     [
      "piece",
@@ -1914,31 +1912,25 @@
     ],
     [
      "piece",
-     "e3",
-     "B"
-    ],
-    [
-     "after",
-     "Nxe5 dxe5 Bxe3+",
-     "check"
-    ],
-    [
-     "after",
-     "Nxe5 dxe5 Bxe3+",
-     "attacks",
-     "e3",
-     "d2"
-    ],
-    [
-     "after",
-     "Nxe5 dxe5 Bxe3+",
-     "piece",
      "d2",
-     "R"
+     "N"
+    ],
+    [
+     "after",
+     "cxd4 cxd4",
+     "attacks",
+     "c6",
+     "d4"
+    ],
+    [
+     "after",
+     "cxd4 cxd4",
+     "nodefender",
+     "d4"
     ]
    ],
    "accept": [
-    "Nxe5"
+    "cxd4"
    ]
   },
   {

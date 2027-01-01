@@ -159,14 +159,14 @@ export const ENDGAMES = [
     ],
   },
   {
-    id: "rookpawn", hint: "stop the pawn with your rook (in front of it or behind it), bring your king, then take the pawn.", track: "Rook endings", name: "Rook against pawn",
+    id: "rookpawn", hint: "bring your king towards the pawn, stop the pawn with your rook, then take it.", track: "Rook endings", name: "Rook against pawn",
     idea: [
       "Rook against a pawn: the rook wins if your king can come back in time.",
-      "Stop the pawn with your rook (in front of it or behind it), bring your king closer, and take the pawn.",
+      "Bring your king towards the pawn, stop the pawn with your rook, and take it.",
       "If his king is next to the pawn and yours is far away, first cut his king off with the rook.",
     ],
     marks: ["d2"],
-    demo: { fen: '8/8/8/7k/8/8/3p4/R5K1 w - - 0 1', moves: 'g1f2 h5g4 a1d1 g4f4 d1d2', notes: ['Kf2: your king comes towards the pawn.', 'Black\'s king is too far away to help.', 'Rd1: the rook stands in front of the pawn and stops it.', 'His king can\'t reach the pawn in time.', 'Rxd2: the pawn falls. King and rook against king is a win.'] },
+    demo: { fen: '8/6K1/8/8/2kp4/8/8/7R w - - 0 1', moves: 'g7f6 d4d3 f6e5 c4c3 e5e4 d3d2 e4e3 c3c2 h1h2 c2b3 h2d2', notes: ['Kf6: your king runs to the pawn. Only this or Kg6 wins.', 'The pawn runs, with his king beside it.', 'Ke5: your king keeps coming.', 'His king helps the pawn forward.', 'Ke4: your king is close enough to stop the pawn.', 'The pawn is one step from a new queen.', 'Ke3: your king attacks the pawn.', 'His king defends it.', 'Rh2: the rook pins the pawn to his king, so it cannot queen.', 'His king steps away, and nothing guards the pawn.', 'Rxd2: the pawn falls. King and rook against king is a win.'] },
     positions: [
       {"fen": "8/8/8/8/4k3/8/3p4/R5K1 w - - 0 1", "task": "Win his pawn and keep the win.", "goal": {"type": "take", "max": 20}},
       {"fen": "8/8/8/8/2k5/3p4/8/6KR w - - 0 1", "task": "Win his pawn and keep the win.", "goal": {"type": "take", "max": 20}},
@@ -187,14 +187,14 @@ export const ENDGAMES = [
     ],
   },
   {
-    id: "ocb", hint: "put your king and bishop on the squares in front of his pawns, and just wait.", track: "Other endings", name: "Opposite-coloured bishops",
+    id: "ocb", hint: "put your king in front of his pawn, guard with your bishop from a distance, and just wait.", track: "Other endings", name: "Opposite-coloured bishops",
     idea: [
       "Opposite-coloured bishops: one bishop moves on light squares, the other on dark squares, so they can never fight each other.",
       "That makes these endings very drawish: you can often hold even a pawn or two down.",
-      "Put your king and bishop on the squares in front of his pawns (the blue squares) and just wait.",
+      "Put your king in front of his pawn (the blue square) and let your bishop guard from a distance. Then just wait.",
     ],
-    marks: ["e6", "f6"],
-    demo: { fen: '8/3bk3/8/4PP2/8/4BK2/8/8 b - - 0 1', moves: 'd7f5 e3c5 e7e6 f3f4 f5g6 c5d4 g6h5 d4c3 h5g6 f4g4 g6d3 c3d4 d3g6', notes: ['...Bxf5: first, take the loose pawn. Your bishop now guards the light squares.', 'Bc5+: White checks. His bishop can never touch the light squares.', '...Ke6: your king stands in front of the pawn, on a blue square.', 'White\'s king comes up.', '...Bg6: your bishop just waits.', 'White\'s bishop tries another way.', '', '', '...Bg6: just wait.', '', '', '', '...Bg6: White can\'t make progress. It is a draw.'] },
+    marks: ["e6"],
+    demo: { fen: '8/3bk3/8/4PP2/8/4BK2/8/8 b - - 0 1', moves: 'd7f5 e3c5 e7e6 f3f4 f5g6 c5d4 g6h5 d4c3 h5g6 f4g4 g6d3 c3d4 d3g6', notes: ['...Bxf5: first, take the loose pawn. Your bishop now guards the light squares.', 'Bc5+: White checks. His bishop can never touch the light squares.', '...Ke6: your king stands in front of the pawn, on a blue square.', 'White\'s king comes up.', '...Bg6: your bishop just waits.', 'White\'s bishop tries another way.', '...Bh5: your bishop waits on another square.', 'His bishop cannot touch your light squares.', '...Bg6: just wait.', 'His king tries the other side.', '...Bd3: your bishop goes far away and keeps watching.', 'His pawn cannot move: your king stands in front of it.', '...Bg6: White can\'t make progress. It is a draw.'] },
     positions: [
       {"fen": "8/3bk3/8/4PP2/8/4BK2/8/8 b - - 0 1", "color": "b", "task": "You are Black. Take the loose pawn, then hold the draw for 15 moves.", "goal": {"type": "draw", "max": 15}},
     ],

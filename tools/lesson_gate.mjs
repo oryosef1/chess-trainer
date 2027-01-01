@@ -58,7 +58,8 @@ export function board(fen, side) {
 // ---- the sets. An entry: { id, item, lesson, fen, side, ask, answers, why, more: [lines] }; `item` is what is hashed (the data as it is).
 const demoLine = (fen, moves, notes) => { const san = lineSan(fen, moves).split(' '); return [`line: ${san.join(' ')}`, ...(notes || []).map((n, k) => n && `  after ${san[k]}: ${n}`).filter(Boolean)]; };
 const course = (id, name, intro, steps) => steps.map((s, i) => ({
-  id: `${id}:${i}`, item: i === 0 && intro ? { ...s, intro } : s, // (the lesson's opening claim is read and hashed with its first step) lesson: `${name}. ${intro}`, fen: s.fen, side: s.me,
+  id: `${id}:${i}`, item: i === 0 && intro ? { ...s, intro } : s, // (the lesson's opening claim is read and hashed with its first step)
+  lesson: `${name}. ${intro}`, fen: s.fen, side: s.me,
   ask: s.ask || s.q || s.title || (s.t === 'sum' ? 'Remember' : ''),
   answers: s.accept ? s.accept : s.options ? s.options.map(o => `${o.ok ? '[right] ' : '[wrong] '}${o.t}`) : [],
   why: [].concat(s.why || [], s.text || [], s.points || []),
@@ -153,7 +154,7 @@ const struct = () => STRUCTS.flatMap(sid => {
   return out;
 });
 
-const models = () => read('models.json').flatMap(g => {
+const models = () => read('models.json').filter(g => !g.off).flatMap(g => {
   const key = `${g.kind}:${g.w}-${g.b}-${g.year}`, c = new Chess(), at = new Map(g.moments.map(m => [m.ply, m])), title = `${g.w} vs ${g.b}, ${g.year}`;
   const out = [{ id: `${key}:intro`, item: { intro: g.intro, outro: g.outro, introFacts: g.introFacts }, lesson: `Master game (${g.kind}): ${title}`, ask: 'Intro and ending', answers: [], why: [].concat(g.intro || [], g.outro || []), more: [`moves: ${g.san.join(' ')}`, `result ${g.result}`] }];
   g.san.forEach((san, ply) => {

@@ -199,19 +199,19 @@ export const LESSONS = [
   },
   {
     id: 'fourthree', level: 'practical', name: 'Rook and four against rook and three: how to hold', bar: 'Four pawns against three',
-    hint: 'keep your rook active, your king near your pawns, and do not push pawns or trade rooks.',
+    hint: 'set up f7, g6 and h5, then leave your pawns alone, keep your rook active and do not trade rooks.',
     rule: 'Active rook, king by your pawns, no rook trade.',
     take: 'In your games: a pawn down with all pawns on one side? Do not trade rooks, and keep yours active.',
     idea: [
       'Rook and four pawns against rook and three, all on the same side, is usually a draw, and you hold it with activity.',
       'Keep your rook active: on his second rank (your seventh), checking from the side or from behind, never tied to a pawn.',
-      'Keep your king close to your pawns, and do not push them: a pawn that moves is a pawn that can be attacked.',
+      'Put your pawns on f7, g6 and h5, then leave them alone and keep your king close to them.',
       'When he offers a trade of a pair of pawns, take it: with fewer pawns left, his extra pawn counts for less.',
       'Do not trade rooks: with fewer pieces his extra pawn counts for more.',
     ],
     demos: [
       { fen: '3r4/5pk1/6p1/7p/4P2P/5PP1/6K1/R7 w - - 0 1', me: 'b', verdict: 'draw', src: 'sf', moves: 'a1a3 d8d2 g2h3 d2e2 g3g4 h5g4 h3g4 e2g2 g4h3 g2g1',
-        notes: ['His rook goes to the third rank.', 'Rd2+: your rook jumps to his second rank with check. It is active.', 'His king steps forward.', 'Re2: your rook attacks the pawn on e4.', 'g4: he tries to break through.', 'hxg4+: take the pair of pawns: fewer pawns, fewer chances for him.', '', 'Rg2+: your rook checks along the g-file.', '', 'Rg1: the rook stays active, and the game is a draw.'] },
+        notes: ['Your pawns already stand on f7, g6 and h5. His rook goes to the third rank.', 'Rd2+: your rook jumps to his second rank with check. It is active.', 'His king steps forward.', 'Re2: your rook attacks the pawn on e4.', 'g4: he tries to break through.', 'hxg4+: take the pair of pawns: fewer pawns, fewer chances for him.', 'He takes back with his king.', 'Rg2+: your rook checks along the g-file.', 'His king steps back.', 'Rg1: the rook stays active, and the game is a draw.'] },
     ],
     practice: [
       { fen: '8/5pk1/6p1/7p/4P2P/r4PP1/6K1/1R6 w - - 0 1', me: 'b', verdict: 'draw', src: 'sf', goal: { type: 'holdsf', moves: 15, floor: -120 } },

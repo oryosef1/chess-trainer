@@ -560,7 +560,7 @@
    },
    {
     "t": "pick",
-    "fen": "4kb2/pp3ppp/2p1p3/8/3P4/8/PPP2PPP/4K3 b - - 0 1",
+    "fen": "r1bq1rk1/pp1nbppp/2p1pn2/8/3P4/3B1NN1/PPP1QPPP/R1B2RK1 b - - 5 9",
     "title": "Question 4",
     "q": "You are Black. Which pawn move fights back for room?",
     "check": [
@@ -573,10 +573,10 @@
      ],
      [
       "after",
-      "f5",
-      "nopawn_can_ever",
+      "e5 dxe5",
+      "attacks",
       "e5",
-      "b"
+      "f6"
      ]
     ],
     "options": [
@@ -586,9 +586,9 @@
       "why": "It hits d4, the pawn that gives White his room."
      },
      {
-      "t": "f5",
+      "t": "e5",
       "ok": false,
-      "why": "After it no black pawn can ever cover e5 again, so White gets that square."
+      "why": "His d4 pawn takes it, and then hits your f6 knight."
      },
      {
       "t": "a5",
@@ -1510,49 +1510,57 @@
    ]
   },
   {
-   "fen": "r1bqkb1r/p1p2ppp/1pn1pn2/8/2PP4/2N2N2/PP2BPPP/R1BQ1RK1 b kq - 1 8",
-   "last": "e1g1",
-   "end": 1795929524,
-   "note": "White has castled and has pawns on c4 and d4. Your king is still in the middle.",
+   "fen": "r2qk2r/pp1n1ppp/2pbpnb1/4N3/2PP4/3B2N1/PP3PPP/R1BQ1RK1 b kq - 2 10",
+   "last": "f3e5",
+   "book": true,
+   "note": "White has just put a knight on e5, close to your pieces. His d4 pawn holds it there.",
    "plans": [
     {
-     "t": "Bring a bishop out and get ready to castle.",
+     "t": "Swap off his knight on e5.",
      "ok": true,
-     "why": "Your king is still in the middle, so bring it to safety before anything else.",
-     "move": "Bd6"
-    },
-    {
-     "t": "Keep his bishop away from your knight first.",
-     "why": "After 8...h6 9.d5 hits your c6 knight at once: going to e7 would shut your f8 bishop in, and going back to b8 loses time.",
-     "move": "h6",
+     "why": "After dxe5 your bishop takes on e5, and you are a pawn up.",
+     "move": "Nxe5",
      "line": [
-      "h6",
-      "d5",
-      "Nb8"
+      "Nxe5",
+      "dxe5",
+      "Bxe5"
      ]
     },
     {
-     "t": "Bring out your other bishop first.",
-     "why": "After 8...Bb7 9.d5 hits your c6 knight and stands in the way of your new bishop, and after 9...Ne7 10.Qa4+ White is winning.",
-     "move": "Bb7",
+     "t": "Castle first.",
+     "why": "After O-O Bxg6 hxg6 the game is level: your chance to win a pawn is gone.",
+     "move": "O-O",
      "line": [
-      "Bb7",
-      "d5",
-      "Ne7",
-      "Qa4+"
+      "O-O",
+      "Bxg6",
+      "hxg6"
+     ]
+    },
+    {
+     "t": "Hit his centre with a pawn at once.",
+     "why": "After c5 Bf4 pieces come off and the game is level: your chance is gone.",
+     "move": "c5",
+     "line": [
+      "c5",
+      "Bf4",
+      "Qc7",
+      "Nxd7",
+      "Qxd7",
+      "Bxd6",
+      "Qxd6"
      ]
     }
    ],
    "accept": [
-    "Bd6"
+    "Nxe5"
    ],
-   "why": "Now you can castle next move, and your king gets out of the middle.",
-   "played": "h6",
+   "why": "Nxe5 swaps his strong knight and wins a pawn: after dxe5, your bishop takes on e5.",
+   "played": "O-O",
    "check": [
     [
      "piece",
-     "c4",
-     "P"
+     "e5",
+     "N"
     ],
     [
      "piece",
@@ -1561,34 +1569,15 @@
     ],
     [
      "piece",
-     "e8",
-     "k"
+     "d6",
+     "b"
     ],
     [
      "after",
-     "Bd6 d5",
+     "Nxe5 dxe5 Bxe5",
      "piece",
-     "c6",
-     "n"
-    ],
-    [
-     "after",
-     "h6 d5",
-     "attacks",
-     "d5",
-     "c6"
-    ],
-    [
-     "after",
-     "Bb7 d5",
-     "attacks",
-     "d5",
-     "c6"
-    ],
-    [
-     "after",
-     "Bb7 d5 Ne7 Qa4+",
-     "check"
+     "e5",
+     "b"
     ]
    ]
   },
@@ -2080,35 +2069,32 @@
   },
   {
    "key": "c3",
-   "fen": "2kr2r1/ppp2p1p/2bbpp2/3n4/3PB3/P1P1B3/1P1N1PPP/R4RK1 b - - 2 16",
-   "last": "d3e4",
-   "why": "Push f5 and drive off the e4 bishop. If it takes your knight, your c6 bishop takes back, and your bishops aim at his king.",
-   "end": 1796218786,
+   "fen": "rnbqkb1r/pp3ppp/2p1pn2/8/3P4/1P4N1/P1P2PPP/R1BQKBNR b KQkq - 0 6",
+   "last": "b2b3",
+   "why": "Check first with Bb4+. If he blocks with Bd2, Qxd4 wins the pawn: the bishop stands between his queen and d4.",
+   "book": true,
    "check": [
     [
      "after",
-     "f5",
-     "attacks",
-     "f5",
-     "e4"
+     "Bb4+",
+     "check"
     ],
     [
      "after",
-     "f5 Bxd5 Bxd5",
+     "Bb4+ Bd2",
      "attacks",
-     "d5",
-     "g2"
+     "d8",
+     "d4"
     ],
     [
      "after",
-     "f5 Bxd5 Bxd5",
-     "attacks",
-     "d6",
-     "h2"
+     "Bb4+ Bd2",
+     "nodefender",
+     "d4"
     ]
    ],
    "accept": [
-    "f5"
+    "Bb4+"
    ]
   },
   {
@@ -2251,28 +2237,31 @@
   },
   {
    "key": "c8",
-   "fen": "2kr3r/ppp5/2n1pp1b/3n3p/3P2p1/2P3BP/PP1N1PP1/1K1RN2R b - - 1 16",
-   "last": "f3e1",
-   "why": "Push h4: White's g3 bishop has to go back to h2, and then g3 shuts it in.",
-   "end": 1796556257,
+   "fen": "r2qkbnr/pp1n1pp1/2p1p2p/4N2P/3P4/3Q2N1/PPP2PP1/R1B1K2R b KQkq - 1 11",
+   "last": "f3e5",
+   "why": "Swap off the e5 knight with Nxe5. If dxe5, Qa5+ gives check and hits e5, so the pawn falls.",
+   "book": true,
    "check": [
     [
-     "after",
-     "h4",
-     "attacks",
-     "h4",
-     "g3"
+     "piece",
+     "e5",
+     "N"
     ],
     [
      "after",
-     "h4 Bh2 g3",
-     "piece",
-     "g3",
-     "p"
+     "Nxe5 dxe5 Qa5+",
+     "check"
+    ],
+    [
+     "after",
+     "Nxe5 dxe5 Qa5+",
+     "attacks",
+     "a5",
+     "e5"
     ]
    ],
    "accept": [
-    "h4"
+    "Nxe5"
    ]
   }
  ]
