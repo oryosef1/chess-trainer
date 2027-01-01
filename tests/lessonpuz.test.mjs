@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as PZ from '../js/puzzles.js';
 import { LESSONS } from '../js/lessons.js';
-import { read, detectIn, likeness, openingKind } from '../tools/puzzle_themes.mjs';
+import { read, detectIn, likeness, openingKind, lastLook } from '../tools/puzzle_themes.mjs';
 import { PER_LESSON, REFUSED } from '../tools/puzzle_lessons.mjs';
 
 const { lessonTargets, pickLesson, LESSON_WINDOW } = PZ;
@@ -66,6 +66,10 @@ test('"Tricks in the opening" is a mix: mates are at most half', () => {
   const kinds = listed('opening').map(id => openingKind(read(ROWS.get(id))));
   assert.ok(kinds.filter(k => k === 'mate').length * 2 <= kinds.length);
   for (const k of ['f7', 'pin', 'loose', 'fork']) assert.ok(kinds.includes(k), k);
+});
+
+test('none that the last look takes out is listed', () => {
+  for (const L of THEMED) for (const id of listed(L.theme)) assert.equal(lastLook(L.theme, read(ROWS.get(id))), '', `${L.id} ${id}`);
 });
 
 test('no lesson can pick a puzzle outside its checked list', () => {
@@ -134,4 +138,10 @@ test('a theme with nothing near his rating still gives its closest puzzles', () 
 
 test('the drills made from puzzles hold none that was taken out as wrong', () => {
   for (const f of ['conv-pz', 'easy-punish']) assert.deepEqual(json(f).items.map(r => r[0]).filter(id => !ROWS.has(id)), [], f);
+});
+
+test('every name, idea and pattern of the lessons has its Hebrew', async () => {
+  const { loadHe, hasHebrew } = await import('../js/i18n.js'); await loadHe();
+  const words = LESSONS.flatMap(L => [L.name, ...(L.idea || []), ...(L.theme ? [`White to move: ${PZ.lessonThemeName(L.theme)}. Find the best move.`] : [])]);
+  assert.deepEqual(words.filter(s => !hasHebrew(s)), []);
 });

@@ -800,3 +800,25 @@ export function detectIn(theme, A) {
   return null;
 }
 export const detect = (theme, row) => detectIn(theme, read(row));
+
+/* ---------- the last look ---------- */
+// What a reader found too thin in four lessons. Applied to the lists after they are picked (tools/puzzle_lessons.mjs), so that what is dropped is
+// not replaced by a puzzle nobody has read. -> why this one goes, or ''
+export function lastLook(theme, A) {
+  const mine = A.m.filter((y, j) => !(j % 2)), x = A.m[0];
+  if (theme === 'advancedPawn') {
+    const pawn = mine.filter(y => y.piece === 'p');
+    if (pawn.length === 1 && pawn[0] === x && x.promotion === 'q' && !x.captured && !(A.mate && A.m.length === 1) && !attackers(A.P[1], x.to, A.him).length) return 'a free promotion, nothing to see';
+    if (A.end.isStalemate() || A.end.isInsufficientMaterial()) return 'it ends in a draw';
+  }
+  // the decoyed king is mated back on the square it came from: the lure was not the point
+  if (theme === 'attraction' && A.mate && A.m[1]?.piece === 'k' && kingOf(A.end, A.him) === A.m[1].from) return 'mated where it started';
+  if (theme === 'doubleCheck' && !A.mate) {
+    if (!D.doubleCheck(A, 0)) return 'the double check comes second and does not mate';
+    if (mine.slice(1).some(y => !y.captured && !y.promotion && !/[+#]/.test(y.san)) || (A.m[2] && D.fork(A, 2))) return 'a quiet move or a fork wins, not the double check';
+  }
+  // a king that never moves and has two of its own men beside it is boxed in, not open
+  if (theme === 'exposedKing' && !A.m.some((y, j) => j % 2 && y.piece === 'k') &&
+    attacks(A.P[0], kingOf(A.P[0], A.him)).filter(q => A.P[0].get(q)?.color === A.him).length >= 2) return 'a boxed-in king that never moves';
+  return '';
+}
