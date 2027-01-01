@@ -1,0 +1,248 @@
+{
+ "breakthrough:idea": {
+  "h": "82570b9730326e8d",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "breakthrough:p0": {
+  "h": "007d73d9995a71cc",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "breakthrough:p1": {
+  "h": "a5e7ddd7c864f1db",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "hold:idea": {
+  "h": "748c4890733afc0d",
+  "ok": true,
+  "by": "reader-6",
+  "note": ""
+ },
+ "hold:p0": {
+  "h": "7b2f968a4344c40e",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "hold:p1": {
+  "h": "e43cbdb3d79c8ea3",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "hold:p2": {
+  "h": "4fb8951db7180341",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "keysq:idea": {
+  "h": "12076909324d443b",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "keysq:p0": {
+  "h": "002d1f72bf086b65",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "keysq:p1": {
+  "h": "88ecadeb17097c98",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "lucena:idea": {
+  "h": "ac2109db0ce2d536",
+  "ok": true,
+  "by": "reader-6",
+  "note": ""
+ },
+ "lucena:p0": {
+  "h": "fcd9a1fe01a190ac",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "lucena:p1": {
+  "h": "9ddd9730963ccea6",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "ocb:idea": {
+  "h": "3952c1c24473ad22",
+  "ok": true,
+  "by": "reader-main",
+  "note": ""
+ },
+ "ocb:p0": {
+  "h": "05079b7471ac3f14",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "opposition:idea": {
+  "h": "c2e7b5fefd636fac",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "opposition:p0": {
+  "h": "48f0664ab64e2779",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "opposition:p1": {
+  "h": "ddcf6ac24f27cc7d",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "outside:idea": {
+  "h": "6dc2370153300d9f",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "outside:p0": {
+  "h": "e181c6c4dda0ba70",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "outside:p1": {
+  "h": "0426d9ee5e391eef",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "philidor:idea": {
+  "h": "3c125b871cd73e5d",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "philidor:p0": {
+  "h": "d10461746360b028",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "philidor:p1": {
+  "h": "8695b3f339397f39",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "qmate:idea": {
+  "h": "2dc7bdc0b8afee04",
+  "ok": true,
+  "by": "reader-6",
+  "note": ""
+ },
+ "qmate:p0": {
+  "h": "8609a75360f4d050",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "qmate:p1": {
+  "h": "1c782173cec5ea93",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "qpawn:idea": {
+  "h": "9c385a815d48cb30",
+  "ok": true,
+  "by": "reader-6",
+  "note": ""
+ },
+ "qpawn:p0": {
+  "h": "c2d291086ff30556",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "qpawn:p1": {
+  "h": "2f7c5bb11d06b3a5",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "rmate:idea": {
+  "h": "bf18bd6da32c1721",
+  "ok": true,
+  "by": "reader-6",
+  "note": ""
+ },
+ "rmate:p0": {
+  "h": "ec2b90eecf99bb69",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "rmate:p1": {
+  "h": "808dfc40ad36bd83",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "rookbehind:idea": {
+  "h": "564f685edecd1410",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "rookbehind:p0": {
+  "h": "10dba1a931465204",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "rookpawn:idea": {
+  "h": "433cb09481819d0a",
+  "ok": true,
+  "by": "reader-main",
+  "note": ""
+ },
+ "rookpawn:p0": {
+  "h": "ed0608d9685a6a46",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "rookpawn:p1": {
+  "h": "8036a164f388484b",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "square:idea": {
+  "h": "498ccbf04ef325c8",
+  "ok": true,
+  "by": "reader-6",
+  "note": ""
+ },
+ "square:p0": {
+  "h": "c169cfb85ef72580",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "square:p1": {
+  "h": "f502c26c82860dc2",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ }
+}

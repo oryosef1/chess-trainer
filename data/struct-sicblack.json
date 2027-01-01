@@ -141,7 +141,7 @@
     "title": "Keep the dark bishop",
     "text": [
      "White's bishop on h6 wants to be traded for yours.",
-     "Step back to h8 and keep your bishop.",
+     "Step back to h8 and keep your bishop. If White takes on g4, Nxe4 wins for you.",
      "If you take on h6, White's queen comes to h6, close to your king, and you are lost."
     ],
     "arrows": [
@@ -744,7 +744,7 @@
       "accept": [
        "c4c3"
       ],
-      "note": "Give your rook for the c3 knight. White's pawns in front of the king are broken up.",
+      "note": "Give your rook for the c3 knight. After bxc3 White's pawns in front of the king are broken up.",
       "check": [
        [
         "after",
@@ -979,7 +979,7 @@
       "accept": [
        "d7e5"
       ],
-      "note": "Your knight jumps to e5, in the middle of the board. It hits the queen.",
+      "note": "Your knight jumps to e5, in the middle, and hits the queen. Taking on e7 first is worse: after Rxe7 comes Nf5.",
       "check": [
        [
         "after",
@@ -1930,7 +1930,7 @@
    "key": "c3",
    "fen": "5rk1/1b1nbppp/p1rpp3/qp4P1/4PP1P/P1N1B3/1PPQ4/1K1R1B1R b - - 2 16",
    "last": "c1b1",
-   "why": "Give your rook for the c3 knight. If White takes back with the queen, trade queens. Then your b7 bishop takes the e4 pawn.",
+   "why": "Give your rook for the c3 knight. If White takes back with the queen, trade queens, and your b7 bishop takes the e4 pawn. If bxc3 instead, his king loses its pawns.",
    "src": "master",
    "title": "Muzychuk vs Rakhmangulova, 2023",
    "url": "https://lichess.org/broadcast/fide-world-cup-2023-womens-section/round-2-game-2/13UeYgjd/1OeiG8Fa",
@@ -2043,7 +2043,7 @@
    "key": "c7",
    "fen": "r2q1rk1/1b1npp1p/p2p1npQ/3N4/1p1NP1P1/7P/PPP2PB1/2KR3R b - - 1 14",
    "last": "c3d5",
-   "why": "e5 hits the d4 knight. If it steps back, your b7 bishop can take the knight on d5.",
+   "why": "e5 hits the d4 knight. If it jumps to f5, your g6 pawn takes it. If it steps back, your b7 bishop can take the knight on d5.",
    "src": "master",
    "title": "Nigmatov vs Kulaots, 2025",
    "url": "https://lichess.org/broadcast/fagernes-international-autumn-2025--gm/round-5/EQZ0dvfH/D5XqTAaO",

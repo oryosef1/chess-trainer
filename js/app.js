@@ -5820,7 +5820,7 @@ function vTree(T, { show = '' } = {}) {
 async function mastersRow(T, trees, room) {
   const box = $('#opmasters'), all = await loadModels(); if (!box.isConnected) return;
   // (the games his side won first: the Najdorf game Black won is on White's page too, to see what Black wants)
-  const of = all.flatMap((m, i) => { const t = trees.find(x => x.key === (MODEL_KINDS[m.kind] || {}).tree); return t && SP.reachesTree(t, m.san) ? [{ i, lost: m.winner !== t.side }] : []; })
+  const of = all.flatMap((m, i) => { const t = trees.find(x => x.key === (MODEL_KINDS[m.kind] || {}).tree); return t && !m.off && SP.reachesTree(t, m.san) ? [{ i, lost: m.winner !== t.side }] : []; })
     .sort((a, b) => a.lost - b.lost).map(x => x.i);
   if (!of.length) return;
   const s = SW.mastersState(of, S.meta.models);
@@ -7174,7 +7174,8 @@ function tradeStep(list, i, right) {
     if (ok) { right++; sfx.good(); addXP(6, 'endgame decision'); } else sfx.bad();
     paceTick();
     const pawnsTxt = x.pawnDiff > 0 ? `you are ${x.pawnDiff === 1 ? 'a pawn' : x.pawnDiff + ' pawns'} up` : x.pawnDiff < 0 ? `you are ${-x.pawnDiff === 1 ? 'a pawn' : -x.pawnDiff + ' pawns'} down` : 'the pawns are equal';
-    bsSet(view, ok ? 'right' : 'wrong', { say: x.yes ? `Trade: the pawn ending is ${cpWords(x.tradeEval)}.` : `Keep the pieces: the pawn ending is only ${cpWords(x.tradeEval)}.` });
+    // later: the winning move trades pieces too, a move or a few later, so "keep them" would be the wrong word
+    bsSet(view, ok ? 'right' : 'wrong', { say: x.yes ? `Trade: the pawn ending is ${cpWords(x.tradeEval)}.` : x.later ? `Not yet: if you trade now, the pawn ending is only ${cpWords(x.tradeEval)}. ${x.altSan} is much stronger.` : `Keep the pieces: the pawn ending is only ${cpWords(x.tradeEval)}.` });
     $('#why').innerHTML = moreBox(`<div class="helpbox ${ok ? '' : 'warn'}"><div id="sd"></div>
       <p><span>After the trade ${pawnsTxt}.</span> <span>${x.yes ? 'The engine\'s line shows how to win it.' : x.tradeEval < -150 ? 'The pawn ending is lost for you.' : `The pawn ending is only a draw${x.pawnDiff > 0 ? ', even a pawn up' : ''}.`}</span> <span>The line: ${esc(x.tradeLine.join(' '))}.</span></p>
       ${x.yes ? '' : `<p><b>Better: ${esc(x.altSan)}</b> <span>(<span>${cpWords(x.altEval)}</span>).</span> <span>Line: ${esc(x.altLine.join(' '))}.</span></p>`}</div>`);
@@ -7702,17 +7703,17 @@ const MODEL_KINDS = {
 // Master games, a row of the Structures page (#structure, js/structui.js): the next one, then all of them by pawn structure
 async function vModels() {
   const all = await loadModels(); if (location.hash !== '#models') return;
-  const done = S.meta.models || {}, next = all.findIndex((m, i) => done[i] == null);
-  const kinds = [...new Set(all.map(m => m.kind))];
+  const done = S.meta.models || {}, on = all.map((m, i) => [m, i]).filter(([m]) => !m.off), next = on.find(([, i]) => done[i] == null)?.[1];
+  const kinds = [...new Set(on.map(([m]) => m.kind))];
   // the players' names stay as they are in Hebrew
   const vs = m => `<bdi data-notr>${esc(m.w)}</bdi> <span>vs</span> <bdi data-notr>${esc(m.b)}</bdi>`;
   const row = ([m, i]) => GU.rowHtml({ href: `#model-${i}`, title: vs(m), sub: `${m.year && m.year !== '????' ? esc(m.year) + ' · ' : ''}${m.result} · ${m.moments.length} key moments`, side: done[i] != null ? `${done[i]}/${m.moments.length}` : '' });
-  const folds = kinds.map(k => { const of = all.map((m, i) => [m, i]).filter(([m]) => m.kind === k);
+  const folds = kinds.map(k => { const of = on.filter(([m]) => m.kind === k);
     return LU.foldHtml({ k: 'md-' + k, title: MODEL_KINDS[k].name, side: `${of.filter(([, i]) => done[i] != null).length}/${of.length}`, open: foldOpen('md-' + k), body: `<p class="note">${esc(MODEL_KINDS[k].idea)}</p>${GU.listHtml(of.map(row))}` }); }).join('');
   const m = all[next];
   underLearn({ page: 'mastergames', title: 'Master games', backLabel: trNow('Back'),
     main: m ? { label: 'Play the next master game', why: vs(m) } : null,
-    body: `<p class="note">Each game shows one structure or one opening. Play through it and guess the winner's move at the key moments.</p><p class="note">${Object.keys(done).length} of ${all.length} played</p>${folds}` });
+    body: `<p class="note">Each game shows one structure or one opening. Play through it and guess the winner's move at the key moments.</p><p class="note">${on.filter(([, i]) => done[i] != null).length} of ${on.length} played</p>${folds}` });
   wireBackTo('structure');
   wireMain(m && (() => go('model-' + next)));
 }
@@ -7721,7 +7722,7 @@ const broadcastCredit = url => { if (!/^https:\/\/lichess\.org\/broadcast\//.tes
 // `from`: opened from the structure of the week ('week', or a structure's id), or from an opening's page ('op' and its tree):
 // leaving and finishing go back there
 async function vModel(idx, from, tree) {
-  const all = await loadModels(); const m = all[+idx]; if (!m) return go('models');
+  const all = await loadModels(); const m = all[+idx]; if (!m || m.off) return go('models');
   if (location.hash !== '#model-' + [idx, from, tree].filter(x => x != null).join('-')) return;
   const op = from === 'op' && TREES[tree];
   const back = op ? op.route : !from ? 'models' : from === 'week' ? 'structure' : 'structure-' + from;
@@ -12293,7 +12294,7 @@ async function seedOppReady() {
 }
 // a master game's title, "White vs Black, 1909": each name isolated and kept as written, "vs" a word of its own (Hebrew: "נגד")
 const vsTitle = t => { const m = /^(.+?) vs (.+?)(, \d{4})?$/.exec(t); return m ? `<bdi data-notr>${esc(m[1])}</bdi> <span>vs</span> <bdi data-notr>${esc(m[2])}</bdi>${m[3] || ''}` : `<bdi data-notr>${esc(t)}</bdi>`; };
-const srcLine2 = x => x.src === 'master' ? `From ${vsTitle(x.title)}` : ownGames() && mineOpp(x) ? `From your game against <span data-notr>${esc(mineOpp(x))}</span>` : 'From a real game';
+const srcLine2 = x => x.src === 'master' ? `From ${vsTitle(x.title)}` : x.book ? 'From a known opening' : ownGames() && mineOpp(x) ? `From your game against <span data-notr>${esc(mineOpp(x))}</span>` : 'From a real game';
 /* ---- what does he want? spot the threat, then stop it ---- */
 async function vThreatLesson(L) {
   const all = (await loadL2()).threat || []; if (location.hash !== '#lesson-' + L.id) return;

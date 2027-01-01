@@ -1,0 +1,1790 @@
+{
+ "carlsbad:check:c1": {
+  "h": "3e352594f9da8196",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:check:c2": {
+  "h": "8d2ce027ef7e0cfc",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:check:c3": {
+  "h": "9cb29e1b326661f0",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:check:c4": {
+  "h": "60fa4293f9aad213",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:check:c5": {
+  "h": "13ad33ba69a05f07",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "carlsbad:check:c6": {
+  "h": "73be335c79358ac4",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:check:c7": {
+  "h": "cd919e5d6f7b1466",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "carlsbad:check:c8": {
+  "h": "406c5d7eafe74d76",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:d2:0:32": {
+  "h": "e762edb01965213f",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:d2:0:34": {
+  "h": "2b90200a4011878a",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:d2:0:36": {
+  "h": "cf903b25fcfbc703",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:d2:0:38": {
+  "h": "30a49ba9374ea82a",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:d2:0:42": {
+  "h": "4a1dad30992b97c8",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:d3:0:29": {
+  "h": "a14138477fdf438b",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:d3:0:31": {
+  "h": "20900215eb838a54",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:d3:0:35": {
+  "h": "923fa6c209477027",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "carlsbad:d3:0:41": {
+  "h": "cc8c82d51c653410",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:d3:0:43": {
+  "h": "b552e304fc92af39",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:d3:0:45": {
+  "h": "61b03c7f077127cb",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:d3:1:33": {
+  "h": "0e45c7b3d0e2459b",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:d3:1:35": {
+  "h": "26d58abef043f63c",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:d3:1:37": {
+  "h": "6ad20cc32877756e",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:d3:1:39": {
+  "h": "032b67a681094460",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:day1:0": {
+  "h": "df53ddadfbd9ed5b",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:day1:1": {
+  "h": "49f7106d9e540505",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:day1:10": {
+  "h": "cd18f2d7f8d0c2c3",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:day1:11": {
+  "h": "a6b1f4cba8b0bade",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:day1:12": {
+  "h": "af3ddb425c146ddd",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:day1:13": {
+  "h": "8ed18c0a7d2f6d54",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:day1:14": {
+  "h": "fb382369cc9a434b",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:day1:2": {
+  "h": "3820175f1034693b",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:day1:3": {
+  "h": "2f26edefb98c9576",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:day1:4": {
+  "h": "bfca52237b25586d",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:day1:5": {
+  "h": "6da2920e9d1c55c8",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "carlsbad:day1:6": {
+  "h": "5c87d52734bbb8ee",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "carlsbad:day1:7": {
+  "h": "12aee91c42414d1b",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:day1:8": {
+  "h": "a862f272587f4aaa",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:day1:9": {
+  "h": "ac765df7d5ad19bf",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:day4:0": {
+  "h": "3b5e7d03bb6dd5fb",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "carlsbad:day4:1": {
+  "h": "52e86711c4e1aab5",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:day4:2": {
+  "h": "561bb128773f7a8a",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:day4:3": {
+  "h": "7f7098dc8d0bdebd",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:day4:4": {
+  "h": "7e84d413f1527036",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:day4:5": {
+  "h": "2d6c9b02003d907e",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:day5": {
+  "h": "15bed8d7aaeab261",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "carlsbad:day6": {
+  "h": "7915c2b3ba36afe9",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:check:c1": {
+  "h": "173ed394038e075e",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:check:c2": {
+  "h": "0be21afe92aa84f2",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "caro:check:c3": {
+  "h": "2b323bb25716b68b",
+  "ok": true,
+  "by": "reader-main",
+  "note": ""
+ },
+ "caro:check:c4": {
+  "h": "7b3bf4691d7dfdde",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:check:c5": {
+  "h": "1a82ef015f624c47",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:check:c6": {
+  "h": "1c1a454c860ac94b",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:check:c7": {
+  "h": "ea364ab1537a8ad2",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:check:c8": {
+  "h": "6da0e21d4b2a0d9f",
+  "ok": true,
+  "by": "reader-main",
+  "note": ""
+ },
+ "caro:d2:0:16": {
+  "h": "1fae0303dbd42f3a",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:d2:0:20": {
+  "h": "5ffdea2a541eb240",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:d2:0:30": {
+  "h": "cf9fa6fdf205a63b",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:d2:0:34": {
+  "h": "c5d93e2ea88ade13",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:d2:0:36": {
+  "h": "19524072e1ca0c84",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:d2:0:38": {
+  "h": "ad8377a09058fe0e",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:d2:0:40": {
+  "h": "4376d9557c721b74",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:d3:0:17": {
+  "h": "00e1acaca73e0c5d",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:d3:0:21": {
+  "h": "67ab455a8d29bda9",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:d3:0:31": {
+  "h": "81172f2267df783f",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:d3:0:35": {
+  "h": "c4e3b0a1ebfb9abd",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:d3:0:37": {
+  "h": "a0f82a7fdbce5726",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:d3:0:69": {
+  "h": "172205cf72c4c6bb",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:d3:0:77": {
+  "h": "6c9211b0d9211880",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "caro:d3:1:17": {
+  "h": "688261849c2d6c99",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:d3:1:19": {
+  "h": "ed9015306ae5ccac",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:d3:1:21": {
+  "h": "13e7e3b6850ae68b",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:d3:1:23": {
+  "h": "2bcb1b3acafdd319",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:d3:1:27": {
+  "h": "3c4570c54688a9f0",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:d3:1:33": {
+  "h": "ad353f9fb2601529",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:d3:1:37": {
+  "h": "d18acb73aef2517f",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:day1:0": {
+  "h": "e8c5a0ee91755d60",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:day1:1": {
+  "h": "845256d59ebd1c6b",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:day1:10": {
+  "h": "8c35f5c63c08cbf0",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "caro:day1:11": {
+  "h": "60ccc2310ab7b2dd",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:day1:12": {
+  "h": "dae1601d029d16c7",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "caro:day1:13": {
+  "h": "edcf8d8d2656434e",
+  "ok": true,
+  "by": "reader-main",
+  "note": ""
+ },
+ "caro:day1:2": {
+  "h": "59f439b8f8644a2a",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:day1:3": {
+  "h": "d3183567a62e54c7",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:day1:4": {
+  "h": "c8759eff7f6fa093",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:day1:5": {
+  "h": "951cc1400c703b3e",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:day1:6": {
+  "h": "fb8ad39dfd3c2c7c",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:day1:7": {
+  "h": "842e194abf7f655f",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:day1:8": {
+  "h": "786b947e903449da",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:day1:9": {
+  "h": "770de1e0e507f458",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:day4:0": {
+  "h": "f8d06e1b20e125c1",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:day4:1": {
+  "h": "312a5fbbe3b663eb",
+  "ok": true,
+  "by": "reader-main",
+  "note": ""
+ },
+ "caro:day4:2": {
+  "h": "8969dbd251b6fbec",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:day4:3": {
+  "h": "307fd763ed51834b",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:day4:4": {
+  "h": "f1ed1bcccb595523",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:day4:5": {
+  "h": "7f57264f03cbbbf5",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:day5": {
+  "h": "2009e6a7c1cd6132",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "caro:day6": {
+  "h": "80ca870d1735727c",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:check:c1": {
+  "h": "70e997657a0ffb32",
+  "ok": true,
+  "by": "reader-main",
+  "note": ""
+ },
+ "chain:check:c2": {
+  "h": "9607d2feddb1d658",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:check:c3": {
+  "h": "32b76461429d44c6",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:check:c4": {
+  "h": "7a9ab51267ca549d",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "chain:check:c5": {
+  "h": "31b67b0f0892498c",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "chain:check:c6": {
+  "h": "794cf8720457ab0b",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:check:c7": {
+  "h": "c7f199b99136d679",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "chain:check:c8": {
+  "h": "b2b7769e2ebc95b1",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:d2:0:24": {
+  "h": "0508ffa8881d7abc",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:d2:0:26": {
+  "h": "11bb4352105d16f8",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:d2:0:44": {
+  "h": "b54c2489dbbd29bc",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:d2:0:48": {
+  "h": "1ecca8b7c158b4f3",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:d2:0:52": {
+  "h": "7261b1f2d1c68859",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:d2:0:54": {
+  "h": "e5be61d930f66d6c",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:d2:0:56": {
+  "h": "ff115b903ba5c74d",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:d3:0:11": {
+  "h": "5a6ff3a20a4cbe96",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:d3:0:19": {
+  "h": "24c89ee7a9270dad",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:d3:0:27": {
+  "h": "87ae970e9f43d54c",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:d3:0:33": {
+  "h": "fe2dd572eb3e0566",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:d3:0:35": {
+  "h": "6324bd4f31aad91a",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:d3:0:41": {
+  "h": "f70dd516b45cba89",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:d3:0:49": {
+  "h": "3fe2e3121f273897",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:d3:1:13": {
+  "h": "bbed37e2f8fb4c6a",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:d3:1:15": {
+  "h": "06b52271a71b34ad",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:d3:1:17": {
+  "h": "7a88beb8be3a47e4",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:d3:1:25": {
+  "h": "6a928a58d8544391",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:d3:1:29": {
+  "h": "94f5b64f24d2165e",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:d3:1:45": {
+  "h": "70d9d209232e22c0",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:d3:1:53": {
+  "h": "f116afdde836014e",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:day1:0": {
+  "h": "bb1eab52f59daacb",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "chain:day1:1": {
+  "h": "addafa13553e791e",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:day1:10": {
+  "h": "6daca7ead4bdfcd1",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "chain:day1:11": {
+  "h": "b0b711382961f6cb",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:day1:12": {
+  "h": "616f1cf51d579cde",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:day1:13": {
+  "h": "005769d391fc4260",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:day1:14": {
+  "h": "1f5f380c40918ce4",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:day1:15": {
+  "h": "26d93508fb231eaf",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:day1:2": {
+  "h": "958b593ee37e2743",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:day1:3": {
+  "h": "0376717e4e487f1d",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:day1:4": {
+  "h": "98080a7b378ea050",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:day1:5": {
+  "h": "8ccd4bfa67a16810",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:day1:6": {
+  "h": "5374d127dca5a8c4",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:day1:7": {
+  "h": "ad725e549e7714bc",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:day1:8": {
+  "h": "d5a70199fe9fba4c",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:day1:9": {
+  "h": "37a45076da438524",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:day4:0": {
+  "h": "99a9c35e6ba73f08",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:day4:1": {
+  "h": "4e7557bb0e61ec42",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:day4:2": {
+  "h": "07f5f88dc097d388",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:day4:3": {
+  "h": "8e6232850ecc7ec6",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:day4:4": {
+  "h": "fc7791ef25556d2a",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:day4:5": {
+  "h": "39f9f63ea7ee11fa",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:day5": {
+  "h": "923937a836acb4d2",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "chain:day6": {
+  "h": "5cc8292d8f5f200c",
+  "ok": true,
+  "by": "reader-3",
+  "note": ""
+ },
+ "iqp:check:c1": {
+  "h": "daa319c9bfbc137f",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:check:c2": {
+  "h": "b01bbd4cd0d4a029",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:check:c3": {
+  "h": "554da2e6c2010a04",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:check:c4": {
+  "h": "fcef9f292db00447",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:check:c5": {
+  "h": "526a5200eefab54d",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "iqp:check:c6": {
+  "h": "695c1a827615cfbc",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:check:c7": {
+  "h": "73acb966f8f08a2e",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "iqp:check:c8": {
+  "h": "16b1d3a1bac5b15f",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:d2:0:20": {
+  "h": "f2f28a71243f1c5d",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "iqp:d2:0:24": {
+  "h": "83b280ca8131d806",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:d2:0:28": {
+  "h": "c22ee6d94a5e3f86",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:d2:0:30": {
+  "h": "732425189cbfd35b",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:d2:0:32": {
+  "h": "11162a4706c1ec21",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:d2:0:36": {
+  "h": "e1668436bad9eca6",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:d2:0:42": {
+  "h": "8f6102a4735ae735",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "iqp:d2:0:48": {
+  "h": "5f0bb728e9412650",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:d3:0:25": {
+  "h": "037a122355edb024",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:d3:0:27": {
+  "h": "bdbc6721033714f0",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:d3:0:39": {
+  "h": "4090cf602b3f6b5d",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:d3:0:47": {
+  "h": "d10b9ba0bbb04d05",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:d3:0:49": {
+  "h": "3505671688f2713d",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "iqp:d3:0:51": {
+  "h": "3a33cdd231db375e",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "iqp:d3:1:35": {
+  "h": "73e843d4c6b891c6",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "iqp:d3:1:39": {
+  "h": "95a66fdfe0110a15",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:d3:1:47": {
+  "h": "138134227cef9880",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:d3:1:55": {
+  "h": "cc09d660f25195ab",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:d3:1:69": {
+  "h": "95713660c0fdf2ca",
+  "ok": true,
+  "by": "reader-main",
+  "note": ""
+ },
+ "iqp:d3:1:71": {
+  "h": "023896e017c396e0",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:day1:0": {
+  "h": "a9a846863db249fd",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:day1:1": {
+  "h": "793718a2efaa0680",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:day1:10": {
+  "h": "566f5da88c04e69e",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:day1:11": {
+  "h": "58c7c38c8fff436d",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:day1:12": {
+  "h": "6100ee68d1456a29",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:day1:2": {
+  "h": "9e96f068269517e9",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:day1:3": {
+  "h": "81c1845e6ea95025",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:day1:4": {
+  "h": "ecf386a35e2f6c9a",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:day1:5": {
+  "h": "0517c103ac74d352",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:day1:6": {
+  "h": "d8be31346b0904bc",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:day1:7": {
+  "h": "4272d0f72486cce5",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:day1:8": {
+  "h": "c7af3ff65a050bf8",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:day1:9": {
+  "h": "ee9a901a954be8bb",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:day4:0": {
+  "h": "094b61de60608c0e",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "iqp:day4:1": {
+  "h": "0a96ee1f53465668",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "iqp:day4:2": {
+  "h": "ae209fe8d201b624",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "iqp:day4:3": {
+  "h": "88da3bb1cf9c5aa6",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:day4:4": {
+  "h": "01cb28ba33d0cccc",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "iqp:day4:5": {
+  "h": "6a5555899c6942bb",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "iqp:day5": {
+  "h": "ab99efd8954a5acc",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp:day6": {
+  "h": "2f71172f312e6915",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:check:c1": {
+  "h": "02334b8a99980733",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:check:c2": {
+  "h": "8728d520d8e100d6",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:check:c3": {
+  "h": "540353144466a36e",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "sicblack:check:c4": {
+  "h": "6dbf2815ffc39ce6",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:check:c5": {
+  "h": "88c69f593079cb54",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:check:c6": {
+  "h": "4a8cc34ce425af35",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:check:c7": {
+  "h": "62345cdd5f5400aa",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "sicblack:check:c8": {
+  "h": "26c5652e14a56236",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:d2:0:21": {
+  "h": "6cd460656b9a2c67",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:d2:0:25": {
+  "h": "540df7a6cb1e6c5c",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:d2:0:27": {
+  "h": "e7e6ee164c657d82",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:d2:0:31": {
+  "h": "e376758e4cebb9b1",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "sicblack:d2:0:37": {
+  "h": "9a11ef533cbb0763",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:d3:0:19": {
+  "h": "ca75e61175b02486",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:d3:0:27": {
+  "h": "ceecace6d8336e6b",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:d3:0:29": {
+  "h": "f0c2214c8440acf2",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:d3:0:35": {
+  "h": "bd16b5fea4eafc16",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "sicblack:d3:0:43": {
+  "h": "61305ae4754c4d00",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:d3:1:15": {
+  "h": "6016088fcd922113",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:d3:1:25": {
+  "h": "557fa5f3982350c2",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:d3:1:33": {
+  "h": "44838304e9c9ef15",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:d3:1:35": {
+  "h": "c29b900e7dd214c4",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:day1:0": {
+  "h": "952b12c9108a0f74",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:day1:1": {
+  "h": "2278c1017c902f2b",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:day1:10": {
+  "h": "cc288098d780be42",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:day1:11": {
+  "h": "fcb3b45b67c59b09",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:day1:12": {
+  "h": "eaf085b4d5621f7b",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:day1:13": {
+  "h": "9c442955843fdb77",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:day1:2": {
+  "h": "bc941751e7133b8b",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:day1:3": {
+  "h": "31f37513cc9f219d",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "sicblack:day1:4": {
+  "h": "11de6c92563f0fbd",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:day1:5": {
+  "h": "016d407c5e3987b4",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:day1:6": {
+  "h": "c0bf3373c2a45817",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:day1:7": {
+  "h": "8cac43f07163b4cb",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:day1:8": {
+  "h": "ab70896bff42d05d",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:day1:9": {
+  "h": "be5f5db1e1141a32",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:day4:0": {
+  "h": "0f12ce8a7d7f6e5b",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:day4:1": {
+  "h": "66e4b54cd2144c69",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:day4:2": {
+  "h": "7a0ffd5b66cd472f",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:day4:3": {
+  "h": "db667ef78692e4bd",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:day4:4": {
+  "h": "3b2c543aad811ef8",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:day4:5": {
+  "h": "81da2b3abc2b8a27",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:day5": {
+  "h": "bfb8cc54e87af1b2",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicblack:day6": {
+  "h": "18d3bee1796ebeec",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:check:c1": {
+  "h": "73a3e509335969f1",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:check:c2": {
+  "h": "3656159d4f8af277",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "sicilian:check:c3": {
+  "h": "aae85bbced84fd20",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:check:c4": {
+  "h": "a9445ab4850ddad6",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:check:c5": {
+  "h": "5829a739fd81126d",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:check:c6": {
+  "h": "469ab5c5dc928276",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:check:c7": {
+  "h": "8d5a5fac718491ad",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:check:c8": {
+  "h": "934152cd86c2e030",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:d2:0:16": {
+  "h": "f080882af9db301b",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:d2:0:18": {
+  "h": "6d5b7ab6401a92ff",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:d2:0:20": {
+  "h": "91162f5f0cac0ef9",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:d2:0:22": {
+  "h": "e74f428c1a15bf4a",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:d2:0:24": {
+  "h": "cccff30f5d7e9814",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "sicilian:d2:0:26": {
+  "h": "a615479ad1803023",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:d2:0:28": {
+  "h": "49b69534d46cbf6c",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:d2:0:30": {
+  "h": "4c6fc2c697c8563e",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:d2:0:38": {
+  "h": "de688ad1291354b6",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:d3:0:19": {
+  "h": "156b8b6f5c4324cd",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "sicilian:d3:0:21": {
+  "h": "14aafd191dca2419",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:d3:0:25": {
+  "h": "2bbe6a37fdf40b45",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:d3:0:27": {
+  "h": "3752d43e63ca8fb3",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:d3:0:31": {
+  "h": "b6422b0778a2ca0f",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:d3:0:43": {
+  "h": "9640216a4f49a5cb",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "sicilian:d3:0:45": {
+  "h": "d625f452ae7cf0df",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "sicilian:d3:0:49": {
+  "h": "f6a4fa19a36b5b6d",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:d3:1:19": {
+  "h": "a17ffc49eb701d1d",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:d3:1:23": {
+  "h": "69b5ded0b74fb069",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "sicilian:d3:1:29": {
+  "h": "1101fefd723c1903",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:d3:1:37": {
+  "h": "ddb95afda9e4a487",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:d3:1:39": {
+  "h": "088a249f403d1711",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:d3:1:43": {
+  "h": "1edc37b01a22e085",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:d3:1:45": {
+  "h": "e7e1fa40ddde8bca",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:day1:0": {
+  "h": "b242c8995edf8687",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:day1:1": {
+  "h": "b92205e0eaaeaea3",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:day1:10": {
+  "h": "c30c57c24f99426b",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "sicilian:day1:11": {
+  "h": "6b525e3b128865ad",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:day1:12": {
+  "h": "a0dcd738d87edbd0",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "sicilian:day1:13": {
+  "h": "b8f3611c2d302a5b",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:day1:14": {
+  "h": "73edab6697bb75bf",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:day1:2": {
+  "h": "7871dfd4c8ef74bb",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:day1:3": {
+  "h": "1044e6ffba551440",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:day1:4": {
+  "h": "190a0cad6a97fcad",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "sicilian:day1:5": {
+  "h": "90b8a3444f80013b",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:day1:6": {
+  "h": "92062041cb3e90a6",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:day1:7": {
+  "h": "1760e082980ac1b3",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:day1:8": {
+  "h": "0409ea4525ef1742",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:day1:9": {
+  "h": "d3da6f9f56cb3901",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "sicilian:day4:0": {
+  "h": "6825bc59ad5f757d",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:day4:1": {
+  "h": "3228f9db408a4cd8",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:day4:2": {
+  "h": "c96f13b714ee41da",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "sicilian:day4:3": {
+  "h": "bddfe36d0af8fca1",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "sicilian:day4:4": {
+  "h": "f6b6e1adba0d1634",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:day4:5": {
+  "h": "5fc4aa7404f03086",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:day5": {
+  "h": "27c2af00b5608f4d",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "sicilian:day6": {
+  "h": "2ca2739c42966b87",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ }
+}

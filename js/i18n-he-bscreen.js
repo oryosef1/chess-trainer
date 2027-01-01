@@ -55,7 +55,9 @@ for (const [en, he] of [['White', 'הלבן'], ['Black', 'השחור']]) {
 for (const [en, he, moves] of [['a forced win', 'ניצחון בכפייה', ''], [`winning (+${ph(1)})`, `מנצח (+${ph(1)})`, 1], [`better (+${ph(1)})`, `עדיף (+${ph(1)})`, 1], ['a draw', 'תיקו', ''], [`lost (-${ph(1)})`, `אבוד (-${ph(1)})`, 1]]) {
   HE_BSCREEN[`Trade: the ${ph(0)} ending is ${en}.`] = `להחליף: סיום ה${ph(0)} הוא ${he}.`;
   HE_BSCREEN[`Keep the pieces: the ${ph(0)} ending is only ${en}.`] = `להשאיר את הכלים: סיום ה${ph(0)} הוא רק ${he}.`;
+  HE_BSCREEN[`Not yet: if you trade now, the ${ph(0)} ending is only ${en}.`] = `עדיין לא: אם תחליף עכשיו, סיום ה${ph(0)} הוא רק ${he}.`;
 }
+HE_BSCREEN[`${ph(0)} is much stronger.`] = `${ph(0)} חזק הרבה יותר.`;
 // the puzzle's pattern, under the answer (PZ.THEME_NAMES)
 const THEMES = {
   Forks: 'מזלגות', Pins: 'ריתוקים', Skewers: 'שיפודים', 'Discovered attacks': 'התקפות נגלות', 'Double checks': 'שח כפול', 'Loose pieces': 'כלים לא מוגנים',

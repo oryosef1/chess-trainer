@@ -11,7 +11,7 @@ export const ENDGAMES = [
       "When he is on the edge, bring your king close, then mate. Careful: always leave him a legal move, or it is stalemate, a draw.",
     ],
     marks: [],
-    demo: { fen: '8/8/8/8/2k5/8/8/4K2Q w - - 0 1', moves: 'h1c6 c4d4 e1d2 d4e5 d2e3 e5f5 c6d6 f5g5 d6e6 g5h4 e3f4 h4h5 e6b6 h5h4 b6h6', notes: ["Qc6+: the queen cuts the board in two.", "", "Kd2: bring your king.", "", "Ke3: closer.", "", "Qd6: the queen keeps a knight's jump away and takes more squares.", "", "Qe6: his king is pushed to the edge.", "", "Kf4: now bring your king close to his.", "", "Qb6: a quiet move far away. It keeps him on the h-file, and he still has a move (no stalemate).", "", "Qh6#: queen next to his king, protected by your king: mate."] },
+    demo: { fen: '8/8/8/8/2k5/8/8/4K2Q w - - 0 1', moves: 'h1c6 c4d4 e1d2 d4e5 d2e3 e5f5 c6d6 f5g5 d6e6 g5h4 e3f4 h4h5 e6b6 h5h4 b6h6', notes: ["Qc6+: the queen cuts the board in two.", "", "Kd2: bring your king.", "", "Ke3: closer.", "", "Qd6: the queen keeps a knight's jump away and takes more squares.", "", "Qe6: his king is pushed to the edge.", "", "Kf4: now bring your king close to his.", "", "Qb6: a quiet move far away. It keeps him on the h-file, and he still has a move (no stalemate).", "", "Qh6#: check down the h-file, and your king takes g3, g4 and g5: mate."] },
     positions: [
       { fen: '8/8/8/4k3/8/8/8/K6Q w - - 0 1', task: 'Checkmate him within 15 moves.', goal: { type: 'mate', max: 15 } },
       { fen: '8/8/8/8/2k5/8/8/4K2Q w - - 0 1', task: 'Checkmate him within 15 moves.', goal: { type: 'mate', max: 15 } },
@@ -26,7 +26,7 @@ export const ENDGAMES = [
       "3. When he is not face to face and your king can't get closer, make a waiting move with the rook along the wall. Then he has to move. On the edge, face to face plus a check is mate.",
     ],
     marks: [],
-    demo: { fen: '8/8/3k4/7R/8/3K4/8/8 w - - 0 1', moves: 'h5a5 d6e6 d3d4 e6f6 d4e4 f6e6 a5a6 e6e7 e4d5 e7f7 d5e5 f7g7 a6e6 g7f7 e5f5 f7g7 e6e7 g7f8 f5f6 f8g8 e7b7 g8h8 f6g6 h8g8 b7b8', notes: ["Ra5: move the rook far away, so his king can never attack it. The wall on the 5th rank stays.", "", "Kd4: walk your king up.", "", "Ke4: follow him.", "Ke6: he steps in front of your king: the kings are face to face.", "Ra6+: face to face, so check! He must go back a rank.", "", "Kd5: king up again.", "", "Ke5: follow him.", "", "Re6: a waiting move. The wall on the 6th rank stays; now he has to move.", "", "Kf5: follow him.", "", "Re7+: check, and he is on the last rank.", "", "Kf6: bring your king next to him.", "", "Rb7: another waiting move, far from his king. The wall on the 7th rank stays.", "", "Kg6: your king takes g7 and h7 away.", "Kg8: face to face again.", "Rb8#: face to face, a check along the edge: mate."] },
+    demo: { fen: '8/8/3k4/7R/8/3K4/8/8 w - - 0 1', moves: 'h5a5 d6e6 d3d4 e6f6 d4e4 f6e6 a5a6 e6e7 e4d5 e7f7 d5e5 f7g7 a6e6 g7f7 e5f5 f7g7 e6d6 g7f7 d6d7 f7e8 f5e6 e8f8 d7b7 f8g8 e6f6 g8h8 f6g6 h8g8 b7b8', notes: ['Ra5: move the rook far away, so his king can never attack it. The wall on the 5th rank stays.', '', 'Kd4: walk your king up.', '', 'Ke4: follow him.', 'Ke6: he steps in front of your king: the kings are face to face.', 'Ra6+: face to face, so check! He must go back a rank.', '', 'Kd5: king up again.', '', 'Ke5: follow him.', '', 'Re6: a waiting move. The wall on the 6th rank stays; now he has to move.', '', 'Kf5: follow him.', '', 'Rd6: not face to face, so a waiting move along the wall.', 'Kf7: now the kings are face to face.', 'Rd7+: face to face, so check! He must go back to the last rank.', '', 'Ke6: walk your king up to his.', '', 'Rb7: another waiting move, far from his king. The wall on the 7th rank stays.', '', 'Kf6: follow him.', '', 'Kg6: your king takes g7 and h7 away.', 'Kg8: face to face again.', 'Rb8#: face to face, a check along the edge: mate.'] },
     positions: [
       { fen: '8/8/8/4k3/8/8/8/R3K3 w - - 0 1', task: 'Checkmate him within 30 moves.', goal: { type: 'mate', max: 30 } },
       { fen: '8/8/3k4/8/8/8/8/4K2R w - - 0 1', task: 'Checkmate him within 30 moves.', goal: { type: 'mate', max: 30 } },
@@ -68,7 +68,7 @@ export const ENDGAMES = [
       "When White's king comes forward, stand face to face with it, even if that takes you off the blue squares. When you are pushed back, go straight back, not to the side.",
     ],
     marks: ["e6", "e7", "e8"],
-    demo: { fen: '4k3/8/8/8/4P3/4K3/8/8 b - - 0 1', moves: 'e8e7 e3f4 e7e6 e4e5 e6e7 f4f5 e7f7 e5e6 f7e7 f5e5' , notes: ["Ke7: your king stays in front of the pawn.", "White's king comes forward.", "Ke6: you stand right in front of the pawn again.", "e5: White pushes, and your king has to move.", "Ke7: straight back, still in front of the pawn.", "White's king comes again.", "Kf7: face to face with his king again.", "e6+: White pushes, with check.", "Ke7: back in front of the pawn.", "Ke5. Now go straight back to e8. When his king comes to d6 or f6, stand face to face with it. It is a draw."] },
+    demo: { fen: '4k3/8/8/8/4P3/4K3/8/8 b - - 0 1', moves: 'e8e7 e3f4 e7f6 e4e5 f6e6 f4e4 e6e7 e4d5 e7d7 e5e6 d7e7 d5e5 e7e8 e5d6 e8d8 e6e7 d8e8 d6e6', notes: ['Ke7: your king stays in front of the pawn.', 'White\'s king comes forward.', 'Kf6: stand face to face with his king, even off the blue squares.', 'e5+: he pushes, with check.', 'Ke6: back in front of the pawn.', '', 'Ke7: straight back, still in front of the pawn.', 'White\'s king comes again.', 'Kd7: face to face again.', 'e6+: he pushes, with check.', 'Ke7: back in front of the pawn.', '', 'Ke8: straight back.', '', 'Kd8: face to face again.', 'e7+: the last push.', 'Ke8: in front of the pawn once more.', 'Ke6: now you have no legal move and you are not in check: stalemate, a draw.'] },
     positions: [
       { fen: '4k3/8/6K1/4P3/8/8/8/8 b - - 0 1', color: 'b', task: 'You are Black. Get in front of the pawn, then hold the draw.', goal: { type: 'draw', max: 12, tests: 4 } },
       { fen: '8/8/4k3/8/3KP3/8/8/8 b - - 0 1', color: 'b', task: 'You are Black. His king has come forward: stand face to face with it, then hold the draw.', goal: { type: 'draw', max: 12, tests: 4 } },
@@ -83,7 +83,7 @@ export const ENDGAMES = [
       "If your king can step inside the square, it catches the pawn. Your king on e2 steps in with Kd3.",
     ],
     marks: ["a1", "a2", "a3", "a4", "b1", "b2", "b3", "b4", "c1", "c2", "c3", "c4", "d1", "d2", "d3", "d4"],
-    demo: { fen: '8/8/8/8/p7/8/4K3/7k w - - 0 1', moves: 'e2d3 h1g1 d3c3 g1f2 c3b4 f2f3 b4a4' , notes: ["Kd3: your king steps inside the square.", "Black's king is too far away to help.", "Kc3: closer.", "Black can't do anything.", "Kb4: right next to the pawn.", "Black's king is still far away.", "Kxa4: the pawn is caught. A draw."] },
+    demo: { fen: '8/8/8/8/p7/8/4K3/7k w - - 0 1', moves: 'e2d3 a4a3 d3c3 a3a2 c3b2 h1g2 b2a2', notes: ['Kd3: your king steps inside the square.', 'a3: the pawn runs.', 'Kc3: closer.', 'a2: one step from a new queen.', 'Kb2: your king is right next to it.', '', 'Kxa2: the pawn is caught. A draw.'] },
     positions: [
       { fen: '8/8/8/8/p7/8/4K3/7k w - - 0 1', task: 'Stop the pawn: hold the draw for 8 moves.', goal: { type: 'draw', max: 8 } },
       {"fen": "8/8/8/6k1/1P6/8/8/7K w - - 0 1", "task": "Count the square: his king is outside it. Push the pawn and make a queen.", "goal": {"type": "promote", "max": 10}},
@@ -120,7 +120,7 @@ export const ENDGAMES = [
   {
     id: 'lucena', hint: 'check his king one file further away, put your rook on the 4th rank, then walk your king out and block a check with the rook.', track: 'Rook endings', name: 'Lucena: build a bridge',
     idea: [
-      "Rook endgame: your pawn is on the 7th rank, your king is in front of it, and Black's rook checks from the side.",
+      "Rook endgame: your pawn is on the 7th rank, your king is in front of it, and Black's rook checks your king from behind.",
       "The way to win is called building a bridge, in three steps.",
       "1. Check Black's king one more file away. 2. Put your rook on the 4th rank (the blue square). 3. Walk your king out and down until it stands next to the 4th rank. Then, when Black checks, your rook blocks the check with the king protecting it, and the pawn becomes a queen.",
     ],
@@ -159,14 +159,14 @@ export const ENDGAMES = [
     ],
   },
   {
-    id: "rookpawn", hint: "stop the pawn with your rook (in front of it or behind it), bring your king, then take the pawn.", track: "Rook endings", name: "Rook against pawn",
+    id: "rookpawn", hint: "bring your king towards the pawn, stop the pawn with your rook, then take it.", track: "Rook endings", name: "Rook against pawn",
     idea: [
       "Rook against a pawn: the rook wins if your king can come back in time.",
-      "Stop the pawn with your rook (in front of it or behind it), bring your king closer, and take the pawn.",
+      "Bring your king towards the pawn, stop the pawn with your rook, and take it.",
       "If his king is next to the pawn and yours is far away, first cut his king off with the rook.",
     ],
     marks: ["d2"],
-    demo: { fen: "8/8/8/8/4k3/8/3p4/R5K1 w - - 0 1", moves: "g1f2 e4e5 a1d1 e5d6 d1d2", notes: ["Kf2: your king comes towards the pawn.", "Black's king can't protect the pawn in time.", "Rd1: the rook stands in front of the pawn and stops it.", "Black gives up the pawn.", "Rxd2+: the pawn falls. King and rook against king is a win."] },
+    demo: { fen: '8/6K1/8/8/2kp4/8/8/7R w - - 0 1', moves: 'g7f6 d4d3 f6e5 c4c3 e5e4 d3d2 e4e3 c3c2 h1h2 c2b3 h2d2', notes: ['Kf6: your king runs to the pawn. Only this or Kg6 wins.', 'The pawn runs, with his king beside it.', 'Ke5: your king keeps coming.', 'His king helps the pawn forward.', 'Ke4: your king is close enough to stop the pawn.', 'The pawn is one step from a new queen.', 'Ke3: your king attacks the pawn.', 'His king defends it.', 'Rh2: the rook pins the pawn to his king, so it cannot queen.', 'His king steps away, and nothing guards the pawn.', 'Rxd2: the pawn falls. King and rook against king is a win.'] },
     positions: [
       {"fen": "8/8/8/8/4k3/8/3p4/R5K1 w - - 0 1", "task": "Win his pawn and keep the win.", "goal": {"type": "take", "max": 20}},
       {"fen": "8/8/8/8/2k5/3p4/8/6KR w - - 0 1", "task": "Win his pawn and keep the win.", "goal": {"type": "take", "max": 20}},
@@ -180,21 +180,21 @@ export const ENDGAMES = [
       "Then the pawn falls. A rook pawn or a bishop pawn can be a draw, but a centre pawn like this one loses.",
     ],
     marks: ["e1"],
-    demo: { fen: "8/8/8/8/8/2Q5/4pk2/K7 w - - 0 1", moves: "c3d2 f2f1 d2f4 f1g2 f4e3 e2e1q e3e1", notes: ["Qd2: the queen attacks the pawn.", "Black's king guards the pawn and the square e1.", "Qf4+: check.", "Black's king steps out.", "Qe3: the queen watches the pawn and its queening square.", "e1=Q: Black makes a queen anyway...", "Qxe1: and you take it."] },
+    demo: { fen: '8/8/8/1K6/8/8/3kp3/6Q1 w - - 0 1', moves: 'g1d4 d2c2 d4e3 c2d1 e3d3 d1e1 b5c4 e1f2 d3d2 f2f1 d2f4 f1g2 f4e3 g2f1 e3f3 f1e1 c4d3 e1d1 f3e2 d1c1 e2c2', notes: ['Qd4+: check, and the queen comes closer.', '', 'Qe3: the queen watches the pawn and its queening square.', '', 'Qd3+: check. His king can\'t leave the pawn, so it must step in front of it.', 'Ke1: his own king blocks the pawn.', 'Kc4: a free move! Bring your king closer.', '', 'Qd2: the pawn is pinned to his king, so it cannot move.', '', 'Qf4+: check.', '', 'Qe3: the queen watches the pawn and its queening square.', '', 'Qf3+: check. He steps back in front of the pawn.', '', 'Kd3: another free move, and your king arrives.', '', 'Qxe2+: the pawn falls.', '', 'Qc2#: mate.'] },
     positions: [
       {"fen": "8/8/8/8/8/2Q5/4pk2/K7 w - - 0 1", "task": "Win his pawn and keep the win.", "goal": {"type": "take", "max": 20}},
       {"fen": "Q7/8/8/8/8/8/4p3/K2k4 w - - 0 1", "task": "Win his pawn and keep the win.", "goal": {"type": "take", "max": 20}},
     ],
   },
   {
-    id: "ocb", hint: "put your king and bishop on the squares in front of his pawns, and just wait.", track: "Other endings", name: "Opposite-coloured bishops",
+    id: "ocb", hint: "put your king in front of his pawn, guard with your bishop from a distance, and just wait.", track: "Other endings", name: "Opposite-coloured bishops",
     idea: [
       "Opposite-coloured bishops: one bishop moves on light squares, the other on dark squares, so they can never fight each other.",
       "That makes these endings very drawish: you can often hold even a pawn or two down.",
-      "Put your king and bishop on the squares in front of his pawns (the blue squares) and just wait.",
+      "Put your king in front of his pawn (the blue square) and let your bishop guard from a distance. Then just wait.",
     ],
-    marks: ["e6", "f6"],
-    demo: { fen: "8/3bk3/8/4PP2/8/4BK2/8/8 b - - 0 1", moves: "d7f5 e3c5 e7f7 c5d6 f5d7 f3f4 f7g6 d6c5 d7f5 c5e7", notes: ["...Bxf5: first, take the loose pawn. Your bishop now guards the light squares.", "Bc5+: White checks. His bishop can never touch the light squares.", "...Kf7: your king blocks the pawn too.", "White's bishop tries another way.", "...Bd7: just wait.", "White's king comes up.", "...Kg6: stay in front of the pawn.", "White tries again.", "...Bf5: back again. White can't make progress.", "White can't get the pawn through: a draw."] },
+    marks: ["e6"],
+    demo: { fen: '8/3bk3/8/4PP2/8/4BK2/8/8 b - - 0 1', moves: 'd7f5 e3c5 e7e6 f3f4 f5g6 c5d4 g6h5 d4c3 h5g6 f4g4 g6d3 c3d4 d3g6', notes: ['...Bxf5: first, take the loose pawn. Your bishop now guards the light squares.', 'Bc5+: White checks. His bishop can never touch the light squares.', '...Ke6: your king stands in front of the pawn, on a blue square.', 'White\'s king comes up.', '...Bg6: your bishop just waits.', 'White\'s bishop tries another way.', '...Bh5: your bishop waits on another square.', 'His bishop cannot touch your light squares.', '...Bg6: just wait.', 'His king tries the other side.', '...Bd3: your bishop goes far away and keeps watching.', 'His pawn cannot move: your king stands in front of it.', '...Bg6: White can\'t make progress. It is a draw.'] },
     positions: [
       {"fen": "8/3bk3/8/4PP2/8/4BK2/8/8 b - - 0 1", "color": "b", "task": "You are Black. Take the loose pawn, then hold the draw for 15 moves.", "goal": {"type": "draw", "max": 15}},
     ],

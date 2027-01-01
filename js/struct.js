@@ -36,9 +36,10 @@ export const MODEL_STRUCTS = {
   // the openings' games: a structure's page picks one up only where its pawns truly stood (mastersOf)
   caro: ['caro', 'chain'], dragon: ['sicblack'], najdorf: ['sicblack'], 'open-sicilian': ['sicilian'], italian: [], evans: [],
 };
+// A game marked `off` is not shown anywhere; it stays in the file because the played games are remembered by their place in it.
 // The indices of the master games of one structure. The kind alone is not enough: the structure has to stand on that game's board, by the
 // same definition and for the same stretch as in his own games (js/gamestruct.js). The moves guessed are the winner's.
-export const mastersOf = (models, id) => models.flatMap((m, i) => ((MODEL_STRUCTS[m.kind] || []).includes(id) && (structureOf(m, m.winner) || {}).id === id ? [i] : []));
+export const mastersOf = (models, id) => models.flatMap((m, i) => (!m.off && (MODEL_STRUCTS[m.kind] || []).includes(id) && (structureOf(m, m.winner) || {}).id === id ? [i] : []));
 // `of`: those indices, `done`: the games already played (S.meta.models). fresh: the next one not played (null: none); open: what a row opens
 export function mastersState(of, done = {}) {
   const left = of.filter(i => done[i] == null), fresh = left.length ? left[0] : null;

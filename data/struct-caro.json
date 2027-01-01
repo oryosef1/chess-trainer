@@ -437,7 +437,7 @@
     "t": "pick",
     "fen": "4k3/pp3ppp/2p1p3/8/3P4/8/PPP2PPP/4K3 w - - 0 1",
     "title": "Question 1",
-    "q": "You are White. Which square is best for your knight?",
+    "q": "You are White. Which square would be best for a knight of yours?",
     "check": [
      [
       "attacks",
@@ -515,14 +515,19 @@
    },
    {
     "t": "pick",
-    "fen": "r1bqkb1r/pp1n1ppp/2p1pN2/8/2PP4/5N2/PP3PPP/R1BQKB1R b KQkq - 0 7",
+    "fen": "r1bqkb1r/pp1n1ppp/2p1pn2/8/3PN3/3B1N2/PPP2PPP/R1BQ1RK1 b kq - 4 7",
     "title": "Question 3",
     "q": "You are Black, with less room. What do you want from swaps?",
     "check": [
      [
       "piece",
-      "f6",
+      "e4",
       "N"
+     ],
+     [
+      "piece",
+      "f6",
+      "n"
      ],
      [
       "piece",
@@ -555,7 +560,7 @@
    },
    {
     "t": "pick",
-    "fen": "4k3/pp3ppp/2p1p3/8/3P4/8/PPP2PPP/4K3 b - - 0 1",
+    "fen": "r1bq1rk1/pp1nbppp/2p1pn2/8/3P4/3B1NN1/PPP1QPPP/R1B2RK1 b - - 5 9",
     "title": "Question 4",
     "q": "You are Black. Which pawn move fights back for room?",
     "check": [
@@ -568,10 +573,10 @@
      ],
      [
       "after",
-      "f5",
-      "nopawn_can_ever",
+      "e5 dxe5",
+      "attacks",
       "e5",
-      "b"
+      "f6"
      ]
     ],
     "options": [
@@ -581,9 +586,9 @@
       "why": "It hits d4, the pawn that gives White his room."
      },
      {
-      "t": "f5",
+      "t": "e5",
       "ok": false,
-      "why": "After it no black pawn can ever cover e5 again, so White gets that square."
+      "why": "His d4 pawn takes it, and then hits your f6 knight."
      },
      {
       "t": "a5",
@@ -1104,7 +1109,7 @@
        "d8d4",
        "c2d4"
       ],
-      "note": "Black takes the d4 pawn, the one that gave White his room. Black is now two pawns ahead.",
+      "note": "Black takes the d4 pawn, the one that gave White his room. After Rxd4 Nxd4 Rxd4 Kxe5 Black is two pawns ahead.",
       "check": [
        [
         "piece",
@@ -1505,50 +1510,57 @@
    ]
   },
   {
-   "fen": "r1bqkb1r/p1p2ppp/1pn1pn2/8/2PP4/2N2N2/PP2BPPP/R1BQ1RK1 b kq - 1 8",
-   "last": "e1g1",
-   "end": 1795929524,
-   "note": "White has castled and has pawns on c4 and d4. Your king is still in the middle.",
+   "fen": "r2qk2r/pp1n1ppp/2pbpnb1/4N3/2PP4/3B2N1/PP3PPP/R1BQ1RK1 b kq - 2 10",
+   "last": "f3e5",
+   "book": true,
+   "note": "White has just put a knight on e5, close to your pieces. His d4 pawn holds it there.",
    "plans": [
     {
-     "t": "Bring a bishop out and get ready to castle.",
+     "t": "Swap off his knight on e5.",
      "ok": true,
-     "why": "Your king is still in the middle, so bring it to safety before anything else.",
-     "move": "Bd6"
-    },
-    {
-     "t": "Keep his bishop away from your knight first.",
-     "why": "After 8...h6 9.d5 hits your c6 knight at once: going to e7 would shut your f8 bishop in, and going back to b8 loses time.",
-     "move": "h6",
+     "why": "After dxe5 your bishop takes on e5, and you are a pawn up.",
+     "move": "Nxe5",
      "line": [
-      "h6",
-      "d5",
-      "Nb8"
+      "Nxe5",
+      "dxe5",
+      "Bxe5"
      ]
     },
     {
-     "t": "Bring out your other bishop first.",
-     "why": "After 8...Bb7 9.d5 hits your c6 knight and stands in the way of your new bishop, and after 9...Ne7 10.Qa4+ White is winning.",
-     "move": "Bb7",
+     "t": "Castle first.",
+     "why": "After O-O Bxg6 hxg6 the game is level: your chance to win a pawn is gone.",
+     "move": "O-O",
      "line": [
-      "Bb7",
-      "d5",
-      "Ne7",
-      "Qa4+"
+      "O-O",
+      "Bxg6",
+      "hxg6"
+     ]
+    },
+    {
+     "t": "Hit his centre with a pawn at once.",
+     "why": "After c5 Bf4 pieces come off and the game is level: your chance is gone.",
+     "move": "c5",
+     "line": [
+      "c5",
+      "Bf4",
+      "Qc7",
+      "Nxd7",
+      "Qxd7",
+      "Bxd6",
+      "Qxd6"
      ]
     }
    ],
    "accept": [
-    "Bd6",
-    "Be7"
+    "Nxe5"
    ],
-   "why": "Now you can castle next move, and your king gets out of the middle.",
-   "played": "h6",
+   "why": "Nxe5 swaps his strong knight and wins a pawn: after dxe5, your bishop takes on e5.",
+   "played": "O-O",
    "check": [
     [
      "piece",
-     "c4",
-     "P"
+     "e5",
+     "N"
     ],
     [
      "piece",
@@ -1557,34 +1569,15 @@
     ],
     [
      "piece",
-     "e8",
-     "k"
+     "d6",
+     "b"
     ],
     [
      "after",
-     "Bd6 d5",
+     "Nxe5 dxe5 Bxe5",
      "piece",
-     "c6",
-     "n"
-    ],
-    [
-     "after",
-     "h6 d5",
-     "attacks",
-     "d5",
-     "c6"
-    ],
-    [
-     "after",
-     "Bb7 d5",
-     "attacks",
-     "d5",
-     "c6"
-    ],
-    [
-     "after",
-     "Bb7 d5 Ne7 Qa4+",
-     "check"
+     "e5",
+     "b"
     ]
    ]
   },
@@ -2036,72 +2029,72 @@
   },
   {
    "key": "c2",
-   "fen": "1r1r2k1/2q3b1/b1p1pp1p/p1P1Np2/3P4/P3Q1P1/2B2P1P/3RR1K1 w - - 0 23",
-   "last": "f7f6",
-   "why": "Nothing can take the knight on g6, and moving it opens your queen against e6, a pawn with no defender.",
+   "fen": "3r4/pbnr1k2/2p1ppp1/1pP4p/3PR3/3N4/PP3PPP/4RBK1 w - - 2 27",
+   "last": "d5c7",
+   "why": "Your knight heads to f4 and hits e6, g6 and h5 at once, while your rooks already press on e6.",
    "src": "master",
-   "title": "Lagno vs Muzychuk, 2025",
-   "url": "https://lichess.org/broadcast/fide-grand-swiss-2025--women/round-8/2Wpc5t9J/ryi6S5Qz",
+   "title": "Cuenca Jimenez vs Oro, 2025",
+   "url": "https://lichess.org/broadcast/leyendas--prodigios-2025-legends-and-prodigies/round-1/qOQevFA9/TJWnYDQC",
    "check": [
     [
      "after",
-     "Ng6",
-     "unattacked",
-     "g6",
-     "b"
-    ],
-    [
-     "after",
-     "Ng6",
+     "Nf4",
      "attacks",
-     "e3",
+     "f4",
      "e6"
     ],
     [
      "after",
-     "Ng6",
-     "nodefender",
-     "e6"
-    ]
-   ],
-   "accept": [
-    "Ng6"
-   ]
-  },
-  {
-   "key": "c3",
-   "fen": "r3kb1r/pp1n1ppp/2p1p1b1/q6P/2BP2P1/2N5/PPP2P2/R1BQK2R b KQkq - 0 11",
-   "last": "h4h5",
-   "why": "Your bishop was hit by the h5 pawn. On e4 it hits the h1 rook, and the c3 knight cannot take it: your queen pins it.",
-   "src": "master",
-   "title": "Cieslak vs Tomczak, 2025",
-   "url": "https://lichess.org/broadcast/druzynowe-mistrzostwa-polski-ekstraliga-2025/round-1/8smc1n7t/2TGFZu6t",
-   "check": [
-    [
+     "Nf4",
      "attacks",
-     "h5",
+     "f4",
      "g6"
     ],
     [
      "after",
-     "Be4",
+     "Nf4",
+     "attacks",
+     "f4",
+     "h5"
+    ],
+    [
      "attacks",
      "e4",
-     "h1"
-    ],
-    [
-     "attacks",
-     "a5",
-     "c3"
-    ],
-    [
-     "piece",
-     "e1",
-     "K"
+     "e6"
     ]
    ],
    "accept": [
-    "Be4"
+    "Nf4"
+   ]
+  },
+  {
+   "key": "c3",
+   "fen": "rnbqkb1r/pp3ppp/2p1pn2/8/3P4/1P4N1/P1P2PPP/R1BQKBNR b KQkq - 0 6",
+   "last": "b2b3",
+   "why": "Check first with Bb4+. If he blocks with Bd2, Qxd4 wins the pawn: the bishop stands between his queen and d4.",
+   "book": true,
+   "check": [
+    [
+     "after",
+     "Bb4+",
+     "check"
+    ],
+    [
+     "after",
+     "Bb4+ Bd2",
+     "attacks",
+     "d8",
+     "d4"
+    ],
+    [
+     "after",
+     "Bb4+ Bd2",
+     "nodefender",
+     "d4"
+    ]
+   ],
+   "accept": [
+    "Bb4+"
    ]
   },
   {
@@ -2244,32 +2237,31 @@
   },
   {
    "key": "c8",
-   "fen": "rn1q1rk1/pp2b2p/2p1p1p1/7Q/2NP4/2PB4/P4PPP/R1B3K1 w - - 0 14",
-   "last": "g7g6",
-   "why": "Black's f-pawn is gone, so only the h7 pawn guards g6. After hxg6 your queen takes back with check.",
-   "src": "master",
-   "title": "Narayanan vs Swayams, 2023",
-   "url": "https://lichess.org/broadcast/2023-abu-dhabi-chess-festival--masters/round-2/Wb3dsSY0/UT2MtmBS",
+   "fen": "r2qkbnr/pp1n1pp1/2p1p2p/4N2P/3P4/3Q2N1/PPP2PP1/R1B1K2R b KQkq - 1 11",
+   "last": "f3e5",
+   "why": "Swap off the e5 knight with Nxe5. If dxe5, Qa5+ gives check and hits e5, so the pawn falls.",
+   "book": true,
    "check": [
     [
-     "nopawn_file",
-     "f",
-     "b"
-    ],
-    [
-     "only_attacker",
-     "g6",
-     "b",
-     "h7"
+     "piece",
+     "e5",
+     "N"
     ],
     [
      "after",
-     "Bxg6 hxg6 Qxg6+",
+     "Nxe5 dxe5 Qa5+",
      "check"
+    ],
+    [
+     "after",
+     "Nxe5 dxe5 Qa5+",
+     "attacks",
+     "a5",
+     "e5"
     ]
    ],
    "accept": [
-    "Bxg6"
+    "Nxe5"
    ]
   }
  ]

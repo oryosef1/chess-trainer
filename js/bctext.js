@@ -72,7 +72,7 @@ export const T = {
   q1: 'You found a strong move in a long line. What now?', q1a: 'Check his replies to it', q1b: 'Play it before I start to doubt', q1c: 'Look deeper into my own line',
   q1a_why: 'Yes. Your line can be right and still lose to one reply you did not look at.', q1b_why: 'A strong move still needs a look at his replies. That takes a few seconds.', q1c_why: 'More of your own moves do not help if you skip his reply at the end.',
   q2: 'Which moves do you list first?', q2a: 'My checks and captures', q2b: 'Only the quiet moves', q2c: 'The ones that look natural',
-  q2a_why: 'Yes. Checks and captures force him to answer, so they are the easiest to calculate.', q2b_why: 'Quiet moves come later. Start with the moves that force his answer.', q2c_why: 'Natural moves are easy to see, but the forcing ones can be better.',
+  q2a_why: 'Yes. Checks and captures are the most forcing moves, so they are the easiest to calculate.', q2b_why: 'Quiet moves come later. Start with the moves that force his answer.', q2c_why: 'Natural moves are easy to see, but the forcing ones can be better.',
   sum1: 'Before you move, look at his checks and captures after your move.', sum2: 'Forcing moves first: list your checks and captures.', sum3: 'At the end of your line, look again at his checks and captures.',
   sum4: 'Practise it in "Is it safe?" in Calculation.',
   practice: 'Practise: Is it safe?', lessonRow: 'Lesson: The blunder check', newRow: n => `Is it safe?: ${n} new`, lessonSub: 'A short lesson from your own games',

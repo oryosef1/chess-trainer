@@ -4,6 +4,7 @@ The script REFUSES a changed verdict: if the engine no longer gives the stated b
 margin, it stops with an error and writes nothing. The 8-character game prefixes of the spec are resolved to full game ids in data/games-seed.json.
   venv: ~/chess-trainer-tools/.venv
   run:  perl -e 'alarm shift; exec @ARGV' 900 python tools/make_conv_lesson.py     (about 3 minutes; start it in the background)
+        --keep-practice: the examples only; SF_THREADS=1 on a busy machine
 """
 import json, math, os, sys
 import chess, chess.engine
@@ -12,17 +13,20 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'data', 'conv-lesson.json')
 SF = '/opt/homebrew/bin/stockfish'
 X, MIN_WIN = 5.0, 55.0
-# key, idea, game prefix, his move number, colour, the best move (SAN) the lesson teaches (None: the engine's top move), the played move (SAN), the least win-chance gap, the engine's reply to the
+# an example's accepted moves cut to the ones that do its job: the others keep the win % but allow the very threat the lesson says to stop
+ONLY = {'counter2': ('Nc3', 'c3')}
+THREADS = int(os.environ.get('SF_THREADS', 2))
+# key, idea, game prefix, his move number, colour, the best move (SAN) the lesson teaches, the played move (SAN), the least win-chance gap, the engine's reply to the
 # played move that the lesson text names (a tuple of acceptable SANs; None: the text names none)
 EXAMPLES = [
     ('loose1', 1, '74265542', 18, 'b', 'Bxd4', 'Bg4', 50, None),
-    ('trade1', 1, 'c86c9b5c', 35, 'b', 'Rxe5', 'Kxe5', 25, None),
+    ('loose2', 1, 'b74fa6ad', 32, 'b', 'Re2+', 'Rxe1', 25, None),
     ('counter1', 2, 'd63ac4ec', 29, 'b', 'g6', 'Rxa2', 55, ('Re8+',)),
     ('counter2', 2, '833a447a', 20, 'w', 'Nc3', 'cxd3', 30, ('Qxb2',)),
-    ('quiet1', 3, '5bb18200', 29, 'w', 'Bc4', 'b4', 25, None),
+    ('quiet3', 3, '9d0d4e09', 20, 'b', 'Ne4', 'Nd5', 50, None),
     ('quiet2', 3, '6924eda7', 20, 'b', 'Na6', 'f6', 8, None),
     ('safe1', 4, '72f534bb', 28, 'w', 'Rxc7', 'Rff7', 70, ('c1=R+', 'c1=Q+')),
-    ('safe2', 4, '385f7467', 17, 'b', None, 'Ne4', 40, None),   # many moves win: the lesson names none, the engine's top one is shown first
+    ('safe4', 4, '385f7467', 17, 'b', 'Qc6', 'Ne4', 25, ('Qxd5+',)),
     ('pawns1', 5, '930228cb', 46, 'b', 'Nxf3', 'Nb3', 15, None),
 ]
 
@@ -73,7 +77,7 @@ def main():
     games = json.load(open(os.path.join(ROOT, 'data', 'games-seed.json')))
     done = json.load(open(PARTIAL)) if os.path.exists(PARTIAL) and '--fresh' not in sys.argv else {}
     eng = chess.engine.SimpleEngine.popen_uci(SF)
-    eng.configure({'Threads': 2, 'Hash': 128})
+    eng.configure({'Threads': THREADS, 'Hash': 128})
     out, simp = [], []
     try:
         for key, idea, pre, mv, col, best_san, played_san, gap, reply in EXAMPLES:
@@ -96,10 +100,9 @@ def main():
                 top = L[0]['win']
             accept = [l for l in L if fair(l)]
             sans = [b.san(l['move']) for l in accept]
-            if best_san is None:
-                if len(sans) < 4:
-                    sys.exit(f'REFUSED: {key}: many moves win no longer holds: {sans}')
-                best_san = sans[0]
+            if key in ONLY:
+                accept = [l for l in accept if b.san(l['move']) in ONLY[key]]
+                sans = [b.san(l['move']) for l in accept]
             if best_san not in sans:
                 sys.exit(f'REFUSED: {key}: depth 22 no longer accepts {best_san}: {sans}')
             k = sans.index(best_san)   # the move the lesson teaches comes first (the texts name it)
@@ -117,14 +120,15 @@ def main():
                 line.append(bb.san(m)); bb.push(m)
             row = {'key': key, 'idea': idea, 'id': g['id'], 'moveNo': mv, 'me': col, 'fen': b.fen(), 'prev': g['san'][ply - 1], 'prevUci': g['uci'][ply - 1], 'refute': refute,
                    'played': played_san, 'playedWin': round(pw, 1), 'accept': [{'san': s, 'win': round(l['win'], 1)} for s, l in zip(sans, accept)], 'line': line}
-            if key == 'safe2':
-                row['many'] = sum(1 for l in L if l['win'] >= 90)
             out.append(row); done[key] = row; json.dump(done, open(PARTIAL, 'w'))
             print(key, f'{best_san} {top:.0f}% vs {played_san} {pw:.0f}% accepted {sans} refute {refute} many {row.get("many")}', flush=True)
         # the practice trades: his own positions and master positions where the best move is an equal-value trade and the win chance is 60% or more
+        keep = '--keep-practice' in sys.argv   # only the examples are made again: the practice trades stay as they are
+        if keep:
+            simp = json.load(open(OUT))['simplify']
         pos = json.load(open(os.path.join(ROOT, 'data', 'positional.json')))
         V = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
-        for x in pos:
+        for x in ([] if keep else pos):
             if x['concept'] != 'simplify' or x['id'] in [t['id'] for t in FIRST_TRADES]:
                 continue
             b = chess.Board(x['fen'])
@@ -140,7 +144,7 @@ def main():
             w = win(eng.analyse(b, chess.engine.Limit(depth=16, time=6))['score'], b.turn)
             if w >= 60:
                 simp.append({'id': x['id'], 'fen': x['fen'], 'me': x['color'], 'accept': [b.san(m)] + [b.san(chess.Move.from_uci(u)) for u in x['accept'] if u != x['best']], 'why': x['why'], 'win': round(w, 1)})
-        simp = FIRST_TRADES + simp
+        simp = simp if keep else FIRST_TRADES + simp
         print('simplify items kept', len(simp), 'of', sum(1 for x in pos if x['concept'] == 'simplify'), flush=True)
     finally:
         eng.quit()

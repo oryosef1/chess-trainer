@@ -17,7 +17,7 @@
     "Nxd4"
    ],
    "played": "Bg4",
-   "playedWin": 25,
+   "playedWin": 25.0,
    "accept": [
     {
      "san": "Bxd4",
@@ -34,35 +34,35 @@
    ]
   },
   {
-   "key": "trade1",
+   "key": "loose2",
    "idea": 1,
-   "id": "c86c9b5c-f159-11f1-8c94-91998401000f",
-   "moveNo": 35,
+   "id": "b74fa6ad-f189-11f1-a318-bc853001000f",
+   "moveNo": 32,
    "me": "b",
-   "fen": "8/8/1p6/p3Rkp1/4r1p1/2P1p1P1/PP2R2P/5K2 b - - 0 35",
-   "prev": "Rxe5+",
-   "prevUci": "d5e5",
+   "fen": "4r1k1/1q4p1/8/2p2pBp/2b1r3/2P2PPP/3Q2K1/R3R3 b - - 0 32",
+   "prev": "f3",
+   "prevUci": "f2f3",
    "refute": [
-    "Re1",
-    "b5",
-    "Ke2",
-    "Kd5"
+    "Rxe1",
+    "Ra8",
+    "Qf4",
+    "Ra2+"
    ],
-   "played": "Kxe5",
-   "playedWin": 32,
+   "played": "Rxe1",
+   "playedWin": 50.1,
    "accept": [
     {
-     "san": "Rxe5",
-     "win": 86.9
+     "san": "Re2+",
+     "win": 97.5
     }
    ],
    "line": [
-    "Rxe5",
-    "a4",
-    "Ke4",
-    "b4",
-    "Kd3",
-    "Ra2"
+    "Re2+",
+    "Rxe2",
+    "Rxe2+",
+    "Qxe2",
+    "Bxe2",
+    "Kf2"
    ]
   },
   {
@@ -125,76 +125,60 @@
    "refute": [
     "Qxb2",
     "d4",
-    "Qxa1",
-    "Qf6+"
+    "Rf8",
+    "Qe5+"
    ],
    "played": "cxd3",
-   "playedWin": 50,
+   "playedWin": 50.0,
    "accept": [
     {
      "san": "Nc3",
-     "win": 94.2
-    },
-    {
-     "san": "Nd2",
-     "win": 93.9
-    },
-    {
-     "san": "Qe1",
-     "win": 93.2
-    },
-    {
-     "san": "Qxc4",
-     "win": 93.1
+     "win": 93.4
     },
     {
      "san": "c3",
-     "win": 93.1
-    },
-    {
-     "san": "Na3",
-     "win": 92.8
+     "win": 92.3
     }
    ],
    "line": [
     "Nc3",
-    "Qd4",
+    "Rf8",
     "cxd3",
     "cxd3",
-    "Qe4",
-    "Rd8"
+    "Qd5",
+    "Qf6"
    ]
   },
   {
-   "key": "quiet1",
+   "key": "quiet3",
    "idea": 3,
-   "id": "5bb18200-eb65-11f1-8a35-9f6b7c01000f",
-   "moveNo": 29,
-   "me": "w",
-   "fen": "r5k1/1ppq4/p3b2p/2Pr1p2/6p1/2QB4/PP1R1PPP/4R1K1 w - - 1 29",
-   "prev": "Rd5",
-   "prevUci": "d6d5",
+   "id": "9d0d4e09-f541-11f1-a5d8-29eaa301000f",
+   "moveNo": 20,
+   "me": "b",
+   "fen": "r4rk1/1p4p1/p1pbbn1p/5pq1/1PpP4/P4B1P/1BP2PP1/R2QR1NK b - - 3 20",
+   "prev": "Ng1",
+   "prevUci": "e2g1",
    "refute": [
-    "Bf7",
-    "Re3",
-    "Re8",
-    "Rxe8+"
+    "Rxe6",
+    "Bc7",
+    "Qe2",
+    "Nf4"
    ],
-   "played": "b4",
-   "playedWin": 52.3,
+   "played": "Nd5",
+   "playedWin": 8.4,
    "accept": [
     {
-     "san": "Bc4",
-     "win": 93.6
+     "san": "Ne4",
+     "win": 87.1
     }
    ],
    "line": [
-    "Bc4",
-    "Bf7",
-    "Bxd5",
-    "Bxd5",
-    "Qf6",
-    "Qf7"
+    "Ne4",
+    "Bxe4",
+    "fxe4",
+    "Bc1",
+    "Qh4",
+    "Be3"
    ]
   },
   {
@@ -317,7 +301,7 @@
    ]
   },
   {
-   "key": "safe2",
+   "key": "safe4",
    "idea": 4,
    "id": "385f7467-eb8a-11f1-af89-cba78e01000f",
    "moveNo": 17,
@@ -332,22 +316,18 @@
     "Rc8"
    ],
    "played": "Ne4",
-   "playedWin": 38.5,
+   "playedWin": 38.0,
    "accept": [
     {
+     "san": "Qc6",
+     "win": 93.8
+    },
+    {
      "san": "Rac8",
-     "win": 94.5
+     "win": 94.1
     },
     {
-     "san": "Qc7",
-     "win": 94
-    },
-    {
-     "san": "Rad8",
-     "win": 93.9
-    },
-    {
-     "san": "Qc4",
+     "san": "Rfc8",
      "win": 93.9
     },
     {
@@ -355,111 +335,114 @@
      "win": 93.8
     },
     {
-     "san": "Qc6",
+     "san": "Qc7",
      "win": 93.8
     },
     {
-     "san": "Bb8",
-     "win": 93.6
-    },
-    {
-     "san": "Rf7",
-     "win": 93.5
-    },
-    {
-     "san": "Bc7",
-     "win": 93.5
+     "san": "Qc4",
+     "win": 93.7
     },
     {
      "san": "Kh8",
-     "win": 93.3
+     "win": 93.7
+    },
+    {
+     "san": "Rad8",
+     "win": 93.7
+    },
+    {
+     "san": "Rf7",
+     "win": 93.6
+    },
+    {
+     "san": "Bc7",
+     "win": 93.6
     },
     {
      "san": "e4",
      "win": 93.3
     },
     {
-     "san": "Rfc8",
-     "win": 93.2
-    },
-    {
-     "san": "d4",
-     "win": 93.1
+     "san": "Bb8",
+     "win": 93.3
     },
     {
      "san": "Qc8",
-     "win": 92.9
-    },
-    {
-     "san": "Rab8",
-     "win": 92.9
-    },
-    {
-     "san": "Rfe8",
-     "win": 92.8
+     "win": 93.3
     },
     {
      "san": "a5",
-     "win": 92.6
+     "win": 93.2
     },
     {
      "san": "b5",
+     "win": 93.1
+    },
+    {
+     "san": "d4",
+     "win": 93.0
+    },
+    {
+     "san": "Kh7",
+     "win": 93.0
+    },
+    {
+     "san": "Rab8",
+     "win": 93.0
+    },
+    {
+     "san": "Rfe8",
+     "win": 92.9
+    },
+    {
+     "san": "Ra7",
      "win": 92.6
+    },
+    {
+     "san": "Rfd8",
+     "win": 92.6
+    },
+    {
+     "san": "h5",
+     "win": 92.5
     },
     {
      "san": "b6",
      "win": 92.5
     },
     {
-     "san": "Kf7",
-     "win": 92.5
-    },
-    {
-     "san": "Ra7",
-     "win": 92.5
-    },
-    {
-     "san": "Kh7",
-     "win": 92.5
-    },
-    {
      "san": "Be7",
-     "win": 92.4
+     "win": 92.5
     },
     {
-     "san": "Rfd8",
-     "win": 92.4
-    },
-    {
-     "san": "h5",
-     "win": 92.4
+     "san": "Kf7",
+     "win": 92.3
     },
     {
      "san": "Rfb8",
-     "win": 91.9
+     "win": 92.2
     },
     {
      "san": "Qd4",
-     "win": 91.3
-    },
-    {
-     "san": "Ne8",
-     "win": 89.9
+     "win": 91.9
     },
     {
      "san": "g6",
-     "win": 89.6
+     "win": 90.2
+    },
+    {
+     "san": "Ne8",
+     "win": 89.7
     }
    ],
    "line": [
+    "Qc6",
+    "Rb3",
     "Rac8",
-    "Bb2",
-    "Qxc2",
-    "Qxc2",
-    "Rxc2",
-    "f4"
-   ],
-   "many": 27
+    "Rf3",
+    "Qc7",
+    "Rf5"
+   ]
   },
   {
    "key": "pawns1",
@@ -477,11 +460,11 @@
     "Ne2+"
    ],
    "played": "Nb3",
-   "playedWin": 58,
+   "playedWin": 58.0,
    "accept": [
     {
      "san": "Nxf3",
-     "win": 91
+     "win": 91.0
     },
     {
      "san": "Kc4",
