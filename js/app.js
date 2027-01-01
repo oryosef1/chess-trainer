@@ -52,7 +52,7 @@ import { makeRookCUI } from './rookcui.js'; // the rook-endgame course (Endgames
 import * as RK from './rookc.js';
 import { LESSONS as RK_LESSONS } from './rookcdata.js';
 import { T as RKT } from './rookctext.js';
-import { LESSONS } from './lessons.js';
+import { LESSONS, gamePick, CONCEPT_ASK } from './lessons.js';
 import { COURSES } from './courses.js';
 import * as CD from './cards.js';
 import * as PL from './plan.js';
@@ -665,7 +665,7 @@ async function loadBackupMemory(data) {
   nameGames();
   S.games.sort((a, b) => b.end - a.end);
   if (!seedUrl()) S.seedCount = 0;
-  pruneDeck(); await ensureConvOk(); refMig(); // (the owner rule needs drill D's file)
+  pruneDeck(); await ensureConvOk(); await ensureCardFiles(); refMig(); // (the owner rule needs drill D's file)
   syncKick(); // (only with ?sync)
   repairKick(); quickKick(); // (only with ?repair; ?quick)
   restResume();
@@ -7176,7 +7176,7 @@ function tradeStep(list, i, right) {
     const pawnsTxt = x.pawnDiff > 0 ? `you are ${x.pawnDiff === 1 ? 'a pawn' : x.pawnDiff + ' pawns'} up` : x.pawnDiff < 0 ? `you are ${-x.pawnDiff === 1 ? 'a pawn' : -x.pawnDiff + ' pawns'} down` : 'the pawns are equal';
     bsSet(view, ok ? 'right' : 'wrong', { say: x.yes ? `Trade: the pawn ending is ${cpWords(x.tradeEval)}.` : `Keep the pieces: the pawn ending is only ${cpWords(x.tradeEval)}.` });
     $('#why').innerHTML = moreBox(`<div class="helpbox ${ok ? '' : 'warn'}"><div id="sd"></div>
-      <p><span>After the trade ${pawnsTxt}.</span> <span>${x.yes ? (x.pawnDiff > 0 ? 'With the pieces gone nothing can stop your extra pawn.' : 'Your king or your passed pawn decides the race.') : x.tradeEval < -150 ? 'The pawn ending is lost for you.' : `The pawn ending is only a draw${x.pawnDiff > 0 ? ', even a pawn up' : ''}.`}</span> <span>The line: ${esc(x.tradeLine.join(' '))}.</span></p>
+      <p><span>After the trade ${pawnsTxt}.</span> <span>${x.yes ? 'The engine\'s line shows how to win it.' : x.tradeEval < -150 ? 'The pawn ending is lost for you.' : `The pawn ending is only a draw${x.pawnDiff > 0 ? ', even a pawn up' : ''}.`}</span> <span>The line: ${esc(x.tradeLine.join(' '))}.</span></p>
       ${x.yes ? '' : `<p><b>Better: ${esc(x.altSan)}</b> <span>(<span>${cpWords(x.altEval)}</span>).</span> <span>Line: ${esc(x.altLine.join(' '))}.</span></p>`}</div>`);
     boardDemo($('#sd'), { start: x.fen, moves: x.yes ? x.tradePv : x.altPv, me })(0);
     $('#act').innerHTML = btns(['more', 'Show me', 'alt'], ['nx', 'Next']); wireMore(view, true);
@@ -9761,11 +9761,11 @@ function thrPoolNow() {
   return thrCache;
 }
 const thrActive = d => !(d && d.retired);
-const thrDueCount = () => dueItems('thr').filter(d => thrActive(d) && thrAsks(d) && (isEasyGame(d.gameId) || S.byId[d.gameId])).length;
+const thrDueCount = () => dueItems('thr').filter(d => thrActive(d) && thrAsks(d) && !thrGone(d) && (isEasyGame(d.gameId) || S.byId[d.gameId])).length;
 // new items not seen yet (from the cached pool size, as drill A: cheap)
 function thrNewLeft() {
   if (!S.games.length) return 0;
-  const easy = thrEasy(), c = easy ? S.meta.thrEasyN || 100 : S.meta.thrPoolN, seen = Object.values(S.deck).filter(x => x.kind === 'thr' && isEasyGame(x.gameId) === easy).length;
+  const easy = thrEasy(), c = easy ? S.meta.thrEasyN || 100 : S.meta.thrPoolN, seen = Object.values(S.deck).filter(x => x.kind === 'thr' && isEasyGame(x.gameId) === easy && !thrGone(x)).length;
   return c == null ? 4 : Math.max(0, c - seen);
 }
 // today's two rows: at most 10 items a day, the due ones first, new ones only in the room left (at most 4)
@@ -10111,12 +10111,23 @@ let SWAP_ROWS = null; // data/swaps.json: the static pool, loaded when a session
 let SWAP_EASY = null; // data/easy-swap.json: a beginner's questions (tools/make_easy.mjs), loaded only when they are asked
 const swapEasy = () => easyDrill(knownLevel(), swapState().rating);
 const isEasyCard = d => d.st >= EASY_SWAP_FROM;
+async function ensureSwapEasy() {
+  if (SWAP_EASY) return;
+  try { SWAP_EASY = (await (await fetch('data/easy-swap.json')).json()).items; } catch (e) { return; } // (the usual pool still serves)
+  if (S.meta.swapEasyN !== SWAP_EASY.length) { S.meta.swapEasyN = SWAP_EASY.length; saveMeta(); }
+}
+// A rebuilt data file can drop a position; its id is never given to another one (tools/make_easy.mjs). A saved card of a dropped one is kept but
+// is not due and not counted, once its file is read. Nothing is written to the card: a device with an older file would lose newer cards.
+const swapGone = d => { const rows = d.st == null ? null : isEasyCard(d) ? SWAP_EASY : SWAP_ROWS; return !!rows && !rows.some(r => r.n === d.st); };
+const thrGone = d => !!THR_EASY && isEasyGame(d.gameId) && !THR_EASY.has(d.gameId.slice(EZ.length));
+// the files his saved easy cards name, read before the first screen so that Today counts right
+async function ensureCardFiles() {
+  const has = f => Object.values(S.deck).some(f);
+  await Promise.all([has(d => d.kind === 'swap' && isEasyCard(d)) && ensureSwapEasy(), has(d => d.kind === 'thr' && isEasyGame(d.gameId)) && ensureThrEasy(), has(d => d.kind === 'pun' && d.ez) && ensurePunEasy()]);
+}
 async function ensureSwapStatic() {
   if (!SWAP_ROWS) { try { SWAP_ROWS = (await (await fetch('data/swaps.json')).json()).items || []; } catch (e) { SWAP_ROWS = []; } if (SWAP_ROWS.length && S.meta.swapStaticN !== SWAP_ROWS.length) { S.meta.swapStaticN = SWAP_ROWS.length; saveMeta(); } }
-  if (!SWAP_EASY && (swapEasy() || Object.values(S.deck).some(d => d.kind === 'swap' && isEasyCard(d)))) {
-    try { SWAP_EASY = (await (await fetch('data/easy-swap.json')).json()).items; } catch (e) { /* the usual pool still serves */ }
-    if (SWAP_EASY && S.meta.swapEasyN !== SWAP_EASY.length) { S.meta.swapEasyN = SWAP_EASY.length; saveMeta(); }
-  }
+  if (swapEasy() || Object.values(S.deck).some(d => d.kind === 'swap' && isEasyCard(d))) await ensureSwapEasy();
   return SWAP_ROWS;
 }
 let swapCache = null;
@@ -10141,12 +10152,12 @@ function swapBuilt(c, role) {
 }
 // while the easy questions are on, a card of a harder one waits (it is back when the rating is); an easy card is never asked above LOW
 const swapAsks = d => (swapEasy() ? isEasyCard(d) : isLow(knownLevel()) || !isEasyCard(d));
-const swapDueCount = () => dueItems('swap').filter(d => swapAsks(d) && (d.st != null || S.byId[d.gameId])).length;
+const swapDueCount = () => dueItems('swap').filter(d => swapAsks(d) && !swapGone(d) && (d.st != null || S.byId[d.gameId])).length;
 const swapLessonOpen = () => !!S.games.length && !S.deck['l-swap'];
 // six new items a day, only after the lesson, while unseen items remain (the pool size is cached in S.meta.swapPoolN)
 function swapNewCount() {
   if (!S.games.length || !S.deck['l-swap'] || daily().swapNew) return 0;
-  const easy = swapEasy(), c = easy ? S.meta.swapEasyN || 200 : S.meta.swapPoolN, seen = Object.values(S.deck).filter(x => x.kind === 'swap' && isEasyCard(x) === easy).length;
+  const easy = swapEasy(), c = easy ? S.meta.swapEasyN || 200 : S.meta.swapPoolN, seen = Object.values(S.deck).filter(x => x.kind === 'swap' && isEasyCard(x) === easy && !swapGone(x)).length;
   return c == null ? 6 : Math.max(0, Math.min(6, c - seen));
 }
 // the deck item -> the item again (null when its game or position has gone)
@@ -10204,7 +10215,7 @@ async function vSwapDrill(mode) {
   if (mode === 'new') { daily().swapNew = true; saveMeta(); }
   const cap = mode === 'due' || mode === 'new' ? planTake(mode === 'new' ? 'swapnew' : 'swap') : null;
   if (!await drillSeed()) return;
-  const at = drillKept(it => !it.gameId || !!S.byId[it.gameId]);
+  const at = drillKept(it => (it.gameId ? !!S.byId[it.gameId] : !swapGone({ st: +it.id.slice(6) })));
   const list = at ? [] : mode === 'fz' ? swapPick(5, { troubleOnly: true }) : mode === 'due' ? swapDue().slice(0, cap ? cap.n : 10) : swapPick(cap ? cap.n : mode === 'new' ? 6 : 10, { newOnly: mode === 'new' });
   if (!at && !list.length) {
     return emptyScreen(ST.drillC, 'tr-calc', S.games.length ? ST.noneLeft : ST.needGames, S.games.length ? ST.drillC : ST.nothingYet);
@@ -10835,7 +10846,7 @@ function punNear(lines, win, gap = null) {
 // the lesson "Finishing a won game": the steps come from data/conv-lesson.json (tools/make_conv_lesson.py)
 async function finishCourse(L) {
   let data = { examples: [], simplify: [] }; try { data = await (await fetch('data/conv-lesson.json')).json(); } catch (e) { /* the lesson then has the ideas and questions only */ }
-  return { ...L, steps: convLessonSteps(data, { simplifyHint: CONCEPT_HINT.simplify }) };
+  return { ...L, steps: convLessonSteps(data, { simplifyHint: CONCEPT_HINT.simplify, own: ownGames() }) };
 }
 
 /* ---- the opening explorer panel (js/explorer.js): what people play from this position; loaded the first time a panel is on screen ---- */
@@ -12262,7 +12273,7 @@ function lessonIntro(L, ex, start, label) {
   $('#start').onclick = start;
 }
 // The lessons' "mine" positions (data/lessons2.json, positional.json, rookend.json) come from the owner's games (S.meta.owner): for anyone
-// else they are just real games. They ship without his opponents' names, only the game's end time: his own copy of the game names them,
+// else they are just real games. A position of data/positional.json from another player's game (src 'real') is a real game for everyone. They ship without his opponents' names, only the game's end time: his own copy of the game names them,
 // from one map of end time -> opponent over his games and his seed file (a pruned game is still named), made again when the games change.
 const ownGames = () => !!S.meta.owner;
 let OPPS = null;
@@ -12271,7 +12282,8 @@ function oppOfEnd(end) {
   return OPPS.m.get(end) || '';
 }
 // (the word for an unknown name when the position is from a game of his; '' when it is not)
-const mineOpp = x => { const n = oppOfEnd(x.end || (x.game && x.game.end)); return n === undefined ? '' : oppName(n); };
+const mineOpp = x => { if (x.src === 'master' || x.src === 'real') return ''; const n = oppOfEnd(x.end || (x.game && x.game.end)); return n === undefined ? '' : oppName(n); };
+const fromOwner = x => ownGames() && x.src !== 'master' && x.src !== 'real';
 // the opponent of something kept from one of his games (a card's note, a surprise in the deck): the name kept with it, else its game's
 const oppOfStored = (name, gid) => oppName(name || (S.byId[gid] || {}).opp);
 // the owner's seed names his games even before its games are in (its file is read once; loadSeed takes the same request)
@@ -12390,21 +12402,18 @@ function threatStep(L, list, i, right) {
 // Positional lessons: positions from your own games
 let POSITIONAL = null;
 async function loadPositional() { if (!POSITIONAL) POSITIONAL = await getJson('data/positional.json'); await seedOppReady(); return POSITIONAL; }
-const CONCEPT_HINT = { openfile: 'Which file has none of your pawns on it?', break: 'Which pawn move would attack one of his pawns?', isolated: 'Which of his pawns has no pawns next to it?', chain: 'Which of his chain pawns has no pawn protecting it?', storm: 'Which pawn or piece goes towards his king?', develop: 'Which piece is still at home, or is your king still in the middle?', outpost: 'Which square can his pawns never attack?', rook7: 'Can a rook reach your 7th rank (his second)?', simplify: 'You are ahead: which trade makes the win easier?' };
+const CONCEPT_HINT = { openfile: 'Which file has none of your pawns on it?', break: 'Which pawn move would attack one of his pawns?', isolated: 'Which of his pawns has no pawns next to it?', chain: 'Which of his chain pawns has no pawn protecting it?', storm: 'Which of your pawns can go forward at his king?', develop: 'Which piece is still at home, or is your king still in the middle?', outpost: 'Which square can his pawns never attack?', rook7: 'Can a rook reach your 7th rank (his second)?', simplify: 'You are ahead: which trade makes the win easier?' };
+// the question of a lesson from games names its idea: what answers it is in tools/lesson_concepts.mjs (answers), and the positions accept it
 async function vGameLesson(L) {
   const all = (await loadPositional()).filter(x => x.concept === L.concept);
   if (location.hash !== '#lesson-' + L.id) return;
-  // positions you got wrong in the game first, then the clearest ones
-  // your own misses first (up to 4), then a mix from your games and master games
-  const missed = all.filter(x => x.src !== 'master' && ownGames() && (x.game.lost || 0) >= 40).sort((a, b) => b.game.lost - a.game.lost).slice(0, 4);
-  const picked = [...missed, ...shuffle(all.filter(x => !missed.includes(x)))].slice(0, 9);
-  const ex = picked[picked.length - 1];   // the intro's example is never also a graded question
-  const list = picked.length > 1 ? picked.slice(0, -1) : picked;
+  if (!all.length) { resultScreen(L.name, 'lessons', 'Coming soon', '<p>The positions for this lesson are still being prepared.</p>', '<button type="button" id="hub">Back</button>'); $('#hub').onclick = () => go('lessons'); return; }
+  const { example: ex, list } = gamePick(all, { own: fromOwner, rnd: shuffle });
   view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt">The idea</p>${L.idea.map(t => `<p>${esc(t)}</p>`).join('')}
-    <div class="helpbox"><p><b>An example ${ex.src === 'master' ? `from ${vsTitle(ex.title)}` : ownGames() && mineOpp(ex) ? `from your game against <span data-notr>${nm(mineOpp(ex))}</span>` : 'from a real game'}</b></p><p>${esc(ex.why)}</p></div>
-    <p class="note">${ownGames() ? `The ${list.length} positions come from your own games and from master games.` : `The ${list.length} positions come from real games.`}</p></section>
+    <div class="helpbox"><p><b>An example ${ex.src === 'master' ? `from ${vsTitle(ex.title)}` : ownGames() && mineOpp(ex) ? `from your game against <span data-notr>${nm(mineOpp(ex))}</span>` : ex.book ? 'from a known opening' : 'from a real game'}</b></p><p>${esc(ex.why)}</p></div>
+    <p class="note">${list.length === 1 ? 'There is one position for this lesson so far.' : list.some(fromOwner) ? `The ${list.length} positions come from your own games and from other real games.` : `The ${list.length} positions come from real games.`}</p></section>
     <div class="actions"><button type="button" id="start">Solve ${list.length} position${list.length === 1 ? '' : 's'}</button></div>`;
   board = new Board($('#b'), { fen: ex.fen, orientation: ex.color });
   if (ex.last) board.lastMove(ex.last);
@@ -12416,16 +12425,16 @@ function gameLessonSession(L, list, i, right) {
   if (i >= list.length) return lessonFinish(L, right, list.length);
   const x = list[i];
   let tries = 0, done = false, others = 0;   // tries: wrong or right ones; others: good moves that are not the move of the lesson
-  view.innerHTML = `${topbar(L.name, { sub: x.src === 'master' ? 'From a master game:' : ownGames() ? 'From your own games' : 'From a real game', subHtml: x.src === 'master' ? `<span>From a master game:</span> ${vsTitle(x.title)}` : '', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id })}
+  view.innerHTML = `${topbar(L.name, { sub: x.src === 'master' ? 'From a master game:' : fromOwner(x) ? 'From your own games' : x.book ? 'From a known opening' : 'From a real game', subHtml: x.src === 'master' ? `<span>From a master game:</span> ${vsTitle(x.title)}` : '', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
-    <section class="panel"><p class="prompt">${getLang() === 'he'   // Hebrew order, the names in one isolate with their full stop: "מסע 11 במשחק Capablanca vs Euwe, 1938." (a name between commas and a colon turned the line inside out)
-      ? `<span>Move ${x.game ? x.game.moveNo : x.moveNo} in ${x.src === 'master' ? 'the game' : ownGames() && mineOpp(x) ? 'your game against' : 'a real game'}</span>${x.src === 'master' ? ` ${vsTitle(x.title)}.` : ownGames() && mineOpp(x) ? ` <bdi data-notr>${esc(mineOpp(x))}.</bdi>` : '.'} <span>${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.</span>`
-      : `${x.src === 'master' ? vsTitle(x.title) : ownGames() && mineOpp(x) ? `Your game against <span data-notr>${nm(mineOpp(x))}</span>` : 'A real game'}, move ${x.game ? x.game.moveNo : x.moveNo}. ${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.`}</p>
+    <section class="panel"><p class="prompt" id="ask">${esc(CONCEPT_ASK[L.concept] || 'Find the best move.')}</p><p class="note">${getLang() === 'he'   // Hebrew order, the names in one isolate with their full stop: "מסע 11 במשחק Capablanca vs Euwe, 1938." (a name between commas and a colon turned the line inside out)
+      ? `<span>Move ${x.game ? x.game.moveNo : x.moveNo} in ${x.src === 'master' ? 'the game' : ownGames() && mineOpp(x) ? 'your game against' : x.book ? 'a known opening' : 'a real game'}</span>${x.src === 'master' ? ` ${vsTitle(x.title)}.` : ownGames() && mineOpp(x) ? ` <bdi data-notr>${esc(mineOpp(x))}.</bdi>` : '.'} <span>${x.color === 'w' ? 'White' : 'Black'} to move.</span>`
+      : `${x.src === 'master' ? vsTitle(x.title) : ownGames() && mineOpp(x) ? `Your game against <span data-notr>${nm(mineOpp(x))}</span>` : x.book ? 'A known opening' : 'A real game'}, move ${x.game ? x.game.moveNo : x.moveNo}. ${x.color === 'w' ? 'White' : 'Black'} to move.`}</p>
     <p class="msg" id="msg"></p><div id="why" class="explain"></div><div class="row" id="act"></div></section>`;
   board = new Board($('#b'), { fen: x.fen, orientation: x.color, onMove: uci => attempt(uci) });
   if (x.last) board.lastMove(x.last);
   board.enable(x.color);
-  const played = () => x.src === 'master' || !ownGames() ? '' : x.game.lost != null && x.game.lost >= 20 ? `<p class="note">In the game you played ${esc(x.game.playedSan)}, about ${(x.game.lost / 100).toFixed(1)} pawns worse.</p>` : x.game.played === x.best ? '<p class="note">You found it in the game too.</p>' : '';
+  const played = () => !fromOwner(x) || !x.game ? '' : x.game.lost != null && x.game.lost >= 20 ? `<p class="note">In the game you played ${esc(x.game.playedSan)}, about ${(x.game.lost / 100).toFixed(1)} pawns worse.</p>` : x.game.played === x.best ? '<p class="note">You found it in the game too.</p>' : '';
   const finish = ok => {
     done = true; board.disable();
     if (ok) { right++; addXP(8); }
@@ -14350,10 +14359,11 @@ async function bootWarm(rep, url) {
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { RC: RCD, resultScreen, lessonList: () => LESSONS, navState: () => ({ inSession, guard: !!S.guard, ana: !!ANA, depth: S.navDepth || 0 }) }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
   // dev only (e2e/todaywork.mjs): Today counted again from nothing: every game at once, as before the slices, or all of it in slices; keep: the page shown stays
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { weakSpots, todayAgain: ({ sliced = false, keep = false } = {}) => { punCache = swapCache = todayJob = null; matchCache.clear(); for (const g of S.games) thrKept.delete((S.cls[g.id] || {}).events); if (!sliced) { swapPoolNow(); convPoolNow(); } else todayBudget = 0; if (!keep) view.innerHTML = ''; route(); todayBudget = TODAY_MS; } });
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { ensureCardFiles, dueCounts: () => ({ swap: swapDueCount(), thr: thrDueCount(), pun: punDueCount() }), thrDue: () => thrDue() }); // dev only: cards of dropped positions (e2e/easy.mjs)
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { skillData: () => skillData(), skillFacts: () => S.skf, SKQ, setSkill, skillWeekCheck, skillClear: () => { S.skf = {}; skillDirty(); for (const g of S.games) setSkill(g); }, skillSetWeek: sw => { S.meta.skillWeek = sw; saveMeta(); }, skillPlanEntry: () => skillPlanEntry(focusSpots()) }); // dev only: the skills (e2e/skills.mjs)
   if (!USER) await decideUser();
   { // drill D's cached lines: loaded once before the first screen, so Today, the weak spots and the missed positions agree on what drill D serves (on a slow link they come when they come, then the screen is drawn again)
-    const w = ensureConvOk().catch(() => {});
+    const w = Promise.all([ensureConvOk(), ensureCardFiles()]).catch(() => {});
     if (!(await Promise.race([w.then(() => 1), new Promise(r => setTimeout(r, bootLeft(2500))), openOffline]))) w.then(() => routeIdle());
   }
   refMig(); // once: the Find his reply items move to their owners (after drill D's lines: the owner rule asks what drill D serves)

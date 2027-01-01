@@ -116,12 +116,12 @@ async function hebrew({ browser, check, url }) {
       // a lesson from games: its example on the intro, and the line over a graded position (both picked at random: look until a master game is each)
       let ex = null, pos = null;
       for (let t = 0; t < 16 && !(ex && pos); t++) {
-        await page.goto('about:blank'); await openApp(page, 'lesson-outposts', { wait: 900 });
+        await page.goto('about:blank'); await openApp(page, 'lesson-storms', { wait: 900 });
         const e = await read('#view .helpbox b');
-        if (!ex && /מתוך/.test(e?.text || '')) { ex = e; await shot(page, `leftovers-he-example-${tag}`); }
+        if (!ex && e?.names.length) { ex = e; await shot(page, `leftovers-he-example-${tag}`); }
         await page.click('#start'); await page.waitForTimeout(700);
         const top = await read('#view .topbar small');
-        if (!pos && top?.names.length) { pos = { top, prompt: await read('#view .panel .prompt') }; await shot(page, `leftovers-he-game-${tag}`); }
+        if (!pos && top?.names.length) { pos = { top, prompt: await read('#view .panel .prompt + .note') }; await shot(page, `leftovers-he-game-${tag}`); }
       }
       check(`${tag}: a lesson's example names its master game with נגד`, good(ex), JSON.stringify(ex));
       check(`${tag}: its position line and top bar say נגד too`, !!pos && good(pos.top) && good(pos.prompt), JSON.stringify(pos));
