@@ -676,8 +676,25 @@ async function loadBackupMemory(data) {
 // Today for a fresh profile (no username, nothing saved): the first run (docs/specs/2026-12-19-new-users.md D1-D5) is not built yet, so a
 // welcome card with the username form, which imports need to pick his side of each game, and the backup file of an earlier save. The
 // first-run lane replaces it. Once the name is saved the profile has its config (the defaults) and Today is its plan.
+// What he has put into the welcome card, before it is drawn again (the Hebrew dictionary that came late, data from the server): put back by the
+// new card, so a redraw never wipes what he typed or chose.
+function welcomeKeep() {
+  if (!view.querySelector('#welcome')) return null;
+  const at = document.activeElement, typed = id => { const el = view.querySelector(id); return el && el.value !== el.defaultValue ? el.value : null; };
+  const on = (id, k) => { const b = view.querySelector(`${id} button.on`); return b ? b.dataset[k] : null; };
+  return { ccu: typed('#ccu'), ccr: typed('#ccr'), site: on('#wsite', 'site'), hours: on('#whours', 'h'), form: view.querySelector('#whoform')?.hidden === false,
+    focus: at && (at.id === 'ccu' || at.id === 'ccr') ? { id: at.id, from: at.selectionStart, to: at.selectionEnd } : null };
+}
+function welcomeBack(k) {
+  if (!k) return;
+  if (k.site === 'lichess') view.querySelector('#wsite button[data-site="lichess"]')?.click();
+  if (k.hours) view.querySelector(`#whours button[data-h="${k.hours}"]`)?.click();
+  if (k.form && $('#whoask')) { $('#whoask').hidden = true; $('#whoform').hidden = false; }
+  for (const id of ['ccu', 'ccr']) if (k[id] !== null) $('#' + id).value = k[id];
+  if (k.focus) { const el = $('#' + k.focus.id); el.focus(); try { el.setSelectionRange(k.focus.from, k.focus.to); } catch (e) { /* none */ } }
+}
 function vWelcome() {
-  const ask = S.inferred, fresh = !hasProgress(); // (the day's length is asked of a new profile only: one with progress keeps its own)
+  const ask = S.inferred, fresh = !hasProgress(), kept = welcomeKeep(); // (the day's length is asked of a new profile only: one with progress keeps its own)
   view.innerHTML = `${pageHead('Today', profileButton(trNow('Profile')))}<section class="card" id="welcome"><h2>Welcome to Chess trainer</h2>
       <p>It trains you on your own games.</p>
       ${ask ? `<div class="helpbox" id="whoask"><p><b>Is this your Chess.com username?</b></p><p class="big" data-notr>${esc(ask)}</p>
@@ -742,6 +759,7 @@ function vWelcome() {
   $('#ccgo').onclick = go1; $('#ccu').onkeydown = e => { if (e.key === 'Enter') go1(); };
   if (ask) { $('#whoyes').onclick = async () => { $('#whoyes').disabled = true; await setUsername(ask); done(); }; $('#whochange').onclick = () => { $('#whoask').hidden = true; $('#whoform').hidden = false; $('#ccu').focus(); }; }
   backupPicker($('#bkin'));
+  welcomeBack(kept);
 }
 // A mistyped Chess.com name brings no games and nothing ever says why, so it is asked before it is kept. true only when Chess.com answers
 // that there is no such player: offline, slow or busy, the name is kept. (The app itself only: a test run in memory asks nothing outside.)

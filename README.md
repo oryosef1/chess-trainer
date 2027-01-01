@@ -697,6 +697,9 @@ settings write never arrived. Measured with 500 games, 200 reviews, 100 deck ite
 next morning with nothing new 45 (was about 820); after the cloud job wrote 8 games 51 (was 830); after another device played and reviewed about 350
 (the games are not read again; was 820); within 6 hours 15, as before.
 
+**A redraw keeps what was typed on the welcome screen.** The first screen is drawn again when the Hebrew dictionary comes late or the server's copy
+arrives; the welcome card puts back the name, rating, site, day's length and cursor he had (`welcomeKeep`, e2e `welcomekeep`).
+
 **A release does not rewrite every stored game.** A release that changes how games are read (`CLSV`, `LABV`, the skill facts) has every stored game
 worked out again in idle slices. Those writes (`upkeepPut`, `js/app.js`) are at most 100 a day on a device, the newest games first; the others are
 worked out again at a later start and written on a later day. Nothing in them is the player's own (e2e `upkeep`).
