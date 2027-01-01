@@ -1280,4 +1280,12 @@ export const HE_STRUCT = {
   "⟦0⟧ gives your ⟦1⟧ ⟦2⟧ support, so it can stay in front of the ⟦3⟧. If White keeps taking there, your c-⟦4⟧ takes back last.": "⟦0⟧ נותן תמיכה ל⟦2⟧ שלך ב־⟦1⟧, אז הוא יכול להישאר לפני ה⟦3⟧. אם הלבן ממשיך לקחת שם, ה⟦4⟧ בטור c לוקח בחזרה אחרון.",
   "Take it with your ⟦0⟧: after ⟦1⟧ your ⟦2⟧ lands on ⟦3⟧, and no black ⟦4⟧ can chase it away.": "תיקח אותו עם ה⟦0⟧ שלך: אחרי ⟦1⟧ ה⟦2⟧ שלך נוחת על ⟦3⟧, ואף ⟦4⟧ שחור לא יכול לגרש אותו.",
   "Push ⟦0⟧ and drive off the ⟦1⟧ ⟦2⟧. If it takes your ⟦3⟧, your ⟦4⟧ ⟦5⟧ takes back, and your bishops aim at his ⟦6⟧.": "תדחוף ⟦0⟧ ותגרש את ה⟦2⟧ ב־⟦1⟧. אם הוא לוקח את ה⟦3⟧ שלך, ה⟦5⟧ ב־⟦4⟧ לוקח בחזרה, והרצים שלך מכוונים אל ה⟦6⟧ שלו.",
+  "⟦0⟧ is the first of two ⟦1⟧ steps: next it can attack the ⟦2⟧ from a square no White ⟦3⟧ can ever reach.": "⟦0⟧ הוא הראשון משני צעדים של ה⟦1⟧: אחריו הוא יכול לתקוף את ה⟦2⟧ ממשבצת שאף ⟦3⟧ לבן לא יגיע אליה אף פעם.",
+  "⟦0⟧ puts a ⟦1⟧ behind the ⟦2⟧ ⟦3⟧, and Black already has a strong answer to ⟦4⟧.": "⟦0⟧ שם ⟦1⟧ מאחורי ה⟦3⟧ ב־⟦2⟧, ולשחור כבר יש תשובה חזקה ל־⟦4⟧.",
+  "⟦0⟧ starts the queenside pawns, and White then castled long, straight into them.": "⟦0⟧ מתחיל את הרגלים באגף המלכה, והלבן הצריח אז לאגף הארוך, ישר לתוכם.",
+  "⟦0⟧ brings a second ⟦1⟧ forward, towards the white ⟦2⟧ on ⟦3⟧. Soon it can chase the white ⟦4⟧.": "⟦0⟧ מקדם ⟦1⟧ שני, לכיוון ה⟦2⟧ הלבן ב־⟦3⟧. בקרוב הוא יוכל לגרש את ה⟦4⟧ הלבן.",
+  "⟦0⟧ takes the ⟦1⟧ ⟦2⟧, and if the ⟦3⟧ ⟦4⟧ takes back, White's ⟦5⟧ gets a big jump.": "⟦0⟧ לוקח את ה⟦2⟧ ב־⟦1⟧, ואם ה⟦4⟧ ב־⟦3⟧ לוקח בחזרה, ה⟦5⟧ של הלבן מקבל קפיצה גדולה.",
+  "⟦0⟧ leaves check without a trade, which suits White's extra space. Blocking with the ⟦1⟧ would offer one.": "⟦0⟧ יוצא מהשח בלי החלפה, וזה מתאים ליתרון המקום של הלבן. חסימה עם ה⟦1⟧ הייתה מציעה החלפה.",
+  "⟦0⟧ leaves the other ⟦1⟧ to the ⟦2⟧: after ⟦3⟧, ⟦4⟧ checks White's ⟦5⟧ with it.": "⟦0⟧ משאיר את ה⟦1⟧ השני ל⟦2⟧: אחרי ⟦3⟧, ⟦4⟧ נותן איתו שח ל⟦5⟧ של הלבן.",
+  "⟦0⟧ hits the ⟦1⟧ ⟦2⟧: answer an attack on the wing by striking in the centre. Stopping his h-⟦3⟧ is fine too.": "⟦0⟧ תוקף את ה⟦2⟧ ב־⟦1⟧: עונים להתקפה באגף במכה במרכז. גם לעצור את ה⟦3⟧ שלו בטור h זה בסדר.",
 };
