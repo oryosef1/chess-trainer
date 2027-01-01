@@ -89,6 +89,7 @@ function data(o) {
     <div id="profform"></div>
     ${under("Each profile has its own games, progress and settings for openings. Anyone signed in with this account can open every profile. Someone with their own account doesn't need a profile: they sign in with their own.")}`, 'id="profcard"');
   const yours = card(`<h2>Your data</h2>${note(`${o.acct}. ${o.gameCount} games, ${o.importedCount} imported here. ${!p.signedIn ? 'Progress is saved only until you close this page.' : o.synced === false ? 'The latest progress is on this device and goes to your account once it syncs.' : 'Progress is saved to your account.'}`)}
+    ${o.aside ? note(o.aside === 1 ? '1 saved item is damaged and was left aside. It is still in your account.' : `${o.aside} saved items are damaged and were left aside. They are still in your account.`, ' id="asidenote"') : ''}
     ${listHtml([
       actionRow('exp', 'Save backup file', 'Everything here, in one file'),
       actionRow('cp', 'Copy backup', 'The same, to paste somewhere safe'),

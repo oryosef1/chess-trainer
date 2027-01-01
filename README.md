@@ -756,6 +756,25 @@ with the next save of a newer page that had it, and after an erase or a restore 
 `CT_E2E=slownet npm run e2e` (slow 4G, lossy, Firestore hanging, the sign-in check hanging, a fresh device and the way out; a stale start where the
 other device saved newer cards and settings; an offline session closed and reopened; a partial copy; the sign-in answers).
 
+## One damaged document never blocks the account (`js/shape.js`)
+
+A stored document can be damaged (a bug, a write cut off, a hand edit). Every read of the database and every restored backup goes through
+`checkDoc` / `checkMeta`: what can be used is loaded, and **nothing of the rest is deleted or written over**. Only what would break the app counts;
+a missing optional field or a field the app does not read is fine. Settings, Your data says how many saved items were left aside.
+
+| what is damaged | what happens |
+|---|---|
+| a game, review or deck item that cannot be used (no moves, unreadable text, wrong id) | left out; `put`, `remove`, `putPending` and the transaction of a queued game refuse to write it (`store.asideList()`) |
+| a part of a game or a review (classification, opponent name, clocks, flags...) | loaded without it; the wrong value moves to `setAside` in the same document |
+| a card map, whole or some cards | the good cards load; new answers go to `cards-<tree>~2` beside it, and the two are read as one (`splitCards`) |
+| his own opening changes | bad entries left out; the transaction that writes them keeps them under `setAside` |
+| a settings field of the wrong kind | moved to `meta.setAside` |
+| the settings document unreadable | it stays; `data/app~2` is read and written instead (the games stay under `app`). The cloud job skips such a profile |
+| the profile list | good entries kept, the rest saved under `aside` |
+
+A stored game whose moves cannot be played is found when it is classified (`dropBroken` in `js/app.js`) or when a backup is brought over. Erasing a
+profile deletes the damaged documents too. `e2e/damaged.mjs` feeds damaged forms of every kind through the load and restore paths.
+
 ## Puzzles and lesson puzzles
 
 The puzzles are Lichess puzzles (CC0): `data/puzzles.json` (the main set), `puzzles-low.json` and `puzzles-high.json` (loaded only for who gets them), rows `[id, fen before his move, "his-move solver-move reply ...", rating, themes]`. Every solver move has been checked with native Stockfish: a puzzle whose answer is clearly not the best move, or does not win or hold, is taken out. Another move that also wins is not a fault of the puzzle: the app searches any other move and accepts it (`js/played.js`).

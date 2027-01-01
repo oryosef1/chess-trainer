@@ -27,14 +27,16 @@ export async function listProfiles(db) {
   const out = [];
   for (const u of await db.collection('users').listDocuments()) {
     secrets.add(u.id);
-    for (const d of await u.collection('data').listDocuments()) if (d.id === 'app' || /^p-/.test(d.id)) out.push({ uid: u.id, id: d.id, base: d });
+    for (const d of await u.collection('data').listDocuments()) if (d.id === 'app' || /^p-[^~]*$/.test(d.id)) out.push({ uid: u.id, id: d.id, base: d });
   }
   return out;
 }
 /* ---- what a profile has ---- */
 const SLIM = ['id', 'end', 'opp', 'san', 'pending', 'coach', 'v', '__json'];
-const isPending = d => !!(d && (d.__json ? JSON.parse(d.__json).pending : d.pending));
-const slim = docs => docs.map(s => unpack(s.data()));
+// a damaged document (unreadable text) is passed over, and counts as stored: it is never written over
+const readable = d => { try { const u = unpack(d); return u && typeof u === 'object' ? u : null; } catch (e) { return null; } };
+const isPending = d => !!(readable(d) || {}).pending;
+const slim = docs => docs.map(s => readable(s.data())).filter(Boolean);
 // every pending game of the profile (whole: its analysis goes on from where it ends)
 export const pendingGames = async base => slim((await base.collection('games').where('pending', '==', true).get()).docs).filter(d => d.pending);
 // the finished games stored since `since` (seconds), slim: what the matching of the same game under another id needs

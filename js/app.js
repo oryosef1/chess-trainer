@@ -637,7 +637,7 @@ function backupPicker(el, after) {
       return;
     }
     try {
-      await store.importBackup(data, (k, n) => { say.textContent = `Bringing over your progress: ${k} of ${n}…`; });
+      await store.importBackup(data, (k, n) => { say.textContent = `Bringing over your progress: ${k} of ${n}…`; }, playable);
       say.className = 'msg ok'; say.textContent = 'Done. Opening your progress…';
       setTimeout(() => { if (after) after(); location.reload(); }, 900);
     } catch (e) { inp.disabled = false; say.className = 'msg bad'; say.innerHTML = `<span>It did not work:</span> <bdi data-notr>${esc(e.code || e.message)}</bdi>`; }
@@ -645,7 +645,7 @@ function backupPicker(el, after) {
 }
 // Memory mode (localhost ?dev): load a backup into the store's memory and the app state S, as loadSaved + decideUser would after a real import.
 async function loadBackupMemory(data) {
-  const all = store.importBackupMemory(data);
+  const all = store.importBackupMemory(data, playable);
   S.meta = all.meta;
   for (const g of [...S.games.filter(x => S.imported.has(x.id)), ...S.coachGames]) { delete S.byId[g.id]; delete S.byRid[g.rid]; delete S.cls[g.id]; delete S.labels[g.id]; }
   S.games = S.games.filter(x => !S.imported.has(x.id)); S.coachGames = []; S.imported = new Set(); S.queue = []; S.gamesV = (S.gamesV || 0) + 1;
@@ -654,7 +654,8 @@ async function loadBackupMemory(data) {
   for (const g of sp0.finished) {
     const have = S.byId[g.id] || (g.coach ? null : findSame(keys0, g)); if (have) { giveName(have, g); continue; } // the same game stored twice under two ids shows once
     if (!g.coach) addKey(keys0, g);
-    addGame(g, g.clsv === CLSV ? g.cls : undefined); if (!g.coach) S.imported.add(g.id);
+    try { addGame(g, g.clsv === CLSV ? g.cls : undefined); } catch (e) { dropBroken(g); continue; }
+    if (!g.coach) S.imported.add(g.id);
   }
   S.reviews = {}; for (const r of all.reviews) S.reviews[r.id] = r;
   { const sp = store.splitCards(all.deck); S.deck = {}; for (const d of sp.deck) S.deck[d.id] = d; S.cards = sp.cards; }
@@ -802,13 +803,22 @@ function ingestGames(finished) {
     const have = S.byId[g.id] || (g.coach ? null : findSame(keys0, g)); if (have) { giveName(have, g); continue; } // the same game stored twice under two ids shows once
     if (!g.coach) addKey(keys0, g); // (a coach game never stands for a game a site gave)
     const fresh = g.clsv === CLSV ? g.cls : null, needLab = g.labv !== LABV, stale = !fresh && g.cls && Array.isArray(g.cls.events) ? g.cls : null;
-    addGame(g, fresh || stale || undefined, { lazy: needLab }); if (!g.coach) S.imported.add(g.id);
+    try { addGame(g, fresh || stale || undefined, { lazy: needLab }); } // (a game whose moves cannot be played is left aside, the rest are shown)
+    catch (e) { dropBroken(g); continue; }
+    if (!g.coach) S.imported.add(g.id);
     if (stale) reclass.push(g); // an older classification: shown until it is classified again, after the first screen (clsLater)
     if (needLab) relabel.push(g); else if (!fresh && !stale) store.put('games', g.id, gameDoc(g)).catch(() => {}); // keep the result for next time
   }
   nameGames();
   relabelLater(relabel); clsLater(reclass);
   return { relabel, reclass };
+}
+// a stored game the app cannot build on: out of every list again, and not written over (store.setAside)
+function dropBroken(g) {
+  const list = g.coach ? S.coachGames : S.games, i = list.indexOf(g); if (i >= 0) list.splice(i, 1);
+  for (const o of [S.cls, S.labels, S.labm, S.skf]) delete o[g.id];
+  delete S.byId[g.id]; delete S.byRid[g.rid];
+  store.setAside('games', g.id);
 }
 // progress of the saved data's download, shown under the loading skeleton (and on the stuck screen)
 const bootNote = t => { try { const el = document.getElementById('bootnote'); if (el) el.textContent = t; } catch (e) { /* no page */ } };
@@ -840,7 +850,7 @@ function keepInPlace(target, src) {
 function applyJournal(all, prior) {
   const rewrite = [], deck = new Map(all.deck.map(d => [d.id, d]));
   const put = d => { all.deck = all.deck.filter(x => x.id !== d.id); all.deck.push(d); deck.set(d.id, d); };
-  for (const j of prior.docs) {
+  for (const j of prior.docs) try { // (an entry that cannot be merged leaves the others)
     const del = !!(j.body && j.body.__delete);
     if (j.key === 'meta') {
       if (del) continue;
@@ -867,7 +877,7 @@ function applyJournal(all, prior) {
       if (/^cards-/.test(j.id)) {
         const ours = store.unpackCards(j.body), th = theirs ? store.unpackCards(theirs) : null, a = ours.cards || {}, b = th ? th.cards : {};
         const map = later ? MG.mergeCards(b, a) : MG.mergeCards(a, b);
-        put({ ...store.unpackDoc({ ...store.packCards(ours.tree || j.id.slice(6), map), v: store.SCHEMA }), wt: Math.max(at, j.n || 0) });
+        put({ ...store.unpackDoc({ ...store.packCards(ours.tree || j.id.slice(6).replace(/~\d+$/, ''), map), v: store.SCHEMA }), wt: Math.max(at, j.n || 0) });
         if (!th || !MG.same(map, th.cards)) rewrite.push(j);
       } else {
         const ours = store.unpackDoc(j.body), t = theirs && store.unpackDoc(theirs);
@@ -883,7 +893,7 @@ function applyJournal(all, prior) {
         put(ours); rewrite.push(j);
       }
     }
-  }
+  } catch (e) { console.error('journal', e); }
   return rewrite;
 }
 // the merged documents go to the store again (held while the start still syncs), replacing the journal's older copies
@@ -892,7 +902,7 @@ function rewriteJournal(rewrite) {
   for (const j of rewrite) {
     if (j.key === 'meta') saveMeta();
     else if (j.body && j.body.__delete) store.remove(j.coll, j.id).catch(() => {});
-    else if (/^cards-/.test(j.id)) { const k = j.id.slice(6); if (S.cards[k]) store.putCards(k, S.cards[k]).catch(() => {}); }
+    else if (/^cards-/.test(j.id)) { const k = j.id.slice(6).replace(/~\d+$/, ''); if (S.cards[k]) store.putCards(k, S.cards[k]).catch(() => {}); }
     else if (S.deck[j.id]) store.put('deck', j.id, S.deck[j.id]).catch(() => {});
   }
 }
@@ -906,7 +916,7 @@ async function loadSaved() {
     const baseMeta = jcopy(all.meta || {}); // (what the server or this device's copy had: the settings' changes since are measured against it)
     store.setBase(baseMeta);
     const rewrite = (prior || []).slice().reverse().flatMap(layer => applyJournal(all, layer)); // (a layer per page that left changes, the newest first: what an older one holds is measured against it)
-    S.meta = all.meta || {};
+    S.meta = store.cleanMeta(all.meta); // (a journal an older version left can bring back what was damaged)
     const sp0 = splitSaved(all.games.filter(g => !typedGone(g.id)), { queue: S.queue, cur: S.sync.cur, byId: S.byId }); // a game still being analysed waits in the queue, never in the games list
     S.queue = sp0.queue;
     ingestGames(sp0.finished);
@@ -13535,7 +13545,7 @@ function settingsData(sub) {
   if (sub === 'language') o.lang = getLang();
   if (sub === 'data') {
     const cur = store.currentProfile(), plist = S.profiles && S.profiles.length ? S.profiles : [{ id: '', name: 'Me' }], signedIn = store.storageMode() === 'db';
-    Object.assign(o, { acct: `<bdi dir="ltr">${acctHtml()}</bdi>`, gameCount: S.games.length, importedCount: S.imported.size, email: (store.user && store.user.email) || '', delData: DELDATA,
+    Object.assign(o, { aside: store.asideCount(S.meta), acct: `<bdi dir="ltr">${acctHtml()}</bdi>`, gameCount: S.games.length, importedCount: S.imported.size, email: (store.user && store.user.email) || '', delData: DELDATA,
       online: navigator.onLine !== false, synced: navigator.onLine !== false && !S.syncing && !store.unsaved(),
       profiles: { signedIn, on: signedIn && !!S.profilesOk, addIcon: pi('wq'), acct: acctHtml('span'), list: plist.map(p => ({ id: p.id, name: p.name, active: p.id === cur, icon: pi(p.id === cur ? 'wk' : 'wp') })) } });
   }

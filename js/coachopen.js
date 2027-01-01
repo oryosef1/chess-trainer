@@ -18,7 +18,7 @@ const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (Math.i
 export function clean(st, now) {
   const out = { games: {}, done: {} };
   for (const [gid, g] of Object.entries((st && st.games) || {})) if (/^[\w-]+$/.test(gid) && g && Array.isArray(g.sans) && g.sans.length && g.sans.every(s => typeof s === 'string') && (g.color === 'w' || g.color === 'b') && now - g.at < KEEP_MS) out.games[gid] = { ...g, gid };
-  for (const [gid, d] of Object.entries((st && st.done) || {})) if (d && Array.isArray(d.e) && now - d.at < DONE_MS) out.done[gid] = { at: d.at, e: d.e };
+  for (const [gid, d] of Object.entries((st && st.done) || {})) if (d && Array.isArray(d.e) && now - d.at < DONE_MS) out.done[gid] = { at: d.at, e: d.e.filter(x => Array.isArray(x) && typeof x[0] === 'string') };
   return out;
 }
 // an ending joins the endings: one that is only the beginning of another says nothing more
