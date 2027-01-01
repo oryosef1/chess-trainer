@@ -94,7 +94,7 @@ export function betterFact(fen, best, played = null, line = null) {
   if (trap && !(other && trapped(fen, played)?.square === trap.square)) return trap.pinned ? `${mv.san} pins his ${PIECE_NAME[trap.piece]} on ${trap.square} to his king.` : `${mv.san} traps his ${PIECE_NAME[trap.piece]} on ${trap.square}.`;
   if (mv.piece !== 'k' && seeGain(after, mv.to) >= 1) return ''; // it can be taken: what else it does is not the point
   // it wins a man that was simply there: that is the point, not what else it does
-  if (mv.captured && !mv.promotion && !mv.flags.includes('e') && seeGain(fen, mv.to) >= VAL[mv.captured] && !(other && other.to === mv.to)) return `${mv.san} takes his ${PIECE_NAME[mv.captured]}.`;
+  if (mv.captured && VAL[mv.captured] > 1 && !mv.promotion && seeGain(fen, mv.to) >= VAL[mv.captured] && !(other && other.to === mv.to)) return `${mv.san} takes his ${PIECE_NAME[mv.captured]}.`;
   // does he take the piece of mine on `sq` early in his line after the move made? (it may move on before he does)
   const lost = sq => {
     if (!line || !otherFen) return true;

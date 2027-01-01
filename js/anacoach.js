@@ -36,7 +36,7 @@ export function moveWords({ fenBefore, fenAfter, uci, san, before, after, label,
         const ev = classifyGame(mini).events[0], x = ev ? explain(mini, ev) : null;
         if (x) {
           // (three lines fit here: of a swap, the moves and how it ends, never its first half)
-          const ls = []; x.lines.forEach((l, i) => { if (/not counted against you/.test(l) || (x.swap && /^(You|He) takes? (material worth|nothing back)/.test(l))) return; if (x.storyAt != null && i >= x.storyAt && i < x.storyAt + x.storyLen) { if (i === x.storyAt) ls.push(x.lines.slice(i, i + x.storyLen)); } else ls.push(l); });
+          const ls = []; x.lines.forEach((l, i) => { if (/not counted against you/.test(l) || (x.swap && /^(You win \d+ points? of material|He wins \d+ points? back|He takes nothing back)\b/.test(l))) return; if (x.storyAt != null && i >= x.storyAt && i < x.storyAt + x.storyLen) { if (i === x.storyAt) ls.push(x.lines.slice(i, i + x.storyLen)); } else ls.push(l); });
           const named = ls.slice(0, 2).some(l => [].concat(l).some(t => t.includes(bestSan)));
           lines = named ? ls : [...lines, ...ls];
         } else if (differs) {

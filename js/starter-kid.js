@@ -415,7 +415,7 @@ export const SK_PIECES = [
       d5: 'White wants to play e4 next. Put your own pawn in the centre first.',
       dxe4: 'White pushes e4 anyway. Take the pawn.',
       exf3: 'Take on f3 too. White takes back with the knight, and you are a pawn up.',
-      g6: 'Now your usual set-up, with an extra pawn.',
+      g6: 'Now build your set-up, with an extra pawn.',
       Bg7: 'Put the bishop on the long diagonal.',
       'O-O': 'Castle. Your king is safe, and you keep the extra pawn.',
       Nc6: 'Develop and attack the pawn on d4.',
@@ -423,11 +423,11 @@ export const SK_PIECES = [
     quiz: {
       before: 'd5', q: 'White plays 2.f3 and wants to push e4 next. What do you do?', mark: ['f3', 'e4'],
       ok: ['...d5, stopping that plan', 'Right. If White pushes e4 anyway, you take the pawn and come out ahead.'],
-      bad: [['g6', '...g6, your usual first step', 'You can play it, but then White gets e4 and a big centre, with the pawn on f3 holding it up.'],
+      bad: [['g6', '...g6, starting the set-up', 'You can play it, but then White gets e4 and a big centre, with the pawn on f3 holding it up.'],
         ['e5', '...e5, hitting d4 at once', 'dxe5 takes the pawn and attacks your knight. You do not get the pawn back.']],
     },
     plan: {
-      text: 'You are a pawn up. Next put your bishop on g4 and trade pieces when you can: with fewer pieces on the board the extra pawn counts for more. If White does not push e4 on move 3, hit the centre with ...c5. The typical mistake is to go after more pawns while your own pieces are not guarded.',
+      text: 'You are a pawn up. Next bring your bishop out to g4 and trade pieces when you can: with fewer pieces on the board the extra pawn counts for more. If White does not push e4 on move 3, hit the centre with ...c5. The typical mistake is to go after more pawns while your own pieces are not guarded.',
       q: 'You are a pawn up. What helps you most now?', a: ['Trading pieces', 'Attacking with the queen alone', 'Giving the pawn back'],
     },
   }),
