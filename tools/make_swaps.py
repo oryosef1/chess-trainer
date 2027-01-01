@@ -1,10 +1,11 @@
 """Makes data/swaps.json, the static pool of "Count the swap" (docs/specs/2026-12-16-safe-captures.md): the old lesson's 338 capture
 positions (data/lessons2.json) minus the ones whose first capture gives check (or cannot be valued), kept where the independent SEE
-(tools/seelib.py) and Stockfish at depth 20 agree. Items with one capture and no retake are marked `free` (at most 25% of the pool).
+(tools/seelib.py) and Stockfish at depth 20 agree; then tools/swap_filter.mjs drops what
+fails tools/swap_check.mjs (the whole board, not the count alone) and fills the pool up. Items with one capture and no retake are marked `free` (at most 25% of the pool).
   venv: ~/chess-trainer-tools/.venv      run: python tools/make_swaps.py      (about 30 minutes; start it in the background)
 Row ids come from the position in the old list, so `swap-p<n>` stays the same when the file is made again.
 """
-import json, os, sys, time
+import json, os, subprocess, sys, time
 import chess
 sys.path.insert(0, os.path.dirname(__file__))
 import seelib as L
@@ -47,8 +48,14 @@ def main():
         rows.remove(free[-1])
     stats['kept'] = len(rows)
     stats['free'] = sum(1 for r in rows if r['free'])
-    json.dump({'about': 'tools/make_swaps.py: the old lesson positions where the independent SEE and Stockfish depth 20 agree', 'stats': stats, 'items': rows}, open(OUT, 'w'), indent=0)
+    # the rows tools/swap_filter.mjs added from puzzles (numbered after the old list) stay, and so does the next free number: never reused
+    old = json.load(open(OUT)) if os.path.exists(OUT) else {}
+    rows += [r for r in old.get('items', []) if r['n'] >= len(items)]
+    extra = {'next': old['next']} if 'next' in old else {}
+    json.dump({'about': 'tools/make_swaps.py: the old lesson positions where the independent SEE and Stockfish depth 20 agree', 'stats': stats, **extra, 'items': rows}, open(OUT, 'w'), indent=0)
     print(stats, f'{time.time() - t0:.0f}s', flush=True)
+    # the count and the capture are not the whole board: every row must also pass tools/swap_check.mjs, which also fills the pool up again
+    subprocess.run(['node', os.path.join(ROOT, 'tools', 'swap_filter.mjs')], check=True)
 
 
 if __name__ == '__main__':

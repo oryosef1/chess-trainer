@@ -4,12 +4,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
-import { winFor } from '../js/core.js';
+import { winFor, VAL } from '../js/core.js';
 import { isLow, easyDrill, drillStart, EASY_DRILL_UNDER } from '../js/level.js';
 import { swapOf } from '../js/see.js';
 import { staticItem, swapRating, EASY_SWAP_FROM, swapChips } from '../js/swap.js';
 import { pzItem, pzRead, pzRec, pzPid, judgeMove } from '../js/conv.js';
 import { thrFacts, easyThrGame, easyThrItem, isEasyGame } from '../js/threat.js';
+import { typeSays } from '../js/thrtext.js';
 import { SWAP_STEPS, swapShape, threatShape, threatJudge, PUNISH_KINDS, numberSwaps } from '../tools/make_easy.mjs';
 
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
@@ -101,6 +102,18 @@ test('His threats: every easy question has the threat (or none) its lines prove'
   }
   spread(THR.map(r => r.level), 'threats');
   for (const k of ['loose', 'bigger', 'mate', 'none']) assert.ok(THR.filter(r => r.k === k).length >= 8, `few ${k}`);
+});
+
+test('His threats: a piece the threat takes is named first, before any fork', () => {
+  for (const row of THR) {
+    const g = easyThrGame(row), it = easyThrItem(g, row); if (it.kind === 'none') continue;
+    const F = thrFacts(g, it), says = typeSays(F);
+    const m = new Chess(F.nm).move(F.threatSan);
+    if (m.captured && VAL[m.captured] >= 3 && (F.type === 'fork' || F.type === 'capture')) assert.match(says[0], / takes your (knight|bishop|rook|queen) on /, `${row.id}: ${says.join(' ')}`);
+  }
+  const row = THR.find(r => r.id === 'jyTDz'); if (!row) return;
+  const g = easyThrGame(row);
+  assert.deepEqual(typeSays(thrFacts(g, easyThrItem(g, row))), ['Qxe5 takes your queen on e5.', 'It also hits two pieces: your knight on c3 and your bishop on e1.']);
 });
 
 test('Punish his mistake: every easy one wins something real, and no other move comes near', () => {

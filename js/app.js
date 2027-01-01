@@ -120,7 +120,7 @@ import { convLessonSteps } from './convlesson.js';
 import { threatStands, punSay, extendLine, betterWas } from './facts.js';
 import { moveWords, threatWords } from './anacoach.js';
 import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, stopClaim, smallerThreat, ownerOf, thrQueue, refMoves, thrSearchGame, THR_V, THR_DAY, THR_PLAN, EZ, isEasyGame, easyThrGame, easyThrItem } from './threat.js';
-import { T as TT } from './thrtext.js';
+import { T as TT, typeSays } from './thrtext.js';
 import { makeReplyUI } from './replyui.js';
 import { makeSlowUI } from './slowpzui.js'; // Slow puzzles (#slow): 5 a day, no clock (docs/specs/2026-12-22-slow-puzzles.md)
 import { slowStatus, siteRating, NEW_LEVEL } from './slowpz.js';
@@ -9872,12 +9872,7 @@ function thrGrade(it, ok, mult = 1, { s1 = false, s2 = false, secs = null } = {}
 }
 // the coach's sentences of the threat: what kind of threat, and what his last move did
 function thrTypeRows(F) {
-  const out = [];
-  if (F.type === 'capture') out.push(TT.typeCapture(F.threatSan, F.piece, F.sq));
-  else if (F.type === 'fork') out.push(TT.typeFork(F.threatSan, F.p1, F.s1, F.p2, F.s2));
-  else if (F.type === 'check') out.push(TT.typeCheck(F.threatSan, F.amount));
-  else if (F.type === 'mate') out.push(TT.typeMate(F.line.join(' ')));
-  else if (F.type === 'quiet') out.push(TT.typeQuiet(F.threatSan, F.amount));
+  const out = typeSays(F);
   const R = F.role;
   if (R && R.role === 'moved') out.push(TT.roleMoved(PIECE_NAME[R.piece], R.sq, PIECE_NAME[R.target], R.tsq));
   else if (R && R.role === 'line') out.push(TT.roleLine(PIECE_NAME[R.piece], R.sq));

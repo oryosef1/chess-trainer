@@ -13,6 +13,7 @@ import { swapOf, capturesOn } from '../js/see.js';
 import { temptOf } from '../js/threat.js';
 import { pzItem, pzRead, PZ_KINDS } from '../js/conv.js';
 import { uci } from './sfnode.mjs';
+import { loadStore, saveStore, engineFacts, swapFault, checked } from './swap_check.mjs';
 
 const root = new URL('../', import.meta.url);
 const arg = (name, d = null) => { const i = process.argv.indexOf(name); return i < 0 ? d : process.argv[i + 1]; };
@@ -31,7 +32,7 @@ const uciOf = m => m.from + m.to + (m.promotion || '');
 const mates1 = c => c.moves({ verbose: true }).filter(m => m.san.endsWith('#'));
 const men = c => c.board().flat().filter(Boolean);
 // a position that looks like a beginner's game: early or middle game, most pieces on, material not far apart
-function looksReal(fen, { diff = 5, pieces = 18 } = {}) {
+export function looksReal(fen, { diff = 5, pieces = 18 } = {}) {
   const no = +fen.split(' ')[5]; if (!(no >= 4 && no <= 35)) return false;
   const c = new Chess(fen), all = men(c); if (all.length < pieces) return false;
   if (['w', 'b'].some(s => all.filter(p => p.color === s && p.type === 'q').length > 1)) return false;
@@ -56,15 +57,6 @@ export function swapShape(fen, u) {
   play(c, u);
   return { mine, his: capturesOn(c, sq).length, seq: S.seq.length, net: S.net, all: S.stopAt >= S.seq.length, king: S.seq.some(x => x.piece === 'k'), target: S.seq[0].takes, piece: S.seq[0].piece };
 }
-// The count on the square must also be what the game says (as tools/make_swaps.py): a "you win" capture is the best move or close to it, a
-// "you lose" capture is clearly worse. Without this a free piece that walks into mate was asked as "you win 9".
-export const swapAgrees = (net, gap) => net <= -2 ? gap >= 10 : net === -1 ? gap >= 6 : gap <= 5;
-async function swapGap(fen, u) {
-  const me = fen.split(' ')[1], next = after(fen, u), c = new Chess(next);
-  const before = await search(fen, 300000, 1);
-  const win = c.isCheckmate() ? 100 : c.isDraw() ? 50 : winFor((await search(next, 300000, 1))[0], me);
-  return winFor(before[0], me) - win;
-}
 // A saved card names a swap row by its number: an unchanged position (same fen and move) keeps the number it had, any other takes one never
 // used before. `next` stays in the file, so the number of a dropped row is not given out again by a later rebuild.
 export function numberSwaps(prev, rows) {
@@ -73,31 +65,53 @@ export function numberSwaps(prev, rows) {
   const items = rows.map(x => ({ n: old.get(`${x.fen}|${x.uci}`) ?? next++, fen: x.fen, uci: x.uci, net: x.net, level: x.level }));
   return { next, items };
 }
+// The rows in the file that still pass stay, with their numbers; each step is then filled up from the puzzles. Every row, old or new, must
+// pass tools/swap_check.mjs (the whole board, not the count alone): a quick search first, then the stored one the unit test holds it to.
 async function makeSwap() {
-  const got = SWAP_STEPS.map(() => []), seen = new Set();
-  for (const row of order(puzzles(), 'swap')) {
-    if (got.every((g, i) => g.length >= SWAP_STEPS[i].want)) break;
-    const [, fen0, moves] = row, fens = [fen0, after(fen0, moves.split(' ')[0])];
-    const found = [];
-    for (const fen of fens) {
-      if (!looksReal(fen)) continue;
-      for (const m of new Chess(fen).moves({ verbose: true })) {
-        if (!m.captured || m.promotion || m.flags.includes('e')) continue;
-        const s = swapShape(fen, uciOf(m)); if (!s) continue;
-        SWAP_STEPS.forEach((st, i) => { if (st.ok(s)) found.push({ i, fen, uci: uciOf(m), s }); });
+  const store = loadStore(), prev = load('data/easy-swap.json'), got = SWAP_STEPS.map(() => []), seen = new Set();
+  engine ||= await uci('native', { hash: 64 });
+  for (const r of prev.items) {
+    seen.add(r.fen.split(' ')[0]);
+    const i = SWAP_STEPS.findIndex(s => s.level === r.level), s = swapShape(r.fen, r.uci);
+    if (i >= 0 && s && SWAP_STEPS[i].ok(s) && !(await checked(store, engine, r.fen, r.uci, r.net))) got[i].push({ fen: r.fen, uci: r.uci, net: r.net, level: r.level, target: s.target });
+  }
+  saveStore(store);
+  console.log('swap kept', got.map((g, i) => `${SWAP_STEPS[i].level}:${g.length}`).join(' '));
+  const until = Date.now() + 1000 * +arg('--secs', 1e6), rows = [...order(puzzles(), 'swap'), ...order(load('data/puzzles.json').filter(r => r[3] >= 1300), 'swap')];   // (the harder puzzles' boards last: few easy ones pass)
+  const full = () => got.every((g, i) => g.length >= SWAP_STEPS[i].want);
+  let at = 0;
+  // (`--workers` engines at once, one puzzle each; the quotas are looked at again after every search)
+  const engines = [engine, ...await Promise.all(Array.from({ length: +arg('--workers', 1) - 1 }, () => uci('native', { hash: 64 })))];
+  await Promise.all(engines.map(async eng => {
+    while (at < rows.length && !full() && Date.now() < until) {
+      const [, fen0, moves] = rows[at++], fens = [fen0, after(fen0, moves.split(' ')[0])];
+      const found = [];
+      for (const fen of fens) {
+        if (!looksReal(fen) || seen.has(fen.split(' ')[0])) continue;
+        for (const m of new Chess(fen).moves({ verbose: true })) {
+          if (!m.captured || m.promotion || m.flags.includes('e')) continue;
+          const s = swapShape(fen, uciOf(m)); if (!s) continue;
+          SWAP_STEPS.forEach((st, i) => { if (st.ok(s)) found.push({ i, fen, uci: uciOf(m), s }); });
+        }
+      }
+      // one question from a puzzle, the step that is shortest of its quota first; no one piece taken in more than 45% of a step
+      found.sort((a, b) => got[a.i].length / SWAP_STEPS[a.i].want - got[b.i].length / SWAP_STEPS[b.i].want);
+      for (const f of found) {
+        const st = SWAP_STEPS[f.i], g = got[f.i], key = f.fen.split(' ')[0];
+        const open = () => g.length < st.want && !seen.has(key) && g.filter(x => x.target === f.s.target).length < Math.ceil(st.want * 0.45);
+        if (!open()) continue;
+        if (swapFault(f.fen, f.uci, f.s.net, await engineFacts(eng, f.fen, f.uci, 100000))) continue;
+        if (await checked(store, eng, f.fen, f.uci, f.s.net)) continue;
+        if (!open()) continue;
+        seen.add(key); g.push({ fen: f.fen, uci: f.uci, net: f.s.net, level: st.level, target: f.s.target }); saveStore(store);
+        if (got.flat().length % 10 === 0) console.log('swap', got.map((x, i) => `${SWAP_STEPS[i].level}:${x.length}`).join(' '), 'puzzle', at);
+        break;
       }
     }
-    // one question from a puzzle, the step that is shortest of its quota first; no one piece taken in more than 45% of a step
-    found.sort((a, b) => got[a.i].length / SWAP_STEPS[a.i].want - got[b.i].length / SWAP_STEPS[b.i].want);
-    for (const f of found) {
-      const st = SWAP_STEPS[f.i], g = got[f.i], key = f.fen.split(' ')[0];
-      if (g.length >= st.want || seen.has(key) || g.filter(x => x.target === f.s.target).length >= Math.ceil(st.want * 0.45)) continue;
-      if (!swapAgrees(f.s.net, await swapGap(f.fen, f.uci))) continue;
-      seen.add(key); g.push({ fen: f.fen, uci: f.uci, net: f.s.net, level: st.level, target: f.s.target }); break;
-    }
-  }
-  const { next, items } = numberSwaps(load('data/easy-swap.json'), got.flat());
-  write('data/easy-swap.json', CC0 + ' net: points won or lost on the square, by js/see.js.', items, `"next":${next},`);
+  }));
+  for (const e of engines.slice(1)) e.quit();
+  const { next, items } = numberSwaps(prev, got.flat());
+  write('data/easy-swap.json', CC0 + ' net: points won or lost on the square, by js/see.js; every row also passes tools/swap_check.mjs.', items, `"next":${next},`);
   console.log('swap', got.map((g, i) => `${SWAP_STEPS[i].level}:${g.length}`).join(' '), 'total', items.length);
 }
 
