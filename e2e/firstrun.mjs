@@ -272,9 +272,9 @@ export async function firstrun({ url, browser }) {
       await openApp(page, 'today');
       await loadBackup(page, backup);
       await page.waitForTimeout(4000);
-      const lessons = () => page.evaluate(() => JSON.stringify(window.__ct.S.meta.lessons || {}));
+      const lessons = () => page.evaluate(() => JSON.stringify(Object.entries(window.__ct.S.deck).filter(([k]) => k.startsWith('l-')).sort())); // (a lesson's progress: its card in the deck)
       const before = await lessons(), seen = {};
-      const loaded = await page.evaluate(() => window.__ct.S.games.length > 20 && Object.keys(window.__ct.S.meta.lessons || {}).length > 0); // (a comparison of empty pages would say nothing)
+      const loaded = await page.evaluate(() => window.__ct.S.games.length > 20 && Object.keys(window.__ct.S.deck).some(k => k.startsWith('l-'))); // (a comparison of empty pages would say nothing)
       for (const h of PAGES) {
         await page.evaluate(x => { location.hash = x; }, h);
         const read = () => page.evaluate(() => [...document.querySelectorAll('#view, nav')].map(e => e.innerText + '\n' + [...e.querySelectorAll('a[href]')].map(a => a.getAttribute('href')).join(' ')).join('\n'));
