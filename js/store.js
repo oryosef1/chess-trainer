@@ -204,7 +204,7 @@ async function fromServer(onMeta, onProgress, asked) {
   // this device now holds every document: the next start may begin from them. The counts say how many (fromDevice: a copy with fewer is not one)
   // (another tab that asked for the settings after this one did has not read the rest yet: its mark stays)
   const p = (fullRec() || {}).part;
-  putRec({ r: FULL_REC, at: Date.now(), n: { games: games.length, reviews: reviews.length, deck: deck.length }, del: {}, ...(p && p !== mark ? { part: p } : {}) });
+  putRec({ r: FULL_REC, at: Date.now(), n: { games: games.length, reviews: reviews.length, deck: deck.length }, del: {}, s: stampsOf(meta), ...(p && p !== mark ? { part: p } : {}) });
   return { meta, games, reviews, deck };
 }
 // The settings alone, from the server: { meta (null: none saved), own, mark, was }. Reading them also puts them in this device's copy, beside games and
@@ -249,8 +249,17 @@ export async function nothingNew(known, mine) {
 // begins from that copy when the server is slow to answer, then looks at the server in the background (loadAll's `refresh`). When the settings there
 // are the copy's own, the card maps hold nothing later (holdsCards) and the last full read is not older than FULL_MS, nothing more is read.
 export const FULL_MS = 6 * 3600 * 1000;
+// Older than that, or with other settings on the server, a start reads what changed (changedSince) instead of everything, until the last full read
+// is FULL_MAX_MS old. RECENT_S: how far behind the newest game it keeps the games are asked for again.
+export const FULL_MAX_MS = 7 * 864e5, RECENT_S = 3 * 86400;
+// what of the settings says that another device wrote: the stamps of reviews, deck items and card maps (every version stamps deckAt), the writes
+// each page has had taken (acks: a stamp can be older than one already there, and then changes nothing), and the epoch
+const stampsOf = m => ({ d: (m && m.deckAt) || 0, i: (m && m.itemsAt) || 0, c: (m && m.cardsAt) || {}, a: (m && m.acks) || {}, e: epochOf(m) });
 const FULL_REC = 2; // (a record an older version wrote may stand beside settings newer than its games and cards: `part` was not kept then)
-const recent = r => !!r && r.r === FULL_REC && !r.part && Date.now() - r.at >= 0 && Date.now() - r.at < FULL_MS;
+const young = (t, ms) => Date.now() - t >= 0 && Date.now() - t < ms;
+const recent = r => !!r && r.r === FULL_REC && !r.part && (young(r.at, FULL_MS) || (young(r.seen, FULL_MS) && young(r.at, FULL_MAX_MS)));
+// may this start read only what changed since `r`? (not over settings that are this device's own unsent write, nor after an erase or a restore)
+const lightFrom = (r, a) => !!r && r.r === FULL_REC && !!r.s && young(r.at, FULL_MAX_MS) && !!a.meta && !a.own && epochOf(a.meta) === r.s.e;
 const fullKey = () => `ctFull:${user ? user.uid : ''}:${currentProfile()}`;
 export const returning = () => hasFull();
 const fullRec = () => { try { const r = JSON.parse(localStorage.getItem(fullKey()) || 'null'); return r && typeof r === 'object' && r.n ? r : null; } catch (e) { return null; } };
@@ -262,15 +271,53 @@ function noteDeleted(coll) { const r = fullRec(); if (!r) return; r.del = r.del 
 async function fromDevice(meta) {
   try {
     if (!meta) return null;
-    const rd = async n => unpackAll(n, (await withTimeout(base.collection(n).getCached(), COPY_MAX_MS, 'Reading this device')).docs);
+    const names = {};
+    const rd = async n => { const { docs } = await withTimeout(base.collection(n).getCached(), COPY_MAX_MS, 'Reading this device'); names[n] = docs.map(d => d.id); return unpackAll(n, docs); };
     const [games, reviews, deck] = await Promise.all([rd('games'), rd('reviews'), rd('deck')]);
     at('copy read');
     // Firestore's cache may have dropped documents (its size limit, a cleared store): the copy must hold as many as the full read found, less what this
     // device deleted since. Fewer: it is no copy (the start waits for the server as a new device does).
     const r = fullRec(), got = { games: games.length, reviews: reviews.length, deck: deck.length };
     for (const k of ['games', 'reviews', 'deck']) if (!r || got[k] < ((r.n || {})[k] || 0) - ((r.del || {})[k] || 0)) return null;
-    return { meta, games, reviews, deck };
+    return { meta, games, reviews, deck, names };
   } catch (e) { return null; }
+}
+// ---- what changed since the last read, not everything ----
+// The settings say whether another device wrote (their stamps against the ones this copy goes with): then reviews and deck are read whole. Games carry
+// no stamp, and the cloud job writes them without touching the settings: so the games still waiting and the newest ones are asked for, and then each
+// collection is counted (a count costs one read per 1000 documents). A count that is not what the copy and the answers add up to (a game added
+// earlier, one deleted) reads that collection whole. What this cannot see, until the full read: a finished game written again by another device
+// (its analysis and labels, which each device works out itself), and a review or item whose stamp never arrived.
+// -> { meta, games, reviews, deck } (null: the copy and the settings are what the server has); undefined: it cannot tell, read everything
+async function changedSince(a, copy, known, trees) {
+  const now = stampsOf(a.meta), foreign = !equalDoc(now, fullRec().s), col = n => base.collection(n);
+  if (!col('games').count) return undefined;
+  const ask = p => withTimeout(p, 30000, 'Looking for changes');
+  const live = snap => { if (snap.metadata && snap.metadata.fromCache) throw { code: 'unavailable', message: 'only an old copy was available' }; return snap.docs; };
+  const newest = copy.games.reduce((m, g) => (!g.pending && g.end > m ? g.end : m), 0);
+  if (!newest) return undefined;
+  const [counts, waiting, late] = await Promise.all([Promise.all(['games', 'reviews', 'deck'].map(n => ask(col(n).count()))),
+    ask(col('games').where('pending', '==', true).get()).then(live), ask(col('games').where('end', '>=', newest - RECENT_S).get()).then(live)]);
+  const got = new Map([...waiting, ...late].map(d => [d.id, d])), gone = new Set();
+  for (const g of copy.games) { // one this device has as waiting that is not any more: finished elsewhere (read by its name), or deleted
+    if (!g.pending || got.has(g.id)) continue;
+    const s = await ask(col('games').doc(g.id).get());
+    if (s.metadata && s.metadata.fromCache) return undefined;
+    if (s.exists) got.set(g.id, { id: g.id, data: () => s.data() }); else gone.add(g.id);
+  }
+  const names = new Set(copy.names.games.filter(id => !gone.has(id))); for (const id of got.keys()) names.add(id);
+  let changed = gone.size > 0, games, reviews = copy.reviews, deck = copy.deck;
+  if (names.size !== counts[0]) { games = await readColl('games'); changed = true; }
+  else {
+    const byId = new Map(copy.games.map(g => [g.id, g]));
+    for (const g of await unpackAll('games', [...got.values()])) { if (!byId.has(g.id) || !equalDoc(byId.get(g.id), g)) changed = true; byId.set(g.id, g); }
+    games = [...byId.values()].filter(g => !gone.has(g.id));
+  }
+  if (foreign || counts[1] !== copy.names.reviews.length) { reviews = await readColl('reviews'); changed = true; }
+  if (foreign || counts[2] !== copy.names.deck.length || !await holdsCards(everyTree(trees, copyCards(copy)))) { deck = await readColl('deck'); changed = true; }
+  const r = fullRec(), p = r.part;
+  putRec({ r: FULL_REC, at: r.at, seen: Date.now(), n: { games: games.length, reviews: reviews.length, deck: deck.length }, del: {}, s: now, ...(p && p !== a.mark ? { part: p } : {}) });
+  return !changed && known && equalDoc(a.meta, known) ? null : { meta: a.meta, games, reviews, deck };
 }
 // -> { meta, own } (own: with a write of this device that the server has not acknowledged)
 const keptMeta = async () => { try { const m = await settingsSnap(ref => withTimeout(ref.getCached(), COPY_MS, 'Reading this device')), meta = m.exists && readable(m.data()); return meta ? { meta, own: !!(m.metadata && m.metadata.pending) } : null; } catch (e) { return null; } };
@@ -303,16 +350,26 @@ export async function loadAll(onMeta, onProgress, trees = () => []) {
   }
   const kept = await keptMeta(), known = kept && !kept.own && JSON.parse(JSON.stringify(kept.meta)); // (before the server's are asked for: its answer replaces them in the copy)
   const copy = fromDevice(kept && kept.meta), soon = Promise.race([copy, delay(COPY_MS).then(() => null)]);
+  // (as the copy is before the app takes its documents and works on them: what a read of the changes is laid over. A start within FULL_MS mostly
+  // reads nothing and makes no second copy; if the settings turn out to differ, the device's copy is read again)
+  const pristine = recent(fullRec()) ? null : copy.then(l => { try { return l && structuredClone(l); } catch (e) { return null; } });
   const server = (async () => {
     const usable = recent(fullRec());
     at('settings');
     const own = m => usable && !!known && !m.own && equalDoc(m.meta || {}, known);
     let a = await readMeta(), equal = own(a), local = await soon;
+    const light = () => !!base.collection('games').count && lightFrom(fullRec(), a);
     // a slow copy: waited for, then the settings are asked for again (one document), since another device may have saved while it was being read
     // (also when the copy turns out to be none: the read that follows goes by these. A mark another tab set meanwhile stays: only our own is passed over)
-    if (equal && !local) { local = await copy; const b = await readMeta(); a = { ...b, was: b.was === a.mark ? a.was : b.was }; equal = own(a); }
+    if ((equal || light()) && !local) { local = await copy; const b = await readMeta(); a = { ...b, was: b.was === a.mark ? a.was : b.was }; equal = own(a); }
     // (what the app has meanwhile changed in these cards is later still, and held until this is known)
     if (local && equal && await holdsCards(everyTree(trees(), copyCards(local)))) { unmark(a); return null; }
+    // (with the settings equal within FULL_MS it is a card map that is behind, a stamp was lost: everything is read)
+    const base0 = local && !equal && light() ? await (pristine || fromDevice(kept && kept.meta)) : null;
+    if (base0) {
+      let r; try { r = await changedSince(a, base0, known, trees()); } catch (e) { console.warn('reading the changes', e); }
+      if (r !== undefined) { if (r) once(migrate(r.meta)); return r; }
+    }
     return fromServer(once, onProgress, a);
   })();
   server.catch(() => {});
@@ -612,9 +669,9 @@ async function sdkFlushed() {
 // -> null: not now (a merge holds the writes). Else { n: this page's latest write the server has, doc: the server's settings as read or written }
 async function commitMeta(ref) {
   await sdkFlushed();
-  let wrote = null, there = null;
+  let wrote = null, there = null, over = null;
   const r = await withTimeout(ref.transact(cur => { // (runs again when the document was written meanwhile)
-    wrote = there = null;
+    wrote = there = over = null;
     if (!ready || holding) return null;
     const t = cur ? readable(cur) : null;
     if (cur && !t) { spare(2); throw MOVED; } // (damaged since it was read: it stays)
@@ -627,9 +684,12 @@ async function commitMeta(ref) {
     if (out.acks) out.acks = pruneAcks(out.acks);
     if (out.dels) out.dels = Object.fromEntries(latest(out.dels, DELS_KEPT));
     mine.sent = true; persistNow();
+    over = stampsOf(t);
     wrote = { n: mine.n, doc: json(out) };
     return pack(wrote.doc);
   }), TX_MS, 'Saving your progress');
+  // this device's own stamps are no news to its next start; ones another device had put there meanwhile stay news
+  if (r.wrote && wrote) { const rec = fullRec(); if (rec && rec.s && equalDoc(rec.s, over)) putRec({ ...rec, s: stampsOf(wrote.doc) }); }
   return r.wrote && wrote ? { ...wrote, sent: true } : there; // (sent: it cost a write)
 }
 // ---- a limit on settings writes nobody asked for ----

@@ -683,6 +683,20 @@ A slow copy is not given up. When the settings are the copy's own and the last f
 are then asked for once more, since another device may have saved meanwhile; otherwise the server is read too after 8 s and the first of the two is used
 (`tests/slowcopy.test.mjs`; e2e `slownet`, `SLOWNET_ONLY=reads`).
 
+**And older than that, or with other settings there, only what changed (`changedSince`).** With 500 stored games a full read is about a thousand billed reads of the 50,000 a day
+the whole app has. So until the last full read is 7 days old (`FULL_MAX_MS`), a start that cannot take the copy as it is lays over it what changed:
+the games still waiting, the games that ended within 3 days of the newest one kept (`RECENT_S`) or later, and a count of each collection (one read per
+1000 documents). A count that is not what the copy and those answers add up to (a game added earlier, one deleted) reads that collection whole.
+Reviews and deck items carry no time of writing, so they are read whole when the settings say another device wrote: a stamp (`deckAt`, which every
+version of the app sets, `itemsAt`, `cardsAt`) or the write count of another page (`acks`). The device keeps those beside its full-read record, and
+its own settings writes move them on (`commitMeta`), unless another device's were there. After an erase or a restore (`epoch`), with a card map behind while the settings are the
+copy's own (within 6 hours), with a write of the
+settings still unsent, or with no count (`js/fb.js`), everything is read. What a start like this cannot see until the next full read: a finished game
+written again by another device without a new document (analysis and labels, which each device can work out itself), and a review or item whose
+settings write never arrived. Measured with 500 games, 200 reviews, 100 deck items (e2e `lightstart`, reads billed): a new device about 810; the
+next morning with nothing new 45 (was about 820); after the cloud job wrote 8 games 51 (was 830); after another device played and reviewed about 350
+(the games are not read again; was 820); within 6 hours 15, as before.
+
 **A stale start never overwrites the other device.** Until the server's copy is merged in, the settings and every deck document (review items and the
 move-card maps) are held, not written (`store.holdWrites`), never released by a timer; each such write is also kept on the device from the moment it is
 made until the server has it (the journal: one layer per page, with the settings it started from, in the kv store under `journal2:<uid>` per profile).

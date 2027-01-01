@@ -161,7 +161,7 @@ async function readsLittle({ url, browser, check }) {
     await ctx.unroute(hang, hold);
     r = await start(); check(colls(r.calls) >= 3 && await has(r.pg, 't-far2'), `closed half way: the next start reads everything (${colls(r.calls)} reads)`); await r.pg.close();
 
-    await rec('r.at -= 7 * 3600e3'); r = await start(); check(colls(r.calls) >= 3, `the last full read is 7 hours old: everything is read (${colls(r.calls)} reads)`); await r.pg.close();
+    await rec('r.at -= 8 * 864e5; delete r.seen'); r = await start(); check(colls(r.calls) >= 3, `the last full read is 8 days old: everything is read (${colls(r.calls)} reads)`); await r.pg.close();
     await rec('delete r.r'); r = await start(); check(colls(r.calls) >= 3, `the record of an older version: everything is read (${colls(r.calls)} reads)`); await r.pg.close();
 
     // a copy that takes long to read is waited for when the network gives nothing
