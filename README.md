@@ -664,7 +664,9 @@ a redirect sign-in is under way), then fails it like a network error, so the sto
 the real SDK through `js/fb.js`; it needs the internet for gstatic, so it is not in `e2e/run.mjs`; `e2e/fakefb.mjs` makes its Firestore wait for its fake Auth
 the same way). `getRedirectResult` only waits after a redirect sign-in; Firestore uses `experimentalAutoDetectLongPolling`; collections are read in pages
 whose size starts at 40, grows to what the link brings in about 10 s (at most 1000) and halves (not under 20) after a timeout (`js/pagesize.js`), with retries and
-a progress line (`#bootnote`); after 8 s the loading screen adds a card with the stage and Open offline / Try again. The waits of a start, in order: the
+a progress line (`#bootnote`). The loading screen adds a card with the stage and Open offline / Try again when the start has made no progress for 8 s, never
+after a fixed time (a slow link still bringing files is not stuck): progress is a script or stylesheet that arrived (not the data files fetched beside the start), a step of the start (`__boot`, `__stage`), a new loading
+line; once the saved games are being read in pages, which no file marks, 20 s (`index.html`; e2e `slownet`, `SLOWNET_ONLY=stuck`). The waits of a start, in order: the
 guarded lookup 1.2 s, the sign-in race 1.5 s (`AUTH_WAIT_MS`), the server race for the device copy until 1.6 s after the page began (at least 0.25 s from
 then), the device copy, then the seed (2.2 s), profiles (2.3 s), drill D's file (2.5 s) and the kept positions (2.7 s) each at least 80 ms.
 
