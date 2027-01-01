@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import * as PZ from '../js/puzzles.js';
 import { LESSONS } from '../js/lessons.js';
 import { read, detectIn, likeness, openingKind } from '../tools/puzzle_themes.mjs';
-import { PER_LESSON, ALIKE } from '../tools/puzzle_lessons.mjs';
+import { PER_LESSON, REFUSED } from '../tools/puzzle_lessons.mjs';
 
 const { lessonTargets, pickLesson, LESSON_WINDOW } = PZ;
 const json = f => JSON.parse(readFileSync(new URL(`../data/${f}.json`, import.meta.url), 'utf8'));
@@ -50,13 +50,14 @@ test('every listed puzzle passes its lesson\'s detector, at the move the list sa
   }
 });
 
-test('a puzzle is in one lesson only, and a lesson holds no more than two that look the same', () => {
+test('a puzzle is in one lesson only, a lesson holds few that look the same, and none a reader refused', () => {
   const where = new Map();
   for (const L of THEMED) {
     const seen = new Map();
     for (const id of listed(L.theme)) {
       assert.equal(where.get(id), undefined, `${id} in ${where.get(id)} and ${L.id}`); where.set(id, L.id);
-      for (const k of likeness(read(ROWS.get(id)))) { seen.set(k, (seen.get(k) || 0) + 1); assert.ok(seen.get(k) <= ALIKE, `${L.id} ${id}: ${k}`); }
+      assert.ok(!REFUSED.has(id), `${L.id} ${id}`);
+      for (const [k, most] of likeness(read(ROWS.get(id)))) { seen.set(k, (seen.get(k) || 0) + 1); assert.ok(seen.get(k) <= most, `${L.id} ${id}: ${k}`); }
     }
   }
 });

@@ -22,7 +22,7 @@ const ALL_ROWS = ['opening', 'interference', 'defensiveMove', 'quietMove', 'inte
 export const MATE_THEMES = ['backRankMate', 'smotheredMate', 'anastasiaMate', 'arabianMate', 'hookMate', 'bodenMate', 'doubleBishopMate', 'dovetailMate', 'pillsburysMate', 'operaMate'];
 // the lesson's worked example, picked by reading (motif at the first move, four plies at most)
 export const EXAMPLES = {
-  fork: 'reTIb', pin: 'XKWEk', skewer: 'yBtTa', discoveredAttack: 'lCrGp', doubleCheck: 'wL1ZD', hangingPiece: 'lVeNS', capturingDefender: 'lPAhl', deflection: 'EGOHZ', attraction: 'pelxC', intermezzo: 'l1SIZ', trappedPiece: 'Xipnm', xRayAttack: 'IQvKL', clearance: '8UOUp', interference: 'rcswL', quietMove: 'wGcg4', backRankMate: 'TRLW1', smotheredMate: 'ls6gb', anastasiaMate: 'zvgCL', arabianMate: 'RWFqT', hookMate: 'J0f7N', bodenMate: 'bO86r', doubleBishopMate: 'ru8e5', dovetailMate: 'f5d07', kingsideAttack: 'zUN1S', opening: 'RyQFR', zugzwang: 'waU2l', exposedKing: 'IsVgf', defensiveMove: 'Qdy78', pillsburysMate: 'z67sg', advancedPawn: 'WYSSU', operaMate: 'K2cTA',
+  fork: 'reTIb', pin: 'XKWEk', skewer: 'yBtTa', discoveredAttack: 'lCrGp', doubleCheck: 'wL1ZD', hangingPiece: 'lVeNS', capturingDefender: 'lPAhl', deflection: 'EGOHZ', attraction: 'pelxC', intermezzo: 'l1SIZ', trappedPiece: 'Xipnm', xRayAttack: 'IQvKL', clearance: '8UOUp', interference: 'rcswL', quietMove: 'mZWWI', backRankMate: 'TRLW1', smotheredMate: 'ls6gb', anastasiaMate: 'zvgCL', arabianMate: 'RWFqT', hookMate: 'J0f7N', bodenMate: 'bO86r', doubleBishopMate: 'ru8e5', dovetailMate: 'f5d07', kingsideAttack: 'zUN1S', opening: 'RyQFR', zugzwang: 'waU2l', exposedKing: 'IsVgf', defensiveMove: 'Qdy78', pillsburysMate: 'z67sg', advancedPawn: 'WYSSU', operaMate: 'K2cTA',
 };
 
 /* ---------- the engine's words ---------- */
@@ -105,8 +105,15 @@ export function detectAll(rows) {
 export const ORDER = [...MATE_THEMES.filter(t => t !== 'backRankMate'), 'backRankMate', 'interference', 'defensiveMove', 'xRayAttack', 'capturingDefender',
   'deflection', 'quietMove', 'attraction', 'intermezzo', 'zugzwang', 'trappedPiece', 'clearance', 'doubleCheck', 'opening', 'skewer', 'pin', 'discoveredAttack',
   'fork', 'advancedPawn', 'hangingPiece', 'exposedKing', 'kingsideAttack'];
-// no lesson holds more than two puzzles that look the same (likeness), and the quiet moves only a few with a back-rank idea
-export const ALIKE = 2, BACK_RANK_QUIET = 5;
+// a reader said no to these and no rule catches why: in no lesson (data/lesson-pz.json is read: tools/lesson_gate.mjs, set puzzles)
+export const REFUSED = new Set([
+  'TUvbD', // reads as a counter-pin that wins a bishop, not a defence
+  'vAam1', // the point is back-rank pressure, not the pin
+  'fe3tL', // a battery and a discovered check, no quiet move
+  'pSgxo', // a back-rank pin, nothing is lured
+]);
+// a lesson holds few puzzles that look the same (likeness says how many), and the quiet moves only a few with a back-rank idea
+export const BACK_RANK_QUIET = 5;
 // spread over the ratings: at most PER_LESSON, taken in turn from each band; in a band the motif at the first move first, then the main set
 // (the one every player has), then short lines
 const band = r => Math.max(0, Math.min(8, Math.floor((r - 600) / 200)));
@@ -117,7 +124,7 @@ export function choose(cands, rows, main, per = PER_LESSON, { theme = '', seen =
   const key = ([id, at]) => `${at}${main.has(id) ? 0 : 1}${String(rows.get(id)[2].split(' ').length).padStart(2, '0')}${hash(id)}`;
   for (const b of bands) b.sort((x, y) => key(x).localeCompare(key(y)));
   const out = [], fits = id => {
-    const A = read(rows.get(id)), keys = likeness(A).map(k => [k, ALIKE]);
+    const A = read(rows.get(id)), keys = likeness(A);
     if (theme === 'quietMove' && backRankIdea(A)) keys.push(['back rank', BACK_RANK_QUIET]);
     if (keys.some(([k, n]) => (seen.get(k) || 0) >= n)) return false;
     for (const [k] of keys) seen.set(k, (seen.get(k) || 0) + 1);
@@ -144,7 +151,7 @@ export function assign(passing, rows, main, eng, wrong = {}) {
     // the hand-picked example is listed when it passes, even if the spread would leave it out (or Lichess did not give it the tag)
     const isHand = !!hp && !wrong[hand] && needsPass(theme, 0) === null && detect(theme, rows.get(hand))?.at === 0 && !unique(theme, rows.get(hand), hp.p, 0);
     const held = isHand || passing[theme].some(c => c[0] === hand && !c[1]);
-    const seen = new Map(); if (held) for (const k of likeness(read(rows.get(hand)))) seen.set(k, 1);
+    const seen = new Map(); if (held) for (const [k] of likeness(read(rows.get(hand)))) seen.set(k, 1);
     const per = PER_LESSON - (held ? 1 : 0);
     const chosen = theme === 'opening' ? chooseOpening(cands, rows, main, per) : choose(cands, rows, main, per, { theme, seen });
     if (held) chosen.push([hand, 0]);
@@ -180,6 +187,7 @@ async function main() {
     for (const [id, at] of found) {
       const e = eng.get(id), row = rows.get(id), no = w => { why[w] = (why[w] || 0) + 1; };
       if (wrong[id]) { no('wrong'); continue; }
+      if (REFUSED.has(id)) { no('refused by a reader'); continue; }
       if (!e) { no('not searched'); continue; }
       if (!deep.has(id) && toDeep.has(id)) { no('to search deeper'); continue; }
       const w = unique(theme, row, e.p, at);

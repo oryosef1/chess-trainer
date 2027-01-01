@@ -44,18 +44,18 @@
   "deflection": [["ibJLD","the king is chased into mate"],["9MlEj","a skewer"],["CHNZ4","two pieces guard the square"],["b68Wa","a check that collects a piece"],["3SLR7","queen checks ending in a fork"],["fe3tL","a battery, nothing is pulled away"],["jkZPn","the king only steps out of a check"]],
   "attraction": [["CHNZ4","nothing is lured to a square and hit"],["1kwO7","a pawn breaks through"],["pXQpt","a pawn breaks through"],["JTIHZ","a guard is removed"],["DUsjH","a pawn breaks through"]],
   "intermezzo": [["U53XB","no recapture was waiting"]],
-  "trappedPiece": [["8uQ2O","a fork"]],
-  "xRayAttack": [["Jgeir","no line through a piece"]],
+  "trappedPiece": [["8uQ2O","a fork"],["rrgft","a skewer"]],
+  "xRayAttack": [["Jgeir","no line through a piece"],["Ncp3m","the x-ray shows only at the third move"]],
   "clearance": [["ZUmrr","nothing is cleared"],["byKyv","a trapped queen"]],
   "interference": [["Jgeir","nothing is cut"],["ZReBi","the move uncovers a check"],["N00Ll","a discovered check"],["SNXa9","a discovered check"]],
-  "quietMove": [["Jgeir","a check"],["SMMYg","a pin"],["IBisq","a fork"],["TJepv","a pin"],["KXyQt","a trapped queen"],["1QVOf","a back-rank pin"],["W3Cjx","a back-rank pin"],["pSgxo","a back-rank pin"]],
-  "defensiveMove": [["TerrV","a check"],["JGyXH","it threatens mate: an attack"],["hoeRq","it attacks the queen"]],
+  "quietMove": [["Jgeir","a check"],["SMMYg","a pin"],["IBisq","a fork"],["TJepv","a pin"],["KXyQt","a trapped queen"],["1QVOf","a back-rank pin"],["W3Cjx","a back-rank pin"],["pSgxo","a back-rank pin"],["mEMYe","the rook is trapped"]],
+  "defensiveMove": [["TerrV","a check"],["JGyXH","it threatens mate: an attack"],["hoeRq","it attacks the queen"],["1a1jk","the point is a pawn running on"]],
   "backRankMate": [["JfX9g","a knight mates"]],
   "smotheredMate": [["2YfvF","a queen mates"]],
   "anastasiaMate": [["YyJYA","no knight on e7"]],
   "arabianMate": [["QjfnE","the king is not in the corner"]],
   "hookMate": [["pV2lm","two bishops, no rook"]],
-  "bodenMate": [["pV2lm","neighbouring diagonals, not crossing ones"]],
+  "bodenMate": [["pV2lm","neighbouring diagonals, not crossing ones"],["bQ4ea","the king never castled long"],["fTB94","a king in the centre"]],
   "doubleBishopMate": [["draYy","one bishop"]],
   "dovetailMate": [["EHiQY","not diagonal to the king"]],
   "pillsburysMate": [["m5Sgt","the rook mates on the back rank"],["R3cGq","the bishop covers no square"],["OsP6y","the bishop only guards the rook"]],
@@ -64,7 +64,7 @@
   "exposedKing": [["TerrV","the king has its pawns"],["spJLM","the win is a fork, not a hunt"]],
   "opening": [["TerrV","move 20 or later, castled"]],
   "zugzwang": [["SMMYg","a queen is on the board"]],
-  "advancedPawn": [["U53XB","no pawn push"]]
+  "advancedPawn": [["U53XB","no pawn push"],["UY22N","queen checks against his pawn"]]
  },
  "rows": {
   "hoeRq": ["hoeRq","8/2Q2k1p/6p1/3P1p2/4q3/6PK/8/8 b - - 6 59","e4e7 d5d6 e7c7 d6c7",1066,"advancedPawn crushing endgame queenEndgame short"],
@@ -171,6 +171,13 @@
   "pSgxo": ["pSgxo","2r2k2/p4p2/1p3p2/8/6Q1/1P2P3/P2p1PPP/2qR2K1 w - - 6 29","g4e2 c1d1 e2d1 c8c1 g1f1 c1d1",668,"attraction clearance crushing endgame long pin sacrifice"],
   "OsP6y": ["OsP6y","4r3/p4k1R/1p6/8/3B1N2/2P5/r6P/2K4b b - - 5 38","f7f8 f4g6 f8g8 h7g7",1842,"endgame mate mateIn2 operaMate short vukovicMate"],
   "am3Sr": ["am3Sr","4k2r/pp6/3p1pp1/3Np1b1/1P2P3/P1RP1QPq/B4P1p/7K w k - 3 27","f3g2 h3g2 h1g2 h2h1q",787,"advancedPawn attraction kingsideAttack mate mateIn2 middlegame promotion short"],
-  "spJLM": ["spJLM","3nr1k1/6b1/6R1/4p1N1/1P6/p1qpB3/P4P2/6RK b - - 1 43","d3d2 g6g7 g8g7 g5e4 g7f7 e4c3",1649,"advantage discoveredAttack discoveredCheck exposedKing long middlegame sacrifice"]
+  "spJLM": ["spJLM","3nr1k1/6b1/6R1/4p1N1/1P6/p1qpB3/P4P2/6RK b - - 1 43","d3d2 g6g7 g8g7 g5e4 g7f7 e4c3",1649,"advantage discoveredAttack discoveredCheck exposedKing long middlegame sacrifice"],
+  "mEMYe": ["mEMYe","1r3r1k/3q2p1/3p3p/Q1pNp3/2B2p2/1P1PR1P1/P4P1P/6K1 w - - 0 34","e3f3 d7g4 a5d2 g4f3",1942,"advantage middlegame short trappedPiece"],
+  "1a1jk": ["1a1jk","6k1/5p2/2P1p1pp/p2pP3/q4P2/2Q5/5KP1/8 b - - 0 43","d5d4 c3c1 d4d3 c6c7",2317,"advancedPawn crushing endgame queenEndgame quietMove short"],
+  "rrgft": ["rrgft","r3k1nr/pp3ppp/3p4/2p1qP2/4P3/1B1Q3P/P2B1RK1/8 b kq - 0 21","a7a6 d2c3 e5e7 c3g7 g8f6 g7h8",2048,"advantage long middlegame skewer trappedPiece"],
+  "UY22N": ["UY22N","K7/7P/8/8/8/5p2/5k2/8 b - - 0 60","f2g3 h7h8q g3g2 h8g8 g2f1 g8c4",2704,"advancedPawn crushing endgame long promotion"],
+  "Ncp3m": ["Ncp3m","rk5r/bp1Rn3/p4q1p/4n1p1/2B1P3/N1P3Q1/PP3PPP/3R2K1 b - - 14 20","e7c6 d7f7 a7f2 g3f2 f6f2 f7f2",2384,"advantage long middlegame pin xRayAttack"],
+  "bQ4ea": ["bQ4ea","r1bk3r/p2pnBbp/2p3p1/8/1B1qP3/8/P1P3PP/1R1Q1R1K b - - 4 15","d4d1 b4a5",1314,"bodenMate mate mateIn1 middlegame oneMove"],
+  "fTB94": ["fTB94","2br4/Rr1kbppp/4pn2/1pp5/4PBP1/N1P2P1N/1PK4P/5B1R b - - 0 18","b7a7 f1b5",710,"bodenMate mate mateIn1 middlegame oneMove"]
  }
 }

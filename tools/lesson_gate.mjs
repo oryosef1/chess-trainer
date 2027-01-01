@@ -202,6 +202,19 @@ const swapRow = x => {
     more: [`capture ${sans(src.fen, [x.uci])[0]}, net ${x.net} points, ${x.len} captures`, `refutation: ${src.refute || ''}`, `best: ${src.bestSan || ''}`] };
 };
 
+// the puzzles the lessons show (data/lesson-pz.json), each with its line as the data has it now
+const puzzles = () => {
+  const rows = new Map(['puzzles', 'puzzles-low', 'puzzles-high'].flatMap(f => read(`${f}.json`)).map(r => [r[0], r]));
+  return Object.entries(read('lesson-pz.json')).flatMap(([theme, list]) => {
+    const L = LESSONS.find(l => l.theme === theme);
+    return [['a', 1], ['b', 2]].flatMap(([k, at]) => list[k].split(' ').filter(Boolean).map(id => {
+      const [, fen, moves, rating] = rows.get(id), [first, ...line] = moves.split(' '), after = fenAfter(fen, [first]);
+      return { id: `${theme}:${id}`, item: [at, id === list.ex, fen, moves], lesson: `${L.name}. ${L.idea.join(' ')}`, fen: after, side: after.split(' ')[1], ask: 'Find the best move.',
+        answers: [lineSan(after, line)], why: [], more: [`rating ${rating}; the motif at the solver's move ${at}${id === list.ex ? '; the worked example' : ''}`] };
+    }));
+  });
+};
+
 export const SETS = [
   { id: 'courses', what: 'js/courses.js: the step lessons', items: courses },
   { id: 'positional', what: 'data/positional.json: the positional and pawn-structure lessons', items: positional },
@@ -215,6 +228,7 @@ export const SETS = [
   { id: 'trades', what: 'data/trades.json: "Trade or keep?"', items: trades },
   { id: 'struct', what: 'data/struct-*.json: Structure of the week', items: struct },
   { id: 'models', what: 'data/models.json: master games with questions', items: models },
+  { id: 'puzzles', what: 'data/lesson-pz.json: the puzzles of the lessons', sample: 100, items: puzzles },
   { id: 'swaps', what: 'data/swaps.json: count the swap', sample: 30, items: () => read('swaps.json').items.map(r => ({ item: r, lesson: 'Count the swap: take, or keep?', ask: 'Is the capture good?', why: [], more: [], ...swapRow(r) })) },
   { id: 'easy-swap', what: 'data/easy-swap.json: count the swap, for a beginner', sample: 30, items: pz('easy-swap.json', 'Count the swap: take, or keep?', 'Is the capture good?', x => ({ id: String(x.n), fen: x.fen, side: x.fen.split(' ')[1], answers: [x.net > 0 ? 'Yes: it wins' : x.net < 0 ? 'No: it loses' : 'Even'], more: [`capture ${sans(x.fen, [x.uci])[0]}, net ${x.net} points`] })) },
   { id: 'easy-punish', what: 'data/easy-punish.json: punish his mistake, for a beginner', sample: 30, items: pz('easy-punish.json', 'Punish his mistake', 'He has just made a mistake: punish it.', punRow) },

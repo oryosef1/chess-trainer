@@ -150,6 +150,29 @@ function queenHit(A, i) {
   if (c.inCheck()) return false;
   return attacks(c, at).some(s => c.get(s)?.color === A.him && c.get(s).type === 'q' && taken(A, s, i + 1) >= 0);
 }
+// the first move is a skewer by another name: a rook, bishop or queen hits his queen or rook, and behind it (past a pawn) stands another piece
+function skewersFirst(A) {
+  const x = A.m[0], c = A.P[1];
+  if (!slider(x.promotion || x.piece)) return false;
+  return pieces(c).some(V => V.color === A.him && worth(V.type) > VAL[x.promotion || x.piece] && attacks(c, x.to).includes(V.square) &&
+    pieces(c).some(W => W.color === A.him && W !== V && W.square !== V.square && (W.type === 'k' || VAL[W.type] >= 3) &&
+      (between(x.to, W.square) || []).includes(V.square) && movesOnLine(x.promotion || x.piece, x.to, W.square) &&
+      between(x.to, W.square).every(s => s === V.square || !c.get(s) || (c.get(s).color === A.him && c.get(s).type === 'p'))));
+}
+// what the next move takes has no safe square after this one: the piece is trapped
+function trapsIt(A, i) {
+  const c = A.P[i + 1], nx = A.m[i + 2], V = nx && c.get(nx.to);
+  if (!V || V.color !== A.him || VAL[V.type] < 5) return false;
+  return c.moves({ verbose: true }).filter(y => y.from === nx.to).every(y => {
+    c.move({ from: y.from, to: y.to, promotion: y.promotion });
+    const lost = see(c, y.to) - (y.captured ? VAL[y.captured] : 0);
+    c.undo();
+    return lost >= 2;
+  });
+}
+// a pawn of mine reaches the seventh rank later in the line: the passed pawn is the point
+const runsOn = A => A.m.some((y, j) => j && !(j % 2) && y.piece === 'p' && (A.me === 'w' ? rankOf(y.to) >= 6 : rankOf(y.to) <= 1));
+const queenChecks = A => A.m.filter((y, j) => !(j % 2) && y.piece === 'q' && /[+#]/.test(y.san)).length;
 // the first capture comes with check and a second piece falls later: the check was the point (a fork, a skewer), not the loose piece
 const winsMore = (A, i) => A.P[i + 1].inCheck() && A.m.some((y, j) => j > i && !(j % 2) && y.captured && VAL[y.captured] >= 3 && y.to !== A.m[j - 1].to);
 
@@ -597,9 +620,11 @@ const twoBishops = (A, P) => {
   return second ? { first, second } : null;
 };
 // two bishops on crossing diagonals mate a king that castled queenside
+// the king castled long: b1, c1 or c2 (b8, c8, c7)
+const castledLong = (K, color) => (color === 'w' ? ['b1', 'c1', 'c2'] : ['b8', 'c8', 'c7']).includes(K);
 M.bodenMate = (A, P) => {
   const two = twoBishops(A, P);
-  if (!two || P.kf > 3 || Math.abs(P.kr - P.back) > 1) return false;
+  if (!two || !castledLong(P.K, A.him)) return false;
   // crossing: the bishops stand on squares of different colours, so their diagonals cross
   const shade = s => (fileOf(s) + rankOf(s)) % 2;
   if (shade(two.first.square) === shade(two.second.square)) return false;
@@ -717,16 +742,25 @@ export function openingKind(A) {
   if (x.to === (A.him === 'w' ? 'f2' : 'f7') && (x.captured || A.P[1].inCheck())) return 'f7';
   return D.pin(A, 0) ? 'pin' : D.fork(A, 0) ? 'fork' : 'loose';
 }
-// what makes two puzzles look the same: the same mating picture (the king, what stands about it and your pieces that reach there, on the same
-// squares), or, without a mate, the same two or more solver moves
+// What makes two puzzles look the same, as [key, how many a lesson may hold]:
+//  * the same mating picture on the same squares (the king, what stands about it, your pieces that reach there): two
+//  * the same pieces in turn ending with the same move against the king on the same square (a mate in three or more: or beginning with it): one
+//  * the same two or more solver moves: two; a check that takes, then only takes, by the same pieces to the same ranks: one
 export function likeness(A) {
+  const own = A.m.filter((y, j) => !(j % 2)), bare = y => y.san.replace(/[x+#]/g, '').replace(/=./, '');
   if (A.mate) {
     const K = kingOf(A.end, A.him), zone = [K, ...attacks(A.end, K)];
     const seen = pieces(A.end).filter(p => zone.includes(p.square) || (p.color === A.me && p.type !== 'k' && attacks(A.end, p.square).some(s => zone.includes(s))));
-    return ['mate ' + seen.map(p => p.color + p.type + p.square).sort().join(' ')];
+    const out = [['picture ' + seen.map(p => p.color + p.type + p.square).sort().join(' '), 2]];
+    const who = own.map(y => y.piece).join('');
+    if (own.length > 1) out.push([`finish ${K} ${who} ${bare(own[own.length - 1])}`, 1]);
+    if (own.length > 2) out.push([`start ${K} ${who} ${own[0].to}`, 1]);
+    return out;
   }
-  const own = A.m.filter((y, j) => !(j % 2)).map(y => y.san);
-  return own.length > 1 ? ['moves ' + own.join(' ')] : [];
+  if (own.length < 2) return [];
+  const out = [['moves ' + own.map(y => y.san).join(' '), 2]];
+  if (own.every(y => y.captured) && /\+/.test(own[0].san)) out.push(['takes ' + own.map(y => y.piece + y.to[1]).join(' '), 1]);
+  return out;
 }
 
 /* ---------- one answer for a puzzle and a theme ---------- */
@@ -734,7 +768,7 @@ export function likeness(A) {
 // third move counts when his first move is that sacrifice.
 const opensLine = A => A.m.length === 5 && !!A.m[0].captured && A.m[0].piece === 'r' && A.m[1].to === A.m[0].to;
 // at the second move these are a side detail of whatever came first
-const FIRST_ONLY = new Set(['capturingDefender', 'deflection', 'attraction', 'interference', 'clearance', 'quietMove']);
+const FIRST_ONLY = new Set(['capturingDefender', 'deflection', 'attraction', 'interference', 'clearance', 'quietMove', 'xRayAttack']);
 // another motif's name fits the move better: then it is not this lesson's puzzle
 const twoChecks = (A, i) => D.doubleCheck(A, i) || uncovered(A, i);
 const OTHER = {
@@ -745,9 +779,11 @@ const OTHER = {
   capturingDefender: (A, i) => uncovered(A, i),
   interference: (A, i) => uncovered(A, i, true),
   clearance: (A, i) => uncovered(A, i) || D.skewer(A, i) || newPin(A, i) || D.trappedPiece(A, i) || queenHit(A, i),
-  quietMove: (A, i) => uncovered(A, i, true) || D.fork(A, i) || D.skewer(A, i) || newPin(A, i) || D.trappedPiece(A, i) || queenHit(A, i) || D.interference(A, i) || D.xRayAttack(A, i),
-  defensiveMove: (A, i) => uncovered(A, i, true) || newPin(A, i) || D.skewer(A, i) || D.trappedPiece(A, i),
+  quietMove: (A, i) => uncovered(A, i, true) || trapsIt(A, i) || D.fork(A, i) || D.skewer(A, i) || newPin(A, i) || D.trappedPiece(A, i) || queenHit(A, i) || D.interference(A, i) || D.xRayAttack(A, i),
+  defensiveMove: (A, i) => uncovered(A, i, true) || newPin(A, i) || D.skewer(A, i) || D.trappedPiece(A, i) || runsOn(A),
   kingsideAttack: A => promoted(A),
+  trappedPiece: A => skewersFirst(A),
+  advancedPawn: A => queenChecks(A) > 1, // (a new queen checking about to win HIS pawn: queen technique)
 };
 export function detectIn(theme, A) {
   const f = D[theme]; if (!f) return null;
