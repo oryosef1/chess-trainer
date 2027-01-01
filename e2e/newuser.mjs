@@ -13,10 +13,15 @@ export async function newuser({ url, browser }) {
     if (clock) await page.clock.install({ time: clock });
     const errs = errors(page), api = [];
     // "Is this you?" (js/whois.js) is answered "That's me" at once here; the card itself is e2e/firstrun.mjs
-    await ctx.addInitScript(() => new MutationObserver(() => document.querySelector('#isyes:not([disabled])')?.click()).observe(document, { childList: true, subtree: true }));
+    // ...and the first game's screen is left for Today at once: these parts are about what stands there
+    await ctx.addInitScript(() => { let left = false; new MutationObserver(() => {
+      document.querySelector('#isyes:not([disabled])')?.click();
+      if (!left && document.querySelector('[data-page="first"]')) { left = true; setTimeout(() => { location.hash = 'today'; }, 0); }
+    }).observe(document, { childList: true, subtree: true }); });
     await ctx.route('https://api.chess.com/**', r => {
       const u = r.request().url(); api.push(u);
-      const a = chess(u);
+      let a = chess(u);
+      if (a.status === 404 && /\/games\/\d+\/\d+$/.test(u)) a = { status: 200, body: '{"games":[]}' }; // ("Is this you?" counts the months)
       return r.fulfill({ status: a.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: a.body || '' });
     });
     await ctx.route('https://lichess.org/**', r => {

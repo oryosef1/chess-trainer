@@ -11,7 +11,7 @@ const pageHtml = () => `<div class="t2" data-page="first"><div class="t2head"><h
 export function stateHtml(s) {
   if (s.kind === 'ready') return '<h2>Your newest game is analysed.</h2><p>Find where it turned, one move at a time.</p>';
   if (s.kind === 'short') return '<h2>Nothing to review yet</h2><p>Your newest games are very short.</p>';
-  if (s.kind === 'none') return `<h2>No games yet</h2><p>No recent rapid or blitz games found under this name:</p><p><b data-notr dir="ltr">${esc(s.names)}</b></p>`;
+  if (s.kind === 'none') return `<h2>No games yet</h2><p>No recent rapid or blitz games found under this name:</p><p><b data-notr dir="ltr">${esc(s.names)}</b></p><p>Bullet games are not used.</p>`;
   if (s.kind === 'failed') return `<h2>Your games could not be loaded.</h2><p>${esc(s.error)}</p>`;
   if (s.kind === 'getting') return `<h2>Getting your games from ${esc(s.site)}…</h2><div class="progress"><i style="width:4%"></i></div>`;
   return `<h2>Analysing your newest game</h2><div class="progress"><i style="width:${Math.max(4, s.pct || 0)}%"></i></div><p class="soft">${s.move ? `Move ${s.move} of ${s.of}` : ''}</p>`;
