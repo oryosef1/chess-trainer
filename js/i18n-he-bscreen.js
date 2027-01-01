@@ -66,6 +66,7 @@ const THEMES = {
   'Mate in 3': 'מט ב־3 מסעים', 'Kingside attacks': 'התקפות באגף המלך', 'Exposed king': 'מלך חשוף', 'Advanced pawns': 'רגלים מתקדמים', Promotion: 'הכתרה',
   Zugzwang: 'צוגצוואנג', 'Pawn endgames': 'סיומי רגלים', 'Rook endgames': 'סיומי צריחים', 'Queen endgames': 'סיומי מלכה', 'Bishop endgames': 'סיומי רצים',
   'Knight endgames': 'סיומי פרשים', 'Queen and rook endgames': 'סיומי מלכה וצריח',
+  'Opening tricks': 'תרגילי פתיחה', 'Pillsbury mates': 'מט פילסבורי', 'Opera mates': 'מט האופרה',
 };
 Object.assign(THEMES, { 'Long lines': 'וריאנטים ארוכים', 'Very long lines': 'וריאנטים ארוכים מאוד' });
 for (const [en, he] of Object.entries(THEMES)) HE_BSCREEN[`Pattern: ${en}`] = `דפוס: ${he}`;

@@ -7638,10 +7638,10 @@ function placeTest() {
   const byPz = new Map(), answers = was ? was.answers : [];
   let ids = [], right = was ? was.right : 0;
   const keep = () => AT.save('place', localDate(), answers.length, { ids, of: ids.map(id => byPz.get(id).id), lessons: Ls.map(L => L.id), answers, right });
-  drill({ title: 'Placement test', showTheme: false, paceKind: 'place', kept: was && { at: answers.length, right },
+  drill({ title: 'Placement test', showTheme: false, paceKind: 'place', lessonPz: true, kept: was && { at: answers.length, right },
     preset: () => {
       if (was) was.ids.forEach((id, i) => byPz.set(id, Ls.find(L => L.id === was.of[i])));
-      else { const P = puzState(), skip = new Set(P.seen); for (const L of Ls) for (const p of PZ.pick({ themes: [L.theme], n: PL.PLACE_PER, target: P.rating, seen: skip })) { if (!byPz.has(p.id)) { byPz.set(p.id, L); skip.add(p.id); } } }
+      else { const P = puzState(), skip = new Set(P.seen); for (const L of Ls) for (const p of PZ.pick({ list: PZ.lessonList(L.theme), n: PL.PLACE_PER, target: P.rating, seen: skip })) { if (!byPz.has(p.id)) { byPz.set(p.id, L); skip.add(p.id); } } }
       const list = was ? was.ids.map(id => PZ.byId(id)).filter(Boolean) : planCut(shuffle([...byPz.keys()].map(id => PZ.byId(id)).filter(Boolean)), 'place');
       ids = list.map(p => p.id); if (ids.length) keep();
       return list;
@@ -8817,15 +8817,23 @@ async function ensurePuzzles() {
   try { if (r >= 2050) await PZ.loadExtra('high'); if (lo <= 1150 || isLow(knownLevel())) await PZ.loadExtra('low'); } catch (e) { /* the main set still works */ }
   S.puzLoaded = true;
 }
+// the lessons' checked puzzles (data/lesson-pz.json), loaded with the first lesson that needs them; t: a lesson whose checked list is short
+// takes the easier and harder sets too, whatever his rating
+async function ensureLessonPz(t) {
+  const at = location.hash, sid = SID;
+  try { await PZ.loadLessons(); } catch (e) { return location.hash === at && SID === sid ? noPuzzles() : new Promise(() => {}); }
+  if (t && PZ.lessonList(t).length < PZ.LESSON_SHORT) try { await PZ.loadExtra('low'); await PZ.loadExtra('high'); } catch (e) { /* the main set still works */ }
+}
 const topVillain = () => villainStats().filter(v => v.total && !v.retired)[0];
 
 function setTab(t) { for (const a of document.querySelectorAll('.tabs a')) a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + t); }
 // onEach(p, ok): each answer (ok = solved first time); paceKind: the pace of a session that has its own end (onFinish), as the placement test
 // kept: { at, right } a run that goes on where it stopped (the placement test)
-async function drill({ title, themes, n = 10, showTheme, review = false, preset = null, onFinish = null, focusKey = null, onEach = null, paceKind = null, kept = null }) {
+async function drill({ title, themes, n = 10, showTheme, review = false, preset = null, onFinish = null, focusKey = null, onEach = null, paceKind = null, kept = null, lessonPz = false }) {
   setTab('train'); enterSession();
   const h0 = location.hash, sid0 = SID;
   await ensurePuzzles();
+  if (lessonPz) await ensureLessonPz(lessonPz === true ? null : lessonPz); // (preset picks from the lessons' checked lists)
   if (location.hash !== h0 || SID !== sid0) return; // the user went elsewhere while puzzles loaded
   const P = puzState();
   let list;
@@ -8899,7 +8907,8 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext, task = '', auto =
   const played = [], wrong = { u: null }; // the moves on the board from the puzzle's position; his wrong move while it is shown
   board = new Board($('#b'), { fen: p.fen, orientation: me, onMove: uci => onMove(uci) });
   anaHere(() => (finished ? { start: p.fen, moves: [...played, ...(wrong.u ? [wrong.u] : [])], color: me } : null)); // only once it is solved or shown
-  task ||= `${me === 'w' ? 'White' : 'Black'} to move${showTheme ? ': ' + PZ.themeWords(p).slice(0, 1).join('') : ''}. Find the best move.`;
+  const pattern = typeof showTheme === 'string' ? showTheme : PZ.themeWords(p)[0] || '';
+  task ||= `${me === 'w' ? 'White' : 'Black'} to move${showTheme ? ': ' + pattern : ''}. Find the best move.`;
   const fail = () => { if (failed) return; failed = true; if (onFail) onFail(posFen, sol[k]); };
   { const sid = SID; setTimeout(async () => { if (sid !== SID) return; played.push(setup); const mv = await board.play(setup); moveSound(mv); board.enable(me); }, 500); }
   // a hint marks the piece to move, a second one shows the move; it counts as a miss for the rating
@@ -8923,7 +8932,7 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext, task = '', auto =
   };
   const finish = (solved, say = '') => {
     finished = true; board.disable();
-    const delta = onResult(solved && !failed), theme = PZ.themeWords(p)[0];
+    const delta = onResult(solved && !failed), theme = pattern;
     const small = smallOf ? smallOf(delta) : `<span>Rating ${delta >= 0 ? '+' : ''}${delta}</span>${theme ? ` · <span>Pattern: ${esc(theme)}</span>` : ''}`;
     let gone = false; const nx = () => { if (gone) return; gone = true; onNext(); };
     const verdict = () => {
@@ -10367,7 +10376,7 @@ const firstVal = (fen, uci) => { try { return VAL_P[new Chess(fen).get(uci.slice
 const VAL_P = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 // a "removing the defender" example from a puzzle (rating 1000 to 1500): he takes the piece that guards the target, then takes the target
 function swapDefenderExample(used) {
-  for (const p of PZ.themeList('capturingDefender').filter(x => x.rating >= 1000 && x.rating <= 1500 && !used.has(x.id))) {
+  for (const p of PZ.lessonList('capturingDefender').filter(x => x.rating >= 1000 && x.rating <= 1500 && !used.has(x.id))) {
     try {
       const c = new Chess(p.fen), setup = p.moves[0]; c.move({ from: setup.slice(0, 2), to: setup.slice(2, 4), promotion: setup[4] || 'q' });
       const P0 = c.fen(), me = c.turn(), [m1, rep, m2] = p.moves.slice(1); if (!m1 || !rep || !m2) continue;
@@ -11947,8 +11956,8 @@ async function vLessons() {
     body: `${dueFold}${folds}${done.length ? LU.foldHtml({ k: 'ls-done', title: 'Finished', side: String(done.length), open: foldOpen('ls-done'), body: GU.listHtml(done.map(row)) }) : ''}` });
   wireMain(pick && (() => go('lesson-' + pick.id)));
 }
-// one easy example for the lesson page: the lowest-rated short puzzle of the theme
-function lessonExample(L) { const all = PZ.themeList(L.theme).slice().sort((a, b) => a.rating - b.rating); const short = all.filter(p => p.moves.length <= 4); return short[Math.min(3, short.length - 1)] || all[0]; }
+// one easy example for the lesson page (data/lesson-pz.json: the motif is in the first move, two moves of his at most)
+const lessonExample = L => PZ.lessonExample(L.theme);
 async function vLesson(id, part) {
   if (id === 'safetake') return swapTo('#lesson-swap');
   if (id === 'ctrades' || id === 'simplify') return swapTo('#lesson-finish');
@@ -11962,7 +11971,7 @@ async function vLesson(id, part) {
   }
   // the calculation lessons count in the Calculation block, this one in Your games; a lesson of puzzles has its own pace; lessonSkill: the skill it trains
   paceStart(L.id === 'bcheck' || L.id === 'swap' || L.id === 'histhreats' ? 'calc' : L.id === 'finish' ? 'convlesson' : PL.lessonKind(L), 1, lessonSkill(L));
-  if (L.build && L.id === 'swap') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}${motion.skeleton('lesson')}`; await ensureSwapStatic(); await ensurePuzzles(); if (location.hash !== '#lesson-swap') return; return vCourse(swapCourse(L)); }
+  if (L.build && L.id === 'swap') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}${motion.skeleton('lesson')}`; await ensureSwapStatic(); await ensurePuzzles(); await ensureLessonPz(); if (location.hash !== '#lesson-swap') return; return vCourse(swapCourse(L)); }
   if (L.build && L.id === 'finish') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}${motion.skeleton('lesson')}`; const C = await finishCourse(L); if (location.hash !== (inPlan ? '#lesson-finish-day' : '#lesson-finish')) return; return vCourse(inPlan ? { ...C, inParts: true } : C); }
   if (L.build && L.id === 'bcheck') return vCourse(bcCourse(L));
   if (L.build && L.id === 'histhreats') return vCourse(thrCourse(L));
@@ -11971,6 +11980,7 @@ async function vLesson(id, part) {
   if (L.source === 'games') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}${motion.skeleton('lesson')}`; return vGameLesson(L); }
   view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}<p class="soft" style="margin-top:12px">Loading puzzles…</p>`;
   await ensurePuzzles();
+  await ensureLessonPz(L.theme);
   if (location.hash !== '#lesson-' + id) return;
   const ex = lessonExample(L);
   if (!ex) return lessonSession(L, null);
@@ -12161,10 +12171,10 @@ function courseFinish(L, score) {
 function lessonSession(L, skipId) {
   const P = puzState();
   drill({
-    title: L.name, themes: [L.theme], showTheme: true,
+    title: L.name, themes: [L.theme], showTheme: PZ.lessonThemeName(L.theme), lessonPz: L.theme, // (the lesson's pattern, not the puzzle's first tag)
     // eight puzzles from easy to hard, around your puzzle rating: from 100 under it to 150 over it (js/puzzles.js pickLesson;
     // learning review 2026-12-17: they started 400 under it, far too easy)
-    preset: () => PZ.pickLesson(PZ.themeList(L.theme), P.rating, 8, new Set([...P.seen, skipId])),
+    preset: () => PZ.pickLesson(PZ.lessonList(L.theme), P.rating, 8, new Set([...P.seen, skipId]), Math.random, PZ.lessonLater(L.theme)),
     onFinish: (right, total, delta) => lessonFinish(L, right, total, `Puzzle rating ${delta >= 0 ? '+' : ''}${delta}.`),
   });
 }

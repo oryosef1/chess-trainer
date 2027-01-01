@@ -11,7 +11,7 @@ import { idleWait } from './idle.js';
 
 // the modules js/fb.js imports (tests/warm.test.mjs checks they are the same files)
 const FIREBASE = ['app', 'auth', 'firestore'].map(n => `https://www.gstatic.com/firebasejs/10.12.2/firebase-${n}.js`);
-const DATA = ['puzzles', 'lessons2', 'opening-lines', 'positional', 'trades', 'models', 'rookend'].map(n => `data/${n}.json`);
+const DATA = ['puzzles', 'lesson-pz', 'lessons2', 'opening-lines', 'positional', 'trades', 'models', 'rookend'].map(n => `data/${n}.json`);
 const engine = n => [`engine/${n}.js`, `engine/${n}.wasm`];
 
 // set: the set on screen (an id or 'classic'), board: it has a board image, pack: the sound pack, rating and lo: the player's higher and lower

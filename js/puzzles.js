@@ -89,15 +89,36 @@ export function loadExtra(which) {
   })().catch(e => { extras[which] = null; throw e; });
   return extras[which];
 }
-export const themeList = t => (byTheme && byTheme[t]) || [];
+export const themeList = t => (byTheme && byTheme[t]) || [];   // by Lichess's tag: general practice; a lesson takes lessonList
+// The lessons' checked puzzles (data/lesson-pz.json, tools/puzzle_lessons.mjs): per theme the ids whose motif is the point of the puzzle,
+// found on the board in the solver's first move (a) or second (b), with one answer by the engine, and the worked example (ex). Lichess tags
+// a whole line, so a theme alone says little. A lesson, its example and the placement check show nothing that is not listed.
+let lessons = null, lessonsLoading = null;
+export function loadLessons() {
+  return (lessonsLoading ||= (async () => {
+    const file = await getJson('data/lesson-pz.json');
+    const ids = s => (s ? s.split(' ') : []);
+    lessons = new Map(Object.entries(file).map(([t, v]) => [t, { ex: v.ex, x: v.x, a: ids(v.a), b: ids(v.b) }]));
+  })().catch(e => { lessonsLoading = null; throw e; }));
+}
+// under this many loaded, a lesson takes the easier and harder sets too (Pillsbury's mate: 6 in the main set)
+export const LESSON_SHORT = 50;
+// the loaded ones (the easier and harder sets come only for who gets them)
+export function lessonList(t) { const L = lessons && lessons.get(t); return L ? [...L.a, ...L.b].map(byId).filter(Boolean) : []; }
+// (x: the example's own row, when it is from a set this player did not load)
+export function lessonExample(t) { const L = lessons && lessons.get(t); return L ? byId(L.ex) || (L.x && { id: L.x[0], fen: L.x[1], moves: L.x[2].split(' '), rating: L.x[3], themes: L.x[4].split(' ') }) || null : null; }
+// the ids whose motif comes only at the solver's second move: a lesson takes the others first
+export const lessonLater = t => new Set((lessons && lessons.get(t) || { b: [] }).b);
+// a lesson's theme in the task's sentence ("White to move: Forks."): themes the puzzle pages do not name have one here
+export const lessonThemeName = t => THEME_NAMES[t] || { opening: 'Opening tricks', pillsburysMate: 'Pillsbury mates', operaMate: 'Opera mates' }[t] || '';
 export const allPuzzles = () => all || [];   // the loaded set (main and extras), for pickers outside this file (drill A's puzzle items)
 let index = null;
 export const byId = id => { if (!all) return null; if (!index) index = new Map(all.map(p => [p.id, p])); return index.get(id); };
 
 // Pick n puzzles having any of `themes`, near `target` rating, skipping ones in `seen`.
 // short: lines of exactly two moves of his, with no zugzwang (a beginner's calculation).
-export function pick({ themes = null, n = 10, target = 1500, spread = 150, seen = new Set(), long = false, short = false }) {
-  const pool = themes ? [...new Set(themes.flatMap(t => byTheme[t] || []))] : all;
+export function pick({ themes = null, list = null, n = 10, target = 1500, spread = 150, seen = new Set(), long = false, short = false }) {
+  const pool = list || (themes ? [...new Set(themes.flatMap(t => byTheme[t] || []))] : all);
   for (let s = spread; s <= 800; s += 150) {
     const c = pool.filter(p => !seen.has(p.id) && Math.abs(p.rating - target) <= s &&
       (short ? p.moves.length === 4 && !p.themes.includes('zugzwang') : long ? (p.themes.includes('long') || p.themes.includes('veryLong')) : !p.themes.includes('veryLong')));
@@ -124,16 +145,18 @@ export function lessonTargets(rating, n = 8) {
   const lo = Math.max(900, rating + LESSON_WINDOW[0]), hi = Math.max(lo, rating + LESSON_WINDOW[1]);
   return Array.from({ length: n }, (_, k) => Math.round(lo + (hi - lo) * k / Math.max(1, n - 1)));
 }
-// n puzzles of a theme's `pool` for a lesson, one per target: a random unseen one within 40 of the target, else the closest unseen one
-// inside the window, else the closest unseen one at all (a theme with nothing near his rating). No very long lines. Easy to hard.
-export function pickLesson(pool, rating, n = 8, seen = new Set(), rnd = Math.random) {
+// n puzzles of a lesson's `pool` (lessonList), one per target: a random unseen one within 40 of the target, else the closest unseen one
+// inside the window, else the closest unseen one at all (a theme with nothing near his rating). No very long lines. Those in `later` (the
+// motif comes at the second move) only when no other is that near, and they stand last. Easy to hard.
+export function pickLesson(pool, rating, n = 8, seen = new Set(), rnd = Math.random, later = new Set()) {
   const ts = lessonTargets(rating, n), lo = ts[0], hi = ts[ts.length - 1], used = new Set(seen), out = [];
   const ok = p => !used.has(p.id) && !p.themes.includes('veryLong');
   for (const t of ts) {
-    const near = pool.filter(p => ok(p) && Math.abs(p.rating - t) <= 40);
+    let near = pool.filter(p => ok(p) && Math.abs(p.rating - t) <= 40);
+    if (near.some(p => !later.has(p.id))) near = near.filter(p => !later.has(p.id));
     let p = near.length ? near[Math.floor(rnd() * near.length)] : null;
     if (!p) { const inWin = pool.filter(q => ok(q) && q.rating >= lo && q.rating <= hi), any = inWin.length ? inWin : pool.filter(ok); p = any.sort((a, b) => Math.abs(a.rating - t) - Math.abs(b.rating - t))[0] || null; }
     if (p) { out.push(p); used.add(p.id); }
   }
-  return out.sort((a, b) => a.rating - b.rating);
+  return out.sort((a, b) => later.has(a.id) - later.has(b.id) || a.rating - b.rating);
 }

@@ -734,6 +734,22 @@ with the next save of a newer page that had it, and after an erase or a restore 
 `CT_E2E=slownet npm run e2e` (slow 4G, lossy, Firestore hanging, the sign-in check hanging, a fresh device and the way out; a stale start where the
 other device saved newer cards and settings; an offline session closed and reopened; a partial copy; the sign-in answers).
 
+## Puzzles and lesson puzzles
+
+The puzzles are Lichess puzzles (CC0): `data/puzzles.json` (the main set), `puzzles-low.json` and `puzzles-high.json` (loaded only for who gets them), rows `[id, fen before his move, "his-move solver-move reply ...", rating, themes]`. Every solver move has been checked with native Stockfish: a puzzle whose answer is clearly not the best move, or does not win or hold, is taken out. Another move that also wins is not a fault of the puzzle: the app searches any other move and accepts it (`js/played.js`).
+
+Lichess tags the whole line, so a theme alone does not make a lesson's puzzle. The 31 themed lessons (`js/lessons.js`), their worked examples and the placement test show only what `data/lesson-pz.json` lists (`PZ.lessonList`; loaded with the first lesson that needs it): puzzles where a detector finds the lesson's motif on the board in the solver's first or second move and the win comes from it (`tools/puzzle_themes.mjs`, written from the lesson's own words), with one answer up to that move by the engine (for zugzwang and defence also "what if he could pass"). At most 400 a lesson, spread over the ratings; those with the motif at the first move are picked first. A lesson with under 50 of them in what is loaded takes the easier and harder sets too. General practice by theme keeps every right puzzle.
+
+After a change to a detector, a lesson's words or a data file:
+
+    nice -n 15 node tools/puzzle_engine.mjs --out DIR                     # every puzzle, resumable (--first ids.json: these first)
+    node tools/puzzle_lessons.mjs --work DIR                              # report; writes DIR/deep.json and DIR/null.json
+    nice -n 15 node tools/puzzle_engine.mjs --out DIR --deep DIR/deep.json
+    nice -n 15 node tools/puzzle_engine.mjs --out DIR --null DIR/null.json
+    node tools/puzzle_lessons.mjs --work DIR --write                      # data/lesson-pz.json, and the wrong puzzles out of the data files
+
+`DIR` is outside the repo. Tests: `tests/puzzlethemes.test.mjs` (detectors), `tests/lessonpuz.test.mjs` (what a lesson can pick).
+
 ## Slow puzzles
 
 Learn > Puzzles > Tactics > 5 slow puzzles (`#slow`, `docs/specs/2026-12-22-slow-puzzles.md`): 5 positions a day, no clock and no streak. At most 2 are missed moments of his own games, the rest come from the puzzle files at or a little above his level, more often from themes he misses, and at least one is a quiet move when the files hold one. The same day always gives the same 5, a solved puzzle rests 60 days, a set left halfway continues, and a missed position returns by the deck of missed ones. `js/slowpz.js` is the pure part (Today asks `slowStatus(S.meta, date)` -> `{ waiting, left, href }`), `js/slowpzui.js` the screens, Hebrew in `js/i18n-he-slowpz.js`; tests in `tests/slowpz.test.mjs` and `e2e/slowpz.mjs`.
