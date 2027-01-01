@@ -91,7 +91,7 @@ export const HE_SWAP = {
   'The result is what each side can force, not the number of attackers.': 'התוצאה היא מה שכל צד יכול לכפות, לא מספר התוקפים.',
   'In the next position the count is on the board. Step through it with the arrows.': 'בעמדה הבאה הספירה על הלוח. עבור עליה עם החיצים.',
   'The piece behind joins': 'הכלי שמאחור מצטרף',
-  'A ⟦0⟧ or ⟦1⟧ behind another piece on the same line joins the swap when the piece in front has taken.': 'גם ה⟦0⟧ או ה⟦1⟧ מאחורי כלי אחר על אותו קו בהחלפה, אחרי שהכלי שלפניו לקח.',
+  'A ⟦0⟧, ⟦1⟧ or ⟦2⟧ behind another piece on the same line joins the swap when the piece in front has taken.': 'גם ה⟦0⟧, ה⟦1⟧ או ה⟦2⟧ מאחורי כלי אחר על אותו קו בהחלפה, אחרי שהכלי שלפניו לקח.',
   'Count it as an attacker, even if it does not attack the square yet.': 'תספור אותו כתוקף, גם אם הוא עוד לא תוקף את המשבצת.',
   'A pinned defender does not defend': 'מגן מרותק לא מגן',
   'A piece pinned to its ⟦0⟧ cannot take, unless it takes along the pin line.': 'כלי שמרותק ל⟦0⟧ שלו לא יכול לקחת, אלא אם הוא לוקח לאורך קו הריתוק.',
@@ -134,7 +134,7 @@ export const HE_SWAP = {
   'Not when it is pinned to its ⟦0⟧: taking would expose the ⟦1⟧.': 'לא כשהוא מרותק ל⟦0⟧ שלו: הלקיחה תחשוף את ה⟦1⟧.',
   'A pinned ⟦0⟧ cannot take, whatever you take with.': '⟦0⟧ מרותק לא יכול לקחת, לא משנה עם מה אתה לוקח.',
   'Count the captures on the square in order, cheapest piece first, and let either side stop.': 'תספור את הלקיחות על המשבצת לפי הסדר, הכלי הזול קודם, ותיתן לכל צד לעצור.',
-  'A piece behind another on the line joins. A piece pinned to its ⟦0⟧ does not defend.': 'כלי שעומד מאחורי כלי אחר על הקו מצטרף. כלי שמרותק ל⟦0⟧ שלו לא מגן.',
+  'A piece behind another on the line joins. A piece pinned to its ⟦0⟧ cannot take, unless it takes along the pin line.': 'כלי שעומד מאחורי כלי אחר על הקו מצטרף. כלי שמרותק ל⟦0⟧ שלו לא יכול לקחת, אלא אם הוא לוקח לאורך קו הריתוק.',
   'An even trade is not free: ask what it gives him.': 'החלפה שווה היא לא בחינם: תשאל מה היא נותנת לו.',
   'Practise it in "Count the swap" in Calculation.': 'תתרגל את זה ב"לספור את ההחלפה" בחישוב.',
 };

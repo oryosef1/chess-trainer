@@ -58,7 +58,7 @@ test('the empty pages, the drills and play the coach have Hebrew', () => {
 
 test('the trade drill says each sentence on its own, so each has Hebrew', () => {
   for (const s of ['After the trade you are a pawn up.', 'After the trade you are 2 pawns down.', 'After the trade the pawns are equal.', 'The engine\'s line shows how to win it.',
-    'The pawn ending is lost for you.', 'The pawn ending is only a draw, even a pawn up.', 'The line: Rxd4 cxd4 Kf3.', 'Line: Rxd4 cxd4 Kf3.']) assert.ok(hasHebrew(s), 'no Hebrew: ' + s);
+    'The pawn ending is lost for you.', 'The pawn ending is only a draw, even a pawn up.', 'Not yet: if you trade now, the pawn ending is only a draw.', 'Qd4+ is much stronger.', 'The line: Rxd4 cxd4 Kf3.', 'Line: Rxd4 cxd4 Kf3.']) assert.ok(hasHebrew(s), 'no Hebrew: ' + s);
 });
 
 // index.html says the loading screen in Hebrew before any code is in: its words are the dictionary's, and they are the words on that screen

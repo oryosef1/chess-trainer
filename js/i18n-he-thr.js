@@ -80,7 +80,7 @@ export const HE_THR = {
   'Make my own plan and ignore it': 'לעשות את התוכנית שלי ולהתעלם',
   'Always move the ⟦0⟧ away': 'תמיד להזיז את ה⟦0⟧ משם',
   'Yes. Any of these can be best: pick the one that leaves you best placed.': 'נכון. כל אחת מהן יכולה להיות הטובה ביותר: תבחר את זו שמשאירה אותך בעמדה הכי טובה.',
-  'Ignoring it loses the ⟦0⟧, unless your own move is a bigger threat.': 'התעלמות מפסידה את ה⟦0⟧, אלא אם המסע שלך הוא איום גדול יותר.',
+  'Ignoring it can lose the ⟦0⟧: count the capture first.': 'התעלמות יכולה להפסיד את ה⟦0⟧: קודם תספור את הלקיחה.',
   'Moving it is one way. Guarding it, blocking or taking the attacker can be better.': 'להזיז אותו זו דרך אחת. להגן עליו, לחסום או לקחת את התוקף יכולים להיות טובים יותר.',
   'He just played a quiet move. What do you ask?': 'הוא שיחק עכשיו מסע שקט. מה אתה שואל?',
   'Nothing: a quiet move threatens nothing': 'כלום: מסע שקט לא מאיים על כלום',

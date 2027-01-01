@@ -82,7 +82,7 @@ export const HE_CALC = {
   'My checks and captures': 'השחים והלקיחות שלי',
   'Only the quiet moves': 'רק המסעים השקטים',
   'The ones that look natural': 'אלה שנראים טבעיים',
-  'Yes. Checks and captures force him to answer, so they are the easiest to calculate.': 'כן. שחים ולקיחות מכריחים אותו לענות, ולכן הם הכי קל לחשב.',
+  'Yes. Checks and captures are the most forcing moves, so they are the easiest to calculate.': 'כן. שחים ולקיחות הם המסעים הכי מכריחים, ולכן הם הכי קל לחשב.',
   'Quiet moves come later. Start with the moves that force his answer.': 'מסעים שקטים באים אחר כך. תתחיל במסעים שמכריחים אותו לענות.',
   'Natural moves are easy to see, but the forcing ones can be better.': 'מסעים טבעיים קל לראות, אבל המסעים הכופים יכולים להיות טובים יותר.',
   'Forcing moves first: list your checks and captures.': 'קודם מסעים כופים: תרשום את השחים והלקיחות שלך.',

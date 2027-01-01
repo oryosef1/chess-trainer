@@ -82,7 +82,7 @@ export const T = {
   q1: 'He attacks your knight. Which answer deals with it?',
   q1a: 'Move it, guard it, block the line or take the attacker', q1b: 'Make my own plan and ignore it', q1c: 'Always move the knight away',
   q1a_why: 'Yes. Any of these can be best: pick the one that leaves you best placed.',
-  q1b_why: 'Ignoring it loses the knight, unless your own move is a bigger threat.',
+  q1b_why: 'Ignoring it can lose the knight: count the capture first.',
   q1c_why: 'Moving it is one way. Guarding it, blocking or taking the attacker can be better.',
   q2: 'He just played a quiet move. What do you ask?',
   q2a: 'If he could move again, what would he play?', q2b: 'Nothing: a quiet move threatens nothing', q2c: 'Which of his pieces can I take?',

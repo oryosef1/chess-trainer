@@ -12,7 +12,7 @@ export const CARDS_LESSON = 'mine';
 // why the move of a card is right, one sentence a move that keeps the result: keyed by the card's position (checked on the board with the engine)
 export const CARD_WHY = {
   '8/8/5k2/2r2pRK/7P/6P1/8/8 w - - 3 49': { g3g4: 'g4 hits his f5 pawn: if it takes on g4, your rook takes his rook.' },
-  '8/8/6p1/6P1/2R5/8/1rp2k2/2K5 b - - 1 60': { b2b5: 'Your rook goes after g5, his only pawn, and he cannot keep it.', b2b1: 'He takes your c2 pawn, then only Rb5 wins: it hits his g5 pawn.' },
+  '8/8/6p1/6P1/2R5/8/1rp2k2/2K5 b - - 1 60': { b2b5: 'Your rook goes after g5, his only pawn, and he cannot keep it.', b2b1: 'Rb1+, and after Kxc2 only Rb5 wins: it hits his g5 pawn.' },
   '8/5k2/5pR1/5P2/4K1pp/7r/8/8 w - - 7 66': { g6g4: 'Your rook takes one of his two passed pawns, and one alone will not beat you.' },
   '8/8/1p6/p3Rkp1/4r1p1/2P1p1P1/PP2R2P/5K2 b - - 0 35': { e4e5: 'Take with the rook: your king can then walk to e4 and d3 and help your e3 pawn.' },
   '7r/8/pp1k4/5p2/1P1P3p/P3PPP1/2R1K3/8 b - - 0 33': { h4g3: 'hxg3 leaves you a passed g-pawn and opens the h-file for your rook.' },
@@ -32,7 +32,7 @@ export const LESSONS = [
     ],
     demos: [
       { fen: '8/5R2/3r4/k7/3P4/4K3/8/8 w - - 0 1', me: 'w', verdict: 'win', moves: 'f7b7 d6d8 b7b2 d8e8 e3d3 e8d8 b2b1 d8d7 d3c4 d7c7',
-        notes: ['Rb7: the rook stands one file from his king and cuts it off from the pawn.', '', 'Rb2: the cut stays, and the rook is safe far from his king.', 'His rook checks, but the cut holds.', 'Kd3: your king steps out of the check and comes closer to the pawn.', '', '', '', 'Kc4: your king walks up next to the pawn, and his king is still cut off on the a-file.', ''],
+        notes: ['Rb7: the rook stands one file from his king and cuts it off from the pawn.', '', 'Rb2: the cut stays, and the rook is safe far from his king.', 'His rook checks, but the cut holds.', 'Kd3: your king steps out of the check and stays beside the pawn.', '', '', '', 'Kc4: your king walks up next to the pawn, and his king is still cut off on the a-file.', ''],
         marks: ['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8'] },
       { fen: '1R6/8/8/2P5/K7/2k5/7r/8 w - - 0 1', me: 'w', verdict: 'win', moves: 'b8b4 h2h8 b4f4 h8a8 a4b5 a8b8',
         notes: ['Rb4: the rook cuts his king off along the fourth rank, and your king protects it.', '', 'Rf4: the wall stays on the fourth rank, far from his king.', 'His rook checks along the a-file.', 'Kb5: your king steps out of the check and stands next to the pawn.', ''],
@@ -162,7 +162,7 @@ export const LESSONS = [
     ],
     demos: [
       { fen: 'r7/8/8/3K3P/8/8/3R4/2k5 w - - 0 1', me: 'w', verdict: 'win', moves: 'd2h2 a8a5 d5c4 a5a4 c4b3 a4a7 h5h6 a7h7 b3c3',
-        notes: ['Rh2: your rook goes behind the pawn.', 'His rook checks along the fifth rank.', 'Kc4: your king steps out of the check.', 'His rook checks again.', 'Kb3: your king steps out of the check again.', 'His rook goes to the seventh rank.', 'h6: the pawn goes forward, and the rook behind it still covers the whole file.', 'Rh7: his rook attacks the pawn, and your rook behind it protects it.', ''] },
+        notes: ['Rh2: your rook goes behind the pawn.', 'His rook checks along the fifth rank.', 'Kc4: your king steps out of the check.', 'His rook checks again.', 'Kb3: your king steps out of the check again.', 'His rook goes to the seventh rank.', 'h6: the pawn goes forward, and the rook behind it still protects it all the way.', 'Rh7: his rook attacks the pawn, and your rook behind it protects it.', ''] },
       { fen: '8/8/8/r7/P2K4/8/5k2/R7 w - - 0 1', me: 'w', verdict: 'win', moves: 'd4c3 a5c5 c3b4 c5c8 a4a5',
         notes: ['Kc3: your king comes closer to the pawn. Your rook is behind it, and his rook is in front of it.', 'His rook checks.', 'Kb4: your king protects the pawn and attacks his rook.', '', 'a5: the pawn walks up, and the rook behind it stays safe.'] },
     ],
@@ -204,14 +204,14 @@ export const LESSONS = [
     take: 'In your games: a pawn down with all pawns on one side? Do not trade rooks, and keep yours active.',
     idea: [
       'Rook and four pawns against rook and three, all on the same side, is usually a draw, and you hold it with activity.',
-      'Keep your rook active: on the second rank, checking from the side or from behind, never tied to a pawn.',
+      'Keep your rook active: on his second rank (your seventh), checking from the side or from behind, never tied to a pawn.',
       'Keep your king close to your pawns, and do not push them: a pawn that moves is a pawn that can be attacked.',
       'When he offers a trade of a pair of pawns, take it: with fewer pawns left, his extra pawn counts for less.',
       'Do not trade rooks: with fewer pieces his extra pawn counts for more.',
     ],
     demos: [
       { fen: '3r4/5pk1/6p1/7p/4P2P/5PP1/6K1/R7 w - - 0 1', me: 'b', verdict: 'draw', src: 'sf', moves: 'a1a3 d8d2 g2h3 d2e2 g3g4 h5g4 h3g4 e2g2 g4h3 g2g1',
-        notes: ['His rook goes to the third rank.', 'Rd2+: your rook jumps to the second rank with check. It is active.', 'His king steps forward.', 'Re2: your rook attacks the pawn on e4.', 'g4: he tries to break through.', 'hxg4+: take the pair of pawns: fewer pawns, fewer chances for him.', '', 'Rg2+: your rook checks along the g-file.', '', 'Rg1: the rook stays active, and the game is a draw.'] },
+        notes: ['His rook goes to the third rank.', 'Rd2+: your rook jumps to his second rank with check. It is active.', 'His king steps forward.', 'Re2: your rook attacks the pawn on e4.', 'g4: he tries to break through.', 'hxg4+: take the pair of pawns: fewer pawns, fewer chances for him.', '', 'Rg2+: your rook checks along the g-file.', '', 'Rg1: the rook stays active, and the game is a draw.'] },
     ],
     practice: [
       { fen: '8/5pk1/6p1/7p/4P2P/r4PP1/6K1/1R6 w - - 0 1', me: 'b', verdict: 'draw', src: 'sf', goal: { type: 'holdsf', moves: 15, floor: -120 } },
@@ -236,7 +236,7 @@ export const LESSONS = [
     task: 'Count before you trade rooks: keep the win.',
     demos: [
       { fen: '8/8/8/3P4/2kr2p1/3R4/4K3/8 w - - 0 1', me: 'w', verdict: 'win', moves: 'd3d4 c4d4 d5d6 d4c3 d6d7 c3b4 d7d8q b4c4 d8h4',
-        notes: ['Rxd4+: the trade. It is the only move that keeps the win.', 'He has to take back.', 'd6: the pawn runs, and his king is too far to catch it.', '', 'd7: one step from the queen.', '', 'd8=Q: a new queen, and his pawn is still three moves from queening.', '', 'Qh4: the queen attacks his pawn.'] },
+        notes: ['Rxd4+: the trade. It is the only move that keeps the win.', 'He takes back.', 'd6: the pawn runs, and his king is too far to catch it.', '', 'd7: one step from the queen.', '', 'd8=Q: a new queen, and his pawn is still three moves from queening.', '', 'Qh4: the queen attacks his pawn.'] },
       { fen: '8/8/7k/7r/7R/6PK/8/8 w - - 0 1', me: 'w', verdict: 'win', moves: 'h3g4 h5h4 g4h4 h6g6 h4g4 g6f6 g4h5 f6g7',
         notes: ['Kg4: do not trade at once. Trading on h5 here is only a draw.', 'He trades rooks.', 'Kxh4: now the pawn ending is won: you counted it, and the move order made the difference.', '', 'Kg4: your king takes the opposition. It is the only move that still wins.', '', 'Kh5: your king reaches a key square two ranks ahead of the pawn.', ''] },
     ],
