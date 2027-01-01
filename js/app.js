@@ -807,7 +807,7 @@ function ingestGames(finished) {
     catch (e) { dropBroken(g); continue; }
     if (!g.coach) S.imported.add(g.id);
     if (stale) reclass.push(g); // an older classification: shown until it is classified again, after the first screen (clsLater)
-    if (needLab) relabel.push(g); else if (!fresh && !stale) store.put('games', g.id, gameDoc(g)).catch(() => {}); // keep the result for next time
+    if (needLab) relabel.push(g); else if (!fresh && !stale) upkeepPut(g); // keep the result for next time
   }
   nameGames();
   relabelLater(relabel); clsLater(reclass);
@@ -1253,7 +1253,8 @@ function addGame(g, cls, { lazy = false } = {}) {
 }
 // The one-time labelling of games stored before js/review.js (about 15-50 ms each): in idle slices after the first screen, each saved with its
 // labels; then the lists on screen are drawn again with the real counts. A game labelled meanwhile (opened, deepened) is left alone.
-function relabelLater(list) {
+function relabelLater(found) {
+  const list = [...found].sort((a, b) => b.end - a.end); // (the newest are written first: upkeepPut)
   for (const g of list) BGW.lab.add(g.id);
   bgAll(list, g => { const l = S.labels[g.id]; return S.byId[g.id] === g && !!l && l.lazy ? { lab: true } : null; }, g => {
     const l = S.labels[g.id]; BGW.lab.delete(g.id);
@@ -1261,13 +1262,27 @@ function relabelLater(list) {
     keepWhenDone(g.id);
   }, () => { if (list.length && listPage(['today', 'games', 'me', 'progress'])) routeIdle(); quickKick(); });
 }
+// A release that changes how games are read (CLSV, LABV, the skill facts) has every stored game worked out again. Writing them all back at once
+// costs a write a game from the day's allowance of the whole app, so a device writes at most UPKEEP_PER_DAY of these a day, the newest games first.
+// The others are worked out again at the next start and written on a later day: nothing in them is the player's own.
+const UPKEEP_PER_DAY = 100;
+function upkeepPut(g) {
+  if (store.storageMode() === 'db') {
+    const d = new Date().toDateString();
+    let r = null; try { r = JSON.parse(localStorage.getItem('ctUpkeep')); } catch (e) { /* none */ }
+    const n = r && r.d === d && r.n > 0 ? r.n : 0;
+    if (n >= UPKEEP_PER_DAY) return;
+    try { localStorage.setItem('ctUpkeep', JSON.stringify({ d, n: n + 1 })); } catch (e) { /* no storage */ }
+  }
+  store.put('games', g.id, gameDoc(g)).catch(() => {});
+}
 // After a start up to three background jobs change a stored game (relabelLater, clsLater, its skill facts): it is written once, by the one
 // that finishes with it last, and not at all when nothing came out different.
 const BGW = { lab: new Set(), cls: new Set(), due: new Set() };
 function keepWhenDone(id) {
   if (!BGW.due.has(id) || BGW.lab.has(id) || BGW.cls.has(id) || SKQ.cur === id || SKQ.q.includes(id)) return;
   BGW.due.delete(id);
-  const g = S.byId[id]; if (g) store.put('games', id, gameDoc(g)).catch(() => {});
+  const g = S.byId[id]; if (g) upkeepPut(g);
 }
 // ---- the background classifications and labels, in slices (docs/notes/2026-12-18-perf.md) ----
 // One queue, one game at a time, after the page is idle: the game is copied (its moves, lines and threat searches as they are now), classified
@@ -1352,8 +1367,9 @@ const gameDoc = g => ({ ...asStored(g), cls: S.cls[g.id], clsv: S.clsStale.has(g
 // Games whose classification is older than CLSV, or that just took the seed's threat searches: classified again one game per idle slice after the
 // first screen (about 17 ms a game on a computer, 70 ms at a quarter of the speed), and stored. Until then they show what they had. Then the pools
 // (S.thrVer) and the list screens are drawn again.
-function clsLater(list) {
-  if (!list.length) return;
+function clsLater(found) {
+  if (!found.length) return;
+  const list = [...found].sort((a, b) => b.end - a.end);
   for (const g of list) { S.clsStale.add(g.id); BGW.cls.add(g.id); }
   bgAll(list, g => (S.byId[g.id] === g ? { cls: true } : null), (g, r) => {
     BGW.cls.delete(g.id);
@@ -12815,7 +12831,7 @@ async function vRoast(arg) {
     for (const g of list) { if (labelsReady(g)) continue; const m = S.labm[g.id]; if (labmOk(g) && primeLabels(g, m.c)) continue; todo.push(g); }
     let k = 0; onN && onN(0, todo.length);
     await new Promise(done => relabelInChunks(todo, g => {
-      setLabels(g); if (S.imported.has(g.id)) store.put('games', g.id, gameDoc(g)).catch(() => {});
+      setLabels(g); if (S.imported.has(g.id)) upkeepPut(g);
       onN && onN(++k, todo.length);
     }, { onDone: done }));
   };
