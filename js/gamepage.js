@@ -30,7 +30,7 @@ export const HE = { title: 'משחק שחמט', first: 'התחלה', prev: 'אח
   whiteWon: 'הלבן ניצח', blackWon: 'השחור ניצח', draw: 'תיקו', whiteMate: 'הלבן ניצח במט', blackMate: 'השחור ניצח במט', whiteResign: 'הלבן ניצח: השחור נכנע', blackResign: 'השחור ניצח: הלבן נכנע',
   whiteTime: 'הלבן ניצח על הזמן', blackTime: 'השחור ניצח על הזמן', whiteLeft: 'הלבן ניצח: השחור נטש', blackLeft: 'השחור ניצח: הלבן נטש', stalemate: 'תיקו בפט', repetition: 'תיקו בחזרה על מסעים',
   agreed: 'תיקו בהסכמה', material: 'תיקו: אין מספיק חומר למט', accuracy: 'דיוק', nextKey: 'הרגע הבא', toStart: 'חזרה להתחלה', showLine: 'הראה וריאנט', toGame: 'חזרה למשחק',
-  graph: 'מי עדיף, מסע אחר מסע. תלחץ כדי לקפוץ למסע.', counts: 'תוויות המסעים', sideLine: 'וריאנט שנשלח עם המשחק', ownLine: 'וריאנט שנוסה במכשיר הזה', sentTag: 'נשלח', ownTag: 'נוסה כאן', removeLine: 'הסר וריאנט', engineLoad: 'המנוע נטען…', engineOff: 'המנוע לא פועל כאן. עדיין אפשר להזיז כלים.', day: 'יום למסע', summary: 'המשחק', seeLine: 'הראה מה קורה אחר כך', betterLine: 'הוריאנט העדיף', follows: 'ההמשך' };
+  graph: 'מי עדיף, מסע אחר מסע. תלחץ כדי לקפוץ למסע.', counts: 'תוויות המסעים', sideLine: 'וריאנט שנשלח עם המשחק', ownLine: 'וריאנט שנוסה במכשיר הזה', sentTag: 'נשלח', ownTag: 'נוסה כאן', removeLine: 'הסר וריאנט', engineLoad: 'המנוע נטען…', engineOff: 'המנוע לא פועל כאן. עדיין אפשר להזיז כלים.', day: 'יום למסע', summary: 'המשחק', seeLine: 'הראה מה קורה אחר כך', betterLine: 'הווריאנט העדיף', follows: 'ההמשך' };
 // the app's own language where he uses the app, else the phone's
 let lang = null; try { lang = localStorage.getItem('lang'); } catch (e) { /* no storage */ }
 if (lang !== 'he' && lang !== 'en') lang = /^(he|iw)\b/i.test(navigator.language || '') ? 'he' : 'en';

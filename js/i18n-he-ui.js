@@ -356,7 +356,7 @@ export const HE_UI = {
   "Clock": "שעון",
   "No clock": "בלי שעון",
   "Questions during the game": "שאלות בזמן המשחק",
-  "A few": "מעט",
+  "A few": "כמה",
   "Every move": "בכל מסע",
   "The coach asks you nothing during the game.": "המאמן לא ישאל אותך כלום בזמן המשחק.",
   "Before each move you show his threat, if he has one. After it, what he can win.": "לפני כל מסע תראה על מה הוא מאיים, אם יש איום. אחרי המסע, מה הוא יכול להרוויח.",

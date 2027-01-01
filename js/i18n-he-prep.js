@@ -8,7 +8,7 @@ export const HE_PREP = {
   "I'm White": 'אני לבן',
   "I'm Black": 'אני שחור',
   'Both': 'שניהם',
-  'Making the prep…': 'מכין את ההכנה…',
+  'Making the prep…': 'בונה את ההכנה…',
   'No username? Tell me what he plays': 'אין שם משתמש? ספר לי מה הוא משחק',
   'For a club game: his name, your colour and his openings, as your teacher or he told you.': 'למשחק במועדון: השם שלו, הצבע שלך והפתיחות שלו, כמו שהמאמן שלך או הוא עצמו סיפרו לך.',
   'His name': 'השם שלו',

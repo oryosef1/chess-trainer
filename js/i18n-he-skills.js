@@ -89,7 +89,7 @@ export const HE_SKILLS = {
   'Puzzle rating': 'דירוג החידות', 'Is it safe? rating': 'הדירוג ב"האם זה בטוח?"', 'Calculation rating': 'דירוג החישוב', 'Punish his mistake rating': 'הדירוג ב"להעניש את הטעות שלו"',
   // how a thrown win went
   'a tactic against you': 'טקטיקה נגדך', 'a loose piece': 'כלי תלוי', 'an ignored threat': 'איום שהתעלמת ממנו', 'a missed win': 'ניצחון שפספסת', 'a miscount': 'טעות בספירה',
-  'a slip': 'החלקה', 'a positional mistake': 'טעות עמדתית', 'an endgame mistake': 'טעות בסיום', 'no single move': 'בלי מסע אחד בולט',
+  'a slip': 'טעות קטנה', 'a positional mistake': 'טעות עמדתית', 'an endgame mistake': 'טעות בסיום', 'no single move': 'בלי מסע אחד בולט',
   // the insights without a name in them
   '⟦0⟧ of your ⟦1⟧ thrown wins in the last ⟦2⟧ weeks went at one tactical moment (a tactic, a loose piece, an ignored threat, a missed win or a miscount); ⟦3⟧ at a quiet move.':
     '⟦0⟧ מתוך ⟦1⟧ הניצחונות שהלכו לך ב־⟦2⟧ השבועות האחרונים הלכו ברגע טקטי אחד (טקטיקה, כלי תלוי, איום שהתעלמת ממנו, ניצחון שפספסת או טעות בספירה); ⟦3⟧ במסע שקט.',
@@ -121,7 +121,7 @@ export const HE_SKILLS = {
   'Seeing what he is up to and keeping your pieces safe.': 'לראות מה הוא זומם ולשמור על הכלים שלך.', 'Whether your captures and trades work out.': 'האם הלקיחות וההחלפות שלך מצליחות.',
   'The quiet moves: plans and pawns.': 'המסעים השקטים: תוכניות ורגלים.', 'How you play once most pieces are off.': 'איך אתה משחק כשרוב הכלים כבר ירדו מהלוח.',
   'Winning the games where you were clearly winning.': 'לנצח את המשחקים שבהם היית בבירור מנצח.', 'How you play when the clock is low.': 'איך אתה משחק כשהשעון נמוך.',
-  'an early slip': 'החלקה מוקדמת', 'a tactic': 'טקטיקה', 'a threat': 'איום', 'a positional slip': 'החלקה עמדתית', 'an endgame slip': 'החלקה בסיום', 'a slip on the clock': 'החלקה בלחץ זמן', 'a thrown win': 'ניצחון שהלך',
+  'an early slip': 'טעות קטנה מוקדמת', 'a tactic': 'טקטיקה', 'a threat': 'איום', 'a positional slip': 'טעות עמדתית קטנה', 'an endgame slip': 'טעות קטנה בסיום', 'a slip on the clock': 'טעות בלחץ זמן', 'a thrown win': 'ניצחון שהלך',
 };
 // the sentences with a skill's name in them: fell / rose (the two halves, each below or above), low, high; colour; the book of each tree
 for (const [id, he] of Object.entries(HE_SKILL_NAMES)) {

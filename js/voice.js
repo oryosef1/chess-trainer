@@ -9,10 +9,10 @@ export const VOICES = ['classic', 'savage', 'gm', 'friend'];
 export const DEFAULT_VOICE = 'classic';
 export const isVoice = v => VOICES.includes(v);
 
-export const NAME = { classic: { en: 'Classic', he: 'קלאסי' }, savage: { en: 'Savage', he: 'שורף' }, gm: { en: 'Calm GM', he: 'גרוסמייסטר רגוע' }, friend: { en: 'Friend', he: 'חבר' } };
+export const NAME = { classic: { en: 'Classic', he: 'קלאסי' }, savage: { en: 'Savage', he: 'עוקצני' }, gm: { en: 'Calm GM', he: 'גרוסמייסטר רגוע' }, friend: { en: 'Friend', he: 'חבר' } };
 export const BLURB = {
   classic: { en: 'The coach as it is', he: 'המאמן כמו שהוא' },
-  savage: { en: 'Roasts the move, never you', he: 'שורף את המסע, אף פעם לא אותך' },
+  savage: { en: 'Roasts the move, never you', he: 'יורד על המסע, אף פעם לא עליך' },
   gm: { en: 'Short, quiet, professional', he: 'קצר, שקט ומקצועי' },
   friend: { en: 'A casual friend on your side', he: 'חבר ליד הלוח, בצד שלך' },
 };
@@ -148,7 +148,7 @@ const GM = {
     'open.good': ['{m}. טוב. יציב.', '{m}. מסע טוב.'],
     'open.book': ['{m}. תיאוריה. הישאר בווריאנט.', '{m}. מסע מהתיאוריה. הכנה טובה.'],
     'open.forced': ['{m}. כפוי. אין ברירה.', '{m}. המסע החוקי היחיד.'],
-    'open.inaccuracy': ['{m}. אי־דיוק. החלקה קטנה, שווה מבט שני.', '{m}. סטייה קלה. השווה למסע הטוב ביותר.'],
+    'open.inaccuracy': ['{m}. אי־דיוק. מעידה קטנה, שווה מבט שני.', '{m}. סטייה קלה. השווה למסע הטוב ביותר.'],
     'open.mistake': ['{m}. טעות. בדוק מה היא מאפשרת.', '{m}. טעות. עצור לרגע.'],
     'open.miss': ['{m}. החמצה. היה משהו טוב יותר.', '{m}. הזדמנות שהוחמצה. חפש אותה.'],
     'open.blunder': ['{m}. טעות גסה. עצור והסתכל היטב.', '{m}. טעות גסה. זה הרגע ללמוד ממנו.'],

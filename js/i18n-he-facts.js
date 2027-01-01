@@ -10,7 +10,7 @@ const BANDS = [['winning', 'בעמדה מנצחת'], ['clearly better', 'בעמ�
   ['a bit worse', 'בעמדה נחותה מעט'], ['clearly worse', 'בעמדה נחותה בבירור'], ['losing', 'בעמדה מפסידה']];
 const STATES = [...BANDS.map(([en, he]) => () => [en, he, 0]),
   i => [`winning, with a forced mate in ${ph(i)}`, `בעמדה מנצחת, עם מט כפוי ב־${ph(i)}`, 1],
-  i => [`getting mated in ${ph(i)}`, `בסכנת מט ב־${ph(i)}`, 1]];
+  i => [`getting mated in ${ph(i)}`, `בעמדה מפסידה, עם מט כפוי נגדך ב־${ph(i)}`, 1]];
 const NO_LINE = [() => ['in stalemate (a draw)', 'בפט (תיקו)', 0], () => ['checkmated', 'מומט', 0], () => ['in a drawn position', 'בעמדת תיקו', 0], () => ['unclear', 'בעמדה לא ברורה', 0]];
 const isUp = en => /^(winning|clearly better|a bit better)/.test(en), isDown = en => /^(a bit worse|clearly worse|losing|getting mated)/.test(en);
 

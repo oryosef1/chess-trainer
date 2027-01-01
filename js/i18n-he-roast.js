@@ -77,7 +77,7 @@ export const HE_ROAST = {
   "⟦0⟧ times he made a mistake and you let it pass.": "⟦0⟧ פעמים הוא טעה, ואתה נתת לזה לעבור.",
   "He slipped with ⟦0⟧ and you said: no thanks.": "הוא פישל עם ⟦0⟧, ואתה אמרת: לא תודה.",
   "He slipped once and you handed it straight back.": "פעם אחת הוא פישל, ואתה החזרת לו את זה מיד.",
-  "One of his slips went unpunished.": "החלקה אחת שלו נשארה בלי עונש.",
+  "One of his slips went unpunished.": "טעות קטנה אחת שלו נשארה בלי עונש.",
   "He slipped with ⟦0⟧. You said: no thanks.": "הוא פישל עם ⟦0⟧. אתה אמרת: לא תודה.",
   "⟦0⟧ games started within ⟦1⟧ minutes of a loss. You scored ⟦2⟧ in them and ⟦3⟧ in the rest.": "⟦0⟧ משחקים התחילו תוך ⟦1⟧ דקות מהפסד. קיבלת בהם ⟦2⟧, ובשאר ⟦3⟧.",
   "After a loss you sat right back down ⟦0⟧ times. Score: ⟦1⟧. The rest of the week: ⟦2⟧.": "אחרי הפסד התיישבת מיד מחדש ⟦0⟧ פעמים. תוצאה: ⟦1⟧. בשאר השבוע: ⟦2⟧.",
