@@ -159,6 +159,9 @@ test('a link too long loses the side lines first, then the clocks, then the repl
 test('the analysis board: what was searched goes, positions never searched have no eval, variations go along', () => {
   const g = GAMES[3], fens = fensOf(g), main = g.uci.slice(0, 12).map((u, i) => ({ uci: u, san: g.san[i], fen: fens[i + 1] }));
   assert.equal(boardAna({ start: fens[0], main }), null);
+  assert.equal(boardAna({ start: fens[0], main, done: { [fens[0]]: g.ev[0] } }), null, 'the start alone is no analysis');
+  const bare = sideLine(g, 4, 9), only = boardAna({ start: fens[0], main, vars: [{ id: 1, at: 4, moves: bare.moves.map(({ uci, san, fen }) => ({ uci, san, fen })) }] });
+  assert.equal(only.ana.vars.length, 1, 'variations go along with nothing searched'); assert.ok(only.ana.ev.every(x => !x));
   const done = { [fens[2]]: g.ev[2], [fens[3]]: g.ev[3] }, some = boardAna({ start: fens[0], main, done });
   assert.equal(some.ana.acc, null); assert.deepEqual(some.ana.ev.map(Boolean), fens.slice(0, 13).map((f, i) => i === 2 || i === 3));
   const o = read(pack({ ...NAMES, san: main.map(m => m.san), labels: some.labels, ana: some.ana }));

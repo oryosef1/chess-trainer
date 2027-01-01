@@ -236,6 +236,14 @@ export async function pgnshare({ url, browser }) {
       check(dev, 'moves played on a free board: a PGN of them (1. e4 e5)', !!A && A.moves.join(' ') === 'e4 e5', s.text.slice(-60));
       check(dev, 'a free board has the Lichess link too', s.li && /pgn\//.test(s.href));
       await closeSheet(page);
+      // nothing searched (the engine off): the sheet says there is no analysis yet, and the link is the plain game
+      const engine = async () => { await openAna(); await page.click('#aopts [data-ao="anaEngine"]'); await sleep(page, 300); await page.click('#aoptx'); await sleep(page, 300); };
+      await engine(); await barClick(page, '.topbar .aopt'); await sleep(page, 400); await page.click('#anew'); await sleep(page, 700);
+      await playUci(page, 'a2a3'); await sleep(page, 400); await playUci(page, 'h7h6'); await sleep(page, 400);
+      await openAnaShare(); await page.click('#sh-link'); await sleep(page, 300); const bare = await clip(page);
+      const noA = await page.evaluate(() => ({ note: document.querySelector('#sh-lnote').textContent.trim(), opts: document.querySelector('#sh-lopts').hidden }));
+      check(dev, 'no analysis yet: the sheet says so, no switch, the link is the plain game', /\/game\.html#g=1[\w-]+$/.test(bare) && noA.opts && (en ? /no analysis yet/ : /אין עדיין ניתוח/).test(noA.note), JSON.stringify([noA, bare.slice(0, 60)]));
+      await closeSheet(page); await engine();
 
       // 9. the Games list: a row has no button of its own; one tap opens the game, and Share is in there
       await go(page, 'games', 1500);

@@ -61,7 +61,7 @@ export function gameAna(g, { LB = null, book = null, vars = [], resOf = () => nu
 
 // The analysis board: start (FEN), main [{ san, uci, fen (after it), lab? }], vars, done (FEN -> search result), and `base` when the line starts
 // with a game of his ({ g, LB }): its stored analysis is used for the moves the two share, and a game handed over whole is gameAna's.
-// -> { labels, ana }, or null when no position of it was searched
+// -> { labels, ana }, or null when there is nothing to say: no position after a move searched, no label and no variation
 export function boardAna({ start, main, vars = [], done = {}, base = null, book = null }) {
   if (base) {
     const g = base.g;
@@ -80,6 +80,6 @@ export function boardAna({ start, main, vars = [], done = {}, base = null, book 
   });
   const labels = main.map((m, i) => (i < k && LB[i] && LB[i].label) || (m.lab && m.lab.label) || null);
   const sides = sideLines(vars, f => done[f], main.length);
-  if (!res.some(first) && !sides.some(v => v.moves.some(m => m.ev))) return null;
+  if (!res.slice(1).some(first) && !labels.some(Boolean) && !sides.length) return null; // (an eval of the start alone says nothing about the moves)
   return { labels, ana: { ...fromResults({ fens, san, uci, res, labels, startFen: start }), end: '', tc: '', clk: null, vars: sides } };
 }

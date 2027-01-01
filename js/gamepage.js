@@ -279,7 +279,7 @@ function chip(fen, san) {
 function paint() {
   const N = g.san.length, e = evHere(), wrap = $('.gboard');
   names(); follow2(); marks();
-  wrap.style.setProperty('--w', (e ? e.w : 50).toFixed(1) + '%'); wrap.classList.toggle('rvflip', flip);
+  wrap.style.setProperty('--w', (e ? e.w : 50).toFixed(1) + '%'); wrap.classList.toggle('rvflip', flip); wrap.classList.toggle('noev', !e); // (a position never searched: no bar, not a level one)
   $('#first').disabled = $('#prev').disabled = line ? line.k === 0 : cur === 0;
   $('#nextm').disabled = $('#last').disabled = line ? line.k === line.uci.length : cur === N;
   // the move: its chip, its label, the eval, and what is said about it

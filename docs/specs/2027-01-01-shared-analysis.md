@@ -44,6 +44,34 @@ switch is turned on. Everything the review knows stays behind.
   review does. At most one main button. Same type sizes and colours as the review.
 - A plain link (format 1, or the analysis switched off) looks as it does today.
 
+## Choices made while building
+- **A new page, `view.html`, for links with the analysis.** An installed older copy of the app keeps `game.html` and answers with it from its cache, and that old page cannot read format `2`.
+  It does not hold `view.html`, so it asks the server, and the page's files are asked for by their release (`?v=`). Its styles are a file of their own (`css/gameview.css`), since the old copy
+  would answer `css/game.css` from its cache too. Checked with a copy of version 113 installed: the new link opens in full. The release that ships this must raise the version. Plain links stay
+  `game.html` and work everywhere; the new `game.html` opens format `2` as well. `tests/sharelink.test.mjs` holds the two pages equal.
+- **Format `2`** is the same header and then one big number made of small ones, each in its own base (`js/gamelink.js`): a move is its place among the legal moves, an eval mostly a small
+  difference from the one before, a clock a small difference from that player's last. No room is wasted on byte borders.
+- **Sentences** (`js/sharetext.js`): what a bad move allows is said only when the shown reply line wins material (named by piece; "material" when mixed or promoted), ends in mate, or its
+  first move threatens mate or attacks a piece (`threatFact`); else only the better move. "Better was X: it wins ..." only when the played line does not win as much. A `good` label with
+  a better move: "The engine slightly preferred X." A move with no label but a searched best move (the analysis board): "The engine preferred X." Brilliant to book: the label alone.
+- **Lines on the board** are named in the card (The better line / What follows / Another line tried here) with their moves, the ones played in bold. The eval chip in a shown line is that of best
+  play from where the line starts.
+- **The main button** is hidden in a game with no key moment, and reads "Back to the start" after the last one.
+- **Counts** are the review's table (`TABLE`: forced moves are not counted), rows with a number.
+- **What is left out:** accuracy when fewer than 9 moves in 10 have a label and both positions; the graph when half the positions or more have no eval; the eval bar and chip where there is none.
+- **The analysis board** (`boardAna` in `js/shareana.js`): the evals and best lines of the positions searched there, its move labels and its variations; where its line starts with a stored game,
+  that game's stored analysis for the shared moves; a game handed over whole goes as its stored analysis plus the board's variations. With nothing but an eval of the start position, it is a
+  plain game. A position never searched has no eval.
+
+## Link lengths (whole address, 2027-01-01)
+| games | with the analysis: median / 90th / longest | without |
+|---|---|---|
+| 219 seed games | 756 / 1277 / 1828 | 252 / 332 / 416 |
+| 581 seed games of the second profile | 785 / 1261 / 2404 | 258 / 340 / 490 |
+| 15 games of the private backup | 570 / 946 / 1314 | 246 / 306 / 338 |
+
+40-move games (39 to 41): longest 1,093.
+
 ## Proof
 - Unit: pack/read round trip on every seed game with and without each part; a fuzz of cut and changed links (never throws, never shows an illegal move); the length table; format 1 fixtures from before
   this change still open the same; every sentence true on the board over all seed games (who wins what is checked by playing the line); Hebrew for every sentence.

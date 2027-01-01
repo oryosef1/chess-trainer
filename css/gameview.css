@@ -13,6 +13,7 @@ main.gana{--bw:min(100%,max(260px,calc(100svh - 400px)),720px);padding:8px 16px 
 .gana .gboard .evh{padding:2px 0 0;width:var(--bw);margin:0 auto}
 .gana .gboard .evh[hidden]{display:none}
 .gana .gboard .evh .evbar{height:6px}
+.gana .gboard.noev .evbar{visibility:hidden}
 .gana .nav{padding:8px 0;justify-content:center;gap:8px}
 .gana .nav button{min-height:44px}
 .gana .gside{display:flex;flex-direction:column;gap:12px;min-width:0}
