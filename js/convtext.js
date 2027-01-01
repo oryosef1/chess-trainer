@@ -100,25 +100,31 @@ export const T = {
   exTitle: (i, n) => `Example ${i} of ${n}`,
   exFrom: (moveNo, me) => `From your game, move ${moveNo}. You are ${me === 'w' ? 'White' : 'Black'}.`,
   exFromReal: (moveNo, me) => `From a real game, move ${moveNo}. You are ${me === 'w' ? 'White' : 'Black'}.`, // (for a player who is not the one the examples are from)
-  exFind: 'Find the move that keeps the win.', exFindSafe: 'Many moves keep the win here. Play a safe one.', exFindPunish: oppSan => `He just played ${oppSan}. Find the punishment.`,
+  exFind: 'Find the move that keeps the win.', exFindPunish: oppSan => `He just played ${oppSan}. Find the punishment.`,
   exRefute: (san, line) => `After ${san} the engine's line is ${line}.`,
     exBest: (san, w) => `${san} keeps your chances at ${w}%.`, exPlayed: (san, w) => `In the game you played ${san}, and your chances fell to ${w}%.`,
     exPlayedReal: (san, w) => `In that game ${san} was played, and the chances fell to ${w}%.`,
   exHint: 'Look at what his last move left loose, and what he threatens.',
   exNote: {
-    trade1: 'Take with the rook: your king then comes to e4 and helps your e3 pawn. If your king takes instead, Re1 attacks that pawn and White is better.',
+    loose2: 'Re2+ is check and hits his queen too. After the trades on e2 you have won his queen for a rook.',
     counter1: 'Rxa2 takes a pawn, but it takes your rook off the back rank, and Re8+ comes with check.',
-    counter2: 'He threatens Qxb2 along the long diagonal, and Nc3 blocks it.',
-    quiet1: 'Bc4 takes nothing and gives no check, but it attacks his rook on d5.',
+    counter2: 'He threatens Qxb2 along the long diagonal. Nc3 or c3 blocks it.',
+    quiet3: 'Ne4 takes nothing and gives no check: your knight comes to the centre and eyes f2. If he takes it, fxe4 opens the f-file for your rook.',
     quiet2: 'Na6 takes nothing and gives no check: it clears b8, so your rook on d8 now attacks his rook on a8. You are a piece ahead, so a trade is good for you.',
     safe1: 'Rff7 puts both rooks on the seventh rank, but then c1=Q+ mates: keep a rook on your first rank.',
+    safe3: 'Bc8 attacks his rook on b7 and keeps your pieces together. Grabbing the knight with Bxd4 lets him back into the game.',
     pawns1: 'After the trade only kings and pawns are left, and your king wins both his queenside pawns.',
   },
-  exAfter: 'The line on the board', exMany: n => `${n} different moves keep your chances above 90%.`,
+  choose: {
+    counter1: { q: 'You could take the a2 pawn. Which move keeps your win?', yes: 'Yes. g6 gives your king a way out, so a check on the back rank cannot hurt, and your rook stays at home.', no: 'Rxa2 takes your rook off the back rank: Re8+ comes with check, and then Qxf7.', other: 'Nd5', otherWhy: 'Nd5 takes the guard off your a8 rook: Qxa8+ wins it.' },
+    safe1: { q: 'You are winning. Which move is safe?', yes: 'Yes. Rxc7 takes a pawn and your other rook stays on the first rank, so a new queen on c1 cannot mate.', no: 'Rff7 leaves your first rank empty: c1=Q+ comes, and it is mate.', other: 'Rg8+', otherWhy: 'Rg8+ just gives the rook away: Kxg8.' },
+    pawns1: { q: 'You can trade knights. Which move wins most simply?', yes: 'Yes. Only kings and pawns are left, and your active king wins both his queenside pawns.', no: 'Nb3 keeps the knights on, and his knight can still make trouble.', other: 'Ne6', otherWhy: 'Ne6 also keeps the knights on, so he still has a piece to fight with.' },
+  },
+  exAfter: 'The line on the board',
   q1: 'His last move was a blunder. What do you look at first?', q1a: 'What it left loose or open', q1b: 'The plan I had before his move', q1c: 'Which pawn move to make next',
   q1a_why: 'Yes. A blunder usually leaves something loose or open: check your checks, then captures, then threats.', q1b_why: 'Your plan can wait. First see what his mistake gives you.', q1c_why: 'A pawn move can wait. His mistake may give you something better right now.',
-  q2: 'You are winning. Which move is usually best?', q2a: 'A quiet, safe move', q2b: 'The most forcing move I can find', q2c: 'A pawn push towards queening',
-  q2a_why: 'Yes. When you are winning, the best move is usually quiet: stop his counterplay and keep everything guarded.', q2b_why: 'Forcing is not always safe. Check what he can do after it.', q2c_why: 'Pushing without a check of his replies often lets the win slip away.',
+  q2: 'You are winning. Which move is usually best?', q2a: 'A safe, simple move', q2b: 'The most forcing move I can find', q2c: 'A pawn push towards queening',
+  q2a_why: 'Yes. When you are winning, a safe move is enough: stop his counterplay and keep everything guarded.', q2b_why: 'Forcing is not always safe. Check what he can do after it.', q2c_why: 'Pushing without a check of his replies often lets the win slip away.',
   q3: 'Two moves both win. Which do you pick?', q3a: 'The one with the fewest risks', q3b: 'The most brilliant one, if it works', q3c: 'The one that wins fastest on paper',
   q3a_why: 'Yes. The win is the same, so take the safer road.', q3b_why: 'A brilliant move that needs luck only gives him chances.', q3c_why: 'Fast on paper can be risky. A safe win is still a win.',
   sum1: 'After his mistake: your checks, your captures, threats against the piece he moved.', sum2: 'Ask what he would play if it were his move, and stop it.',
@@ -135,7 +141,7 @@ export function allSamples() {
   const add = (...a) => out.push(...a);
   for (const [k, v] of Object.entries(T)) {
     if (typeof v === 'string') { add(v); continue; }
-    if (typeof v === 'object') { add(...Object.values(v)); continue; }
+    if (typeof v === 'object') { add(...Object.values(v).flatMap(x => (typeof x === 'string' ? [x] : Object.values(x)))); continue; }
     switch (k) {
       case 'drillDnew': case 'drillDdue': case 'another': add(v(6)); break;
       case 'rating': add(v(1400)); break;
@@ -172,7 +178,6 @@ export function allSamples() {
       case 'exFrom': case 'exFromReal': add(v(18, 'w'), v(18, 'b')); break;
       case 'exBest': case 'exPlayed': case 'exPlayedReal': add(v('Bxd4', 92)); break;
       case 'exRefute': add(v('Rff7', 'c1=R+ Rf1 Rxf1#')); break;
-      case 'exMany': add(v(6)); break;
       default: throw new Error('allSamples: no sample for ' + k);
     }
   }

@@ -277,9 +277,9 @@ test('data/conv-lesson.json: legal examples, the best beats the played move, two
     assert.ok(new Chess(e.fen).moves({ verbose: true }).length > 0);
   }
   const ex = k => D.examples.find(e => e.key === k), ok = k => ex(k).accept.map(a => a.san);
-  assert.equal(ex('safe2').many, ex('safe2').accept.filter(a => a.win >= 90).length, 'the number the lesson says');
+  // a move that allows the threat the lesson says to stop is not accepted, however much it still wins by
+  assert.deepEqual(ok('counter2'), ['Nc3', 'c3']);
   // a list cut at the engine's six lines called quiet moves that keep the win wrong
-  for (const m of ['Rf7', 'Kh8', 'h5']) assert.ok(ok('safe2').includes(m), 'safe2 ' + m);
   for (const m of ['h3', 'g3', 'a4']) assert.ok(ok('safe1').includes(m), 'safe1 ' + m);
   assert.ok(D.simplify.length >= 20, 'practice trades ' + D.simplify.length);
   for (const x of D.simplify) {
@@ -294,7 +294,10 @@ test('the lesson steps: five ideas in order, a find then a show per example, thr
   const ideas = steps.filter(s => s.t === 'show' && !s.fen).map(s => s.title).filter(t => /^(Punish|Remove|No hurry|The safe|Ahead)/.test(t));
   assert.deepEqual(ideas, [T.ideaTitle1, T.ideaTitle2, T.ideaTitle3, T.ideaTitle4, T.ideaTitle5]);
   const finds = steps.filter(s => s.t === 'find'), shows = steps.filter(s => s.t === 'show' && s.fen);
-  assert.ok(finds.length >= 11 && shows.length === 9, `finds ${finds.length}, shows ${shows.length}`);
+  // (a question of a position is a move to find, or, where many moves pass, a move to pick against two tempting ones)
+  const picked = steps.filter(s => s.t === 'pick' && s.fen);
+  assert.ok(finds.length + picked.length >= 11 && shows.length === 9, `finds ${finds.length}, picked ${picked.length}, shows ${shows.length}`);
+  for (const p of picked) for (const o of p.options) assert.ok(new Chess(p.fen).move(o.t), `legal option ${o.t}`);
   for (const f of finds) for (const a of f.accept) assert.ok(new Chess(f.fen).move(a), 'legal accept ' + a);
   for (const s of shows) { const c = new Chess(s.fen); for (const m of s.moves) assert.ok(c.move(m), 'the line is legal: ' + m); }
   const picks = steps.filter(s => s.t === 'pick'); assert.ok(picks.length >= 4);

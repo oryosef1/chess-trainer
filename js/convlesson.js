@@ -8,7 +8,7 @@ import { looseOf, looseFree } from './conv.js';
 const uciOf = (fen, san) => { try { const m = new Chess(fen).move(san); return m.from + m.to + (m.promotion || ''); } catch (e) { return null; } };
 const q = (qq, a, b, c, aw, bw, cw) => ({ t: 'pick', q: qq, options: [{ t: a, ok: true, why: aw }, { t: b, ok: false, why: bw }, { t: c, ok: false, why: cw }] });
 
-// data = { examples: [{ key, idea, fen, me, moveNo, prev, punish, played, playedWin, accept: [{ san, win }], line: [san], many }], simplify: [{ fen, me, accept: [san], why }] }
+// data = { examples: [{ key, idea, fen, me, moveNo, prev, punish, played, playedWin, accept: [{ san, win }], line: [san] }], simplify: [{ fen, me, accept: [san], why }] }
 export function convLessonSteps(data, { simplifyHint = T.simplifyAsk, own = true } = {}) {
   const steps = [], ex = data.examples || [];
   for (let i = 1; i <= 5; i++) {
@@ -22,8 +22,11 @@ export function convLessonSteps(data, { simplifyHint = T.simplifyAsk, own = true
       // the sentence about the idea: a loose piece is found on the board; the others are fixed sentences checked by tools/make_conv_lesson.py
       const lo = e.idea === 1 && e.prevUci ? looseOf(e.fen, e.prevUci, uciOf(e.fen, best.san)) : null;
       const note = lo ? (looseFree(lo) ? T.looseLine : T.looseLineHalf)(lo.piece, lo.square, lo.san, lo.net) : T.exNote[e.key];
-      const why = [T.exBest(best.san, Math.round(best.win)), (own ? T.exPlayed : T.exPlayedReal)(e.played, Math.round(e.playedWin)), ...(e.refute && e.refute.length ? [T.exRefute(e.played, e.refute.join(' '))] : []), ...(e.many ? [T.exMany(e.many)] : []), ...(note ? [note] : [])];
-      steps.push({ t: 'find', fen: e.fen, me: e.me, title, text: [(own ? T.exFrom : T.exFromReal)(e.moveNo, e.me)], ask: lo ? T.exFindPunish(e.prev) : e.many ? T.exFindSafe : T.exFind, // (a "punishment" is a real win: a recapture is only the best move)
+      const why = [T.exBest(best.san, Math.round(best.win)), (own ? T.exPlayed : T.exPlayedReal)(e.played, Math.round(e.playedWin)), ...(e.refute && e.refute.length ? [T.exRefute(e.played, e.refute.join(' '))] : []), ...(note ? [note] : [])];
+      const from = (own ? T.exFrom : T.exFromReal)(e.moveNo, e.me), c = T.choose[e.key];
+      // where many moves pass, finding one teaches nothing: the safe one is picked against the tempting ones (the move of the game among them)
+      if (c) steps.push({ t: 'pick', fen: e.fen, me: e.me, title, text: [from], q: c.q, chips: true, options: [{ t: best.san, san: best.san, ok: true, why: c.yes }, { t: e.played, san: e.played, ok: false, why: c.no }, { t: c.other, san: c.other, ok: false, why: c.otherWhy }] });
+      else steps.push({ t: 'find', fen: e.fen, me: e.me, title, text: [from], ask: lo ? T.exFindPunish(e.prev) : T.exFind, // (a "punishment" is a real win: a recapture is only the best move)
         accept: e.accept.map(a => a.san), why: note ? [note] : [T.exBest(best.san, Math.round(best.win))], hint: T.exHint, hintSq: [] });
       steps.push({ t: 'show', fen: e.fen, me: e.me, title: T.exAfter, text: why, moves: e.line });
     });
