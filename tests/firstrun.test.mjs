@@ -82,3 +82,25 @@ test('a removed game is marked, the mark merges like a deleted typed game, and c
   W.markWrong(meta, ['a', 'zz'], true, 1000);
   assert.ok(!W.isWrong(meta, 'a') && W.isWrong(meta, 'b') && !meta.wrongDel.zz);
 });
+
+const { configure, CFG_FIELDS } = await import('../js/profile.js');
+const { isNew } = await import('../js/lite.js');
+const S = await import('../js/firstrunui.js');
+test('only a profile made from nothing is a newcomer; one with a config or saved work never becomes one', () => {
+  const fresh = {};
+  assert.ok(isNew(fresh, false), 'before the config: nothing saved');
+  configure(fresh, 'maple-demo', { data: false, now: 1000 });
+  assert.equal(fresh.simple, 1); assert.ok(isNew(fresh, true), 'and it stays one once it has saved work');
+  const old = { xp: { total: 10 } };
+  assert.ok(!isNew(old, true)); configure(old, 'maple-demo', { data: true }); assert.equal(old.simple, undefined); assert.ok(!isNew(old, true));
+  const had = { cfg: fresh.cfg, madeAt: 5 }; configure(had, 'maple-demo', { data: false }); assert.equal(had.simple, undefined);
+  for (const k of ['simple', 'showAll', 'entries']) assert.ok(CFG_FIELDS.includes(k), k);
+});
+test('each state of the first game has at most one main and one quiet button, and Hebrew', () => {
+  for (const kind of ['getting', 'analysing', 'ready', 'short', 'none', 'failed']) {
+    const [main, quiet] = S.buttonsOf(kind);
+    for (const b of [main, quiet]) if (b) assert.ok(hasHebrew(b[1]), b[1]);
+    const text = S.stateHtml({ kind, site: 'Chess.com', names: 'maple-demo', error: 'x' }).replace(/<[^>]+>/g, '|').split('|').map(x => x.trim()).filter(x => /[a-z]{3} /i.test(x));
+    for (const t of text) assert.ok(hasHebrew(t), t);
+  }
+});

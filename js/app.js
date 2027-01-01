@@ -9,6 +9,8 @@ import { lookUp, nameAll, ownName, asStored } from './oppnames.js';
 import * as LI from './sites.js'; // games from Lichess (docs/specs/2026-12-19-new-users.md D2)
 import { canReview, certainEnd, makeGame, ridOf, findSame as sameTyped, isDeleted, markDeleted, playedAt, makeCoachGame, withCoach, isCoachId } from './otb.js'; // a game typed on the analysis board
 import { sideSheet, deleteSheet } from './otbui.js';
+import * as LITE from './lite.js'; // who is a newcomer, and what a newcomer is spared
+import { mountFirst } from './firstrunui.js'; // a newcomer's first game
 import { lookUp as whoIs, whoHtml, enterName, stamp, dropped, removable, isWrong, markWrong, inForce } from './whois.js'; // "Is this you?" and a wrong name put right
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { tone as VT, opener as VO, signoff as VS, VOICES, NAME as VNAME, BLURB as VBLURB, PREVIEW as VPREV } from './voice.js'; // the coach's voice (docs/specs/2026-12-19-coach-voices.md)
@@ -695,7 +697,7 @@ function vWelcome() {
       <div class="chips" id="whours" role="group" aria-label="How long do you want to train a day?">${[[0.5, '30 min'], [1, '1 hour'], [2, '2 hours or more']].map(([h, t]) => `<button type="button" data-h="${h}" class="${h === 1 ? 'on' : ''}" aria-pressed="${h === 1}">${t}</button>`).join('')}</div>` : ''}
       <div class="row"><button type="button" id="ccgo">Start</button><button type="button" class="ghost" id="ccno">I don't play online</button></div><p class="msg" id="ccmsg" role="status"></p>
       <details class="helpbox" style="margin-top:12px"><summary><b>Bring over progress from a backup file</b></summary><p>Replaces this profile's progress with the backup's.</p><div id="bkin"></div></details></div></section>`;
-  const done = () => { const h = introReady() && !S.meta.introDone ? '#intro-1' : '#today'; if (location.hash === h) route(); else location.hash = h; };
+  const done = () => { const h = fresh && syncOn() && !noOnline() ? '#first' : introReady() && !S.meta.introDone ? '#intro-1' : '#today'; if (location.hash === h) route(); else location.hash = h; };
   let hours = 1;
   for (const b of view.querySelectorAll('#whours button')) b.onclick = () => {
     hours = Number(b.dataset.h);
@@ -1782,7 +1784,7 @@ function route(nav, stay) {
   cleanup();
   if (nav) wantNames(); // (a page he went to, not a redraw)
   const h = location.hash.replace('#', '') || (S.meta.introDone || !configured() || !introReady() ? 'today' : 'intro-1');
-  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', rcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', weekly: 'today', rush: 'train', roast: 'me', rookend: 'train', rookc: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', evans: 'openings', evansline: 'openings', vienna: 'openings', viennaline: 'openings', qg: 'openings', qgline: 'openings', kid: 'openings', kidline: 'openings', choose: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today', dayplay: 'today', daydone: 'today', extras: 'me', puzzles: 'train', learn: 'train', structure: 'train', slow: 'train' };
+  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', rcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', weekly: 'today', rush: 'train', roast: 'me', rookend: 'train', rookc: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', evans: 'openings', evansline: 'openings', vienna: 'openings', viennaline: 'openings', qg: 'openings', qgline: 'openings', kid: 'openings', kidline: 'openings', choose: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today', first: 'today', dayplay: 'today', daydone: 'today', extras: 'me', puzzles: 'train', learn: 'train', structure: 'train', slow: 'train' };
   Object.assign(TAB, PERS_TABS);
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
   // Inside a step of Today's plan (S.fromPlan: its end says "Next in plan") is kept for the day, so a reload, or a phone that closed the app,
@@ -1801,7 +1803,7 @@ function route(nav, stay) {
   if (name !== 'fix' && name !== 'intro') S.introNext = null;   // the intro's "find better" detour ends when the intro or the fix screen is left
   if (HOLD_ROUTES.includes(name)) holdEngine();
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
-  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, weekly: vWeekly, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, qg: () => vTree(TREES.qg), qgline: vWhiteLine, kid: () => vTree(TREES.kid), kidline: vWhiteLine, choose: vChoose, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: vNajdorf, najline: vWhiteLine, evans: vEvans, vienna: vVienna, evansline: vWhiteLine, viennaline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: () => vPuzzles('tactics'), tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => swapTo('#train'), structure: (a, b) => structUI().route(startsStruct(a, b), b), slow: () => SLOW.run() };
+  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, weekly: vWeekly, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, qg: () => vTree(TREES.qg), qgline: vWhiteLine, kid: () => vTree(TREES.kid), kidline: vWhiteLine, choose: vChoose, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: vNajdorf, najline: vWhiteLine, evans: vEvans, vienna: vVienna, evansline: vWhiteLine, viennaline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: () => vPuzzles('tactics'), tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, first: vFirst, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => swapTo('#train'), structure: (a, b) => structUI().route(startsStruct(a, b), b), slow: () => SLOW.run() };
   Object.assign(views, PERSON.views);
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'evans', 'evansline', 'vienna', 'viennaline', 'qg', 'qgline', 'kid', 'kidline', 'choose', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
   else if ((name === 'evans' || name === 'vienna') ? !mayGambit() || TREES[name].notHis : (name === 'evansline' || name === 'viennaline') && TREES[name.slice(0, -4)].off) swapTo('#openings'); // (a gambit not started has its own page with the Start button, and no line pages)
@@ -1835,7 +1837,7 @@ function routeIdle() {
   if (!routed || inSession || S.guard) return; // (not before the start draws the first screen: it has the data then)
   if (SPLIT && SPLIT.hash === curHash()) return deskRefreshSoon(); // a computer's list beside its detail: the list alone, in place
   // (nor the roast: a redraw starts its cards over and counts another opening)
-  if (view.querySelector('.roast, .topbar, .t2[data-page="opening"], .t2[data-page^="settings"], .t2[data-page="import"]')) return; // (nor a page he types in, or an opening's: a redraw would lose his place)
+  if (view.querySelector('.roast, .topbar, .t2[data-page="opening"], .t2[data-page^="settings"], .t2[data-page="import"], .t2[data-page="first"]')) return; // (nor a page he types in, or an opening's: a redraw would lose his place)
   // (he may be reading down the list: the same place and the same folds, not the top of a page shut again)
   route(undefined, { y: window.scrollY, folds: foldsNow() });
 }
@@ -2391,11 +2393,54 @@ async function todaySlices(run, sid, waiting = '.t2[data-page=today]', draw = vT
   await turn(); if (left()) return; // (the last slice and the drawing: two tasks)
   const y = window.scrollY; draw(); window.scrollTo(0, y);
 }
+/* ---------- a newcomer's first game (docs/specs/2027-01-01-first-run.md) ---------- */
+const newcomer = () => LITE.isNew(S.meta, hasProgress());
+const myOwnGames = () => S.games.filter(g => !g.coach && !g.otb && !g.pending);
+// the newest game of his that can be reviewed, once no newer one is still being read
+function firstGame() {
+  const g = myOwnGames().filter(x => !PL.reviewsItself(x)).sort((a, b) => b.end - a.end)[0];
+  if (!g) return null;
+  const newer = x => !!x && !x.coach && x.end > g.end;
+  return S.queue.some(newer) || newer(S.sync.cur) ? null : g;
+}
+// Today leads with it until a first game is reviewed, for three days at most
+function firstToShow() {
+  if (!newcomer() || !S.meta.madeAt || Date.now() - S.meta.madeAt > 3 * DAY || Object.values(S.reviews).some(r => r.done || r.km)) return null;
+  return firstGame();
+}
+function openFirst(g) { S.firstReview = ridOf(g.id); go('game-' + ridOf(g.id)); }
+function firstState() {
+  const Y = S.sync;
+  if (firstGame()) return { kind: 'ready' };
+  if (Y.err && S.queue.length && !Y.running) return { kind: 'failed', error: 'The analysis stopped.' };
+  if (Y.cur || S.queue.length) return { kind: 'analysing', pct: Y.pct, move: Y.line && Y.line.move, of: Y.line && Y.line.of };
+  if (Y.fetching) return { kind: 'getting', site: SITE_NAME[chkSite()] };
+  if (myOwnGames().length) return { kind: 'short' };
+  if (Y.fetchErr) return { kind: 'failed', error: failText(Y.fetchErr) };
+  if (chkGet().at) return { kind: 'none', names: [fromSite('chesscom') && USER, fromSite('lichess') && liUser()].filter(Boolean).join(', ') };
+  return { kind: 'getting', site: SITE_NAME[chkSite()] };
+}
+function vFirst() {
+  if (!configured()) return vWelcome();
+  const seen = new Set(), sid = SID;
+  const next = async () => {
+    try {
+      await PZ.load(); const lv = myLevel() || NEW_LEVEL; if (lv <= 1150) await PZ.loadExtra('low'); // (the easier puzzles, as a drill at this level takes them)
+      const [p] = PZ.pick({ list: PZ.allPuzzles().filter(x => x.moves.length <= 4), n: 1, target: lv, spread: 100, seen }); if (p) seen.add(p.id);
+      return sid === SID ? p || null : null;
+    } catch (e) { return null; } // (no puzzle file: the screen does without)
+  };
+  mountFirst({ view, state: firstState, pz: { Board, next, sfx }, go,
+    review: () => { const g = firstGame(); if (g) openFirst(g); },
+    retry: () => { S.sync.err = null; chkSet({ tried: 0 }); fetchNew({ force: true }).then(() => pumpQueue()).catch(() => {}); pumpQueue(); } });
+  pumpQueue();
+}
 const todayNotices = () => {
+  const first = !!firstToShow(); // (one thing at a time: the banners wait for the first review)
   const legacy = S.meta.legacy && !S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size;
   return `${syncPill()}${chkLine()}${firstGetLine()}${legacy ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
-    ${!S.meta.introDone && introReady() ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
-    ${offerWeek({ games: weekPool(), seen: S.meta.weekSeen, now: Date.now(), since: S.meta.madeAt }) ? weekOffer() : ''}
+    ${!first && !S.meta.introDone && introReady() ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
+    ${!first && offerWeek({ games: weekPool(), seen: S.meta.weekSeen, now: Date.now(), since: S.meta.madeAt }) ? weekOffer() : ''}
     ${needsPicker(PREF) && !firstDay() ? '<a class="t2week" id="lookoffer" href="#today"><span>Pick your look</span><span data-notr aria-hidden="true">›</span></a>' : ''}`;
 };
 const wireNotices = () => { if ($('#lookoffer')) $('#lookoffer').onclick = e => { e.preventDefault(); showLookPicker(); }; if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; } };
@@ -2416,13 +2461,16 @@ function vToday() {
   }
   caroCheckGames(); surScanOnce(); if (!ROOKEND) loadRookEnd().catch(() => {});
   const { D, X } = dayState();
+  const first = firstToShow();
+  if (first && D.next.kind === 'learn') D.five.offer = false; // (one quiet button: "Learn first")
+  if (first) D.next = { kind: 'review', label: 'Your last game is ready', why: 'find where it turned while you remember it.', game: { rid: ridOf(first.id) }, card: false, later: D.next.kind === 'learn' ? D.next : D.next.later };
   if (firstDay() && (D.five.done || D.steps.some(s => s.done))) rankCheck(true);
   const notices = todayNotices();
   const wk = weekNow();
   view.innerHTML = todayHtml(D, { notices, alone: noOnline(), learned: learnedDays(), yesterday: yesterdayLine(), week: wk, focus: wk ? wk.title : X.must[0] ? X.must[0].title : '', stopped: X.gate.why === 'stop', until: X.gate.why === 'break' ? new Date(X.breakUntil).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }) : '', tc: fmtTc(myTc()), profileLabel: trNow('Profile') });
   wireNotices();
   // "Learn first" is kept for the day, across a reload (two stamps: daily counters merge by max); the main button, the game, ends it
-  $('#daygo').onclick = () => { if (D.next.later && daily().learnFirst) { daily().playFirst = Date.now(); saveMeta(); } dayAct(D.next, X); };
+  $('#daygo').onclick = () => { if (first) S.firstReview = ridOf(first.id); if (D.next.later && daily().learnFirst) { daily().playFirst = Date.now(); saveMeta(); } dayAct(D.next, X); };
   if ($('#dayfive')) $('#dayfive').onclick = () => { const dl = daily(); dl.five = Date.now(); dl.fiveFrom = itemsToday(dl); saveMeta(); vToday(); };
   if ($('#daylater')) $('#daylater').onclick = () => { daily().learnFirst = Date.now(); saveMeta(); dayAct(D.next.later, X); };
   if ($('#dayfull')) $('#dayfull').onclick = () => { daily().full = Date.now(); saveMeta(); vToday(); };
@@ -3556,6 +3604,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     // the key moments are a session on the start's own address: Back from one is the start (or Games, where its preview stands beside the list)
     enter: enterSession, sicilian: hasSicilian, go,
     leave: () => {
+      if (S.firstReview === rid) { S.firstReview = null; return go('today'); } // (a newcomer's first review: Done leads to Today)
       const sess = inSession === location.hash, on = location.hash.startsWith('#game-');
       if (sess && on && S.navDepth > 1) { inSession = null; return history.go(-2); } // (the session and the start under it)
       if (sess || !(S.navDepth > 0)) return go('games');

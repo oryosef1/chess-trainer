@@ -37,8 +37,9 @@ const liGame = (p, g, i) => ({
 });
 
 // both sites, for the players above; anything else is "no such player". `api` collects the addresses asked
-export async function mockSites(ctx, api = [], { empty = [] } = {}) {
-  await ctx.route('https://api.chess.com/**', r => {
+export async function mockSites(ctx, api = [], { empty = [], slow = 0 } = {}) {
+  const held = () => new Promise(ok => setTimeout(ok, slow)); // (the games take this long to come: the wait can be seen)
+  await ctx.route('https://api.chess.com/**', async r => {
     const url = new URL(r.request().url()); api.push(url.href);
     const [, , , name, what, y, m, kind] = url.pathname.split('/'); // /pub/player/<name>[/stats | /games/<y>/<m>[/pgn]]
     const p = Object.values(PLAYERS).find(x => x.site === 'chesscom' && x.name === decodeURIComponent(name || '').toLowerCase());
@@ -47,15 +48,17 @@ export async function mockSites(ctx, api = [], { empty = [] } = {}) {
     if (!what) return json({ username: p.name, url: `https://www.chess.com/member/${p.shown}`, ...(p.real ? { name: p.real } : {}) });
     if (what === 'stats') return json({ chess_rapid: { last: { rating: p.rating } } });
     const here = (empty.includes(p.name) ? [] : gamesOf(p)).filter(g => g.at.getUTCFullYear() === +y && g.at.getUTCMonth() + 1 === +m);
+    if (kind === 'pgn') await held();
     if (kind === 'pgn') return r.fulfill({ status: 200, headers: HEADERS, contentType: 'application/x-chess-pgn', body: here.map((g, i) => pgnOf(p, g, gamesOf(p).findIndex(x => x.id === g.id) + 1)).join('\n\n') });
     return json({ games: here.map(() => ({ time_class: 'rapid' })) });
   });
-  await ctx.route('https://lichess.org/**', r => {
+  await ctx.route('https://lichess.org/**', async r => {
     const url = new URL(r.request().url()); api.push(url.href);
     const name = decodeURIComponent(url.pathname.split('/').pop()).toLowerCase(), p = Object.values(PLAYERS).find(x => x.site === 'lichess' && x.name === name);
     if (!p) return r.fulfill({ status: 404, headers: HEADERS, body: '' });
     if (url.pathname.startsWith('/api/games/user/')) {
       const since = +(url.searchParams.get('since') || 0);
+      if (url.searchParams.get('moves') !== 'false') await held();
       return r.fulfill({ status: 200, headers: HEADERS, contentType: 'application/x-ndjson', body: gamesOf(p).map((g, i) => liGame(p, g, i + 1)).filter(g => g.createdAt >= since).map(g => JSON.stringify(g)).join('\n') + '\n' });
     }
     return r.fulfill({ status: 200, headers: HEADERS, contentType: 'application/json', body: JSON.stringify({ id: p.name, username: p.shown, profile: { realName: p.real }, perfs: { rapid: { rating: p.rating, games: 200 } } }) });
@@ -86,7 +89,7 @@ export async function firstrun({ url, browser }) {
     const { page, ctx, close } = await launch({ phone: v.phone, lang: v.lang, baseURL: url, browser });
     await ctx.addInitScript(() => { try { for (const k of ['lite', 'full']) localStorage.setItem('enps2:' + k, '1000'); } catch (e) { /* none */ } });
     const errs = errors(page), api = [], he = v.lang === 'he';
-    await mockSites(ctx, api, opts);
+    await mockSites(ctx, api, { slow: 6000, ...opts });
     await page.goto(`${url}/?dev&fresh&sync#today`);
     await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 });
     await page.waitForTimeout(900);
@@ -120,16 +123,48 @@ export async function firstrun({ url, browser }) {
     await d.page.click('#ccgo'); await d.has('#isyes'); await d.page.click('#isyes');
   };
 
+  // the review, every question answered with the move shown, to its end
+  const walk = async d => {
+    for (let k = 0; k < 14; k++) {
+      await d.page.waitForSelector('#krdone, #hint, #krgo:not([disabled])', { timeout: 120000 });
+      if (await d.page.$('#krdone')) return;
+      if (await d.page.$('#krgo')) { await d.page.click('#krgo'); await d.page.waitForTimeout(500); continue; }
+      await d.page.waitForFunction(() => window.__tb && window.__tb.inputOn, null, { timeout: 60000 });
+      if (k === 0) await d.screen('review-question', { names: ['demo_opp'] });
+      await d.page.click('#hint'); await d.page.waitForTimeout(300); await d.page.click('#hint');
+      await d.page.waitForSelector('#cont', { timeout: 60000 }); await d.page.waitForTimeout(600); await d.page.click('#cont'); await d.page.waitForTimeout(700);
+    }
+  };
+  const onePrimary = async (d, what) => { const n = await d.ct(() => [...document.querySelectorAll('#view .t2main')].filter(b => b.offsetParent || b.getClientRects().length).length); check(`${d.tag}: ${what}: at most one main button`, n <= 1, String(n)); };
+  // after "That's me": a puzzle while the newest game is read, then one button to it, from this screen and from Today
+  const firstGame = async d => {
+    check(`${d.tag}: the first game's screen follows the name`, await d.has('[data-page="first"]'));
+    check(`${d.tag}: a puzzle while it is read`, await d.has('#fr-b svg', 30000));
+    await d.page.waitForTimeout(900); await d.screen('first-reading'); await onePrimary(d, 'reading');
+    check(`${d.tag}: "Your last game is ready"`, await d.has('#fr-go', 240000), await d.text('#view'));
+    await d.screen('first-ready'); await onePrimary(d, 'ready');
+    await d.go('today', 1500);
+    check(`${d.tag}: Today leads with it too`, (await d.text('#daygo')) === (d.he ? 'המשחק האחרון שלך מוכן' : 'Your last game is ready'), await d.text('#daygo'));
+    await d.screen('today-ready'); await onePrimary(d, 'Today');
+    await d.page.click('#daygo');
+    await walk(d);
+    await d.page.waitForTimeout(800); await d.screen('review-end', { names: ['demo_opp'] });
+    await d.page.click('#krdone'); await d.page.waitForTimeout(1500);
+    check(`${d.tag}: Done after the first review leads to Today`, (await d.ct(() => location.hash)) === '#today', await d.ct(() => location.hash));
+    check(`${d.tag}: Today no longer pushes the game`, (await d.text('#daygo')) !== (d.he ? 'המשחק האחרון שלך מוכן' : 'Your last game is ready'), await d.text('#daygo'));
+    await d.screen('today-after');
+  };
+
   await run('600', async d => {
     await d.screen('welcome');
     await isThisYou(d, PLAYERS.maple);
-    await d.page.waitForTimeout(1500);
+    await firstGame(d);
     const meta = await d.ct(() => window.__ct.S.meta);
     check(`${d.tag}: the name and the site's rating are kept`, meta.ccUser === 'maple-demo' && meta.selfRating === 600, JSON.stringify([meta.ccUser, meta.selfRating]));
   });
   await run('1200', async d => {
     await isThisYou(d, PLAYERS.cedar);
-    await d.page.waitForTimeout(1500);
+    await firstGame(d);
     const meta = await d.ct(() => window.__ct.S.meta);
     check(`${d.tag}: the Lichess name and rating are kept`, meta.liUser === 'cedar_demo' && meta.selfRating === 1200, JSON.stringify([meta.liUser, meta.selfRating]));
   });
