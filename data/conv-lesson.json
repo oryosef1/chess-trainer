@@ -586,7 +586,7 @@
    "accept": [
     "Bxg5"
    ],
-   "why": "Bxg5 takes off the knight that helps his queen near your king. After Qxg5, Rde1 doubles your rooks against the e5 pawn.",
+   "why": "Bxg5 takes off the knight that helps his queen near your king.",
    "win": 90.2
   },
   {
@@ -616,7 +616,7 @@
    "accept": [
     "Bxe5"
    ],
-   "why": "Bxe5 trades off the bishop that hits your b2 pawn. After Nxe5 your knight goes to c7, and then the a7 pawn falls.",
+   "why": "Bxe5 trades off the bishop that hits your b2 pawn. You stay far ahead.",
    "win": 91.2
   }
  ]
