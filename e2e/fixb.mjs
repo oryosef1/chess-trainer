@@ -181,14 +181,15 @@ export async function fixb({ url, browser }) {
       if (heads.length >= 8 && await page.$('[data-shot-master]')) break;
       await go(page, 'lesson-' + lesson, 900); await (await page.$('#start')).click(); await page.waitForTimeout(800);
       for (let k = 0; k < 8; k++) {
-        const h = await page.evaluate(() => ({ sub: document.querySelector('.topbar small')?.textContent || '', prompt: document.querySelector('.prompt')?.textContent || '' }));
+        const h = await page.evaluate(() => ({ sub: document.querySelector('.topbar small')?.textContent || '', prompt: document.querySelector('.panel .prompt + .note')?.textContent || '' }));
         heads.push(h);
         if (h.sub.startsWith('From a master game:') && /, \d{4}$/.test(h.sub) && !(await page.$('[data-shot-master]'))) { await page.evaluate(() => document.body.setAttribute('data-shot-master', '1')); await shot(page, `lesson-master-header-${dev}`); }
         for (let q = 0; q < 3 && !(await page.$('#nx')); q++) { await tryMove(page, q * 5 + 1); await page.waitForTimeout(900); }
         const nx = await page.$('#nx'); if (!nx) break; await nx.click(); await page.waitForTimeout(700);
       }
     }
-    const master = heads.filter(h => !/^Your game against/.test(h.prompt)), own = heads.filter(h => /^Your game against/.test(h.prompt));
+    const master = heads.filter(h => !/^(Your game against|A real game|A known opening)/.test(h.prompt)), own = heads.filter(h => /^Your game against/.test(h.prompt));
+    for (const [say, sub] of [['A real game', 'From a real game'], ['A known opening', 'From a known opening']]) { const l = heads.filter(h => h.prompt.startsWith(say)); check(`B3 ${dev}: "${say}" positions say "${sub}" (${l.length})`, l.every(h => h.sub === sub), JSON.stringify(l.map(h => h.sub))); }
     check(`B3 ${dev}: positions seen (${master.length} master, ${own.length} his own)`, heads.length >= 5 && master.length > 0, JSON.stringify(heads.map(h => h.prompt.slice(0, 30))));
     check(`B3 ${dev}: master positions say "From a master game: White vs Black, year"`, master.length > 0 && master.every(h => /^From a master game: .+ vs .+/.test(h.sub) && h.prompt.includes(h.sub.replace('From a master game: ', ''))), JSON.stringify(master.map(h => h.sub)));
     check(`B3 ${dev}: his own positions say "From your own games"`, own.every(h => h.sub === 'From your own games'), JSON.stringify(own.map(h => h.sub)));
