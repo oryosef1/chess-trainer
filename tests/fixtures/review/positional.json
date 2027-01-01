@@ -1,0 +1,764 @@
+{
+ "049f80ec-55": {
+  "h": "9df1d660dc9a7238",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "06fa10f4-49": {
+  "h": "02acbdc0c7ed4716",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "1726e3fc-16": {
+  "h": "d5c851b9248c96bf",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "17449af6-45": {
+  "h": "37d751ae145fa5fb",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "1816153d-41": {
+  "h": "683112a67920ddbc",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "214dc97d-68": {
+  "h": "e6be10da2f9f98c8",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "2158b5e9-11": {
+  "h": "e4e2efca1f570ae0",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "2475da33-11": {
+  "h": "f6b80a1a12969cac",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "2829a9b6-46": {
+  "h": "bce65c5f7260c95f",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "28fc6246-11": {
+  "h": "d10a26fb0b864abb",
+  "ok": true,
+  "by": "reader-5",
+  "note": "wish: e5 and d5 are also breaks (about 0.35 worse); say why c5 is the better one."
+ },
+ "2c78ad93-15": {
+  "h": "4718b5212459b1c3",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "324da2ee-19": {
+  "h": "ec1d08dc8dfbf038",
+  "ok": true,
+  "by": "reader-5",
+  "note": "wish: Bf5 is a good developing move too (about 0.3 worse); say why the knight first or accept it."
+ },
+ "329a7757-48": {
+  "h": "25847273c149549a",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "3d8ea87e-25": {
+  "h": "bdb257480df0bf97",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "4155e07b-31": {
+  "h": "1e7067f32c33a55c",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "45522524-38": {
+  "h": "7913bd9f5e0e6720",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "45806de5-68": {
+  "h": "8ad429a7c6fc7b7f",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "458c9907-20": {
+  "h": "e83c5e547e63f02e",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "4822a961-14": {
+  "h": "051c1eafcef8e0eb",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "48410f8c-54": {
+  "h": "1c99d00ada671257",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "4a4881c7-71": {
+  "h": "b315f2a2541c6db4",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "4dfb86c4-36": {
+  "h": "fc0a62d0db7ed242",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "545cd470-19": {
+  "h": "5d7b45b7dfbe4984",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "57c6ab76-31": {
+  "h": "e5f21797505179bb",
+  "ok": true,
+  "by": "reader-5",
+  "note": "wish: e4 is defended twice; say what Nc5 gains (it also hits d3)."
+ },
+ "58344009-46": {
+  "h": "d36e1beec1d375f0",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "58a0a63b-9": {
+  "h": "9d114db9ec70da53",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "5cd2f78c-27": {
+  "h": "914911d847a8359f",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "5f9d3167-22": {
+  "h": "cf29ea26946af0ab",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "6013df65-25": {
+  "h": "28baeed479161b30",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "674ec56f-50": {
+  "h": "5952bd6b20553ace",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "67aae931-24": {
+  "h": "db5c2f9698d26700",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "6f5e9380-32": {
+  "h": "78568d06be505b18",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "74265542-33": {
+  "h": "e68daec6fe3556f5",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "76e97728-17": {
+  "h": "0bb981adc0200562",
+  "ok": true,
+  "by": "reader-5",
+  "note": "wish: Bd6 also blocks d5."
+ },
+ "81cb1268-25": {
+  "h": "e54b4df2aab432f2",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "84a89e04-57": {
+  "h": "87e88b4599c62444",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "88b39187-33": {
+  "h": "40d1e238e5d2a6f0",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "8b065060-42": {
+  "h": "06d64d406c314abe",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "8d4491bc-18": {
+  "h": "d97410e0e5c71518",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "8dbbc326-51": {
+  "h": "054f661da340765d",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "934dcc9b-12": {
+  "h": "574373ff95bb8f30",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "9386e479-11": {
+  "h": "c0821d43e9226af1",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "94136719-35": {
+  "h": "ecb927c5eaadc281",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "9436000f-42": {
+  "h": "c44c5c6437c0335f",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "975f792d-25": {
+  "h": "89e9fc50237c7bc8",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "9a592ddd-49": {
+  "h": "0d52e2c3e10cf61c",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "9d1135ad-64": {
+  "h": "803020b18c386454",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "9daa7844-48": {
+  "h": "1d9d470587e4df00",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "9eba3b49-41": {
+  "h": "ad64232294f9a903",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "a499b353-17": {
+  "h": "bea453a48b732581",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "a4a01622-46": {
+  "h": "8fe305d1234d90d0",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "a73dba94-45": {
+  "h": "800efbc4995f965d",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "a9cd328d-59": {
+  "h": "9a5d277d42ef1460",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "af099af4-14": {
+  "h": "2b6e8bbcd89de174",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "b2050257-45": {
+  "h": "18da2529fce96f2f",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "b295abc4-62": {
+  "h": "aa212661308b1d46",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "bba2faa7-25": {
+  "h": "dce95690e4fecef3",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "bba2faa7-46": {
+  "h": "e2ce58ee56535126",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "c105-84": {
+  "h": "7972ad49f11b2c8a",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "c114-56": {
+  "h": "283c729d2b5ac984",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "c7b15170-23": {
+  "h": "098d5550b86a89af",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "c7b2a401-48": {
+  "h": "39cf1d6959e12bc8",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "c86c9b5c-40": {
+  "h": "29a82787969f4189",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "c86c9b5c-43": {
+  "h": "4e41f6a7dec73f0f",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "c8898c25-19": {
+  "h": "dab9e03f48b1f192",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "c8ce0126-46": {
+  "h": "a475f7753cef7f60",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "cc73b6bc-55": {
+  "h": "49d19017324c6f80",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "ce51eb55-34": {
+  "h": "16378fc390cede6e",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "d52ee0dd-36": {
+  "h": "2de4900d9ac02ce0",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "d74673c8-28": {
+  "h": "dc227d52bf569ba4",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "d905d765-35": {
+  "h": "b2fec1c31c8d8816",
+  "ok": true,
+  "by": "reader-5",
+  "note": "wish: Rad8 is only slightly worse (-0.18 at 20M); 'nearer the file' is a rule, not the reason here."
+ },
+ "daf345dd-34": {
+  "h": "94522b0ddf550c5a",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "dffbe866-52": {
+  "h": "5b447035bb44a0a6",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "e115": {
+  "h": "fe6631529a2e452c",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "e176": {
+  "h": "9afc211a54e11338",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "e20": {
+  "h": "e1156f07c091e6d3",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "e57": {
+  "h": "880bbbd7910ac056",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "e7340439-15": {
+  "h": "033ce787d0f0a7f9",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "e7e78366-43": {
+  "h": "d7856238e8cb432a",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "e9a45a8e-31": {
+  "h": "34a421d07541abd3",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "ea66fe4b-33": {
+  "h": "7183fdb7edc887f8",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "ed320e49-45": {
+  "h": "6432d01f474053a8",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "edd48f73-29": {
+  "h": "ef5529c3ea82645c",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "edd48f73-94": {
+  "h": "b12edef4c3becf34",
+  "ok": true,
+  "by": "reader-5",
+  "note": "wish: the king on h7 already guards g7; say 'his king is tied to it'."
+ },
+ "f1174": {
+  "h": "d02a811cec7ea69d",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "f199": {
+  "h": "364246a073b7dcaf",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "f312cdfe-43": {
+  "h": "0285e6fd467dc5fd",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "f489d097-50": {
+  "h": "2e74ac2e56277441",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "f77": {
+  "h": "fa5432525fde8792",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "f7e11f2b-89": {
+  "h": "b3f3a91c271f01b6",
+  "ok": true,
+  "by": "reader-5",
+  "note": "wish: add why: only Rb7 saves b2, and that leaves d3."
+ },
+ "f916": {
+  "h": "70d73a6b57d9945f",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "fa6246ae-52": {
+  "h": "e5327fdd30c63e17",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "fe114594-15": {
+  "h": "831e2440a771b5d7",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "ff663236-23": {
+  "h": "92df0b841f0b960d",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "ge2nu49": {
+  "h": "4f4646f26748a764",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "gi8cs0l": {
+  "h": "6cc9da778442fb72",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "gog3qq6": {
+  "h": "cb1854aa9088ed8b",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "gq9qctg": {
+  "h": "fb0fcd2183f75a88",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "gvmw455": {
+  "h": "491c6a604c2c7afd",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "gzdwu5v": {
+  "h": "b73fec12ac60d6ab",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "m12-45": {
+  "h": "da5d6ba43190214e",
+  "ok": true,
+  "by": "reader-5",
+  "note": "wish: the c8 rook is still behind your own c7 bishop; 'the other rook can use the c-file later'."
+ },
+ "m16-29": {
+  "h": "08280a78d45f9ae9",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "m19-42": {
+  "h": "773e503b8410524c",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "m20-20": {
+  "h": "babf8ee1b8a1be59",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "m20-26": {
+  "h": "f422f3ea3bc4cc45",
+  "ok": true,
+  "by": "reader-5",
+  "note": "wish: 'decide what to do with it' says little; the cut sentence (f5 next, hitting e6) was true."
+ },
+ "m20-44": {
+  "h": "32bd2c5f2d5cdd68",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "m25-35": {
+  "h": "a1231b66733e44ca",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "m2w9wxu": {
+  "h": "e4deb398fdac64c7",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "m31-53": {
+  "h": "8d369a201c3db303",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "m32-28": {
+  "h": "972cb8b1368ab4b8",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "m34-15": {
+  "h": "b4b6f025d63bd446",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "m3xhmhu": {
+  "h": "4ce37f015b92b0f1",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "m5-29": {
+  "h": "5c97d004604e1ca4",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "m622a6g": {
+  "h": "7194311d6b2c16e1",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "m9pv8j3": {
+  "h": "793bff58acb81dbe",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "m9td1is": {
+  "h": "16eef6d369bdc833",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "mf1ny0k": {
+  "h": "1db3f0271b2b85cf",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "mjfw0da": {
+  "h": "15e52863b7c5c913",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "mmnz0rv": {
+  "h": "38e7898701b30170",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "mtl0g6r": {
+  "h": "a48a8b51d61eb38e",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "myrqovr": {
+  "h": "6bf3c5ffc90516cc",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "tchain17": {
+  "h": "0c038e9fa5443ff6",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "tisolated11": {
+  "h": "c654cb5404935d57",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "tisolated16": {
+  "h": "44acffb2f50007cb",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "tisolated17": {
+  "h": "6a8eec367291f618",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "topenfile7": {
+  "h": "ff07fc8f886f81d9",
+  "ok": true,
+  "by": "reader-5",
+  "note": ""
+ },
+ "tstorm32": {
+  "h": "729cef6cdae344c1",
+  "ok": true,
+  "by": "reader-5",
+  "note": "wish: say that b5 leaves the a7 pawn to Bxa7."
+ }
+}
