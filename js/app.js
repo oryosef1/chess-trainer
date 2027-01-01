@@ -14,14 +14,14 @@ import { tone as VT, opener as VO, signoff as VS, VOICES, NAME as VNAME, BLURB a
 import { hasClocks, clockAt, spentAt, timeStats, clockText, spentText, spentTone, TROUBLE } from './rvtime.js'; // the review's clocks (js/rvtime.js)
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, labelsOfAsync, labelsReady, compactLabels, primeLabels, mendMiss, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
-import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, askedAt, missedWin, endgameEvents } from './core.js';
+import { classifyGame, classifyGameAsync, setUpClaim, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, askedAt, missedWin, endgameEvents } from './core.js';
 import { drawHeld } from './kpk.js';
 import { checkNext, sureMoments } from './keyrev.js';
 import { keyReview } from './keyrevui.js'; // the game review's start, key moments and end (js/keyrevui.js)
 import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, onMore, oneLine, words, puzzleWhy, barGuard, hintNext, SLOW_AFTER, slowCheck, offerShow, clearOffer } from './bscreen.js';
 import { dropLine, dangerOf, refuteOk, stillAGame, warmList, replyLine, gameMoveFine, surpriseFine, quizPly, otherLineWith, otherOpening, askMarks, directThreat } from './truth.js';
 import { ANAV, repairGame } from './pv.js';
-import { narrate, explain, explainBetter, lessBest, whyNotText, evalWords, moveWhy, wrongWhy, stands } from './explain.js';
+import { narrate, explain, explainBetter, lessBest, whyNotText, evalWords, moveWhy, wrongWhy, stands, allowsLine, coachFace } from './explain.js';
 import { stepNotes, demoEnd, closeLine } from './stepnotes.js';
 import { coachWhy, coachBetter } from './coachwords.js';
 import { PIECES } from './caro.js';
@@ -2998,7 +2998,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
         const thr0 = was && threatStands(fens[p + 1], next && next.pv, was.move, uciToSan(was.nm, was.move).endsWith('#')) ? was : null; // (only a threat his move really lost to)
         if (thr0) all = [TT.revMissed(uciToSan(thr0.nm, thr0.move)), ...all];
         d.thr = !!thr0;
-        d.prep = g2 === g && e.prep && !thr0 && p > 0 && g.ev[p + 1] && g.ev[p + 1].l.length && g.ev[p + 1].l[0].pv[0] ? TT.revPrep(g.san[p - 1], uciToSan(fens[p + 1], g.ev[p + 1].l[0].pv[0])) : null;
+        d.prep = g2 === g && e.prep && !thr0 && p > 0 && g.ev[p + 1] && g.ev[p + 1].l.length && g.ev[p + 1].l[0].pv[0] && setUpClaim(g, fens, p, g.ev[p + 1].l[0].pv[0]) ? TT.revPrep(g.san[p - 1], uciToSan(fens[p + 1], g.ev[p + 1].l[0].pv[0])) : null;
         d.lines = all.slice(0, 3); d.more = all.slice(3); d.swap = !!x.swap; d.pun = !!x.punD;
         const bcIt = g2 === g ? blunderItem(g, e) : null;
         // G11: the explanation above already tells what he wins (from its own line): the blunder check adds only how it finds the reply, never a second amount
@@ -3006,6 +3006,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
         if (bcIt) d.bc = [T.finds(uciToSan(fens[e.ply + 1], bcIt.answer), bcIt.label), ...(told ? [] : bcCons(g, bcIt))];
       } else if (bestSan && differs) d.lines = [RT.bestWas(bestSan)];
       if (!d.lines.length && bestSan) d.lines = [differs ? RT.bestWas(bestSan) : RT.topLine]; // (never an empty coach beside a label)
+      if (!d.swap && !d.thr) d.allows = allowsLine(fens[p], g.uci[p], g.ev[p]?.l[0], g.ev[p + 1]?.l[0], me); // (what the move allows, where the sentence names no cause)
     } else { // his move: what it allows, and whether he took it
       d.warn = false;
       const nx = LB[p + 1], ans = g.ev[p + 1] && g.ev[p + 1].l.length ? g.ev[p + 1].l[0].pv[0] : null;
@@ -3051,8 +3052,9 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const vb = voiceBits(L.label, L.color === me, g.san[p], `${g.id}:${p}`), one = oneOf(d.lines, d.bw);
     // his mistake, its answer no secret any more: "Best was X." stands under the sentence, unless that sentence already says so
     const told = L.color === me && RV_RETRY.includes(L.label) && !secret(p) && !d.lines.includes(RT.deepNote) && ![].concat(one).some(t => t.includes(`Better was ${d.best}.`)) ? d.bw : '';
-    const rest = [...d.lines.filter(l => l !== one && l !== told && l !== RT.deepNote), ...d.more.filter(l => l !== told)];
-    el.innerHTML = oneP(one) + (told && told !== one ? `<p class="rvbest">${esc(told)}</p>` : '') + (d.lines.includes(RT.deepNote) ? `<p class="note rvdeep">${esc(RT.deepNote)}</p>` : '')
+    const [head, under] = coachFace({ one, told, best: d.best, allows: d.allows, secret: secret(p) });
+    const rest = [...d.lines.filter(l => l !== head && l !== under && l !== RT.deepNote), ...d.more.filter(l => l !== under)];
+    el.innerHTML = oneP(head) + (under ? `<p class="rvbest">${esc(under)}</p>` : '') + (d.lines.includes(RT.deepNote) ? `<p class="note rvdeep">${esc(RT.deepNote)}</p>` : '')
       + moreFold(`<div class="rvhead">${L.label ? lbIcon(L.label, '', p) : ''}<b>${esc(d.head)}</b></div>${vb.open}${rest.map(rvLine).join('')}${vb.sign}${d.swap ? `<p><button type="button" class="alt" id="swapprac">${esc(ST.practise)}</button></p>` : ''}${d.pun ? `<p><button type="button" class="alt" id="punprac">${esc(CT.practise)}</button></p>` : ''}${d.bc && d.bc.length ? `<p class="bcfinds">${d.bc.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : ''}${d.prep ? `<p class="thrprep">${esc(d.prep)}</p>` : ''}${d.thr ? `<p class="thrfinds">${esc(TT.revFinds)}</p><p><button type="button" class="alt" id="thrprac">${esc(TT.practise)}</button></p>` : ''}`);
     wireMoreFold(el);
     coachFig(el, PICS.faceOf(L.label, L.color === me)); // the face follows the moment, from his side (his opponent's blunder is his chance)
@@ -9548,7 +9550,7 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
       $('#msg').textContent = ok ? (uci && !sameMove(uci, it.answer) ? passedSay(J, uciToSan(fenAfter, uci), best) : T.rightBlunder(best)) : (saidSafe ? T.wrongSafe(best) : T.wrongTap(best));
       rows.push(...bcUnder(R.rows, best, it.label)); // what his reply is, the story of the refutation, what it wins and the line (js/bc.js)
       const ev0 = !pz && g ? ((S.cls[g.id] || {}).events || []).find(x => x.ply === it.ply) : null;
-      if (ev0 && ev0.prep && ev0.thr !== 'missed' && it.ply > 0) rows.push(TT.revPrep(g.san[it.ply - 1], best)); // his last move set it up (His threats)
+      if (ev0 && ev0.prep && ev0.thr !== 'missed' && it.ply > 0 && setUpClaim(g, fensOf(g), it.ply, g.ev[it.ply + 1]?.l[0]?.pv[0])) rows.push(TT.revPrep(g.san[it.ply - 1], best)); // his last move set it up (His threats)
     } else {
       tv = await bcTemptVerdict(g, it, fenAfter, me, sid); if (sid !== SID) return;
       $('#msg').textContent = ok ? T.safeRight : safeWrongText(g, it);

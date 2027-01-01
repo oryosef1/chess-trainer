@@ -205,6 +205,9 @@ function already(x) {
     return { kind: 'already', text: [text], filler: rest, alone: text, namesMove: true, from: Y.from, sq, by: Y.from, stake: VAL[Y.captured], old };
   }
   if (P2.isCheck() || was.isCheck() || wins(P2.fen(), Y.to) || wins(was.fen(), Y.to)) return null;
+  // (the same move that now also opens a line onto a man of mine, or hits one that was safe from it then, is not the move he had before)
+  if (men(P2).some(p => p.color === me && p.type !== 'k' && wins(P2.fen(), p.square) && !wins(was.fen(), p.square === X.to ? X.from : p.square))) return null;
+  if (was.attackers(Y.to, me).includes(X.from)) return null; // (the piece you moved was covering that square: your move let him)
   const could = hits(was, Y.to, him), same = hits(P2, Y.to, him).filter(sq => sq !== X.to && could.includes(sq) && !escapes(P2, sq) && !(P1.attackers(sq, him).includes(Y.from) && wins(P1.fen(), sq)));
   if (!same.length) return null;
   if (then && !then.isCheck() && !wins(then.fen(), Y.to)) { // (after the better move too: a piece it moved is looked for where it went)
@@ -213,6 +216,7 @@ function already(x) {
   }
   const sq = ahead ? same.find(s => taken(x, s)) : same[0]; // (a line that wins him something: the man named is one that falls in it)
   const lost = sq && taken(x, sq);
+  if (sq && was.attackers(sq, me).includes(X.from) && !P2.attackers(sq, me).includes(X.to)) return null; // (it was defending the piece he hits)
   if (!sq || (!ahead && VAL[P2.get(sq).type] < 3 && !lost)) return null; // (what the line wins is something else, or a pawn that stays)
   if (!lost && same.filter(s => VAL[P2.get(s).type] >= 3).length > 1) return null; // (it hits two pieces and neither one falls: one name would be half the story)
   return { kind: 'already', text: [`He could already play ${Y.san} before your move, attacking your ${name(P2, sq)} on ${sq}.`, rest],
