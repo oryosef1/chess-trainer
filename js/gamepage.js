@@ -17,14 +17,14 @@ import { tryMove, removeVar, sameMove } from './linetree.js';
 import { loadLines, saveLines, SHARED } from './linekeep.js';
 import { pageEngine } from './pageengine.js';
 
-const EN = { title: 'A chess game', first: 'Start', prev: 'Back', next: 'Forward', last: 'End', flip: 'Flip board', lichess: 'Analyze on Lichess', white: 'White', black: 'Black', coach: 'Coach', bot: 'Bot', moves: 'Moves',
+const EN = { title: 'A chess game', first: 'Start', prev: 'Back', next: 'Forward', last: 'End', flip: 'Flip board', lichess: 'Analyze on Lichess', own: 'Review your own games', white: 'White', black: 'Black', coach: 'Coach', bot: 'Bot', moves: 'Moves',
   bad: 'This link does not open', badSub: 'Part of it is missing. Ask for the link again and open all of it.',
   brilliant: 'Brilliant', great: 'Great', best: 'Best', excellent: 'Excellent', good: 'Good', book: 'Book', forced: 'Forced', inaccuracy: 'Inaccuracy', mistake: 'Mistake', miss: 'Miss', blunder: 'Blunder',
   whiteWon: 'White won', blackWon: 'Black won', draw: 'Draw', whiteMate: 'White won by checkmate', blackMate: 'Black won by checkmate', whiteResign: 'White won: Black resigned', blackResign: 'Black won: White resigned',
   whiteTime: 'White won on time', blackTime: 'Black won on time', whiteLeft: 'White won: Black left the game', blackLeft: 'Black won: White left the game', stalemate: 'Draw by stalemate', repetition: 'Draw by repetition',
   agreed: 'Draw by agreement', material: 'Draw: not enough material to mate', accuracy: 'Accuracy', nextKey: 'Next key moment', toStart: 'Back to the start', showLine: 'Show line', toGame: 'Back to the game',
   graph: 'Who is better, move by move. Tap to jump to a move.', counts: 'Move labels', sideLine: 'A line sent with the game', ownLine: 'A line tried on this device', sentTag: 'Sent', ownTag: 'Tried here', removeLine: 'Remove line', engineLoad: 'Loading the engine…', engineOff: 'The engine can’t run here. Moving pieces still works.', day: 'A day a move', summary: 'The game', seeLine: 'Show what follows', betterLine: 'The better line', follows: 'What follows' };
-export const HE = { title: 'משחק שחמט', first: 'התחלה', prev: 'אחורה', next: 'קדימה', last: 'סוף', flip: 'הפוך לוח', lichess: 'נתח ב־Lichess', white: 'לבן', black: 'שחור', coach: 'מאמן', bot: 'בוט', moves: 'מסעים',
+export const HE = { title: 'משחק שחמט', first: 'התחלה', prev: 'אחורה', next: 'קדימה', last: 'סוף', flip: 'הפוך לוח', lichess: 'נתח ב־Lichess', own: 'סקור את המשחקים שלך', white: 'לבן', black: 'שחור', coach: 'מאמן', bot: 'בוט', moves: 'מסעים',
   bad: 'הקישור לא נפתח', badSub: 'חסר בו חלק. תבקש את הקישור שוב ותפתח את כולו.',
   brilliant: 'מבריק', great: 'נהדר', best: 'הכי טוב', excellent: 'מצוין', good: 'טוב', book: 'תיאוריה', forced: 'כפוי', inaccuracy: 'אי־דיוק', mistake: 'טעות', miss: 'החמצה', blunder: 'טעות גסה',
   whiteWon: 'הלבן ניצח', blackWon: 'השחור ניצח', draw: 'תיקו', whiteMate: 'הלבן ניצח במט', blackMate: 'השחור ניצח במט', whiteResign: 'הלבן ניצח: השחור נכנע', blackResign: 'השחור ניצח: הלבן נכנע',
@@ -135,7 +135,8 @@ function renderList() { const was = $('.gmoves'), list = moveList(), top = was.s
 function footer() {
   const foot = el('div', 'gfoot'), end = g.fens[g.fens.length - 1], pgn = g.startFen ? null : g.san.map((s, i) => (i % 2 ? s : `${i / 2 + 1}. ${s}`)).join(' ');
   const li = el('a', 'glink', W.lichess); li.id = 'li'; li.target = '_blank'; li.rel = 'noopener'; li.href = pgn ? `${LICHESS}/pgn/${encodeURIComponent(pgn)}` : `${LICHESS}/${end.replace(/ /g, '_')}`;
-  foot.append(but('flip', W.flip), li);
+  const own = el('a', 'glink gown', W.own); own.id = 'own'; own.href = './'; // (whoever was sent a game: one quiet way into the app)
+  foot.append(but('flip', W.flip), li, own);
   return foot;
 }
 const point = w => ({ '1-0': w ? '1' : '0', '0-1': w ? '0' : '1', '1/2-1/2': '½' }[g.result] || '');
