@@ -310,6 +310,12 @@ Three pages of one design (`docs/specs/2026-12-22-ui-plan.md`, "Step 5"): a titl
 
 - Games (`#games`): the newest first, by day, 15 at a time and "Show more". A row is result, opponent, opening, reviewed or not; a tap opens the
   review. "Review your last game" only when a game waits. Filters and search behind "Filter and search"; Analysis board and Import are rows.
+  Two views, "By day" and "By opening" (the last one is kept on the device; spec `docs/specs/2027-01-01-games-by-opening.md`). By opening:
+  "As White" / "As Black", a row an opening with its games, a bar of wins, draws and losses and the score; under 3 games folded. An opening's page
+  (`#games-opening-<w|b>-<name>`): score, the median evaluation after move 12, the position where his first slip came back in 2 or more games
+  ("Practise this" asks it on the Missed positions screen and makes the deck's own cards), the variations and its games. `js/byopening.js` is the
+  pure part (names, rows, numbers; `openingGroup`, which `js/roast.js` uses too). Nothing new is stored: it is worked out from the games in memory
+  (3,000 games into rows: a few ms). Tests: `tests/byopening.test.mjs`, `e2e/byopening.mjs` (`CT_E2E=byopening`, `CT_SHOTS=<dir>`).
 - Learn (`#train`): the next thing to learn (the planner Today uses, `js/day.js`) and five rows: Puzzles (`#puzzles`: the drills in four folded
   groups), Structures (the structure of the week, `#structure`, "N of 7 done"; each structure's page offers its own master games, and `#models`, all of them, is a row there; an opening's page offers the master games of that opening), Endgames
   (`#endgames`) Lessons (`#lessons`) and Play the coach (`#play`). The old `#tr-` addresses land on these.
