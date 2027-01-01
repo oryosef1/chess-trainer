@@ -228,7 +228,7 @@
     "fen": "r1b1rnk1/pp3pp1/2pq3p/3p4/1P1P1N2/4P3/P1B2PPP/1R1Q1RK1 w - - 3 19",
     "title": "The other capture",
     "text": [
-     "If Black takes on b5 with the c-pawn instead, the d5 pawn is left alone.",
+     "If White pushes b5 and Black takes it with the c-pawn, the d5 pawn is left alone.",
      "Black has no c-pawn or e-pawn left to guard it."
     ],
     "arrows": [
@@ -264,7 +264,7 @@
     "fen": "r1bqrnk1/pp2bppp/2p2n2/3pN1B1/3P4/2NBP3/PPQ2PPP/R4RK1 b - - 10 11",
     "title": "The knight on e5",
     "text": [
-     "White's knight has jumped to e5. To chase it with a pawn, Black needs a pawn on f6.",
+     "White's knight has jumped to e5. To chase it with a pawn, Black must first move the f6 knight and then play ...f6.",
      "It also blocks the road of Black's rook.",
      "From e5 it helps an attack on the king."
     ],
@@ -1006,7 +1006,7 @@
       "accept": [
        "e4d6"
       ],
-      "note": "The knight steps back to d6. From there it can reach c4.",
+      "note": "The f3 pawn was hitting the knight, so it steps back to d6. From there it can reach c4.",
       "check": [
        [
         "after",
@@ -1265,7 +1265,7 @@
       "g6",
       "e5",
       "gxf5",
-      "Bxf5"
+      "exf6"
      ]
     },
     {
@@ -1294,7 +1294,7 @@
    "accept": [
     "e4"
    ],
-   "why": "e4 hits d5, and if 22...g6, then 23.e5 hits his other knight and you get the piece back.",
+   "why": "e4 hits d5. If 22...g6 hits your f5 knight, 23.e5 hits his f6 knight and you win the piece back.",
    "played": "Qf2",
    "check": [
     [
@@ -1974,7 +1974,7 @@
    "key": "c5",
    "fen": "1rr3k1/5p1p/1pp1nnp1/3pN3/3P4/2N1P2P/P1R2PP1/1R4K1 w - - 7 29",
    "last": "c7e6",
-   "why": "Na4 aims at b6 and c5. If Black pushes b5, no pawn guards c6 and your e5 knight takes it.",
+   "why": "Na4 aims at b6 and c5. If Black pushes b5 to hit the knight, no pawn guards c6: Nxc6 takes it and also hits the b8 rook.",
    "src": "master",
    "title": "Dreev vs Alekseev, 2023",
    "url": "https://lichess.org/broadcast/julius-baer-generation-cup--division-2/day-2--losers-r1/VVLloRrC/gPUsVEYx",
@@ -2044,7 +2044,7 @@
    "key": "c7",
    "fen": "r1b1rnk1/pp3pp1/2pb1q1p/3p4/3P4/2NBPP1P/PP2N1P1/R2Q1RK1 w - - 0 13",
    "last": "d8f6",
-   "why": "Your f3 pawn is ready, so push e4. If Black takes with dxe4, fxe4 leaves you two pawns side by side.",
+   "why": "The rook on e8 hits your e3 pawn, and nothing guards it. Your f3 pawn is ready, so push e4. If Black takes with dxe4, fxe4 leaves you two pawns side by side.",
    "src": "master",
    "title": "Moiseenko vs Gorodetzky, 2025",
    "url": "https://lichess.org/broadcast/israel-team-championship-2025/round-1/uP9M7M8r/vIy6EJQm",

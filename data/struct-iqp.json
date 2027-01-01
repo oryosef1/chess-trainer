@@ -590,7 +590,7 @@
       "accept": [
        "d2e4"
       ],
-      "note": "White takes back with the d2 knight. From e4 it looks at d6 and f6.",
+      "note": "The e4 pawn hit your bishop and your knight, so take it with the d2 knight. From e4 it looks at d6 and f6.",
       "check": [
        [
         "after",
@@ -731,7 +731,7 @@
       "accept": [
        "h4h7"
       ],
-      "note": "The rook gives itself up for the h7 pawn, with check. After Nxh7 comes Nxe4, which takes the bishop and hits the other one on d6.",
+      "note": "This is why the rook came to h4: it gives itself up for the h7 pawn, with check. After Nxh7 comes Nxe4, which takes the bishop and hits the other one on d6.",
       "check": [
        [
         "after",
@@ -959,7 +959,7 @@
       "accept": [
        "d5f4"
       ],
-      "note": "Now the knight steps off d5, and the d7 rook and the c6 knight both hit the d4 pawn.",
+      "note": "Now the knight steps off d5, and the d7 rook and the c6 knight both hit the d4 pawn. From f4 it still watches d5.",
       "check": [
        [
         "after",
@@ -984,7 +984,7 @@
       "accept": [
        "c6d4"
       ],
-      "note": "The pawn falls. Black had more pieces hitting it than White had guarding it.",
+      "note": "The pawn falls. Black had more pieces hitting it than White had guarding it. Now Bxd8 fails to Nde2+.",
       "check": [
        [
         "attacks",
@@ -1134,7 +1134,8 @@
       "san": "Rfd8",
       "uci": "f8d8",
       "accept": [
-       "f8d8"
+       "f8d8",
+       "a8d8"
       ],
       "note": "The rook comes to d8. Now the rook and the f6 bishop both look at the d4 pawn.",
       "check": [
@@ -1225,7 +1226,7 @@
       "accept": [
        "d6d5"
       ],
-      "note": "With the queens gone, the d5 rook and the g7 bishop hit d4. The d2 rook is its only guard.",
+      "note": "The rook takes back, so the d-file stays open. The d5 rook and the g7 bishop hit d4, and the d2 rook is its only guard.",
       "check": [
        [
         "after",
@@ -1280,69 +1281,74 @@
  },
  "day4": [
   {
-   "fen": "r4rk1/2p2qpp/2nb4/p4PB1/1pbPQ3/5N2/P1B2P1P/1R2R1K1 b - - 1 21",
-   "last": "d3e4",
-   "end": 1794938843,
-   "note": "White's queen has just come to e4 and attacks your c6 knight, which has no defender.",
+   "fen": "2kr3r/pp3ppp/1npq1nb1/8/P2P4/7P/1P2BPP1/R1BQRNK1 w - - 1 18",
+   "last": "d7b6",
+   "end": 1797358649,
+   "note": "Your d4 pawn is isolated. Black has castled long, and his knight has just come to b6.",
    "plans": [
     {
-     "t": "Block the pawn and attack the queen at once.",
+     "t": "Push the side pawn towards his king.",
      "ok": true,
-     "why": "One piece can stop the pawn and help your attacked knight too.",
-     "move": "Bd5"
+     "why": "Your centre pawn gives your pieces room, and the a-pawn starts an attack on his king.",
+     "move": "a5"
     },
     {
-     "t": "Bring a rook to the open e-file and hit the queen.",
-     "why": "The queen does not have to run: after 21...Rae8, 22.Qxc6 takes your knight.",
-     "move": "Rae8",
+     "t": "Just develop the bishop.",
+     "why": "After 18.Be3 Nbd5 his knight sits on the square in front of your pawn, and your attack has not started.",
+     "move": "Be3",
      "line": [
-      "Rae8",
-      "Qxc6"
+      "Be3",
+      "Nbd5"
      ]
     },
     {
-     "t": "Win a pawn while you can.",
-     "why": "After 21...Bxa2 22.Qxc6 takes your knight, and your big lead is gone.",
-     "move": "Bxa2",
+     "t": "Pin the knight on f6.",
+     "why": "After 18.Bg5 Qxd4 your isolated pawn is gone.",
+     "move": "Bg5",
      "line": [
-      "Bxa2",
-      "Qxc6"
+      "Bg5",
+      "Qxd4"
      ]
     }
    ],
    "accept": [
-    "Bd5"
+    "a5"
    ],
-   "why": "Bd5 stops the d4 pawn, guards c6 and attacks the queen, with the f3 knight standing behind her.",
-   "played": "Rae8",
+   "why": "a5 hits the b6 knight, and next a6 can break up the pawns around his king.",
+   "played": "Be3",
    "check": [
     [
-     "attacks",
-     "e4",
-     "c6"
-    ],
-    [
-     "nodefender",
-     "c6"
-    ],
-    [
-     "after",
-     "Bd5",
-     "attacks",
-     "d5",
-     "e4"
-    ],
-    [
-     "after",
-     "Bd5",
-     "attacks",
-     "d5",
-     "c6"
-    ],
-    [
      "piece",
-     "f3",
-     "N"
+     "d4",
+     "P"
+    ],
+    [
+     "after",
+     "a5",
+     "attacks",
+     "a5",
+     "b6"
+    ],
+    [
+     "after",
+     "a5 Nbd5 a6",
+     "attacks",
+     "a6",
+     "b7"
+    ],
+    [
+     "after",
+     "Be3 Nbd5",
+     "piece",
+     "d5",
+     "n"
+    ],
+    [
+     "after",
+     "Bg5 Qxd4",
+     "piece",
+     "d4",
+     "q"
     ]
    ]
   },
@@ -1380,7 +1386,7 @@
    "accept": [
     "Bxf3"
    ],
-   "why": "Bxf3 removes a guard of d4: after 12.Bxf3 comes Re8+ and then Nxd4, and the pawn is yours.",
+   "why": "Bxf3 removes a guard of d4: after 12.Bxf3 comes Re8+ and then Nxd4, and the pawn is yours. After 12.gxf3, Nxd4 takes it at once.",
    "played": "Re8",
    "check": [
     [
@@ -1418,72 +1424,77 @@
    ]
   },
   {
-   "fen": "rn1qr1k1/ppp2ppp/5n2/8/2BP4/2b2N2/PP1B1PPP/R2Q1RK1 b - - 0 11",
-   "last": "e2c4",
-   "end": 1795722051,
-   "note": "Your bishop on c3 is attacked twice, and White's bishop on c4 looks at f7.",
+   "fen": "r4nk1/p4pp1/4b2p/3p4/5N2/1B2P3/P4PPP/2R3K1 b - - 0 28",
+   "last": "f1c1",
+   "src": "master",
+   "title": "Plat vs Heberla, 2023",
+   "url": "https://lichess.org/broadcast/2023-polish-ekstraliga/round-1/iNKqByWR/D2eYCLGI",
+   "note": "Your d5 pawn is isolated, and White's knight and bishop are both hitting it.",
    "plans": [
     {
-     "t": "Swap off your attacked piece and lose nothing.",
+     "t": "Push the weak pawn forward while you can.",
      "ok": true,
-     "why": "Your bishop is attacked, so get a piece back for it.",
-     "move": "Bxd2"
-    },
-    {
-     "t": "Grab a pawn with your attacked piece.",
-     "why": "After 11...Bxb2 12.Rb1 hits your bishop, and after it takes on d4 comes Qb3, aiming at b7 and f7.",
-     "move": "Bxb2",
+     "why": "A pawn that is about to fall can sometimes step forward and be swapped off.",
+     "move": "d4",
      "line": [
-      "Bxb2",
-      "Rb1",
-      "Bxd4",
-      "Qb3"
+      "d4",
+      "exd4",
+      "Bxb3"
      ]
     },
     {
-     "t": "Develop and leave the attacked piece where it is.",
-     "why": "After 11...Nc6 12.Bxc3 takes your bishop for nothing.",
-     "move": "Nc6",
+     "t": "Hold the pawn with your rook.",
+     "why": "After 28...Rd8 29.Rd1 your rook is stuck guarding, and White keeps pressing d5.",
+     "move": "Rd8",
      "line": [
-      "Nc6",
-      "Bxc3"
+      "Rd8",
+      "Rd1"
+     ]
+    },
+    {
+     "t": "Push a side pawn and wait.",
+     "why": "After 28...a5 29.Bxd5 the pawn falls.",
+     "move": "a5",
+     "line": [
+      "a5",
+      "Bxd5"
      ]
     }
    ],
    "accept": [
-    "Bxd2"
+    "d4"
    ],
-   "why": "After Bxd2 you lose nothing, and with fewer pieces on the board the d4 pawn gets weaker.",
-   "played": "Bxb2",
+   "why": "After 29.exd4 Bxb3 30.axb3 your weak pawn is gone. His pawns on b3 and d4 are now the targets, and the game is about level.",
+   "played": "d4",
    "check": [
     [
-     "attacks",
-     "b2",
-     "c3"
+     "piece",
+     "d5",
+     "p"
     ],
     [
      "attacks",
-     "d2",
-     "c3"
+     "f4",
+     "d5"
     ],
     [
-     "attacks",
-     "c4",
-     "f7"
-    ],
-    [
-     "after",
-     "Bxb2 Rb1 Bxd4 Qb3",
      "attacks",
      "b3",
-     "b7"
+     "d5"
     ],
     [
      "after",
-     "Bxb2 Rb1 Bxd4 Qb3",
-     "attacks",
-     "c4",
-     "f7"
+     "d4 exd4 Bxb3 axb3",
+     "piece",
+     "d4",
+     "P"
+    ],
+    [
+     "after",
+     "d4 exd4 Bxb3 axb3",
+     "piece",
+     "b3",
+     "P"
     ]
    ]
   },
@@ -1579,166 +1590,132 @@
    ]
   },
   {
-   "fen": "r2q1rk1/1ppnbppp/p1n5/4p3/1P1P4/P2BBQ1P/5PP1/RN3RK1 w - - 0 15",
-   "last": "d6e5",
-   "end": 1795839171,
-   "note": "Black has just taken on e5, and that pawn now attacks your isolated d4 pawn.",
+   "fen": "r4rk1/p2q1p1p/6p1/1p2R3/PnpP4/2Q2N2/1P3PPP/R5K1 b - - 2 21",
+   "last": "c2c3",
+   "end": 1796711585,
+   "note": "White has the isolated pawn on d4. He has just brought his queen to c3.",
    "plans": [
     {
-     "t": "Keep the pressure on without swapping in the middle.",
+     "t": "Put your knight on the square in front of the pawn.",
      "ok": true,
-     "why": "A swap in the middle helps Black's pieces here, so answer his threat with one of your own.",
-     "move": "d5"
+     "why": "A pawn cannot push past a knight, and no White pawn can chase it away.",
+     "move": "Nd5"
     },
     {
-     "t": "Swap the pawns in the middle.",
-     "why": "After 15.dxe5 Ndxe5 attacks your queen and your d3 bishop at the same time.",
-     "move": "dxe5",
+     "t": "Hit his rook with a pawn.",
+     "why": "After 21...f6 22.Rxb5 your b5 pawn falls.",
+     "move": "f6",
      "line": [
-      "dxe5",
-      "Ndxe5"
+      "f6",
+      "Rxb5"
      ]
     },
     {
-     "t": "Start an attack on his king.",
-     "why": "After 15.Qh5 Nf6 hits the queen and guards h7, and d4 is still attacked.",
-     "move": "Qh5",
+     "t": "Move your queen to attack his pieces.",
+     "why": "After 21...Qd6 22.Rxb5 your b5 pawn falls as well.",
+     "move": "Qd6",
      "line": [
-      "Qh5",
-      "Nf6"
+      "Qd6",
+      "Rxb5"
      ]
     }
    ],
    "accept": [
-    "d5",
-    "Re1",
-    "Be4"
+    "Nd5"
    ],
-   "why": "d5 takes the pawn out of danger and hits the c6 knight.",
-   "played": "Qh5",
+   "why": "From d5 your knight stops the pawn and attacks the queen. That is the blockade.",
+   "played": "Nd5",
    "check": [
-    [
-     "attacks",
-     "e5",
-     "d4"
-    ],
-    [
-     "after",
-     "d5",
-     "attacks",
-     "d5",
-     "c6"
-    ],
-    [
-     "after",
-     "dxe5 Ndxe5",
-     "attacks",
-     "e5",
-     "f3"
-    ],
-    [
-     "after",
-     "dxe5 Ndxe5",
-     "attacks",
-     "e5",
-     "d3"
-    ],
-    [
-     "after",
-     "Qh5 Nf6",
-     "attacks",
-     "f6",
-     "h5"
-    ],
-    [
-     "after",
-     "Qh5 Nf6",
-     "attacks",
-     "f6",
-     "h7"
-    ]
-   ]
-  },
-  {
-   "fen": "r2qk1nr/pp3ppp/2n5/3pb3/8/2N2B1P/PPP2PP1/R1BQ1RK1 w kq - 0 11",
-   "last": "d6e5",
-   "end": 1796157171,
-   "note": "Black's d5 pawn is isolated, his king is still on e8, and his bishop has just come to e5.",
-   "plans": [
-    {
-     "t": "Use the open file while his king is in the middle.",
-     "ok": true,
-     "why": "He cannot castle yet, so strike before he gets there.",
-     "move": "Re1"
-    },
-    {
-     "t": "Grab the lone pawn with your bishop.",
-     "why": "After 11.Bxd5 Nge7 develops with a hit on your bishop, and Black gets ready to castle.",
-     "move": "Bxd5",
-     "line": [
-      "Bxd5",
-      "Nge7"
-     ]
-    },
-    {
-     "t": "Finish developing first.",
-     "why": "After 11.Be3 d4 pushes the isolated pawn and hits two pieces at once.",
-     "move": "Be3",
-     "line": [
-      "Be3",
-      "d4"
-     ]
-    }
-   ],
-   "accept": [
-    "Re1",
-    "Nxd5"
-   ],
-   "why": "Re1 pins the bishop to the king, so it cannot move, and the d5 pawn is next.",
-   "played": "Bxd5",
-   "check": [
-    [
-     "nopawn_file",
-     "e",
-     "b"
-    ],
-    [
-     "nopawn_file",
-     "e",
-     "w"
-    ],
     [
      "piece",
-     "e8",
-     "k"
-    ],
-    [
-     "after",
-     "Re1",
-     "attacks",
-     "e1",
-     "e5"
-    ],
-    [
-     "after",
-     "Bxd5 Nge7",
-     "attacks",
-     "e7",
-     "d5"
-    ],
-    [
-     "after",
-     "Be3 d4",
-     "attacks",
      "d4",
+     "P"
+    ],
+    [
+     "after",
+     "Nd5",
+     "attacks",
+     "d5",
      "c3"
     ],
     [
      "after",
-     "Be3 d4",
+     "Nd5",
+     "nopawn_attacks",
+     "d5",
+     "w"
+    ]
+   ]
+  },
+  {
+   "fen": "2kr3r/pppqn3/2n1p2p/6p1/1bQP3B/2N2N2/PP3PPP/3R1RK1 w - - 0 14",
+   "last": "g7g5",
+   "end": 1791134044,
+   "note": "Your d4 pawn is isolated. Black has just played g5, hitting your h4 bishop.",
+   "plans": [
+    {
+     "t": "Jump into the square your pawn holds.",
+     "ok": true,
+     "why": "The isolated pawn protects e5: a knight there is strong, and here it hits the queen.",
+     "move": "Ne5"
+    },
+    {
+     "t": "Step back with the attacked bishop.",
+     "why": "After 14.Bg3 Bxc3 15.bxc3 g4 your knight is pushed back.",
+     "move": "Bg3",
+     "line": [
+      "Bg3",
+      "Bxc3",
+      "bxc3",
+      "g4"
+     ]
+    },
+    {
+     "t": "Take the pawn that attacks it.",
+     "why": "After 14.Bxg5 hxg5 you have given a bishop for one pawn.",
+     "move": "Bxg5",
+     "line": [
+      "Bxg5",
+      "hxg5"
+     ]
+    }
+   ],
+   "accept": [
+    "Ne5"
+   ],
+   "why": "Ne5 hits the queen and the c6 knight, so Black has no time to take your bishop.",
+   "played": "Bg3",
+   "check": [
+    [
+     "piece",
+     "d4",
+     "P"
+    ],
+    [
+     "attacks",
+     "g5",
+     "h4"
+    ],
+    [
+     "after",
+     "Ne5",
      "attacks",
      "d4",
-     "e3"
+     "e5"
+    ],
+    [
+     "after",
+     "Ne5",
+     "attacks",
+     "e5",
+     "d7"
+    ],
+    [
+     "after",
+     "Ne5",
+     "attacks",
+     "e5",
+     "c6"
     ]
    ]
   }
@@ -2007,12 +1984,10 @@
   },
   {
    "key": "c5",
-   "fen": "5rk1/6pp/8/3pN3/1p3P2/1PqbK1P1/7P/Q6R b - - 1 31",
-   "last": "a2a1",
-   "why": "His queen is looking at yours. The pawn steps to d4, guards your queen and gives check, all in one move.",
-   "src": "master",
-   "title": "Pichot vs Shirov, 2025",
-   "url": "https://lichess.org/broadcast/fide-world-rapid--blitz-team-championships-2025--rapid-matches-1-10/round-7/8zRzPbos/hbc8WwlW",
+   "fen": "3rr1k1/1b3p1p/2q3pB/p2pb3/8/P1P2QPP/BP3P2/3R1RK1 w - - 2 28",
+   "last": "c8d8",
+   "why": "Take the open e-file and hit the e5 bishop. Next c4 can hit the isolated pawn.",
+   "end": 1797592741,
    "check": [
     [
      "piece",
@@ -2020,25 +1995,22 @@
      "p"
     ],
     [
+     "after",
+     "Rfe1",
      "attacks",
-     "a1",
-     "c3"
+     "e1",
+     "e5"
     ],
     [
      "after",
-     "d4+",
-     "check"
-    ],
-    [
-     "after",
-     "d4+",
+     "Rfe1 Re6 c4",
      "attacks",
-     "d4",
-     "c3"
+     "c4",
+     "d5"
     ]
    ],
    "accept": [
-    "d4+"
+    "Rfe1"
    ]
   },
   {
@@ -2084,12 +2056,10 @@
   },
   {
    "key": "c7",
-   "fen": "rn1r3k/pp2q1p1/1bb1p3/6p1/2BP4/P4N2/1PQ2PPP/4R1K1 w - - 0 20",
-   "last": "f7e6",
-   "why": "Your rook has the e-file. Take on e6: your c4 bishop covers that square, so if the queen takes back, you take her.",
-   "src": "master",
-   "title": "Giri vs Gukesh, 2023",
-   "url": "https://lichess.org/broadcast/tata-steel-masters-2023/round-2/b6bqQJdR/u0ecRfAm",
+   "fen": "r3kb1r/1ppqpppp/pn6/3n2B1/3P4/1QN2B2/PP3PPP/R4RK1 b kq - 1 12",
+   "last": "d1b3",
+   "why": "c6 gives your d5 knight support, so it can stay in front of the pawn. If White keeps taking there, your c-pawn takes back last.",
+   "end": 1793102456,
    "check": [
     [
      "piece",
@@ -2097,32 +2067,22 @@
      "P"
     ],
     [
-     "nopawn_file",
-     "e",
-     "w"
-    ],
-    [
+     "after",
+     "c6",
      "attacks",
-     "c4",
-     "e6"
+     "c6",
+     "d5"
     ],
     [
      "after",
-     "Rxe6",
-     "attacks",
-     "e6",
-     "e7"
-    ],
-    [
-     "after",
-     "Rxe6 Qxe6 Bxe6",
+     "c6 Nxd5 Nxd5 Bxd5 cxd5",
      "piece",
-     "e6",
-     "B"
+     "d5",
+     "p"
     ]
    ],
    "accept": [
-    "Rxe6"
+    "c6"
    ]
   },
   {

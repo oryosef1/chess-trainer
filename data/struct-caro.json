@@ -437,7 +437,7 @@
     "t": "pick",
     "fen": "4k3/pp3ppp/2p1p3/8/3P4/8/PPP2PPP/4K3 w - - 0 1",
     "title": "Question 1",
-    "q": "You are White. Which square is best for your knight?",
+    "q": "You are White. Which square would be best for a knight of yours?",
     "check": [
      [
       "attacks",
@@ -515,14 +515,19 @@
    },
    {
     "t": "pick",
-    "fen": "r1bqkb1r/pp1n1ppp/2p1pN2/8/2PP4/5N2/PP3PPP/R1BQKB1R b KQkq - 0 7",
+    "fen": "r1bqkb1r/pp1n1ppp/2p1pn2/8/3PN3/3B1N2/PPP2PPP/R1BQ1RK1 b kq - 4 7",
     "title": "Question 3",
     "q": "You are Black, with less room. What do you want from swaps?",
     "check": [
      [
       "piece",
-      "f6",
+      "e4",
       "N"
+     ],
+     [
+      "piece",
+      "f6",
+      "n"
      ],
      [
       "piece",
@@ -555,7 +560,7 @@
    },
    {
     "t": "pick",
-    "fen": "4k3/pp3ppp/2p1p3/8/3P4/8/PPP2PPP/4K3 b - - 0 1",
+    "fen": "4kb2/pp3ppp/2p1p3/8/3P4/8/PPP2PPP/4K3 b - - 0 1",
     "title": "Question 4",
     "q": "You are Black. Which pawn move fights back for room?",
     "check": [
@@ -1104,7 +1109,7 @@
        "d8d4",
        "c2d4"
       ],
-      "note": "Black takes the d4 pawn, the one that gave White his room. Black is now two pawns ahead.",
+      "note": "Black takes the d4 pawn, the one that gave White his room. After Rxd4 Nxd4 Rxd4 Kxe5 Black is two pawns ahead.",
       "check": [
        [
         "piece",
@@ -1539,8 +1544,7 @@
     }
    ],
    "accept": [
-    "Bd6",
-    "Be7"
+    "Bd6"
    ],
    "why": "Now you can castle next move, and your king gets out of the middle.",
    "played": "h6",
@@ -2036,72 +2040,75 @@
   },
   {
    "key": "c2",
-   "fen": "1r1r2k1/2q3b1/b1p1pp1p/p1P1Np2/3P4/P3Q1P1/2B2P1P/3RR1K1 w - - 0 23",
-   "last": "f7f6",
-   "why": "Nothing can take the knight on g6, and moving it opens your queen against e6, a pawn with no defender.",
+   "fen": "3r4/pbnr1k2/2p1ppp1/1pP4p/3PR3/3N4/PP3PPP/4RBK1 w - - 2 27",
+   "last": "d5c7",
+   "why": "Your knight heads to f4 and hits e6, g6 and h5 at once, while your rooks already press on e6.",
    "src": "master",
-   "title": "Lagno vs Muzychuk, 2025",
-   "url": "https://lichess.org/broadcast/fide-grand-swiss-2025--women/round-8/2Wpc5t9J/ryi6S5Qz",
+   "title": "Cuenca Jimenez vs Oro, 2025",
+   "url": "https://lichess.org/broadcast/leyendas--prodigios-2025-legends-and-prodigies/round-1/qOQevFA9/TJWnYDQC",
    "check": [
     [
      "after",
-     "Ng6",
-     "unattacked",
-     "g6",
-     "b"
-    ],
-    [
-     "after",
-     "Ng6",
+     "Nf4",
      "attacks",
-     "e3",
+     "f4",
      "e6"
     ],
     [
      "after",
-     "Ng6",
-     "nodefender",
-     "e6"
-    ]
-   ],
-   "accept": [
-    "Ng6"
-   ]
-  },
-  {
-   "key": "c3",
-   "fen": "r3kb1r/pp1n1ppp/2p1p1b1/q6P/2BP2P1/2N5/PPP2P2/R1BQK2R b KQkq - 0 11",
-   "last": "h4h5",
-   "why": "Your bishop was hit by the h5 pawn. On e4 it hits the h1 rook, and the c3 knight cannot take it: your queen pins it.",
-   "src": "master",
-   "title": "Cieslak vs Tomczak, 2025",
-   "url": "https://lichess.org/broadcast/druzynowe-mistrzostwa-polski-ekstraliga-2025/round-1/8smc1n7t/2TGFZu6t",
-   "check": [
-    [
+     "Nf4",
      "attacks",
-     "h5",
+     "f4",
      "g6"
     ],
     [
      "after",
-     "Be4",
+     "Nf4",
+     "attacks",
+     "f4",
+     "h5"
+    ],
+    [
      "attacks",
      "e4",
-     "h1"
-    ],
-    [
-     "attacks",
-     "a5",
-     "c3"
-    ],
-    [
-     "piece",
-     "e1",
-     "K"
+     "e6"
     ]
    ],
    "accept": [
-    "Be4"
+    "Nf4"
+   ]
+  },
+  {
+   "key": "c3",
+   "fen": "2kr2r1/ppp2p1p/2bbpp2/3n4/3PB3/P1P1B3/1P1N1PPP/R4RK1 b - - 2 16",
+   "last": "d3e4",
+   "why": "Push f5 and drive off the e4 bishop. If it takes your knight, your c6 bishop takes back, and your bishops aim at his king.",
+   "end": 1796218786,
+   "check": [
+    [
+     "after",
+     "f5",
+     "attacks",
+     "f5",
+     "e4"
+    ],
+    [
+     "after",
+     "f5 Bxd5 Bxd5",
+     "attacks",
+     "d5",
+     "g2"
+    ],
+    [
+     "after",
+     "f5 Bxd5 Bxd5",
+     "attacks",
+     "d6",
+     "h2"
+    ]
+   ],
+   "accept": [
+    "f5"
    ]
   },
   {
@@ -2244,32 +2251,28 @@
   },
   {
    "key": "c8",
-   "fen": "rn1q1rk1/pp2b2p/2p1p1p1/7Q/2NP4/2PB4/P4PPP/R1B3K1 w - - 0 14",
-   "last": "g7g6",
-   "why": "Black's f-pawn is gone, so only the h7 pawn guards g6. After hxg6 your queen takes back with check.",
-   "src": "master",
-   "title": "Narayanan vs Swayams, 2023",
-   "url": "https://lichess.org/broadcast/2023-abu-dhabi-chess-festival--masters/round-2/Wb3dsSY0/UT2MtmBS",
+   "fen": "2kr3r/ppp5/2n1pp1b/3n3p/3P2p1/2P3BP/PP1N1PP1/1K1RN2R b - - 1 16",
+   "last": "f3e1",
+   "why": "Push h4: White's g3 bishop has to go back to h2, and then g3 shuts it in.",
+   "end": 1796556257,
    "check": [
     [
-     "nopawn_file",
-     "f",
-     "b"
-    ],
-    [
-     "only_attacker",
-     "g6",
-     "b",
-     "h7"
+     "after",
+     "h4",
+     "attacks",
+     "h4",
+     "g3"
     ],
     [
      "after",
-     "Bxg6 hxg6 Qxg6+",
-     "check"
+     "h4 Bh2 g3",
+     "piece",
+     "g3",
+     "p"
     ]
    ],
    "accept": [
-    "Bxg6"
+    "h4"
    ]
   }
  ]

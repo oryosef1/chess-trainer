@@ -8,7 +8,7 @@
     "title": "The shape",
     "text": [
      "White has pawns on d4 and e5. Black has pawns on d5 and e6. None of these four pawns can step forward.",
-     "Pawns that guard each other on a slant are a pawn chain. It often comes from the French (1.e4 e6) and the Caro-Kann (1.e4 c6)."
+     "Pawns on a slant, each guarding the next, are a pawn chain. It often comes from the French (1.e4 e6) and the Caro-Kann (1.e4 c6)."
     ],
     "arrows": [
      [
@@ -400,7 +400,7 @@
     "fen": "r1bqkb1r/p2n1ppp/2n1p3/1pppP3/3P1N2/2P2N2/PP3PPP/R1BQKB1R b KQkq - 1 8",
     "title": "The f4 square",
     "text": [
-     "For a white knight, f4 can be a square like that. Here no black pawn attacks it.",
+     "For a white knight, f4 can be a strong square. Here no black pawn attacks it.",
      "From f4 the knight hits d5 and e6, the two pawns of the black chain."
     ],
     "arrows": [
@@ -1897,7 +1897,7 @@
    "key": "c1",
    "fen": "1k1r2r1/pp3R1p/1qn1p3/3pP1bP/3P4/2N1BQ2/PP1R2P1/6K1 b - - 0 24",
    "last": "f4f7",
-   "why": "Nxe5 takes the front pawn of the chain. If the d4 pawn takes back, Bxe3+ takes a bishop with check and also hits the rook on d2.",
+   "why": "Nxe5 takes the front pawn of the chain. If dxe5, Bxe3+ takes a bishop with check and hits the d2 rook. If Bf4 pins your knight, Ka8 steps out of the pin.",
    "src": "master",
    "title": "Nasuta vs Kosakowski, 2025",
    "url": "https://lichess.org/broadcast/szansa-chess-open-2025/round-8/xmOP7Zid/hthcC08p",
@@ -2019,7 +2019,7 @@
    "key": "c4",
    "fen": "r3k2r/pp2qpb1/2p1p1np/2NpPbp1/3P4/8/PPP1BPPP/R1BQ1RK1 w kq - 1 13",
    "last": "d8e7",
-   "why": "g4 attacks the bishop on f5. If it goes to e4, f3 attacks it again and it has no safe square.",
+   "why": "The bishop on f5 has stepped outside its pawns, and g4 attacks it. If it goes to e4, f3 attacks it again and it has no safe square.",
    "src": "master",
    "title": "Kalogeris vs Paichadze, 2024",
    "url": "https://lichess.org/broadcast/european-individual-chess-championship-2024--boards-1-64/round-9/96NFjaQd/F5gzOAOz",
@@ -2075,7 +2075,7 @@
    "key": "c5",
    "fen": "r5r1/2q1bp1k/p1n1p1bp/1p1pP3/1P1P3P/P4N2/1R1NBP2/3Q2RK b - - 0 24",
    "last": "b3b2",
-   "why": "Nxd4 takes the base of the chain. After Nxd4 Qc3 your queen attacks the knight on d4 and the rook on b2.",
+   "why": "Nxd4 takes the base of the chain. If White takes back, Qc3 hits that knight on d4 and the rook on b2.",
    "src": "master",
    "title": "Zilka vs Teclaf, 2024",
    "url": "https://lichess.org/broadcast/druzynowe-mistrzostwa-polski-ekstraliga-2024/round-2/m9pZrzfd/oRbyW4f1",
@@ -2146,12 +2146,12 @@
   },
   {
    "key": "c7",
-   "fen": "1r4k1/5pp1/4p1n1/3pP2p/1P1P4/3Q1P2/6K1/2R1B3 b - - 0 36",
-   "last": "g1g2",
-   "why": "White's e-pawn is on e5 and the g-pawn is gone, so f4 is free for your knight. From f4 it gives check and attacks the queen.",
+   "fen": "1kqn2rr/pb2bnpp/1pp1p3/3pPp2/3P1N1P/PQ1B4/1PPBNPP1/2KR3R b - - 1 18",
+   "last": "b5d3",
+   "why": "c5 hits d4, the pawn that holds up White's chain. Attack a chain at its base.",
    "src": "master",
-   "title": "Narva vs Donchenko, 2024",
-   "url": "https://lichess.org/broadcast/25th-sants-open--group-a/round-4/97M8iAJP/Hmn94ogu",
+   "title": "Olafsson vs Petrosian, 1961",
+   "url": "https://www.pgnmentor.com/players/Petrosian/",
    "check": [
     [
      "piece",
@@ -2159,35 +2159,20 @@
      "P"
     ],
     [
-     "nopawn_file",
-     "g",
-     "w"
-    ],
-    [
-     "nopawn_can_ever",
-     "f4",
-     "w"
-    ],
-    [
-     "after",
-     "Nf4+",
-     "check"
-    ],
-    [
-     "after",
-     "Nf4+",
-     "attacks",
-     "f4",
-     "d3"
-    ],
-    [
      "piece",
-     "d3",
-     "Q"
+     "d4",
+     "P"
+    ],
+    [
+     "after",
+     "c5",
+     "attacks",
+     "c5",
+     "d4"
     ]
    ],
    "accept": [
-    "Nf4+"
+    "c5"
    ]
   },
   {
