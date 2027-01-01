@@ -812,11 +812,11 @@ export const SW_PIECES = [
     },
   }),
   P({
-    id: 'sw-qe7', group: G_E5, name: 'Against 2...Qe7: Bc4, d3 and castle', req: ['sw-trunk'],
-    moves: 'e4 e5 Nf3 Qe7 Bc4 Nf6 d3 Nc6 O-O', from: 4,
+    id: 'sw-qe7-nc3', group: G_E5, name: 'Against 2...Qe7: Bc4, Nc3 and castle', req: ['sw-trunk'],
+    moves: 'e4 e5 Nf3 Qe7 Bc4 Nf6 Nc3 Nc6 O-O', from: 4,
     why: {
       Bc4: 'Develop your bishop. Black\'s queen stands in the way of his bishop on f8.',
-      d3: 'Black\'s knight attacks e4. Guard it.',
+      Nc3: 'Black\'s knight attacks e4. Guard it and bring out a piece.',
       'O-O': 'Castle. Your rook can later come to the e-file, where Black\'s queen stands.',
     },
     quiz: {
@@ -826,7 +826,7 @@ export const SW_PIECES = [
         ['Ng5', 'Ng5, aiming at f7', 'Black\'s queen sees g5 along the diagonal: ...Qxg5 wins your knight.']],
     },
     plan: {
-      text: 'Next come Re1, c3 and then d4. Against 3...d6, 3...h6 or 3...Nc6 develop the same way. The typical mistake is to take on e5 while Black still guards it twice: count the guards first.',
+      text: 'Next come d3, h3 and Re1. If Black attacks your bishop with ...Na5, pull it back to e2. Against 3...d6, 3...h6 or 3...c6 develop the same way. The typical mistake is to take on e5 while Black still guards it twice: count the guards first.',
       q: 'What does the queen on e7 do to Black\'s own pieces?', a: ['It shuts in the bishop on f8', 'It opens a way for the bishop on f8', 'It guards Black\'s king from every check'],
     },
   }),
@@ -919,6 +919,6 @@ export const SW_PIECES = [
 export const SW_ORDER = [
   'sw-trunk', 'sw-al-nc6', 'sw-tk-bc5', 'sw-phil-nxd4', 'sw-sc-qd8', 'sw-fr-c5', 'sw-gp-d4', 'sw-it-h6', 'sw-sc-check', 'sw-al-d6', 'sw-ck-bf5',
   'sw-d6-nf6', 'sw-nc6-nf6', 'sw-nf6-nd5', 'sw-g6', 'sw-qf6', 'sw-bc5', 'sw-f6', 'sw-d5',
-  'sw-petrov', 'sw-petrov-nxe4', 'sw-phil-bg4', 'sw-qe7', 'sw-bb4', 'sw-gp', 'sw-tk-d3', 'sw-it-d6', 'sw-it-nd4', 'sw-al-d5', 'sw-sc', 'sw-fr', 'sw-ck', 'sw-gp-d6', 'sw-phil',
+  'sw-petrov', 'sw-petrov-nxe4', 'sw-phil-bg4', 'sw-qe7-nc3', 'sw-bb4', 'sw-gp', 'sw-tk-d3', 'sw-it-d6', 'sw-it-nd4', 'sw-al-d5', 'sw-sc', 'sw-fr', 'sw-ck', 'sw-gp-d6', 'sw-phil',
   'sw-phil-exd4', 'sw-al-nf6', 'sw-sc-nf6', 'sw-gp-bd2', 'sw-gp-nxe4', 'sw-tk-d5', 'sw-petrov-nc6', 'sw-fr-bd7',
 ];
