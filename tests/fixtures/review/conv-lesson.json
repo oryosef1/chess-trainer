@@ -1,0 +1,74 @@
+{
+ "ex-counter1": {
+  "h": "c74fc939464540c6",
+  "ok": true,
+  "by": "reader-6",
+  "note": ""
+ },
+ "ex-counter2": {
+  "h": "a5e15d697975bbde",
+  "ok": true,
+  "by": "reader-6",
+  "note": ""
+ },
+ "ex-loose1": {
+  "h": "e045b2007ba17e45",
+  "ok": true,
+  "by": "reader-1",
+  "note": ""
+ },
+ "ex-loose2": {
+  "h": "5cd9c3ba739940df",
+  "ok": true,
+  "by": "reader-6",
+  "note": ""
+ },
+ "ex-pawns1": {
+  "h": "55f0bd7048b57915",
+  "ok": true,
+  "by": "reader-main",
+  "note": ""
+ },
+ "ex-quiet2": {
+  "h": "6319d2ece580eb1a",
+  "ok": true,
+  "by": "reader-1",
+  "note": ""
+ },
+ "ex-quiet3": {
+  "h": "7a17572268d49a29",
+  "ok": true,
+  "by": "reader-main",
+  "note": ""
+ },
+ "ex-safe1": {
+  "h": "4d0e530d1c9db597",
+  "ok": true,
+  "by": "reader-main",
+  "note": ""
+ },
+ "ex-safe4": {
+  "h": "078c47005933a7f7",
+  "ok": true,
+  "by": "reader-main",
+  "note": ""
+ },
+ "s-c8898c25-19": {
+  "h": "b08fb0a79a192e8b",
+  "ok": true,
+  "by": "reader-6",
+  "note": ""
+ },
+ "s-gzdwu5v": {
+  "h": "f8dbc51efab90d67",
+  "ok": true,
+  "by": "reader-6",
+  "note": ""
+ },
+ "s-m622a6g": {
+  "h": "1bc97a7df510705c",
+  "ok": true,
+  "by": "reader-6",
+  "note": ""
+ }
+}

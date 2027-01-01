@@ -223,7 +223,7 @@ export const SETS = [
 ];
 
 // Sets whose review file is not complete yet: the test warns instead of failing.
-export const NOT_READ = new Set(['courses', 'threat', 'conv-lesson', 'quizzes', 'endgames', 'rookc', 'rookend', 'trades', 'struct', 'models', 'swaps', 'easy-swap', 'easy-punish', 'conv-pz', 'easy-threats']);
+export const NOT_READ = new Set(['swaps', 'easy-swap', 'easy-punish', 'conv-pz', 'easy-threats']);
 
 export const reviewFile = id => path.join(REVIEW_DIR, `${id}.json`);
 export const reviewOf = id => (fs.existsSync(reviewFile(id)) ? JSON.parse(fs.readFileSync(reviewFile(id), 'utf8')) : {});

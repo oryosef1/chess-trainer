@@ -1,0 +1,416 @@
+{
+ "active:demo0": {
+  "h": "3c316d184828f789",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "active:demo1": {
+  "h": "44fc3ab9ef011821",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "active:idea": {
+  "h": "34091fd17338dd61",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "active:p0": {
+  "h": "aec90c6a3c3eb6d4",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "active:p1": {
+  "h": "3bc83fac71ff598d",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "active:p2": {
+  "h": "bd00e78afbe0e096",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "cut:demo0": {
+  "h": "a3bb1617d8694290",
+  "ok": true,
+  "by": "reader-6",
+  "note": ""
+ },
+ "cut:demo1": {
+  "h": "3b1753e66516b0ef",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "cut:idea": {
+  "h": "f2debc278319c1b7",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "cut:p0": {
+  "h": "a80fa7f981e2b192",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "cut:p1": {
+  "h": "00dd9cc14af0b57c",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "cut:p2": {
+  "h": "ebb8581b4f9bbdf0",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "cut:p3": {
+  "h": "7dd22bd8adbd9009",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "fourthree:demo0": {
+  "h": "6b053df59521c915",
+  "ok": true,
+  "by": "reader-main",
+  "note": ""
+ },
+ "fourthree:idea": {
+  "h": "ef4e885e7902d154",
+  "ok": true,
+  "by": "reader-main",
+  "note": ""
+ },
+ "fourthree:p0": {
+  "h": "8b7b1197ae27acc0",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "fourthree:p1": {
+  "h": "e82109a5e1982e2a",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "fourthree:p2": {
+  "h": "bf8e2382f863a067",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "fourthree:p3": {
+  "h": "56b18f52b353cf53",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "longside:demo0": {
+  "h": "ae58c87d8ad8b26c",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "longside:demo1": {
+  "h": "dcca26794ef0cd80",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "longside:idea": {
+  "h": "7d16d94e5390f4db",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "longside:p0": {
+  "h": "ae799140c477717d",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "longside:p1": {
+  "h": "c8845c88355b43d5",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "longside:p2": {
+  "h": "4726d4541e5c9712",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "lucena:demo0": {
+  "h": "def3bd4a9eef0e83",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "lucena:demo1": {
+  "h": "afae63c9b2632cc2",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "lucena:idea": {
+  "h": "6a6d4bbe9ce24e52",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "lucena:p0": {
+  "h": "eab74282d63018c4",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "lucena:p1": {
+  "h": "29650045f9750505",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "lucena:p2": {
+  "h": "fb75d68739c84585",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "lucena:p3": {
+  "h": "d19b22429798e3cc",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "lucena:p4": {
+  "h": "738966b1e4492abc",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "mine:41843ffa": {
+  "h": "7b84c8d7aab72f80",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "mine:594c718b": {
+  "h": "c0d47b2fd47e6673",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "mine:a661ff2b": {
+  "h": "3f1726deeb26382b",
+  "ok": true,
+  "by": "reader-6",
+  "note": ""
+ },
+ "mine:bc9a8e78": {
+  "h": "fac7a5de1ccba480",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "mine:c60455fe": {
+  "h": "306083a2abf3d548",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "mine:demo0": {
+  "h": "3c316d184828f789",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "mine:idea": {
+  "h": "183519e682e59cfb",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "philidor:demo0": {
+  "h": "54b051e53eef51b5",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "philidor:demo1": {
+  "h": "5664d583c9addadd",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "philidor:idea": {
+  "h": "98055aa52fd56135",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "philidor:p0": {
+  "h": "08a419a370e1beb1",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "philidor:p1": {
+  "h": "6116e33c529f3aef",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "philidor:p2": {
+  "h": "b05614c718eb117b",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "philidor:p3": {
+  "h": "a49d4c5900ad8f13",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "philidor:p4": {
+  "h": "35c7f60538a9a49b",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "tarrasch:demo0": {
+  "h": "cc31324949e61e5c",
+  "ok": true,
+  "by": "reader-6",
+  "note": ""
+ },
+ "tarrasch:demo1": {
+  "h": "efce11002ba54a8c",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "tarrasch:idea": {
+  "h": "117a8b995be94ed9",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "tarrasch:p0": {
+  "h": "10d40773d9be5ca0",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "tarrasch:p1": {
+  "h": "cf6a8b1b55787e31",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "tarrasch:p2": {
+  "h": "aac063b4dae2ca6b",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "tarrasch:p3": {
+  "h": "c653e1a706f181ba",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "trade:demo0": {
+  "h": "66667f3b335c6854",
+  "ok": true,
+  "by": "reader-6",
+  "note": ""
+ },
+ "trade:demo1": {
+  "h": "92b4cfe629c0f622",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "trade:idea": {
+  "h": "6f204e5166440c99",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "trade:p0": {
+  "h": "9a0ba6479ab9517c",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "trade:p1": {
+  "h": "8f392227bdc27b51",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "trade:p2": {
+  "h": "a34a7f099cb5c610",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "trade:p3": {
+  "h": "a25b895adbe50e00",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "vancura:demo0": {
+  "h": "2174f8b6e8df1476",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "vancura:demo1": {
+  "h": "09d2a83e5bb8fd78",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "vancura:idea": {
+  "h": "548195b85d0edd2c",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "vancura:p0": {
+  "h": "df534ea0ec58744a",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "vancura:p1": {
+  "h": "81eeda64af72c502",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "vancura:p2": {
+  "h": "ed9f3354816946dd",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ },
+ "vancura:p3": {
+  "h": "3f5aa78e9a625a99",
+  "ok": true,
+  "by": "reader-2",
+  "note": ""
+ }
+}

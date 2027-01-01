@@ -1,0 +1,764 @@
+{
+ "carlsbad:Capablanca-Golombek-1939:16": {
+  "h": "5c12211ef19932c3",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "carlsbad:Capablanca-Golombek-1939:28": {
+  "h": "20c255696008dedd",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "carlsbad:Capablanca-Golombek-1939:42": {
+  "h": "2471a7bac0346f83",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "carlsbad:Capablanca-Golombek-1939:44": {
+  "h": "26a129fec131782c",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "carlsbad:Capablanca-Golombek-1939:48": {
+  "h": "0d953395fba25499",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "carlsbad:Capablanca-Golombek-1939:50": {
+  "h": "beb1903c67e41441",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "carlsbad:Capablanca-Golombek-1939:52": {
+  "h": "563d48069a881ca9",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "carlsbad:Capablanca-Golombek-1939:56": {
+  "h": "4805178b7c707736",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "carlsbad:Capablanca-Golombek-1939:intro": {
+  "h": "11d1f5dd660a43c6",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "carlsbad:Capablanca-Mieses-1928:54": {
+  "h": "4c866cb0546f4d68",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "carlsbad:Capablanca-Mieses-1928:60": {
+  "h": "2bd9ab71e3e7db2d",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "carlsbad:Capablanca-Mieses-1928:62": {
+  "h": "4e3a58a6f63ee948",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "carlsbad:Capablanca-Mieses-1928:intro": {
+  "h": "4588d57e319bb61b",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "caro:Huschenbeth-Piorun-2024:19": {
+  "h": "851f98ef8e1c773d",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "caro:Huschenbeth-Piorun-2024:25": {
+  "h": "44cb4894725c4fb0",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "caro:Huschenbeth-Piorun-2024:31": {
+  "h": "2eb6310bd428216b",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "caro:Huschenbeth-Piorun-2024:33": {
+  "h": "066cd81ea4d05449",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "caro:Huschenbeth-Piorun-2024:37": {
+  "h": "a61ebb404e159d9e",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "caro:Huschenbeth-Piorun-2024:intro": {
+  "h": "48dfbe21528409a0",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "caro:Paehtz-Munguntuul-2024:25": {
+  "h": "354c61348ced51f9",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "caro:Paehtz-Munguntuul-2024:29": {
+  "h": "c0c2a352b8b1a952",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "caro:Paehtz-Munguntuul-2024:31": {
+  "h": "bf258ec63b9adc0d",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "caro:Paehtz-Munguntuul-2024:33": {
+  "h": "db0626c151cb82da",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "caro:Paehtz-Munguntuul-2024:intro": {
+  "h": "1d4046d6dd96bddd",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "centre:Capablanca-Liebenstein-1913:32": {
+  "h": "78a4882d3956f6e9",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "centre:Capablanca-Liebenstein-1913:34": {
+  "h": "fe512ed82f0b29da",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "centre:Capablanca-Liebenstein-1913:44": {
+  "h": "9b5bdbd051ee6efd",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "centre:Capablanca-Liebenstein-1913:46": {
+  "h": "adac3d8d034ee0f4",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "centre:Capablanca-Liebenstein-1913:48": {
+  "h": "9a27fdc2407df6ea",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "centre:Capablanca-Liebenstein-1913:intro": {
+  "h": "db6231704c415631",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "centre:Kasparov-Murey-1982:26": {
+  "h": "41f9311ff8191554",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "centre:Kasparov-Murey-1982:30": {
+  "h": "e89f28acbf3398a3",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "centre:Kasparov-Murey-1982:32": {
+  "h": "3f75cf3736c27058",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "centre:Kasparov-Murey-1982:36": {
+  "h": "34e74ff96ab06279",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "centre:Kasparov-Murey-1982:38": {
+  "h": "90c1ef46d6036e93",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "centre:Kasparov-Murey-1982:40": {
+  "h": "d9028c38bdd95392",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "centre:Kasparov-Murey-1982:44": {
+  "h": "4d26cb58718e4a56",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "centre:Kasparov-Murey-1982:48": {
+  "h": "6f51a1dbc1241047",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "centre:Kasparov-Murey-1982:intro": {
+  "h": "81e9483958ded971",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "chain-black:Clarke-Petrosian-1958:47": {
+  "h": "03a52b72ad54c03d",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "chain-black:Clarke-Petrosian-1958:63": {
+  "h": "d694b1402cd8348a",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "chain-black:Clarke-Petrosian-1958:65": {
+  "h": "fa573599b9715f37",
+  "ok": true,
+  "by": "reader-main",
+  "note": ""
+ },
+ "chain-black:Clarke-Petrosian-1958:67": {
+  "h": "89fe1f77d7640d94",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "chain-black:Clarke-Petrosian-1958:71": {
+  "h": "880b1e8e845d0fbb",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "chain-black:Clarke-Petrosian-1958:73": {
+  "h": "e3bd50144ad38870",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "chain-black:Clarke-Petrosian-1958:77": {
+  "h": "7b5cc90bb465bec9",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "chain-black:Clarke-Petrosian-1958:intro": {
+  "h": "cccda0695552f850",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "chain-black:Olafsson-Petrosian-1961:21": {
+  "h": "d6b644260d752a86",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "chain-black:Olafsson-Petrosian-1961:25": {
+  "h": "98214da86ccdd08b",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "chain-black:Olafsson-Petrosian-1961:29": {
+  "h": "34dc277cc545ea83",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "chain-black:Olafsson-Petrosian-1961:33": {
+  "h": "9f6261fefeb4d487",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "chain-black:Olafsson-Petrosian-1961:39": {
+  "h": "abf8d713faeb3917",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "chain-black:Olafsson-Petrosian-1961:47": {
+  "h": "956a78b0609b69c9",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "chain-black:Olafsson-Petrosian-1961:59": {
+  "h": "a89e7e6c8ce06b41",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "chain-black:Olafsson-Petrosian-1961:61": {
+  "h": "1dfc79d42660f0d7",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "chain-black:Olafsson-Petrosian-1961:intro": {
+  "h": "fafa85686a105673",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "chain-white:Alekhine-Capablanca-1938:18": {
+  "h": "952346484a91c730",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "chain-white:Alekhine-Capablanca-1938:26": {
+  "h": "233fbc014c2a8d9f",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "chain-white:Alekhine-Capablanca-1938:30": {
+  "h": "56d394be19caa45c",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "chain-white:Alekhine-Capablanca-1938:42": {
+  "h": "08e33e00aa317d9f",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "chain-white:Alekhine-Capablanca-1938:46": {
+  "h": "b4eb8cfe7d1263f8",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "chain-white:Alekhine-Capablanca-1938:50": {
+  "h": "d1840d40f5943311",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "chain-white:Alekhine-Capablanca-1938:52": {
+  "h": "b85a302a728c0549",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "chain-white:Alekhine-Capablanca-1938:56": {
+  "h": "32638ff95df2c14e",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "chain-white:Alekhine-Capablanca-1938:intro": {
+  "h": "d2eee742572950a2",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "dragon:Chinguun-Vakhidov-2024:21": {
+  "h": "c9b7b36394d80e20",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "dragon:Chinguun-Vakhidov-2024:23": {
+  "h": "6aeba501746d3f5f",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "dragon:Chinguun-Vakhidov-2024:29": {
+  "h": "7ad20e5d5d94aa1e",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "dragon:Chinguun-Vakhidov-2024:31": {
+  "h": "150c0a37e3ca8e09",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "dragon:Chinguun-Vakhidov-2024:35": {
+  "h": "2840bc91631274f4",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "dragon:Chinguun-Vakhidov-2024:37": {
+  "h": "7a36e29600ceb3a7",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "dragon:Chinguun-Vakhidov-2024:intro": {
+  "h": "5f3a4a7273050b5d",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "dragon:Frank-Vlasak-2023:17": {
+  "h": "3ece69663548948a",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "dragon:Frank-Vlasak-2023:27": {
+  "h": "e92ab1da62339b8d",
+  "ok": true,
+  "by": "reader-main",
+  "note": ""
+ },
+ "dragon:Frank-Vlasak-2023:43": {
+  "h": "bf6c1be5689c2f7e",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "dragon:Frank-Vlasak-2023:57": {
+  "h": "86ccbb8c85772e6e",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "dragon:Frank-Vlasak-2023:intro": {
+  "h": "3e075b7a8c7daf1e",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "evans:Karthikeyan-Dardha-2025:30": {
+  "h": "a61744205d97ba12",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "evans:Karthikeyan-Dardha-2025:40": {
+  "h": "2669328e747928b1",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "evans:Karthikeyan-Dardha-2025:48": {
+  "h": "7bd94326dee53a6c",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "evans:Karthikeyan-Dardha-2025:54": {
+  "h": "67abea9045560b43",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "evans:Karthikeyan-Dardha-2025:58": {
+  "h": "9d991254158abcf4",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "evans:Karthikeyan-Dardha-2025:intro": {
+  "h": "25767d34d49aec99",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "iqp-with:Botvinnik-Budo-1938:26": {
+  "h": "1a2981a79ae9ad36",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp-with:Botvinnik-Budo-1938:34": {
+  "h": "b6e83d75affffbb2",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp-with:Botvinnik-Budo-1938:36": {
+  "h": "cdff65f02086e5aa",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp-with:Botvinnik-Budo-1938:38": {
+  "h": "bb3d17495154de5a",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp-with:Botvinnik-Budo-1938:40": {
+  "h": "8461dc24738614c8",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp-with:Botvinnik-Budo-1938:42": {
+  "h": "941bb588d09d7057",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp-with:Botvinnik-Budo-1938:44": {
+  "h": "669ce058966928a3",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp-with:Botvinnik-Budo-1938:46": {
+  "h": "de2d07d87a933dfe",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "iqp-with:Botvinnik-Budo-1938:intro": {
+  "h": "7e6e26d3701a2d95",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "italian:Linskiy-Gaspariants-1998:18": {
+  "h": "654aa4d66d65dd8b",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "italian:Linskiy-Gaspariants-1998:42": {
+  "h": "ec650198da230630",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "italian:Linskiy-Gaspariants-1998:48": {
+  "h": "ec7dfd4752de95f9",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "italian:Linskiy-Gaspariants-1998:50": {
+  "h": "9010d563d4bb69ff",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "italian:Linskiy-Gaspariants-1998:intro": {
+  "h": "1bf31a873302fa54",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "najdorf:Firat-Bjerre-2023:17": {
+  "h": "0f140cec3e350f5f",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "najdorf:Firat-Bjerre-2023:29": {
+  "h": "b54874681a61d424",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "najdorf:Firat-Bjerre-2023:47": {
+  "h": "e3ab4629185674dc",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "najdorf:Firat-Bjerre-2023:55": {
+  "h": "b1ecbf1249619bfc",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "najdorf:Firat-Bjerre-2023:intro": {
+  "h": "48c9227f23d9bf9d",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "open-sicilian:Shirov-Darcyl-2025:16": {
+  "h": "36d2b9fae7c90024",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "open-sicilian:Shirov-Darcyl-2025:22": {
+  "h": "2ecb24125880eeb9",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "open-sicilian:Shirov-Darcyl-2025:34": {
+  "h": "b7e0e41aa9892035",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "open-sicilian:Shirov-Darcyl-2025:36": {
+  "h": "7532369493ad47bb",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "open-sicilian:Shirov-Darcyl-2025:46": {
+  "h": "d6adb07d00eb9f1c",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "open-sicilian:Shirov-Darcyl-2025:50": {
+  "h": "caaa861ffd81867a",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "open-sicilian:Shirov-Darcyl-2025:intro": {
+  "h": "bf8e037a6c32a4dc",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "oppcastle:Bernstein-Fischer-1968:43": {
+  "h": "1752020af39495ed",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "oppcastle:Bernstein-Fischer-1968:45": {
+  "h": "4f9066a7866e9675",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "oppcastle:Bernstein-Fischer-1968:49": {
+  "h": "bc39fcca01a510cd",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "oppcastle:Bernstein-Fischer-1968:intro": {
+  "h": "3e668c62cbf4fe97",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "oppcastle:Denker-Botvinnik-1945:19": {
+  "h": "fd8b1296683eacea",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "oppcastle:Denker-Botvinnik-1945:25": {
+  "h": "ad8f959162211d23",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "oppcastle:Denker-Botvinnik-1945:31": {
+  "h": "5f697f226c90484e",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "oppcastle:Denker-Botvinnik-1945:33": {
+  "h": "c3de592b9c827d49",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "oppcastle:Denker-Botvinnik-1945:37": {
+  "h": "436e2a3c7f4821c3",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "oppcastle:Denker-Botvinnik-1945:41": {
+  "h": "8b183d74b40a83c9",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "oppcastle:Denker-Botvinnik-1945:43": {
+  "h": "0d0093298e7efc85",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "oppcastle:Denker-Botvinnik-1945:47": {
+  "h": "99650e28026cb3e2",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "oppcastle:Denker-Botvinnik-1945:intro": {
+  "h": "0e9c31c4c4b0cc2c",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "oppcastle:Timman-Kasparov-1992:25": {
+  "h": "1b7cbd90dc7d6b2c",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "oppcastle:Timman-Kasparov-1992:39": {
+  "h": "d833126be3c9d8e4",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ },
+ "oppcastle:Timman-Kasparov-1992:41": {
+  "h": "42fbd1893cc6109a",
+  "ok": true,
+  "by": "reader-main",
+  "note": ""
+ },
+ "oppcastle:Timman-Kasparov-1992:49": {
+  "h": "5d3a04e363bab991",
+  "ok": true,
+  "by": "reader-4",
+  "note": ""
+ },
+ "oppcastle:Timman-Kasparov-1992:intro": {
+  "h": "68915ddd2926e097",
+  "ok": true,
+  "by": "reader-7",
+  "note": ""
+ }
+}
