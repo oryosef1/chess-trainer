@@ -136,7 +136,7 @@ const pct = (a, q) => a[Math.min(a.length - 1, Math.floor(a.length * q))];
 test('lengths: a 40 move game with its analysis is at most about 1300 characters, no link passes 6000', t => {
   const withIt = [], without = [], forty = [];
   for (const g of GAMES) {
-    const { a } = made(g), url = 'https://oryosef1.github.io/chess-trainer/', headers = [['White', 'white_player'], ['Black', 'black-player'], ['Date', '2026.12.21'], ['Result', '1-0'], ['WhiteElo', '1710'], ['BlackElo', '1698'], ['Opening', 'Scandinavian Defense: Modern Variation']];
+    const { a } = made(g), url = 'https://player12.github.io/chess-trainer/', headers = [['White', 'white_player'], ['Black', 'black-player'], ['Date', '2026.12.21'], ['Result', '1-0'], ['WhiteElo', '1710'], ['BlackElo', '1698'], ['Opening', 'Scandinavian Defense: Modern Variation']];
     const u = gameLink({ headers, san: g.san, labels: a.labels, ana: a.ana }, url), p = gameLink({ headers, san: g.san }, url);
     assert.match(u, /\/view\.html#g=2[A-Za-z0-9_-]+$/); assert.match(p, /\/game\.html#g=1[A-Za-z0-9_-]+$/);
     assert.ok(u.length <= 6000 && read(u.split('#g=')[1]), `${u.length}`); withIt.push(u.length); without.push(p.length);
