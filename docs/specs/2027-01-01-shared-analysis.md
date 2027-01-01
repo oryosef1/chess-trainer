@@ -91,3 +91,16 @@ Why: the owner asked whether a side line can be tried there. It could not: the p
 ## Side lines in the review are kept
 Lines tried in a game's review live in memory and are gone after a reload, so a game shared later went without them. They are stored on the device by game id (the moves only; labels and evals are made again),
 at most 12 lines a game and the 100 games touched last, and come back in the review, in Share and in the PGN. Removing a line removes it from the store. Bad stored data is dropped, never an error.
+
+## Choices made while building
+- **The page's engine** is its own small wrapper (`js/pageengine.js`) of the one-thread lite engine, not the app's `js/engine.js` (which picks the full engine on computers and keeps marks on the device). Depth 18 or 2.5 s, the first
+  number from depth 8; a position searched once is not searched again while the page is open. The first move of the reader's own costs 1.87 MB (`.wasm` 1,845,971 B, `.js` 28,230 B; about 1.2 MB compressed).
+- **It cannot run:** "The engine can't run here. Moving pieces still works." The next move tries again. A worker whose `.wasm` never arrives says nothing, so it is given up after 60 s (8 s when the file does not answer a `HEAD`).
+- **Which line a move is:** the next move of what is shown steps on; else a sent line that has it (its evals come from the link, no engine); else the reader's own line that has it; else a new one, beginning with the moves that led
+  there from the game (those that are the game's own are left out). A sent line is never made longer.
+- **Told apart:** a tag on the row ("Sent" / "Tried here") and a dashed edge for the reader's own. "Remove line" shows only in the reader's own; Esc is "Back to the game".
+- **Kept:** localStorage, the moves only. The page: 12 lines a link, 20 links, 60 moves a line, by a hash of the link. The review: 12 lines, 100 games, 60 moves, on this device only (not in the account); a link still
+  carries at most 6 side lines of 12 moves. After a reload a review line gets its label and eval
+  again when the reader is on it; shared before that, it goes with its moves only.
+- **A plain game** looks as it did until a move is tried; then the eval bar, the move's card and the two buttons.
+- **No label** for a tried move: the review's labels need the app's own search settings.

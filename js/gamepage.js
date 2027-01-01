@@ -1,6 +1,8 @@
-// game.html and view.html: a game somebody shared, on a board, for anyone who has the link (js/gamelink.js reads it). It uses nobody's data and
-// saves nothing. The buttons, the arrow keys and a tap on a move step through it. The names and the opening come from the link, so they only ever
-// go in as text. A link with the analysis (docs/specs/2027-01-01-shared-analysis.md) gets the review's pictures of it: how it ended, both
+// game.html and view.html: a game somebody shared, on a board, for anyone who has the link (js/gamelink.js reads it). It uses nobody's data. The
+// buttons, the arrow keys and a tap on a move step through it. The names and the opening come from the link, so they only ever go in as text.
+// Whoever opens it can also move the pieces, by tap or drag, at any position: a move that is not the next one of what is shown starts a line of
+// the reader's own under the move it leaves (js/linetree.js), kept on that device for that link (js/linekeep.js), and the small engine, fetched
+// only then, answers with the evaluation and the best reply (js/pageengine.js). A link with the analysis (docs/specs/2027-01-01-shared-analysis.md) gets the review's pictures of it: how it ended, both
 // accuracies, the graph, the label on the board, the eval, the better move and its line, what a bad move allows (js/sharetext.js), key moments,
 // counts, clocks and the sharer's side lines. A plain link is the board and the moves.
 import { Chess } from '../lib/chess.js';
@@ -11,6 +13,9 @@ import { evShow, graphPoints, TABLE, LABEL_SYM, LABEL_COLOR } from './review.js'
 import { clockAt, clockText } from './rvtime.js';
 import { sentences, numbered, evsOf } from './sharetext.js';
 import { DESK_QUERY, deskScale } from './desk.js';
+import { tryMove, removeVar, sameMove } from './linetree.js';
+import { loadLines, saveLines, SHARED } from './linekeep.js';
+import { pageEngine } from './pageengine.js';
 
 const EN = { title: 'A chess game', first: 'Start', prev: 'Back', next: 'Forward', last: 'End', flip: 'Flip board', lichess: 'Analyze on Lichess', white: 'White', black: 'Black', coach: 'Coach', bot: 'Bot', moves: 'Moves',
   bad: 'This link does not open', badSub: 'Part of it is missing. Ask for the link again and open all of it.',
@@ -18,14 +23,14 @@ const EN = { title: 'A chess game', first: 'Start', prev: 'Back', next: 'Forward
   whiteWon: 'White won', blackWon: 'Black won', draw: 'Draw', whiteMate: 'White won by checkmate', blackMate: 'Black won by checkmate', whiteResign: 'White won: Black resigned', blackResign: 'Black won: White resigned',
   whiteTime: 'White won on time', blackTime: 'Black won on time', whiteLeft: 'White won: Black left the game', blackLeft: 'Black won: White left the game', stalemate: 'Draw by stalemate', repetition: 'Draw by repetition',
   agreed: 'Draw by agreement', material: 'Draw: not enough material to mate', accuracy: 'Accuracy', nextKey: 'Next key moment', toStart: 'Back to the start', showLine: 'Show line', toGame: 'Back to the game',
-  graph: 'Who is better, move by move. Tap to jump to a move.', counts: 'Move labels', sideLine: 'Another line tried here', day: 'A day a move', summary: 'The game', seeLine: 'Show what follows', betterLine: 'The better line', follows: 'What follows' };
+  graph: 'Who is better, move by move. Tap to jump to a move.', counts: 'Move labels', sideLine: 'A line sent with the game', ownLine: 'A line tried on this device', sentTag: 'Sent', ownTag: 'Tried here', removeLine: 'Remove line', engineLoad: 'Loading the engine…', engineOff: 'The engine can’t run here. Moving pieces still works.', day: 'A day a move', summary: 'The game', seeLine: 'Show what follows', betterLine: 'The better line', follows: 'What follows' };
 export const HE = { title: 'משחק שחמט', first: 'התחלה', prev: 'אחורה', next: 'קדימה', last: 'סוף', flip: 'הפוך לוח', lichess: 'נתח ב־Lichess', white: 'לבן', black: 'שחור', coach: 'מאמן', bot: 'בוט', moves: 'מסעים',
   bad: 'הקישור לא נפתח', badSub: 'חסר בו חלק. תבקש את הקישור שוב ותפתח את כולו.',
   brilliant: 'מבריק', great: 'נהדר', best: 'הכי טוב', excellent: 'מצוין', good: 'טוב', book: 'תיאוריה', forced: 'כפוי', inaccuracy: 'אי־דיוק', mistake: 'טעות', miss: 'החמצה', blunder: 'טעות גסה',
   whiteWon: 'הלבן ניצח', blackWon: 'השחור ניצח', draw: 'תיקו', whiteMate: 'הלבן ניצח במט', blackMate: 'השחור ניצח במט', whiteResign: 'הלבן ניצח: השחור נכנע', blackResign: 'השחור ניצח: הלבן נכנע',
   whiteTime: 'הלבן ניצח על הזמן', blackTime: 'השחור ניצח על הזמן', whiteLeft: 'הלבן ניצח: השחור נטש', blackLeft: 'השחור ניצח: הלבן נטש', stalemate: 'תיקו בפט', repetition: 'תיקו בחזרה על מסעים',
   agreed: 'תיקו בהסכמה', material: 'תיקו: אין מספיק חומר למט', accuracy: 'דיוק', nextKey: 'הרגע הבא', toStart: 'חזרה להתחלה', showLine: 'הראה וריאנט', toGame: 'חזרה למשחק',
-  graph: 'מי עדיף, מסע אחר מסע. תלחץ כדי לקפוץ למסע.', counts: 'תוויות המסעים', sideLine: 'וריאנט נוסף שנוסה כאן', day: 'יום למסע', summary: 'המשחק', seeLine: 'הראה מה קורה אחר כך', betterLine: 'הוריאנט העדיף', follows: 'ההמשך' };
+  graph: 'מי עדיף, מסע אחר מסע. תלחץ כדי לקפוץ למסע.', counts: 'תוויות המסעים', sideLine: 'וריאנט שנשלח עם המשחק', ownLine: 'וריאנט שנוסה במכשיר הזה', sentTag: 'נשלח', ownTag: 'נוסה כאן', removeLine: 'הסר וריאנט', engineLoad: 'המנוע נטען…', engineOff: 'המנוע לא פועל כאן. עדיין אפשר להזיז כלים.', day: 'יום למסע', summary: 'המשחק', seeLine: 'הראה מה קורה אחר כך', betterLine: 'הוריאנט העדיף', follows: 'ההמשך' };
 // the app's own language where he uses the app, else the phone's
 let lang = null; try { lang = localStorage.getItem('lang'); } catch (e) { /* no storage */ }
 if (lang !== 'he' && lang !== 'en') lang = /^(he|iw)\b/i.test(navigator.language || '') ? 'he' : 'en';
@@ -44,20 +49,42 @@ const mark = (label, cls = 'glab') => { const m = el('i', cls); m.dataset.label 
 const $ = q => root.querySelector(q);
 
 let g = null, board = null, cur = 0, flip = false;
-// of a link with analysis: line (a better line, what follows, or a side line: { fens, sans, uci, k, ... }), the positions' evals, the graph
-let A = null, line = null, ro = null;
+// line: a line on the board (a better line, what follows, a sent line or one of the reader's own: { kind, base, fens, sans, uci, k, ... });
+// of a link with analysis: the positions' evals and the graph (A). own: the reader's lines, kept under ownKey
+let A = null, line = null, ro = null, own = { vars: [], seq: 0 }, ownKey = '';
+const engine = pageEngine({ change: () => { if (g && board) paintEval(); } });
+const known = new Map(); // a position of a line of the reader's own -> what the engine said of it: { line, depth }
+const keyOf = s => { let a = 0x811c9dc5, b = 0x01000193; for (let i = 0; i < s.length; i++) { a = Math.imul(a ^ s.charCodeAt(i), 16777619) >>> 0; b = Math.imul(b ^ s.charCodeAt(i), 2246822519) >>> 0; } return `${a.toString(36)}.${b.toString(36)}.${s.length}`; };
+const keepOwn = () => saveLines(SHARED, ownKey, own.vars);
 function open() {
-  g = read((/[#&]g=([^&]*)/.exec(location.hash) || [])[1] || ''); if (board) board.destroy(); board = null; if (ro) { ro.disconnect(); ro = null; } cur = 0; line = null; A = null; root.textContent = '';
+  const text = (/[#&]g=([^&]*)/.exec(location.hash) || [])[1] || '';
+  g = read(text); engine.stop(); known.clear(); if (board) board.destroy(); board = null; if (ro) { ro.disconnect(); ro = null; } cur = 0; line = null; A = null; root.textContent = '';
   if (!g) { document.title = W.title; root.className = 'gbad'; root.append(el('h1', '', W.bad), el('p', 'soft', W.badSub)); return; }
   for (const k of ['white', 'black']) if (g[k] === 'Coach' || g[k] === 'Bot') g[k] = W[g[k].toLowerCase()]; // (a game against the coach or a bot, js/pgn.js botName)
   flip = g.flip;
   document.title = g.white || g.black ? `${g.white || W.white} – ${g.black || W.black}` : W.title;
+  ownKey = keyOf(text); own = { vars: [], seq: 0 };
+  for (const v of loadLines(SHARED, ownKey, g.fens)) own.vars.push({ id: ++own.seq, ...v });
   if (g.ana) return openAna();
-  root.className = 'gview';
-  const head = heading(), side = el('div', 'gside'), left = el('div', 'gboard');
-  left.append(el('div', 'gwho'), el('div', 'board'), el('div', 'gwho')); side.append(navRow(''), el('p', 'gsay'), moveList(), footer()); side.prepend(head); root.append(left, side);
-  draw();
+  A = { evg: null, anyEv: false, graph: null, keys: [], facts: null };
+  root.className = 'gview gplain';
+  const head = heading(), side = el('div', 'gside'), left = el('div', 'gboard rvwrap noev');
+  left.append(el('div', 'gwho'), el('div', 'board'), el('div', 'gwho'), evRow());
+  side.append(head, navRow(''), el('p', 'gsay'), moveCard(), moveList(), footer(), actions()); root.append(left, side);
+  board = newBoard(g.fens[0]); board.at = '';
+  names(); go(0);
 }
+// the eval bar under the board (a phone, and a plain game)
+function evRow() {
+  const evh = el('div', 'evh'), b = el('div', 'evbar'); b.setAttribute('role', 'img'); evh.append(b); evh.setAttribute('aria-hidden', 'true'); evh.hidden = true;
+  return evh;
+}
+function moveCard() {
+  const card = el('section', 'gmv'); card.setAttribute('aria-live', 'polite'); card.append(el('div', 'gchips'), el('div', 'gsays'));
+  return card;
+}
+// one main button and at most one quiet one
+function actions() { const acts = el('div', 'gacts'); acts.append(but('quiet', W.showLine), but('main', W.nextKey, null, '')); return acts; }
 // opening · date (and the time control of a link with analysis): each left to right, and each on one line
 function heading() {
   const head = el('p', 'ghead note'), tc = g.ana && tcText(g.ana.tc);
@@ -76,7 +103,7 @@ const moveButton = (san, label, cls = 'gmove') => {
   if (label) { b.append(mark(label)); b.setAttribute('aria-label', `${san}, ${W[label]}`); }
   return b;
 };
-// the moves as numbered pairs; a side line stands under the row of the move it leaves
+// the moves as numbered pairs; a side line stands under the row of the move it leaves: the ones sent with the game, then the reader's own
 function moveList() {
   const moves = el('div', 'gmoves'); moves.setAttribute('role', 'group'); moves.setAttribute('aria-label', W.moves);
   const f0 = g.fens[0].split(' '), off = f0[1] === 'b' ? 1 : 0, no0 = parseInt(f0[5], 10) || 1, vars = (g.ana && g.ana.vars) || [], N = g.san.length;
@@ -84,23 +111,27 @@ function moveList() {
     const k = i + off; if (k % 2 === 0 || i === 0) moves.append(el('span', 'gno', `${no0 + Math.floor(k / 2)}.`)); if (i === 0 && off) moves.append(el('span', 'gskip', '…'));
     const b = moveButton(san, g.labels && g.labels[i]); b.dataset.p = i + 1; moves.append(b);
     if (k % 2 === 1 || i === N - 1) { // the row is full
-      const first = Math.max(0, i - (k % 2));
-      vars.forEach((v, j) => { if ((v.at >= first && v.at <= i) || (i === N - 1 && v.at === N)) moves.append(sideRow(v, j)); });
+      const first = Math.max(0, i - (k % 2)), here = v => (v.at >= first && v.at <= i) || (i === N - 1 && v.at === N);
+      vars.forEach((v, j) => { if (here(v)) moves.append(sideRow(v, { v: j })); });
+      for (const v of own.vars) if (here(v)) moves.append(sideRow(v, { o: v.id }));
     }
   });
   return moves;
 }
-function sideRow(v, j) {
-  const row = el('div', 'gvar'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', W.sideLine);
-  row.append(el('span', 'gp', '('));
+// one line, in brackets; `at`: { v: its place among the sent ones } or { o: the reader's own id }
+function sideRow(v, at) {
+  const mine = at.o != null, row = el('div', mine ? 'gvar own' : 'gvar'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', mine ? W.ownLine : W.sideLine);
+  row.append(Object.assign(el('span', 'gtag', mine ? W.ownTag : W.sentTag), { dir: 'auto' }), el('span', 'gp', '('));
   v.moves.forEach((m, i) => {
-    const no = numbered(i ? v.moves[i - 1].fen : g.fens[v.at], ''), b = moveButton(m.san, m.label, 'gvm'); b.dataset.v = j; b.dataset.k = i + 1;
+    const no = numbered(i ? v.moves[i - 1].fen : g.fens[v.at], ''), b = moveButton(m.san, m.label, 'gvm'); Object.assign(b.dataset, at, { k: i + 1 });
     if (i === 0 || no.endsWith('.') && !no.endsWith('...')) b.prepend(el('span', 'gno', no));
     row.append(b);
   });
   row.append(el('span', 'gp', ')'));
   return row;
 }
+// the list again, after a line of the reader's own came or went
+function renderList() { const was = $('.gmoves'), list = moveList(), top = was.scrollTop; was.replaceWith(list); list.scrollTop = top; }
 function footer() {
   const foot = el('div', 'gfoot'), end = g.fens[g.fens.length - 1], pgn = g.startFen ? null : g.san.map((s, i) => (i % 2 ? s : `${i / 2 + 1}. ${s}`)).join(' ');
   const li = el('a', 'glink', W.lichess); li.id = 'li'; li.target = '_blank'; li.rel = 'noopener'; li.href = pgn ? `${LICHESS}/pgn/${encodeURIComponent(pgn)}` : `${LICHESS}/${end.replace(/ /g, '_')}`;
@@ -115,31 +146,18 @@ function who(box, w) {
   const p = point(w); if (clk != null) box.append(ltr(clockText(clk), 'gclk')); if (p) box.append(el('b', `gpt${p === '1' ? ' won' : ''}`, p));
 }
 const names = () => { const [top, bottom] = root.querySelectorAll('.gwho'); who(top, flip); who(bottom, !flip); };
-const newBoard = fen => { const box = $('.board'); box.textContent = ''; return new Board(box, { fen, orientation: flip ? 'b' : 'w', noFlip: true }); };
+// a board that takes a move for the side to move (moved); the labels' layer lies over it
+function newBoard(fen) {
+  const box = $('.board'); box.textContent = '';
+  const b = new Board(box, { fen, orientation: flip ? 'b' : 'w', noFlip: true, onMove: uci => moved(uci) }); b.enable(null);
+  if (g.ana) box.append(el('div', 'rvlayer'));
+  return b;
+}
 
-/* ---------- the plain game ---------- */
-function draw() {
-  if (board) board.destroy();
-  board = newBoard(g.fens[cur]); names(); board.at = cur; if (cur) board.lastMove(g.uci[cur - 1]); show(cur);
-}
-// the board follows `cur`: one move at a time it slides, and fast taps or a held key jump straight to the newest position instead of playing every slide late
-async function follow() {
-  const b = board; if (b.moving) return; b.moving = true;
-  while (b === board && b.at !== cur) { const to = cur, slide = b.at != null && Math.abs(to - b.at) === 1; b.at = to; const done = b.set(g.fens[to], slide); if (to) b.lastMove(g.uci[to - 1]); b.showCheck(); try { await done; } catch (e) { /* the board was closed */ } }
-  b.moving = false;
-}
 function listAt(on) {
   const list = $('.gmoves'), was = list.querySelector('.on'); if (was) { was.classList.remove('on'); was.removeAttribute('aria-current'); }
   if (on) { on.classList.add('on'); on.setAttribute('aria-current', 'true'); list.scrollTop = on.offsetTop - list.offsetTop - list.clientHeight / 2 + on.offsetHeight / 2; } else list.scrollTop = 0; // (only the list moves, never the page)
   if (g.ana) $('.gside').scrollTop = 0; // (a computer's column: the move's card is what is read)
-}
-function show(p) {
-  if (g.ana) return go(p);
-  cur = Math.max(0, Math.min(g.san.length, p)); follow();
-  $('#first').disabled = $('#prev').disabled = cur === 0; $('#nextm').disabled = $('#last').disabled = cur === g.san.length;
-  listAt($(`.gmoves [data-p="${cur}"]`));
-  const say = $('.gsay'), l = cur && g.labels && g.labels[cur - 1]; say.textContent = ''; say.hidden = !g.labels;
-  if (l) say.append(mark(l), ltr(g.san[cur - 1]), ` ${W[l]}`);
 }
 
 /* ---------- the game with its analysis ---------- */
@@ -152,17 +170,13 @@ function openAna() {
     keys: g.labels ? g.labels.map((l, i) => (KEY.includes(l) ? i + 1 : 0)).filter(Boolean) : [],
     facts: { fens: g.fens, san: g.san, uci: g.uci, labels: g.labels, best: a.best, reply: a.reply } };
   root.className = 'gview gana';
-  const left = el('div', 'gboard rvwrap'), bd = el('div', 'rvbd'), evh = el('div', 'evh');
-  const bar = () => { const b = el('div', 'evbar'); b.setAttribute('role', 'img'); return b; };
-  const vbar = bar(); vbar.classList.add('evv'); evh.append(bar()); evh.setAttribute('aria-hidden', 'true'); bd.append(vbar, el('div', 'board'));
-  if (!A.anyEv) { vbar.remove(); evh.hidden = true; }
-  left.append(el('div', 'gwho'), bd, el('div', 'gwho'), evh, navRow('alt'));
-  const side = el('div', 'gside'), card = el('section', 'gmv'); card.setAttribute('aria-live', 'polite');
-  const chips = el('div', 'gchips'), says = el('div', 'gsays'); card.append(chips, says);
-  const acts = el('div', 'gacts'); acts.append(but('quiet', W.showLine), but('main', W.nextKey, null, ''));
-  side.append(summary(), card, heading(), moveList(), ...countsTable(), footer(), acts);
+  const left = el('div', 'gboard rvwrap'), bd = el('div', 'rvbd');
+  const vbar = el('div', 'evbar evv'); vbar.setAttribute('role', 'img'); vbar.hidden = true; bd.append(vbar, el('div', 'board'));
+  left.append(el('div', 'gwho'), bd, el('div', 'gwho'), evRow(), navRow('alt'));
+  const side = el('div', 'gside');
+  side.append(summary(), moveCard(), heading(), moveList(), ...countsTable(), footer(), actions());
   root.append(left, side);
-  board = newBoard(g.fens[0]); board.at = ''; const layer = el('div', 'rvlayer'); $('.board').append(layer);
+  board = newBoard(g.fens[0]); board.at = '';
   ro = new ResizeObserver(() => setTimeout(badge, 0)); ro.observe($('.board'));
   names(); go(0);
 }
@@ -217,43 +231,66 @@ function countsTable() {
 }
 
 // a line on the board: from position `base` (fens[base] of the game), `uci` moves; `from`: where Back to the game returns; ev: the eval of the best
-// play from there (a side line has its own at every move)
-function openLine(kind, base, uci, from, extra = {}, k = 1) {
+// play from there (a sent line has its own at every move)
+function setLine(kind, base, uci, from, extra = {}, k = 1) {
   const c = new Chess(g.fens[base]), fens = [c.fen()], sans = [];
   for (const u of uci) { sans.push(play(c, u)); fens.push(c.fen()); }
-  line = { kind, base, fens, sans, uci, from, k, ...extra }; paint();
+  line = { kind, base, fens, sans, uci, from, k, ...extra };
 }
-const sideOpen = (j, k) => { const v = g.ana.vars[j]; openLine('side', v.at, v.moves.map(m => m.uci), v.at, { j, moves: v.moves }, k); };
+const openLine = (...a) => { setLine(...a); paint(); };
+const setSent = (j, k) => { const v = g.ana.vars[j]; setLine('side', v.at, v.moves.map(m => m.uci), v.at, { j, moves: v.moves }, k); };
+const setOwn = (v, k) => setLine('own', v.at, v.moves.map(m => m.uci), v.at, { id: v.id }, k);
 function go(p) { line = null; cur = Math.max(0, Math.min(g.san.length, p)); paint(); }
 const step = d => { if (!line) return go(cur + d); line.k = Math.max(0, Math.min(line.uci.length, line.k + d)); paint(); };
 const ends = last => { if (!line) return go(last ? g.san.length : 0); line.k = last ? line.uci.length : 0; paint(); };
+
+// a move made on the board: on with what is shown, else into a line that already has it, else a line of the reader's own
+function moved(uci) {
+  if (line && line.k < line.uci.length && sameMove(line.uci[line.k], uci)) line.k++;
+  else {
+    const r = tryMove({ rec: own, sent: (g.ana && g.ana.vars) || [], gameUci: g.uci, gameFens: g.fens, uci, max: SHARED.lines,
+      at: line ? line.base : cur, prefix: line ? line.uci.slice(0, line.k) : [], fen: line ? line.fens[line.k] : g.fens[cur] });
+    if (!r) { board.at = ''; return paint(); } // (the board goes back)
+    if (r.kind === 'game') { line = null; cur = r.at; } else if (r.kind === 'sent') setSent(r.j, r.k); else setOwn(r.v, r.k);
+    if (r.added) { keepOwn(); renderList(); }
+  }
+  engine.retry(); // (a move of the reader's: an engine that failed is tried again)
+  const to = here(); board.at = board.fen() === to.fen ? `${to.key}:${to.n}` : ''; // (the board shows it already: no second slide)
+  paint();
+}
 // where the board is: the position, the move that led there, and a name that says when a slide is one move
 function here() {
-  if (line) return { fen: line.fens[line.k], uci: line.k ? line.uci[line.k - 1] : line.base ? g.uci[line.base - 1] : null, key: `${line.kind}:${line.base}:${line.j || 0}`, n: line.k };
+  if (line) return { fen: line.fens[line.k], uci: line.k ? line.uci[line.k - 1] : line.base ? g.uci[line.base - 1] : null, key: `${line.kind}:${line.base}:${line.j ?? line.id ?? 0}`, n: line.k };
   return { fen: g.fens[cur], uci: cur ? g.uci[cur - 1] : null, key: 'game', n: cur };
 }
-async function follow2() {
+async function follow() {
   const b = board; if (b.moving) return; b.moving = true;
   while (b === board) {
     const to = here(), id = `${to.key}:${to.n}`; if (b.at === id) break;
     const [key, n] = [b.at.slice(0, b.at.lastIndexOf(':')), +b.at.slice(b.at.lastIndexOf(':') + 1)];
-    b.at = id; try { await b.set(to.fen, key === to.key && Math.abs(n - to.n) === 1); } catch (e) { /* the board was closed */ }
+    b.at = id; b.closePromotion(); try { await b.set(to.fen, key === to.key && Math.abs(n - to.n) === 1); } catch (e) { /* the board was closed */ }
   }
   b.moving = false;
   if (b === board) marks();
 }
-// the label of the move on the board: the game's, or a side line's
+// the label of the move on the board: the game's, or a sent line's (a move the reader tried has none)
 function labelHere() {
+  if (!g.ana) return null;
   if (!line) return cur && g.labels ? g.labels[cur - 1] : null;
   return line.kind === 'side' && line.k ? line.moves[line.k - 1].label : null;
 }
 // the last move, the better move's arrow, check and the label's badge, on the position the board now shows
 function marks() {
-  if (!g || !g.ana || !board) return;
+  if (!g || !board) return;
   const p = here(), label = labelHere(); board.clear(); board.showCheck();
   if (!label && p.uci) board.lastMove(p.uci);
-  if (!line && cur) { const best = g.ana.best && g.ana.best[cur - 1]; if (best && (!label || ARROW.includes(label))) board.arrow(best[0], 'good'); }
-  badge();
+  if (g.ana && !line && cur) { const best = g.ana.best && g.ana.best[cur - 1]; if (best && (!label || ARROW.includes(label))) board.arrow(best[0], 'good'); }
+  replyArrow(); badge();
+}
+// the engine's best reply, on a position of a line of the reader's own
+function replyArrow() {
+  const p = here(); if (!line || line.kind !== 'own' || board.moving || board.at !== `${p.key}:${p.n}`) return;
+  const t = tried(), r = t && !t.over && known.get(t.key); board.clearArrows(); if (r) board.arrow(r.line.pv[0], 'good');
 }
 function badge() {
   const layer = $('.board .rvlayer'); if (!layer || !board) return;
@@ -265,33 +302,50 @@ function badge() {
   for (const q of [a, b]) { const h = el('i', 'rvhl'); h.style.cssText = `left:${q.x}px;top:${q.y}px;width:${q.s}px;height:${q.s}px;--c:${col}`; layer.append(h); }
   const m = el('i', 'rvbadge', LABEL_SYM[label]); m.dataset.label = label; m.style.cssText = `left:${b.x + b.s - w - 1}px;top:${b.y + 1}px;width:${w}px;height:${w}px;--c:${col}`; layer.append(m);
 }
+// a position of a line of the reader's own that the reader's move led to (null anywhere else): its key, what the engine is asked, and the result
+// when the game is over there (with the moves that led there: a repetition is over only with them)
+function tried() {
+  if (!line || line.kind !== 'own' || !line.k) return null;
+  const moves = [...g.uci.slice(0, line.base), ...line.uci.slice(0, line.k)], c = new Chess(g.fens[0]);
+  for (const u of moves) play(c, u);
+  const over = !c.isGameOver() ? null : !c.isCheckmate() ? { w: 50, text: '0.0' } : c.turn() === 'w' ? { w: 0, text: '0-1' } : { w: 100, text: '1-0' };
+  return { key: moves.join(' '), pos: { fen: g.fens[0], moves, at: line.fens[line.k] }, over };
+}
+// the engine looks at the position shown when it is the reader's own, and at nothing else
+function think() {
+  const t = tried(); if (!t || t.over) return engine.stop();
+  engine.analyse(t.pos, r => { known.set(t.key, r); const now = tried(); if (board && now && now.key === t.key) paintEval(); });
+}
 // the eval of what the board shows, as the review writes it: { w: White's chances, text } or null
+const evOne = (fen, l) => evShow(evsOf({ fens: [fen], san: [], uci: [] }, [l]), 0);
 function evHere() {
+  const t = tried(); if (t) { const r = !t.over && known.get(t.key); return t.over || (r ? evOne(t.pos.at, r.line) : null); }
   if (!A.anyEv) return null;
   if (!line) return evShow(A.evg, cur);
   if (line.kind !== 'side' || !line.k) return evShow(A.evg, line.base); // (a shown line: the value of best play from where it starts)
-  return evShow(evsOf({ fens: [line.fens[line.k]], san: [], uci: [] }, [line.moves[line.k - 1].ev]), 0);
+  return evOne(line.fens[line.k], line.moves[line.k - 1].ev);
 }
 function chip(fen, san) {
   const n = el('span', 'gmvno'), w = fen.split(' ')[1] === 'w';
   n.append(el('i', `dot ${w ? 'w' : 'b'}`), ltr(numbered(fen, ` ${san}`))); return n;
 }
 function paint() {
-  const N = g.san.length, e = evHere(), wrap = $('.gboard');
-  names(); follow2(); marks();
-  wrap.style.setProperty('--w', (e ? e.w : 50).toFixed(1) + '%'); wrap.classList.toggle('rvflip', flip); wrap.classList.toggle('noev', !e); // (a position never searched: no bar, not a level one)
+  const N = g.san.length, wrap = $('.gboard');
+  names(); follow(); marks();
+  wrap.classList.toggle('rvflip', flip);
   $('#first').disabled = $('#prev').disabled = line ? line.k === 0 : cur === 0;
   $('#nextm').disabled = $('#last').disabled = line ? line.k === line.uci.length : cur === N;
-  // the move: its chip, its label, the eval, and what is said about it
-  const chips = $('.gchips'), says = $('.gsays'), label = labelHere(); chips.textContent = ''; says.textContent = '';
-  if (line ? line.k : cur) chips.append(line ? chip(line.fens[line.k - 1], line.sans[line.k - 1]) : chip(g.fens[cur - 1], g.san[cur - 1]));
-  if (label) { const l = el('span', 'gmvlab', W[label]); l.dataset.label = label; l.style.setProperty('--c', `var(--lb-${label})`); chips.append(l); }
-  if (e && chips.childNodes.length) {
-    const n = el('bdi', 'gevn', e.text); n.dir = 'ltr'; n.dataset.adv = /^(-|0-1)/.test(e.text) ? 'b' : /^\+?0\.0$/.test(e.text) ? 'eq' : 'w'; if (/M\d/.test(e.text)) n.dataset.mate = '1'; chips.append(n);
+  // the move: its chip, its label, the eval (paintEval), and what is said about it. A plain game says its labels in a line of their own
+  const chips = $('.gchips'), says = $('.gsays'), label = labelHere(), say = $('.gsay'); chips.textContent = ''; says.textContent = '';
+  if (say) {
+    const l = !line && cur && g.labels && g.labels[cur - 1]; say.textContent = ''; say.hidden = !g.labels || !!line;
+    if (l) say.append(mark(l), ltr(g.san[cur - 1]), ` ${W[l]}`);
   }
-  if (line) says.append(lineText());
+  if (line ? line.k : cur && g.ana) chips.append(line ? chip(line.fens[line.k - 1], line.sans[line.k - 1]) : chip(g.fens[cur - 1], g.san[cur - 1]));
+  if (label) { const l = el('span', 'gmvlab', W[label]); l.dataset.label = label; l.style.setProperty('--c', `var(--lb-${label})`); chips.append(l); }
+  if (line) says.append(lineText(), Object.assign(el('p', 'gengine'), { hidden: true }));
   $('.gmv').classList.toggle('empty', !chips.childNodes.length && !line);
-  const about = !line && cur ? sentences(lang, A.facts, cur - 1) : [];
+  const about = g.ana && !line && cur ? sentences(lang, A.facts, cur - 1) : [];
   for (const s of about) {
     const p = el('p', `gsaid g${s.kind}`); for (const x of s.parts) p.append(typeof x === 'string' ? x : ltr(x.m)); says.append(p);
     if (s.kind === 'allows') { // the line that proves it: a tap plays it on the board
@@ -300,16 +354,34 @@ function paint() {
     }
   }
   // the list and the graph
-  listAt(line ? (line.kind === 'side' ? $(`.gmoves [data-v="${line.j}"][data-k="${line.k}"]`) : $(`.gmoves [data-p="${line.from}"]`)) : $(`.gmoves [data-p="${cur}"]`));
+  listAt(!line ? $(`.gmoves [data-p="${cur}"]`) : line.kind === 'side' ? $(`.gmoves [data-v="${line.j}"][data-k="${line.k}"]`) : line.kind === 'own' ? $(`.gmoves [data-o="${line.id}"][data-k="${line.k}"]`) : $(`.gmoves [data-p="${line.from}"]`));
   const gc = $('.gcur'); if (gc) gc.style.left = ((line ? line.from : cur) / Math.max(1, N) * 100).toFixed(2) + '%';
-  // one main button and at most one quiet one
-  const q = $('#quiet'), best = !line && cur && g.ana.best && g.ana.best[cur - 1];
-  q.hidden = !line && !(best && (!label || ARROW.includes(label))); q.textContent = line ? W.toGame : W.showLine;
-  const m = $('#main'), next = nextKey(); m.hidden = !A.keys.length; m.textContent = next == null ? W.toStart : W.nextKey;
+  // one main button and at most one quiet one: in a line, back to the game (and away with a line of the reader's own)
+  const q = $('#quiet'), m = $('#main'), best = g.ana && !line && cur && g.ana.best && g.ana.best[cur - 1];
+  if (line) { q.hidden = line.kind !== 'own'; q.textContent = W.removeLine; m.hidden = false; m.textContent = W.toGame; }
+  else { q.hidden = !(best && (!label || ARROW.includes(label))); q.textContent = W.showLine; const next = nextKey(); m.hidden = !A.keys.length; m.textContent = next == null ? W.toStart : W.nextKey; }
+  if (!g.ana) $('.gacts').hidden = !line;
+  root.classList.toggle('gin', !!line);
+  think(); paintEval();
+}
+// what changes when the engine says something: the bar, the eval chip, a few words while there is none, the arrow. (The board's other marks are
+// left alone: a piece may be picked up.)
+function paintEval() {
+  const e = evHere(), wrap = $('.gboard'), chips = $('.gchips'), t = tried();
+  // (a position never searched has no bar, not a level one; a plain game shows the bar's place only in a line of the reader's own)
+  wrap.style.setProperty('--w', (e ? e.w : 50).toFixed(1) + '%'); wrap.classList.toggle('noev', !e);
+  for (const bar of wrap.querySelectorAll('.evh, .evv')) bar.hidden = !(A.anyEv || e || (line && line.kind === 'own'));
+  const was = chips.querySelector('.gevn'); if (was) was.remove();
+  if (e && chips.childNodes.length) {
+    const n = el('bdi', 'gevn', e.text); n.dir = 'ltr'; n.dataset.adv = /^(-|0-1)/.test(e.text) ? 'b' : /^\+?0\.0$/.test(e.text) ? 'eq' : 'w'; if (/M\d/.test(e.text)) n.dataset.mate = '1'; chips.append(n);
+  }
+  const note = $('.gengine');
+  if (note) { const state = t && !t.over && !e ? engine.state() : ''; note.textContent = state === 'failed' ? W.engineOff : state === 'loading' ? W.engineLoad : ''; note.hidden = !note.textContent; }
+  replyArrow();
 }
 // the line on the board, so that it is clear this is not the game: its name and its moves, the ones played so far in bold
 function lineText() {
-  const p = el('p', 'gline'), name = { best: W.betterLine, reply: W.follows, side: W.sideLine }[line.kind], moves = el('bdi', 'gpv'); moves.dir = 'ltr';
+  const p = el('p', 'gline'), name = { best: W.betterLine, reply: W.follows, side: W.sideLine, own: W.ownLine }[line.kind], moves = el('bdi', 'gpv'); moves.dir = 'ltr';
   line.sans.forEach((san, i) => { const t = i && line.fens[i].split(' ')[1] === 'b' ? san : numbered(line.fens[i], san); moves.append(el(i < line.k ? 'b' : 'span', '', t), ' '); });
   p.append(el('span', 'soft', `${name}: `), moves); return p;
 }
@@ -319,29 +391,27 @@ const toBoard = () => { if ($('.gboard').getBoundingClientRect().top < 0) window
 
 const turn = () => {
   flip = !flip;
-  if (!g.ana) return draw();
-  board.destroy(); board = newBoard(here().fen); board.at = `${here().key}:${here().n}`; const layer = el('div', 'rvlayer'); $('.board').append(layer); paint();
+  board.destroy(); board = newBoard(here().fen); board.at = `${here().key}:${here().n}`; paint();
 };
 root.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || !g) return;
-  if (b.dataset.p) { show(+b.dataset.p); if (g.ana) toBoard(); return; }
-  if (b.dataset.v) { sideOpen(+b.dataset.v, +b.dataset.k); return toBoard(); }
+  if (b.dataset.p) { go(+b.dataset.p); if (g.ana) toBoard(); return; }
+  if (b.dataset.v) { setSent(+b.dataset.v, +b.dataset.k); paint(); return toBoard(); }
+  if (b.dataset.o) { setOwn(own.vars.find(v => v.id === +b.dataset.o), +b.dataset.k); paint(); return toBoard(); }
   if (b.id === 'flip') return turn();
-  if (g.ana) {
-    if (b.id === 'quiet') return line ? go(line.from) : openLine('best', cur - 1, g.ana.best[cur - 1], cur);
-    if (b.id === 'proof') return openLine('reply', cur, g.ana.reply[cur - 1].slice(0, sentences(lang, A.facts, cur - 1)[0].line.pv.length), cur);
-    if (b.id === 'main') { const n = nextKey(); go(n == null ? 0 : n); return toBoard(); }
-    return ({ first: () => ends(false), prev: () => step(-1), nextm: () => step(1), last: () => ends(true) }[b.id] || (() => {}))();
+  if (b.id === 'quiet') {
+    if (!line) return openLine('best', cur - 1, g.ana.best[cur - 1], cur);
+    const { id, from } = line; removeVar(own, id); keepOwn(); renderList(); return go(from);
   }
-  ({ first: () => show(0), prev: () => show(cur - 1), nextm: () => show(cur + 1), last: () => show(g.san.length) }[b.id] || (() => {}))();
+  if (b.id === 'proof') return openLine('reply', cur, g.ana.reply[cur - 1].slice(0, sentences(lang, A.facts, cur - 1)[0].line.pv.length), cur);
+  if (b.id === 'main') { if (line) return go(line.from); const n = nextKey(); go(n == null ? 0 : n); return toBoard(); }
+  ({ first: () => ends(false), prev: () => step(-1), nextm: () => step(1), last: () => ends(true) }[b.id] || (() => {}))();
 });
 window.addEventListener('keydown', e => {
-  if (!g || e.ctrlKey || e.metaKey || e.altKey || (g.ana && !board)) return;
-  const ana = !!g.ana;
-  const f = { ArrowLeft: () => (ana ? step(-1) : show(cur - 1)), ArrowRight: () => (ana ? step(1) : show(cur + 1)), Home: () => (ana ? ends(false) : show(0)), End: () => (ana ? ends(true) : show(g.san.length)), f: turn,
-    Escape: ana && line ? () => go(line.from) : null }[e.key];
+  if (!g || !board || e.ctrlKey || e.metaKey || e.altKey) return;
+  const f = { ArrowLeft: () => step(-1), ArrowRight: () => step(1), Home: () => ends(false), End: () => ends(true), f: turn, Escape: line ? () => go(line.from) : null }[e.key];
   if (f) { e.preventDefault(); f(); }
 });
 window.addEventListener('hashchange', open);
 open();
-window.__game = () => ({ cur, n: g && g.san.length, flip, fen: board && board.fen(), ...(g && g.ana ? { ana: true, line: line && { kind: line.kind, k: line.k }, keys: A && A.keys } : {}) }); // (the automated tests)
+window.__game = () => ({ cur, n: g && g.san.length, flip, fen: board && board.fen(), line: line && { kind: line.kind, k: line.k, base: line.base }, own: own.vars.length, engine: engine.state(), busy: engine.busy(), ...(g && g.ana ? { ana: true, keys: A && A.keys } : {}) }); // (the automated tests)

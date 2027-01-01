@@ -99,3 +99,21 @@ main.gana{--bw:min(100%,max(260px,calc(100svh - 400px)),720px);padding:8px 16px 
   .gana .gmoves{max-height:none;overflow:visible}
   .gacts{margin:auto 0 0;padding:10px 0 4px}
 }
+
+/* the reader's own lines (moves made on the board, js/gamepage.js): told apart from the sent ones by their edge and their tag */
+.gtag{color:var(--soft);font-size:calc(14px*var(--desk-scale,1));padding-inline-end:6px}
+.gvar.own{border-inline-start-style:dashed;border-inline-start-color:var(--acc)}
+.gengine{margin:8px 0 0;font-size:calc(14px*var(--desk-scale,1));color:var(--soft)}
+.gengine[hidden],.gacts[hidden],.gana .gboard .evv[hidden]{display:none}
+/* a plain game looks as it did until a move is tried: then the eval bar under the board, the move's card and the buttons */
+.gplain .gboard .evh{padding:4px 0 8px;width:min(100%,calc(100svh - 330px),720px);min-width:min(100%,250px);margin:0 auto;display:flex}
+.gplain .gboard .evh[hidden]{display:none}
+.gplain .gboard .evh .evbar{height:6px}
+.gplain .gboard.noev .evbar{visibility:hidden}
+.gplain .gmv{margin:0 0 12px}
+.gplain .gacts{margin-top:8px}
+@media (min-width:900px){
+  .gplain .gboard .evh{width:min(100%,calc(100vh - 120px))}
+  .gplain .gacts{margin:8px 0 0;padding:8px 0 0}
+  .gplain.gin .gmoves{max-height:min(40vh,440px)}
+}

@@ -188,6 +188,8 @@ export class Board {
     this.busy = run.catch(() => {}); return run;
   }
   clear() { this.cb.removeArrows(); this.cb.removeMarkers(); }
+  // an open promotion dialog is put away (the screen is moving to another position)
+  closePromotion() { const d = this.cb.getExtension(PromotionDialog); if (d && d.isPromotionDialogShown()) d.setDisplayState('hidden'); }
   arrow(uci, kind = 'good') { if (uci) this.cb.addArrow(ARROWS[kind] || ARROW_TYPE.success, uci.slice(0, 2), uci.slice(2, 4)); }
   mark(sq, kind = 'hint') { this.cb.addMarker(MK[kind] || MK.hint, sq); }
   clearArrows() { this.cb.removeArrows(); }
@@ -280,7 +282,8 @@ export class Board {
       this.clearSelection();
       const promo = moves.find(m => m.promotion);
       const finish = piece => {
-        const mv = this.chess.move({ from: ev.squareFrom, to: ev.squareTo, promotion: piece || 'q' });
+        let mv; // (the position may have been changed under an open promotion dialog: then the move is dropped)
+        try { mv = this.chess.move({ from: ev.squareFrom, to: ev.squareTo, promotion: piece || 'q' }); } catch (e) { this.cb.setPosition(this.chess.fen(), false); return; }
         this.busy = Promise.resolve(this.cb.setPosition(this.chess.fen(), true)).catch(() => {});
         this.lastMove(mv.lan); this.showCheck();
         if (this.onMove) this.onMove(mv.lan, mv.san, mv);

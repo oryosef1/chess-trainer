@@ -3,6 +3,9 @@
 // keys step through the game; the labels; no sideways scroll; no word of the app's sign-in; a cut link says so; a name with HTML in it stays text.
 // A link with the analysis (view.html): how it ended, both accuracies, the graph; on a move the label on the board, the eval, what is said and the better move's
 // line; key moments; side lines; the counts; one main and one quiet button; four text sizes; also on a 360x640 phone.
+// Trying moves (both kinds of link): a move by tap and by drag opens a line of the reader's own with the engine's eval and reply; a line in a line;
+// the game's own move steps on; a promotion asks; Remove; Back to the game; the lines are there after a reload; the engine is asked for only after
+// the first such move, runs with no isolation headers and no service worker (and with one), and the board works when it cannot be loaded.
 //   CT_E2E=gamelink npm run e2e      (shots: e2e/shots/gamelink-{phone,computer}-{en,he}.png, gameview-*.png)
 import { readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
@@ -48,6 +51,8 @@ export async function gamelink({ url, browser }) {
     check(`${tag}: no errors`, errs.list.length === 0, errs.list.join(' | ')); await ctx.close();
   }
   await analysis({ url, browser, check });
+  await trying({ url, browser, check });
+  await blocked({ url, browser, check });
   return fails;
 }
 
@@ -101,15 +106,15 @@ async function analysis({ url, browser, check }) {
     check(`${tag}: on a bad move: its chip, label and eval, the label on the board, what is allowed and the better move`, s.cur === p && (await text('.gchips')).includes(g.san[p - 1]) && await page.locator(`.board .rvbadge[data-label=${L}]`).count() === 1 && await page.locator('.board .rvhl').count() === 2 && await page.locator('.gsaid').count() === sentences(lang, F, p - 1).length && await page.locator('#quiet:visible').count() === 1, `${s.cur} ${p} ${words}`);
     await layout('bad move'); await shot(page, `gameview-${view}-${lang}-${scheme}-bad`);
     if (narrow) check(`${tag}: on the first screen of a phone: the start of what is said`, await page.evaluate(() => document.querySelector('.gsaid').getBoundingClientRect().top + 20 < document.querySelector('.gacts').getBoundingClientRect().top), words);
-    s = await tap('#quiet'); check(`${tag}: Show line plays the better move`, !!s.line && s.line.kind === 'best' && s.line.k === 1 && s.fen !== F.fens[p - 1] && s.fen !== F.fens[p] && (await text('#quiet')) === (he ? 'חזרה למשחק' : 'Back to the game'), JSON.stringify(s));
+    s = await tap('#quiet'); check(`${tag}: Show line plays the better move`, !!s.line && s.line.kind === 'best' && s.line.k === 1 && s.fen !== F.fens[p - 1] && s.fen !== F.fens[p] && (await text('#main')) === (he ? 'חזרה למשחק' : 'Back to the game') && await page.locator('#quiet:visible').count() === 0, JSON.stringify(s));
     if (F.best[p - 1].length > 1) { s = await tap('#nextm'); check(`${tag}: ▶ steps along the line`, s.line.k === 2, JSON.stringify(s)); }
     await layout('line'); await shot(page, `gameview-${view}-${lang}-${scheme}-line`);
-    s = await tap('#quiet'); check(`${tag}: Back to the game returns to the move`, !s.line && s.cur === p, JSON.stringify(s));
+    s = await tap('#main'); check(`${tag}: Back to the game returns to the move`, !s.line && s.cur === p, JSON.stringify(s));
     s = await tap('#proof'); check(`${tag}: a tap on what follows plays the reply`, !!s.line && s.line.kind === 'reply' && s.line.k === 1, JSON.stringify(s));
     await page.keyboard.press('Escape'); await wait(); s = await st(); check(`${tag}: Esc returns too`, !s.line && s.cur === p);
     await page.locator('.gvm[data-k="1"]').click(); await wait(); s = await st(); check(`${tag}: a tap on a side line shows it`, !!s.line && s.line.kind === 'side' && await page.locator('.board .rvbadge[data-label=good]').count() === 1, JSON.stringify(s));
     await layout('side line');
-    await page.keyboard.press('End'); await wait(); await tap('#quiet');
+    await page.keyboard.press('End'); await wait(); await tap('#main');
     await page.keyboard.press('End'); await wait(); s = await st(); check(`${tag}: End is the last position`, s.cur === g.san.length && s.fen === F.fens.at(-1), JSON.stringify(s));
     await layout('end'); await shot(page, `gameview-${view}-${lang}-${scheme}-end`);
     await page.evaluate(() => { const r = document.querySelector('#graph'); r.scrollIntoView({ block: 'center' }); }); await wait();
@@ -127,5 +132,159 @@ async function analysis({ url, browser, check }) {
     await page.goto(link.replace('view.html', 'game.html')); await page.waitForFunction(() => window.__game && window.__game().ana, null, { timeout: 15000 });
     check(`${tag}: game.html opens it too`, await page.locator('.gsum').count() === 1);
     check(`${tag}: no errors`, errs.list.length === 0, errs.list.join(' | ')); await ctx.close();
+  }
+}
+
+/* ---------- trying moves on the page ---------- */
+// a legal move of `fen` (uci) that is none of `not`: the first pawn or piece move that takes nothing, in a fixed order; skip: the n-th such one
+const other = (fen, not = [], skip = 0) => new Chess(fen).moves({ verbose: true }).filter(m => !m.captured && !m.promotion && !not.includes(m.from + m.to)).sort((a, b) => (a.lan < b.lan ? -1 : 1))[skip].lan;
+const after = (fen, u) => { const c = new Chess(fen); c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); return c.fen(); };
+const VIEWS = { phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, small: { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, computer: { viewport: { width: 1280, height: 800 } } };
+
+// a page of the shared game with the ways a reader acts on it
+async function reader(browser, opts) {
+  const ctx = await browser.newContext({ serviceWorkers: 'block', ...opts });
+  await ctx.route(/api\.chess\.com|lichess\.org/, r => r.abort());
+  const page = await ctx.newPage(), errs = errors(page), asked = []; page.on('request', r => asked.push(r.url()));
+  const phone = !!opts.hasTouch;
+  const wait = (ms = 450) => page.waitForTimeout(ms), st = () => page.evaluate(() => window.__game());
+  const ready = () => page.waitForFunction(() => window.__game && window.__game().n && document.querySelector('.board svg [data-piece]'), null, { timeout: 15000 }).then(() => wait(500));
+  const at = async sq => { await page.evaluate(() => scrollTo(0, 0)); return page.evaluate(q => { const r = document.querySelector(`.board rect[data-square="${q}"]`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sq); };
+  const tapSq = async sq => { const p = await at(sq); if (phone) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y); await wait(120); };
+  const move = async u => { await tapSq(u.slice(0, 2)); await tapSq(u.slice(2, 4)); await wait(); return st(); };
+  // a real drag: a finger (the browser's own touch events) or the mouse
+  const drag = async u => {
+    const a = await at(u.slice(0, 2)), b = await at(u.slice(2, 4)), pts = Array.from({ length: 9 }, (_, i) => ({ x: a.x + (b.x - a.x) * i / 8, y: a.y + (b.y - a.y) * i / 8 }));
+    if (phone) {
+      const c = await ctx.newCDPSession(page);
+      await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pts[0]] });
+      for (const q of pts.slice(1)) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [q] }); await wait(30); }
+      await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await c.detach();
+    } else { await page.mouse.move(a.x, a.y); await page.mouse.down(); for (const q of pts.slice(1)) { await page.mouse.move(q.x, q.y); await wait(20); } await page.mouse.up(); }
+    await wait(); return st();
+  };
+  const press = async s => { await page.click(s); await wait(); return st(); };
+  const text = s => page.evaluate(q => document.querySelector(q)?.innerText.replace(/\s+/g, ' ').trim() || '', s);
+  const evalShown = () => page.waitForFunction(() => document.querySelector('.gevn') && !window.__game().busy, null, { timeout: 30000 }).then(() => true, () => false);
+  const engineAsked = () => asked.filter(u => /\/engine\//.test(u));
+  return { ctx, page, errs, asked, engineAsked, wait, st, ready, tapSq, move, drag, press, text, evalShown };
+}
+// the buttons of a line: on the screen, 44 px, whole, one main and at most one quiet; nothing sideways; the eval and the tags whole
+const inLine = page => page.evaluate(() => {
+  const vis = e => e.getClientRects().length > 0, b = [...document.querySelectorAll('.gacts button')].filter(vis);
+  return { sw: document.documentElement.scrollWidth - document.documentElement.clientWidth, n: b.length, main: b.filter(x => !x.className).length,
+    on: b.every(x => { const r = x.getBoundingClientRect(); return r.bottom <= innerHeight + 1 && r.top >= 0; }), h: Math.min(44, ...b.map(x => x.getBoundingClientRect().height)),
+    cut: [...b, ...document.querySelectorAll('.gevn,.gmvno,.gtag,.gengine')].filter(e => vis(e) && (e.scrollWidth > e.clientWidth + 1 && e.clientWidth)).map(e => e.className || e.id) };
+});
+
+async function trying({ url, browser, check }) {
+  const { g, a, F, p } = analysed();
+  const headers = [['White', 'club_player_white'], ['Black', 'black-player'], ['Date', '2026.12.21'], ['Result', '*']];
+  const full = gameLink({ headers, san: g.san, labels: a.labels, ana: a.ana }, url + '/'), plain = gameLink({ headers, san: g.san, labels: a.labels }, url + '/');
+  const runs = process.env.CT_TRY ? [process.env.CT_TRY.split('-')] : ['phone', 'computer'].flatMap(v => ['en', 'he'].flatMap(l => ['dark', 'light'].flatMap(s => ['ana', 'plain'].map(k => [v, l, s, k])))).concat([['small', 'en', 'dark', 'ana'], ['small', 'he', 'light', 'plain']]);
+  for (const [view, lang, scheme, kind] of runs) {
+    const tag = `try-${view}-${lang}-${scheme}-${kind}`, he = lang === 'he', link = kind === 'ana' ? full : plain, shots = view !== 'small';
+    const R = await reader(browser, { ...VIEWS[view], locale: he ? 'he-IL' : 'en-US', colorScheme: scheme }), { page, errs, st, move, drag, press, text, wait } = R;
+    await page.goto(link); await R.ready();
+    check(`${tag}: opening the page asks for no engine`, !R.engineAsked().length && (await st()).engine === 'off', R.engineAsked().join(' '));
+    // the game's own move on the board just steps on
+    let s = await move(F.uci[0]); check(`${tag}: the game's own move steps on, no line`, s.cur === 1 && !s.line && !s.own && s.fen === F.fens[1] && !R.engineAsked().length, JSON.stringify(s));
+    for (let i = 1; i < 4; i++) s = await move(F.uci[i]);
+    if (shots) await shot(page, `share-${tag}-1-before`);
+    // another move by tap: a line of the reader's own, and the engine
+    const fen4 = F.fens[4], u1 = other(fen4, [F.uci[4].slice(0, 4)], 3), f1 = after(fen4, u1), t0 = Date.now();
+    s = await move(u1);
+    check(`${tag}: a tap move that is not the game's opens a line of the reader's own`, s.line?.kind === 'own' && s.line.k === 1 && s.line.base === 4 && s.own === 1 && s.fen === f1 && await page.locator('.gvar.own').count() === 1, JSON.stringify(s));
+    const got = await R.evalShown(), ms = Date.now() - t0;
+    check(`${tag}: the engine answers: an eval chip, the eval bar and the best reply as an arrow`, got && await page.locator('.gboard:not(.noev) .evbar:visible').count() === 1 && await page.locator('.board g.arrow.ar-good').count() === 1 && /^([+-]?\d+\.\d|-?M\d+)$/.test(await text('.gevn')), `${ms} ms ${await text('.gchips')}`);
+    const iso = await page.evaluate(() => [self.crossOriginIsolated, typeof SharedArrayBuffer]);
+    check(`${tag}: with no isolation headers and no service worker; only the small one-thread engine, no app, no database`, iso[0] === false && iso[1] === 'undefined' && R.engineAsked().every(u => /stockfish-19-lite-single\.(js|wasm)/.test(u)) && !R.asked.some(u => /js\/app\.js|js\/engine\.js|firebase|firestore/.test(u)), JSON.stringify([iso, R.engineAsked()]));
+    check(`${tag}: the main button is Back to the game, the quiet one removes the line`, (await text('#main')) === (he ? 'חזרה למשחק' : 'Back to the game') && (await text('#quiet')) === (he ? 'הסר וריאנט' : 'Remove line') && (await text('p.gline')).startsWith(he ? 'וריאנט שנוסה' : 'A line tried on this device') && (await text('.gvar.own .gtag')) === (he ? 'נוסה כאן' : 'Tried here'), await text('.gsays'));
+    let b = await inLine(page); check(`${tag}: in a line: buttons on the screen, 44 px, whole; no sideways scroll; nothing cut`, b.sw <= 0 && b.on && b.h >= 44 && b.main === 1 && b.n === 2 && !b.cut.length, JSON.stringify(b));
+    if (shots) { await page.evaluate(() => scrollTo(0, 0)); await shot(page, `share-${tag}-2-line`); }
+    // the other side answers by drag; the page does not scroll under the finger
+    const u2 = other(f1, [], 1), f2 = after(f1, u2);
+    s = await drag(u2);
+    check(`${tag}: a drag goes on with the line, and the page does not scroll`, s.line?.kind === 'own' && s.line.k === 2 && s.own === 1 && s.fen === f2 && await page.evaluate(() => scrollY) === 0, JSON.stringify(s));
+    // another move inside the line makes another line
+    s = await press('#prev'); check(`${tag}: ◀ steps back in the line`, s.line?.k === 1 && s.fen === f1, JSON.stringify(s));
+    const u3 = other(f1, [u2.slice(0, 4)], 4); s = await move(u3);
+    check(`${tag}: another move inside a line makes another line`, s.own === 2 && s.line.k === 2 && s.fen === after(f1, u3) && await page.locator('.gvar.own').count() === 2, JSON.stringify(s));
+    await R.evalShown();
+    if (shots) { await page.evaluate(() => scrollTo(0, 0)); await shot(page, `share-${tag}-3-inline`); if (kind === 'ana' && view === 'phone') { await page.evaluate(() => document.querySelector('.gvar.own').scrollIntoView({ block: 'center' })); await wait(); await shot(page, `share-${tag}-3-list`); await page.evaluate(() => scrollTo(0, 0)); } }
+    s = await press('#prev'); s = await move(u2); check(`${tag}: a move a line already has goes into it`, s.own === 2 && s.line.k === 2 && s.fen === f2, JSON.stringify(s));
+    // back to the game
+    s = await press('#main'); check(`${tag}: Back to the game returns to the move the line left, and the search stops`, !s.line && s.cur === 4 && s.fen === fen4 && !s.busy, JSON.stringify(s));
+    if (shots) { await page.evaluate(() => scrollTo(0, 0)); await shot(page, `share-${tag}-4-back`); }
+    // a reload keeps them; nothing of the engine until a line is shown
+    R.asked.length = 0; await page.reload(); await R.ready();
+    s = await st(); check(`${tag}: after a reload the lines are there, told apart, and no engine is asked for`, s.own === 2 && await page.locator('.gvar.own').count() === 2 && s.cur === 0 && !R.engineAsked().length, JSON.stringify(s));
+    await page.locator('.gvar.own').first().locator('.gvm[data-k="2"]').click(); await wait(); s = await st();
+    check(`${tag}: a tap on a kept line shows it, with the eval`, s.line?.kind === 'own' && s.line.k === 2 && s.fen === f2 && await R.evalShown(), JSON.stringify(s));
+    s = await press('#quiet'); check(`${tag}: Remove takes that line away and goes back`, s.own === 1 && !s.line && s.cur === 4 && await page.locator('.gvar.own').count() === 1, JSON.stringify(s));
+    await page.reload(); await R.ready(); s = await st(); check(`${tag}: and it stays away`, s.own === 1, JSON.stringify(s));
+    // a sent line and a shown line: the reader's move off them starts a line of the reader's own; they stay as they were
+    if (kind === 'ana') {
+      const sent = await page.locator('.gvar:not(.own)').innerText();
+      await page.locator('.gvar:not(.own) .gvm[data-k="1"]').click(); await wait(); s = await st();
+      check(`${tag}: a sent line has no Remove`, s.line?.kind === 'side' && await page.locator('#quiet:visible').count() === 0 && (await text('#main')) === (he ? 'חזרה למשחק' : 'Back to the game'), JSON.stringify(s));
+      s = await move(other(s.fen, [], 2));
+      check(`${tag}: a move off a sent line is a line of the reader's own with the sent move first`, s.line?.kind === 'own' && s.line.k === 2 && s.line.base === 8 && s.own === 2 && await page.locator('.gvar:not(.own)').innerText() === sent, JSON.stringify(s));
+      await press('#main');
+      await page.locator(`.gmove[data-p="${p}"]`).click(); await wait(); await press('#quiet'); s = await st(); const bf = s.fen;
+      s = await move(other(bf, F.best[p - 1].map(u => u.slice(0, 4)), 1));
+      check(`${tag}: a move off a shown line is a line of the reader's own`, s.line?.kind === 'own' && s.line.k === 2 && s.line.base === p - 1 && s.own === 3, JSON.stringify(s));
+      await page.keyboard.press('Escape'); await wait(); s = await st(); check(`${tag}: Esc returns`, !s.line && s.cur === p - 1, JSON.stringify(s));
+    }
+    await page.evaluate(() => scrollTo(0, 0));
+    const was = (await st()).fen; s = await press('#flip'); s = await move(other(was, [F.uci[s.cur]?.slice(0, 4) || ''], 0));
+    check(`${tag}: on a turned board a move still works`, s.line?.kind === 'own' && s.fen !== was, JSON.stringify(s));
+    check(`${tag}: no errors`, errs.list.length === 0, errs.list.join(' | ')); await R.ctx.close();
+  }
+  await promotion({ url, browser, check });
+  await installed({ url, browser, check, link: full, F });
+}
+
+async function promotion({ url, browser, check }) {
+  const link = gameLink({ headers: [['White', 'A'], ['Black', 'B'], ['Result', '*']], startFen: '7k/P7/8/8/8/8/8/K7 w - - 0 1', san: ['Kb2', 'Kg7'] }, url + '/');
+  for (const view of ['phone', 'computer']) {
+    const R = await reader(browser, VIEWS[view]), { page, st, wait } = R, tag = `try-promotion-${view}`;
+    await page.goto(link); await R.ready();
+    await R.tapSq('a7'); await R.tapSq('a8'); await wait();
+    let s = await st(); check(`${tag}: a promotion asks for the piece`, !s.line && await page.locator('.promotion-dialog-button-group').count() === 4, JSON.stringify(s));
+    const box = await page.locator('.promotion-dialog-button[data-piece="wn"]').boundingBox(); if (view === 'phone') await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); else await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await wait(700); s = await st();
+    check(`${tag}: the piece asked for is the one in the line, and the engine answers`, s.line?.kind === 'own' && s.fen.startsWith('N6k/') && /a8=N/.test(await R.text('.gvar.own')) && await R.evalShown(), `${s.fen} ${await R.text('.gvar.own')}`);
+    await R.press('#main'); await R.tapSq('a7'); await R.tapSq('a8'); await wait(); await page.keyboard.press('ArrowRight'); await wait();
+    await page.click('#nextm'); await wait(); s = await st();
+    check(`${tag}: a step made while the dialog is open puts it away`, s.cur === 1 && await page.locator('.promotion-dialog-button-group').count() === 0, JSON.stringify(s));
+    check(`${tag}: no errors`, R.errs.list.length === 0, R.errs.list.join(' | ')); await R.ctx.close();
+  }
+}
+
+// the app installed on the device: its service worker adds the isolation headers and serves the engine from its cache
+async function installed({ url, browser, check, link, F }) {
+  const R = await reader(browser, { ...VIEWS.phone, serviceWorkers: 'allow' }), { page, st } = R;
+  await page.goto(`${url}/manifest.json`);
+  await page.evaluate(async () => { await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise(r => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true })); });
+  await page.goto(link); await R.ready();
+  const s = await R.move(other(F.fens[0], [F.uci[0].slice(0, 4)], 2));
+  check('try-installed: with the app\'s service worker the engine answers too', s.line?.kind === 'own' && await R.evalShown() && await page.evaluate(() => !!navigator.serviceWorker.controller), JSON.stringify(await st()));
+  await R.ctx.close();
+}
+
+// the engine's files cannot be fetched (no network, a blocker): the board still works and the page says so
+async function blocked({ url, browser, check }) {
+  const link = gameLink({ headers: [['White', 'A'], ['Black', 'B'], ['Result', '*']], san: SAN }, url + '/'), G = read(link.split('#g=')[1]);
+  for (const [what, re, lang] of [['all of it', /\/engine\//, 'en'], ['the wasm', /\.wasm$/, 'he']]) {
+    const R = await reader(browser, { ...VIEWS.phone, locale: lang === 'he' ? 'he-IL' : 'en-US' }), { page, st, text } = R, tag = `try-blocked (${what})`;
+    await R.ctx.route(re, r => r.abort()); await page.goto(link); await R.ready();
+    let s = await R.move(other(G.fens[0], [G.uci[0].slice(0, 4)], 2));
+    const said = await page.waitForFunction(() => window.__game().engine === 'failed', null, { timeout: 25000 }).then(() => true, () => false);
+    check(`${tag}: the line is there and the page says the engine cannot run`, said && s.line?.kind === 'own' && (await text('.gengine')).startsWith(lang === 'he' ? 'המנוע לא פועל' : 'The engine can’t run'), await text('.gsays'));
+    if (what === 'all of it') await shot(page, 'share-try-phone-blocked');
+    s = await R.move(other(s.fen, [], 1)); check(`${tag}: the board still works`, s.line?.k === 2 && await page.locator('.gevn').count() === 0, JSON.stringify(s));
+    if (what === 'all of it') { await R.ctx.unroute(re); s = await R.move(other(s.fen, [], 1)); check(`${tag}: a later move tries again, and the engine answers once it can be fetched`, s.line?.k === 3 && await R.evalShown(), JSON.stringify(await st())); }
+    await R.ctx.close();
   }
 }
