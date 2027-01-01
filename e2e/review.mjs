@@ -433,6 +433,9 @@ export async function review({ url, browser }) {
           check(dev, 'G11: the coach box on 25.Qg4 names what he wins once', n <= 1 && /blunder check finds it/.test(t), `${n}x: ${t.replace(/\s+/g, ' ').slice(0, 200)}`);
         }
       }
+
+      // a side line tried in the review is kept on the device: there after a reload, and it goes along when the game is shared
+      if (phone === en) await keptLine({ page, dev, check, url, backup, rid: pick.rid });
     } catch (e) { check(dev, 'run completed', false, e.message.split('\n')[0]); }
     check(dev, 'no console or page errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     await close();
@@ -441,6 +444,25 @@ export async function review({ url, browser }) {
   for (const f of fails) console.log('FAIL ' + f);
   console.log(`\nreview: ${rows.length - fails.length} ok, ${fails.length} failed`);
   return fails.length;
+}
+
+async function keptLine({ page, dev, check, url, backup, rid }) {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin }).catch(() => {});
+  const open = async () => { await openApp(page, 'today'); await loadBackup(page, backup); await go(page, 'game-' + rid + '-full', 2500); };
+  const lines = () => page.evaluate(() => [...document.querySelectorAll('.rvvar')].map(r => [...r.querySelectorAll('[data-v]')].map(b => b.querySelector('bdi').textContent).join(' ')));
+  await go(page, 'game-' + rid + '-full', 1500); await go(page, 'game-' + rid + '-5', 2500);
+  // a move for the side to move that is not the game's, then the other side's reply
+  const off = () => page.evaluate(async () => { const { Chess } = await import('./lib/chess.js'), R = window.__ct.review, c = new Chess(window.__tb.fen()); return c.moves({ verbose: true }).filter(m => !m.captured && !m.promotion && !R.g.uci.includes(m.lan)).map(m => m.lan).sort()[0]; });
+  for (let i = 0; i < 2; i++) { const u = await off(); await mv(page, u.slice(0, 2), u.slice(2, 4)); await sleep(page, 900); }
+  const before = await lines();
+  await page.reload(); await open(); await go(page, 'game-' + rid + '-5', 2500);
+  const after = await lines();
+  check(dev, 'a side line tried in the review is there after a reload', before.length === 1 && before[0].split(' ').length >= 2 && JSON.stringify(after) === JSON.stringify(before), `${JSON.stringify(before)} / ${JSON.stringify(after)}`);
+  await barClick(page, '.topbar .shr'); await page.waitForSelector('#sh-link', { timeout: 5000 }); await page.click('#sh-link'); await sleep(page, 400);
+  const sent = await page.evaluate(async () => { const { read } = await import('./js/gamelink.js'); const o = read((await navigator.clipboard.readText()).split('#g=')[1] || ''); return o && o.ana ? o.ana.vars.map(v => [v.at, v.moves.length]) : null; });
+  check(dev, 'and it is in the shared link', !!sent && sent.length === 1 && sent[0][1] === 2, JSON.stringify(sent));
+  await page.keyboard.press('Escape'); await sleep(page, 300);
+  await shot(page, `review-kept-${dev}`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

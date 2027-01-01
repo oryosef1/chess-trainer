@@ -1,60 +1,29 @@
 // Side lines on the game review's board: he plays a move that is not the game's, at any ply and for either side, and it opens a line under
 // that ply in the move list (like chess.com and lichess). The engine labels each move of the line with the review's own rules (labelMove).
-// One level of lines: a different move inside a line makes a second line that shares the moves before it. The lines of a game live as long as
-// the page does (a Map by game id); they are not saved to the game document, so nothing here reaches the synced data.
-// Pure but for the engine, which the screen hands in (search, quick, owner): no DOM, no store. The screen (vGame in js/app.js) keeps the board.
+// One level of lines: a different move inside a line makes a second line that shares the moves before it. The review's lines are kept on the
+// device (the moves only, js/linekeep.js): they are not saved to the game document, so nothing here reaches the synced data.
+// Pure but for the engine, which the screen hands in (search, quick, owner), and that store: no DOM. The screen (vGame in js/app.js) keeps the board.
 import { Chess } from '../lib/chess.js';
 import { labelMove } from './review.js';
-import { winFor, sameMove } from './core.js';
+import { winFor } from './core.js';
+import { legal, place, removeVar, numbers, moveText, sameMove } from './linetree.js';
+import { loadLines, saveLines, REVIEW } from './linekeep.js';
 import { moveWords } from './anacoach.js';
 import { T as RT } from './reviewtext.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export { sameMove };
-// a move in a position -> { uci, san, fen, over } or null when it is not legal there
-export function legal(fen, uci) {
-  const c = new Chess(fen);
-  try { const m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); return { uci: m.lan, san: m.san, fen: c.fen(), over: c.isGameOver() }; } catch (e) { return null; }
-}
-const entry = m => ({ uci: m.uci, san: m.san, fen: m.fen, over: m.over });
+export { legal, place, removeVar, numbers, moveText, sameMove };
 
 /* ----- the lines of one game ----- */
+// (the tree itself, which move goes on with a line and which makes another, is js/linetree.js: the shared game's page uses it too)
 const STORE = new Map(); // game id -> { vars: [{ id, at, moves: [{ uci, san, fen, over, lab? }] }], seq }
 export const recOf = id => { let r = STORE.get(id); if (!r) STORE.set(id, r = { vars: [], seq: 0 }); return r; };
-
-// What a move does at a place: { at, v, k, fen, gameUci }: ply `at` of the game (v null), or move k (1-based, the moves played) of line v, whose position is `fen`.
-// -> { kind, v, k, at } or null when the move is not legal
-//   'game'  the game's own next move (at + 1): the screen just steps on
-//   'step'  a move the line already has: on to it
-//   'new'   a first move of a new line at this ply     'ext' the line goes one move on     'fork' a different move inside a line: a second line that shares the moves before it
-// share: how a fork takes the moves it shares with its line (the review copies them; the analysis board shares the very entries, with their labels)
-export function place(rec, { at, v = null, k = 0, fen, gameUci = [] }, uci, share = entry) {
-  const nx = legal(fen, uci); if (!nx) return null;
-  if (!v) {
-    if (at < gameUci.length && sameMove(gameUci[at], nx.uci)) return { kind: 'game', at: at + 1, v: null, k: 0 };
-    const w = rec.vars.find(x => x.at === at && x.moves.length && sameMove(x.moves[0].uci, nx.uci));
-    if (w) return { kind: 'step', at, v: w, k: 1 };
-    const n = { id: ++rec.seq, at, moves: [entry(nx)] }; rec.vars.push(n);
-    return { kind: 'new', at, v: n, k: 1 };
-  }
-  if (k < v.moves.length && sameMove(v.moves[k].uci, nx.uci)) return { kind: 'step', at: v.at, v, k: k + 1 };
-  if (k >= v.moves.length) { v.moves.push(entry(nx)); return { kind: 'ext', at: v.at, v, k: v.moves.length }; }
-  const pre = v.moves.slice(0, k);
-  const w = rec.vars.find(x => x !== v && x.at === v.at && x.moves.length > k && pre.every((m, i) => sameMove(x.moves[i].uci, m.uci)) && sameMove(x.moves[k].uci, nx.uci));
-  if (w) return { kind: 'step', at: v.at, v: w, k: k + 1 };
-  const n = { id: ++rec.seq, at: v.at, moves: [...pre.map(share), entry(nx)] }; rec.vars.push(n);
-  return { kind: 'fork', at: v.at, v: n, k: k + 1 };
+// a game's lines: the ones of this session, else the ones kept on the device (js/linekeep.js); their labels are made again when he is on them
+export function gameRec(id, fens) {
+  let r = STORE.get(id);
+  if (!r) { r = recOf(id); for (const v of loadLines(REVIEW, id, fens)) r.vars.push({ id: ++r.seq, ...v }); }
+  return r;
 }
-export const removeVar = (rec, id) => { const i = rec.vars.findIndex(x => x.id === id); if (i >= 0) rec.vars.splice(i, 1); return i >= 0; };
-
-// The numbers of a line's moves from the position it starts at (a FEN): [{ num, white }], so the first move reads "12...Nf6" and a White move "13.Bd3"
-export function numbers(startFen, n) {
-  const f = String(startFen).split(' '), black = f[1] === 'b', no = parseInt(f[5], 10) || 1, out = [];
-  for (let i = 0; i < n; i++) { const p = (black ? 1 : 0) + i; out.push({ num: no + Math.floor(p / 2), white: p % 2 === 0 }); }
-  return out;
-}
-// the text of a move in a line: "12...Nf6" at the start of the line or after a White move's number is dropped for Black's reply ("13.Bd3 Be7")
-export const moveText = (nums, i, san) => `${nums[i].white ? nums[i].num + '.' : i === 0 ? nums[i].num + '...' : ''}${san}`;
 
 // one line as HTML for the move list (inside .moves, which is left to right in Hebrew too: the line is set LTR with its own brackets, the moves in <bdi>)
 // o: { cur: the move shown (k) or 0, fen0: the position it starts at, icon(label, key) -> html, del, group: the (translated) texts, labels: false hides the labels }
@@ -68,7 +37,8 @@ export function blockHtml(v, o) {
 // o: { id, g, fens, LB: () => the game's labels, search(fen, owner, front) -> { b, l } (the engine: one owner token per position, `front` for the one he is
 //      on), cancel(owner) (drops that search), quick(fen) -> uci, book() -> a book, alive(), change() (a label or an evaluation came), icon(label, key) }
 export function make(o) {
-  const rec = recOf(o.id), g = o.g, N = g.san.length;
+  const rec = gameRec(o.id, o.fens), g = o.g, N = g.san.length;
+  const save = () => saveLines(REVIEW, o.id, rec.vars); // (the moves only, on the device)
   const st = { v: null, k: 0 };
   const cache = new Map(), done = new Map(), owners = new Map(); let book = null;
   const search = fen => {
@@ -155,11 +125,11 @@ export function make(o) {
       const r = place(rec, { at: st.v ? st.v.at : cur, v: st.v, k: st.k, fen: st.v ? st.v.moves[st.k - 1].fen : o.fens[cur], gameUci: g.uci }, uci);
       if (!r) return null;
       if (r.kind === 'game') { st.v = null; st.k = 0; return r; }
-      st.v = r.v; st.k = r.k; return r;
+      st.v = r.v; st.k = r.k; if (r.kind !== 'step') save(); return r;
     },
     jump(vid, k) { const v = rec.vars.find(x => x.id === vid); if (!v || k < 1 || k > v.moves.length) return false; st.v = v; st.k = k; return true; },
     setK(k) { if (st.v) st.k = Math.max(1, Math.min(st.v.moves.length, k)); },
-    remove(vid) { const was = st.v && st.v.id === vid; removeVar(rec, vid); if (was) { st.v = null; st.k = 0; } focus(); return was; },
+    remove(vid) { const was = st.v && st.v.id === vid; if (removeVar(rec, vid)) save(); if (was) { st.v = null; st.k = 0; } focus(); return was; },
     evShown,
     // the lines under ply `at` of the game as HTML, and the plies that have lines
     html: at => rec.vars.filter(v => v.at === at).map(v => blockHtml(v, { cur: st.v === v ? st.k : 0, fen0: o.fens[v.at], icon: o.icon, del: o.del(), group: o.group() })).join(''),
