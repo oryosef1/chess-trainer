@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as PZ from '../js/puzzles.js';
 import { LESSONS } from '../js/lessons.js';
-import { read, detectIn } from '../tools/puzzle_themes.mjs';
-import { PER_LESSON } from '../tools/puzzle_lessons.mjs';
+import { read, detectIn, likeness, openingKind } from '../tools/puzzle_themes.mjs';
+import { PER_LESSON, ALIKE } from '../tools/puzzle_lessons.mjs';
 
 const { lessonTargets, pickLesson, LESSON_WINDOW } = PZ;
 const json = f => JSON.parse(readFileSync(new URL(`../data/${f}.json`, import.meta.url), 'utf8'));
@@ -16,6 +16,8 @@ const LIST = json('lesson-pz');
 const THEMED = LESSONS.filter(L => L.theme);
 const ids = s => (s ? s.split(' ') : []);
 const listed = t => [...ids(LIST[t].a), ...ids(LIST[t].b)];
+// Pillsbury's mate as the lesson describes it is rare: the whole data has seven
+const LEAST = t => (t === 'pillsburysMate' ? 7 : 8);
 
 // the app's own module, loaded as the app loads it
 const real = globalThis.fetch;
@@ -35,7 +37,7 @@ test('every lesson of puzzles has its checked list, and every id in it is a puzz
   assert.deepEqual(Object.keys(LIST).sort(), THEMED.map(L => L.theme).sort());
   for (const L of THEMED) {
     const l = listed(L.theme);
-    assert.ok(l.length >= 8 && l.length <= PER_LESSON, `${L.id}: ${l.length}`);
+    assert.ok(l.length >= LEAST(L.theme) && l.length <= PER_LESSON, `${L.id}: ${l.length}`);
     assert.equal(new Set(l).size, l.length, `${L.id}: an id twice`);
     assert.deepEqual(l.filter(id => !ROWS.has(id)), [], L.id);
     assert.equal(PZ.lessonList(L.theme).length, l.length, L.id);
@@ -46,6 +48,23 @@ test('every listed puzzle passes its lesson\'s detector, at the move the list sa
   for (const L of THEMED) for (const [k, at] of [['a', 0], ['b', 1]]) for (const id of ids(LIST[L.theme][k])) {
     assert.deepEqual(detectIn(L.theme, read(ROWS.get(id))), { at }, `${L.id} ${id}`);
   }
+});
+
+test('a puzzle is in one lesson only, and a lesson holds no more than two that look the same', () => {
+  const where = new Map();
+  for (const L of THEMED) {
+    const seen = new Map();
+    for (const id of listed(L.theme)) {
+      assert.equal(where.get(id), undefined, `${id} in ${where.get(id)} and ${L.id}`); where.set(id, L.id);
+      for (const k of likeness(read(ROWS.get(id)))) { seen.set(k, (seen.get(k) || 0) + 1); assert.ok(seen.get(k) <= ALIKE, `${L.id} ${id}: ${k}`); }
+    }
+  }
+});
+
+test('"Tricks in the opening" is a mix: mates are at most half', () => {
+  const kinds = listed('opening').map(id => openingKind(read(ROWS.get(id))));
+  assert.ok(kinds.filter(k => k === 'mate').length * 2 <= kinds.length);
+  for (const k of ['f7', 'pin', 'loose', 'fork']) assert.ok(kinds.includes(k), k);
 });
 
 test('no lesson can pick a puzzle outside its checked list', () => {
@@ -94,7 +113,7 @@ test('every lesson finds 8 puzzles near ratings 700 to 2200 (the thin ones are n
       const near = got.filter(p => p.rating >= lo - 100 && p.rating <= hi + 100).length;
       if (near < 6) thin.push(`${L.id}@${rating} ${near}/8`);
     }
-    assert.ok(all.length >= 8, L.id);
+    assert.ok(all.length >= LEAST(L.theme), L.id);
   }
   console.log(`# thin near a rating: ${thin.join(', ') || 'none'}`);
   assert.ok(thin.length <= 20, thin.join(', '));

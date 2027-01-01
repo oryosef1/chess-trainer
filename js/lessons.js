@@ -135,7 +135,8 @@ export const LESSONS = [
   { id: 'passed', track: 'Pawn structure', theme: 'advancedPawn', name: 'Passed pawns', idea: [
     'A passed pawn has no enemy pawn in front of it, on its own file or on the files next to it.',
     'Push it when you can: every step forward forces his pieces into passive guarding.',
-    'Against his passed pawn, blockade it: put a piece, ideally a knight, on the square right in front of it.'] },
+    'Against his passed pawn, blockade it: put a piece, ideally a knight, on the square right in front of it.',
+    'The puzzles here are about pushing: your passed pawn goes on, and it queens or costs him a piece.'] },
 ];
 
 // Which positions a lesson from games shows (data/positional.json, `level` 1 easy to 3 hard): up to 9 of them, his own misses among them

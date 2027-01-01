@@ -123,6 +123,36 @@ export function pinsOn(c, me) {
 }
 const pinKey = p => `${p.s.square}${p.x.square}${p.y.square}`;
 
+/* ---------- which motif it is ---------- */
+const promoted = A => A.m.some((y, j) => !(j % 2) && y.promotion);
+// another of my pieces, behind the one that moved, now hits something of his: a discovered attack or check
+function uncovered(A, i, any = false) { // any: also on a piece that is defended and worth no more
+  const x = A.m[i], before = A.P[i], c = A.P[i + 1];
+  for (const S of pieces(c)) {
+    if (S.color !== A.me || !slider(S.type) || S.square === x.to) continue;
+    const old = attacks(before, S.square);
+    for (const t of attacks(c, S.square)) {
+      const T = c.get(t);
+      if (!T || T.color !== A.him || old.includes(t) || !(between(S.square, t) || []).includes(x.from)) continue;
+      if (T.type === 'k' || (VAL[T.type] >= 3 && (any || VAL[T.type] > VAL[S.type] || !attackers(c, t, A.him).length))) return true;
+    }
+  }
+  return false;
+}
+// the move makes a pin that counts: on a queen, or the pinned piece is taken later
+function newPin(A, i) {
+  const had = new Set(pinsOn(A.P[i], A.me).map(pinKey));
+  return pinsOn(A.P[i + 1], A.me).some(p => !had.has(pinKey(p)) && VAL[p.x.type] >= 3 && (p.x.type === 'q' || taken(A, p.x.square, i + 1) >= 0));
+}
+// the moved piece hits his queen, and the queen is lost: a trap, a skewer or a pin by another name
+function queenHit(A, i) {
+  const c = A.P[i + 1], at = A.m[i].to;
+  if (c.inCheck()) return false;
+  return attacks(c, at).some(s => c.get(s)?.color === A.him && c.get(s).type === 'q' && taken(A, s, i + 1) >= 0);
+}
+// the first capture comes with check and a second piece falls later: the check was the point (a fork, a skewer), not the loose piece
+const winsMore = (A, i) => A.P[i + 1].inCheck() && A.m.some((y, j) => j > i && !(j % 2) && y.captured && VAL[y.captured] >= 3 && y.to !== A.m[j - 1].to);
+
 /* ---------- the detectors ---------- */
 // each: (A, i) -> true when the motif is on the board at the solver's move i (0 or 2) and the win comes from it
 const D = {};
@@ -251,43 +281,46 @@ D.hangingPiece = (A, i) => {
   return A.m[i + 1].from !== nx.to && netGain(A) >= 3 && !(x.captured && VAL[x.captured] >= VAL[nx.captured]);
 };
 
-// Take the piece that guards something; then the thing it guarded falls, or the mate it stopped goes through.
+// Take the piece that guards something: it was the only one that did (the king apart, before a mate), and what it guarded falls at once, or the
+// mate it stopped follows.
 D.capturingDefender = (A, i) => {
   const x = A.m[i], before = A.P[i], nx = A.m[i + 2], reply = A.m[i + 1];
-  if (!x.captured || x.captured === 'p' && !A.mate || !nx || !wins(A, 2)) return false;
-  const t = nx.to, mate = A.P[i + 3].isCheckmate();
+  if (!x.captured || (x.captured === 'p' && !A.mate) || !nx || !wins(A, 2)) return false;
+  const t = nx.to, after = A.P[i + 2], mate = A.P[i + 3].isCheckmate();
   if (t === x.to || reply.from === t || reply.to === t) return false;
-  const guarded = attacks(before, x.to).includes(t);
-  if (!guarded) return false;
+  const guards = (c, sq) => attackers(c, sq, A.him).filter(s => !mate || c.get(s).type !== 'k');
+  const held = guards(before, t);
+  if (held.length !== 1 || held[0] !== x.to || guards(after, t).length) return false;
   if (!mate) {
     const X = before.get(t);
-    if (!X || X.color !== A.him || VAL[X.type] < 3 || !nx.captured) return false;
+    if (!X || X.color !== A.him || VAL[X.type] < 3 || nx.captured !== X.type || !attackers(before, t, A.me).length) return false;
     // before the capture, taking the guarded piece won nothing
-    if (see(before.turn() === A.me ? before : passed(before), t) > 0) return false;
-    if (netGain(A) < 2) return false;
-    if (x.captured && VAL[x.captured] - VAL[x.piece] >= netGain(A)) return false; // (the defender itself was the win)
+    if (see(before, t) > 0 || netGain(A) < 2) return false;
+    if (VAL[x.captured] - VAL[x.piece] >= netGain(A)) return false; // (the defender itself was the win)
   }
-  // and the reply took back, or left it: the defender is gone, nobody else holds the square well enough
   return true;
 };
 
-// Pull a defender away from its job: when it leaves, the square or piece it was guarding falls.
+// Pull a defender away from its job: it alone held a piece or a square, it is attacked or offered something and leaves, and that piece or square
+// falls next.
 D.deflection = (A, i) => {
-  const x = A.m[i], reply = A.m[i + 1], nx = A.m[i + 2];
+  const x = A.m[i], before = A.P[i], reply = A.m[i + 1], nx = A.m[i + 2];
   if (!reply || !nx || !wins(A, 2)) return false;
   const c = A.P[i + 2], t = nx.to, d = reply.from, mate = A.P[i + 3].isCheckmate();
-  if (t === d || t === reply.to || d === x.to) return false;
+  if (t === d || t === reply.to || d === x.to || t === x.to || promoted(A)) return false;
+  if (reply.piece === 'k' && reply.to !== x.to) return false;   // (a king that only steps out of a check is not pulled anywhere)
   if (mate && reply.piece === 'k') return false;     // (a king chased into mate is a mating attack)
-  if (D.skewer(A, i)) return false;                  // (a king or queen stepping off a line: that lesson)
-  const D0 = A.P[i + 1].get(d); if (!D0 || D0.color !== A.him) return false;
-  if (!attacks(A.P[i], d).includes(t) && !attacks(A.P[i + 1], d).includes(t)) return false; // it was guarding the square
-  if (attacks(c, reply.to).includes(t)) return false;                                         // and no longer does
+  const D0 = before.get(d); if (!D0 || D0.color !== A.him) return false;
+  const guards = (b, sq) => attackers(b, sq, A.him).filter(s => !mate || b.get(s).type !== 'k');
+  const held = guards(before, t);
+  if (held.length !== 1 || held[0] !== d || guards(c, t).length) return false;   // its duty, and nobody takes it over
+  if (attacks(A.P[i + 1], x.to).includes(t)) return false;                       // (the first move hits it itself: a fork)
   // it was pulled: it takes what was offered, or it was attacked (or the king checked)
   const lured = reply.to === x.to, chased = attacks(A.P[i + 1], x.to).includes(d);
   if (!lured && !chased) return false;
   const promo = !!nx.promotion;
   if (!mate && !promo) {
-    const X = A.P[i].get(t);
+    const X = before.get(t);
     if (!X || X.color !== A.him || !nx.captured || VAL[nx.captured] < 3 || netGain(A) < 2) return false;
   }
   // with the defender back on its square the move would not work
@@ -298,17 +331,26 @@ D.deflection = (A, i) => {
   return see(back, y.to) >= (promo ? VAL.q - 1 : VAL[y.captured]);
 };
 
-// Lure a piece, often the king, onto a bad square, usually with a sacrifice; then hit it there.
+// Lure a piece, often the king, onto a bad square with an offer; then that piece itself is hit there: the king is mated, or forked or skewered
+// by the checking piece; a queen or rook is lost. No promotions: a pawn breaking through is another matter.
 D.attraction = (A, i) => {
   const x = A.m[i], reply = A.m[i + 1], nx = A.m[i + 2];
-  if (!reply || !nx || !wins(A, 2)) return false;
+  if (!reply || !nx || !wins(A, 2) || promoted(A)) return false;
   if (reply.to !== x.to || !reply.captured) return false;
-  const V = reply.promotion || reply.piece; if (!['k', 'q', 'r'].includes(V)) return false;
+  const V = reply.piece; if (!['k', 'q', 'r'].includes(V)) return false;
   if (x.captured && VAL[x.captured] >= VAL[x.piece]) return false; // (it has to be an offer)
-  const c = A.P[i + 2], at = x.to, after = A.P[i + 3];
-  const hits = nx.to === at || attacks(after, nx.to).includes(at) || (V === 'k' && after.inCheck());
-  const mate = after.isCheckmate();
-  if (!hits && !mate) return false;
+  const c = A.P[i + 2], at = x.to, after = A.P[i + 3], mate = after.isCheckmate();
+  if (V === 'k') {
+    if (!after.inCheck()) return false;
+    const won = A.m[i + 4];
+    // mate (at once, or by checks only), or the checking piece takes what stood on its other line
+    const checks = A.mate && A.m.every((y, j) => j < i + 2 || j % 2 || A.P[j + 1].inCheck());
+    if (!mate && !checks && !(won && won.captured && VAL[won.captured] >= 3 && won.from === nx.to)) return false;
+  } else {
+    // a queen or rook: the next move takes it, or hits it (a fork, a pin, a skewer) and that same piece takes it
+    const j = takenThere(A, at, i + 2);
+    if (j < 0 || (j > i + 2 && A.m[j].from !== nx.to)) return false;
+  }
   // with the piece back where it came from, this move would not hit it
   if (c.get(reply.from)) return false;
   const back = clone(c, b => { b.remove(at); b.put({ type: reply.piece, color: A.him }, reply.from); });
@@ -451,21 +493,40 @@ D.interference = (A, i) => {
   return false;
 };
 
-// A calm move (no check, no capture) that sets up a threat he cannot meet.
+// A calm move (no check, no capture) that sets up a threat he cannot meet: a mate, or a win that the next move carries out (or a mate or a fork
+// follows). A pin, a skewer, a trapped queen and the other named motifs have their own lessons (OTHER below).
 D.quietMove = (A, i) => {
-  const x = A.m[i], c = A.P[i + 1];
-  if (x.captured || x.promotion || x.flags.includes('k') || x.flags.includes('q') || c.inCheck() || A.P[i].inCheck() || !wins(A, 2)) return false;
-  const now = threatens(A, i); if (now < 3) return false;
+  const x = A.m[i], c = A.P[i + 1], nx = A.m[i + 2];
+  if (!nx || x.captured || x.promotion || x.flags.includes('k') || x.flags.includes('q') || c.inCheck() || A.P[i].inCheck() || !wins(A, 2)) return false;
+  const seventh = A.me === 'w' ? 6 : 1;
+  if (promoted(A) || pieces(A.P[i]).some(p => p.color === A.me && p.type === 'p' && rankOf(p.square) === seventh)) return false; // (a pawn about to queen: its own lesson)
+  if (x.piece === 'p' && (A.me === 'w' ? rankOf(x.to) >= 5 : rankOf(x.to) <= 2)) return false;
+  const mine = passed(c); if (!mine) return false;
+  const threats = threatsIn(mine).filter(t => t.gain >= 3);
+  if (!threats.length) return false;
   // a new threat: what could be won before the move is not what is threatened now
-  const free = A.P[i];
-  let had = mates(free).length ? 99 : 0;
-  if (had !== 99) for (const t of new Set(free.moves({ verbose: true }).filter(y => y.captured).map(y => y.to))) had = Math.max(had, see(free, t));
+  const now = Math.max(...threats.map(t => t.gain)), had = Math.max(0, ...threatsIn(A.P[i]).map(t => t.gain));
   if (now <= had) return false;
   // not a piece merely stepping out of danger
-  const p = passed(free);
+  const p = passed(A.P[i]);
   if (p && see(p, x.from) >= 2 && now !== 99) return false;
-  return true;
+  if (now === 99 || A.P[i + 3].isCheckmate()) return true;
+  // a win, then: the queen is not simply attacked, the threat is one piece (two: a fork), it is not held by a pin already, and the next move is it (or a fork)
+  if (attacks(c, x.to).some(s => c.get(s)?.color === A.him && c.get(s).type === 'q')) return false;
+  if (new Set(threats.filter(t => t.from === x.to).map(t => t.to)).size > 1) return false;
+  if (threats.some(t => t.from === nx.from && t.to === nx.to)) {
+    return !pinsOn(c, A.me).some(p => p.x.square === nx.to) && !threatsIn(A.P[i]).some(t => t.from === nx.from && t.to === nx.to);
+  }
+  return D.fork(A, i + 2);
 };
+// the mate a calm first move threatens (or the line ends in) is the back rank's
+export function backRankIdea(A) {
+  const back = A.him === 'w' ? 0 : 7, K = kingOf(A.P[0], A.him);
+  if (rankOf(K) !== back) return false;
+  const mine = A.P[1] && passed(A.P[1]);
+  const mating = (mine ? mates(mine) : []).concat(A.mate ? [A.m[A.m.length - 1]] : []);
+  return mating.some(y => 'rq'.includes(y.piece) && rankOf(y.to) === back && rankOf(kingOf(A.end, A.him)) === back);
+}
 
 // He threatens something; the move stops it: a calm move (no check, no capture).
 // (That passing would lose, and that every other move fails, is the engine's part: tools/puzzle_lessons.mjs.)
@@ -571,7 +632,8 @@ M.pillsburysMate = (A, P) => {
   const r = P.checkers[0];
   if (P.checkers.length !== 1 || r.type !== 'r' || P.kr !== P.back || P.kf < 6 || fileOf(r.square) !== P.kf) return false;
   const onLong = s => (A.him === 'b' ? fileOf(s) === rankOf(s) : fileOf(s) + rankOf(s) === 7);
-  return P.mine('b').some(b => onLong(b.square) && P.around.some(s => !P.his(s) && attacks(P.c, b.square).includes(s)) && P.without(b.square));
+  // an empty square next to the king (h8 or h1 in the corner case) that the bishop itself covers
+  return P.mine('b').some(b => onLong(b.square) && P.around.some(q => !P.c.get(q) && attacks(P.c, b.square).includes(q)) && P.without(b.square));
 };
 // a rook mates on the back rank, protected by a bishop from far away, while his own pieces block his king
 M.operaMate = (A, P) => {
@@ -600,15 +662,14 @@ D.kingsideAttack = (A, i) => {
 };
 // no pawn of its own near the king: check after check, with tempo
 D.exposedKing = (A, i) => {
-  if (i !== 0 || !wins(A, 3)) return false;
+  if (i !== 0 || !A.mate || A.m.length < 3) return false; // (hunted down: a line that wins a piece instead is a fork or a skewer)
   const c = A.P[0], K = kingOf(c, A.him), fwd = A.him === 'w' ? 1 : -1;
   for (const df of [-1, 0, 1]) for (const dr of [0, 1, 2]) { const s = sqAt(fileOf(K) + df, rankOf(K) + dr * fwd), p = s && c.get(s); if (p && p.type === 'p' && p.color === A.him) return false; }
   const mine = pieces(c).filter(p => p.color === A.me);
   if (!mine.some(p => p.type === 'q') && mine.filter(p => 'rbn'.includes(p.type)).length < 2) return false;
   if (pieces(c).filter(p => p.color === A.him && 'qrbn'.includes(p.type)).length < 1) return false;
   if (!A.P[1].inCheck()) return false;
-  if (A.m[2] && !A.P[3].inCheck()) return false;
-  if (!A.m[2] && !A.mate) return false;
+  if (!A.P[3].inCheck()) return false;
   return A.m[0].captured ? VAL[A.m[0].captured] < 5 : true;
 };
 // kings still in the centre, pieces loose: f7 (f2), a loose piece, a pin or a fork against the king
@@ -649,9 +710,45 @@ D.advancedPawn = (A, i) => {
 };
 
 export const THEMES = Object.keys(D);
+// what an opening trick is: a mate, a blow on f7 (f2), a pin, a loose piece or a fork
+export function openingKind(A) {
+  if (A.mate) return 'mate';
+  const x = A.m[0];
+  if (x.to === (A.him === 'w' ? 'f2' : 'f7') && (x.captured || A.P[1].inCheck())) return 'f7';
+  return D.pin(A, 0) ? 'pin' : D.fork(A, 0) ? 'fork' : 'loose';
+}
+// what makes two puzzles look the same: the same mating picture (the king, what stands about it and your pieces that reach there, on the same
+// squares), or, without a mate, the same two or more solver moves
+export function likeness(A) {
+  if (A.mate) {
+    const K = kingOf(A.end, A.him), zone = [K, ...attacks(A.end, K)];
+    const seen = pieces(A.end).filter(p => zone.includes(p.square) || (p.color === A.me && p.type !== 'k' && attacks(A.end, p.square).some(s => zone.includes(s))));
+    return ['mate ' + seen.map(p => p.color + p.type + p.square).sort().join(' ')];
+  }
+  const own = A.m.filter((y, j) => !(j % 2)).map(y => y.san);
+  return own.length > 1 ? ['moves ' + own.join(' ')] : [];
+}
+
+/* ---------- one answer for a puzzle and a theme ---------- */
 // Pillsbury's mate often comes after the rook is given up to open the line ("Often a rook sacrifice on g7 opens the line first"): a mate at his
 // third move counts when his first move is that sacrifice.
 const opensLine = A => A.m.length === 5 && !!A.m[0].captured && A.m[0].piece === 'r' && A.m[1].to === A.m[0].to;
+// at the second move these are a side detail of whatever came first
+const FIRST_ONLY = new Set(['capturingDefender', 'deflection', 'attraction', 'interference', 'clearance', 'quietMove']);
+// another motif's name fits the move better: then it is not this lesson's puzzle
+const twoChecks = (A, i) => D.doubleCheck(A, i) || uncovered(A, i);
+const OTHER = {
+  fork: twoChecks, pin: twoChecks, skewer: twoChecks,
+  discoveredAttack: (A, i) => D.doubleCheck(A, i),
+  hangingPiece: (A, i) => A.mate || D.skewer(A, i) || D.fork(A, i) || D.pin(A, i) || uncovered(A, i) || D.trappedPiece(A, i) || winsMore(A, i),
+  deflection: (A, i) => D.fork(A, i) || D.skewer(A, i) || D.doubleCheck(A, i) || uncovered(A, i, true),
+  capturingDefender: (A, i) => uncovered(A, i),
+  interference: (A, i) => uncovered(A, i, true),
+  clearance: (A, i) => uncovered(A, i) || D.skewer(A, i) || newPin(A, i) || D.trappedPiece(A, i) || queenHit(A, i),
+  quietMove: (A, i) => uncovered(A, i, true) || D.fork(A, i) || D.skewer(A, i) || newPin(A, i) || D.trappedPiece(A, i) || queenHit(A, i) || D.interference(A, i) || D.xRayAttack(A, i),
+  defensiveMove: (A, i) => uncovered(A, i, true) || newPin(A, i) || D.skewer(A, i) || D.trappedPiece(A, i),
+  kingsideAttack: A => promoted(A),
+};
 export function detectIn(theme, A) {
   const f = D[theme]; if (!f) return null;
   if (M[theme]) {
@@ -659,7 +756,8 @@ export function detectIn(theme, A) {
     return { at: A.m.length <= 3 ? (A.m.length - 1) / 2 : 0 };
   }
   for (const i of solverAt(A)) {
-    if (!f(A, i)) continue;
+    if (i && FIRST_ONLY.has(theme)) break;
+    if (!f(A, i) || OTHER[theme]?.(A, i)) continue;
     if (i && !A.mate && gainFrom(A, i) < (theme === 'intermezzo' ? 1 : 2)) continue; // (all of it was won before)
     return { at: i / 2 };
   }

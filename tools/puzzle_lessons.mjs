@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Chess } from '../lib/chess.js';
 import { winW } from '../js/core.js';
-import { read, detect, detectIn } from './puzzle_themes.mjs';
+import { read, detect, detectIn, backRankIdea, openingKind, likeness } from './puzzle_themes.mjs';
 import { LESSONS } from '../js/lessons.js';
 import { puzzleRows } from './puzzle_engine.mjs';
 
@@ -22,7 +22,7 @@ const ALL_ROWS = ['opening', 'interference', 'defensiveMove', 'quietMove', 'inte
 export const MATE_THEMES = ['backRankMate', 'smotheredMate', 'anastasiaMate', 'arabianMate', 'hookMate', 'bodenMate', 'doubleBishopMate', 'dovetailMate', 'pillsburysMate', 'operaMate'];
 // the lesson's worked example, picked by reading (motif at the first move, four plies at most)
 export const EXAMPLES = {
-  fork: 'reTIb', pin: 'XKWEk', skewer: 'yBtTa', discoveredAttack: 'lCrGp', doubleCheck: 'wL1ZD', hangingPiece: 'gj6Z5', capturingDefender: 'oIMoP', deflection: 'EGOHZ', attraction: 'pelxC', intermezzo: 'l1SIZ', trappedPiece: 'Xipnm', xRayAttack: 'IQvKL', clearance: '8UOUp', interference: 'rcswL', quietMove: 'TJepv', backRankMate: 'TRLW1', smotheredMate: 'ls6gb', anastasiaMate: 'zvgCL', arabianMate: 'RWFqT', hookMate: 'J0f7N', bodenMate: 'bO86r', doubleBishopMate: 'ru8e5', dovetailMate: 'f5d07', kingsideAttack: 'zUN1S', opening: 'RyQFR', zugzwang: 'waU2l', exposedKing: 'IsVgf', defensiveMove: 'TUvbD', pillsburysMate: 'z67sg', advancedPawn: 'WYSSU', operaMate: 'K2cTA',
+  fork: 'reTIb', pin: 'XKWEk', skewer: 'yBtTa', discoveredAttack: 'lCrGp', doubleCheck: 'wL1ZD', hangingPiece: 'lVeNS', capturingDefender: 'lPAhl', deflection: 'EGOHZ', attraction: 'pelxC', intermezzo: 'l1SIZ', trappedPiece: 'Xipnm', xRayAttack: 'IQvKL', clearance: '8UOUp', interference: 'rcswL', quietMove: 'wGcg4', backRankMate: 'TRLW1', smotheredMate: 'ls6gb', anastasiaMate: 'zvgCL', arabianMate: 'RWFqT', hookMate: 'J0f7N', bodenMate: 'bO86r', doubleBishopMate: 'ru8e5', dovetailMate: 'f5d07', kingsideAttack: 'zUN1S', opening: 'RyQFR', zugzwang: 'waU2l', exposedKing: 'IsVgf', defensiveMove: 'Qdy78', pillsburysMate: 'z67sg', advancedPawn: 'WYSSU', operaMate: 'K2cTA',
 };
 
 /* ---------- the engine's words ---------- */
@@ -100,18 +100,58 @@ export function detectAll(rows) {
   return out;
 }
 
+// A puzzle is in one lesson: its main motif, the first of these that takes it (also when that lesson is full: it is no other lesson's then). The named mates and the rare motifs first, the wide ones (a loose piece, an open
+// king, an attack on the castled king) last.
+export const ORDER = [...MATE_THEMES.filter(t => t !== 'backRankMate'), 'backRankMate', 'interference', 'defensiveMove', 'xRayAttack', 'capturingDefender',
+  'deflection', 'quietMove', 'attraction', 'intermezzo', 'zugzwang', 'trappedPiece', 'clearance', 'doubleCheck', 'opening', 'skewer', 'pin', 'discoveredAttack',
+  'fork', 'advancedPawn', 'hangingPiece', 'exposedKing', 'kingsideAttack'];
+// no lesson holds more than two puzzles that look the same (likeness), and the quiet moves only a few with a back-rank idea
+export const ALIKE = 2, BACK_RANK_QUIET = 5;
 // spread over the ratings: at most PER_LESSON, taken in turn from each band; in a band the motif at the first move first, then the main set
 // (the one every player has), then short lines
 const band = r => Math.max(0, Math.min(8, Math.floor((r - 600) / 200)));
 const hash = s => createHash('sha1').update(s).digest('hex').slice(0, 8);
-export function choose(cands, rows, main, per = PER_LESSON) {
+export function choose(cands, rows, main, per = PER_LESSON, { theme = '', seen = new Map() } = {}) {
   const bands = Array.from({ length: 9 }, () => []);
   for (const c of cands) bands[band(rows.get(c[0])[3])].push(c);
   const key = ([id, at]) => `${at}${main.has(id) ? 0 : 1}${String(rows.get(id)[2].split(' ').length).padStart(2, '0')}${hash(id)}`;
   for (const b of bands) b.sort((x, y) => key(x).localeCompare(key(y)));
-  const out = [];
-  for (let i = 0; out.length < per && bands.some(b => i < b.length); i++) for (const b of bands) if (i < b.length && out.length < per) out.push(b[i]);
+  const out = [], fits = id => {
+    const A = read(rows.get(id)), keys = likeness(A).map(k => [k, ALIKE]);
+    if (theme === 'quietMove' && backRankIdea(A)) keys.push(['back rank', BACK_RANK_QUIET]);
+    if (keys.some(([k, n]) => (seen.get(k) || 0) >= n)) return false;
+    for (const [k] of keys) seen.set(k, (seen.get(k) || 0) + 1);
+    return true;
+  };
+  for (let i = 0; out.length < per && bands.some(b => i < b.length); i++) for (const b of bands) if (i < b.length && out.length < per && fits(b[i][0])) out.push(b[i]);
   return out;
+}
+// "Tricks in the opening" is a mix (loose pieces, f7, pins, forks, mates): mates are at most half of it
+export function chooseOpening(cands, rows, main, per = PER_LESSON) {
+  const mate = c => openingKind(read(rows.get(c[0]))) === 'mate', seen = new Map();
+  const other = choose(cands.filter(c => !mate(c)), rows, main, per, { seen });
+  const mates = choose(cands.filter(mate), rows, main, Math.max(0, Math.min(other.length - 1, per / 2)), { seen }); // (- 1: the worked example may be a mate)
+  return [...other.slice(0, per - mates.length), ...mates];
+}
+
+// Each lesson's list from what passed: one lesson a puzzle, in ORDER; a worked example is kept for its own lesson.
+export function assign(passing, rows, main, eng, wrong = {}) {
+  const lists = {}, used = new Set(Object.values(EXAMPLES));
+  const order = [...ORDER.filter(t => passing[t]), ...Object.keys(passing).filter(t => !ORDER.includes(t))];
+  for (const theme of order) {
+    const hand = EXAMPLES[theme], hp = hand && eng.get(hand);
+    const cands = passing[theme].filter(c => !used.has(c[0]) && c[0] !== hand);
+    // the hand-picked example is listed when it passes, even if the spread would leave it out (or Lichess did not give it the tag)
+    const isHand = !!hp && !wrong[hand] && needsPass(theme, 0) === null && detect(theme, rows.get(hand))?.at === 0 && !unique(theme, rows.get(hand), hp.p, 0);
+    const held = isHand || passing[theme].some(c => c[0] === hand && !c[1]);
+    const seen = new Map(); if (held) for (const k of likeness(read(rows.get(hand)))) seen.set(k, 1);
+    const per = PER_LESSON - (held ? 1 : 0);
+    const chosen = theme === 'opening' ? chooseOpening(cands, rows, main, per) : choose(cands, rows, main, per, { theme, seen });
+    if (held) chosen.push([hand, 0]);
+    for (const c of [...passing[theme], ...chosen]) used.add(c[0]);
+    lists[theme] = chosen;
+  }
+  return Object.fromEntries(themesOf().filter(t => lists[t]).map(t => [t, lists[t]]));
 }
 
 async function main() {
@@ -134,7 +174,7 @@ async function main() {
     else { first++; const why = wrongWhy(e.p, row[4]); if (why) wrong[id] = why; else delete wrong[id]; }
   }
 
-  const detected = detectAll(rows), lists = {}, report = [];
+  const detected = detectAll(rows), passing = {}, report = [];
   for (const [theme, found] of Object.entries(detected)) {
     const why = {}, ok = [];
     for (const [id, at] of found) {
@@ -155,13 +195,12 @@ async function main() {
       }
       ok.push([id, at]);
     }
-    const chosen = choose(ok, rows, main_);
-    // the hand-picked example stays listed when it passes, even if the spread left it out (or Lichess did not give it the tag)
-    const hand = EXAMPLES[theme], hp = hand && eng.get(hand);
-    if (hp && !wrong[hand] && !chosen.some(c => c[0] === hand) && needsPass(theme, 0) === null && detect(theme, rows.get(hand))?.at === 0 && !unique(theme, rows.get(hand), hp.p, 0)) { if (chosen.length >= PER_LESSON) chosen.pop(); chosen.push([hand, 0]); }
-    lists[theme] = chosen;
-    report.push({ theme, found: found.length, pass: ok.length, kept: chosen.length, first: chosen.filter(c => !c[1]).length, why });
+    passing[theme] = ok;
+    report.push({ theme, found: found.length, pass: ok.length, why });
   }
+  const lists = assign(passing, rows, main_, eng, wrong);
+  for (const r of report) { r.kept = lists[r.theme].length; r.first = lists[r.theme].filter(c => !c[1]).length; }
+  for (const [theme, id] of Object.entries(EXAMPLES)) if (lists[theme] && !lists[theme].some(c => c[0] === id)) console.log('the worked example picked by hand is not in its list:', theme, id);
 
   writeFileSync(join(work, 'deep.json'), JSON.stringify([...toDeep]));
   writeFileSync(join(work, 'null.json'), JSON.stringify([...toPass.values()]));
