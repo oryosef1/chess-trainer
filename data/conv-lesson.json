@@ -530,6 +530,36 @@
    "win": 89.3
   },
   {
+   "id": "m3xhmhu",
+   "fen": "r5rk/3qp3/1p1p1pR1/p1nP1P1P/PnP5/4B3/4B3/1Q3K2 b - - 3 26",
+   "me": "b",
+   "accept": [
+    "Rxg6"
+   ],
+   "why": "You are a rook up, and Rxg6 takes off the only rook he has. After hxg6 your king comes to g7 and stands in front of the pawn.",
+   "win": 92.3
+  },
+  {
+   "id": "9daa7844-48",
+   "fen": "5r1k/p3br2/3B3p/q1p3p1/2Q1P3/4P1K1/PP4PP/R2R4 w - - 2 25",
+   "me": "w",
+   "accept": [
+    "Bxe7"
+   ],
+   "why": "You are two pawns up, so trade: Bxe7 takes his bishop off. After Rxe7, Rd6 brings your rook in.",
+   "win": 83.6
+  },
+  {
+   "id": "4155e07b-31",
+   "fen": "2kr1b1r/1pp2ppp/p7/4p3/8/2PqB3/PP2Q1PP/R3K2R b KQ - 1 16",
+   "me": "b",
+   "accept": [
+    "Qxe2+"
+   ],
+   "why": "You are two pawns up, so trade queens with Qxe2+. After Kxe2 his king cannot castle, and your pawns are still ahead.",
+   "win": 89.0
+  },
+  {
    "id": "6f5e9380-32",
    "fen": "2k1r1r1/ppp5/2nbNp2/7p/5B1P/3P4/PPP2PP1/4RRK1 w - - 3 17",
    "me": "w",
@@ -538,6 +568,46 @@
    ],
    "why": "You are ahead, and Bxd6 trades off his good bishop. After cxd6 your knight goes to f4 and hits the h5 pawn.",
    "win": 88.8
+  },
+  {
+   "id": "mmnz0rv",
+   "fen": "3r2k1/8/7p/R2PrbpP/Pp6/5PN1/1P1R2K1/8 w - - 0 39",
+   "me": "w",
+   "accept": [
+    "Nxf5"
+   ],
+   "why": "You are two pawns up, and Nxf5 takes off his bishop, so only rooks are left. Then Rb5 goes after the b4 pawn.",
+   "win": 90.9
+  },
+  {
+   "id": "mjfw0da",
+   "fen": "r3r1k1/5pbp/2Np2p1/4p1n1/2PP2q1/1P1Q2P1/P3RP1P/2BR2K1 w - - 0 23",
+   "me": "w",
+   "accept": [
+    "Bxg5"
+   ],
+   "why": "Bxg5 takes off the knight that helps his queen near your king. After Qxg5, Rde1 doubles your rooks against the e5 pawn.",
+   "win": 90.2
+  },
+  {
+   "id": "674ec56f-50",
+   "fen": "5rk1/3q1p1p/3p1np1/p4n2/1p3P2/3B3Q/PPP2P1P/4RRK1 w - - 0 26",
+   "me": "w",
+   "accept": [
+    "Bxf5"
+   ],
+   "why": "You are ahead, so trade: Bxf5 takes off a knight, and then the queens come off. After that you have two rooks against a rook and a knight, and his f-pawns are doubled.",
+   "win": 86.7
+  },
+  {
+   "id": "4a4881c7-71",
+   "fen": "2r1k3/4bp2/2qp1p2/4pN1p/p3QP2/P2R1KPP/8/8 b - - 5 36",
+   "me": "b",
+   "accept": [
+    "Qxe4+"
+   ],
+   "why": "You are two pawns up, so trade queens with Qxe4+. After Kxe4 the check Rc4+ brings your rook in, and you go after his pawns.",
+   "win": 81.1
   },
   {
    "id": "m9pv8j3",

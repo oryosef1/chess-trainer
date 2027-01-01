@@ -6,6 +6,7 @@
 // 5 js/profile.js: a stranger's config once he has a name or progress, the device's copy for a start that does not load, the username of a
 // save from before usernames. The stranger's walk through every screen is e2e/stranger.mjs; training without saving and an old backup are
 // e2e/deor.mjs.
+import { Chess } from '../lib/chess.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
@@ -97,6 +98,12 @@ test('4 the lessons\' positions from the owner\'s games ship without opponents\'
     assert.deepEqual(left, [], `${f}: opponents' usernames`);
     for (const x of walk(JSON.parse(text), [])) {
       if (x.src === 'master') { assert.ok(x.title, `${f}: a master game keeps its title`); continue; }
+      if (x.book) { // a position of a known opening, from no one game: its opening moves lead to it
+        const c = new Chess(); for (const m of x.line.split(' ')) c.move(m);
+        assert.ok(x.src === 'real' && !x.game && !x.end, `${f}: ${x.id}: no game of the owner's`);
+        assert.equal(c.fen().split(' ').slice(0, 3).join(' '), x.fen.split(' ').slice(0, 3).join(' '), `${f}: ${x.id}: its line leads to it`);
+        continue;
+      }
       if (x.src === 'real') { // another player's game (the second seed): never shown as the owner's, and it carries no move of his
         const id = x.id.replace(/-\d+$/, '');
         assert.ok(!x.game && !x.end, `${f}: ${x.id}: no game of the owner's`);
@@ -108,7 +115,7 @@ test('4 the lessons\' positions from the owner\'s games ship without opponents\'
       own++;
     }
   }
-  assert.equal(own, 131 + 18 + 4); // (data/positional.json was rebuilt to the lesson check: 18 of its positions are from the owner's games)
+  assert.equal(own, 131 + 29 + 4); // (data/positional.json was rebuilt to the lesson check: 29 of its positions are from the owner's games)
 });
 
 test('5 a profile that is not a legacy one gets the defaults once it has a username or progress; a fresh one gets nothing', () => {

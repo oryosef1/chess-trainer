@@ -12382,6 +12382,8 @@ function threatStep(L, list, i, right) {
 let POSITIONAL = null;
 async function loadPositional() { if (!POSITIONAL) POSITIONAL = await getJson('data/positional.json'); await seedOppReady(); return POSITIONAL; }
 const CONCEPT_HINT = { openfile: 'Which file has none of your pawns on it?', break: 'Which pawn move would attack one of his pawns?', isolated: 'Which of his pawns has no pawns next to it?', chain: 'Which of his chain pawns has no pawn protecting it?', storm: 'Which of your pawns can go forward at his king?', develop: 'Which piece is still at home, or is your king still in the middle?', outpost: 'Which square can his pawns never attack?', rook7: 'Can a rook reach your 7th rank (his second)?', simplify: 'You are ahead: which trade makes the win easier?' };
+// the question of a lesson from games names its idea: what answers it is in tools/lesson_concepts.mjs (answers), and the positions accept it
+const CONCEPT_ASK = { openfile: 'Put a rook on the file that matters.', break: 'Which pawn break opens the game for you?', isolated: 'Attack or block his isolated pawn.', chain: 'Hit the base of his pawn chain.', storm: 'Push a pawn at his king.', develop: 'Get a piece out, or castle.', outpost: 'Which knight has an outpost, and where? Play it.', rook7: 'Bring a rook to his second rank.', simplify: CT.simplifyAsk };
 async function vGameLesson(L) {
   const all = (await loadPositional()).filter(x => x.concept === L.concept);
   if (location.hash !== '#lesson-' + L.id) return;
@@ -12390,7 +12392,7 @@ async function vGameLesson(L) {
   view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt">The idea</p>${L.idea.map(t => `<p>${esc(t)}</p>`).join('')}
-    <div class="helpbox"><p><b>An example ${ex.src === 'master' ? `from ${vsTitle(ex.title)}` : ownGames() && mineOpp(ex) ? `from your game against <span data-notr>${nm(mineOpp(ex))}</span>` : 'from a real game'}</b></p><p>${esc(ex.why)}</p></div>
+    <div class="helpbox"><p><b>An example ${ex.src === 'master' ? `from ${vsTitle(ex.title)}` : ownGames() && mineOpp(ex) ? `from your game against <span data-notr>${nm(mineOpp(ex))}</span>` : ex.book ? 'from a known opening' : 'from a real game'}</b></p><p>${esc(ex.why)}</p></div>
     <p class="note">${list.length === 1 ? 'There is one position for this lesson so far.' : list.some(fromOwner) ? `The ${list.length} positions come from your own games and from other real games.` : `The ${list.length} positions come from real games.`}</p></section>
     <div class="actions"><button type="button" id="start">Solve ${list.length} position${list.length === 1 ? '' : 's'}</button></div>`;
   board = new Board($('#b'), { fen: ex.fen, orientation: ex.color });
@@ -12403,11 +12405,11 @@ function gameLessonSession(L, list, i, right) {
   if (i >= list.length) return lessonFinish(L, right, list.length);
   const x = list[i];
   let tries = 0, done = false, others = 0;   // tries: wrong or right ones; others: good moves that are not the move of the lesson
-  view.innerHTML = `${topbar(L.name, { sub: x.src === 'master' ? 'From a master game:' : fromOwner(x) ? 'From your own games' : 'From a real game', subHtml: x.src === 'master' ? `<span>From a master game:</span> ${vsTitle(x.title)}` : '', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id })}
+  view.innerHTML = `${topbar(L.name, { sub: x.src === 'master' ? 'From a master game:' : fromOwner(x) ? 'From your own games' : x.book ? 'From a known opening' : 'From a real game', subHtml: x.src === 'master' ? `<span>From a master game:</span> ${vsTitle(x.title)}` : '', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt">${getLang() === 'he'   // Hebrew order, the names in one isolate with their full stop: "מסע 11 במשחק Capablanca vs Euwe, 1938." (a name between commas and a colon turned the line inside out)
-      ? `<span>Move ${x.game ? x.game.moveNo : x.moveNo} in ${x.src === 'master' ? 'the game' : ownGames() && mineOpp(x) ? 'your game against' : 'a real game'}</span>${x.src === 'master' ? ` ${vsTitle(x.title)}.` : ownGames() && mineOpp(x) ? ` <bdi data-notr>${esc(mineOpp(x))}.</bdi>` : '.'} <span>${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.</span>`
-      : `${x.src === 'master' ? vsTitle(x.title) : ownGames() && mineOpp(x) ? `Your game against <span data-notr>${nm(mineOpp(x))}</span>` : 'A real game'}, move ${x.game ? x.game.moveNo : x.moveNo}. ${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.`}</p>
+      ? `<span>Move ${x.game ? x.game.moveNo : x.moveNo} in ${x.src === 'master' ? 'the game' : ownGames() && mineOpp(x) ? 'your game against' : x.book ? 'a known opening' : 'a real game'}</span>${x.src === 'master' ? ` ${vsTitle(x.title)}.` : ownGames() && mineOpp(x) ? ` <bdi data-notr>${esc(mineOpp(x))}.</bdi>` : '.'} <span>${x.color === 'w' ? 'White' : 'Black'} to move.</span>`
+      : `${x.src === 'master' ? vsTitle(x.title) : ownGames() && mineOpp(x) ? `Your game against <span data-notr>${nm(mineOpp(x))}</span>` : x.book ? 'A known opening' : 'A real game'}, move ${x.game ? x.game.moveNo : x.moveNo}. ${x.color === 'w' ? 'White' : 'Black'} to move.`}</p><p id="ask">${esc(CONCEPT_ASK[L.concept] || 'Find the best move.')}</p>
     <p class="msg" id="msg"></p><div id="why" class="explain"></div><div class="row" id="act"></div></section>`;
   board = new Board($('#b'), { fen: x.fen, orientation: x.color, onMove: uci => attempt(uci) });
   if (x.last) board.lastMove(x.last);

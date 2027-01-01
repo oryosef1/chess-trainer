@@ -242,7 +242,7 @@ test('5 and 7: every claim in data/positional.json is true on the board (the roo
   assert.deepEqual(bad, []);
   // every rook-on-the-7th answer does put a rook there (the count changed when the sets were rebuilt to the lesson check)
   const r7 = d.filter(x => x.concept === 'rook7');
-  assert.ok(r7.length >= 5, 'rook7 ' + r7.length);
+  assert.ok(r7.length >= 18, 'rook7 ' + r7.length);
   for (const x of r7) assert.ok(x.best[3] === (x.color === 'w' ? '7' : '2') && new Chess(x.fen).get(x.best.slice(0, 2)).type === 'r', 'a rook to the 7th: ' + x.id);
 });
 test('5 and 7: every claim in the model games\' notes is true on the board, and the quoted lines are legal', () => {

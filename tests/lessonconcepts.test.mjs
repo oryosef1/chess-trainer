@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
-import { CONCEPTS, ideaFails, quietStatic, judge, chains, holeFor, pvNet } from '../tools/lesson_concepts.mjs';
+import { CONCEPTS, ideaFails, answers, quietStatic, judge, chains, holeFor, pvNet } from '../tools/lesson_concepts.mjs';
 import { LESSONS, gamePick } from '../js/lessons.js';
 
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
@@ -29,7 +29,7 @@ const BAD = [
 test('the old positions that were not about their lesson are turned down', () => {
   for (const [concept, fen, uci, what] of BAD) {
     assert.notEqual(failsOnBoard(concept, fen, uci), '', `${concept} ${uci}: ${what}`);
-    assert.equal(judge(concept, { fen, uci, top: [{ uci, v: 0, pv: [uci] }], other: { uci: 'a1a1', v: -3 }, nul: null }).ok, false, `${concept} ${uci}: ${what}`);
+    assert.equal(judge(concept, { fen, uci, top: [{ uci, v: 0, pv: [uci] }], nul: null }).ok, false, `${concept} ${uci}: ${what}`);
     assert.ok(!DATA.some(x => x.fen === fen && x.concept === concept && x.best === uci), `${concept} ${uci} is not shown`);
   }
 });
@@ -38,15 +38,24 @@ test('the old positions that were not about their lesson are turned down', () =>
 const RAD1 = '2r2rk1/p3p1bp/1pq3p1/4p3/6Q1/2N4P/PPP3P1/R3R1K1 w - - 2 19';
 const rad1 = () => structuredClone({ fen: RAD1, uci: 'a1d1',
   top: [{ uci: 'a1d1', v: -0.54, pv: ['a1d1', 'a7a6', 'g4d7', 'g7f6', 'e1e2', 'c6c4', 'd7d5', 'c4d5', 'd1d5'] }, { uci: 'g4b4', v: -0.88, pv: ['g4b4', 'c6c5'] }],
-  other: { uci: 'g4b4', v: -0.96, pv: ['g4b4'] }, nul: { v: -1.93, pv: ['f8f4', 'g4e2', 'e5e4', 'c3e4', 'c6c2', 'a1b1'] }, threat: null });
+  nul: { v: -1.93, pv: ['f8f4', 'g4e2', 'e5e4', 'c3e4', 'c6c2', 'a1b1'] }, threat: null });
 test('a rook to an open file passes', () => {
   const r = judge('openfile', rad1());
-  assert.equal(r.why, ''); assert.ok(r.ok); assert.deepEqual(r.accept, ['a1d1']); assert.ok(r.gap >= 0.4);
+  assert.equal(r.why, ''); assert.ok(r.ok); assert.deepEqual(r.accept, ['a1d1']);
+});
+test('the question names the idea: another quiet move nearly as good is fine, another answer as good is accepted, a capture as good is not', () => {
+  const quiet = rad1(); quiet.top[1] = { uci: 'g4e2', v: -0.56, pv: ['g4e2'] };
+  assert.equal(judge('openfile', quiet).why, ''); assert.deepEqual(judge('openfile', quiet).accept, ['a1d1']);
+  const twin = rad1(); twin.more = [{ uci: 'e1d1', v: -0.6, pv: ['e1d1'] }];
+  assert.ok(answers('openfile', RAD1, 'e1d1'));
+  assert.deepEqual(judge('openfile', twin).accept, ['a1d1', 'e1d1']);
+  const taking = rad1(); taking.more = [{ uci: 'g4c8', v: -0.8, pv: ['g4c8', 'f8c8'] }];
+  assert.match(judge('openfile', taking).why, /tactics/);
 });
 test('each engine test can fail it', () => {
-  const near = rad1(); near.other.v = -0.8;
-  assert.match(judge('openfile', near).why, /nearly as good/);
-  const lost = rad1(); lost.top[0].v = -4; lost.other.v = -5;
+  const only = rad1(); only.top[1].v = -4;
+  assert.match(judge('openfile', only).why, /tactics decide/);
+  const lost = rad1(); lost.top[0].v = -4; lost.top[1].v = -4.3;
   assert.match(judge('openfile', lost).why, /decided/);
   const second = rad1(); second.top = [{ uci: 'g4b4', v: 0, pv: ['g4b4'] }, second.top[0]];
   assert.match(judge('openfile', second).why, /not the best/);
@@ -74,9 +83,9 @@ test('every position of data/positional.json passes: on the board and with its e
   for (const x of DATA) {
     const l = LINES[`${x.concept}:${x.id}`];
     if (!l) { bad.push(`${x.concept} ${x.id}: no engine lines`); continue; }
-    const r = judge(x.concept, { fen: x.fen, uci: x.best, lastUci: l.lastUci, prevFen: l.prevFen, top: l.top, other: l.other, nul: l.nul, threat: l.threat });
+    const r = judge(x.concept, { fen: x.fen, uci: x.best, lastUci: l.lastUci, prevFen: l.prevFen, top: l.top, more: l.more, nul: l.nul, threat: l.threat });
     if (!r.ok) bad.push(`${x.concept} ${x.id} ${x.bestSan}: ${r.why}`);
-    else for (const u of x.accept) if (!r.accept.includes(u)) bad.push(`${x.concept} ${x.id}: accepts ${u}, which is not as good or not the idea`);
+    else if ([...x.accept].sort().join() !== [...r.accept].sort().join()) bad.push(`${x.concept} ${x.id}: accepts ${x.accept}, the lines say ${r.accept}`);
   }
   assert.deepEqual(bad, []);
 });

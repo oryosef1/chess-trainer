@@ -249,6 +249,26 @@ export function ideaMoves(concept, fen, ctx = {}) {
   return moves.filter(m => !IDEA[concept](c, m, me, ctx)).map(uciOf);
 }
 
+// does the move answer the lesson's question (js/app.js CONCEPT_ASK), good or bad as a move? Wider than ideaFails: a move that answers it as well as the
+// lesson's move must be accepted, whether or not it would be a lesson of its own
+export function answers(concept, fen, uci, ctx = {}) {
+  const { c, me, moves } = position(fen), m = moves.find(x => uciOf(x) === uci);
+  if (!m) return false;
+  if (!ideaFails(concept, fen, uci, ctx)) return true;
+  if (concept === 'openfile') return m.piece === 'r' && !pawns(c, me).some(q => q.square[0] === m.to[0]);
+  if (concept === 'rook7') return m.piece === 'r' && rel(m.to, me) === 7 && rel(m.from, me) !== 7;
+  if (concept === 'outpost') return m.piece === 'n' && rel(m.to, me) >= 5 && holeFor(c, m.to, me);
+  if (concept === 'break') return m.piece === 'p' && !m.captured && pawns(after(fen, m), other(me)).some(q => attackers(after(fen, m), q.square, me).includes(m.to));
+  if (concept === 'isolated') return !!isolaniWork(c, m, me) || (m.captured === 'p' && isolatedPawn(c, m.to));
+  if (concept === 'chain') return chains(c, me).some(({ base }) => m.to === base || (after(fen, m).get(base) && attackers(after(fen, m), base, me).includes(m.to) && !attackers(c, base, me).includes(m.from)));
+  if (concept === 'storm') return m.piece === 'p' && Math.abs(fileOf(m.to) - fileOf(kingOf(c, other(me)))) <= 2 && Math.abs(fileOf(m.to) - fileOf(kingOf(c, me))) >= 3;
+  if (concept === 'develop') return /O-O/.test(m.san) || ('nb'.includes(m.piece) && rel(m.from, me) === 1);
+  if (concept === 'simplify') return !!m.captured && m.piece !== 'p' && VAL[m.piece] === VAL[m.captured];
+  return false;
+}
+// a check or a capture
+export const loudMove = m => !!m.captured || /[+#]/.test(m.san);
+
 /* ---------- the move is not a tactic (every quiet lesson) ---------- */
 // a rook, bishop or queen that now looks through a piece of his at his king or queen: a pin or a skewer
 function pins(fen, m) {
@@ -362,12 +382,12 @@ function lineFails(concept, fen, uci, pv) {
 export const scoreOf = l => (l.mate != null ? (l.mate > 0 ? 100 - l.mate : -100 - l.mate) : l.v);
 export const winOf = l => winW(l.mate != null ? (l.mate > 0 ? 10000 : -10000) : Math.round(l.v * 100));
 
-// data: { fen, uci?, lastUci?, prevFen?, top: [{ uci, v|mate, pv }] (MultiPV 4), other: { v|mate, uci } | null (the best move without the
-// idea), nul: { v|mate, pv } | null (his best line if you passed, v still from your side), threat: the same after the move: your best line
-// if he passed (null when he is in check) }.
-// -> { ok, why, best, accept, gap, win }
+// data: { fen, uci?, lastUci?, prevFen?, top: [{ uci, v|mate, pv }] (MultiPV 4), more: lines searched apart (a check, a capture or another answer that
+// top does not reach), nul: { v|mate, pv } | null (his best line if you passed, v still from your side), threat: the same after the move: your best
+// line if he passed (null when he is in check) }.
+// -> { ok, why, best, accept, gap (the best other move is this much worse), win }
 export function judge(concept, data) {
-  const { fen, top, nul, lastUci = '', prevFen = '' } = data, rest = data.other, ctx = { lastUci, prevFen };
+  const { fen, top, nul, more = [], lastUci = '', prevFen = '' } = data, ctx = { lastUci, prevFen };
   const no = why => ({ ok: false, why });
   if (!top?.length) return no('no engine lines');
   const best = scoreOf(top[0]);
@@ -411,12 +431,16 @@ export function judge(concept, data) {
       if (p && pvNet(p, t.pv, me, 3).net >= 2 && concept !== 'storm') return no('it threatens to win a piece: a tactic');
     }
   }
-  // one clear answer: without the idea it is clearly worse
-  if (rest === undefined) return no('the move without the idea was not searched');
-  const gap = rest ? best - scoreOf(rest) : 99;
-  const need = concept === 'simplify' ? MARGIN + 0.1 * Math.max(0, best - 2) : MARGIN;
-  if (gap < need - 1e-9) return no(`another move is nearly as good (${gap.toFixed(2)})`);
+  // the question names the idea, so another good move is fine (the app says so and asks again) unless it is a check or a capture: then the
+  // position is about that, not about the lesson
+  const c = new Chess(fen), all = [...top, ...more], legal = new Map(c.moves({ verbose: true }).map(m => [uciOf(m), m]));
+  // every move that answers the question as well as the lesson's move is accepted with it
+  const accept = [uci, ...all.filter(l => l.uci !== uci && scoreOf(l) >= scoreOf(mine) - SAME - 1e-9 && answers(concept, fen, l.uci, ctx)).map(l => l.uci)];
+  if (concept !== 'simplify') {
+    const loud = all.find(l => !accept.includes(l.uci) && best - scoreOf(l) <= MARGIN + 1e-9 && loudMove(legal.get(l.uci)));
+    if (loud) return no(`a check or a capture is nearly as good (${legal.get(loud.uci).san}): tactics`);
+  }
+  const rest = all.filter(l => !accept.includes(l.uci)).map(scoreOf), gap = rest.length ? best - Math.max(...rest) : 0;
   if (concept !== 'simplify' && gap > SHARP) return no(`every other move is ${gap.toFixed(1)} pawns worse: tactics decide here, not the idea`);
-  const accept = top.filter(l => best - scoreOf(l) <= SAME && !ideaFails(concept, fen, l.uci, ctx) && !quietStatic(concept, fen, l.uci)).map(l => l.uci);
-  return { ok: true, why: '', best: uci, accept: [uci, ...accept.filter(u => u !== uci)], gap: Math.min(gap, 99), win };
+  return { ok: true, why: '', best: uci, accept: [...new Set(accept)], gap: Math.max(0, Math.min(gap, 99)), win };
 }

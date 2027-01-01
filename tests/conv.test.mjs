@@ -281,7 +281,7 @@ test('data/conv-lesson.json: legal examples, the best beats the played move, two
   // a list cut at the engine's six lines called quiet moves that keep the win wrong
   for (const m of ['Rf7', 'Kh8', 'h5']) assert.ok(ok('safe2').includes(m), 'safe2 ' + m);
   for (const m of ['h3', 'g3', 'a4']) assert.ok(ok('safe1').includes(m), 'safe1 ' + m);
-  assert.ok(D.simplify.length >= 3, 'practice trades ' + D.simplify.length); // the lesson asks three; only trades that pass the lesson check are kept
+  assert.ok(D.simplify.length >= 10, 'practice trades ' + D.simplify.length); // the lesson asks the first three; only trades that pass the lesson check are kept
   for (const x of D.simplify) {
     const c = new Chess(x.fen), m = c.move(x.accept[0]); assert.ok(m && m.captured, 'a capture ' + x.id);
     const V = { p: 1, n: 3, b: 3, r: 5, q: 9 }; assert.ok(m.piece !== 'k' && V[m.piece] === V[m.captured], `an equal-value trade ${x.id}: ${m.piece} takes ${m.captured}`);

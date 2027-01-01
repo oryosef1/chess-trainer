@@ -9,21 +9,22 @@ import fs from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { passFen } from '../js/see.js';
 import { uci as engine } from './sfnode.mjs';
-import { judge, ideaFails, ideaMoves, quietStatic, scoreOf, uciOf, SAME, MARGIN, SHARP } from './lesson_concepts.mjs';
+import { judge, ideaFails, ideaMoves, quietStatic, answers, loudMove, scoreOf, uciOf, SAME, MARGIN } from './lesson_concepts.mjs';
 
 const [inFile, outFile] = process.argv.slice(2);
 const DIRECT = process.argv.includes('--screen');
 const opt = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const QUOTA = +opt('quota', 0);
 const [SHARD, SHARDS] = opt('shard', '0/1').split('/').map(Number);
-const FULL = { nodes: 2000000, pv: 4, nul: 1000000, threat: 500000, slack: SAME, low: MARGIN, high: SHARP };
-const QUICK = { nodes: 100000, pv: 2, nul: 60000, threat: 60000, slack: 0.2, low: MARGIN - 0.12, high: SHARP + 0.5 };
+const FULL = { nodes: 2000000, pv: 4, nul: 1000000, threat: 500000, slack: SAME };
+const QUICK = { nodes: 100000, pv: 3, nul: 60000, threat: 60000, slack: 0.2 };
 
 const jsonl = f => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map(JSON.parse) : []);
 const cands = JSON.parse(fs.readFileSync(inFile, 'utf8'));
 const done = new Set(jsonl(outFile).map(r => r.key));
 const searchFile = outFile + '.searches.jsonl';
-const cache = new Map(jsonl(searchFile).map(r => [r.k, r.lines]));
+const dir = searchFile.slice(0, searchFile.lastIndexOf('/') + 1) || './';
+const cache = new Map(fs.readdirSync(dir).filter(f => f.endsWith('.searches.jsonl')).flatMap(f => jsonl(dir + f)).map(r => [r.k, r.lines]));
 
 const parse = infos => {
   const by = new Map();
@@ -56,25 +57,26 @@ async function check(sf, x, how) {
   const top = await search(sf, x.fen, how.nodes, how.pv);
   if (!top.length) return fail('no lines');
   const best = scoreOf(top[0]);
-  const mine = x.uci ? top.find(l => l.uci === x.uci) : top.find(l => idea.includes(l.uci) && best - scoreOf(l) <= how.slack);
+  const mine = x.uci ? top.find(l => l.uci === x.uci) : top.find(l => idea.includes(l.uci) && best - scoreOf(l) <= how.slack && !quietStatic(x.concept, x.fen, l.uci));
   if (!mine || best - scoreOf(mine) > how.slack) return { ...fail('the idea is not the best'), top: top.slice(0, 2) };
   const why = quietStatic(x.concept, x.fen, mine.uci);
   if (why) return { ...fail(why), top };
-  const rest = new Chess(x.fen).moves({ verbose: true }).map(uciOf).filter(u => !idea.includes(u));
-  const oth = rest.length ? (await search(sf, x.fen, how.nodes, 1, rest))[0] : null;
-  const gap = oth ? best - scoreOf(oth) : 99;
-  if (gap < how.low - 1e-9 || (x.concept !== 'simplify' && gap > how.high)) return { ...fail(`the gap to a move without the idea is ${gap.toFixed(2)}`), top, other: oth };
   const pass = passFen(x.fen);
   let nul = null;
   if (pass) {
     const l = (await search(sf, pass, how.nul, 1))[0];
     if (l) nul = l.mate != null ? { mate: -l.mate, pv: l.pv } : { v: -l.v, pv: l.pv };
   }
-  const other = oth && { uci: oth.uci, v: oth.v, mate: oth.mate, pv: oth.pv };
-  const data = { fen: x.fen, uci: x.uci && mine.uci, ...ctx, top, other, nul };
-  // the quick look keeps a move that is a little short of the margin: the full search decides
-  const judged = d => judge(x.concept, how !== QUICK ? d : { ...d, uci: mine.uci, top: [{ ...mine, v: top[0].v, mate: top[0].mate }, ...top.filter(l => l.uci !== mine.uci)],
-    other: other && other.mate == null && top[0].mate == null && gap < SHARP ? { ...other, v: top[0].v - Math.max(gap, MARGIN + (x.concept === 'simplify' ? 0.1 * Math.max(0, top[0].v - 2) : 0) + 0.01) } : other });
+  // checks, captures and other answers the lines above may not reach
+  const more = [], last = scoreOf(top[top.length - 1]), shown = new Set(top.map(l => l.uci));
+  if (top.length >= how.pv) {
+    const legal = new Chess(x.fen).moves({ verbose: true }).filter(m => !shown.has(uciOf(m)));
+    const ask = legal.filter(m => (x.concept !== 'simplify' && best - last <= MARGIN && loudMove(m)) || (scoreOf(mine) - last <= SAME && answers(x.concept, x.fen, uciOf(m), ctx))).map(uciOf);
+    if (ask.length) more.push(...await search(sf, x.fen, how.nodes, Math.min(2, ask.length), ask));
+  }
+  const data = { fen: x.fen, uci: mine.uci, ...ctx, top, more, nul };
+  // the quick look keeps a move that is a little short of the best: the full search decides
+  const judged = d => judge(x.concept, how !== QUICK ? d : { ...d, top: [{ ...mine, v: top[0].v, mate: top[0].mate }, ...top.filter(l => l.uci !== mine.uci)] });
   // what the move threatens, searched only when the rest has passed
   let r = judged({ ...data, threat: null });
   if (r.ok && x.concept !== 'simplify') {
@@ -83,7 +85,7 @@ async function check(sf, x, how) {
     data.threat = p ? (await search(sf, p, how.threat, 1))[0] || null : null;
     r = judged(data);
   }
-  return { ...r, top, other, nul, threat: data.threat };
+  return { ...r, top, more, nul, threat: data.threat };
 }
 async function one(sf, x) {
   if (!DIRECT) { const q = await check(sf, x, QUICK); if (!q.ok) return { key: x.key, ok: false, why: 'quick look: ' + q.why }; }
