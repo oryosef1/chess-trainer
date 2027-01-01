@@ -198,15 +198,33 @@ test('js/version.js V is sw.js V (the derived cache checks the code a page runs 
 });
 
 // js/engine.js: which build a start runs (each case a fresh import of the module under its own page state)
-async function engineIn({ isolated = false, sw = false, phone = false, mem = 8, store = {} }) {
+async function engineIn({ isolated = false, sw = false, phone = false, mem = 8, store = {}, ua = null, touch = 0, coarse = false }) {
   const m = new Map(Object.entries(store)), keep = { self: globalThis.self, nav: Object.getOwnPropertyDescriptor(globalThis, 'navigator'), ls: globalThis.localStorage };
   globalThis.self = { crossOriginIsolated: isolated };
-  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: phone ? 'Mozilla/5.0 (Linux; Android 14) Mobile' : 'Mozilla/5.0 (Macintosh)', hardwareConcurrency: 10, deviceMemory: mem, serviceWorker: sw ? { controller: {} } : { controller: null } } });
+  const mm = globalThis.matchMedia; globalThis.matchMedia = q => ({ matches: coarse && q === '(pointer: coarse)' });
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { maxTouchPoints: touch, userAgent: ua || (phone ? 'Mozilla/5.0 (Linux; Android 14) Mobile' : 'Mozilla/5.0 (Macintosh)'), hardwareConcurrency: 10, deviceMemory: mem, serviceWorker: sw ? { controller: {} } : { controller: null } } });
   globalThis.localStorage = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) };
   try { const E = await import('../js/engine.js?case=' + Math.random()); return { kind: E.kind(), threads: E.threads(), later: E.fullLater() }; }
-  finally { globalThis.self = keep.self; if (keep.nav) Object.defineProperty(globalThis, 'navigator', keep.nav); globalThis.localStorage = keep.ls; }
+  finally { globalThis.matchMedia = mm; globalThis.self = keep.self; if (keep.nav) Object.defineProperty(globalThis, 'navigator', keep.nav); globalThis.localStorage = keep.ls; }
 }
-test('engine build: decided once, never both full builds; lite on phones under 6 GB; the first visit runs lite until the full one can stay', async () => {
+test('the 100 MB engine never comes to a phone or a tablet unasked; a computer as before; a choice made in Settings is kept', async () => {
+  const on = { isolated: true, sw: true, mem: 8 };
+  for (const [name, d] of [
+    ['an Android phone with 8 GB', { phone: true }],
+    ['an Android tablet', { ua: 'Mozilla/5.0 (Linux; Android 14; SM-X700)', touch: 5, coarse: true }],
+    ['an Android tablet asking for the computer pages', { ua: 'Mozilla/5.0 (X11; Linux x86_64)', touch: 5, coarse: true }],
+    ['an iPad that calls itself a Mac', { ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/17.0 Safari/605.1.15', touch: 5, coarse: true }],
+    ['an iPad with a trackpad', { ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', touch: 5, coarse: false }],
+  ]) assert.equal((await engineIn({ ...on, ...d })).kind, 'lite', name);
+  for (const [name, d] of [
+    ['a Mac', {}],
+    ['a Windows laptop with a touch screen', { ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', touch: 10, coarse: false }],
+    ['a Linux computer', { ua: 'Mozilla/5.0 (X11; Linux x86_64)' }],
+  ]) assert.equal((await engineIn({ ...on, ...d })).kind, 'full', name);
+  assert.equal((await engineIn({ ...on, phone: true, store: { engineKind: 'full' } })).kind, 'full', 'he chose Full on his phone');
+  assert.equal((await engineIn({ ...on, ua: 'Mozilla/5.0 (Macintosh)', touch: 5, store: { engineKind: 'full' } })).kind, 'full', 'and on an iPad');
+});
+test('engine build: decided once, never both full builds; lite on phones; the first visit runs lite until the full one can stay', async () => {
   assert.deepEqual(await engineIn({}), { kind: 'lite', threads: 1, later: true }, 'a computer\'s first visit (no service worker): lite, the full engine later');
   assert.deepEqual(await engineIn({ store: { engineKind: 'full' } }), { kind: 'full', threads: 1, later: false }, 'his own choice of Full is honoured');
   assert.deepEqual(await engineIn({ isolated: true, sw: true }), { kind: 'full', threads: 8, later: false }, 'isolated: the threaded full engine');
@@ -214,5 +232,5 @@ test('engine build: decided once, never both full builds; lite on phones under 6
   assert.deepEqual(await engineIn({ isolated: true, sw: true, store: { engineFullBuild: 'single' } }), { kind: 'full', threads: 1, later: false }, 'the kept one-thread build stays');
   assert.equal((await engineIn({ sw: true, store: { engineFullBuild: 'mt' } })).kind, 'lite', 'the kept threaded build cannot run here: lite, not a second download');
   assert.equal((await engineIn({ phone: true, mem: 4, isolated: true, sw: true })).kind, 'lite', 'a phone under 6 GB: lite');
-  assert.deepEqual(await engineIn({ phone: true, mem: 8, isolated: true, sw: true }), { kind: 'full', threads: 6, later: false }, 'a phone with 8 GB: full, as before');
+  assert.deepEqual(await engineIn({ phone: true, mem: 8, isolated: true, sw: true, store: { engineKind: 'full' } }), { kind: 'full', threads: 6, later: false }, 'a phone where he chose Full: fewer threads than a computer');
 });

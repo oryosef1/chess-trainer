@@ -636,7 +636,8 @@ minutes old beside a newer one, and what such a page saved would outlast the nex
 device first ran its V, and not while the worker keeps an older version's cache or a newer one waits. The kept data is taken and saved only
 while `js/version.js` V reads as the running V (before the first save the server's copy too), and never from a newer V;
 a release bumps it with `sw.js` V (the test checks they agree). The engine (`js/engine.js`): the full engine
-on computers and on phones with 6 GB or more, lite on smaller phones (or as chosen in Settings > Engine and credits); the full engine's build is decided once per
+on computers, lite on every phone and tablet however much memory it has (`handheld()`: also an iPad that calls itself a Mac, and a tablet that asks for the
+computer's pages), so the full engine's 100 MB never comes to one unasked; Settings > Engine and credits chooses either, and the choice is kept. The full engine's build is decided once per
 device (`engineFullBuild`: threaded where the page is isolated) and never downloaded twice; the first visit (no service worker, so no
 isolation) runs lite until the full one is cached. Nothing downloads at startup: background work waits for `engine.allowBackground()` (the
 first screen up and the page idle); on a returning computer whose full engine is not cached yet it may download it then, unless the
