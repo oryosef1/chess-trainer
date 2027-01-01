@@ -9,8 +9,11 @@ the best move?" and "is the sentence true?". None asked "is this position about 
 ## The rule: an item is shown only when it passes all five
 1. **Right.** The stored answer is the engine's best or within 0.10 pawn of it (Stockfish, at least 2M nodes, MultiPV 4), and `accept` holds every move that is as good
    AND shows the same idea.
-2. **About its lesson.** The idea is the reason the move is best, tested by a counterfactual, not by the shape of the move (below).
-3. **One clear answer.** The best move without the idea is clearly worse (at least 0.40 pawn for quiet lessons; for tactics it no longer wins).
+2. **About its lesson.** The idea is the point of the move: on the board and in the engine's line it does something concrete, not only the shape of the move (below).
+3. **One clear answer to the question asked.** A quiet lesson's question names its idea ("Put a rook on the file that matters.", `CONCEPT_ASK` in `js/app.js`), not
+   "find the best move". The lesson's move is the best or within 0.10, and every other move that answers the question as well is in `accept`. There is no minimum gap
+   to moves that do not answer it: the app answers another good move with "X is good too. Now find the move this lesson is about." For tactics, the best move without
+   the idea no longer wins.
 4. **True and useful words.** Every sentence is true on the board and says what the idea does HERE (which square the rook enters, which pawn falls, what the knight hits),
    not a sentence that fits any position.
 5. **Read by a fresh reader.** Someone who did not make the item reads the lesson's text, then the position, and says yes to: "Would a 1500 player who solved this
@@ -25,7 +28,7 @@ decided (win chance of the side to move between 25 and 90 before the move, unles
 - **It is not a hit-and-run.** The best line wins no piece within 6 plies, and the move does not attack a queen, a rook or a loose piece at once. (Pressing on a weak PAWN is
   the idea of some lessons and is fine there.)
 - **The idea carries it.** Per lesson:
-  - openfile: the file is open, or half-open with a fixed target; before the move no rook of the mover controls it; rook moves to other files are at least 0.40 worse; the engine's line uses
+  - openfile: the file is open, or half-open with a fixed target; before the move no rook of the mover controls it; a rook to another open file that is as good is accepted too; the engine's line uses
     the file (a rook enters, takes on it, or he has to answer on it).
   - rook7: his king is on the back rank or at least one pawn is attacked there; the rook is safe there; not a check that only chases.
   - outpost: no enemy pawn can ever attack the square, a pawn of the mover guards it (or it is in front of a weak pawn), it is on the 5th or 6th rank in the c-f files (b and g allowed when it
@@ -35,7 +38,7 @@ decided (win chance of the side to move between 25 and 90 before the move, unles
   - chain: a real chain (at least two linked pawns, blocked), the base is the target.
   - storm: kings castled on opposite sides, queens on, the pawn move or line-opening is the attack.
   - develop: within the first 14 moves, development or castling is the reason, nothing is hanging.
-  - simplify (the converting lesson): ahead by at least 2 points before the move, the trade is even, and keeping the pieces on is clearly worse or riskier.
+  - simplify (the converting lesson): ahead by at least 2 points before the move, the trade is even, and it makes the win easier (his active piece or last hope goes off).
 Counts: 12 to 24 positions per lesson. Fewer good ones beat more weak ones; a lesson with fewer than 8 is reported, not padded.
 
 ## Tactics lessons and puzzles (Lichess, 47,000)

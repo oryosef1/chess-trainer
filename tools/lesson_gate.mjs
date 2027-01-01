@@ -17,7 +17,7 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { Chess } from '../lib/chess.js';
 import { COURSES, CTRADES_STEPS } from '../js/courses.js';
-import { LESSONS } from '../js/lessons.js';
+import { LESSONS, CONCEPT_ASK } from '../js/lessons.js';
 import { ENDGAMES } from '../js/endgames.js';
 import { LESSONS as ROOK_LESSONS, CARD_WHY } from '../js/rookcdata.js';
 import { T as BC } from '../js/bctext.js';
@@ -179,7 +179,7 @@ const quizzes = () => [['bc', 'The blunder check', BC], ['thr', 'His threats', T
 
 const positional = () => read('positional.json').map(x => {
   const L = LESSONS.find(l => l.concept === x.concept);
-  return { id: x.id, item: x, lesson: L ? `${L.name}. ${L.idea.join(' ')}` : x.concept, fen: x.fen, side: x.color, ask: 'Find the best move.',
+  return { id: x.id, item: x, lesson: L ? `${L.name}. ${L.idea.join(' ')}` : x.concept, fen: x.fen, side: x.color, ask: CONCEPT_ASK[x.concept] || 'Find the best move.',
     answers: [`best: ${x.bestSan}`, `accepted: ${sans(x.fen, x.accept).join(', ')}`], why: [x.why], more: [] };
 });
 
@@ -222,7 +222,7 @@ export const SETS = [
 ];
 
 // Sets whose review file is not complete yet: the test warns instead of failing.
-export const NOT_READ = new Set(['courses', 'positional', 'threat', 'conv-lesson', 'quizzes', 'endgames', 'rookc', 'rookend', 'trades', 'struct', 'models', 'swaps', 'easy-swap', 'easy-punish', 'conv-pz', 'easy-threats']);
+export const NOT_READ = new Set(['courses', 'threat', 'conv-lesson', 'quizzes', 'endgames', 'rookc', 'rookend', 'trades', 'struct', 'models', 'swaps', 'easy-swap', 'easy-punish', 'conv-pz', 'easy-threats']);
 
 export const reviewFile = id => path.join(REVIEW_DIR, `${id}.json`);
 export const reviewOf = id => (fs.existsSync(reviewFile(id)) ? JSON.parse(fs.readFileSync(reviewFile(id), 'utf8')) : {});
