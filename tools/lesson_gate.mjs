@@ -9,6 +9,7 @@
 // reading `sample` random rows with at most 1 in 15 poor; a sampled row read as poor must be gone.
 // A set named in NOT_READ only warns. The aim is an empty list: take a set out of it once its review file is complete.
 import { easyThrGame, easyThrItem } from '../js/threat.js';
+import { convLessonSteps } from '../js/convlesson.js';
 import { nullMoveFen } from '../js/core.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -57,7 +58,7 @@ export function board(fen, side) {
 // ---- the sets. An entry: { id, item, lesson, fen, side, ask, answers, why, more: [lines] }; `item` is what is hashed (the data as it is).
 const demoLine = (fen, moves, notes) => { const san = lineSan(fen, moves).split(' '); return [`line: ${san.join(' ')}`, ...(notes || []).map((n, k) => n && `  after ${san[k]}: ${n}`).filter(Boolean)]; };
 const course = (id, name, intro, steps) => steps.map((s, i) => ({
-  id: `${id}:${i}`, item: s, lesson: `${name}. ${intro}`, fen: s.fen, side: s.me,
+  id: `${id}:${i}`, item: i === 0 && intro ? { ...s, intro } : s, // (the lesson's opening claim is read and hashed with its first step) lesson: `${name}. ${intro}`, fen: s.fen, side: s.me,
   ask: s.ask || s.q || s.title || (s.t === 'sum' ? 'Remember' : ''),
   answers: s.accept ? s.accept : s.options ? s.options.map(o => `${o.ok ? '[right] ' : '[wrong] '}${o.t}`) : [],
   why: [].concat(s.why || [], s.text || [], s.points || []),
@@ -67,7 +68,7 @@ const course = (id, name, intro, steps) => steps.map((s, i) => ({
     ...(s.hint ? [`hint: ${s.hint}`] : []), ...(s.moves ? demoLine(s.fen, s.moves, s.notes) : []),
     ...(s.own ? [`his-opening wording: ${JSON.stringify(s.own.say)}`] : [])],
 }));
-const courses = () => [...COURSES.flatMap(c => course(c.id, c.name, c.intro, c.steps)), ...course('ctrades', 'Finishing a won game (closing steps)', '', CTRADES_STEPS)];
+const courses = () => [...COURSES.flatMap(c => course(c.id, c.name, c.intro, c.steps)), ...course('ctrades', 'Finishing a won game', '', CTRADES_STEPS)];
 
 const fenId = (p, fen) => `${p}-${short(fen)}`;
 const threat = () => read('lessons2.json').threat.map(x => ({
@@ -80,11 +81,14 @@ const threat = () => read('lessons2.json').threat.map(x => ({
 const convLesson = () => {
   const d = read('conv-lesson.json');
   return [
-    ...d.examples.map(x => ({
-      id: `ex-${x.key}`, item: x, lesson: `Finishing a won game. ${CONV['idea' + x.idea + 'a']} ${CONV['idea' + x.idea + 'b']}`, fen: x.fen, side: x.me,
-      ask: x.prev ? `He just played ${x.prev}. Find the move.` : 'Find the move.', answers: x.accept.map(a => `${a.san} (${a.win}% to win)`),
-      why: [CONV.exNote?.[x.key] || ''].filter(Boolean), more: [`line: ${x.line.join(' ')}`, `in the game: ${x.played} (${x.playedWin}%) ${(x.refute || []).join(' ')}`],
-    })),
+    ...d.examples.map(x => {
+      const c = CONV.choose[x.key], q = convLessonSteps({ examples: [x] }).find(s => s.fen === x.fen && s.t !== 'show'); // the question the app asks
+      return {
+        id: `ex-${x.key}`, item: c ? { ...x, choose: c } : x, lesson: `Finishing a won game. ${CONV['idea' + x.idea + 'a']} ${CONV['idea' + x.idea + 'b']}`, fen: x.fen, side: x.me,
+        ask: c ? q.q : q.ask, answers: c ? q.options.map(o => `${o.ok ? '[right]' : '[wrong]'} ${o.t}: ${o.why}`) : x.accept.map(a => `${a.san} (${a.win}% to win)`),
+        why: c ? [] : q.why, more: [`line: ${x.line.join(' ')}`, `in the game: ${x.played} (${x.playedWin}%) ${(x.refute || []).join(' ')}`],
+      };
+    }),
     ...d.simplify.slice(0, 3).map(x => ({
       id: `s-${x.id}`, item: x, lesson: `Finishing a won game, idea "simplify". ${CONV.idea5a} ${CONV.idea5b}`, fen: x.fen, side: x.me, ask: CONV.simplifyAsk,
       answers: x.accept, why: [x.why], more: [], // (the lesson takes the first three: js/convlesson.js)
@@ -95,7 +99,7 @@ const convLesson = () => {
 const trades = () => read('trades.json').map(x => ({
   id: x.id, item: x, lesson: 'Trade or keep? Before you trade the last pieces, look at the pawn ending.', fen: x.fen, side: x.fen.split(' ')[1],
   ask: `${x.tradeSan} trades off the last pieces. Is the pawn ending good for you?`, answers: [x.yes ? 'Yes, trade' : 'No, keep them'],
-  why: [], more: [`after the trade: ${x.tradeEval} centipawns for the solver; line: ${x.tradeLine.join(' ')}`, `the other move ${x.altSan}: ${x.altEval}; line: ${x.altLine.join(' ')}`, `pawns, solver minus him: ${x.pawnDiff}`],
+  why: x.later ? [`Not yet: if you trade now, the pawn ending is only as above. ${x.altSan} is much stronger.`] : [], more: [`after the trade: ${x.tradeEval} centipawns for the solver; line: ${x.tradeLine.join(' ')}`, `the other move ${x.altSan}: ${x.altEval}; line: ${x.altLine.join(' ')}`, `pawns, solver minus him: ${x.pawnDiff}`],
 }));
 
 // (positions marked `off` are never asked: js/conv.js rookNext)
@@ -138,7 +142,7 @@ const struct = () => STRUCTS.flatMap(sid => {
     }
   });
   d.day4.forEach((x, i) => out.push({ id: `${sid}:day4:${i}`, item: x, lesson: `Structure of the week (${sid}), day 4: which plan fits?`, fen: x.fen, side: x.fen.split(' ')[1], ask: x.note,
-    answers: [`moves: ${x.accept.join(', ')}`], why: [x.why], more: x.plans.map(p => `${p.ok ? '[right]' : '[wrong]'} ${p.t} (${p.move}) ${p.why}${p.line ? ` line: ${p.line.join(' ')}` : ''}`) }));
+    answers: [`moves: ${x.accept.join(', ')}`], why: [x.why], more: ['(In the app he first picks one of the three plans, then plays the move. A good move that is not listed is called good, never wrong.)', ...x.plans.map(p => `${p.ok ? '[right]' : '[wrong]'} ${p.t} (${p.move}) ${p.why}${p.line ? ` line: ${p.line.join(' ')}` : ''}`)] }));
   for (const day of ['day5', 'day6']) {
     const x = d[day];
     out.push({ id: `${sid}:${day}`, item: x, lesson: `Structure of the week (${sid}), ${day}: play it out`, fen: x.fen, side: x.me, ask: `${x.text} Goal: ${x.goalText}`, answers: [], why: [],
@@ -200,7 +204,8 @@ const swapRow = x => {
 export const SETS = [
   { id: 'courses', what: 'js/courses.js: the step lessons', items: courses },
   { id: 'positional', what: 'data/positional.json: the positional and pawn-structure lessons', items: positional },
-  { id: 'threat', what: 'data/lessons2.json threat: "What does he want?"', items: threat },
+  { id: 'threat', what: 'data/lessons2.json threat: "What does he want?"', items: threat,
+    note: 'A move not listed is not marked wrong for that: the app searches it, and takes it when it is within 7 win % of the first listed one.' },
   { id: 'conv-lesson', what: 'data/conv-lesson.json: "Finishing a won game"', items: convLesson },
   { id: 'quizzes', what: 'js/*text.js: the fixed words of the lessons built from his games', items: quizzes },
   { id: 'endgames', what: 'js/endgames.js: the endgame lessons', items: endgames },
@@ -256,7 +261,7 @@ export function sheet(set, { ids = null, todo = false, match = null, sample = 0 
   if (match) items = items.filter(x => new RegExp(match).test(x.id));
   if (todo && !set.sample) items = items.filter(x => !review[x.id] || review[x.id].h !== itemHash(x.item) || !review[x.id].ok);
   const head = [`SET ${set.id}: ${set.what}`, `${items.length} of ${all.length} items${set.sample ? ` (a random sample; the file is read as poor if more than ${MAX_POOR(items.length)} are)` : ''}`,
-    'For each: would a 1500 player who solved this have learned this lesson? Is the question clear, is every sentence true on the board?', ''];
+    'For each: would a 1500 player who solved this have learned this lesson? Is the question clear, is every sentence true on the board?', ...(set.note ? [set.note] : []), ''];
   return head.concat(items.map(x => [
     `===== ${x.id}  [${itemHash(x.item)}]`, `Lesson: ${x.lesson}`,
     ...(x.fen ? [board(x.fen, x.side), `${(x.fen.split(' ')[1] === 'w' ? 'White' : 'Black')} to move. You are ${x.side === 'b' ? 'Black' : 'White'}. FEN ${x.fen}`] : []),

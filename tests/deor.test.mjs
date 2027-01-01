@@ -102,7 +102,7 @@ test('4 the lessons\' positions from the owner\'s games ship without opponents\'
       own++;
     }
   }
-  assert.equal(own, 126 + 94 + 4); // (lessons2: five threat positions dropped as weak or lost; one lesson position of data/positional.json was dropped: its answer was not the best move)
+  assert.equal(own, 117 + 94 + 4); // (lessons2: fourteen threat positions from his games dropped as weak or lost; one lesson position of data/positional.json was dropped: its answer was not the best move)
 });
 
 test('5 a profile that is not a legacy one gets the defaults once it has a username or progress; a fresh one gets nothing', () => {
