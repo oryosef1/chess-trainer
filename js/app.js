@@ -93,6 +93,7 @@ import { day as planDay, followOn, shapeOf, beginnerDay, weekFocus, learnedFirst
 import { todayHtml, todayWaitHtml, playHtml, doneHtml, profileButton, backButton } from './todayui.js';
 import { poolSteps } from './todaywork.js';
 import * as GU from './gamesui.js';
+import * as BO from './byopening.js';
 import * as LU from './learnui.js';
 import * as PU from './profileui.js';
 import * as SG from './settingsui.js';
@@ -120,7 +121,7 @@ import { judgeWin, mayWin, ownProof, provenWin, proofSays, creditFor, CLEAR_WIN 
 import { convLessonSteps } from './convlesson.js';
 import { threatStands, punSay, extendLine, betterWas } from './facts.js';
 import { moveWords, threatWords } from './anacoach.js';
-import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, stopClaim, smallerThreat, ownerOf, thrQueue, refMoves, thrSearchGame, THR_V, THR_DAY, THR_PLAN, EZ, isEasyGame, easyThrGame, easyThrItem } from './threat.js';
+import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, stopClaim, smallerThreat, ownerOf, DECK_IDS, thrQueue, refMoves, thrSearchGame, THR_V, THR_DAY, THR_PLAN, EZ, isEasyGame, easyThrGame, easyThrItem } from './threat.js';
 import { T as TT, typeSays } from './thrtext.js';
 import { makeReplyUI } from './replyui.js';
 import { makeSlowUI } from './slowpzui.js'; // Slow puzzles (#slow): 5 a day, no clock (docs/specs/2026-12-22-slow-puzzles.md)
@@ -297,7 +298,7 @@ const ic = (name, color = 'var(--soft)', cls = '') => `<span class="ic ${cls}" s
 const qm = html => `<details class="qm"><summary aria-label="What is this?">?</summary><div class="qmb">${html}</div></details>`;
 
 /* ---------------- state ---------------- */
-const S = { games: [], coachGames: [], queue: [], byId: {}, byRid: {}, cls: {}, clsStale: new Set(), labels: {}, labm: {}, skf: {}, openings: null, reviews: {}, deck: {}, cards: {}, meta: {}, imported: new Set(), seedCount: 0,
+const S = { opFold: new Set(), games: [], coachGames: [], queue: [], byId: {}, byRid: {}, cls: {}, clsStale: new Set(), labels: {}, labm: {}, skf: {}, openings: null, reviews: {}, deck: {}, cards: {}, meta: {}, imported: new Set(), seedCount: 0,
   roast: { sync: false, popped: false }, // the weekly roast: has the first sync of this session finished, was the pop-up shown
   sync: { running: null, cur: null, pct: 0, line: null, err: null, errAt: 0, ready: null, fetching: false, fetchErr: null, chkMem: {}, skip: new Map(), hand: null } };
 
@@ -2593,19 +2594,29 @@ const speedsHtml = () => (S.meta.gamesPick ? rapidOnlyHtml() : '<p class="note" 
 const rapidGame = g => (LI.isLi(g) ? ['rapid', 'classical'].includes(LI.speedOf(...String(g.tc).split('+'))) : wantGame(g.tc));
 const siteGames = () => [...S.games, ...S.queue].filter(g => !g.otb); // the games a site brought (not the ones typed by hand)
 const blitzUsedHtml = () => (S.meta.autoBlitz && isBlitz() && siteGames().length && !siteGames().some(rapidGame) ? '<p class="note" id="blitzused">No recent rapid games found, so your blitz games are used.</p>' : '');
-function vGames() {
+function vGames(sub, color, slug) {
+  if (sub === 'opening') return vGamesOpening(color, slug);
+  if (sub === 'practise') return vGamesPractise(color, slug);
   const F = S.gameFilter || 'all', q = S.gameQ || '', panel = !!S.gamePanel || F !== 'all' || !!q;
   const wait = lastGameUnreviewed() || oldGameToReview();
   const keep = g => { const f = S.gameFilter || 'all', score = S.cls[g.id].score; return f === 'all' || (f === 'loss' && score === 0) || (f === 'unrev' && score === 0 && S.imported.has(g.id) && asksReview(g, wait)) || (f === 'bl' && nBl(g) > 0); };
   const opening = g => openingName(g, S.openings);
-  const list = () => gameList(GU.searchGames(withCoach(S.games, S.coachGames).filter(keep), S.gameQ, opening), S.gameShown || GU.PAGE, wait);
-  view.innerHTML = GU.gamesHtml({ notices: `${otbGoneHtml()}${syncPill()}${chkLine()}${blitzUsedHtml()}${fpTodayHtml()}`, review: wait && { rid: wait.rid, opp: oppName(wait.opp) }, f: F, q, qLabel: trNow('Opponent or opening'), panel, list: list(), empty: !S.games.length, alone: noOnline(), analysing: !!S.queue.length && !S.sync.err,
+  const list = () => (gamesView() === 'opening' ? openingsList(GU.searchGames(S.games.filter(keep), S.gameQ, opening))
+    : gameList(GU.searchGames(withCoach(S.games, S.coachGames).filter(keep), S.gameQ, opening), S.gameShown || GU.PAGE, wait));
+  view.innerHTML = GU.gamesHtml({ view: gamesView(), notices: `${otbGoneHtml()}${syncPill()}${chkLine()}${blitzUsedHtml()}${fpTodayHtml()}`, review: wait && { rid: wait.rid, opp: oppName(wait.opp) }, f: F, q, qLabel: trNow('Opponent or opening'), panel, list: list(), empty: !S.games.length, alone: noOnline(), analysing: !!S.queue.length && !S.sync.err,
     hint: !isBlitz() && LI.sitesOf(S.meta).some(k => (k === 'lichess' ? liUser() : USER)) ? speedsHtml() : '', profileLabel: trNow('Profile') });
   // (the handlers hold the page's own element: on a computer the list is moved beside a game)
   const root = view.querySelector('[data-page="games"]'), $r = sel => root.querySelector(sel);
-  const redraw = () => { $r('#glist').innerHTML = list(); wireMore(); if (SPLIT && SPLIT.aside.contains(root)) deskMark(SPLIT.aside); };
+  const redraw = () => { $r('#glist').innerHTML = list(); wireMore(); wireOpFolds($r('#glist')); if (SPLIT && SPLIT.aside.contains(root)) deskMark(SPLIT.aside); };
   const wireMore = () => { const m = $r('#gmore'); if (m) m.onclick = () => { S.gameShown = (S.gameShown || GU.PAGE) + GU.PAGE; redraw(); }; };
-  wireMore();
+  wireMore(); wireOpFolds($r('#glist'));
+  for (const b of root.querySelectorAll('#gview [data-v]')) b.onclick = () => {
+    sharePref.set('gamesView', b.dataset.v);
+    for (const c of root.querySelectorAll('#gview [data-v]')) { c.classList.toggle('on', c === b); c.setAttribute('aria-pressed', String(c === b)); }
+    redraw();
+  };
+  // a game with no opening name of its own is named from data/openings.json: the list again when it has come
+  if (gamesView() === 'opening' && !S.openings && BO.needsOpenings(S.games)) loadOpenings().then(() => { if (S.openings && root.isConnected) redraw(); });
   // (on a computer the list sits beside a game: both again, the focus back on the chip so Enter stays the chip's, never the summary's primary)
   fpTodayWire();
   { const b = $r('#otbundo'); if (b) b.onclick = undoDelete; }
@@ -2690,7 +2701,7 @@ const coachNote = c => `<span>${coachKind(c)}</span>${c.full ? ' · <span>Full s
 const coachSub = g => (g.coach.clock ? `<span data-notr>${esc(fmtTc(g.coach.clock))}</span>` : `<span>${coachKind(g.coach)}</span>`);
 
 // A list of games by day, `shown` of them (Games; a structure's "Your games with it"). `wait`: the game that waits for review.
-function gameList(games, shown, wait = lastGameUnreviewed()) {
+function gameList(games, shown, wait = lastGameUnreviewed(), moreId = 'gmore') {
   const today = localDate(), yest = addDays(today, -1);
   const dayName = d => d === today ? '<span>Today</span>' : d === yest ? '<span>Yesterday</span>' : `<span data-notr>${shortDateL(new Date(d + 'T12:00').getTime())}</span>`; // the date stays as the phone writes it
   const row = g => {
@@ -2699,7 +2710,158 @@ function gameList(games, shown, wait = lastGameUnreviewed()) {
     return GU.gameRow({ rid: g.rid, res: r + (voidRes(g) ? ' void' : ''), letter: wld(r), opp: gameOpp(g), elo: g.oppElo, color: g.color, otb: g.otb && !g.coach, note: g.coach ? coachNote(g.coach) : '', tc: blitzOf(g) ? fmtTc(g.tc) : '', opening: GU.shortOpening(openingName(g, S.openings)), status, badge: fpBadge(g) });
   };
   const { groups, more } = GU.byDay(games, shown, g => localDate(g.end * 1000));
-  return GU.daysHtml({ empty: !S.games.length && !S.coachGames.length, more, days: groups.map(G => { const t = FP.tally(G.all.filter(g => !g.coach), scoreG, voidRes); return { name: dayName(G.d), n: t.n, pts: t.pts, rows: G.gs.map(row) }; }) }); // (a day's score is of real games only)
+  return GU.daysHtml({ empty: !S.games.length && !S.coachGames.length, more, moreId, days: groups.map(G => { const t = FP.tally(G.all.filter(g => !g.coach), scoreG, voidRes); return { name: dayName(G.d), n: t.n, pts: t.pts, rows: G.gs.map(row) }; }) }); // (a day's score is of real games only)
+}
+
+/* ---- Games by opening (docs/specs/2027-01-01-games-by-opening.md; the numbers: js/byopening.js, the HTML: js/gamesui.js) ---- */
+const gamesView = () => (PREF.gamesView === 'opening' ? 'opening' : 'day'); // the last one he chose on this device
+const tallyOpts = () => ({ openings: S.openings, scoreOf: scoreG, isVoid: voidRes });
+const opHref = r => `#games-opening-${r.color}-${r.slug}`;
+// the list's rows. With a result filter on ("Losses") a score would say nothing: the counts alone. The one sentence is of all his games only.
+function openingsList(games) {
+  const filtered = !!S.gameFilter && S.gameFilter !== 'all', rows = BO.rowsOf(games, tallyOpts());
+  const row = r => ({ href: opHref(r), name: r.name, n: r.n, w: r.w, d: r.d, l: r.l, counted: r.counted, pct: filtered ? null : r.pct, few: r.counted < BO.SURE_N });
+  const v = !filtered && !S.gameQ && BO.verdict(rows), said = r => ({ name: r.name, color: r.color, pct: r.pct, n: r.counted });
+  const sides = ['w', 'b'].map(color => {
+    const mine = rows.filter(r => r.color === color), { shown, other } = BO.splitRows(mine);
+    return { color, n: mine.reduce((a, r) => a + r.n, 0), rows: shown.map(row), other: other.map(row), open: S.opFold.has(color) };
+  }).filter(s => s.n);
+  return GU.openingsListHtml({ say: v ? { best: said(v.best), worst: said(v.worst) } : null, sides });
+}
+// a fold he opened stays open when the page is drawn again (Back from an opening's page)
+const wireOpFolds = el => { for (const d of el.querySelectorAll('details.p5fold')) d.addEventListener('toggle', () => { if (d.isConnected) S.opFold[d.open ? 'add' : 'delete'](d.dataset.k); }); };
+// an active tree of that colour whose lines end in this opening (the one with the most such lines), else what the app can start him on
+const LINE_OPENINGS = new WeakMap(); // by a tree's list of lines: the openings its lines end in
+function treeOpenings(T) {
+  let m = LINE_OPENINGS.get(T.P);
+  if (!m) {
+    m = new Map();
+    for (const L of T.P) { let k = null; try { k = BO.infoOfName(openingName({ san: L.moves.split(' '), uci: [] }, S.openings)).key; } catch (e) { continue; } m.set(k, (m.get(k) || 0) + 1); }
+    if (S.openings) LINE_OPENINGS.set(T.P, m);
+  }
+  return m;
+}
+// a starter player's choices by the opening they teach (js/starter.js CHOICES, PICKS)
+const PICK_OPENINGS = { w: { 'italian game': 'starter-w', 'queens gambit': 'starter-qg' }, b: { 'sicilian defense': 'starter-sic', 'kings indian defense': 'starter-kid', 'queens gambit declined': 'starter-d' } };
+function openingLink(color, key) {
+  if (!hasRep() || !S.openings) return null;
+  const has = T => T.side === color && (treeOpenings(T).get(key) || 0);
+  const T = activeTrees().filter(has).sort((a, b) => has(b) - has(a))[0];
+  if (T) return { href: '#' + T.route, title: 'Study this opening', name: T.name };
+  const G = mayGambit() && RC.GAMBITS.map(k => TREES[k]).find(t => t.off && !t.notHis && RC.gambitListed(S.meta.gambits, t.key) && has(t));
+  if (G) return { href: '#' + G.route, title: 'Learn it', name: G.name };
+  if (!SR.useStarter(S.meta)) return null;
+  const id = PICK_OPENINGS[color][key === 'queens gambit' && color === 'b' ? 'queens gambit declined' : key];
+  const c = SR.chosen(S.meta.gambits), pick = id && ![...c.w, c.e4, c.d].includes(id) && PICKS.flatMap(g => g.choices).find(x => x[0] === id);
+  return pick ? { href: '#choose', title: 'Learn it', name: pick[1] } : null;
+}
+// the label codes of a game for the slip: the ones kept with it, else made now (about 15-50 ms, once)
+const codeOf = g => (labmOk(g) ? S.labm[g.id].c : compactLabels(labelsOf(g)));
+const openingGames = (color, slug) => S.games.filter(g => g.color === color && BO.infoOf(g, S.openings).slug === slug).sort((a, b) => b.end - a.end);
+const SLIPS = new Map(); // by opening: { sig, list } (the repeated slips; a Back to the page is at once)
+const slipsSig = games => games.map(g => `${g.id}:${g.ev.filter(Boolean).length}:${labmOk(g) ? S.labm[g.id].c.slice(0, BO.SLIP_PLIES) : ''}`).join();
+const slipsKept = (page, sig) => { const k = SLIPS.get(page); return k && k.sig === sig ? k.list : null; };
+// A repeated slip as an exercise of Missed positions (the deck): the game and move that carry it, by the deck's own rule for its positions (a
+// costly move that shows on the board, positionCandidates). One card a moment (ownerOf): a moment another drill already holds is asked here
+// and left to that drill's schedule. -> { g, e, card (the deck id, or null) } or null
+function practiceOf(slip) {
+  const eventAt = h => !h.g.early && S.cls[h.g.id].events.find(x => x.ply === h.p);
+  const id = h => DECK_IDS.pos(h.g.id, h.p);
+  const carded = slip.hits.find(h => S.deck[id(h)] && eventAt(h));
+  if (carded) return { g: carded.g, e: eventAt(carded), card: id(carded) };
+  const h = slip.hits.find(x => { const e = eventAt(x); return e && counted(e) && e.visible; });
+  if (!h) return null;
+  const held = slip.hits.some(x => ['thr', 'bc', 'pun', 'ref'].some(k => deckHas(DECK_IDS[k](x.g.id, x.p))));
+  return { g: h.g, e: eventAt(h), card: held ? null : id(h) };
+}
+// what of the slips can be practised: 'this' (the one on the page is among them), 'others', or null
+const practiseKind = slips => (practiceOf(slips[0]) ? 'this' : slips.some(practiceOf) ? 'others' : null);
+function vGamesOpening(color, slug, { waited = false } = {}) {
+  // names for the games that have none, and the lines' openings for the link: data/openings.json first (once: without it the page still draws)
+  if (!S.openings && !waited) {
+    view.innerHTML = motion.skeleton('lesson');
+    const sid = SID;
+    return loadOpenings().then(() => { if (sid === SID) vGamesOpening(color, slug, { waited: true }); });
+  }
+  const games = openingGames(color, slug);
+  if (!games.length) return swapTo('#games');
+  const info = BO.infoOf(games[0], S.openings), sum = BO.tally(games, scoreG, voidRes), out = BO.outOfOpening(games);
+  const page = `${color}-${slug}`, sig = slipsSig(games);
+  let slips = slipsKept(page, sig);
+  // worked out here and now while that takes no time to speak of, else in slices with the rest of the page drawn
+  if (!slips && games.length <= 300 && games.every(labmOk)) SLIPS.set(page, { sig, list: slips = BO.repeatedSlips(games, codeOf) });
+  const numbered = (p, san) => `${Math.floor(p / 2) + 1}${p % 2 ? '...' : '.'}${san}`;
+  const slipView = list => {
+    if (!list) return 'wait';
+    const s = list[0];
+    return s ? { count: s.count, move: numbered(s.ply, s.san), best: numbered(s.ply, s.bestSan), practise: practiseKind(list) } : null;
+  };
+  const shownNow = () => (S.opShown && S.opShown.page === page ? S.opShown.n : GU.PAGE);
+  const list = () => gameList(games, shownNow(), lastGameUnreviewed() || oldGameToReview(), 'opmoregames');
+  view.innerHTML = GU.openingPageHtml({ color, name: info.name, backLabel: trNow('Back'), sum, few: sum.counted < BO.SURE_N, sure: BO.SURE_N,
+    out: out && { state: BO.outState(out.cp), pawns: BO.pawns(out.cp), n: out.n }, slip: GU.slipHtml(slipView(slips)),
+    link: openingLink(color, info.key), variations: BO.variationsOf(games, tallyOpts()), otherOpen: S.opFold.has('vars'), games: list() });
+  const root = view.querySelector('[data-page="gamesopening"]'), $r = sel => root.querySelector(sel);
+  wireBackTo('games'); wireOpFolds(root);
+  const wireMore = () => { const m = $r('#opmoregames'); if (m) m.onclick = () => { S.opShown = { page, n: shownNow() + GU.PAGE }; $r('#opglist').innerHTML = list(); wireMore(); }; };
+  wireMore();
+  const wireSlip = found => {
+    const s = found[0];
+    if (!s) return;
+    const see = () => openAnalysis(s.game.startFen || ANA_START, color, `games-opening-${page}`, { moves: s.game.uci, ply: s.ply, src: s.game.rid });
+    board = new Board($r('#opboard'), { fen: s.fen, orientation: color });
+    board.arrow(s.uci, 'bad'); board.arrow(s.best, 'good');
+    $r('#opboard').onclick = see; $r('#opsee').onclick = see;
+    const p = $r('#p5go'); if (p) p.onclick = () => go(`games-practise-${page}`);
+  };
+  if (slips) return wireSlip(slips);
+  const sid = SID;
+  (async () => {
+    const found = await BO.repeatedSlipsAsync(games, codeOf, slicer());
+    SLIPS.set(page, { sig, list: found });
+    if (sid !== SID || !root.isConnected) return;
+    $r('#opslip').innerHTML = GU.slipHtml(slipView(found)); wireSlip(found);
+  })();
+}
+// "Practise this": the opening's repeated slips, the most frequent first, on the screen of Missed positions (fixScreen). A position comes back
+// for review as the deck's do: its card is made at the first answer.
+function vGamesPractise(color, slug, { waited = false } = {}) {
+  if (!S.openings && !waited && BO.needsOpenings(S.games)) { const sid = SID; return loadOpenings().then(() => { if (sid === SID) vGamesPractise(color, slug, { waited: true }); }); }
+  const back = `games-opening-${color}-${slug}`;
+  const games = openingGames(color, slug), page = `${color}-${slug}`, sig = slipsSig(games);
+  const found = slipsKept(page, sig) || BO.repeatedSlips(games, codeOf);
+  SLIPS.set(page, { sig, list: found });
+  const queue = found.map(practiceOf).filter(Boolean);
+  if (!queue.length) return swapTo('#' + back); // (a reload, or nothing left to ask)
+  paceStart('position', queue.length);
+  let i = 0, right = 0, answered = 0;
+  paceCount(() => answered);
+  const leave = () => (S.navDepth > 0 ? history.back() : swapTo('#' + back));
+  const next = () => {
+    cleanup();
+    if (i >= queue.length) {
+      resultScreen('Practise', back, `${right} of ${queue.length} found first time`,
+        queue.some(x => x.card) ? '<p>These positions come back for review in Missed positions.</p>' : '', '<button type="button" id="opdone">Done</button>');
+      $('#opdone').onclick = leave;
+      return;
+    }
+    const { g, e, card } = queue[i];
+    const grd = ok => {
+      answered++; if (ok) { right++; addXP(10); }
+      if (card) {
+        const had = S.deck[card], item = had || { id: card, kind: 'pos', gameId: g.id, ply: e.ply, due: localDate(), step: -1, reps: 0, lapses: 0 };
+        S.deck[card] = item;
+        // (a card not due yet: a right answer ahead of its day does not push it further off; a wrong one starts it over)
+        if (!had || !ok || item.due <= localDate()) grade(item, ok);
+      }
+      paceTick();
+    };
+    fixScreen(g, e, fensOf(g), {
+      mode: 'deck', head: topbar('Practise', { sub: `From your game against ${oppName(g.opp)}`, cnt: `${i + 1} / ${queue.length}`, pct: i / queue.length * 100, close: back }),
+      onGraded: grd, onDone: () => { i++; next(); },
+    });
+  };
+  next();
 }
 
 /* ---- the review (docs/specs/2026-12-16-game-review.md, lane R): the summary of a game, then the game move by move ---- */
