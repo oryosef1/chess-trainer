@@ -16,10 +16,10 @@ export const currentProfile = () => { try { return localStorage.getItem('profile
 export function switchProfile(id) { try { localStorage.setItem('profile1', id); } catch (e) { /* no storage */ } }
 import * as fb from './fb.js';
 import { PAGE_START, nextPageSize } from './pagesize.js';
-import { apartFrom, coachBeats, equalDoc, mergeCards, mergeMeta, same } from './merge.js';
+import { ANALYSIS, apartFrom, coachBeats, deeperThan, equalDoc, mergeCards, mergeMeta, same, withDeeper } from './merge.js';
 import { mergeOwn, isOwnDoc } from './own.js';
 import { otherGame } from './coachopen.js';
-import { checkDoc, checkMeta, checkProfiles, goodCard } from './shape.js';
+import { addAside, checkDoc, checkMeta, checkProfiles, goodCard } from './shape.js';
 export let user = null;
 // Signed in with Google: progress lives in Firestore under users/<uid>/data/...
 // Not signed in: nothing is saved (the sign-in screen comes first, so this is only a fallback).
@@ -112,12 +112,13 @@ export async function getDoc(coll, id) {
 // never waits long: at the first query that fails or takes more than 15 s it stops (complete: false, found has what came before), so a big first
 // import is not held up by a slow link and the caller goes on as if the rest were not stored.
 export const MANY = 30;
-export async function getMany(coll, ids) {
+export async function getMany(coll, ids, { server = false } = {}) {
   const found = new Map(), want = [...new Set(ids.map(String))];
   if (mode !== 'db') { for (const id of want) { const d = peek(coll, id); if (d) found.set(id, d); } return { found, complete: true }; }
   for (let i = 0; i < want.length; i += MANY) {
     try {
       const snap = await withTimeout(base.collection(coll).where('__name__', 'in', want.slice(i, i + MANY)).get(), 15000, 'Reading games');
+      if (server && snap.metadata && snap.metadata.fromCache) return { found, complete: false }; // (offline: the SDK answers with its copy)
       for (const d of snap.docs) { const doc = take(coll, d.id, d.data()); if (doc) found.set(String(d.id), doc); }
     } catch (e) { return { found, complete: false }; }
   }
@@ -191,6 +192,54 @@ async function readColl(name, onProgress, names = false) { // (names: the docume
   }
   return out;
 }
+// ---- a deeper analysis made elsewhere is never written over (js/merge.js deeperThan) ----
+// A finished game given from this device's copy (`copied`) may be older than the server's: before its first whole write of this session that one
+// document is read, unless the start read it already (`readNow`). The games written in one turn, or listed by the app before it writes them, are asked
+// for in queries of 30. `deeperCopies`: id -> a stored copy's analysis, deeper than what the page may hold: it goes into every later write of the game.
+const copied = new Set(), readNow = new Set(), deeperCopies = new Map(), checking = new Map();
+const unseen = id => copied.has(id) && !readNow.has(id);
+let deeperHook = () => {};
+export const onDeeper = f => { deeperHook = f; }; // f(the stored game): a read found it analysed; the app takes that if its own is less
+export function keepDeeper(g) {
+  if (!g || !g.deep || (deeperCopies.has(g.id) && !deeperThan(g, deeperCopies.get(g.id)))) return;
+  deeperCopies.set(g.id, JSON.parse(JSON.stringify(Object.fromEntries(['id', 'uci', 'san', 'thr', ...ANALYSIS].map(k => [k, g[k]])))));
+}
+async function readStored(ids) {
+  const { found, complete } = await getMany('games', ids, { server: true });
+  for (const id of ids) {
+    const g = found.get(String(id));
+    if (!g && !complete) continue; // (not answered: still unseen)
+    readNow.add(id);
+    if (g && g.deep) { keepDeeper(g); try { deeperHook(g); } catch (e) { console.error('deeper', e); } }
+  }
+}
+let batch = null;
+export function checkStored(ids) {
+  return Promise.all(ids.filter(unseen).map(id => {
+    if (!checking.has(id)) {
+      if (!batch) { const b = batch = { ids: [] }; b.done = Promise.resolve().then(() => { batch = null; return readStored(b.ids); }); }
+      batch.ids.push(id);
+      checking.set(id, batch.done.finally(() => checking.delete(id)));
+    }
+    return checking.get(id);
+  }));
+}
+// a finished game's whole write. Not read (offline, no answer): it waits and is tried again, since what this device worked out can be worked out again,
+// and another device's deeper check may be under it. A coach game goes at once: its moves may be nowhere else.
+const gameRef = (ref, id) => ({
+  delete: () => ref.delete(),
+  async set(body) {
+    if (unseen(id)) {
+      await checkStored([id]);
+      if (unseen(id) && !unpackDoc(body).coach) throw { code: 'unavailable', quiet: true, message: 'the saved game could not be read first' };
+      if (leaving || shut) throw { code: 'unavailable', quiet: true, message: 'the profile is being erased or restored' };
+      if (removed.has('games/' + id) || protectedDoc('games', id)) return;
+    }
+    const theirs = deeperCopies.get(id);
+    if (theirs) { const mine = unpackDoc(body), out = withDeeper(mine, theirs); if (out !== mine) body = packDoc(out); }
+    return ref.set(body);
+  },
+});
 const at = st => { try { (globalThis.__stage ||= []).push([Math.round(performance.now()), st]); } catch (e) { /* none */ } }; // the stuck screen says where it waits (index.html)
 // the whole saved profile from the server: meta (`meta`, when it was just read), then games, reviews and deck read together
 async function fromServer(onMeta, onProgress, asked) {
@@ -204,6 +253,7 @@ async function fromServer(onMeta, onProgress, asked) {
   // this device now holds every document: the next start may begin from them. The counts say how many (fromDevice: a copy with fewer is not one)
   // (another tab that asked for the settings after this one did has not read the rest yet: its mark stays)
   const p = (fullRec() || {}).part;
+  for (const g of games) readNow.add(g.id);
   putRec({ r: FULL_REC, at: Date.now(), n: { games: games.length, reviews: reviews.length, deck: deck.length }, del: {}, s: stampsOf(meta), ...(p && p !== mark ? { part: p } : {}) });
   return { meta, games, reviews, deck };
 }
@@ -279,6 +329,7 @@ async function fromDevice(meta) {
     // device deleted since. Fewer: it is no copy (the start waits for the server as a new device does).
     const r = fullRec(), got = { games: games.length, reviews: reviews.length, deck: deck.length };
     for (const k of ['games', 'reviews', 'deck']) if (!r || got[k] < ((r.n || {})[k] || 0) - ((r.del || {})[k] || 0)) return null;
+    for (const g of games) if (!g.pending) copied.add(g.id);
     return { meta, games, reviews, deck, names };
   } catch (e) { return null; }
 }
@@ -296,9 +347,10 @@ async function changedSince(a, copy, known, trees) {
   const live = snap => { if (snap.metadata && snap.metadata.fromCache) throw { code: 'unavailable', message: 'only an old copy was available' }; return snap.docs; };
   const newest = copy.games.reduce((m, g) => (!g.pending && g.end > m ? g.end : m), 0);
   if (!newest) return undefined;
-  const [counts, waiting, late] = await Promise.all([Promise.all(['games', 'reviews', 'deck'].map(n => ask(col(n).count()))),
-    ask(col('games').where('pending', '==', true).get()).then(live), ask(col('games').where('end', '>=', newest - RECENT_S).get()).then(live)]);
-  const got = new Map([...waiting, ...late].map(d => [d.id, d])), gone = new Set();
+  const [counts, waiting, late, deepened] = await Promise.all([Promise.all(['games', 'reviews', 'deck'].map(n => ask(col(n).count()))),
+    ask(col('games').where('pending', '==', true).get()).then(live), ask(col('games').where('end', '>=', newest - RECENT_S).get()).then(live),
+    ask(col('games').where('deep.at', '>=', fullRec().at - 864e5).get()).then(live)]);
+  const got = new Map([...waiting, ...late, ...deepened].map(d => [d.id, d])), gone = new Set();
   for (const g of copy.games) { // one this device has as waiting that is not any more: finished elsewhere (read by its name), or deleted
     if (!g.pending || got.has(g.id)) continue;
     const s = await ask(col('games').doc(g.id).get());
@@ -315,6 +367,7 @@ async function changedSince(a, copy, known, trees) {
   }
   if (foreign || counts[1] !== copy.names.reviews.length) { reviews = await readColl('reviews'); changed = true; }
   if (foreign || counts[2] !== copy.names.deck.length || !await holdsCards(everyTree(trees, copyCards(copy)))) { deck = await readColl('deck'); changed = true; }
+  for (const id of names.size !== counts[0] ? games.map(g => g.id) : got.keys()) readNow.add(id);
   const r = fullRec(), p = r.part;
   putRec({ r: FULL_REC, at: r.at, seen: Date.now(), n: { games: games.length, reviews: reviews.length, deck: deck.length }, del: {}, s: now, ...(p && p !== a.mark ? { part: p } : {}) });
   return !changed && known && equalDoc(a.meta, known) ? null : { meta: a.meta, games, reviews, deck };
@@ -615,20 +668,27 @@ export const journalFlush = (ms = IDB_MS) => within(jTimer ? persistNow() : writ
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && jTimer) persistNow(); });
 // what other pages of this device kept, as layers [{ base, docs, sent }], oldest first (null when none). The database's are missing when it has not
 // answered within `ms`: they then stay on the device and a later start merges them. All stay until journalTaken says the app has merged and written them.
+// An entry that cannot be read, or that the app's merge threw on (applyJournal: layer.bad), is not tried at every start and is not thrown away: it is
+// kept beside the journal on this device (the last 20).
+let unread = [], given = [];
+const badKey = () => `ctJbad:${jKeys()[0]}`;
+const readableEntry = d => { try { return !!(d && d.body && unpackDoc(d.body)); } catch (e) { return false; } };
+const readableOnes = docs => docs.filter(d => { if (readableEntry(d)) return true; unread.push(d); return false; });
 export async function journalLoad(ms = IDB_MS) {
   const got = await within(dbRead(jKeys()).catch(() => null), ms, null);
   const [rec, old, both] = got || [], found = [], layers = [];
-  claims = []; claimed = false; taken = [];
+  claims = []; claimed = false; taken = []; unread = []; given = found;
   if (old) {
-    for (const l of [...(old.older || []), old]) if (l.docs && l.docs.length) found.push({ base: l.base, docs: l.docs });
+    for (const l of [...(old.older || []), old]) if (l.docs && l.docs.length) found.push({ base: l.base, docs: readableOnes(l.docs) });
     claims.push({ old: JSON.stringify(old) });
   }
-  for (const [sid, l] of Object.entries((rec && rec.layers) || {})) if (sid !== SESSION && l.docs && l.docs.length) layers.push({ sid, l });
+  for (const [sid, l] of Object.entries((rec && rec.layers) || {})) if (sid !== SESSION && l.docs && l.docs.length) layers.push({ sid, l: { ...l, docs: readableOnes(l.docs) } });
   const prefix = keptPrefix();
   for (const sid of new Set([...keptKeys().map(k => k.slice(prefix.length)), ...Object.keys(both || {})])) {
     if (sid === SESSION) continue;
     const key = prefix + sid, a = keptGet(key), b = both && both[sid], e = bothKept(sid, a, b);
-    if (e.body) layers.push({ sid, key, l: { n: e.n, base: e.base, docs: [{ key: 'meta', coll: null, id: 'meta', body: e.body, sid, n: e.n }], sent: e.sent, taken: e.taken } });
+    if (e.body && !readableEntry(e)) { unread.push({ key: 'meta', sid, n: e.n, body: e.body }); claims.push({ key, sid, n: e.n, base: null, from: null }); }
+    else if (e.body) layers.push({ sid, key, l: { n: e.n, base: e.base, docs: [{ key: 'meta', coll: null, id: 'meta', body: e.body, sid, n: e.n }], sent: e.sent, taken: e.taken } });
     else if ((a && a.body) || (b && b.body)) claims.push({ key, sid, n: e.n, base: null, from: null }); // (the other of the two still says unsent: put right)
   }
   const inOthers = layers.flatMap(x => x.l.taken || []);
@@ -650,7 +710,15 @@ export function newestMeta(meta, layers) {
   return out;
 }
 // called by the app right after it has merged the layers and written the result (the same turn)
-export function journalTaken() { if (claims.length) { claimed = true; persistNow(); } }
+export function journalTaken() {
+  const bad = [...unread, ...given.flatMap(l => l.bad || [])];
+  if (bad.length) {
+    const all = [...new Map([...(keptGet(badKey()) || []), ...bad].map(x => [JSON.stringify(x), x])).values()].slice(-20);
+    if (!keptPut(badKey(), all)) return; // (nowhere to keep it: the journal stays as it is)
+    for (const x of bad) aside.set(`journal/${x && x.sid}/${x && x.key}`, 'part'); // (counted in the note that says something was set aside)
+  }
+  if (claims.length) { claimed = true; persistNow(); }
+}
 // ---- the settings are saved in a transaction ----
 // They are one document, written whole, so a write made without seeing what another device saved would replace it. Every save therefore reads the
 // server's settings T in the same transaction: T the version this page last had (`journalBase`) -> ours are written as they are; else ours are merged
@@ -674,7 +742,14 @@ async function commitMeta(ref) {
     wrote = there = over = null;
     if (!ready || holding) return null;
     const t = cur ? readable(cur) : null;
-    if (cur && !t) { spare(2); throw MOVED; } // (damaged since it was read: it stays)
+    if (cur && !t) { // (damaged since it was read: it stays. The next number; after the last, not saved, and said so)
+      if (ref.path === metaRef.path) {
+        const next = Number((/~(\d+)$/.exec(metaRef.path) || [0, 1])[1]) + 1;
+        if (next > SPARES) throw { code: 'invalid-argument', message: 'no copy of the settings can be read' };
+        spare(next);
+      }
+      throw MOVED;
+    }
     const mine = hist[hist.length - 1];
     if (!mine) { there = { n: lastN, doc: t }; return null; } // (nothing of ours is left to send)
     if (t && (epochOf(t) > epochOf(journalBase) || (acksOf(t)[SESSION] || 0) >= mine.n)) { there = { n: acksOf(t)[SESSION] || 0, doc: t }; return null; }
@@ -768,7 +843,7 @@ async function pump(key) {
     if (e === HELD) { keep(key, q, body); q.paced = true; q.running = false; emit(); return; }
     if (e === MOVED) { keep(key, q, body); q.ref = metaRef; q.running = false; pump(key); return; }
     // a transaction that found no server is tried again and says nothing: the screen shows Saving, as for a plain write that has not arrived
-    if (!(inTx || q.ref.quiet) || !e || !e.code || fatal(e)) lastError = q.err = e;
+    if (!(inTx || q.ref.quiet || (e && e.quiet)) || !e || !e.code || fatal(e)) lastError = q.err = e;
     keep(key, q, body);
     q.tries++;
     if (!fatal(e)) q.timer = setTimeout(() => pump(key), Math.min(60000, 2000 * 2 ** q.tries));
@@ -976,7 +1051,8 @@ const ownRef = (ref, id, quiet = false) => ({ // (quiet: a restore, which writes
       const theirs = c && c.doc;
       merged = mergeOwn(theirs, mine);
       // (what of the server's could not be used is kept beside what is written)
-      return theirs && merged === theirs ? null : packDoc(JSON.parse(JSON.stringify({ ...merged, wt: mine.wt, ...(c && c.kept ? { setAside: { ...theirs.setAside, ...c.kept } } : {}) })));
+      const kept = addAside(addAside(theirs && theirs.setAside, merged.setAside), c && c.kept); // (what was set aside, on either side and now)
+      return theirs && merged === theirs ? null : packDoc(JSON.parse(JSON.stringify({ ...merged, wt: mine.wt, ...(Object.keys(kept).length ? { setAside: kept } : {}) })));
     });
     try { await ref.get(); } catch (e) { /* the device's copy catches up at its next read */ } // (a transaction leaves the SDK's local copy as it was)
     if (quiet) return;
@@ -1071,14 +1147,16 @@ export async function waitingGames() {
 }
 export function put(coll, id, body) {
   if (!ready || refuses(coll, id) || protectedDoc(coll, id)) return Promise.resolve();
-  const b = JSON.parse(JSON.stringify({ ...body, v: SCHEMA }));
+  let b = JSON.parse(JSON.stringify({ ...body, v: SCHEMA }));
   if (mode !== 'db') { if (!(coll === 'games' && coachBeats(mem[coll][id], b))) mem[coll][id] = b; return Promise.resolve(); }
   removed.delete(coll + '/' + id);
+  const finished = coll === 'games' && !b.pending;
+  if (finished && deeperCopies.has(id)) b = withDeeper(b, deeperCopies.get(id));
   if (coll === 'games' && b.otb && !b.pending) return hold(coll + '/' + id, id, b);
   if (!b.pending) deferred.delete(coll + '/' + id); // (a checkpoint kept here is older than this)
   const n = writeNo(); if (coll === 'deck') b.wt = n;
   const key = coll + '/' + id, ref = base.collection(coll).doc(id);
-  const p = enqueue(key, isOwnDoc(b) ? ownRef(ref, id) : b.kind === 'cards' ? cardsRef(ref, key) : ref, packDoc(b), [coll, id], n);
+  const p = enqueue(key, finished ? gameRef(ref, id) : isOwnDoc(b) ? ownRef(ref, id) : b.kind === 'cards' ? cardsRef(ref, key) : ref, packDoc(b), [coll, id], n);
   if (STAMPED.includes(coll)) deckSaved(b.kind === 'cards'); // (after the document: a stamp that came first would tell another device it has everything)
   return p;
 }
@@ -1108,7 +1186,7 @@ async function transactPending(coll, id, body) {
   let apart = null, broken = false;
   const r = await withTimeout(base.collection(coll).doc(id).transact(d => {
     broken = !!d && !look(coll, id, JSON.parse(JSON.stringify(d))).doc; if (broken) return null; // (one that cannot be used stays as it is)
-    apart = d && body.coach ? otherGame(body, unpackDoc(d)) : null; return apart || refuses(coll, id) || (d && keeps(d)) ? null : packDoc(body);
+    apart = d && body.coach ? otherGame(body, unpackDoc(d)) : null; return apart || refuses(coll, id) || (d && keeps(d)) ? null : packDoc(d && !body.pending ? withDeeper(body, unpackDoc(d)) : body);
   }), 15000, 'Saving ' + id);
   if (broken) { setAside(coll, id); return { gone: true }; }
   if (apart) return { apart, stored: adopt(r.data) };
@@ -1231,7 +1309,7 @@ export async function eraseProfile(onStep) {
   ready = false; unlisten(); // (what is erased here is not heard as another device's)
   for (const q of queue.values()) { q.body = null; clearTimeout(q.timer); }
   for (let i = 0; i < 100 && [...queue.values()].some(q => q.running); i++) await new Promise(r => setTimeout(r, 50));
-  dropWrites(); keptKeys().forEach(drop);
+  dropWrites(); keptKeys().forEach(drop); drop(badKey());
   written = dbUpdate(jKeys(), () => jKeys().map(k => [k, null])).catch(() => false);
   if (mode !== 'db') {
     const n = Object.fromEntries(COLLS.map(c => [c, Object.keys((mem && mem[c]) || {}).length])); n.meta = mem && mem.meta ? 1 : 0;
@@ -1371,7 +1449,7 @@ async function dbUpdate(keys, change) {
 export async function eraseLocal() {
   const prefix = `${currentProfile() || 'app'}:`;
   for (const k of [...cmem.keys()]) if (k.startsWith(prefix)) cmem.delete(k);
-  keptKeys(`ctJ:${prefix}`).forEach(drop);
+  keptKeys(`ctJ:${prefix}`).forEach(drop); keptKeys(`ctJbad:${prefix}`).forEach(drop);
   // (a database that answers late still gets the delete)
   const gone = cacheDb().then(db => db && new Promise(res => { try { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(IDBKeyRange.bound(prefix, prefix + '￿')); tx.oncomplete = tx.onerror = tx.onabort = () => res(); } catch (e) { res(); } }));
   await within(gone.catch(() => {}), IDB_MS);

@@ -18,6 +18,17 @@ const move = (d, k, left) => {
   if (left === undefined) delete d[k]; else d[k] = left;
 };
 
+// `kept` (own(), below) joins what was set aside before: a map damaged again keeps its earlier entries, and two of one name stand side by side
+export function addAside(before, kept) {
+  const out = obj(before) ? { ...before } : {};
+  const put = (m, k, v) => { let as = k; for (let n = 2; as in m && JSON.stringify(m[as]) !== JSON.stringify(v); n++) as = `${k}~${n}`; m[as] = v; };
+  for (const [k, v] of Object.entries(obj(kept) ? kept : {})) {
+    if (obj(v) && obj(out[k])) { const m = { ...out[k] }; for (const [key, e] of Object.entries(v)) put(m, key, e); out[k] = m; }
+    else put(out, k, v);
+  }
+  return out;
+}
+
 /* ---- games ---- */
 const FEN = /^([pnbrqkPNBRQK1-8]+\/){7}[pnbrqkPNBRQK1-8]+ [wb]( \S+){0,4}$/;
 const evaluation = e => e === null || (obj(e) && (e.l === undefined || (arr(e.l) && e.l.every(x => obj(x) && (x.pv === undefined || arr(x.pv))))));

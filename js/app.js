@@ -832,6 +832,26 @@ function ingestGames(finished) {
   relabelLater(relabel); clsLater(reclass);
   return { relabel, reclass };
 }
+// ---- a deeper analysis made on another device (js/merge.js deeperThan) ----
+// The game this page has takes it; the one being looked at (S.onGame: its review, or a find-better screen) once that is left. Until then the store
+// puts it into whatever is saved of the game (store.keepDeeper).
+const LATER = new Map();
+function takeDeeper(st) {
+  const g = S.byId[st.id]; if (!g || !MG.deeperThan(st, g)) return;
+  store.keepDeeper(st);
+  if (S.onGame === g.id) return void LATER.set(g.id, st);
+  const next = MG.withDeeper(g, st);
+  let c; try { c = next.clsv === CLSV && next.cls ? jcopy(next.cls) : classifyGame(next); } catch (e) { return console.warn('deeper', e); }
+  for (const k of [...MG.ANALYSIS, 'thr']) if (next[k] !== undefined) g[k] = next[k]; else delete g[k];
+  for (const k of ['cls', 'clsv', 'lab', 'labv', 'labm', 'skf', 'skfv']) delete g[k]; // (held beside the game, as addGame does)
+  S.cls[g.id] = c; S.clsStale.delete(g.id); setLabels(g);
+  S.gamesV = (S.gamesV || 0) + 1;
+}
+function holdGame(id) {
+  S.onGame = id;
+  LEAVERS.add(() => { S.onGame = null; const st = LATER.get(id); if (st) { LATER.delete(id); takeDeeper(st); } });
+}
+store.onDeeper(takeDeeper);
 // a stored game the app cannot build on: out of every list again, and not written over (store.setAside)
 function dropBroken(g) {
   const list = g.coach ? S.coachGames : S.games, i = list.indexOf(g); if (i >= 0) list.splice(i, 1);
@@ -912,7 +932,7 @@ function applyJournal(all, prior) {
         put(ours); rewrite.push(j);
       }
     }
-  } catch (e) { console.error('journal', e); }
+  } catch (e) { console.error('journal', e); (prior.bad ||= []).push(j); } // (kept beside the journal: store.journalTaken)
   return rewrite;
 }
 // the merged documents go to the store again (held while the start still syncs), replacing the journal's older copies
@@ -1087,6 +1107,7 @@ function mergeServer(srv) {
   const sp = splitSaved(srv.games.filter(g => !gone(g)), { queue: S.queue, cur: S.sync.cur, byId: S.byId });
   S.queue = sp.queue;
   const n0 = S.games.length + S.coachGames.length;
+  for (const g of sp.finished) takeDeeper(g); // (a game this page has, checked deeper on the other device)
   ingestGames(sp.finished);
   if (S.games.length + S.coachGames.length !== n0) { S.games.sort((a, b) => b.end - a.end); S.gamesV = (S.gamesV || 0) + 1; }
   // reviews: both devices' steps (in place: an open review keeps the live one); saved when the server's lacks some of them
@@ -1275,6 +1296,7 @@ function addGame(g, cls, { lazy = false } = {}) {
 function relabelLater(found) {
   const list = [...found].sort((a, b) => b.end - a.end); // (the newest are written first: upkeepPut)
   for (const g of list) BGW.lab.add(g.id);
+  upkeepCheck(list);
   bgAll(list, g => { const l = S.labels[g.id]; return S.byId[g.id] === g && !!l && l.lazy ? { lab: true } : null; }, g => {
     const l = S.labels[g.id]; BGW.lab.delete(g.id);
     if (S.byId[g.id] === g && l && l.lazy) { setLabels(g); BGW.due.add(g.id); }
@@ -1285,13 +1307,14 @@ function relabelLater(found) {
 // costs a write a game from the day's allowance of the whole app, so a device writes at most UPKEEP_PER_DAY of these a day, the newest games first.
 // The others are worked out again at the next start and written on a later day: nothing in them is the player's own.
 const UPKEEP_PER_DAY = 100;
+const upkeepDone = () => { let r = null; try { r = JSON.parse(localStorage.getItem('ctUpkeep')); } catch (e) { /* none */ } return r && r.d === new Date().toDateString() && r.n > 0 ? r.n : 0; };
+// those of a list that will be written are looked up in the database first, together (store.checkStored)
+const upkeepCheck = list => { store.checkStored(list.slice(0, Math.max(0, UPKEEP_PER_DAY - upkeepDone())).map(g => g.id)); };
 function upkeepPut(g) {
   if (store.storageMode() === 'db') {
-    const d = new Date().toDateString();
-    let r = null; try { r = JSON.parse(localStorage.getItem('ctUpkeep')); } catch (e) { /* none */ }
-    const n = r && r.d === d && r.n > 0 ? r.n : 0;
+    const n = upkeepDone();
     if (n >= UPKEEP_PER_DAY) return;
-    try { localStorage.setItem('ctUpkeep', JSON.stringify({ d, n: n + 1 })); } catch (e) { /* no storage */ }
+    try { localStorage.setItem('ctUpkeep', JSON.stringify({ d: new Date().toDateString(), n: n + 1 })); } catch (e) { /* no storage */ }
   }
   store.put('games', g.id, gameDoc(g)).catch(() => {});
 }
@@ -1390,6 +1413,7 @@ function clsLater(found) {
   if (!found.length) return;
   const list = [...found].sort((a, b) => b.end - a.end);
   for (const g of list) { S.clsStale.add(g.id); BGW.cls.add(g.id); }
+  upkeepCheck(list);
   bgAll(list, g => (S.byId[g.id] === g ? { cls: true } : null), (g, r) => {
     BGW.cls.delete(g.id);
     if (S.byId[g.id] !== g) S.clsStale.delete(g.id); else { if (r.ok) S.clsStale.delete(g.id); BGW.due.add(g.id); }
@@ -2969,6 +2993,7 @@ function rvGraphHook(el, N, { down: onDown, move: onMove, up: onUp, cancel: onCa
 function vGame(rid, plyArg, { preview = false } = {}) {
   const g = S.byRid[rid]; if (!g) { const q = S.queue.find(x => x.otb && ridOf(x.id) === rid); return q ? vGameWait(q) : go('games'); }
   const id = g.id; S.lastGame = rid;
+  holdGame(id);
   const sid = SID, fens = fensOf(g), N = g.san.length, me = g.color;
   let c = S.cls[id];
   const rev = S.reviews[id] || { id, flags: {}, done: false };
@@ -3835,6 +3860,7 @@ function vFix(rid, plyStr, mode = 'review') {
   const ply = +plyStr, fens = fensOf(g);
   const e = S.cls[id].events.find(x => x.ply === ply);
   if (!e) return go('game-' + rid);
+  holdGame(id);
   fixScreen(g, e, fens, { mode, head: topbar(`Move ${e.moveNo}: find better`, { sub: `Against ${oppName(g.opp)}`, close: S.introNext ? 'intro-4' : 'game-' + rid }),
     onDone: () => { if (S.introNext) { S.introNext = null; return go('intro-4'); } if (S.lastGame === rid) history.back(); else swapTo('#game-' + rid); } });
 }
@@ -13010,6 +13036,7 @@ async function vRoast(arg) {
     const todo = [];
     for (const g of list) { if (labelsReady(g)) continue; const m = S.labm[g.id]; if (labmOk(g) && primeLabels(g, m.c)) continue; todo.push(g); }
     let k = 0; onN && onN(0, todo.length);
+    upkeepCheck(todo.filter(g => S.imported.has(g.id)));
     await new Promise(done => relabelInChunks(todo, g => {
       setLabels(g); if (S.imported.has(g.id)) upkeepPut(g);
       onN && onN(++k, todo.length);

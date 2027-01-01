@@ -691,7 +691,7 @@ are then asked for once more, since another device may have saved meanwhile; oth
 
 **And older than that, or with other settings there, only what changed (`changedSince`).** With 500 stored games a full read is about a thousand billed reads of the 50,000 a day
 the whole app has. So until the last full read is 7 days old (`FULL_MAX_MS`), a start that cannot take the copy as it is lays over it what changed:
-the games still waiting, the games that ended within 3 days of the newest one kept (`RECENT_S`) or later, and a count of each collection (one read per
+the games still waiting, the games that ended within 3 days of the newest one kept (`RECENT_S`) or later, the games checked deeper since a day before the last full read (`deep.at`), and a count of each collection (one read per
 1000 documents). A count that is not what the copy and those answers add up to (a game added earlier, one deleted) reads that collection whole.
 Reviews and deck items carry no time of writing, so they are read whole when the settings say another device wrote: a stamp (`deckAt`, which every
 version of the app sets, `itemsAt`, `cardsAt`) or the write count of another page (`acks`). The device keeps those beside its full-read record, and
@@ -702,6 +702,13 @@ written again by another device without a new document (analysis and labels, whi
 settings write never arrived. Measured with 500 games, 200 reviews, 100 deck items (e2e `lightstart`, reads billed): a new device about 810; the
 next morning with nothing new 45 (was about 820); after the cloud job wrote 8 games 51 (was 830); after another device played and reviewed about 350
 (the games are not read again; was 820); within 6 hours 15, as before.
+
+**Another device's deeper analysis is never written over** (`js/merge.js deeperThan`: the full engine over the lite one, then the later rule, then the
+later check). A finished game taken from this device's copy may be older than the server's, so before its first whole write that one document is read
+(`store.checkStored`: writes of one turn, and the lists the daily upkeep is about to write, go in queries of 30; each document is still one billed
+read) and the deeper analysis goes into the write and into the page. With no answer (offline) the write waits and is tried again; a coach game is
+written at once, since its moves may be nowhere else. A deeper copy that arrives with a slow start's refresh is taken too (`takeDeeper`); a game
+being looked at is changed only once it is left. The checks: `tests/datasafe.test.mjs`, e2e `deeper`.
 
 **A redraw keeps what was typed on the welcome screen.** The first screen is drawn again when the Hebrew dictionary comes late or the server's copy
 arrives; the welcome card puts back the name, rating, site, day's length and cursor he had (`welcomeKeep`, e2e `welcomekeep`).
@@ -797,9 +804,10 @@ a missing optional field or a field the app does not read is fine. Settings, You
 | a game, review or deck item that cannot be used (no moves, unreadable text, wrong id) | left out; `put`, `remove`, `putPending` and the transaction of a queued game refuse to write it (`store.asideList()`) |
 | a part of a game or a review (classification, opponent name, clocks, flags...) | loaded without it; the wrong value moves to `setAside` in the same document |
 | a card map, whole or some cards | the good cards load; new answers go to `cards-<tree>~2` beside it, and the two are read as one (`splitCards`) |
-| his own opening changes | bad entries left out; the transaction that writes them keeps them under `setAside` |
+| his own opening changes | bad entries left out; the transaction that writes them keeps them under `setAside` (beside those set aside before) |
 | a settings field of the wrong kind | moved to `meta.setAside` |
-| the settings document unreadable | it stays; `data/app~2` is read and written instead (the games stay under `app`). The cloud job skips such a profile |
+| the settings document unreadable | it stays; `data/app~2` is read and written instead, then `~3` up to `~9` (the games stay under `app`). The cloud job skips such a profile |
+| an unsent change kept on the device that cannot be read or merged | the others are merged; that one is kept beside the journal (`ctJbad:` in localStorage, the last 20) |
 | the profile list | good entries kept, the rest saved under `aside` |
 
 A stored game whose moves cannot be played is found when it is classified (`dropBroken` in `js/app.js`) or when a backup is brought over. Erasing a
