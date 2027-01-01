@@ -10,7 +10,7 @@ import { swapOf } from '../js/see.js';
 import { staticItem, swapRating, EASY_SWAP_FROM, swapChips } from '../js/swap.js';
 import { pzItem, pzRead, pzRec, pzPid, judgeMove } from '../js/conv.js';
 import { thrFacts, easyThrGame, easyThrItem, isEasyGame } from '../js/threat.js';
-import { SWAP_STEPS, swapShape, threatShape, threatJudge, PUNISH_KINDS } from '../tools/make_easy.mjs';
+import { SWAP_STEPS, swapShape, threatShape, threatJudge, PUNISH_KINDS, numberSwaps } from '../tools/make_easy.mjs';
 
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const SWAP = read('../data/easy-swap.json').items, PUN = read('../data/easy-punish.json').items, THR = read('../data/easy-threats.json').items;
@@ -48,6 +48,21 @@ test('above the low levels the app never loads or asks an easy one', () => {
 test('the files are in the offline shell and none is preloaded', () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   for (const f of ['easy-swap', 'easy-punish', 'easy-threats']) { assert.ok(sw.includes(`'./data/${f}.json'`), f); assert.ok(!html.includes(f), f); }
+});
+
+// A saved card names a swap row by its number, so a rebuilt file may never give a number to another position (e2e/easy.mjs: what the app does
+// with the card of a dropped one)
+test('Count the swap: an unchanged position keeps its number, a new one takes a number never used', () => {
+  const row = (fen, more) => ({ fen, uci: 'a1a2', net: 1, level: 400, ...more }), ns = x => x.items.map(r => r.n);
+  const first = numberSwaps({ items: [row('a', { n: 100000 }), row('b', { n: 100001 })] }, [row('c'), row('b', { level: 500 })]);
+  assert.deepEqual([ns(first), first.next], [[200000, 100001], 200001]);
+  const second = numberSwaps(first, [row('b')]); // c is dropped
+  assert.deepEqual([ns(second), second.next], [[100001], 200001]);
+  const third = numberSwaps(second, [row('b'), row('c'), row('b', { uci: 'a1a3' })]); // c comes back: not as the card it was
+  assert.deepEqual([ns(third), third.next], [[100001, 200001, 200002], 200003]);
+  const file = read('../data/easy-swap.json');
+  assert.ok(file.items.every(r => r.n < file.next), 'next is above every number in use');
+  assert.deepEqual(numberSwaps(file, file.items), { next: file.next, items: file.items });
 });
 
 test('Count the swap: every easy question is the exchange its level asks for, and the answer is the board\'s', () => {

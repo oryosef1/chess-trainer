@@ -249,7 +249,7 @@ export function ideaMoves(concept, fen, ctx = {}) {
   return moves.filter(m => !IDEA[concept](c, m, me, ctx)).map(uciOf);
 }
 
-// does the move answer the lesson's question (js/app.js CONCEPT_ASK), good or bad as a move? Wider than ideaFails: a move that answers it as well as the
+// does the move answer the lesson's question (js/lessons.js CONCEPT_ASK), good or bad as a move? Wider than ideaFails: a move that answers it as well as the
 // lesson's move must be accepted, whether or not it would be a lesson of its own
 export function answers(concept, fen, uci, ctx = {}) {
   const { c, me, moves } = position(fen), m = moves.find(x => uciOf(x) === uci);

@@ -264,7 +264,7 @@ Settings > Sound and coach: Classic (today's coach, the default), Savage, Calm G
 
 `js/level.js` (pure) is the one place that says how strong the player is: his games' median rating, else what he said himself (not a number the app assumed), else a puzzle rating ten puzzles have settled. Unknown, or above 1200, changes nothing. At 1200 or less: the drills with no answers yet start near his level and move in double steps for 12 answers; in a game with the coach, "What is he threatening?" comes more often (see Questions during the game); five misses in a row bring an easier question. Under 1000: the coach and the play-outs are `js/weakbot.js` (it leaves pieces to be taken, misses one-move threats, takes a free piece most of the time, never moves at random; its ratings are estimates, `node tools/coach_levels.mjs` measures the levels against each other), and a move that keeps a clearly winning position or loses little counts as right. Under 800 the warm-up is mates in 1 or 2 and pieces that hang. Under 1000 Today's plan also holds less (`beginnerDay` in `js/day.js`): safety questions a day are half the learning minutes (10 to 30), one new opening line, and a part ends after one answer a minute (three cards). Its calculation lines are two moves long (not three) and start near his level, and the warm-up's puzzles are picked near his games' level, none that turns on zugzwang. In a game against the coach, a decisive advantage does not end it at once: "Play on" lets him win it ("Take the win" ends it, as it does from 1000 up). Only the plan: every drill and line stays open from Learn and Openings. Three or more games waiting for review are not counted out either ("Some games need a review."). Tests: `tests/level.test.mjs`, `tests/weakbot.test.mjs`, `e2e/level.mjs`.
 
-"Count the swap", "His threats" and "Punish his mistake" have easy questions of their own for a low level (`easyDrill`: level at most 1200, until that drill's rating reaches 1100; above it nothing changes, and these drills start from the level, not from the puzzle rating). `data/easy-swap.json`, `data/easy-threats.json` and `data/easy-punish.json` are in the offline shell and read only when such a question is asked or a saved card holds one. While they are asked, the harder cards of those drills wait; punishments keep their quiet positions from his games. Every row comes from the bundled CC0 puzzles (no player's games) and is computed, never typed: `node tools/make_easy.mjs swap` (static exchange) and `node tools/make_easy.mjs punish|threats --raw <file>` (native Stockfish; the raw file resumes a run). `tests/easy.test.mjs` proves every shipped row again from the board and the stored lines.
+"Count the swap", "His threats" and "Punish his mistake" have easy questions of their own for a low level (`easyDrill`: level at most 1200, until that drill's rating reaches 1100; above it nothing changes, and these drills start from the level, not from the puzzle rating). `data/easy-swap.json`, `data/easy-threats.json` and `data/easy-punish.json` are in the offline shell and read only when such a question is asked or a saved card holds one. While they are asked, the harder cards of those drills wait; punishments keep their quiet positions from his games. Every row comes from the bundled CC0 puzzles (no player's games) and is computed, never typed: `node tools/make_easy.mjs swap|punish|threats --raw <file>` (native Stockfish; the raw file resumes a run). A swap row is kept only when the engine agrees with the count (a "you win" capture is the best move or close to it, a "you lose" one is clearly worse), and a punishment is left out when it is just the forced answer to a check. `tests/easy.test.mjs` proves every shipped row again from the board and the stored lines. A saved card names a swap row by its number: the builder keeps the number of an unchanged position and never gives a number to another one (`next` in the file). A card whose row or puzzle a rebuild dropped is kept but is not due, not counted and not shown.
 
 ## Checking lines
 
@@ -385,6 +385,20 @@ are one 72ch column with their bar; Today puts the steps beside the day's detail
 detail it opens (`deskSplit`/`deskAttach` in `js/app.js`: a game's summary, the weekly report and the `ME_PAGES`). Text scales with the height: every font size
 is `calc(Npx*var(--desk-scale,1))`, 1 below desktop mode, so after adding CSS with a px font size run `node tools/desk_scale.mjs` (`tests/desk.test.mjs` fails
 until then). `e2e/desktop.mjs` checks every route at 3440, 2560 and 1920 (shots `desktop-<screen>-3440[-he]`).
+
+## Lessons are read before they are shown
+
+Spec: `docs/specs/2026-12-31-lesson-check.md`. A position or question a lesson asks is shown only after a fresh reader (not its maker) said yes to it.
+The yes is kept in `tests/fixtures/review/<set>.json` with a hash of the item; `tools/lesson_gate.mjs` lists the sets (where the items live, what the
+reader sees), and `tests/lessongate.test.mjs` fails when an item has no matching yes. A changed item has another hash and must be read again. A set in
+`NOT_READ` (same file) only warns: take it out once its review file is complete.
+
+    node tools/lesson_gate.mjs                                the sets and how far each is read
+    node tools/lesson_gate.mjs --sheet <set> [--todo]         the reader's sheets (board from the solver's side, question, answers, explanation)
+    node tools/lesson_gate.mjs --stamp <set> <verdicts.json>  write the verdicts into the review file
+
+Hand-made sets need a yes per item. Machine-made sets (swaps, the punishments, the easy questions) need a yes for the file as it is, after reading 30
+random rows with at most 2 poor; a row read as poor must be gone.
 
 ## Tests
 

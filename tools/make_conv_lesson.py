@@ -58,6 +58,14 @@ def game_by_prefix(games, p):
     return m[0]
 
 
+# the three practice trades the app shows: a real choice (nothing forces the capture), the trade is the engine's best, and each says what it does here.
+# Kept here (not taken from data/positional.json), so a rebuilt positional set does not change them.
+FIRST_TRADES = [
+    {'id': 'm6wbcl7', 'fen': '8/8/1kn5/3B3R/7P/pP1P2P1/1r3PK1/8 w - - 0 40', 'me': 'w', 'accept': ['Bxc6'], 'why': 'Bxc6 trades off his knight. Then your rook can get behind his a-pawn, and your extra pawns decide.', 'win': 90.0},
+    {'id': 'mjfw0da', 'fen': 'r3r1k1/5pbp/2Np2p1/4p1n1/2PP2q1/1P1Q2P1/P3RP1P/2BR2K1 w - - 0 23', 'me': 'w', 'accept': ['Bxg5'], 'why': 'His knight can check on f3 and start an attack. Bxg5 trades it off, and your two extra pawns stay.', 'win': 88.8},
+    {'id': 'm3thfnl', 'fen': '1R6/4bk2/3p4/p2n4/Pn2B3/6RP/1p3PPK/8 w - - 0 41', 'me': 'w', 'accept': ['Bxd5+'], 'why': 'Bxd5+ trades a knight with check. If his b4 knight takes back, your b8 rook can take his b2 pawn.', 'win': 94.3},
+]
+
 PARTIAL = os.path.join(ROOT, 'tools', '.conv-lesson-partial.json')
 
 
@@ -117,7 +125,7 @@ def main():
         pos = json.load(open(os.path.join(ROOT, 'data', 'positional.json')))
         V = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
         for x in pos:
-            if x['concept'] != 'simplify':
+            if x['concept'] != 'simplify' or x['id'] in [t['id'] for t in FIRST_TRADES]:
                 continue
             b = chess.Board(x['fen'])
             m = chess.Move.from_uci(x['best'])
@@ -132,6 +140,7 @@ def main():
             w = win(eng.analyse(b, chess.engine.Limit(depth=16, time=6))['score'], b.turn)
             if w >= 60:
                 simp.append({'id': x['id'], 'fen': x['fen'], 'me': x['color'], 'accept': [b.san(m)] + [b.san(chess.Move.from_uci(u)) for u in x['accept'] if u != x['best']], 'why': x['why'], 'win': round(w, 1)})
+        simp = FIRST_TRADES + simp
         print('simplify items kept', len(simp), 'of', sum(1 for x in pos if x['concept'] == 'simplify'), flush=True)
     finally:
         eng.quit()

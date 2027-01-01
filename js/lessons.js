@@ -149,3 +149,6 @@ export function gamePick(all, { own = () => false, rnd = a => a, n = 9 } = {}) {
   const example = picked.find(x => !lost(x)) || picked[0];
   return { example, list: picked.length > 1 ? picked.filter(x => x !== example) : picked };
 }
+
+// The question of a position from games, by concept: it names the lesson's idea, never "the best move" (docs/specs/2026-12-31-lesson-check.md).
+export const CONCEPT_ASK = { openfile: 'Put a rook on the file that matters.', break: 'Which pawn break opens the game for you?', isolated: 'Attack or block his isolated pawn.', chain: 'Hit the base of his pawn chain.', storm: 'Push a pawn at his king.', develop: 'Get a piece out, or castle.', outpost: 'Which knight has an outpost, and where? Play it.', rook7: 'Bring a rook to his second rank.' };

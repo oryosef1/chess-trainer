@@ -98,7 +98,7 @@ export const T = {
   q2: 'Your rook stands behind your queen on the same file. How many attackers do you count?', q2a: 'Both of them', q2b: 'Only the queen', q2c: 'Only the rook',
   q2a_why: 'Yes. When the queen has taken, the rook behind it joins.', q2b_why: 'The rook behind joins once the queen has taken, so it counts.', q2c_why: 'The queen is in front and joins too.',
   q3: 'His knight guards the square but is pinned to his king. Does it defend?', q3a: 'No, it cannot take', q3b: 'Yes, a piece always defends', q3c: 'Only if I take with a pawn',
-  q3a_why: 'Yes. A piece pinned to its king cannot take there, so it does not defend.', q3b_why: 'Not when it is pinned to its king: taking would expose the king.', q3c_why: 'A pinned piece cannot take, whatever you take with.',
+  q3a_why: 'Yes. A knight pinned to its king cannot move, so it does not defend.', q3b_why: 'Not when it is pinned to its king: taking would expose the king.', q3c_why: 'A pinned knight cannot take, whatever you take with.',
   sum1: 'Count the captures on the square in order, cheapest piece first, and let either side stop.',
   sum2: 'A piece behind another on the line joins. A piece pinned to its king does not defend.',
   sum3: 'An even trade is not free: ask what it gives him.',

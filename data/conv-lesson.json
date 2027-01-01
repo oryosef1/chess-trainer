@@ -17,7 +17,7 @@
     "Nxd4"
    ],
    "played": "Bg4",
-   "playedWin": 25.0,
+   "playedWin": 25,
    "accept": [
     {
      "san": "Bxd4",
@@ -49,7 +49,7 @@
     "Kd5"
    ],
    "played": "Kxe5",
-   "playedWin": 32.0,
+   "playedWin": 32,
    "accept": [
     {
      "san": "Rxe5",
@@ -129,7 +129,7 @@
     "Qf6+"
    ],
    "played": "cxd3",
-   "playedWin": 50.0,
+   "playedWin": 50,
    "accept": [
     {
      "san": "Nc3",
@@ -340,7 +340,7 @@
     },
     {
      "san": "Qc7",
-     "win": 94.0
+     "win": 94
     },
     {
      "san": "Rad8",
@@ -477,11 +477,11 @@
     "Ne2+"
    ],
    "played": "Nb3",
-   "playedWin": 58.0,
+   "playedWin": 58,
    "accept": [
     {
      "san": "Nxf3",
-     "win": 91.0
+     "win": 91
     },
     {
      "san": "Kc4",
@@ -557,7 +557,7 @@
     "Qxe2+"
    ],
    "why": "You are two pawns up, so trade queens with Qxe2+. After Kxe2 his king cannot castle, and your pawns are still ahead.",
-   "win": 89.0
+   "win": 89
   },
   {
    "id": "6f5e9380-32",

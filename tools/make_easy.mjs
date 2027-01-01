@@ -18,7 +18,7 @@ const root = new URL('../', import.meta.url);
 const arg = (name, d = null) => { const i = process.argv.indexOf(name); return i < 0 ? d : process.argv[i + 1]; };
 const load = f => JSON.parse(readFileSync(new URL(f, root), 'utf8'));
 const CC0 = 'Positions from the Lichess puzzle database (CC0). Made by tools/make_easy.mjs.';
-const write = (file, about, items) => writeFileSync(new URL(file, root), `{"about":${JSON.stringify(about)},"items":[\n${items.map(x => JSON.stringify(x)).join(',\n')}\n]}\n`);
+const write = (file, about, items, head = '') => writeFileSync(new URL(file, root), `{"about":${JSON.stringify(about)},${head}"items":[\n${items.map(x => JSON.stringify(x)).join(',\n')}\n]}\n`);
 
 // the same order on every run
 const order = (rows, salt) => rows.map(r => [createHash('sha1').update(salt + r[0]).digest('hex'), r]).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(x => x[1]);
@@ -56,7 +56,24 @@ export function swapShape(fen, u) {
   play(c, u);
   return { mine, his: capturesOn(c, sq).length, seq: S.seq.length, net: S.net, all: S.stopAt >= S.seq.length, king: S.seq.some(x => x.piece === 'k'), target: S.seq[0].takes, piece: S.seq[0].piece };
 }
-function makeSwap() {
+// The count on the square must also be what the game says (as tools/make_swaps.py): a "you win" capture is the best move or close to it, a
+// "you lose" capture is clearly worse. Without this a free piece that walks into mate was asked as "you win 9".
+export const swapAgrees = (net, gap) => net <= -2 ? gap >= 10 : net === -1 ? gap >= 6 : gap <= 5;
+async function swapGap(fen, u) {
+  const me = fen.split(' ')[1], next = after(fen, u), c = new Chess(next);
+  const before = await search(fen, 300000, 1);
+  const win = c.isCheckmate() ? 100 : c.isDraw() ? 50 : winFor((await search(next, 300000, 1))[0], me);
+  return winFor(before[0], me) - win;
+}
+// A saved card names a swap row by its number: an unchanged position (same fen and move) keeps the number it had, any other takes one never
+// used before. `next` stays in the file, so the number of a dropped row is not given out again by a later rebuild.
+export function numberSwaps(prev, rows) {
+  const old = new Map(prev.items.map(r => [`${r.fen}|${r.uci}`, r.n]));
+  let next = Math.max(prev.next || 200000, ...prev.items.map(r => r.n + 1));
+  const items = rows.map(x => ({ n: old.get(`${x.fen}|${x.uci}`) ?? next++, fen: x.fen, uci: x.uci, net: x.net, level: x.level }));
+  return { next, items };
+}
+async function makeSwap() {
   const got = SWAP_STEPS.map(() => []), seen = new Set();
   for (const row of order(puzzles(), 'swap')) {
     if (got.every((g, i) => g.length >= SWAP_STEPS[i].want)) break;
@@ -75,11 +92,12 @@ function makeSwap() {
     for (const f of found) {
       const st = SWAP_STEPS[f.i], g = got[f.i], key = f.fen.split(' ')[0];
       if (g.length >= st.want || seen.has(key) || g.filter(x => x.target === f.s.target).length >= Math.ceil(st.want * 0.45)) continue;
+      if (!swapAgrees(f.s.net, await swapGap(f.fen, f.uci))) continue;
       seen.add(key); g.push({ fen: f.fen, uci: f.uci, net: f.s.net, level: st.level, target: f.s.target }); break;
     }
   }
-  const items = got.flat().map((x, i) => ({ n: 100000 + i, fen: x.fen, uci: x.uci, net: x.net, level: x.level }));
-  write('data/easy-swap.json', CC0 + ' net: points won or lost on the square, by js/see.js.', items);
+  const { next, items } = numberSwaps(load('data/easy-swap.json'), got.flat());
+  write('data/easy-swap.json', CC0 + ' net: points won or lost on the square, by js/see.js.', items, `"next":${next},`);
   console.log('swap', got.map((g, i) => `${SWAP_STEPS[i].level}:${g.length}`).join(' '), 'total', items.length);
 }
 
@@ -145,6 +163,11 @@ export function punishJudge(kind, same, me, before, lines) {
   if (kind.startsWith('mate') && good.length === lines.length && lines.length >= 6) return 'too many';
   return lines.map(l => [l.pv[0], r1(win(l))]);
 }
+// he gave a check with a capture and there are two moves at most, one of them taking it back: the answer asks nothing
+export function forcedTake(fen, line) {
+  const c = new Chess(fen); play(c, line[0]);
+  return c.inCheck() && c.moves().length <= 2 && line[1].slice(2, 4) === line[0].slice(2, 4);
+}
 async function makePunish() {
   const out = [], why = {}, used = new Set([...load('data/conv-pz.json').items.map(r => r[0])]);
   const rows = order([...load('data/puzzles-low.json'), ...load('data/puzzles.json').filter(r => r[3] < 1500)], 'punish');
@@ -156,6 +179,7 @@ async function makePunish() {
       const [pid, fen, moves, rating, themes] = row, line = moves.split(' ');
       if (used.has(pid) || !themes.split(' ').includes(P.theme) || !looksReal(fen, { diff: 6, pieces: 14 })) continue;
       const fenAfter = after(fen, line[0]), same = punishShape(P.kind, fenAfter, line.slice(1)); if (!same) continue;
+      if (forcedTake(fen, line)) continue;
       const base = [pid, fen, moves, rating], read = pzRead(base); if (!read || !read.proof) continue;
       if (P.kind === 'fork' && !(read.proof.mate === false && read.proof.gain >= 3)) continue;
       const me = read.color, before = await search(fen, 200000, 1), lines = await search(fenAfter, 500000, 6);
@@ -338,7 +362,7 @@ async function makeThreats() {
 
 if (process.argv[1] && process.argv[1].endsWith('make_easy.mjs')) {
   const what = process.argv[2];
-  if (what === 'swap') makeSwap();
+  if (what === 'swap') await makeSwap();
   else if (what === 'punish') await makePunish();
   else if (what === 'threats') await makeThreats();
   else { console.error('usage: node tools/make_easy.mjs swap|punish|threats [--raw file]'); process.exit(1); }
