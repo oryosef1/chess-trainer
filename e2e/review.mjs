@@ -430,7 +430,7 @@ export async function review({ url, browser }) {
           await go(page, `#game-${rid}-49`, 2500);
           await openRvMore(page);
           const t = await text(page, '#rv-coach'), n = (t.match(/In the end (he wins|you get only)/g) || []).length;
-          check(dev, 'G11: the coach box on 25.Qg4 names what he wins once', n <= 1 && /blunder check finds it/.test(t), `${n}x: ${t.replace(/\s+/g, ' ').slice(0, 200)}`);
+          check(dev, 'G11: the coach box on 25.Qg4 names what he wins once', n <= 1 && /Checking his replies would catch this/.test(t), `${n}x: ${t.replace(/\s+/g, ' ').slice(0, 200)}`);
         }
       }
 

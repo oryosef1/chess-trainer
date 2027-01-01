@@ -440,7 +440,7 @@ export async function conv({ url, browser }) {
         await openReviewAt(page, w.rid, w.ply);
         if (await page.$('#rv-coach .rvhead')) {
           const t = await text(page);
-          if (full) check(/His last move (left the .* on [a-h][1-8] loose: |lets you win material on [a-h][1-8]: )/.test(t) && /Punish his mistake finds it/.test(t), tag(`the review of a ${kind} event shows the loose-piece line: ` + t.slice(0, 260).replace(/\n/g, ' ')));
+          if (full) check(/His last move (left the .* on [a-h][1-8] loose: |lets you win material on [a-h][1-8]: )/.test(t) && /The "Punish his mistake" drill trains this/.test(t), tag(`the review of a ${kind} event shows the loose-piece line: ` + t.slice(0, 260).replace(/\n/g, ' ')));
           if (full && kind === 'missed') check(!/was a mistake, and .* punishes it/.test(t), tag('the old missed sentence is skipped when the loose line is there'));
           check(!!(await page.$('#punprac')), tag('the review has the practise button'));
           await he(`review ${kind}`); await scroll(`review ${kind}`); if (full && kind === 'missed') { await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `conv-review-${sfx}`); }

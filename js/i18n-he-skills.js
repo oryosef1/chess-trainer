@@ -129,8 +129,8 @@ for (const [id, he] of Object.entries(HE_SKILL_NAMES)) {
   if (id === 'all' || id === 'converting') continue;
   for (const a of ['b', 'a']) for (const b of ['b', 'a'])
     HE_SKILLS[`${en}: ${lvlEn(a, '⟦0⟧')} in the last ⟦1⟧ weeks; in the ⟦2⟧ weeks before, ${lvlEn(b, '⟦3⟧')}.`] = `${he}: ${lvl(a, '⟦0⟧')} ב־⟦1⟧ השבועות האחרונים; ב־⟦2⟧ השבועות שלפני כן, ${lvl(b, '⟦3⟧')}.`;
-  HE_SKILLS[`${en} is below your level: ⟦0⟧ below (±⟦1⟧) over ⟦2⟧ games in the last ⟦3⟧ weeks, and it was low the week before too.`] = `${he}: מתחת לרמה שלך, ⟦0⟧ מתחת (±⟦1⟧) ב־⟦2⟧ משחקים ב־⟦3⟧ השבועות האחרונים, וגם בשבוע שלפני כן זה היה נמוך.`;
-  HE_SKILLS[`${en} is above your level: ⟦0⟧ above (±⟦1⟧) over ⟦2⟧ games in the last ⟦3⟧ weeks, and it was high the week before too.`] = `${he}: מעל הרמה שלך, ⟦0⟧ מעל (±⟦1⟧) ב־⟦2⟧ משחקים ב־⟦3⟧ השבועות האחרונים, וגם בשבוע שלפני כן זה היה גבוה.`;
+  HE_SKILLS[`${en}: you are below your level here, ⟦0⟧ below (±⟦1⟧) over ⟦2⟧ games in the last ⟦3⟧ weeks, and it was low the week before too.`] = `${he}: כאן אתה מתחת לרמה שלך, ⟦0⟧ מתחת (±⟦1⟧) ב־⟦2⟧ משחקים ב־⟦3⟧ השבועות האחרונים, וגם בשבוע שלפני כן זה היה נמוך.`;
+  HE_SKILLS[`${en}: you are above your level here, ⟦0⟧ above (±⟦1⟧) over ⟦2⟧ games in the last ⟦3⟧ weeks, and it was high the week before too.`] = `${he}: כאן אתה מעל הרמה שלך, ⟦0⟧ מעל (±⟦1⟧) ב־⟦2⟧ משחקים ב־⟦3⟧ השבועות האחרונים, וגם בשבוע שלפני כן זה היה גבוה.`;
 }
 for (const a of ['b', 'a']) for (const b of ['b', 'a'])
   HE_SKILLS[`As Black you played about ${lvlEn(a, '⟦0⟧')}, as White about ${lvlEn(b, '⟦1⟧')} (last ⟦2⟧ weeks).`] = `בשחור שיחקת בערך ${lvl(a, '⟦0⟧')}, בלבן בערך ${lvl(b, '⟦1⟧')} (⟦2⟧ השבועות האחרונים).`;

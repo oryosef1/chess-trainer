@@ -38,8 +38,8 @@ export async function retry({ url, browser }) {
     const errs = errors(page);
     try {
       await openApp(page, 'today'); await loadBackup(page, backup); errs.clear();
-      // 0. on his mistake (Retry offered) the best move is not drawn: the coach's hint keeps it back (UX review finding 7). A fixed moment of
-      // his whose coach gives the hint ("The better move was a ... move"): game 8492d411 (2026-12, Qf3?? at ply 28, the private backup)
+      // 0. on his mistake (Retry offered) the best move is not drawn and the coach does not name it (UX review finding 7). A fixed moment of
+      // his: game 8492d411 (2026-12, Qf3?? at ply 28, the private backup)
       const HINT = { id: '8492d411-f86b-11f1-9f97-6cffbd01000f', ply: 28 };
       const hrid = await page.evaluate(id => (window.__ct.S.games.find(g => g.id === id) || {}).rid || null, HINT.id);
       if (!hrid) check(dev, 'the hint-form moment\'s game is in the backup', false, HINT.id);
@@ -50,8 +50,8 @@ export async function retry({ url, browser }) {
         await openRvMore(page); // (the hint is the coach's second line: under More)
         const m0 = await page.evaluate(() => ({ cur: window.__ct.review.cur(), plies: window.__ct.review.plies(), good: document.querySelectorAll('#b g.arrow.ar-good').length,
           coach: document.querySelector('#rv-coach')?.innerText.replace(/\s+/g, ' ').trim() || '', retry: document.querySelector('#rv-retry:not([hidden])')?.textContent || '' }));
-        check(dev, 'on his mistake no green arrow before a try (game 8492d411 ply 28: the coach with its hint, "The better move was a ... move")',
-          m0.cur === HINT.ply + 1 && m0.plies.includes(HINT.ply) && m0.good === 0 && (en ? /The better move was a .+ move\./.test(m0.coach) && m0.retry === 'Retry' : /המסע הטוב יותר היה/.test(m0.coach) && HE.test(m0.retry)),
+        check(dev, 'on his mistake no green arrow before a try, and the coach speaks without naming the best move (game 8492d411 ply 28)',
+          m0.cur === HINT.ply + 1 && m0.plies.includes(HINT.ply) && m0.good === 0 && m0.coach.length > 20 && (en ? !/Best was|Better was/.test(m0.coach) && m0.retry === 'Retry' : HE.test(m0.retry)),
           JSON.stringify(m0).slice(0, 300));
         // ...but it is one tap away: Show line is in the bar (Retry a row of the menu), and after the line the arrow and "Best was X." stay
         const way = await page.evaluate(() => ({ line: !!document.querySelector('#gameact #rv-line:not([hidden])'), menu: !!document.querySelector('.topbar .tsheet #rv-retry:not([hidden])'), best: document.querySelector('#rv-coach .rvbest')?.textContent || '' }));

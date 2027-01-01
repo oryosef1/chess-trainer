@@ -302,7 +302,7 @@ export async function calc({ url, browser }) {
         const where = await page.evaluate(() => { const it = __ct.bcPoolNow().blunders[0], g = __ct.S.byId[it.gameId]; return { rid: g.rid || g.id, ply: it.ply }; });
         await openReviewAt(page, where.rid, where.ply);
         check(!!(await page.$('#rv-coach .rvhead')), tag('the review coach box is there'));
-        if (await page.$('#rv-coach .rvhead')) { check(/The blunder check finds it: his reply/.test(await text(page)), tag('the game review shows "The blunder check finds it"')); await shot(page, `review-line-${sfx}`); }
+        if (await page.$('#rv-coach .rvhead')) { check(/Checking his replies would catch this/.test(await text(page)), tag('the game review shows "The blunder check finds it"')); await shot(page, `review-line-${sfx}`); }
         else failures.push(tag('the review screen did not open'));
       }
 

@@ -185,7 +185,7 @@ export async function swap({ url, browser }) {
         check(!!(await page.$('#rv-coach .rvhead')), tag('the review coach box is there'));
         if (await page.$('#rv-coach .rvhead')) {
           const t = await text(page);
-          if (full) check(/The swap: /.test(t) && /Miscounted capture: /.test(t) && /Count the swap finds it/.test(t) && !/Hung a piece/.test(t) && !/can be taken/.test(t), tag('the review shows the swap, no "Hung a piece": ' + t.slice(0, 260).replace(/\n/g, ' ')));
+          if (full) check(/The swap: /.test(t) && /Miscounted capture: /.test(t) && /The "Count the swap" drill trains this/.test(t) && !/Hung a piece/.test(t) && !/can be taken/.test(t), tag('the review shows the swap, no "Hung a piece": ' + t.slice(0, 260).replace(/\n/g, ' ')));
           check(!!(await page.$('#swapprac')), tag('the review has the practise button'));
           await he('review'); await scroll('review'); if (full) await shot(page, `swap-review-${sfx}`);
         } else failures.push(tag('the review screen did not open'));

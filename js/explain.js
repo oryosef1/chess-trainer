@@ -36,12 +36,12 @@ export function worseWords(bestLine, afterLine, me, fenBefore, fenAfter) {
   return isUp(a) ? `still ${a}` : a;
 }
 
-// Plain-words reasons in an endgame: what his reply does, and what kind of move the better one was (without naming it).
+// Plain-words reasons in an endgame: what his reply does, when the board shows it.
 const FILES = 'abcdefgh';
 const centreDist = sq => Math.max(Math.abs(FILES.indexOf(sq[0]) - 3.5), Math.abs(+sq[1] - 4.5));
 const relOf = (sq, col) => (col === 'w' ? +sq[1] : 9 - +sq[1]);
 function kingSq(c, col) { for (const row of c.board()) for (const p of row) if (p && p.type === 'k' && p.color === col) return p.square; return null; }
-export function endgameWhy(fenBefore, fenAfter, reply, bestPv, me, isEnd) {
+export function endgameWhy(fenBefore, fenAfter, reply, bestPv, me, isEnd) { // (the better move is not used: "The better move was a rook move" said nothing)
   const out = [];
   try {
     const him = me === 'w' ? 'b' : 'w';
@@ -54,13 +54,6 @@ export function endgameWhy(fenBefore, fenAfter, reply, bestPv, me, isEnd) {
       else if (p && p.type === 'p' && rm && !rm.captured && (him === 'w' ? +to[1] >= 5 : +to[1] <= 4)) out.push(`His pawn moves forward${c2.inCheck() ? ' with check' : ''}, deep into your half.`);
       else if (p && p.type === 'r' && onlyRooks && isEnd && relOf(from, him) <= 4 && relOf(to, him) >= 5) out.push('His rook becomes active. In rook endings an active rook is often worth a pawn.');
     }
-    if (bestPv && bestPv[0]) {
-      const c = new Chess(fenBefore), bp = c.get(bestPv[0].slice(0, 2));
-      const mv = c.move({ from: bestPv[0].slice(0, 2), to: bestPv[0].slice(2, 4), promotion: bestPv[0][4] || 'q' });
-      const kind = mv.captured ? 'a capture' : c.inCheck() ? 'a check' : bp.type === 'p' ? 'a pawn move' : bp.type === 'k' ? 'a king move' : `a ${({ r: 'rook', q: 'queen', b: 'bishop', n: 'knight' })[bp.type]} move`;
-      out.push(`The better move was ${kind}. Before you move, look at what each pawn push, check and capture does.`);
-    }
-    void him;
   } catch (err) { /* no extra words */ }
   return out;
 }
@@ -159,7 +152,7 @@ export function narrate(fen, pv, me, maxPlies = 16, credit = '') {
       if (c.inCheck() && hit.length) bits.push(`gives check and also hits your ${names}`);
       else if (c.inCheck()) bits.push('gives check');
       else if (fresh) bits.push(`attacks your ${names}`);
-      parts.push(bits.length ? `${mv.san} ${bits.join(' and ')}.` : `Then ${mv.san}.`);
+      parts.push(bits.length ? `${mv.san} ${bits.join(' and ')}.` : i === 0 ? `He plays ${mv.san}.` : `Then ${mv.san}.`);
       // the key blow: a check that also hits something, a double attack, or a piece taken. The rest is collecting.
       // His first move taking back no more than my move took (Bxc3 dxc3 after my capture of a knight) only completes a fair trade: not the blow.
       const fairRetake = i === 0 && credit && mv.captured && VAL[mv.captured] <= (VAL[credit] || 0);
@@ -275,7 +268,7 @@ export function explain(g, e, ownOnly = false) {
 // The review's lines that only say how much worse the position got: the coach's reason takes their place.
 const VERDICT = /^(After \S+ you are |You were |With \S+ you are |His best answer is \S+\.$|Both moves |I found no single )/;
 // Beside those: where the better move goes, a lesson for next time, and that the move is not counted. None says why this move was bad.
-const ASIDE = /^(This one is beyond |The better move was |Better was |\S+ kept the |\S+ held on best)/;
+const ASIDE = /^(This one is beyond |Better was |\S+ kept the |\S+ held on best)/;
 // Does the review give a reason itself? Any other line, or a story of his line that ends in a count.
 function saysWhy(x) {
   const story = x.storyAt != null ? x.lines.slice(x.storyAt, x.storyAt + x.storyLen) : [];
@@ -608,7 +601,7 @@ function missedText(fen, uci, san, me, line, best, prev = '') {
 }
 // Is this line of explain() a reason on its own? It must point at the board ("an active king is worth a lot" says nothing about his move) and
 // say what happens: a bare move ("His best answer is h6.", "Then f6.") or a row of moves ("The problem only shows a few moves later: ...") does not.
-export const tellsWhy = s => /\b[a-h][1-8]\b|O-O/.test(s) && !/^(His best answer is|I found no single|The problem only shows|Then|You play|After \S+ you are) /.test(s);
+export const tellsWhy = s => /\b[a-h][1-8]\b|O-O/.test(s) && !/^(His best answer is|I found no single|The problem only shows|Then|He plays|You play|After \S+ you are) /.test(s);
 // what his line wins off me: the loss (pawns) and how it is named
 function replyCost(after, line, me, taken, bestW) {
   const loss6 = pvLoss(after, line.pv, me, 6, VAL[taken] || 0).loss;

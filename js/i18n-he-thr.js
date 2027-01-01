@@ -64,7 +64,7 @@ export const HE_THR = {
   "doesn't see the threat on the board": 'לא רואה את האיום שעל הלוח',
   "You don't see the threat on the board": 'אתה לא רואה את האיום שעל הלוח',
   'A threat was on the board: ⟦0⟧. Your move did not stop it.': 'היה איום על הלוח: ⟦0⟧. המסע שלך לא עצר אותו.',
-  'His threats finds it: ask what his last move wants.': 'התרגיל "האיומים שלו" מוצא את זה: תשאל מה המסע האחרון שלו רוצה.',
+  'The "His threats" drill trains this: ask what his last move wants.': 'את זה מתרגלים בתרגיל "האיומים שלו": תשאל מה המסע האחרון שלו רוצה.',
   'His last move, ⟦0⟧, set this up: before it, ⟦1⟧ did not work.': 'המסע האחרון שלו, ⟦0⟧, הכין את זה: לפניו, ⟦1⟧ לא עבד.',
   'Practise: His threats': 'תרגל: האיומים שלו',
   'Before every move, ask what his last move wants.': 'לפני כל מסע, תשאל מה המסע האחרון שלו רוצה.',

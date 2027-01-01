@@ -70,7 +70,7 @@ export const T = {
   // the game review
   looseLine: (piece, sq, san) => `His last move left the ${name(piece)} on ${sq} loose: ${san} wins it.`,
   looseLineHalf: (piece, sq, san, net) => `His last move lets you win material on ${sq}: ${san} comes out ${net} point${net === 1 ? '' : 's'} ahead in the exchange.`,
-  finds: 'Punish his mistake finds it.',
+  finds: 'The "Punish his mistake" drill trains this.',
   // the hold goal
   holdTitle: 'Hold the won position', holdTile: 'Hold the won position',
   holdHero: 'Each position is from your games: you were clearly better, then the game slipped away. Keep your advantage for 10 moves: your winning chances must not drop too low.',
