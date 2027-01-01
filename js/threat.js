@@ -353,6 +353,8 @@ export function thrFacts(g, it) {
   if (!type && m && m.captured) { type = 'capture'; out.piece = PIECE_NAME[m.captured]; out.sq = m.to; }
   if (!type && m && !check && n >= 1) type = 'quiet';
   out.type = type || 'other';
+  // a piece taken is said first: before the two pieces it then hits, and instead of "he wins" when that piece is all he wins
+  if (m && m.captured && VAL[m.captured] >= 3 && (type === 'fork' || (type === 'check' && out.amount === `a ${PIECE_NAME[m.captured]}`))) { out.takes = PIECE_NAME[m.captured]; out.sq = m.to; }
   out.role = ply >= 1 ? lastMoveRole(fens[ply - 1], g.uci[ply - 1], T) : null;
   return out;
 }

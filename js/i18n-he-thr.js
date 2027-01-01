@@ -17,6 +17,7 @@ export const HE_THR = {
   '⟦0⟧ is only an even trade: he gets back what he gives.': '⟦0⟧ הוא רק החלפה שווה: הוא מקבל בחזרה את מה שהוא נותן.',
   '⟦0⟧ takes your ⟦1⟧ on ⟦2⟧.': '⟦0⟧ לוקח לך את ה⟦1⟧ ב־⟦2⟧.',
   '⟦0⟧ hits two pieces: your ⟦1⟧ on ⟦2⟧ and your ⟦3⟧ on ⟦4⟧.': '⟦0⟧ תוקף שני כלים: את ה⟦1⟧ שלך ב־⟦2⟧ ואת ה⟦3⟧ שלך ב־⟦4⟧.',
+  'It also hits two pieces: your ⟦0⟧ on ⟦1⟧ and your ⟦2⟧ on ⟦3⟧.': 'הוא גם תוקף שני כלים: את ה⟦0⟧ שלך ב־⟦1⟧ ואת ה⟦2⟧ שלך ב־⟦3⟧.',
   '⟦0⟧ gives check, and then he wins a ⟦1⟧.': '⟦0⟧ נותן שח, ואחר כך הוא זוכה ב⟦1⟧.',
   '⟦0⟧ gives check, and then he wins two pawns.': '⟦0⟧ נותן שח, ואחר כך הוא זוכה בשני רגלים.',
   '⟦0⟧ gives check, and then he wins a piece.': '⟦0⟧ נותן שח, ואחר כך הוא זוכה בכלי.',

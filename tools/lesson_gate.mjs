@@ -8,7 +8,7 @@
 // A set of hand-made items needs a yes for each. A machine-made set (`sample`) needs one yes for the file as it is now ("*"), given after
 // reading `sample` random rows with at most 1 in 15 poor; a sampled row read as poor must be gone.
 // A set named in NOT_READ only warns. The aim is an empty list: take a set out of it once its review file is complete.
-import { easyThrGame, easyThrItem } from '../js/threat.js';
+import { easyThrGame, easyThrItem, thrFacts } from '../js/threat.js';
 import { convLessonSteps } from '../js/convlesson.js';
 import { nullMoveFen } from '../js/core.js';
 import fs from 'node:fs';
@@ -16,12 +16,13 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { Chess } from '../lib/chess.js';
+import { loadStore, key } from './swap_check.mjs';
 import { COURSES, CTRADES_STEPS } from '../js/courses.js';
 import { LESSONS, CONCEPT_ASK } from '../js/lessons.js';
 import { ENDGAMES } from '../js/endgames.js';
 import { LESSONS as ROOK_LESSONS, CARD_WHY } from '../js/rookcdata.js';
 import { T as BC } from '../js/bctext.js';
-import { T as THR } from '../js/thrtext.js';
+import { T as THR, typeSays } from '../js/thrtext.js';
 import { T as SWAP } from '../js/swaptext.js';
 import { T as CONV } from '../js/convtext.js';
 
@@ -194,13 +195,18 @@ const punRow = r => {
 const thrRow = x => {
   const g = easyThrGame(x), it = easyThrItem(g, x), after = fenAfter(x.fen, [x.m]);
   const ans = !it ? 'NOT SHOWN: the lines no longer give an item' : it.kind === 'none' ? `nothing (it looks like he threatens ${sans(nullMoveFen(after), [it.tempt])[0]}, but it wins nothing)` : `${sans(nullMoveFen(after), [it.move])[0]} (worth ${it.cost}, ${it.type || 'threat'}${it.mate ? ', mate' : ''})`;
-  return { id: x.id, fen: after, side: after.split(' ')[1], answers: [ans], more: [`he just played ${g.san[0]}`, `kind ${x.k}, level ${x.level}`, `eval for White now: ${x.ev[0] === 'm' ? 'mate ' : ''}${x.ev[1]}`, `if you pass (eval for White, line): ${x.nm.slice(0, 3).map(l => l.join(' ')).join(' | ')}`] };
+  const why = it && it.kind !== 'none' ? typeSays(thrFacts(g, it)) : [];
+  return { id: x.id, fen: after, side: after.split(' ')[1], answers: [ans], why, more: [`he just played ${g.san[0]}`, `kind ${x.k}, level ${x.level}`, `eval for White now: ${x.ev[0] === 'm' ? 'mate ' : ''}${x.ev[1]}`, `if you pass (eval for White, line): ${x.nm.slice(0, 3).map(l => l.join(' ')).join(' | ')}`] };
 };
-const swapRow = x => {
-  const rows = read('lessons2.json').capture, src = rows[x.n];
-  return { id: String(x.n), fen: src.fen, side: src.fen.split(' ')[1], answers: [x.net < 0 ? 'No: the capture loses' : x.net > 0 ? 'Yes: it wins' : 'Even'],
-    more: [`capture ${sans(src.fen, [x.uci])[0]}, net ${x.net} points, ${x.len} captures`, `refutation: ${src.refute || ''}`, `best: ${src.bestSan || ''}`] };
+// (the engine's lines behind a swap row, for the reader: tools/swap_engine.json)
+let swapStore = null;
+const swapLines = x => {
+  const f = (swapStore ||= loadStore())[key(x.fen, x.uci)]; if (!f) return [];
+  const c = new Chess(x.fen); c.move({ from: x.uci.slice(0, 2), to: x.uci.slice(2, 4), promotion: x.uci[4] || 'q' });
+  return [`best move here: ${sans(x.fen, [f.b[0][0]])[0]}`, `after the capture: ${sans(c.fen(), f.a[2].slice(0, 1))[0] || ''} is his best reply`];
 };
+const swapRow = x => ({ id: String(x.n), fen: x.fen, side: x.fen.split(' ')[1], answers: [x.net < 0 ? 'No: the capture loses' : x.net > 0 ? 'Yes: it wins' : 'Even'],
+  more: [`capture ${sans(x.fen, [x.uci])[0]}, net ${x.net} points`, ...swapLines(x)] });
 
 // the puzzles the lessons show (data/lesson-pz.json), each with its line as the data has it now
 const puzzles = () => {
@@ -230,14 +236,14 @@ export const SETS = [
   { id: 'models', what: 'data/models.json: master games with questions', items: models },
   { id: 'puzzles', what: 'data/lesson-pz.json: the puzzles of the lessons', sample: 100, items: puzzles },
   { id: 'swaps', what: 'data/swaps.json: count the swap', sample: 30, items: () => read('swaps.json').items.map(r => ({ item: r, lesson: 'Count the swap: take, or keep?', ask: 'Is the capture good?', why: [], more: [], ...swapRow(r) })) },
-  { id: 'easy-swap', what: 'data/easy-swap.json: count the swap, for a beginner', sample: 30, items: pz('easy-swap.json', 'Count the swap: take, or keep?', 'Is the capture good?', x => ({ id: String(x.n), fen: x.fen, side: x.fen.split(' ')[1], answers: [x.net > 0 ? 'Yes: it wins' : x.net < 0 ? 'No: it loses' : 'Even'], more: [`capture ${sans(x.fen, [x.uci])[0]}, net ${x.net} points`] })) },
+  { id: 'easy-swap', what: 'data/easy-swap.json: count the swap, for a beginner', sample: 30, items: pz('easy-swap.json', 'Count the swap: take, or keep?', 'Is the capture good?', x => ({ id: String(x.n), fen: x.fen, side: x.fen.split(' ')[1], answers: [x.net > 0 ? 'Yes: it wins' : x.net < 0 ? 'No: it loses' : 'Even'], more: [`capture ${sans(x.fen, [x.uci])[0]}, net ${x.net} points`, ...swapLines(x)] })) },
   { id: 'easy-punish', what: 'data/easy-punish.json: punish his mistake, for a beginner', sample: 30, items: pz('easy-punish.json', 'Punish his mistake', 'He has just made a mistake: punish it.', punRow) },
   { id: 'conv-pz', what: 'data/conv-pz.json: punish his mistake, from puzzles', sample: 30, items: pz('conv-pz.json', 'Punish his mistake', 'He has just made a mistake: punish it.', punRow) },
   { id: 'easy-threats', what: 'data/easy-threats.json: his threats, for a beginner', sample: 30, items: pz('easy-threats.json', 'His threats', 'What does he threaten? Then deal with it.', thrRow) },
 ];
 
 // Sets whose review file is not complete yet: the test warns instead of failing.
-export const NOT_READ = new Set(['swaps', 'easy-swap', 'easy-punish', 'conv-pz', 'easy-threats']);
+export const NOT_READ = new Set(['swaps', 'easy-swap']);
 
 export const reviewFile = id => path.join(REVIEW_DIR, `${id}.json`);
 export const reviewOf = id => (fs.existsSync(reviewFile(id)) ? JSON.parse(fs.readFileSync(reviewFile(id), 'utf8')) : {});
@@ -275,7 +281,7 @@ export function sheet(set, { ids = null, todo = false, match = null, sample = 0 
   if (ids) items = all.filter(x => ids.includes(x.id));
   if (match) items = items.filter(x => new RegExp(match).test(x.id));
   if (todo && !set.sample) items = items.filter(x => !review[x.id] || review[x.id].h !== itemHash(x.item) || !review[x.id].ok);
-  const head = [`SET ${set.id}: ${set.what}`, `${items.length} of ${all.length} items${set.sample ? ` (a random sample; the file is read as poor if more than ${MAX_POOR(items.length)} are)` : ''}`,
+  const head = [`SET ${set.id}: ${set.what}`, `${items.length} of ${all.length} items${set.sample && !ids ? ` (a random sample; the file is read as poor if more than ${MAX_POOR(items.length)} are)` : ''}`,
     'For each: would a 1500 player who solved this have learned this lesson? Is the question clear, is every sentence true on the board?', ...(set.note ? [set.note] : []), ''];
   return head.concat(items.map(x => [
     `===== ${x.id}  [${itemHash(x.item)}]`, `Lesson: ${x.lesson}`,

@@ -20,6 +20,7 @@ export const T = {
   temptEven: t => `${t} is only an even trade: he gets back what he gives.`,
   typeCapture: (san, piece, sq) => `${san} takes your ${piece} on ${sq}.`,
   typeFork: (san, p1, s1, p2, s2) => `${san} hits two pieces: your ${p1} on ${s1} and your ${p2} on ${s2}.`,
+  typeForkAlso: (p1, s1, p2, s2) => `It also hits two pieces: your ${p1} on ${s1} and your ${p2} on ${s2}.`,
   typeCheck: (san, amount) => `${san} gives check, and then he wins ${amount}.`,
   // (the line shown is cut after a few moves: when it does not end in mate, only the first move is named)
   typeMate: line => (line.endsWith('#') ? `He threatens mate: ${line}.` : `He threatens mate, starting with ${line.split(' ')[0]}.`),
@@ -95,6 +96,15 @@ export const T = {
   sum4: 'Deal with it the best way: move, guard, block, take the attacker, or hit back harder.',
   sum5: 'Practise it in "His threats" in Calculation.',
 };
+// what kind of threat it is, in the coach's words (F: js/threat.js thrFacts). A piece taken is named before anything else the move does.
+export function typeSays(F) {
+  if (F.type === 'capture') return [T.typeCapture(F.threatSan, F.piece, F.sq)];
+  if (F.takes) return [T.typeCapture(F.threatSan, F.takes, F.sq), ...(F.type === 'fork' ? [T.typeForkAlso(F.p1, F.s1, F.p2, F.s2)] : [])];
+  if (F.type === 'fork') return [T.typeFork(F.threatSan, F.p1, F.s1, F.p2, F.s2)];
+  if (F.type === 'check') return [T.typeCheck(F.threatSan, F.amount)];
+  if (F.type === 'mate') return [T.typeMate(F.line.join(' '))];
+  return F.type === 'quiet' ? [T.typeQuiet(F.threatSan, F.amount)] : [];
+}
 // one sample of every sentence (every amount and every piece), for the Hebrew coverage test
 export function allSamples() {
   const out = [];
@@ -108,6 +118,7 @@ export function allSamples() {
     if (k === 'typeCheck' || k === 'typeQuiet') { for (const a of AMOUNTS) out.push(v('Bxf7+', a)); continue; }
     if (k === 'typeCapture') { for (const p of PIECES) out.push(v('Bxc3', p, 'c3')); continue; }
     if (k === 'typeFork') { out.push(v('Nc5', 'queen', 'd7', 'rook', 'e6')); continue; }
+    if (k === 'typeForkAlso') { out.push(v('queen', 'd7', 'rook', 'e6')); continue; }
     if (k === 'roleMoved') { out.push(v('rook', 'c8', 'rook', 'c1')); continue; }
     if (k === 'roleLine' || k === 'roleGuard') { for (const p of PIECES) out.push(v(p, 'c8')); continue; }
     if (k === 'wayMove') { for (const p of PIECES) out.push(v('Nd2', p)); continue; }

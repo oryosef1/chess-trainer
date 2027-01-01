@@ -87,6 +87,9 @@ like a lost piece. On the first seed plus backup (234 games) 66 events are `hung
     agree (count measured by the tool, bar 150), as a fallback for a pool under 20 and for the lesson. Items with one
     capture and no retake are allowed, marked `free`, at most 25% of any session and of the static pool. Static ids
     `swap-p<n>` store `fen` and `uci`.
+    Since 2027-01-01 every row also passes `tools/swap_check.mjs` (the whole board, not the square alone: no forced mate, the
+    material of the engine's line equals the count, every counted recapture is playable, the verdict agrees with the engine); `tools/swap_filter.mjs` drops the rest
+    and adds Lichess puzzle positions that pass.
   - *Verified answer.* `net` and `seq` come from `swapOf`. Game items: the stored line after his capture must agree on
     material, `|lineNet - net| <= 1`, where `lineNet` is the material for him over the leading run of captures on the target square in
     `[uci, ...pv]` (the 7-ply `pvNet` window also counts material the engine wins elsewhere later: on 460 candidates the material check
