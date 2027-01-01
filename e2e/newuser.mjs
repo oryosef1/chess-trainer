@@ -12,6 +12,8 @@ export async function newuser({ url, browser }) {
     const { page, ctx, close } = await launch({ phone: true, lang, baseURL: url, browser });
     if (clock) await page.clock.install({ time: clock });
     const errs = errors(page), api = [];
+    // "Is this you?" (js/whois.js) is answered "That's me" at once here; the card itself is e2e/firstrun.mjs
+    await ctx.addInitScript(() => new MutationObserver(() => document.querySelector('#isyes:not([disabled])')?.click()).observe(document, { childList: true, subtree: true }));
     await ctx.route('https://api.chess.com/**', r => {
       const u = r.request().url(); api.push(u);
       const a = chess(u);

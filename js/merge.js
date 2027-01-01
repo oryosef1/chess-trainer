@@ -115,7 +115,7 @@ function mg(path, b, o, t, apart, zero) {
   // proofs of delivery (js/store.js): the highest number of each page, and of each deletion, whatever the other side or the base say
   if (path === 'acks' || path === 'dels') { const out = { ...t }; for (const [k, n] of Object.entries(o || {})) out[k] = Math.max(num(out[k]), num(n)); return out; }
   if (path === 'preps') return mergePreps(b, o, t);
-  if (path === 'otbDel') return mergeMarks(o, t);
+  if (path === 'otbDel' || path === 'wrongDel') return mergeMarks(o, t); // (wrongDel: games a wrong name brought, js/whois.js)
   if (same(o, b)) return t;
   if (same(t, b)) return o;
   if (path === 'xp' && isObj(o) && isObj(t)) {

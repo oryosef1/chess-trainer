@@ -1,0 +1,84 @@
+// The first run (docs/specs/2027-01-01-first-run.md). Every name, rating and game here is made up.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+const W = await import('../js/whois.js');
+const { mergeMeta } = await import('../js/merge.js');
+const { hasHebrew } = await import('../js/i18n.js');
+await import('../js/i18n-he.js').then(() => new Promise(r => setTimeout(r)));
+
+const res = (status, body) => ({ status, ok: status >= 200 && status < 300, json: async () => body, text: async () => body });
+const NOW = new Date('2027-01-15T12:00:00Z');
+
+test('Chess.com: the name as the site writes it, the public name, the rating and the rapid and blitz games of three months', async () => {
+  const asked = [];
+  const get = async url => {
+    asked.push(url);
+    if (url.endsWith('/stats')) return res(200, { chess_rapid: { last: { rating: 640 } }, chess_blitz: { last: { rating: 900 } } });
+    if (url.endsWith('/games/2027/01')) return res(200, { games: [{ time_class: 'rapid' }, { time_class: 'bullet' }] });
+    if (url.endsWith('/games/2026/12')) return res(200, { games: [{ time_class: 'blitz' }] });
+    if (url.includes('/games/')) return res(404, {});
+    return res(200, { url: 'https://www.chess.com/member/Maple-Demo', name: 'Demo Person' });
+  };
+  const x = await W.lookUp(false, 'maple-demo', { get, now: NOW });
+  assert.deepEqual(x, { shown: 'Maple-Demo', real: 'Demo Person', rating: 640, kind: 'rapid', games: 2, more: false });
+  assert.equal(asked.filter(u => u.includes('/games/')).length, 3);
+});
+test('Chess.com: a name it does not have, and a site that does not answer', async () => {
+  assert.deepEqual(await W.lookUp(false, 'nobody_demo', { get: async () => res(404, {}) }), { missing: true });
+  assert.deepEqual(await W.lookUp(false, 'x_demo', { get: async () => res(429, {}) }), { unchecked: 'busy' });
+  assert.deepEqual(await W.lookUp(false, 'x_demo', { get: async () => { throw new TypeError('Failed to fetch'); }, online: () => false }), { unchecked: 'offline' });
+});
+test('Chess.com: no stats is "not known" (null), empty stats is "no rating" (0)', async () => {
+  const get = stats => async url => (url.endsWith('/stats') ? stats : url.includes('/games/') ? res(404, {}) : res(200, {}));
+  assert.equal((await W.lookUp(false, 'a_demo', { get: get(res(500, {})), now: NOW })).rating, null);
+  assert.equal((await W.lookUp(false, 'a_demo', { get: get(res(200, {})), now: NOW })).rating, 0);
+});
+test('Lichess: profile, rating and the recent games; 100 is "100 or more"; closed and missing', async () => {
+  const urls = [];
+  const liRun = (count, profile) => async (url, opts, read) => { urls.push(url); return read(url.includes('/games/') ? res(200, '{}\n'.repeat(count)) : res(200, profile)); };
+  const p = { username: 'Maple_Demo', profile: { realName: 'Demo Person' }, perfs: { blitz: { rating: 1210, games: 40 } } };
+  assert.deepEqual(await W.lookUp(true, 'maple_demo', { liRun: liRun(3, p), now: NOW }), { shown: 'Maple_Demo', real: 'Demo Person', rating: 1210, kind: 'blitz', games: 3, more: false });
+  assert.match(urls[1], /moves=false/);
+  assert.equal((await W.lookUp(true, 'maple_demo', { liRun: liRun(100, p), now: NOW })).more, true);
+  assert.deepEqual(await W.lookUp(true, 'gone_demo', { liRun: async (u, o, read) => read(res(404, {})) }), { missing: true });
+  assert.deepEqual(await W.lookUp(true, 'shut_demo', { liRun: liRun(0, { disabled: true }) }), { closed: true });
+});
+test('the card says what it found, in words that have Hebrew', () => {
+  const html = W.whoHtml({ shown: 'Maple-Demo', real: '<b>x</b>', rating: 640, kind: 'rapid', games: 2, more: false }, 'maple-demo');
+  assert.match(html, /Is this you\?/); assert.match(html, /Maple-Demo/); assert.match(html, /&lt;b&gt;x&lt;\/b&gt;/); assert.match(html, /640/);
+  assert.match(W.whoHtml({ unchecked: 'offline' }, 'maple-demo'), /Could not look this name up now/);
+  for (const s of ['Is this you?', "That's me", 'No, change it', 'Could not look this name up now.', 'Rapid rating', 'No rating yet.', 'No rapid or blitz games in the last 3 months.',
+    'Rapid and blitz games in the last 3 months', 'Remove the games of', 'Games from that name', 'Games you reviewed or added by hand stay.', 'Remove them', 'Keep them']) assert.ok(hasHebrew(s), s);
+});
+
+test('a name is an entry with its device; the same name again keeps it', () => {
+  const meta = {};
+  const a = W.enterName(meta, 'chesscom', 'Wrong_Demo', 'dev1', 'e1');
+  assert.deepEqual(a, { u: 'wrong_demo', e: 'e1', dev: 'dev1' });
+  assert.equal(W.enterName(meta, 'chesscom', 'wrong_demo', 'dev2', 'e2'), a);
+  const games = [{ id: '1' }, { id: '2', via: 'older' }];
+  W.stamp(meta, 'chesscom', 'wrong_demo', games); assert.deepEqual(games.map(g => g.via), ['e1', 'older']);
+  const other = [{ id: '3' }]; W.stamp(meta, 'chesscom', 'someone_else', other); W.stamp(meta, 'lichess', 'wrong_demo', other); assert.equal(other[0].via, undefined);
+});
+test('a correction drops only the entries typed on this device', () => {
+  const entries = { chesscom: { u: 'wrong_demo', e: 'e1', dev: 'dev1' } };
+  assert.deepEqual(W.dropped(entries, { ccUser: 'right_demo' }, 'dev1'), [{ site: 'chesscom', u: 'wrong_demo', e: 'e1' }]);
+  assert.deepEqual(W.dropped(entries, { ccUser: 'right_demo' }, 'dev2'), []);
+  assert.deepEqual(W.dropped(entries, { ccUser: 'wrong_demo' }, 'dev1'), []);
+  assert.equal(W.dropped(entries, { ccUser: 'wrong_demo', source: 'lichess', liUser: 'a_demo' }, 'dev1').length, 1, 'a site switched off drops its name');
+});
+test('only what that name brought and he never touched may go', () => {
+  const games = [{ id: 'a', via: 'e1' }, { id: 'b', via: 'e1' }, { id: 'c', via: 'e1' }, { id: 'd', via: 'e1', otb: true }, { id: 'e', via: 'e1', coach: {} }, { id: 'f' }, { id: 'g', via: 'e2' }];
+  const reviews = { b: { done: '2027-01-01' }, c: { km: { n: 1 } }, a: { seen: [], flags: {} } };
+  assert.deepEqual(W.removable(games, reviews, 'e1').map(g => g.id), ['a']);
+});
+test('a removed game is marked, the mark merges like a deleted typed game, and can be lifted', () => {
+  const meta = {};
+  W.markWrong(meta, ['a', 'b'], false, 1000);
+  assert.ok(W.isWrong(meta, 'a') && !W.isWrong(meta, 'z'));
+  const merged = mergeMeta({}, { wrongDel: { c: { at: 5, off: false } } }, { wrongDel: meta.wrongDel });
+  assert.deepEqual(Object.keys(merged.wrongDel).sort(), ['a', 'b', 'c']);
+  W.markWrong(meta, ['a', 'zz'], true, 1000);
+  assert.ok(!W.isWrong(meta, 'a') && W.isWrong(meta, 'b') && !meta.wrongDel.zz);
+});

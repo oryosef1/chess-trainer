@@ -1,0 +1,154 @@
+// The first run (docs/specs/2027-01-01-first-run.md): what a newcomer meets, on a phone and a computer, in English and Hebrew.
+// Both sites are mocked with made-up players and games: no request leaves the machine.
+//   CT_E2E=firstrun npm run e2e        (CT_FR='600,wrong' runs those parts only; CT_SHOTS=<folder> keeps the screenshots there)
+//   CT_BACKUP=<file> adds the check that a profile with a backup sees the app as before (CT_BASE=<a checkout of main> to compare with)
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { Chess } from '../lib/chess.js';
+import { launch, errors, noHorizontalScroll, visibleEnglish, SHOTS } from './helpers.mjs';
+
+const OUT = process.env.CT_SHOTS || join(SHOTS, 'firstrun');
+const HEADERS = { 'access-control-allow-origin': '*' };
+// a game he lost by leaving his queen to a bishop on move 13
+const GAME = 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O O-O Bg5 h6 Bh4 g5 Bg3 Bg4 Nbd2 a6 h3 Bh5 Re1 Nh7 Nxg5 Bxd1 Rexd1 hxg5'.split(' ');
+const OTHER = 'd4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 Nbd7 Rc1 c6 Bd3 dxc4 Bxc4 Nd5 Bxe7 Qxe7 O-O Nxc3 Rxc3 e5'.split(' ');
+const pad = n => String(n).padStart(2, '0');
+const ago = min => new Date(Date.now() - min * 60000);
+
+// one made-up player of one site: { name, shown, real, rating, games: [{ san, mins }] }
+export const PLAYERS = {
+  maple: { site: 'chesscom', name: 'maple-demo', shown: 'Maple-Demo', real: 'Demo Maple', rating: 600 },
+  cedar: { site: 'lichess', name: 'cedar_demo', shown: 'Cedar_Demo', real: 'Demo Cedar', rating: 1200 },
+  birch: { site: 'chesscom', name: 'birch-demo', shown: 'Birch-Demo', real: '', rating: 1800 },
+  other: { site: 'chesscom', name: 'mapel-demo', shown: 'Mapel-Demo', real: 'Someone Else', rating: 2100 },
+};
+const gamesOf = p => [{ id: `${p.name}-1`, san: GAME, at: ago(90), result: '0-1' }, { id: `${p.name}-2`, san: OTHER, at: ago(60 * 30), result: '1/2-1/2' }];
+const uciOf = san => { const c = new Chess(); return san.map(s => { const m = c.move(s); return m.from + m.to + (m.promotion || ''); }); };
+function pgnOf(p, g, i) {
+  const d = `${g.at.getUTCFullYear()}.${pad(g.at.getUTCMonth() + 1)}.${pad(g.at.getUTCDate())}`, t = `${pad(g.at.getUTCHours())}:${pad(g.at.getUTCMinutes())}:00`, opp = `demo_opp_${i}`;
+  const moves = g.san.map((s, k) => (k % 2 ? '' : `${k / 2 + 1}. `) + s).join(' ');
+  const term = g.result === '0-1' ? `${opp} won by resignation` : 'Game drawn by agreement';
+  return `[Event "Live Chess"]\n[Site "Chess.com"]\n[Date "${d}"]\n[White "${p.shown}"]\n[Black "${opp}"]\n[Result "${g.result}"]\n[WhiteElo "${p.rating}"]\n[BlackElo "${p.rating + 20}"]\n[TimeControl "600"]\n[EndDate "${d}"]\n[EndTime "${t}"]\n[Termination "${term}"]\n[Link "https://www.chess.com/game/live/${7000000 + p.rating * 10 + i}"]\n\n${moves} ${g.result}`;
+}
+const liGame = (p, g, i) => ({
+  id: `${p.name.slice(0, 4)}000${i}`, rated: true, variant: 'standard', speed: 'rapid', perf: 'rapid', createdAt: +g.at - 600000, lastMoveAt: +g.at, status: g.result === '0-1' ? 'resign' : 'draw',
+  ...(g.result === '0-1' ? { winner: 'black' } : {}), clock: { initial: 600, increment: 0 }, moves: g.san.join(' '),
+  players: { white: { user: { name: p.shown, id: p.name }, rating: p.rating }, black: { user: { name: `demo_opp_${i}`, id: `demo_opp_${i}` }, rating: p.rating + 20 } },
+});
+
+// both sites, for the players above; anything else is "no such player". `api` collects the addresses asked
+export async function mockSites(ctx, api = [], { empty = [] } = {}) {
+  await ctx.route('https://api.chess.com/**', r => {
+    const url = new URL(r.request().url()); api.push(url.href);
+    const [, , , name, what, y, m, kind] = url.pathname.split('/'); // /pub/player/<name>[/stats | /games/<y>/<m>[/pgn]]
+    const p = Object.values(PLAYERS).find(x => x.site === 'chesscom' && x.name === decodeURIComponent(name || '').toLowerCase());
+    const json = body => r.fulfill({ status: 200, headers: HEADERS, contentType: 'application/json', body: JSON.stringify(body) });
+    if (!p) return r.fulfill({ status: 404, headers: HEADERS, body: '' });
+    if (!what) return json({ username: p.name, url: `https://www.chess.com/member/${p.shown}`, ...(p.real ? { name: p.real } : {}) });
+    if (what === 'stats') return json({ chess_rapid: { last: { rating: p.rating } } });
+    const here = (empty.includes(p.name) ? [] : gamesOf(p)).filter(g => g.at.getUTCFullYear() === +y && g.at.getUTCMonth() + 1 === +m);
+    if (kind === 'pgn') return r.fulfill({ status: 200, headers: HEADERS, contentType: 'application/x-chess-pgn', body: here.map((g, i) => pgnOf(p, g, gamesOf(p).findIndex(x => x.id === g.id) + 1)).join('\n\n') });
+    return json({ games: here.map(() => ({ time_class: 'rapid' })) });
+  });
+  await ctx.route('https://lichess.org/**', r => {
+    const url = new URL(r.request().url()); api.push(url.href);
+    const name = decodeURIComponent(url.pathname.split('/').pop()).toLowerCase(), p = Object.values(PLAYERS).find(x => x.site === 'lichess' && x.name === name);
+    if (!p) return r.fulfill({ status: 404, headers: HEADERS, body: '' });
+    if (url.pathname.startsWith('/api/games/user/')) {
+      const since = +(url.searchParams.get('since') || 0);
+      return r.fulfill({ status: 200, headers: HEADERS, contentType: 'application/x-ndjson', body: gamesOf(p).map((g, i) => liGame(p, g, i + 1)).filter(g => g.createdAt >= since).map(g => JSON.stringify(g)).join('\n') + '\n' });
+    }
+    return r.fulfill({ status: 200, headers: HEADERS, contentType: 'application/json', body: JSON.stringify({ id: p.name, username: p.shown, profile: { realName: p.real }, perfs: { rapid: { rating: p.rating, games: 200 } } }) });
+  });
+  await ctx.route('https://tablebase.lichess.ovh/**', r => r.fulfill({ status: 200, headers: HEADERS, contentType: 'application/json', body: '{}' }));
+  await ctx.route('https://explorer.lichess.ovh/**', r => r.fulfill({ status: 200, headers: HEADERS, contentType: 'application/json', body: '{}' }));
+}
+
+export async function firstrun({ url, browser }) {
+  let fails = 0;
+  mkdirSync(OUT, { recursive: true });
+  const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !extra ? '' : '  <= ' + extra}`); if (!ok) fails++; return ok; };
+  const VARIANTS = [{ phone: true, lang: 'en' }, { phone: true, lang: 'he' }, { phone: false, lang: 'en' }, { phone: false, lang: 'he' }];
+  const run = async (what, f) => {
+    if (process.env.CT_FR && !process.env.CT_FR.split(',').includes(what)) return;
+    for (const v of VARIANTS) {
+      const tag = `${what}-${v.phone ? 'phone' : 'computer'}-${v.lang}`;
+      if (process.env.CT_ONLY && !process.env.CT_ONLY.split(',').some(x => tag.endsWith(x))) continue;
+      const d = await device(v, tag);
+      try { await f(d, v); } catch (e) { check(`${tag}: ran`, false, e.message.split('\n')[0]); await d.shot('failed'); }
+      const other = d.errs.list.filter(x => !/Failed to load resource/.test(x));
+      check(`${tag}: no errors`, other.length === 0, other.slice(0, 3).join(' | '));
+      await d.close();
+    }
+  };
+  // a new account on an empty device, the sites mocked, real sync (?dev&fresh&sync)
+  async function device(v, tag, opts = {}) {
+    const { page, ctx, close } = await launch({ phone: v.phone, lang: v.lang, baseURL: url, browser });
+    await ctx.addInitScript(() => { try { for (const k of ['lite', 'full']) localStorage.setItem('enps2:' + k, '1000'); } catch (e) { /* none */ } });
+    const errs = errors(page), api = [], he = v.lang === 'he';
+    await mockSites(ctx, api, opts);
+    await page.goto(`${url}/?dev&fresh&sync#today`);
+    await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 });
+    await page.waitForTimeout(900);
+    const d = { page, ctx, errs, api, he, tag, close };
+    let n = 0;
+    d.shot = async name => { await page.waitForTimeout(250); await page.screenshot({ path: join(OUT, `${tag}-${pad(++n)}-${name}.png`), fullPage: true }); };
+    d.go = async (h, ms = 900) => { await page.evaluate(x => { location.hash = x; }, h); await page.waitForTimeout(ms); };
+    d.has = async (sel, ms = 20000) => { try { await page.waitForSelector(sel, { timeout: ms }); return true; } catch (e) { return false; } };
+    d.text = async sel => ((await page.$(sel)) ? (await page.textContent(sel)).replace(/[⁦-⁩‎‏]/g, '').replace(/\s+/g, ' ').trim() : '');
+    d.ct = (f, arg) => page.evaluate(f, arg);
+    // what every screen of this file holds to: no sideways scroll, no English in Hebrew, at most one main button in the page
+    d.screen = async (what, { names = [] } = {}) => {
+      await d.shot(what);
+      const s = await noHorizontalScroll(page); check(`${tag}: ${what}: no sideways scroll`, s.ok, `${s.scrollWidth}>${s.clientWidth}`);
+      if (he) { const left = await visibleEnglish(page, [...names, ...Object.values(PLAYERS).flatMap(p => [p.name, p.shown, ...p.real.split(' ')]), 'demo_opp_', 'Chess.com', 'Lichess', 'rapid', 'PGN', 'XP'].filter(Boolean).map(x => x.toLowerCase()), '#view'); check(`${tag}: ${what}: no English`, left.length === 0, left.slice(0, 5).join(' | ')); }
+    };
+    return d;
+  }
+  const typeName = async (d, p, { rating = '' } = {}) => {
+    if (p.site === 'lichess') await d.page.click('#wsite [data-site="lichess"]');
+    await d.page.fill('#ccu', p.name); if (rating) await d.page.fill('#ccr', rating); await d.page.click('#ccgo');
+  };
+  const isThisYou = async (d, p) => {
+    await typeName(d, p);
+    check(`${d.tag}: "Is this you?" comes before anything is imported`, await d.has('#isyes') && !(await d.ct(() => window.__ct.S.meta.ccUser || window.__ct.S.meta.liUser || window.__ct.S.games.length || window.__ct.S.queue.length)));
+    const card = await d.text('#isyou');
+    check(`${d.tag}: the card has the public name, the rating and the recent games`, card.includes(p.shown) && card.includes(p.real) && card.includes(String(p.rating)) && /\b2\b/.test(card), card);
+    await d.screen('is-this-you');
+    await d.page.click('#isno');
+    check(`${d.tag}: "No, change it" goes back to the name`, await d.page.isVisible('#ccu') && !(await d.page.$('#isyou')) && await d.ct(() => document.activeElement && document.activeElement.id === 'ccu'));
+    await d.page.click('#ccgo'); await d.has('#isyes'); await d.page.click('#isyes');
+  };
+
+  await run('600', async d => {
+    await d.screen('welcome');
+    await isThisYou(d, PLAYERS.maple);
+    await d.page.waitForTimeout(1500);
+    const meta = await d.ct(() => window.__ct.S.meta);
+    check(`${d.tag}: the name and the site's rating are kept`, meta.ccUser === 'maple-demo' && meta.selfRating === 600, JSON.stringify([meta.ccUser, meta.selfRating]));
+  });
+  await run('1200', async d => {
+    await isThisYou(d, PLAYERS.cedar);
+    await d.page.waitForTimeout(1500);
+    const meta = await d.ct(() => window.__ct.S.meta);
+    check(`${d.tag}: the Lichess name and rating are kept`, meta.liUser === 'cedar_demo' && meta.selfRating === 1200, JSON.stringify([meta.liUser, meta.selfRating]));
+  });
+
+  // a wrong name: its games arrive; corrected in Settings they are asked about and removed; what was reviewed stays
+  await run('wrong', async d => {
+    await typeName(d, PLAYERS.other); await d.has('#isyes'); await d.page.click('#isyes');
+    check(`${d.tag}: the wrong name's games arrive`, await d.page.waitForFunction(() => window.__ct.S.games.length === 2, null, { timeout: 240000 }).then(() => true, () => false));
+    await d.go('settings-games', 1200);
+    await d.page.fill('#ccn', PLAYERS.maple.name); await d.page.click('#ccnsave');
+    await d.has('#isyes'); await d.screen('settings-is-this-you'); await d.page.click('#isyes');
+    check(`${d.tag}: it asks before removing`, await d.has('#wrongyes') && (await d.text('#wrongn')) === '2', await d.text('#wrongask'));
+    await d.screen('remove-ask');
+    check(`${d.tag}: one main button while it asks`, !(await d.page.isVisible('#ccnsave')));
+    await d.page.click('#wrongyes'); await d.page.waitForTimeout(1000);
+    check(`${d.tag}: the new name's games arrive, and only they`, await d.page.waitForFunction(() => window.__ct.S.games.length === 2 && window.__ct.S.games.every(g => g.me === 'maple-demo' || /demo/.test(g.opp)) && Object.keys(window.__ct.S.meta.wrongDel || {}).length === 2, null, { timeout: 240000 }).then(() => true, () => false), await d.ct(() => JSON.stringify({ g: window.__ct.S.games.map(g => [g.id, g.myElo]), q: window.__ct.S.queue.length, w: window.__ct.S.meta.wrongDel })));
+    const got = await d.ct(() => ({ elos: window.__ct.S.games.map(g => g.myElo), rating: window.__ct.S.meta.selfRating, ask: window.__ct.S.meta.askRemove }));
+    check(`${d.tag}: the rating follows the new name`, got.rating === 600 && got.elos.every(e => e === 600), JSON.stringify(got));
+    await d.screen('after-remove');
+  });
+  return fails;
+}

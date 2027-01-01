@@ -9,6 +9,7 @@ import { lookUp, nameAll, ownName, asStored } from './oppnames.js';
 import * as LI from './sites.js'; // games from Lichess (docs/specs/2026-12-19-new-users.md D2)
 import { canReview, certainEnd, makeGame, ridOf, findSame as sameTyped, isDeleted, markDeleted, playedAt, makeCoachGame, withCoach, isCoachId } from './otb.js'; // a game typed on the analysis board
 import { sideSheet, deleteSheet } from './otbui.js';
+import { lookUp as whoIs, whoHtml, enterName, stamp, dropped, removable, isWrong, markWrong, inForce } from './whois.js'; // "Is this you?" and a wrong name put right
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { tone as VT, opener as VO, signoff as VS, VOICES, NAME as VNAME, BLURB as VBLURB, PREVIEW as VPREV } from './voice.js'; // the coach's voice (docs/specs/2026-12-19-coach-voices.md)
 import { hasClocks, clockAt, spentAt, timeStats, clockText, spentText, spentTone, TROUBLE } from './rvtime.js'; // the review's clocks (js/rvtime.js)
@@ -124,7 +125,7 @@ import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, stop
 import { T as TT, typeSays } from './thrtext.js';
 import { makeReplyUI } from './replyui.js';
 import { makeSlowUI } from './slowpzui.js'; // Slow puzzles (#slow): 5 a day, no clock (docs/specs/2026-12-22-slow-puzzles.md)
-import { slowStatus, siteRating, NEW_LEVEL } from './slowpz.js';
+import { slowStatus, NEW_LEVEL } from './slowpz.js';
 import { ratedLevel, playerLevel, isLow, weakCoach, weakStart, weakNext, drillStart, nextDrillRating, nearEnough, askThreat, sayMate, missRun, easyDrill } from './level.js';
 import { atOnce, matesInOne, weakMove } from './weakbot.js';
 import { T as RCT } from './replytext.js';
@@ -236,6 +237,7 @@ function mainSite() {
 const acctHtml = (tag = 'b') => LI.sitesOf(S.meta).map(k => `<span data-notr>${k === 'lichess' ? 'Lichess' : 'Chess.com'}: </span><${tag} data-notr>${esc(k === 'lichess' ? liUser() : USER)}</${tag}>`).join('<span data-notr> · </span>');
 const hasRep = () => RC.hasRep(S.meta && SR.effRep(S.meta));
 const DAY = 86400000;
+const DEVICE_ID = store.SESSION.split('.')[0]; // (this device: where a name was typed, js/whois.js)
 const $ = s => document.querySelector(s);
 const view = $('#view');
 // a paragraph of a helpbox; a list is one sentence a span, so each has its Hebrew
@@ -708,7 +710,7 @@ function vWelcome() {
   };
   // what both ways in keep: the rating he typed, and the length of his day
   const keep = () => {
-    const rr = +($('#ccr').value || '').replace(/\D/g, ''); if (rr >= 300 && rr <= 3200) S.meta.selfRating = rr;
+    const rr = +($('#ccr').value || '').replace(/\D/g, ''); if (rr >= 300 && rr <= 3200) { S.meta.selfRating = rr; delete S.meta.rateFrom; }
     if (fresh) S.meta.dayHours ??= hours;
   };
   // no rating from him or from a site: 1000, and a new person gets a beginner's start (js/slowpz.js NEW_LEVEL)
@@ -716,21 +718,22 @@ function vWelcome() {
   const go1 = async () => {
     const li = site === 'lichess', u = (li ? $('#ccu').value.trim() : LI.ccName($('#ccu').value)).toLowerCase(); // (a pasted profile link is the name in it)
     if (!(li ? LI.LI_NAME : /^[a-z0-9_-]{3,25}$/).test(u)) return say(li ? 'Type your username as it shows on Lichess.' : 'Type your username as it shows on Chess.com.');
+    const enter = async () => { keep(); await (li ? setLiName(u) : setUsername(u)); done(); };
+    if (!syncOn()) return enter(); // (a test run in memory asks nothing outside)
+    // "Is this you?": what the site shows under the name, before anything is imported (js/whois.js)
     $('#ccgo').disabled = true; say(li ? 'Checking Lichess…' : 'Checking Chess.com…', false);
-    const no = li ? syncOn() && await noLiPlayer(u) : await noCcPlayer(u) && 'missing'; // (a test run in memory asks nothing outside: noCcPlayer)
+    const info = await whoIs(li, u);
     if (!$('#ccgo')) return; // he left the page meanwhile
-    if (no) {
-      $('#ccgo').disabled = false;
-      if (no === 'closed') return say('That Lichess account is closed.');
-      const m = $('#ccmsg'); m.className = 'msg bad'; m.innerHTML = li ? noLiHtml(u) : noCcHtml(u); return;
-    }
-    keep();
-    if (!S.meta.selfRating && syncOn()) { // he typed none: the site's own, else none given (no answer: nothing is stored, his games will say)
-      const r = await askRating(li, u);
-      if (!$('#ccgo')) return;
-      if (r) S.meta.selfRating = r; else if (r === 0) noRating();
-    }
-    await (li ? setLiName(u) : setUsername(u)); done();
+    $('#ccgo').disabled = false; say('');
+    if (info.closed) return say('That Lichess account is closed.');
+    if (info.missing) { const m = $('#ccmsg'); m.className = 'msg bad'; m.innerHTML = li ? noLiHtml(u) : noCcHtml(u); return; }
+    askWho({ info, name: u, after: $('#whoform'), hide: $('#whoform'), no: () => { $('#ccu').focus(); $('#ccu').select(); },
+      yes: () => {
+        keep();
+        // he typed no rating: the site's own, or none (rating null: the site did not answer, so nothing is stored and his games will say)
+        if (!S.meta.selfRating) { if (info.rating) { S.meta.selfRating = info.rating; S.meta.rateFrom = 'site'; } else if (info.rating === 0) { noRating(); S.meta.rateFrom = 'site'; } }
+        return enter();
+      } });
   };
   // no name at all: the profile is made from his rating (1000 when he gives none), and nothing asks him for games (noOnline)
   $('#ccno').onclick = () => {
@@ -752,29 +755,22 @@ async function noCcPlayer(u, why = null) { // why(sentence): the name could not 
   catch (e) { not(e); return false; }
   finally { clearTimeout(t); }
 }
-// the site's own rating of a name just given -> a number | 0 (the site has none) | null (it did not answer)
-async function askRating(li, u) {
-  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 6000);
-  const json = r => (r.ok ? r.json() : null);
-  try {
-    const d = li ? await LI.LIQ.run(LI.userUrl(u), { headers: { Accept: 'application/json' }, signal: ac.signal }, json) : await fetch(`${FP.playerUrl(u)}/stats`, { signal: ac.signal }).then(json);
-    return d ? siteRating(d, li) : null;
-  } catch (e) { return null; }
-  finally { clearTimeout(t); }
+// "Is this you?" under a form: the form's part steps aside meanwhile (one main button), and comes back with what was typed on "No"
+function askWho({ info, name, after, hide, yes, no }) {
+  $('#isyou')?.remove(); hide.hidden = true;
+  after.insertAdjacentHTML('afterend', whoHtml(info, name));
+  const box = $('#isyou'), y = $('#isyes'), n = $('#isno');
+  const back = () => { box.remove(); hide.hidden = false; }; // (before yes: it may hide the row again for a question of its own)
+  y.onclick = () => { y.disabled = n.disabled = true; back(); yes(); };
+  n.onclick = () => { back(); if (no) no(); };
+  box.scrollIntoView({ block: 'nearest' });
 }
 const noCcHtml = u => `<span>No Chess.com player called</span> <b data-notr>${esc(u)}</b>.`;
-// the same for Lichess (the welcome, Settings) -> 'missing' | 'closed' | null (there, or it cannot be told)
-async function noLiPlayer(li, why = null) {
-  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 6000);
-  let u = null;
-  const not = e => { const k = failKind(e, navigator.onLine); if (why && (k === 'offline' || k === 'busy')) why(k === 'offline' ? NO_NET : busyText('lichess')); };
-  try { u = await LI.LIQ.run(LI.userUrl(li), { headers: { Accept: 'application/json' }, signal: ac.signal }, async r => { if (r.status === 404) return { missing: true }; if (r.ok) return r.json(); not({ status: r.status }); return null; }); } catch (e) { not(e); u = null; }
-  finally { clearTimeout(t); }
-  return u && u.missing ? 'missing' : u && (u.disabled || u.closed) ? 'closed' : null;
-}
+// the same sentence for Lichess
 const noLiHtml = li => `<span>No Lichess player called</span> <b data-notr>${esc(li)}</b>.`;
 // A Lichess name given at the welcome: that site is where his games come from (Settings has both)
 async function setLiName(li) {
+  enterName(S.meta, 'lichess', li, DEVICE_ID);
   S.meta.source = 'lichess'; S.meta.liUser = li; S.meta.liCur = { u: li, t: null }; S.inferred = '';
   chkSet({ tried: 0 }); if (!S.loadError) saveMeta(); applyConfig(); ensureCards();
   if (syncOn()) fetchNew({ force: true }).then(() => pumpQueue()).catch(() => {});
@@ -783,6 +779,7 @@ async function setLiName(li) {
 // one that has a config keeps it, unless the new name is a legacy one and the profile has no trees or seed of its own yet: then it takes that
 // legacy config (a typo of a legacy name fixed in Settings; js/legacy.js adopt).
 async function setUsername(u) {
+  enterName(S.meta, 'chesscom', u, DEVICE_ID);
   USER = u; S.meta.ccUser = u; S.inferred = '';
   if (uidNow()) try { localStorage.setItem(devKey('ccUser'), u); } catch (e) { /* no storage */ }
   if (S.meta.cfg && !RC.hasRep(S.meta.rep) && !S.meta.seed) LEG.adopt(S.meta, u);
@@ -2622,7 +2619,7 @@ function vGames() {
 
 /* ---- games typed on the analysis board (js/otb.js): made into one of his games, and removed again (only these can be) ---- */
 // A typed game he deleted, on this device or another (the mark is in the settings, js/otb.js): not shown, and not written again
-const typedGone = id => isDeleted(S.meta, id);
+const typedGone = id => isDeleted(S.meta, id) || isWrong(S.meta, id); // (or brought by a wrong name and removed, js/whois.js)
 store.refuseWrites((coll, id) => (coll === 'games' || coll === 'reviews') && typedGone(id));
 function markTyped(id, off) { markDeleted(S.meta, id, off); saveMeta(); }
 function reviewTyped(ucis, color, outcome, opp, day) {
@@ -2656,7 +2653,7 @@ function forgetTyped(id) {
 }
 // what another device deleted meanwhile
 function dropDeleted() {
-  for (const id of Object.keys(S.meta.otbDel || {})) if (typedGone(id) && (S.byId[id] || S.queue.some(x => x.id === id))) forgetTyped(id);
+  for (const id of Object.keys({ ...S.meta.otbDel, ...S.meta.wrongDel })) if (typedGone(id) && (S.byId[id] || S.queue.some(x => x.id === id))) forgetTyped(id);
 }
 // Removed here and marked, so that a device that still holds it does not bring it back. Kept until the next delete or reload, for Undo.
 function deleteTyped(g) {
@@ -13427,23 +13424,33 @@ function srcWire() {
     if (waiting) { const c = $('#ccn'); if (c && byButton) c.focus(); return need('Type your username as it shows on Chess.com.'); } // (the Chess.com username has its own card: setUsername)
     if (needLi && !LI.LI_NAME.test(li)) return need('Type your username as it shows on Lichess.');
     const liNew = needLi && li !== liUser();
-    if (liNew) { // is there such a player? (offline or busy: kept; the import says it if the name is wrong)
+    let info = null;
+    $('#isyou')?.remove(); bt.closest('.row').hidden = false;
+    if (liNew && syncOn()) { // is there such a player, and is it him? (offline or busy: said on the card)
       msg.className = 'msg'; msg.textContent = 'Checking Lichess…'; bt.disabled = true;
-      const no = await noLiPlayer(li, t => { unchecked = t; });
-      if (my !== turn) return;
-      bt.disabled = false;
-      if (no === 'missing') { msg.className = 'msg bad'; msg.innerHTML = noLiHtml(li); return; }
-      if (no === 'closed') return bad('That Lichess account is closed.');
+      info = await whoIs(true, li);
+      if (my !== turn || !msg.isConnected) return;
+      bt.disabled = false; msg.textContent = '';
+      if (info.missing) { msg.className = 'msg bad'; msg.innerHTML = noLiHtml(li); return; }
+      if (info.closed) return bad('That Lichess account is closed.');
+      if (info.unchecked) unchecked = info.unchecked === 'offline' ? NO_NET : info.unchecked === 'busy' ? busyText('lichess') : '';
+      return askWho({ info, name: li, after: msg, hide: bt.closest('.row'), no: () => { $('#liname').focus(); $('#liname').select(); }, yes: () => { if (my === turn) keepSrc(); } });
     }
-    // the profile's config (js/profile.js CFG_FIELDS: source, liUser, mainSite): a profile with only a Lichess name gets the defaults now
-    S.meta.source = s; if (s === 'both') S.meta.mainSite = m; // (the series his rating numbers read: js/stats.js)
-    if (needLi) S.meta.liUser = li;
-    if (liNew) S.meta.liCur = { u: li, t: null }; // a new account: its last 90 days, as a first import
-    chkSet({ tried: 0 }); saveMeta(); applyConfig(); ensureCards();
-    msg.className = 'msg ok'; msg.textContent = 'Saved. Your new games come in by themselves.';
-    if (unchecked) { msg.className = 'msg warn'; msg.innerHTML = `<span>Saved. The name was not checked.</span> <span>${unchecked}</span>`; }
-    const note = $('#gmnote'); if (note) note.textContent = s === 'chesscom' ? 'Which of your Chess.com games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.' : 'Which of your games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.';
-    if (syncOn()) fetchNew({ force: true }).then(() => pumpQueue()).catch(() => {});
+    keepSrc();
+    function keepSrc() {
+      const before = { ...S.meta.entries };
+      if (needLi) enterName(S.meta, 'lichess', li, DEVICE_ID);
+      // the profile's config (js/profile.js CFG_FIELDS: source, liUser, mainSite): a profile with only a Lichess name gets the defaults now
+      S.meta.source = s; if (s === 'both') S.meta.mainSite = m; // (the series his rating numbers read: js/stats.js)
+      if (needLi) S.meta.liUser = li;
+      if (liNew) S.meta.liCur = { u: li, t: null }; // a new account: its last 90 days, as a first import
+      chkSet({ tried: 0 }); saveMeta(); applyConfig(); ensureCards();
+      msg.className = 'msg ok'; msg.textContent = 'Saved. Your new games come in by themselves.';
+      if (unchecked) { msg.className = 'msg warn'; msg.innerHTML = `<span>Saved. The name was not checked.</span> <span>${unchecked}</span>`; }
+      const note = $('#gmnote'); if (note) note.textContent = s === 'chesscom' ? 'Which of your Chess.com games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.' : 'Which of your games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.';
+      noteDropped(before); if (liNew) rateAgain(info); askRemoval();
+      if (syncOn()) fetchNew({ force: true }).then(() => pumpQueue()).catch(() => {});
+    }
   }
   $('#srcsave').onclick = () => save(true);
   return () => { if (waiting) save(false); };
@@ -13595,17 +13602,26 @@ function vSettings(arg) {
   one('ccnsave', async () => {
     const u = LI.ccName($('#ccn').value).toLowerCase(), msg = $('#ccnmsg');
     if (!/^[a-z0-9_-]{3,25}$/.test(u)) { msg.className = 'msg bad'; msg.textContent = trNow('Type your username as it shows on Chess.com.'); return; }
-    let unchecked = '';
-    if (u !== USER) {
-      msg.className = 'msg'; msg.textContent = '';
-      if (await noCcPlayer(u, t => { unchecked = t; })) { msg.className = 'msg bad'; msg.innerHTML = noCcHtml(u); return; }
-      await setUsername(u);
-    }
-    document.body.classList.toggle('norep', !hasRep());
-    if ($('#ccn')) $('#ccn').value = u; // a pasted link: the box shows the name that was saved
-    msg.className = 'msg ok'; msg.textContent = trNow('Saved.');
-    if (unchecked) { msg.className = 'msg warn'; msg.innerHTML = `<span>Saved. The name was not checked.</span> <span>${unchecked}</span>`; }
-    if (srcAgain) srcAgain();
+    let info = null;
+    const saved = () => {
+      document.body.classList.toggle('norep', !hasRep());
+      if ($('#ccn')) $('#ccn').value = u; // a pasted link: the box shows the name that was saved
+      if (!msg.isConnected) return;
+      msg.className = 'msg ok'; msg.textContent = trNow('Saved.');
+      if (info && info.unchecked) { msg.className = 'msg warn'; msg.innerHTML = `<span>Saved. The name was not checked.</span> <span>${info.unchecked === 'offline' ? NO_NET : info.unchecked === 'busy' ? busyText('chesscom') : ''}</span>`; }
+      if (srcAgain) srcAgain();
+      askRemoval();
+    };
+    const apply = async () => { const before = { ...S.meta.entries }; await setUsername(u); noteDropped(before); rateAgain(info); };
+    if (u === USER) return saved();
+    msg.className = 'msg'; msg.textContent = '';
+    if (!syncOn()) { await apply(); return saved(); }
+    msg.textContent = trNow('Checking Chess.com…');
+    info = await whoIs(false, u);
+    if (!msg.isConnected) return;
+    msg.textContent = '';
+    if (info.missing) { msg.className = 'msg bad'; msg.innerHTML = noCcHtml(u); return; }
+    askWho({ info, name: u, after: msg, hide: $('#ccnsave').parentElement, no: () => { $('#ccn').focus(); $('#ccn').select(); }, yes: async () => { await apply(); saved(); } });
   });
   // Enter in a username field saves it, like the button (js/keys.js leaves Enter alone while he types)
   for (const [field, save] of [['ccn', 'ccnsave'], ['liname', 'srcsave']]) {
@@ -13627,6 +13643,7 @@ function vSettings(arg) {
   if (view.querySelector('#engstat')) engStat();
   all('[data-nm]', b => { S.meta.newMoves = +b.dataset.nm; saveMeta(); mark('[data-nm]', b); });
   if (view.querySelector('#srcsave')) srcAgain = srcWire();
+  askRemoval();
   all('[data-gm]', b => {
     if (S.meta.games !== b.dataset.gm && fromSite('lichess')) { S.meta.liCur = { u: liUser(), t: null }; chkSet({ tried: 0 }); } // Lichess is asked again from the start (the speeds it left out)
     S.meta.games = b.dataset.gm; S.meta.gamesPick = true; delete S.meta.autoBlitz; saveMeta(); mark('[data-gm]', b);
@@ -13839,6 +13856,56 @@ async function takeStored(fresh) {
   if (took) { caroCheckGames(); surpriseScan(); quickKick(); fpKick(); if (listPage(['today', 'games', 'dayplay'])) routeIdle(); } // (as when a game of the queue is finished here)
   return todo;
 }
+// Games a site gave under `user`: marked with that name's entry (js/whois.js), and a game removed once as a wrong name's is his after all
+function claim(site, user, list) {
+  const back = list.filter(g => isWrong(S.meta, g.id)).map(g => g.id);
+  if (back.length) { markWrong(S.meta, back, true); saveMeta(); }
+  return stamp(S.meta, site, user, list);
+}
+// The games a wrong name brought leave, with their reviews and cards, and are marked so that no device writes them back
+function removeBrought(list) {
+  markWrong(S.meta, list.map(g => g.id), false);
+  for (const g of list) {
+    const id = g.id;
+    if (S.sync.cur && S.sync.cur.id === id) S.sync.skip.set(id, null); // (being analysed now: the analysis stops)
+    store.remove('games', id).catch(() => {});
+    if (S.reviews[id]) store.remove('reviews', id).catch(() => {});
+    for (const d of Object.values(S.deck)) if (d.gameId === id) store.remove('deck', d.id).catch(() => {});
+    forgetTyped(id);
+  }
+  saveMeta();
+}
+// the names a correction left behind that still have games to take away (kept in the settings until answered)
+const wrongNames = () => (S.meta.askRemove || []).map(x => ({ ...x, games: removable([...new Map([...S.games, ...S.queue].map(g => [g.id, g])).values()], S.reviews, x.e) }))
+  .filter(x => x.games.length && inForce(S.meta)[x.site] !== x.u);
+// after a change of names on this device (before: the entries as they were)
+function noteDropped(before) {
+  const gone = dropped(before, S.meta, DEVICE_ID);
+  if (!gone.length) return;
+  S.meta.askRemove = [...(S.meta.askRemove || []).filter(x => !gone.some(y => y.e === x.e)), ...gone].slice(-6);
+  saveMeta();
+}
+// "Remove the games of <name>?" at the top of Settings, Your chess accounts: one main and one quiet button, the page's Save steps aside
+function askRemoval() {
+  const page = view.querySelector('[data-page="settings-games"]'); if (!page) return;
+  view.querySelector('#wrongask')?.remove();
+  const x = wrongNames()[0], save = view.querySelector('#ccnsave')?.parentElement;
+  if (save) save.hidden = !!x;
+  if (!x) return;
+  view.querySelector('#namecard').insertAdjacentHTML('beforebegin', `<section class="card" id="wrongask" role="group" aria-labelledby="wrongask-h"><h2 id="wrongask-h"><span>Remove the games of</span> <bdi data-notr>${esc(x.u)}</bdi>?</h2>
+    <p><span>Games from that name</span>: <b data-notr id="wrongn">${x.games.length}</b></p><p class="note">Games you reviewed or added by hand stay.</p>
+    <div class="row"><button type="button" id="wrongyes">Remove them</button><button type="button" class="alt" id="wrongno">Keep them</button></div></section>`);
+  const done = () => { S.meta.askRemove = (S.meta.askRemove || []).filter(y => y.e !== x.e); saveMeta(); askRemoval(); };
+  view.querySelector('#wrongyes').onclick = () => { removeBrought(x.games); done(); };
+  view.querySelector('#wrongno').onclick = done;
+}
+// a name changed in Settings: a rating that came from the site follows the new name's, and a coach strength no game has moved starts again
+function rateAgain(info) {
+  if (S.meta.rateFrom !== 'site' || !info || info.rating == null) return;
+  S.meta.selfRating = info.rating || NEW_LEVEL; if (info.rating) delete S.meta.unrated; else S.meta.unrated = true;
+  if (!((S.meta.coach || {}).games > 0)) { delete S.meta.coachWeak; delete S.meta.coachWindow; }
+  saveMeta();
+}
 function enqueue(fresh) {
   let added = 0;
   for (const g of fresh) { if (S.byId[g.id] || S.queue.some(x => x.id === g.id) || seedCovers(g) || typedGone(g.id)) continue; g.pending = true; S.queue.push(g); savePending(g); added++; }
@@ -13861,9 +13928,11 @@ async function fetchNew({ force = false, why = 'open' } = {}) {
     await seedIdle();
     chkSet({ tried: Date.now() });
     let n = 0, err = null, ok = false;
-    if (cc) try { const fresh = await takeStored(await fetchChessCom()); enqueue(fresh); n += fresh.length; ok = true; } catch (e) { err = failInfo('Chess.com', e); }
-    if (li) try { const r = await fetchLichess(), fresh = await takeStored(r.fresh); enqueue(LI.queueOrder(fresh)); n += fresh.length; ok = true; } catch (e) { err = err || failInfo('Lichess', e); }
-    if (!n && !err) try { const b = await blitzInstead(), fresh = b ? await takeStored([...b.cc, ...b.li]) : []; enqueue(LI.queueOrder(fresh)); n += fresh.length; } catch (e) { err = failInfo('Lichess', e); }
+    const names = [USER, liUser()].join('|'), same = () => names === [USER, liUser()].join('|'); // (a name corrected while the site answers: what came is dropped)
+    if (cc) try { const u = USER, got = await fetchChessCom(), fresh = same() ? await takeStored(claim('chesscom', u, got)) : []; enqueue(fresh); n += fresh.length; ok = true; } catch (e) { err = failInfo('Chess.com', e); }
+    if (li) try { const u = liUser(), r = await fetchLichess(), fresh = same() ? await takeStored(claim('lichess', u, r.fresh)) : []; enqueue(LI.queueOrder(fresh)); n += fresh.length; ok = true; } catch (e) { err = err || failInfo('Lichess', e); }
+    if (!n && !err) try { const b = await blitzInstead(), fresh = b && same() ? await takeStored([...claim('chesscom', USER, b.cc), ...claim('lichess', liUser(), b.li)]) : []; enqueue(LI.queueOrder(fresh)); n += fresh.length; } catch (e) { err = failInfo('Lichess', e); }
+    if (!same()) setTimeout(() => { chkSet({ tried: 0 }); fetchNew({ force: true }).then(() => pumpQueue()).catch(() => {}); }, 0); // (the new name's games, at once)
     if (ok) chkSet({ at: Date.now() });
     Y.lastN = n; if (n) Y.retry = null; // (a game came in: no more asking again)
     if (err) { Y.fetchErr = err; throw new Error(failText(err)); }
@@ -14111,7 +14180,7 @@ function pumpQueue() {
         if (thrAuto() && threatsFirst(g, S.games, S.queue, Y.owed)) { await thrFirst(); if (S.queue[0] !== g) continue; }
         setProg(g, 0, null);
         const ok = await analyseGame(g);
-        if (typedGone(g.id)) { dropFromQueue(g); showTyped(g); continue; } // (deleted on another device meanwhile)
+        if (typedGone(g.id)) { dropFromQueue(g); Y.skip.delete(g.id); showTyped(g); continue; } // (deleted on another device meanwhile, or a wrong name's game removed)
         if (!ok && !Y.skip.has(g.id)) { Y.err = 'the analysis was cut short'; Y.errAt = Date.now(); break; }
         if (ok) { // the last look at the stored copy: another device may have finished it meanwhile
           try { const st = await store.getDoc('games', g.id); const other = otherGame(g, st); if (other) { partGame(g, other); if (!st.pending) adoptStored(st); } else if (st && !st.pending && !coachBeats(g, st)) Y.skip.set(g.id, st); } catch (e) { /* offline */ }
@@ -14228,6 +14297,7 @@ async function runImport2(text, li = null, own = false) {
   const broken = own ? unread.map(b => badMove(b)).filter(Boolean) : [];
   const brokenNote = others => (!broken.length ? '' : `<p class="msg ${others ? 'warn' : 'bad'}" id="broken">${others || broken.length > 1 ? `<span>${broken.length === 1 ? '1 game' : `${broken.length} games`} could not be read.</span> ` : ''}<span>Move ${esc(broken[0])} cannot be played there.</span></p>`);
   const l = li ? pickFresh(li, S.games, [...S.queue, ...c.fresh]) : { fresh: [], dups: [] };
+  if (!own) { claim('chesscom', USER, c.fresh); claim('lichess', liUser(), l.fresh); } // (what he pasted or chose as a file carries no entry)
   const fresh = [...c.fresh, ...l.fresh].sort((a, b) => a.end - b.end), dups = [...c.dups, ...l.dups], skipped = c.skipped;
   if (!fresh.length) {
     if (dups.length) prog.innerHTML = `<p class="msg ok">${dups.length === 1 ? 'This game is already in your games.' : `All ${dups.length} games are already in your games.`}</p>

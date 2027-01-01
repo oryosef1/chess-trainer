@@ -38,6 +38,7 @@ const go = async (page, h, wait = 900) => { await page.evaluate(x => { location.
 async function signUp(page) {
   await page.waitForSelector('#ccu', { timeout: 30000 });
   await page.fill('#ccu', USER); await page.click('#ccgo');
+  await page.click('#isyes'); // "Is this you?" (js/whois.js)
   await page.waitForFunction(n => window.__ct.S.games.length >= n, SEED.length, { timeout: 90000 });
   await page.waitForTimeout(800);
 }

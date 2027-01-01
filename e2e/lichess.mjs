@@ -65,6 +65,8 @@ export async function lichess({ url, browser }) {
       check(/bad/.test(await page.evaluate(() => document.querySelector('#srcmsg').className)) && users.length === 0, tag('a name that cannot be a Lichess name is refused without asking Lichess'));
       const cc0 = ccHits;
       await page.fill('#liname', 'PenguinGim1'); await page.click('#srcsave');
+      check(await waitFor(page, () => !!document.querySelector('#isyes'), 10000), tag('"Is this you?" comes before the name is saved'));
+      await he('Is this you?'); await page.click('#isyes');
       check(await waitFor(page, () => /ok/.test(document.querySelector('#srcmsg')?.className || ''), 10000), tag('the source is saved'));
       check(users.length === 1 && /\/api\/user\/penguingim1$/.test(users[0]), tag('the new name was checked with Lichess first: ' + users.join(' ')));
       const meta = await page.evaluate(() => { const m = window.__ct.S.meta; return { source: m.source, liUser: m.liUser, games: m.games }; });
