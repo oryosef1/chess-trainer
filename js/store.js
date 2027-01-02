@@ -239,7 +239,7 @@ const gameRef = (ref, id) => ({
     const theirs = deeperCopies.get(id);
     if (theirs) { const mine = unpackDoc(body), out = withDeeper(mine, theirs); if (out !== mine) body = packDoc(out); }
     await ref.set(body);
-    if (copied.has(id)) dropWaiting(id);
+    if (waits.has(id)) dropWaiting(id, unpackDoc(body)); // (sent: a start that finds it still waiting would write it again)
   },
 });
 const at = st => { try { (globalThis.__stage ||= []).push([Math.round(performance.now()), st]); } catch (e) { /* none */ } }; // the stuck screen says where it waits (index.html)
@@ -1151,11 +1151,12 @@ export const refuseWrites = f => { refuses = f; };
 const waitKey = () => cacheKey('otbwait:' + (user ? user.uid : ''));
 const waitChange = change => dbUpdate([waitKey()], ([r]) => { const m = r || {}; change(m); return [[waitKey(), m]]; }).catch(() => false);
 // (the other tab may wait with a longer ending of the same coach game: that one stays, and a write of the shorter one does not take it off the list)
-export const keepWaiting = g => waitChange(m => { const e = epochOf(journalBase); if (m[g.id]?.e === e && coachBeats(m[g.id].g, g)) return; m[g.id] = { e, g: JSON.parse(JSON.stringify(g)) }; });
+const waits = new Set(); // ids this page knows to wait
+export const keepWaiting = g => waits.add(g.id) && waitChange(m => { const e = epochOf(journalBase); if (m[g.id]?.e === e && coachBeats(m[g.id].g, g)) return; m[g.id] = { e, g: JSON.parse(JSON.stringify(g)) }; });
 export const dropWaiting = (id, sent = null) => waitChange(m => { if (!(sent && coachBeats(m[id]?.g, sent))) delete m[id]; });
 export async function waitingGames() {
   // (the start waits for this: a database that does not answer in IDB_MS counts as none this time. They stay on the device for a later start)
-  try { const [r] = (await within(dbRead([waitKey()]), IDB_MS, null)) || []; return Object.values(r || {}).filter(x => x.e === epochOf(journalBase)).map(x => x.g); } catch (e) { return []; }
+  try { const [r] = (await within(dbRead([waitKey()]), IDB_MS, null)) || []; return Object.values(r || {}).filter(x => x.e === epochOf(journalBase)).map(x => { waits.add(x.g.id); return x.g; }); } catch (e) { return []; }
 }
 export function put(coll, id, body) {
   if (!ready || refuses(coll, id) || protectedDoc(coll, id)) return Promise.resolve();

@@ -985,7 +985,11 @@ async function queueWaiting() {
   for (const g of await store.waitingGames()) {
     const have = S.byId[g.id] || S.queue.find(x => x.id === g.id), other = otherGame(g, have); if (other) { partGame(g, other); continue; } if (coachBeats(g, have)) { forgetCopy(g.id); dropFromQueue(g); } // (it waits with a longer ending of the same coach game)
     if (typedGone(g.id) || (g.pending && S.byId[g.id])) { store.dropWaiting(g.id); continue; }
-    if (!g.pending) { if (S.byId[g.id] && !g.coach) Object.assign(S.byId[g.id], g); else adoptStored(JSON.parse(JSON.stringify(g))); store.put('games', g.id, g).catch(() => {}); continue; } // (analysed or changed, the server does not have it yet)
+    if (!g.pending) { // (analysed or changed, the server does not have it yet; another device's deeper check of it stays)
+      const mine = S.byId[g.id], out = mine && !g.coach ? MG.withDeeper(g, mine) : g;
+      if (mine && !g.coach) Object.assign(mine, out); else adoptStored(JSON.parse(JSON.stringify(g)));
+      store.put('games', g.id, out).catch(() => {}); continue;
+    }
     if (S.queue.some(x => x.id === g.id)) continue;
     const q = { ...g, pending: true }; S.queue.push(q); savePending(q);
   }

@@ -55,6 +55,19 @@ export async function deeper({ url, browser }) {
     const left = await held(page, 'dp-2');
     check(left.deep && left.v === 33, `once the review is left the page has it (${JSON.stringify(left)})`);
     check(!bad.list.length, `no errors (${bad.list.slice(0, 3).join(' | ')})`);
+
+    // a change of a game that waited on this device (closed offline), older than another device's deeper check: a start that reads everything
+    // from the server sends the change, and the deeper check stays
+    await page.evaluate(() => window.__ct.store.keepWaiting({ ...window.__ct.S.byId['dp-3'], half: 1 })); await sleep(500);
+    await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('ctFull:')) localStorage.removeItem(k); });
+    await page.close();
+    d.games['dp-3'] = deepened(d.games['dp-3']);
+    ({ page } = await open('#today'));
+    await synced(page); await sleep(2500);
+    const waited = await held(page, 'dp-3'), stored = d.games['dp-3'];
+    check(waited.deep && waited.v === 33, `a waiting change does not take the deeper check off the page (${JSON.stringify(waited)})`);
+    check(stored.deep && stored.ev[0].l[0].v === 33, `nor out of the account (${JSON.stringify({ deep: !!stored.deep, v: stored.ev[0].l[0].v })})`);
+    check(!(await page.evaluate(() => window.__ct.store.waitingGames())).length, 'and it waits no longer');
     await page.close();
   } catch (e) { check(false, 'stopped: ' + e.message.split('\n')[0]); } finally { await close(); db.close(); }
   console.log(failures.length ? failures.map(f => 'FAIL ' + f).join('\n') : 'deeper: ok');
