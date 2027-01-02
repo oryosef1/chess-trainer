@@ -227,9 +227,10 @@ export function checkStored(ids) {
 // a finished game's whole write. Not read (offline, no answer): it waits and is tried again, since what this device worked out can be worked out again,
 // and another device's deeper check may be under it. A coach game goes at once: its moves may be nowhere else.
 const gameRef = (ref, id) => ({
-  delete: () => ref.delete(),
+  delete: () => { dropWaiting(id); return ref.delete(); },
   async set(body) {
     if (unseen(id)) {
+      if (!unpackDoc(body).coach) keepWaiting(unpackDoc(body)); // (kept on the device until written: closing the app before it is read must not lose it)
       await checkStored([id]);
       if (unseen(id) && !unpackDoc(body).coach) throw { code: 'unavailable', quiet: true, message: 'the saved game could not be read first' };
       if (leaving || shut) throw { code: 'unavailable', quiet: true, message: 'the profile is being erased or restored' };
@@ -237,7 +238,8 @@ const gameRef = (ref, id) => ({
     }
     const theirs = deeperCopies.get(id);
     if (theirs) { const mine = unpackDoc(body), out = withDeeper(mine, theirs); if (out !== mine) body = packDoc(out); }
-    return ref.set(body);
+    await ref.set(body);
+    if (waits.has(id)) dropWaiting(id, unpackDoc(body)); // (sent: a start that finds it still waiting would write it again)
   },
 });
 const at = st => { try { (globalThis.__stage ||= []).push([Math.round(performance.now()), st]); } catch (e) { /* none */ } }; // the stuck screen says where it waits (index.html)
@@ -810,7 +812,7 @@ async function pump(key) {
   const wait = key === 'meta' && onDevice(key) && !q.now ? idleWait() : 0;
   q.paced = wait > 0;
   if (wait) { clearTimeout(q.timer); q.timer = setTimeout(() => pump(key), wait); wakeMeta(); return; }
-  q.running = true; q.now = false; clearTimeout(q.timer);
+  q.running = true; q.now = false; q.back = false; clearTimeout(q.timer);
   const body = q.body; q.body = null; emit();
   const inTx = key === 'meta' && !body.__delete && !!q.ref.transact && onDevice(key);
   if (key === 'meta' && !inTx) for (const h of hist) if (h.raw === body) h.sent = true;
@@ -846,10 +848,11 @@ async function pump(key) {
     if (!(inTx || q.ref.quiet || (e && e.quiet)) || !e || !e.code || fatal(e)) lastError = q.err = e;
     keep(key, q, body);
     q.tries++;
-    if (!fatal(e)) q.timer = setTimeout(() => pump(key), Math.min(60000, 2000 * 2 ** q.tries));
+    if (q.back) q.now = true; // (back online or in front while this try ran: the next one is now)
+    if (!fatal(e)) q.timer = setTimeout(() => pump(key), q.back ? 0 : Math.min(60000, 2000 * 2 ** q.tries));
   }
   q.running = false;
-  if (q.body && q.tries === 0) pump(key);
+  if (q.body && q.tries === 0) { if (q.back) q.now = true; pump(key); }
   if (!q.body && !q.running) queue.delete(key);
   if (key === 'meta') { wakeMeta(); for (const [k, o] of queue) if (k !== 'meta' && o.paced && o.body) pump(k); }
   emit();
@@ -874,9 +877,17 @@ function enqueue(key, ref, body, jr, n) {
   return Promise.resolve();
 }
 export function retryAll() { for (const [k, q] of queue) if (q.body && !q.running) { if (q.tries) q.now = true; q.tries = 0; pump(k); } } // (one that failed does not wait under the limit)
+// Back online, or back to the front: what is not in the account is tried at once, also what waits under the limit on writes nobody asked for, and a try
+// that is running now and fails is followed by another
+function cameBack() {
+  for (const q of queue.values()) if (q.running) q.back = true;
+  const m = queue.get('meta');
+  if (m && m.body) { m.now = true; clearTimeout(m.timer); }
+  retryAll();
+}
 if (typeof window !== 'undefined') {
-  window.addEventListener('online', retryAll);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') retryAll(); });
+  window.addEventListener('online', cameBack);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') cameBack(); });
 }
 // called at every write of a deck document to the database: the app stamps the settings, so that reading them alone tells another device that the
 // deck changed
@@ -1140,10 +1151,12 @@ export const refuseWrites = f => { refuses = f; };
 const waitKey = () => cacheKey('otbwait:' + (user ? user.uid : ''));
 const waitChange = change => dbUpdate([waitKey()], ([r]) => { const m = r || {}; change(m); return [[waitKey(), m]]; }).catch(() => false);
 // (the other tab may wait with a longer ending of the same coach game: that one stays, and a write of the shorter one does not take it off the list)
-export const keepWaiting = g => waitChange(m => { const e = epochOf(journalBase); if (m[g.id]?.e === e && coachBeats(m[g.id].g, g)) return; m[g.id] = { e, g: JSON.parse(JSON.stringify(g)) }; });
+const waits = new Set(); // ids this page knows to wait
+export const keepWaiting = g => waits.add(g.id) && waitChange(m => { const e = epochOf(journalBase); if (m[g.id]?.e === e && coachBeats(m[g.id].g, g)) return; m[g.id] = { e, g: JSON.parse(JSON.stringify(g)) }; });
 export const dropWaiting = (id, sent = null) => waitChange(m => { if (!(sent && coachBeats(m[id]?.g, sent))) delete m[id]; });
 export async function waitingGames() {
-  try { const [r] = await dbRead([waitKey()]); return Object.values(r || {}).filter(x => x.e === epochOf(journalBase)).map(x => x.g); } catch (e) { return []; }
+  // (the start waits for this: a database that does not answer in IDB_MS counts as none this time. They stay on the device for a later start)
+  try { const [r] = (await within(dbRead([waitKey()]), IDB_MS, null)) || []; return Object.values(r || {}).filter(x => x.e === epochOf(journalBase)).map(x => { waits.add(x.g.id); return x.g; }); } catch (e) { return []; }
 }
 export function put(coll, id, body) {
   if (!ready || refuses(coll, id) || protectedDoc(coll, id)) return Promise.resolve();

@@ -36,11 +36,12 @@ export async function coachsync({ url, browser }) {
       d.go = async hash => { await page.evaluate(h => { location.hash = h; }, hash); await page.waitForTimeout(600); const y = await page.$('#lgo'); if (y) { await y.click(); await page.waitForTimeout(900); } };
       d.fen = () => page.evaluate(() => window.__tb?.fen());
       d.turn = (not = '') => page.waitForFunction(f => window.__tb?.inputOn && window.__tb.fen() !== f && window.__tb.fen().split(' ')[1] === 'w', not, { timeout: 90000 });
-      d.move = async (first = null) => {
-        const fen = await d.fen(), c = new Chess(fen), all = c.moves({ verbose: true });
+      d.move = async (first = null, not = null) => { // -> the move made (`not`: one that must not be it)
+        const fen = await d.fen(), c = new Chess(fen), legal = c.moves({ verbose: true }), all = legal.length > 1 ? legal.filter(x => x.san !== not) : legal;
         const m = [first, ...QUIET].map(san => all.find(x => x.san === san)).find(Boolean) || all[0];
         await page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t }), [m.from, m.to]);
         await d.turn(fen);
+        return m.san;
       };
       d.mine = () => page.evaluate(() => { const k = Object.keys(localStorage).find(x => x.startsWith('ctCoach:')); return k ? Object.values(JSON.parse(localStorage.getItem(k)).games).sort((a, b) => b.at - a.at) : []; });
       d.offline = on => page.evaluate(v => { window.__fsOffline = v; if (!v) window.dispatchEvent(new Event('online')); }, on);
@@ -81,7 +82,8 @@ export async function coachsync({ url, browser }) {
       // ---- both go on offline, in two ways
       await a.go('play'); await until(() => a.page.$('#resume')); await a.page.click('#resume'); await a.turn();
       await a.offline(true); await b.offline(true);
-      await a.move('h4'); await b.move('a4'); await b.move('b3');
+      // (the two ways must differ from the first move: when the coach has just given check, h4 and a4 cannot be played and both would take the same move)
+      const aMove = await a.move('h4'); await b.move('a4', aMove); await b.move('b3');
       await a.offline(false); await b.offline(false); await a.go('today'); await b.go('today');
       check('played on in two ways: both are in the account', await until(() => openGames().length === 2), JSON.stringify(openGames().map(g => [g.gid, g.sans.join(' ')])));
       await a.go('play'); await a.page.waitForTimeout(1500);

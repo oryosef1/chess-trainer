@@ -23,6 +23,9 @@ export async function savemeta({ url, browser }) {
     if (old) await ctx.route(STORE, patch);
     const go = `${url}/?fscache=1&fsurl=${encodeURIComponent(db.url)}#today`;
     await page.goto(go, { waitUntil: 'commit' }); await ready(page); await page.waitForTimeout(1500);
+    // The player did something, as before any save of theirs: a start writes the settings several times by itself, and after FREE_WRITES writes with no tap
+    // or key the next one waits (js/store.js; tests/idlewrites.test.mjs has that rule)
+    await page.keyboard.press('Shift');
     const err = await page.evaluate(async rec => {
       const st = await import('/js/store.js'); let last = null; st.onSaveState((n, e) => { last = [n, e && e.code]; });
       const cur = await st.loadAll();

@@ -142,7 +142,7 @@ export async function dbServer(n, db = null) {
       if (op === '__cas') { const now = JSON.stringify((a === 'meta' || own ? data[a] : (data[a] || {})[b]) ?? null); if (body.was !== null && now !== body.was) { res.writeHead(409, h); res.end('{}'); return; } if (a === 'meta' || own) data[a] = body.body; else (data[a] ||= {})[b] = body.body; }
       else if (op === '__set') { if (a === 'meta' || own) data[a] = body; else (data[a] ||= {})[b] = body; } else if (op === '__del' && data[a]) { if (b === undefined) delete data[a]; else delete data[a][b]; }
       res.writeHead(200, h); res.end('{}'); }); return; }
-    const k = decodeURIComponent(req.url.slice(1)).replace('.json', ''), one = k.split('/'), b = one.length === 2 ? (data[one[0]] && data[one[0]][one[1]] ? JSON.stringify(data[one[0]][one[1]]) : 'null') : data[k] ? JSON.stringify(data[k]) : '';
+    const k = decodeURIComponent(req.url.slice(1)).replace('.json', ''), one = k.split('/'), b = one.length === 2 ? (data[one[0]] && data[one[0]][one[1]] ? JSON.stringify(data[one[0]][one[1]]) : 'null') : data[k] ? JSON.stringify(data[k]) : /^(cloud|coach)-/.test(k) ? 'null' : ''; // (a document beside the profile that is not there is an answer, not a 404 the browser logs as an error)
     res.writeHead(b ? 200 : 404, h); res.end(b);
   });
   await new Promise(r => srv.listen(0, '127.0.0.1', r));

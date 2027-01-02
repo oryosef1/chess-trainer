@@ -188,7 +188,8 @@ async function twoDevices({ browser, check }) {
       reopen: async () => { await page.reload(); await ready(page); await sleep(500); },
       net: up => page.evaluate(up => { localStorage.setItem('t:off', up ? '0' : '1'); window.__fsOffline = !up; window.dispatchEvent(new Event(up ? 'online' : 'offline')); }, up),
       flip: async () => { await page.evaluate(() => { location.hash = 'openings'; }); await page.waitForSelector('#alapinsw', { state: 'attached' }); await page.evaluate(() => document.querySelector('#alapinsw').click()); await sleep(800); },
-      work: async (id, xp) => { await page.evaluate(([id, xp]) => { __ct.addXP(xp, 'review'); const map = __ct.cardsOf(__ct.TREES.white); map[id] = { S: 3, D: 4, due: '2027-01-01', reps: 1, lapses: 0, learnedAt: Date.now(), last: Date.now() }; __ct.store.putCards('white', map); }, [id, xp]); await sleep(800); },
+      // (work is done with a tap or a key, which the script does not make: without it the settings write is one nobody asked for, and may wait, js/store.js)
+      work: async (id, xp) => { await page.evaluate(([id, xp]) => { __ct.store.touched(); __ct.addXP(xp, 'review'); const map = __ct.cardsOf(__ct.TREES.white); map[id] = { S: 3, D: 4, due: '2027-01-01', reps: 1, lapses: 0, learnedAt: Date.now(), last: Date.now() }; __ct.store.putCards('white', map); }, [id, xp]); await sleep(800); },
       state: () => page.evaluate(() => ({ on: !!__ct.S.meta.alapinOn, xp: __ct.S.meta.xp.total, cards: Object.keys(__ct.cardsOf(__ct.TREES.white)).filter(k => k.startsWith('t:')).sort().join(), lines: __ct.TREES.white.P.some(p => p.id.startsWith('w-al-')) })),
     };
   }
@@ -228,7 +229,7 @@ async function comingBack({ check, db, device }) {
   const doc = d => (d && d.__json ? JSON.parse(d.__json) : d);
   const server = () => { const m = doc(db.data.meta), c = doc((db.data.deck || {})['cards-white']); return { xp: m.xp.total, solved: m.puz.solved, cards: c ? Object.keys(c.cards).filter(k => k.startsWith('t:')).sort().join() : '' }; };
   const here = d => d.page.evaluate(() => ({ xp: __ct.S.meta.xp.total, solved: __ct.S.meta.puz.solved, cards: Object.keys(__ct.cardsOf(__ct.TREES.white)).filter(k => k.startsWith('t:')).sort().join() }));
-  const earn = (d, xp) => d.page.evaluate(xp => { __ct.S.meta.puz.solved++; __ct.addXP(xp, 'review'); }, xp);
+  const earn = (d, xp) => d.page.evaluate(xp => { __ct.store.touched(); __ct.S.meta.puz.solved++; __ct.addXP(xp, 'review'); }, xp);
   const set = (d, k, v) => d.page.evaluate(([k, v]) => { if (k === 'awayMs') __ct.S.awayMs = v; else window[k] = v; }, [k, v]);
   const comeBack = async d => { await set(d, 'awayMs', 500); await sleep(700); await d.page.mouse.click(4, 4); };
   const settled = async (what, d, want) => {
