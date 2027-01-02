@@ -84,15 +84,26 @@ test('a smaller loss counts only when it comes back five times', () => {
 });
 
 test('old games weigh less, and a fault not repeated in the last 10 visits is gone', () => {
-  assert.equal(F.weightOf((NOW - 10 * DAY) / 1000, NOW), 1);
-  assert.equal(F.weightOf((NOW - 100 * DAY) / 1000, NOW), 0.5);
-  assert.equal(F.weightOf((NOW - 500 * DAY) / 1000, NOW), 0.25);
+  assert.equal(F.weightOf(NOW / 1000, NOW), 1);
+  assert.equal(F.weightOf((NOW - 21 * DAY) / 1000, NOW), 0.5);
+  assert.equal(F.weightOf((NOW - 42 * DAY) / 1000, NOW), 0.25);
+  assert.equal(F.weightOf((NOW - 500 * DAY) / 1000, NOW), 0.02);
   const c = checks([AT, BADCP]);
   const bad = [game(`${AT} Qe2`, { days: 60 }), game(`${AT} Qe2`, { days: 61 })];
   assert.equal(run([...bad, ...Array.from({ length: 10 }, (_, i) => game(`${AT} Bc4`, { days: 2 + i }))], { checks: c }).length, 0);
   assert.equal(run([...bad, ...Array.from({ length: 9 }, (_, i) => game(`${AT} Bc4`, { days: 2 + i }))], { checks: c }).length, 1);
   const fresh = run(bad.map(g => ({ ...g, end: (NOW - DAY) / 1000 })), { checks: c })[0], old = run(bad.map(g => ({ ...g, end: (NOW - 200 * DAY) / 1000 })), { checks: c })[0];
   assert.ok(fresh.score > old.score * 1.9);
+});
+
+test('a way he has stopped playing is not taught: the last 10 games never chose it', () => {
+  const at = 'e4 d5 exd5 Nf6'; // 5.Nf6 in a line he no longer plays: Black to move after 1.e4 is where he turned away
+  const c = checks(['e4 d5 exd5', { Nf6: 0, Qxd5: 10, c6: -200 }]);
+  const old = [1, 2].map(i => game('e4 d5 exd5 c6', { color: 'b', days: 30 + i }));
+  const since = k => Array.from({ length: k }, (_, i) => game('e4 c5 Nf3', { color: 'b', days: 1 + i }));
+  assert.equal(run([...old, ...since(10)], { checks: c }).length, 0);
+  assert.equal(run([...old, ...since(9)], { checks: c }).length, 1, 'nine games are too few to say so');
+  assert.equal(run([...old, ...since(10), game(at, { color: 'b', days: 0 })], { checks: c }).length, 1, 'he plays it again');
 });
 
 test('the dearest fault comes first', () => {

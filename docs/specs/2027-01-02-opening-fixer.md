@@ -18,8 +18,10 @@ A move is judged only after a check **from the same position**: the best search 
 - **Costly**: 7 points of winning chances or more under the yardstick. **Smaller**: 4 points or more.
 - A **fault**: a position where (1) 2 or more games have a costly move, or (2) 1 game has one and your lines had the move there, or
   (3) 5 or more games have a smaller or costly one.
-- Fading: a game older than 90 days weighs half, older than a year a quarter. A fault with no bad move in the last 10 games that reached
-  the position is gone.
+- Recent games weigh strongly, since openings change within weeks: a game's weight halves every 21 days (never under 1 in 50). A fault
+  with no bad move in the last 10 games that reached the position is gone.
+- A way you stopped playing is not taught: if at an earlier point on the road there your last 10 games never chose that road (your own move),
+  the faults further on are gone, until you play it again.
 - Order: the chances lost, added over the games (each with its weight): what it costs times how often.
 
 Three kinds:
@@ -32,8 +34,10 @@ Three kinds:
 ## The check
 
 In the background, on the device, once the analysis of your games is done: the engine's queue for background work, so any screen's search
-goes first. Depth 18 (a result under depth 14 is dropped), at most 40 positions a visit, the likeliest first (by the stored evaluations,
-your lines and how often). For each: the three best moves, each move you played, your lines' moves; for a move to learn with no line, the
+goes first. Depth 18 (a result under depth 14 is dropped), at most 50 positions a visit, the likeliest first (by the stored evaluations,
+your lines and how often). The stored evaluations only point, they never judge. Measured on 430 games of one player, every possible
+position checked: the rule of suspicion (2 games losing 4 points by the stored evaluations, 1 where your lines had the move, or 5 losing
+2) names every real fault, and about half of what it names is no fault. For each: the three best moves, each move you played, your lines' moves; for a move to learn with no line, the
 best answers to the replies your opponents played, three moves of yours deep. Kept by position (`fix-checks`, at most 400, merged between
 devices entry by entry), so nothing is searched twice; a new move in a known position is searched alone. A stopped check goes on next time.
 

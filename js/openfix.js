@@ -15,7 +15,8 @@ export const NEAR_CP = 30;        // a move he already plays is preferred when w
 export const MIN_DEPTH = 14;
 export const CHOICE_WIN = 20, CHOICE_MIN = 15, CHOICE_SHARE = 0.3; // kind c
 const DAY = 86400000;
-export const weightOf = (end, now) => { const d = (now - end * 1000) / DAY; return d <= 90 ? 1 : d <= 365 ? 0.5 : 0.25; };
+export const HALF_LIFE = 21;      // days: recent games weigh strongly (openings change within weeks)
+export const weightOf = (end, now) => Math.max(0.02, 0.5 ** (Math.max(0, now - end * 1000) / DAY / HALF_LIFE));
 export const posHash = pos => fnv(pos);
 export const winCp = cp => winFor({ t: 'c', v: cp }, 'w');
 
@@ -46,7 +47,7 @@ export function visitsOf(g) {
 }
 
 /* ---------- all games ---------- */
-// -> Map(pos -> { pos, fen, color, visits: [{ g, p, san, uci, next, end, loss (by the stored evaluations, or null) }] newest first })
+// -> Map(pos -> { pos, key, fen, color, visits: [{ g, p, san, uci, next, end, loss (by the stored evaluations, or null) }] newest first })
 export function collect(games) { const it = collectSteps(games); for (;;) { const r = it.next(); if (r.done) return r.value; } }
 export async function collectAsync(games, pause) { const it = collectSteps(games); for (;;) { const r = it.next(); if (r.done) return r.value; await pause(); } }
 function* collectSteps(games) {
@@ -57,7 +58,7 @@ function* collectSteps(games) {
       if (seen.has(v.pos)) continue; // (a position reached twice in one game counts once)
       seen.add(v.pos);
       let x = by.get(v.pos);
-      if (!x) by.set(v.pos, x = { pos: v.pos, fen: v.fen, color: g.color, visits: [] });
+      if (!x) by.set(v.pos, x = { pos: v.pos, key: posHash(v.pos), fen: v.fen, color: g.color, visits: [] });
       x.visits.push({ g, p: v.p, san: v.san, uci: v.uci, next: v.next, end: g.end || 0, loss: storedLoss(g, v.p) });
     }
     yield;
@@ -88,7 +89,7 @@ export const lineMoves = (book, color, pos) => (book && book.moves.get(`${color}
 
 /* ---------- the check of one position (kept by position) ---------- */
 // record: { at, d (depth reached), b (the best move, uci), w: { uci: centipawns for him }, ln (a line to learn: 'uci uci ..') }
-export const checkOf = (checks, pos) => { const r = checks && checks[posHash(pos)]; return r && r.d >= MIN_DEPTH && r.w ? r : null; };
+export const checkOf = (checks, pos, key = posHash(pos)) => { const r = checks && checks[key]; return r && r.d >= MIN_DEPTH && r.w ? r : null; };
 const uniq = list => [...new Set(list)];
 // the moves to ask about in a position: what his lines play there and what he played (the most often first, five at most)
 export function movesToCheck(x, book, cap = 5) {
@@ -131,9 +132,21 @@ const judged = (x, rec, book, right) => {
 };
 const movesBefore = v => v.g.san.slice(0, v.p);
 
+// a way he has stopped playing: at an earlier point on the road there, his last LAST_N games never chose that road
+export function abandoned(x, positions) {
+  const last = x.visits[0];
+  if (!positions || !last) return false;
+  return visitsOf(last.g).some(e => {
+    if (e.p >= last.p) return false;
+    const s = positions.get(e.pos);
+    return !!s && s.visits.length >= LAST_N && !s.visits.slice(0, LAST_N).some(v => v.san === e.san);
+  });
+}
+
 // one position -> its fault, or null
-export function faultOf(x, { book, checks, now }) {
-  const rec = checkOf(checks, x.pos); if (!rec) return null;
+export function faultOf(x, { book, checks, now, positions }) {
+  if (abandoned(x, positions)) return null;
+  const rec = checkOf(checks, x.pos, x.key); if (!rec) return null;
   const right = rightMove(x, rec, book); if (!right) return null;
   const all = judged(x, rec, book, right);
   const big = all.filter(v => v.cost >= COSTLY), small = all.filter(v => v.cost >= SMALLER);
@@ -144,7 +157,7 @@ export function faultOf(x, { book, checks, now }) {
   for (const v of all) { const m = moves.get(v.uci) || moves.set(v.uci, { uci: v.uci, san: v.san, n: 0, cost: v.cost }).get(v.uci); m.n++; }
   const newest = small[0];
   return {
-    key: posHash(x.pos), pos: x.pos, fen: x.fen, color: x.color, ply: newest.p, path: movesBefore(newest), right: { uci: right.uci, san: right.san },
+    key: x.key, pos: x.pos, fen: x.fen, color: x.color, ply: newest.p, path: movesBefore(newest), right: { uci: right.uci, san: right.san },
     kind: lines ? 'a' : 'b', line: right.line, n: all.length, bad: small.length, distinct: moves.size, played: [...moves.values()].sort((a, b) => b.n - a.n),
     score: small.reduce((a, v) => a + v.cost * weightOf(v.end, now), 0), last: newest.end, ln: rec.ln && rec.ln.split(' ')[0] === right.uci ? rec.ln.split(' ') : null,
     wrongGames: small.map(v => v.g.id), visits: all,
@@ -153,7 +166,7 @@ export function faultOf(x, { book, checks, now }) {
 // -> the faults, the dearest first
 export function faults(positions, opts) {
   const out = [];
-  for (const x of positions.values()) { const f = faultOf(x, opts); if (f) out.push(f); }
+  for (const x of positions.values()) { const f = faultOf(x, { ...opts, positions }); if (f) out.push(f); }
   return out.sort((a, b) => b.score - a.score || b.n - a.n || a.ply - b.ply || (a.key < b.key ? -1 : 1));
 }
 
@@ -166,15 +179,15 @@ export function candidates(positions, { book, checks, now }) {
   for (const x of positions.values()) {
     const lines = lineMoves(book, x.color, x.pos);
     const off = x.visits.filter(v => !(lines && lines.has(v.san)));
-    if (!off.length) continue;
+    if (!off.length || abandoned(x, positions)) continue;
     const high = off.filter(v => v.loss !== null && v.loss >= SMALLER), some = off.filter(v => v.loss !== null && v.loss >= 2), none = off.filter(v => v.loss === null);
     const suspect = high.length >= 2 || (lines && high.length >= 1) || some.length >= SMALL_N || none.length >= 3;
     if (!suspect || !off.slice(0, LAST_N).some(v => v.loss === null || v.loss >= 2)) continue;
-    const key = posHash(x.pos), rec = checkOf(checks, x.pos);
+    const key = x.key, rec = checkOf(checks, x.pos, key);
     let moves = movesToCheck(x, book), wantLine = false;
     if (rec) {
       moves = moves.filter(u => rec.w[u] === undefined);
-      const f = !moves.length && !lines && faultOf(x, { book, checks, now });
+      const f = !moves.length && !lines && faultOf(x, { book, checks, now, positions });
       wantLine = !!f && !f.ln;
       if (!moves.length && !wantLine) continue;
     }
