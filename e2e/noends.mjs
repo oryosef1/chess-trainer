@@ -146,7 +146,8 @@ export async function noends({ url, browser }) {
         if (!said) return;
         await shot(page, `noends-coach-${how}`);
         mend(); await page.click('#eretry');
-        const on = await waitFor(page, () => window.__tb.inputOn && /Your move/.test(document.querySelector('#prompt').textContent), 90000);
+        // (with a line he does not know, the coach game starts by showing its first move: "New move", 7882efd2)
+        const on = await waitFor(page, () => window.__tb.inputOn && /Your move|New move: 1\.e4\./.test(document.querySelector('#prompt').textContent), 90000);
         check(dev, 'coach game: the retry gives him the move', on, await view());
         if (!on) return;
         await move(page, 'e2', 'e4');
