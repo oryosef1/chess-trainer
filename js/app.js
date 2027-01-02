@@ -79,6 +79,7 @@ import { endCode, analysed, gameAna, boardAna } from './shareana.js';
 import * as OR from './openreset.js'; // starting an opening over (Openings, More)
 import * as OWN from './own.js'; // his own openings: changes and lines of his own, laid over a tree's lines
 import { makeFixer } from './fixer.js'; // the opening fixer (docs/specs/2027-01-02-opening-fixer.md)
+import * as FIXUI from './fixui.js';
 import * as LO from './learnown.js'; // learning them: the order, his notes, the engine on his moves
 import * as KM from './keepmove.js'; // a move he keeps playing becomes his line
 import { openingPgn } from './ownpgn.js'; // an opening's lines and notes as a PGN file
@@ -5515,8 +5516,8 @@ const fixer = makeFixer({
   trees: () => activeTrees(), tree: k => TREES[k], learned: (key, id) => !!pieceItem({ id }),
   show: html => { view.innerHTML = html; }, on: (sel, f) => { const b = $(sel); if (b) b.onclick = f; }, wireBack: home => wireBackTo(home),
   busy: () => !!S.sync.running || !!S.queue.length,
-  engineUp: () => (window.__ctFixSearch ? null : engine.startBackground()),
-  search: (fen, o) => (window.__ctFixSearch ? window.__ctFixSearch(fen, o) : engine.search(fen, o)),
+  engineUp: () => (typeof window.__ctFixSearch === 'function' ? null : engine.startBackground()),
+  search: (fen, o) => (typeof window.__ctFixSearch === 'function' ? window.__ctFixSearch(fen, o) : engine.search(fen, o)),
   changed: () => { if (listPage(['today', 'openings', 'fixes'])) routeIdle(); },
   ownOffer: (path, color) => ownOffer(path, color),
   ownWrite: offer => { ownWrite(TREES[offer.key], d => OWN.record(d, offer, Date.now())); return { T: TREES[offer.key] }; },
@@ -5554,7 +5555,7 @@ function fixKick() {
       if (await fixer.refresh() && listPage(['today', 'openings', 'fixes'])) routeIdle();
       fixer.afterGames();
     } finally { fixKicked = null; }
-    if (!DEV_PAGE || window.__ctFixSearch) await fixer.run(); // (one run at a time; the e2e give a stand-in engine)
+    if (!DEV_PAGE || window.__ctFixSearch) await fixer.run(); // (one run at a time; the e2e ask for it, with a stand-in engine or `true`)
   })();
   return fixKicked;
 }
@@ -8608,7 +8609,7 @@ function vWeek() {
     <section class="card" id="wk-blunders"><h2>Blunders</h2><div class="stat"><div><b class="num" data-st="week-bpg">${f(a.perGame)}</b>a game this week</div><div><b class="num" data-st="prev-bpg">${f(b.perGame)}</b>a game last week</div></div>
       <p class="note wkfacts"><span>losses reviewed</span> <b data-st="week-reviewed">${a.losses ? `${a.reviewed}/${a.losses}` : '–'}</b> · <span>blunder-free games</span> <b data-st="week-clean">${a.clean}</b></p>
       ${better ? `<p class="note vsrow up">Better: <b>${esc(better.name)}</b> (${better.rate.toFixed(2)} a game, usually ${better.base.toFixed(2)}).</p>` : ''}${worse ? `<p class="note vsrow down">Worse: <b>${esc(worse.name)}</b> (${worse.rate.toFixed(2)} a game, usually ${worse.base.toFixed(2)}).</p>` : ''}</section>
-    <section class="card" id="wk-training"><h2>Training this week</h2><div class="stat"><div><b class="num">${days.filter(([, x]) => Object.entries(x).some(([k2, v]) => k2 !== 'date' && typeof v === 'number' && v > 0)).length + trainedToday}</b>days trained</div><div><b class="num">${sum('puzzles')}</b>puzzles</div></div><div class="stat"><div><b class="num">${learned}</b>new lines and lessons</div><div><b class="num">${sum('lesson')}</b>lessons played</div></div>${(x => (x ? `<p class="note" id="wk-fixes">Since you learned it: right ${x.right} of ${x.total} ${x.total === 1 ? 'time' : 'times'}.</p>` : ''))(fixer.since(a.from))}</section>
+    <section class="card" id="wk-training"><h2>Training this week</h2><div class="stat"><div><b class="num">${days.filter(([, x]) => Object.entries(x).some(([k2, v]) => k2 !== 'date' && typeof v === 'number' && v > 0)).length + trainedToday}</b>days trained</div><div><b class="num">${sum('puzzles')}</b>puzzles</div></div><div class="stat"><div><b class="num">${learned}</b>new lines and lessons</div><div><b class="num">${sum('lesson')}</b>lessons played</div></div>${(x => (x ? `<p class="note" id="wk-fixes">${FIXUI.sinceText(x)}</p>` : ''))(fixer.since(a.from))}</section>
     ${m.length ? focusCard(m, 'wk-focus') : `<section class="card" id="wk-focus"><h2>${esc(SX.FOCUS_TITLE)}</h2><p>Keep the routine: Today's plan every day, and review every loss before the next game.</p></section>`}`;
   wireFocus(m);
 }

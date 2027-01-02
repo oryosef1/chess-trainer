@@ -80,10 +80,11 @@ export async function openfix({ url, browser: given } = {}) {
     const name = `${phone ? 'phone' : 'computer'}-${lang}`;
     if (process.env.CT_ONLY && !process.env.CT_ONLY.split(',').some(x => name.startsWith(x))) continue;
     const t0 = Date.now(), check = (cond, msg) => { if (!cond) failures.push(`${name}: ${msg}`); return !!cond; };
-    const open = async games => {
+    const open = async (games, real = false) => { // (real: the app's own engine instead of the stand-in)
       const l = await launch({ phone, lang, baseURL: url, browser });
       await offline(l.ctx);
-      await l.ctx.addInitScript(stub, SAYS);
+      if (real) await l.ctx.addInitScript(() => { window.__ctFixSearch = true; });
+      else await l.ctx.addInitScript(stub, SAYS);
       await l.page.route(/\/data\/games-seed\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(games) }));
       return { ...l, errs: errors(l.page) };
     };
@@ -198,7 +199,7 @@ export async function openfix({ url, browser: given } = {}) {
       await go('openings', 3500);
       await go('fixes', 1500);
       const list = await text('#view .p5[data-page="fixes"]');
-      check(en ? /Since you learned it: right 1 of 1 time\./.test(list) && /Fixed/.test(list) : /מאז שלמדת: נכון 1 מתוך 1/.test(list), `the list says it helped (${list})`);
+      check(en ? /Since you learned it: right the one time you got there\./.test(list) && /Fixed/.test(list) : /מאז שלמדת: נכון בפעם האחת/.test(list), `the list says it helped (${list})`);
       await rules('list', '#view .p5[data-page="fixes"]'); await pic('list');
 
       // missed again in a later game: the move is due today, and it is back on the list
@@ -246,6 +247,25 @@ export async function openfix({ url, browser: given } = {}) {
       check(!l.errs.list.length, `no errors (${l.errs.list.slice(0, 3).join(' | ')})`);
     } catch (e) { failures.push(`${name}: ${e.message.split('\n').slice(0, 6).join(' / ')}`); }
     await l.close();
+
+    /* the real engine in the browser (once, on the phone in English): what it checks is shown, from searches of the same position */
+    if (phone && en) {
+      l = await open(GAMES(), true);
+      try {
+        const { page } = l, { go, text } = tools(page);
+        await openApp(page, 'today');
+        await page.evaluate(() => Object.assign(window.__ct.S.meta, { introDone: true, noMove: true, rankSeen: 99 }));
+        const started = Date.now();
+        await page.waitForFunction(() => Object.keys(window.__ct.S.deck['fix-checks']?.checks || {}).length >= 2, null, { timeout: 240000 });
+        const recs = await page.evaluate(() => Object.values(window.__ct.S.deck['fix-checks'].checks).map(r => ({ d: r.d, b: r.b, n: Object.keys(r.w).length, ln: r.ln || '' })));
+        console.log(`real engine: ${recs.length} positions in ${Math.round((Date.now() - started) / 1000)} s, ${JSON.stringify(recs)}`);
+        check(recs.every(r => r.d >= 14 && r.n >= 3), `real engine: deep enough (${JSON.stringify(recs)})`);
+        await go('openings', 2000);
+        // the made-up evaluations call 4.d3 bad as well; 4.d3 is a good move, so the real check leaves one thing, not two
+        check(/From your games: 1 thing to fix/.test(await text('#fxcard')), `real engine: a good move is not blamed, whatever the stored evaluations say (${await text('#fxcard')})`);
+      } catch (e) { failures.push(`${name} real engine: ${e.message.split('\n').slice(0, 4).join(' / ')}`); }
+      await l.close();
+    }
 
     /* nothing repeats yet */
     l = await open([game('e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6', { result: 'win' })]);

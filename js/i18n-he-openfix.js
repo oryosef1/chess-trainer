@@ -1,6 +1,6 @@
 // Hebrew for the opening fixer (docs/specs/2027-01-02-opening-fixer.md). A move is "מסע". Keys as js/i18n.js looks them up.
 export const HE_OPENFIX = {
-  'Nothing repeats yet. Play on: I look after every game.': 'עוד אין טעות שחוזרת. המשך לשחק: אני בודק כל משחק.',
+  'Nothing repeats yet. Play on: I look after every game.': 'עוד אין טעות שחוזרת. תמשיך לשחק: אני בודק כל משחק.',
   'I am checking your games. What I find shows here.': 'אני בודק את המשחקים שלך. מה שאמצא יופיע כאן.',
   'From your games: ⟦0⟧ thing to fix': 'מהמשחקים שלך: דבר אחד לתקן',
   'From your games: ⟦0⟧ things to fix': 'מהמשחקים שלך: ⟦0⟧ דברים לתקן',
@@ -12,7 +12,8 @@ export const HE_OPENFIX = {
   'The wrong move in ⟦0⟧ of ⟦1⟧ games.': 'מסע שגוי ב־⟦0⟧ מתוך ⟦1⟧ משחקים.',
   'After ⟦0⟧': 'אחרי ⟦0⟧', 'Your first move': 'המסע הראשון שלך', 'Fixed': 'תוקן',
   'Learned. No game since.': 'למדת את זה. מאז לא היה משחק.',
-  'Since you learned it: right ⟦0⟧ of ⟦1⟧ time.': 'מאז שלמדת: נכון ⟦0⟧ מתוך ⟦1⟧ פעם.',
+  'Since you learned it: right the one time you got there.': 'מאז שלמדת: נכון בפעם האחת שהגעת לשם.',
+  'Since you learned it: wrong the one time you got there.': 'מאז שלמדת: טעות בפעם האחת שהגעת לשם.',
   'Since you learned it: right ⟦0⟧ of ⟦1⟧ times.': 'מאז שלמדת: נכון ⟦0⟧ מתוך ⟦1⟧ פעמים.',
   'Against ⟦0⟧ you have learned': 'נגד ⟦0⟧ למדת את',
   'As White you have learned': 'כלבן למדת את',
@@ -27,7 +28,7 @@ export const HE_OPENFIX = {
   'You have been here ⟦0⟧ times and played ⟦1⟧ different moves.': 'היית כאן ⟦0⟧ פעמים ושיחקת ⟦1⟧ מסעים שונים.',
   'You played that here once.': 'שיחקת את זה כאן פעם אחת.', 'You played that here ⟦0⟧ times.': 'שיחקת את זה כאן ⟦0⟧ פעמים.',
   'The move is ⟦0⟧.': 'המסע הוא ⟦0⟧.', 'That is fine too. The move to learn here is ⟦0⟧.': 'גם זה בסדר. המסע ללמוד כאן הוא ⟦0⟧.',
-  'Your lines go another way before this, so no line is added. Remember the move.': 'הקווים שלך הולכים בדרך אחרת לפני כן, ולכן לא נוסף קו. זכור את המסע.',
+  'Your lines go another way before this, so no line is added. Remember the move.': 'הקווים שלך הולכים בדרך אחרת לפני כן, ולכן לא נוסף קו. תזכור את המסע.',
   'I will watch for it in your next games.': 'אעקוב אחרי זה במשחקים הבאים שלך.',
-  'Fix a move': 'תיקון מסע', 'Find the move.': 'מצא את המסע.', 'The move': 'המסע', 'Now the line': 'עכשיו הקו', 'Good': 'טוב', 'Back to Openings': 'חזרה לפתיחות',
+  'Fix a move': 'תיקון מסע', 'Find the move.': 'תמצא את המסע.', 'The move': 'המסע', 'Now the line': 'עכשיו הקו', 'Good': 'טוב', 'Back to Openings': 'חזרה לפתיחות',
 };

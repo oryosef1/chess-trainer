@@ -16,7 +16,9 @@ export const faultText = f => {
   const at = whereText(f.ply, f.path);
   return f.n === 1 ? `${at}: the one time you were here, it was not the right move.` : `${at}: the wrong move in ${f.bad} of ${f.n} games.`;
 };
-export const sinceText = s => (!s || !s.total ? 'Learned. No game since.' : `Since you learned it: right ${s.right} of ${s.total} ${s.total === 1 ? 'time' : 'times'}.`);
+export const sinceText = s => (!s || !s.total ? 'Learned. No game since.'
+  : s.total === 1 ? (s.right ? 'Since you learned it: right the one time you got there.' : 'Since you learned it: wrong the one time you got there.')
+    : `Since you learned it: right ${s.right} of ${s.total} times.`);
 export const choiceHtml = c => (c.color === 'b'
   ? `<p class="fxchoice"><span>Against 1.${esc(c.first)} you have learned</span> <bdi data-notr>${esc(c.name)}</bdi><span>, but in ${c.n} of your last ${c.of} games you played something else.</span></p>`
   : `<p class="fxchoice"><span>As White you have learned</span> <bdi data-notr>${esc(c.name)}</bdi><span>, but in ${c.n} of your last ${c.of} games you played something else.</span></p>`);
