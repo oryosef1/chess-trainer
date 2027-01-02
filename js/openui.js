@@ -20,7 +20,7 @@ export const reviewLabel = n => (n === 1 ? 'Review 1 move' : `Review ${n} moves`
 export const moreHtml = (body, { open = false, id = 'opmore', cls = 'opmore', summary = 'More' } = {}) => `<details class="${cls}"${id ? ` id="${id}"` : ''}${open ? ' open' : ''}><summary>${esc(summary)}</summary><div class="opmorebody">${body}</div></details>`;
 
 // the sentence belongs to the main button, so it stands between it and the quiet one
-const act = (main, reason, quiet) => (main || reason ? `<div class="t2act">${main ? `<button type="button" class="t2main" id="${main.id}" data-key="enter">${esc(main.label)}</button>` : ''}
+const act = (main, reason, quiet) => (main || reason || quiet ? `<div class="t2act">${main ? `<button type="button" class="t2main" id="${main.id}" data-key="enter">${esc(main.label)}</button>` : ''}
   ${reason ? `<p class="why">${reason}</p>` : ''}${quiet ? `<button type="button" class="alt t2quiet" id="${quiet.id}">${esc(quiet.label)}</button>` : ''}</div>` : '');
 // the chapter of his own lines, as the goal (never the whole import, never a number a day). g: { name, part?, n, total } or null
 export const goalHtml = g => (g ? `<span${g.app || /^(Chapter \d+|Your lines|Other lines)$/.test(g.name) ? '' : ' data-notr dir="auto"'}>${esc(g.name)}</span>${g.part ? `<span>, </span><span>part ${g.part}</span>` : ''}<span>: </span><span>${g.n} of ${g.total} lines learned</span>` : '');

@@ -1,0 +1,289 @@
+// The opening fixer (docs/specs/2027-01-02-opening-fixer.md): keeps what js/openfix.js finds and what it was told by the engine, and draws its
+// screens. Everything of the app comes in through `d` (js/app.js fixDeps): his games and lines, the stores, the board, the line lesson.
+import * as F from './openfix.js';
+import { checkPosition, capChecks, DEPTH } from './openfixcheck.js';
+import * as UI from './fixui.js';
+import { Chess } from '../lib/chess.js';
+import { posKey } from './cards.js';
+import { openingGroup } from './byopening.js';
+import { nameOf } from './opening.js';
+import { explainBetter } from './explain.js';
+import { slicer, idleWait } from './idle.js';
+
+export const CHECKS_ID = 'fix-checks', LOG_ID = 'fix-log';
+export const PER_VISIT = 50; // positions checked in one visit of the app (on 430 real games: 48 suspects, all the real faults among them)
+const play = (c, u) => { try { return c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { return null; } };
+const localDay = t => { const x = new Date(t); return `${x.getFullYear()}-${x.getMonth() + 1}-${x.getDate()}`; };
+
+export function makeFixer(d) {
+  let positions = null, book = null, sig = '', pending = null, running = false, version = 0;
+  const tried = new Set(); // positions the engine could not answer for in this visit
+  let memo = null; // the view, until something it reads changes
+  const log = () => d.S.deck[LOG_ID] || { id: LOG_ID, kind: 'fixlog', last: 0, fixes: {}, said: {} };
+  const checks = () => (d.S.deck[CHECKS_ID] || {}).checks || {};
+  const save = (id, doc) => { d.S.deck[id] = doc; d.store.put('deck', id, doc).catch(() => {}); version++; };
+
+  /* ---------- finding ---------- */
+  const signature = () => { const g = d.games(); return `${g.length}:${g[0] ? g[0].id : ''}:${g.filter(x => x.ev && x.ev.length).length}:${d.trees().map(T => `${T.key}.${T.P.length}`).join()}`; };
+  // -> true when something changed
+  async function refresh() {
+    if (pending) return pending;
+    const s = signature();
+    if (positions && s === sig) return false;
+    return pending = (async () => {
+      await d.openings(); // (the positions' names)
+      const found = await F.collectAsync(d.games().slice(), slicer());
+      positions = found; book = F.bookOf(d.trees()); sig = s; version++; pending = null;
+      return true;
+    })();
+  }
+  // his lines changed (a line added): the book again, the positions stay
+  const rebook = () => { book = F.bookOf(d.trees()); sig = signature(); version++; };
+
+  /* ---------- what to show ---------- */
+  const nameAt = moves => openingGroup(nameOf(moves, d.S.openings).name) || '';
+  function choiceList() {
+    const learned = (color, pos) => {
+      const sans = new Set(); let name = '';
+      for (const T of d.trees()) {
+        if (T.side !== color) continue;
+        const m = F.lineMoves(F.bookOf([T]), color, pos); if (!m) continue;
+        for (const [san, at] of m) if (at.some(a => d.learned(T.key, a.id))) { sans.add(san); name = color === 'w' ? `1.${san}` : T.name; }
+      }
+      return sans.size ? { sans, name } : null;
+    };
+    return F.choices(d.games(), { book, learned, scoreOf: d.scoreOf, isVoid: d.isVoid });
+  }
+  // -> { open: [item] (to fix, the dearest first), done: [item], choice: the first-choice note or null, checking, byKey }
+  // item: { key, f (null: fixed and a fault no more), fix, ply, path, opening, color, done, since }
+  function view() {
+    if (!positions) return null;
+    const stamp = `${version}:${d.S.openings ? 1 : 0}:${log().last}:${(d.S.deck[CHECKS_ID] || {}).last || 0}`; // (another device's copy moves `last`)
+    if (memo && memo.stamp === stamp) return memo.view;
+    const now = Date.now(), c = checks(), fixes = log().fixes || {}, faults = F.faults(positions, { book, checks: c, now });
+    const open = [], fixed = [], seen = new Set();
+    const item = (key, f, fix) => {
+      seen.add(key);
+      const x = positions.get(f ? f.pos : fix.pos), since = fix ? F.since(fix, x, { book, checks: c }) : null;
+      const ply = f ? f.ply : fix.ply, path = f ? f.path : fix.m ? fix.m.split(' ') : [];
+      return { key, f, fix, ply, path, opening: nameAt([...path, f ? f.right.san : fix.san]), color: f ? f.color : fix.color, done: F.isDone(fix, since || {}), since };
+    };
+    for (const f of faults) { const it = item(f.key, f, fixes[f.key] || null); (it.done ? fixed : open).push(it); }
+    for (const [key, fix] of Object.entries(fixes)) {
+      if (seen.has(key) || !fix || !fix.pos) continue;
+      const it = item(key, null, fix); if (it.done) fixed.push(it);
+    }
+    const said = log().said || {}, today = localDay(now);
+    const choice = choiceList().find(x => !said[x.key] || localDay(said[x.key].at) === today) || null;
+    const checking = F.candidates(positions, { book, checks: c, now }).some(x => !tried.has(x.key));
+    const v = { open, done: fixed, choice, checking, byKey: new Map([...open, ...fixed].map(x => [x.key, x])), faults };
+    memo = { stamp, view: v };
+    return v;
+  }
+
+  const emptyText = v => (v.checking ? UI.CHECKING : UI.NOTHING);
+  function cardHtml() {
+    const v = view(); if (!v) return '';
+    const first = v.open.find(x => x.f);
+    return UI.cardHtml({ n: v.open.length, first: first && { opening: first.opening, f: first.f }, choice: v.choice ? UI.choiceHtml(v.choice) : '', empty: emptyText(v), done: v.done.length });
+  }
+  const firstKey = () => { const v = view(), x = v && v.open.find(i => i.f); return x ? x.key : null; };
+  const wireCard = root => { const b = root.querySelector('#fxgo'); if (b) b.onclick = () => d.go(`fixer-${firstKey()}`); };
+
+  // one fix a day: Today's entry, or null
+  function todayKey() {
+    const today = localDay(Date.now());
+    if (Object.values(log().fixes || {}).some(x => x && localDay(x.at) === today)) return null;
+    return firstKey();
+  }
+
+  // the review's line on a move that repeats a fault, '' when it does not
+  function reviewNote(g, ply) {
+    const v = view(); if (!v) return '';
+    for (const f of v.faults) {
+      const here = f.visits.find(x => x.g.id === g.id && x.p === ply);
+      if (!here) continue;
+      const times = F.timesHere(f, g.id);
+      return times >= 2 ? UI.reviewHtml(f.key, times) : '';
+    }
+    return '';
+  }
+
+  // one opening's page in By opening: the faults that came up in its games -> { html, first } or null
+  function openingFaults(games) {
+    const v = view(); if (!v) return null;
+    const ids = new Set(games.map(g => g.id));
+    const rows = v.open.filter(x => x.f && x.f.wrongGames.some(id => ids.has(id))).map(x => ({ key: x.key, f: x.f }));
+    return rows.length ? { html: UI.sectionHtml({ rows: rows.slice(0, 5) }), first: rows[0].key } : null;
+  }
+
+  // the week's games that reached a position fixed: -> { right, total } or null
+  function since(from) {
+    const v = view(); if (!v) return null;
+    let right = 0, total = 0;
+    for (const x of Object.values(log().fixes || {})) {
+      if (!x || !x.pos) continue;
+      const s = F.since({ ...x, at: Math.max(x.at, from) }, positions.get(x.pos), { book, checks: checks() });
+      right += s.right; total += s.total;
+    }
+    return total ? { right, total } : null;
+  }
+
+  // games arrived: a fixed move missed again goes back to due, once for each such game (noted in `said`)
+  function afterGames() {
+    const v = view(); if (!v) return;
+    const doc = log(), add = {};
+    for (const x of v.byKey.values()) {
+      if (!x.fix || !x.since || !x.since.lastWrong) continue;
+      const missed = (x.since.wrong[0].g.end || 0) * 1000, k = `due-${x.key}`;
+      if (doc.said && doc.said[k] && doc.said[k].at >= missed) continue;
+      d.dueAt(x.color, x.fix.pos, x.fix.san);
+      add[k] = { at: missed };
+    }
+    if (Object.keys(add).length) save(LOG_ID, { ...doc, last: Date.now(), said: { ...doc.said, ...add } });
+  }
+
+  /* ---------- the engine, in the background ---------- */
+  async function run() {
+    if (running || !positions) return;
+    running = true;
+    const before = tried.size;
+    try {
+      let n = 0;
+      while (n < PER_VISIT) {
+        if (d.busy()) break;
+        const next = F.candidates(positions, { book, checks: checks(), now: Date.now() }).find(c => !tried.has(c.key));
+        if (!next) break;
+        tried.add(next.key);
+        await d.engineUp();
+        const rec = await checkPosition(next, { book, checks: checks(), positions, search: (fen, o) => d.search(fen, { ...o, depth: DEPTH, movetime: 8000, bg: true, owner: 'fixchk' }) });
+        if (rec) {
+          const doc = d.S.deck[CHECKS_ID] || { id: CHECKS_ID, kind: 'fixchk', last: 0, checks: {} };
+          save(CHECKS_ID, { ...doc, last: Date.now(), checks: capChecks({ ...doc.checks, [next.key]: rec }) });
+          n++; d.changed();
+        }
+        await idleWait(400);
+      }
+    } catch (e) { /* no engine: tried again next visit */ } finally {
+      running = false;
+      if (tried.size !== before) { version++; d.changed(); } // (nothing looked at: nothing to draw again, or every redraw would start another)
+    }
+  }
+
+  /* ---------- the list ---------- */
+  function listScreen() {
+    const v = view();
+    if (!v) { d.show(UI.listPage({ groups: [], choice: '', empty: UI.CHECKING }, d.tr('Back'))); d.wireBack('openings'); refresh().then(() => d.isAt('fixes') && listScreen()); return; }
+    const by = new Map();
+    for (const x of [...v.open, ...v.done]) (by.get(x.opening) || by.set(x.opening, []).get(x.opening)).push(x);
+    const groups = [...by].sort((a, b) => a[0].localeCompare(b[0])).map(([opening, rows]) => ({ opening, rows: rows.map(x => ({ key: x.key, f: x.f, ply: x.ply, path: x.path, done: x.done, since: x.since })) }));
+    d.show(UI.listPage({ groups, choice: v.choice ? UI.choiceHtml(v.choice) : '', empty: emptyText(v) }, d.tr('Back')));
+    d.wireBack('openings');
+    if (v.choice && !(log().said || {})[v.choice.key]) { const doc = log(); save(LOG_ID, { ...doc, last: Date.now(), said: { ...doc.said, [v.choice.key]: { at: Date.now() } } }); }
+  }
+
+  /* ---------- one fix: the position, his try, the move, then the line ---------- */
+  function fixed(item, rec) {
+    const doc = log(), f = item.f;
+    save(LOG_ID, { ...doc, last: Date.now(), fixes: { ...doc.fixes, [item.key]: { at: Date.now(), pos: f.pos, color: f.color, ply: f.ply, m: f.path.join(' '), uci: rec.uci, san: rec.san, kind: f.kind } } });
+    d.changed();
+  }
+  // what the lesson will play for this fault: the line of his through it (kind a), or the new line to add (kind b) -> { P, write } or null
+  function lineFor(f) {
+    const right = f.right;
+    if (f.kind === 'a') {
+      const at = F.lineMoves(book, f.color, f.pos).get(right.san) || [];
+      const replies = new Map(); for (const v of f.visits) if (v.uci === right.uci && v.next) replies.set(v.next, (replies.get(v.next) || 0) + 1);
+      const followed = a => { const T = d.tree(a.tree), P = T && T.P.find(x => x.id === a.id); if (!P) return -1; const c = new Chess(); let i = 0; for (const san of P.moves.split(' ')) { const m = c.move(san); if (i++ === a.ply + 1) return replies.get(m.from + m.to + (m.promotion || '')) || 0; } return 0; };
+      const best = at.map(a => [followed(a), a]).sort((a, b) => b[0] - a[0])[0];
+      if (!best || best[0] < 0) return null;
+      const T = d.tree(best[1].tree);
+      return { T, P: T.P.find(x => x.id === best[1].id), write: null };
+    }
+    const c = new Chess(f.fen), sans = [];
+    for (const u of f.ln || [right.uci]) { const m = play(c, u); if (!m) break; sans.push(m.san); }
+    const offer = d.ownOffer([...f.path, ...sans], f.color);
+    if (!offer || (offer.kind === 'change' && offer.ply < f.ply)) return null;
+    return { T: null, P: null, write: offer };
+  }
+  function lesson(item) {
+    const f = item.f, plan = lineFor(f);
+    const start = () => {
+      let { T, P } = plan;
+      if (plan.write) {
+        const w = d.ownWrite(plan.write); rebook();
+        T = w.T; const m = plan.write.m;
+        P = T.P.find(x => x.own && x.moves === m) || T.P.find(x => x.moves.startsWith(m + ' ') || x.moves === m) || T.P.find(x => { const at = F.bookOf([{ ...T, P: [x] }]); return F.lineMoves(at, f.color, f.pos)?.has(f.right.san); });
+        if (!P) return finish(item);
+      }
+      d.putDue(T, P, f.ply);
+      d.lesson({ ...P, from: Math.min(P.from || 0, f.ply) }, () => finish(item));
+    };
+    return plan ? start : null;
+  }
+  function finish(item) {
+    fixed(item, item.f.right);
+    const next = view().open.find(x => x.f && x.key !== item.key);
+    d.result('Things to fix', 'openings', 'Fixed', `<p>${UI.NEXT_TIME}</p>`,
+      next ? `<button type="button" class="alt" id="fxback">Back to Openings</button><button type="button" id="fxnext">Fix the next one</button>` : `<button type="button" id="fxback">Done</button>`);
+    d.on('#fxback', () => d.go('openings'));
+    d.on('#fxnext', () => d.go(`fixer-${next.key}`));
+  }
+
+  function reason(f) {
+    if (f.kind === 'a') { const a = F.lineMoves(book, f.color, f.pos).get(f.right.san) || []; for (const x of a) { const T = d.tree(x.tree), P = T && T.P.find(p => p.id === x.id), t = P && P.why && P.why[f.right.san]; if (t) return t; } }
+    const rec = F.checkOf(checks(), f.pos), cp = rec && rec.w[f.right.uci];
+    if (cp === undefined || cp === null) return '';
+    try {
+      const line = f.ln || [f.right.uci];
+      return explainBetter({ fenBefore: f.fen, best: f.right.uci, betterLine: line, betterEval: { t: 'c', v: f.color === 'w' ? cp : -cp, pv: line }, me: f.color, played: f.played.find(m => m.uci !== f.right.uci)?.uci || null }).slice(0, 2).join(' ');
+    } catch (e) { return ''; }
+  }
+
+  async function fixScreen(key) {
+    if (!view()) { d.show(''); await refresh(); if (!d.isAt(`fixer-${key}`)) return; }
+    const item = view().byKey.get(key);
+    if (!item || !item.f) return d.go('fixes');
+    const f = item.f, right = f.right, sid = d.sid();
+    const bookHere = F.lineMoves(book, f.color, f.pos), go = lesson(item);
+    const small = `${item.opening ? `<bdi data-notr>${d.esc(item.opening)}</bdi><i data-notr> · </i>` : ''}<span>Move ${UI.moveNo(f.ply)}</span>`;
+    const ui = d.board(item.opening, f.color, f.fen, uci => attempt(uci));
+    const newest = f.visits[0];
+    if (f.ply > 0 && newest.g.uci) ui.board.lastMove(newest.g.uci[f.ply - 1]);
+    let over = false;
+    ui.set('ask', { prompt: UI.headText(f), msg: 'Find the move.', say: '', small, act: ui.btns(['fxshow', 'Show me', 'alt']) });
+    d.on('#fxshow', () => answer('shown', null));
+    ui.board.enable(f.color);
+    function attempt(uci) {
+      if (over) return;
+      const mv = f.played.find(m => m.uci === uci);
+      const c = new Chess(f.fen), m = play(c, uci);
+      if (!m) return;
+      if (uci === right.uci || (bookHere && bookHere.has(m.san))) return answer('right', uci);
+      const rec = F.checkOf(checks(), f.pos), cp = rec && rec.w[uci];
+      answer(cp !== undefined && cp !== null && F.winCp(rec.w[right.uci]) - F.winCp(cp) < F.SMALLER ? 'fine' : 'wrong', uci, mv);
+    }
+    async function answer(kind, uci) {
+      if (over) return;
+      over = true; ui.board.disable(); ui.board.clearMarks();
+      const times = f.played.find(m => m.uci === uci);
+      if (kind === 'right') d.sfx.good(); else if (kind === 'wrong') d.sfx.bad();
+      const noLine = !go && f.kind === 'b';
+      ui.set(kind === 'right' || kind === 'fine' ? 'right' : kind === 'wrong' ? 'wrong' : 'show', {
+        msg: kind === 'right' ? 'Right' : kind === 'fine' ? 'Good' : kind === 'wrong' ? 'Not this' : 'The move',
+        // (one sentence block: the prompt is not shown after an answer, css/bscreen.css)
+        say: [kind === 'fine' ? UI.fineText(right.san) : kind !== 'right' ? UI.moveIsText(right.san) : '', kind === 'wrong' && times && times.uci !== right.uci ? UI.playedText(times.n) : '', reason(f), noLine ? UI.NO_LINE : ''].filter(Boolean).join(' '),
+        small, act: ui.btns(['fxline', go ? 'Now the line' : 'Done']),
+      });
+      d.on('#fxline', () => { if (go) go(); else finish(item); });
+      await ui.board.set(f.fen, false);
+      if (sid !== d.sid()) return;
+      await ui.board.play(right.uci, true);
+      if (sid !== d.sid()) return;
+      ui.board.arrow(right.uci, 'good');
+    }
+    d.hook({ item, right, go: !!go });
+  }
+
+  return { refresh, view, run, cardHtml, wireCard, todayKey, reviewNote, openingFaults, since, afterGames, listScreen, fixScreen, checks, log, firstKey };
+}

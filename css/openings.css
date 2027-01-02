@@ -4,6 +4,8 @@
 /* the opening pages' footer with two buttons is one row, the main one wide (they stack only where the words do not fit) */
 .t2.op:not(.opp) .t2act:has(> .t2quiet){display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .t2.op:not(.opp) .t2act:has(> .t2quiet) > .t2main{flex:1 1 140px;width:auto}
+/* the card on top has the main button (the opening fixer): the page's own button below is quiet, under its sentence */
+.t2.op:not(.opp) .t2act:has(> .t2quiet):not(:has(> .t2main)){flex-direction:column;gap:0}
 .op .list{margin:0}
 .op .list:empty{display:none}
 .op .item{min-height:56px}
@@ -158,3 +160,14 @@ main:has(> .t2.opp){padding:8px 16px env(safe-area-inset-bottom)}
 /* a note of his file, in the lesson: its own lines under the label, and it scrolls when long */
 .helpbox.ownnote span[data-notr]{display:block;max-height:7.5em;overflow-y:auto;overflow-wrap:anywhere}
 .helpbox.ownweak button{margin-top:4px}
+
+/* the opening fixer (docs/specs/2027-01-02-opening-fixer.md): the card on top of Openings, the list, the line in a review */
+.op .fxcard{display:flex;flex-direction:column;gap:8px;padding:14px 16px;background:var(--surface);border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--line);flex:none}
+.fxcard h2{margin:0;font-size:calc(20px*var(--desk-scale,1))}
+.fxcard p,.fxnote,.fxchoice{margin:0;font-size:calc(17px*var(--desk-scale,1))}
+.fxcard .fxall{display:flex;justify-content:center;align-items:center;min-height:44px;font-size:calc(17px*var(--desk-scale,1))}
+.p5 .fxgroup{display:flex;flex-direction:column;gap:6px;flex:none}
+.p5 .fxgroup h2{margin:8px 0 0;font-size:calc(20px*var(--desk-scale,1))}
+.p5 .fxdone b,.p5 .fxdone small{color:var(--soft)}
+.fxrev{margin:8px 0 0;font-size:calc(17px*var(--desk-scale,1))}
+.fxrev a{display:inline-flex;align-items:center;min-height:44px;min-width:44px;padding:0 6px;font-weight:700}
