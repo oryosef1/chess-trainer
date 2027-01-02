@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const src = html.slice(html.indexOf('function stuckCard('), html.indexOf('\nsetTimeout(stuckCard'));
+const src = html.slice(html.indexOf('function stuckCard('), html.indexOf('\n(function () {\n  var QUIET ='));
 // the card as the page draws it: -> its HTML
 function card(he, mixed, boot = 'code') {
   let made = null;
