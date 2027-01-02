@@ -21,7 +21,7 @@ A move is judged only after a check **from the same position**: the best search 
 - A **fault**: a position where (1) 2 or more games have a costly move, or (2) 1 game has one and your lines had the move there, or
   (3) 5 or more games have a smaller or costly one.
 - Recent games weigh strongly, since openings change within weeks: a game's weight halves every 21 days (never under 1 in 50).
-- **Worth teaching**: not when the two newest visits were right (no wrong move), and not when it is one slip in 4 visits or more.
+- **Worth teaching**: not when the two newest visits were right (less than 1.5 points lost) (no wrong move), and not when it is one slip in 4 visits or more.
 - A way you stopped playing is not taught: if at an earlier point on the road there your last 10 games never chose that road (your own move),
   the faults further on are gone, until you play it again.
 - Order: what you **keep** getting wrong first: positions gone wrong in 2 or more games, then the single ones. Within each, the chances
