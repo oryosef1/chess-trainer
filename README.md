@@ -155,7 +155,8 @@ A release has its own steps (below, "The service worker"); after it, `node tools
 Spec: `docs/specs/2027-01-01-first-run.md`; `tests/firstrun.test.mjs`, `e2e/firstrun.mjs`.
 
 - **Is this you?** (`js/whois.js`) A typed Chess.com or Lichess name shows the public name, rating and number of recent games before anything is imported. Each entry is kept (`meta.entries`, with the device) and each game it brings is stamped (`g.via`), so that correcting a name on the same device can remove what the wrong one brought: never a game reviewed, typed by hand or brought by another device. It asks first; removals are marks in the synced settings (`wrongDel`, merged like `otbDel`).
-- **Straight to the newest game** (`js/firstrunui.js`, `#first`): a puzzle at the newcomer's level while the first game is read, then "Your last game is ready". Today leads with it until a first review (3 days at most).
+- **Straight to the newest game** (`js/firstrunui.js`, `#first`): a puzzle at the newcomer's level while the first game is read, then "Your last game is ready" with the button "Review your last game". Today leads with it until a first review (3 days at most); a newcomer's games step reads "Play 1 game".
+- **"Your line"** (`js/starter.js isYourLine`): said only of an opening he chose, learned a move of, or added; a starter set he was only given is not his (reviews, the opening panel, surprises, the coached game).
 - **Over the board** (`js/addgameui.js`, `#addgame`): from the welcome and from Games, both sides' moves on a plain board, "Review this game" from 10 moves each.
 - **A newcomer** is a profile whose config was made with nothing saved (`meta.simple`, `js/profile.js`). Their level is the games', else the rating given, else the site's, else 600; lessons are one list with a level on every row (`js/lessonlevel.js`).
 - **Less to meet** (`js/lite.js`, the one list): newcomers are not shown the drills and pages listed there; Settings has "Show everything". Nothing is deleted, every address works, and older profiles see every screen as before.
@@ -321,6 +322,12 @@ Three pages of one design (`docs/specs/2026-12-22-ui-plan.md`, "Step 5"): a titl
 
 - Games (`#games`): the newest first, by day, 15 at a time and "Show more". A row is result, opponent, opening, reviewed or not; a tap opens the
   review. "Review your last game" only when a game waits. Filters and search behind "Filter and search"; Analysis board and Import are rows.
+  Two views, "By day" and "By opening" (the last one is kept on the device; spec `docs/specs/2027-01-01-games-by-opening.md`). By opening:
+  "As White" / "As Black", a row an opening with its games, a bar of wins, draws and losses and the score; under 3 games folded. An opening's page
+  (`#games-opening-<w|b>-<name>`): score, the median evaluation after move 12, the position where his first slip came back in 2 or more games
+  ("Practise this" asks it on the Missed positions screen and makes the deck's own cards), the variations and its games. `js/byopening.js` is the
+  pure part (names, rows, numbers; `openingGroup`, which `js/roast.js` uses too). Nothing new is stored: it is worked out from the games in memory
+  (3,000 games into rows: a few ms). Tests: `tests/byopening.test.mjs`, `e2e/byopening.mjs` (`CT_E2E=byopening`, `CT_SHOTS=<dir>`).
 - Learn (`#train`): the next thing to learn (the planner Today uses, `js/day.js`) and five rows: Puzzles (`#puzzles`: the drills in four folded
   groups), Structures (the structure of the week, `#structure`, "N of 7 done"; each structure's page offers its own master games, and `#models`, all of them, is a row there; an opening's page offers the master games of that opening), Endgames
   (`#endgames`) Lessons (`#lessons`) and Play the coach (`#play`). The old `#tr-` addresses land on these.
@@ -647,7 +654,8 @@ minutes old beside a newer one, and what such a page saved would outlast the nex
 device first ran its V, and not while the worker keeps an older version's cache or a newer one waits. The kept data is taken and saved only
 while `js/version.js` V reads as the running V (before the first save the server's copy too), and never from a newer V;
 a release bumps it with `sw.js` V (the test checks they agree). The engine (`js/engine.js`): the full engine
-on computers and on phones with 6 GB or more, lite on smaller phones (or as chosen in Settings > Engine and credits); the full engine's build is decided once per
+on computers, lite on every phone and tablet however much memory it has (`handheld()`: also an iPad that calls itself a Mac, and a tablet that asks for the
+computer's pages), so the full engine's 100 MB never comes to one unasked; Settings > Engine and credits chooses either, and the choice is kept. The full engine's build is decided once per
 device (`engineFullBuild`: threaded where the page is isolated) and never downloaded twice; the first visit (no service worker, so no
 isolation) runs lite until the full one is cached. Nothing downloads at startup: background work waits for `engine.allowBackground()` (the
 first screen up and the page idle); on a returning computer whose full engine is not cached yet it may download it then, unless the
@@ -675,7 +683,9 @@ a redirect sign-in is under way), then fails it like a network error, so the sto
 the real SDK through `js/fb.js`; it needs the internet for gstatic, so it is not in `e2e/run.mjs`; `e2e/fakefb.mjs` makes its Firestore wait for its fake Auth
 the same way). `getRedirectResult` only waits after a redirect sign-in; Firestore uses `experimentalAutoDetectLongPolling`; collections are read in pages
 whose size starts at 40, grows to what the link brings in about 10 s (at most 1000) and halves (not under 20) after a timeout (`js/pagesize.js`), with retries and
-a progress line (`#bootnote`); after 8 s the loading screen adds a card with the stage and Open offline / Try again. The waits of a start, in order: the
+a progress line (`#bootnote`). The loading screen adds a card with the stage and Open offline / Try again when the start has made no progress for 8 s, never
+after a fixed time (a slow link still bringing files is not stuck): progress is a script or stylesheet that arrived (not the data files fetched beside the start), a step of the start (`__boot`, `__stage`), a new loading
+line; once the saved games are being read in pages, which no file marks, 20 s (`index.html`; e2e `slownet`, `SLOWNET_ONLY=stuck`). The waits of a start, in order: the
 guarded lookup 1.2 s, the sign-in race 1.5 s (`AUTH_WAIT_MS`), the server race for the device copy until 1.6 s after the page began (at least 0.25 s from
 then), the device copy, then the seed (2.2 s), profiles (2.3 s), drill D's file (2.5 s) and the kept positions (2.7 s) each at least 80 ms.
 
@@ -690,6 +700,34 @@ cards, so the record (`ctFull`) is marked `part` first and cleared by a full rea
 A slow copy is not given up. When the settings are the copy's own and the last full read is recent it is waited for (up to 60 s a collection) and the settings
 are then asked for once more, since another device may have saved meanwhile; otherwise the server is read too after 8 s and the first of the two is used
 (`tests/slowcopy.test.mjs`; e2e `slownet`, `SLOWNET_ONLY=reads`).
+
+**And older than that, or with other settings there, only what changed (`changedSince`).** With 500 stored games a full read is about a thousand billed reads of the 50,000 a day
+the whole app has. So until the last full read is 7 days old (`FULL_MAX_MS`), a start that cannot take the copy as it is lays over it what changed:
+the games still waiting, the games that ended within 3 days of the newest one kept (`RECENT_S`) or later, the games checked deeper since a day before the last full read (`deep.at`), and a count of each collection (one read per
+1000 documents). A count that is not what the copy and those answers add up to (a game added earlier, one deleted) reads that collection whole.
+Reviews and deck items carry no time of writing, so they are read whole when the settings say another device wrote: a stamp (`deckAt`, which every
+version of the app sets, `itemsAt`, `cardsAt`) or the write count of another page (`acks`). The device keeps those beside its full-read record, and
+its own settings writes move them on (`commitMeta`), unless another device's were there. After an erase or a restore (`epoch`), with a card map behind while the settings are the
+copy's own (within 6 hours), with a write of the
+settings still unsent, or with no count (`js/fb.js`), everything is read. What a start like this cannot see until the next full read: a finished game
+written again by another device without a new document (analysis and labels, which each device can work out itself), and a review or item whose
+settings write never arrived. Measured with 500 games, 200 reviews, 100 deck items (e2e `lightstart`, reads billed): a new device about 810; the
+next morning with nothing new 45 (was about 820); after the cloud job wrote 8 games 51 (was 830); after another device played and reviewed about 350
+(the games are not read again; was 820); within 6 hours 15, as before.
+
+**Another device's deeper analysis is never written over** (`js/merge.js deeperThan`: the full engine over the lite one, then the later rule, then the
+later check). A finished game taken from this device's copy may be older than the server's, so before its first whole write that one document is read
+(`store.checkStored`: writes of one turn, and the lists the daily upkeep is about to write, go in queries of 30; each document is still one billed
+read) and the deeper analysis goes into the write and into the page. With no answer (offline) the write waits and is tried again; a coach game is
+written at once, since its moves may be nowhere else. A deeper copy that arrives with a slow start's refresh is taken too (`takeDeeper`); a game
+being looked at is changed only once it is left. The checks: `tests/datasafe.test.mjs`, e2e `deeper`.
+
+**A redraw keeps what was typed on the welcome screen.** The first screen is drawn again when the Hebrew dictionary comes late or the server's copy
+arrives; the welcome card puts back the name, rating, site, day's length and cursor he had (`welcomeKeep`, e2e `welcomekeep`).
+
+**A release does not rewrite every stored game.** A release that changes how games are read (`CLSV`, `LABV`, the skill facts) has every stored game
+worked out again in idle slices. Those writes (`upkeepPut`, `js/app.js`) are at most 100 a day on a device, the newest games first; the others are
+worked out again at a later start and written on a later day. Nothing in them is the player's own (e2e `upkeep`).
 
 **A stale start never overwrites the other device.** Until the server's copy is merged in, the settings and every deck document (review items and the
 move-card maps) are held, not written (`store.holdWrites`), never released by a timer; each such write is also kept on the device from the moment it is
@@ -766,6 +804,26 @@ with the next save of a newer page that had it, and after an erase or a restore 
 
 `CT_E2E=slownet npm run e2e` (slow 4G, lossy, Firestore hanging, the sign-in check hanging, a fresh device and the way out; a stale start where the
 other device saved newer cards and settings; an offline session closed and reopened; a partial copy; the sign-in answers).
+
+## One damaged document never blocks the account (`js/shape.js`)
+
+A stored document can be damaged (a bug, a write cut off, a hand edit). Every read of the database and every restored backup goes through
+`checkDoc` / `checkMeta`: what can be used is loaded, and **nothing of the rest is deleted or written over**. Only what would break the app counts;
+a missing optional field or a field the app does not read is fine. Settings, Your data says how many saved items were left aside.
+
+| what is damaged | what happens |
+|---|---|
+| a game, review or deck item that cannot be used (no moves, unreadable text, wrong id) | left out; `put`, `remove`, `putPending` and the transaction of a queued game refuse to write it (`store.asideList()`) |
+| a part of a game or a review (classification, opponent name, clocks, flags...) | loaded without it; the wrong value moves to `setAside` in the same document |
+| a card map, whole or some cards | the good cards load; new answers go to `cards-<tree>~2` beside it, and the two are read as one (`splitCards`) |
+| his own opening changes | bad entries left out; the transaction that writes them keeps them under `setAside` (beside those set aside before) |
+| a settings field of the wrong kind | moved to `meta.setAside` |
+| the settings document unreadable | it stays; `data/app~2` is read and written instead, then `~3` up to `~9` (the games stay under `app`). The cloud job skips such a profile |
+| an unsent change kept on the device that cannot be read or merged | the others are merged; that one is kept beside the journal (`ctJbad:` in localStorage, the last 20) |
+| the profile list | good entries kept, the rest saved under `aside` |
+
+A stored game whose moves cannot be played is found when it is classified (`dropBroken` in `js/app.js`) or when a backup is brought over. Erasing a
+profile deletes the damaged documents too. `e2e/damaged.mjs` feeds damaged forms of every kind through the load and restore paths.
 
 ## Puzzles and lesson puzzles
 

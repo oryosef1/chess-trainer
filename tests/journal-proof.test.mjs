@@ -16,6 +16,7 @@ const read = f => readFileSync(new URL(f, ROOT), 'utf8');
 const MG = await import(new URL('js/merge.js', ROOT));
 const PS = await import(new URL('js/pagesize.js', ROOT));
 const OR = await import(new URL('js/openreset.js', ROOT)).catch(() => null);
+const SH = await import(new URL('js/shape.js', ROOT)).catch(() => null);
 const { mergeOwn } = await import(new URL('js/own.js', ROOT)).catch(() => ({})); // (store.js merges an own document in its transaction)
 const { keepDays } = await import(new URL('js/day.js', ROOT)); // (applyJournal keeps an earlier day's record; an older tree has none and asks none)
 
@@ -28,7 +29,7 @@ const makeStore = (() => {
     .replace(/^export (async function|function|const|let) ([A-Za-z0-9_]+)/gm, (m, kind, name) => { names.push(name); return `${kind} ${name}`; });
   assert.ok(!/^(import|export) /m.test(code));
   const f = new Function('__deps', 'fb', 'setTimeout', 'clearTimeout', 'Date', 'indexedDB', 'localStorage', 'window', 'document', `${code}\nreturn { ${names.join(', ')} };`);
-  return env => f({ ...MG, ...PS, mergeOwn }, env.fb, env.setTimeout, env.clearTimeout, env.Date, env.indexedDB, env.localStorage, undefined, undefined);
+  return env => f({ ...MG, ...PS, ...SH, mergeOwn }, env.fb, env.setTimeout, env.clearTimeout, env.Date, env.indexedDB, env.localStorage, undefined, undefined);
 })();
 // app.js's own two functions that put the kept changes back
 const appJournal = (() => {

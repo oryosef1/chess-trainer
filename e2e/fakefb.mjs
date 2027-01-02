@@ -17,6 +17,8 @@ const FS = `
 const DB = { 'users/u1/data/app': null }; const FSURL = new URLSearchParams(location.search).get('fsurl'); const load = async n => (await fetch(FSURL + '/' + n + '.json')).json(); const loaded = {}; const FRESH = new URLSearchParams(location.search).get('fsfresh') === '1'; /* ?fsfresh=1: every read asks the test's server again, so what another device saved is seen */ const need = async n => (loaded[n] = (!FRESH && loaded[n]) || load(n).then(j => { DB[n] = j; }).catch(e => { delete loaded[n]; throw e; })); const LAT = +(new URLSearchParams(location.search).get('fslat')||0);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 window.__fsCalls = window.__fsCalls || [];
+window.__fsReads = window.__fsReads || 0; // what the server would bill: a document 1, a query its answers (at least 1), a count 1 per 1000
+const billed = n => { window.__fsReads += Math.max(1, n); };
 // the real SDK's request queue serves nothing, not even a read of its own local copy, until Auth has given its first answer (measured with the real 10.12.2 SDK: e2e/fbreal.mjs)
 const authReady = () => window.__authReady || Promise.resolve();
 // ?fscache=1: the SDK's persistent local copy (what getDocFromCache / getDocsFromCache read), kept in this origin's localStorage: filled by every server read and every write
@@ -33,26 +35,28 @@ export const where = (f, op, v) => ({ t: 'where', f, op, v }); export const orde
 // window.__fsAckLat (ms, a test sets it): the server has a write at once, the page hears that it did only after this long (a write in flight)
 const away = async () => { if (window.__fsOffline) { const e = new Error('Failed to get document because the client is offline.'); e.code = 'unavailable'; throw e; } };
 // (the cloud-<profile> document: what the cloud job keeps beside a profile; the test's server may hold it)
-const lookup = async p => { const c = p[3]; if (p.length === 4) { if (c === 'profiles') return null; if (/^(cloud|coach)-/.test(c)) return fetch(FSURL + '/' + c + '.json').then(r => (r.ok ? r.json() : null)).catch(() => null); await need('meta'); return DB.meta || DB['users/u1/data/app']; } return (DB[p[4]] || {})[p[5]] || (await fetch(FSURL + '/' + p[4] + '/' + encodeURIComponent(p[5]) + '.json').then(r => (r.ok ? r.json() : null)).catch(() => null)); }; // (a document the page does not know: another device, or the cloud job, wrote it since the page loaded: the test's server has it)
+const lookup = async p => { const c = p[3]; if (p.length === 4) { if (c === 'profiles') return null; if (/^(cloud|coach)-|~\\d+$/.test(c)) return fetch(FSURL + '/' + c + '.json').then(r => (r.ok ? r.json() : null)).catch(() => null); await need('meta'); return DB.meta || DB['users/u1/data/app']; } return (DB[p[4]] || {})[p[5]] || (await fetch(FSURL + '/' + p[4] + '/' + encodeURIComponent(p[5]) + '.json').then(r => (r.ok ? r.json() : null)).catch(() => null)); }; // (a document the page does not know: another device, or the cloud job, wrote it since the page loaded: the test's server has it)
 const snap = d => ({ exists: () => d != null, data: () => d == null ? undefined : JSON.parse(JSON.stringify(d)), metadata: { fromCache: false } });
 export const getDocFromServer = async ref => { await authReady(); window.__fsCalls.push('get ' + ref.path);
 // (while the document is listened to, the real SDK answers from the listener's view, at once and marked as from the server, also when that view is old)
 const heard = [...WATCH].find(w => w.path === ref.path && w.view !== undefined); if (heard) { await away(); const own = CACHE && pget()[ref.path]; return own ? { ...snap(own.body), metadata: { fromCache: false, hasPendingWrites: true } } : snap(heard.view); }
-await sleep(LAT); await away(); const d = await (FRESH ? server : lookup)(ref.path.split('/')); const own = CACHE && pget()[ref.path]; if (own) return { ...snap(own.body), metadata: { fromCache: false, hasPendingWrites: true } }; if (d != null) cput(ref.path, d); return snap(d); }; // (an unsent write is laid over the server's answer, as the real SDK does)
+await sleep(LAT); await away(); billed(1); const d = await (FRESH ? server : lookup)(ref.path.split('/')); const own = CACHE && pget()[ref.path]; if (own) return { ...snap(own.body), metadata: { fromCache: false, hasPendingWrites: true } }; if (d != null) cput(ref.path, d); return snap(d); }; // (an unsent write is laid over the server's answer, as the real SDK does)
 export const getDocFromCache = async ref => { await authReady(); window.__fsCalls.push('cget ' + ref.path); const d = cget()[ref.path]; if (d == null) { const e = new Error('Failed to get document from cache.'); e.code = 'unavailable'; throw e; } return { ...snap(d), metadata: { fromCache: true, hasPendingWrites: ref.path in pget() } }; };
-export const getDocsFromCache = async q => { await authReady(); window.__fsCalls.push('cdocs ' + q.path); await sleep(COPYLAT); const c = cget(), pre = q.path + '/'; const docs = Object.entries(c).filter(([p]) => p.startsWith(pre) && !p.slice(pre.length).includes('/')).map(([, d]) => d); return { docs: docs.map(d => ({ id: String(d.id), data: () => JSON.parse(JSON.stringify(d)) })), metadata: { fromCache: true } }; };
+export const getDocsFromCache = async q => { await authReady(); window.__fsCalls.push('cdocs ' + q.path); await sleep(COPYLAT); const c = cget(), pre = q.path + '/'; const docs = Object.entries(c).filter(([p]) => p.startsWith(pre) && !p.slice(pre.length).includes('/')); return { docs: docs.map(([p, d]) => ({ id: p.slice(pre.length), data: () => JSON.parse(JSON.stringify(d)) })), metadata: { fromCache: true } }; };
 export const getDoc = getDocFromServer;
-export const getDocsFromServer = async q => { const r = await getDocsServer(q); cputMany(r.docs.map(d => [q.path + '/' + d.id, d.data()])); return r; };
-const getDocsServer = async q => { await authReady(); window.__fsCalls.push('docs ' + q.path); await sleep(LAT); await away(); const name = q.path.split('/').pop(); const inn = q.cons.find(c => c.t === 'where' && c.op === 'in'); if (inn) { window.__fsCalls.push('docs ' + q.path + ' in ' + inn.v.length); const pp = q.path.split('/'); const got = await Promise.all(inn.v.map(id => lookup([...pp, id]))); return { docs: got.filter(Boolean).map(d => ({ id: String(d.id), data: () => JSON.parse(JSON.stringify(d)) })), metadata: { fromCache: false } }; } await need(name); let docs = Object.values(DB[name] || {}); for (const c of q.cons) if (c.t === 'where') docs = docs.filter(d => d[c.f] > c.v); docs.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)); for (const c of q.cons) if (c.t === 'lim') docs = docs.slice(0, c.n); return { docs: docs.map(d => ({ id: String(d.id), data: () => JSON.parse(JSON.stringify(d)) })), metadata: { fromCache: false } }; };
+const limbo = (q, docs) => { if (!CACHE || q.cons.some(c => c.op === 'in')) return; const c = cget(), pre = q.path + '/', have = new Set(docs.map(d => d.id)), lim = q.cons.find(x => x.t === 'lim'), end = lim && docs.length >= lim.n ? docs[docs.length - 1].data().id : null; let cut = false; for (const [p, d] of Object.entries(c)) { if (!p.startsWith(pre) || p.slice(pre.length).includes('/') || have.has(p.slice(pre.length)) || pget()[p]) continue; if (!q.cons.every(w => w.t !== 'where' || (w.op === '==' ? d[w.f] === w.v : w.op === '>=' ? d[w.f] >= w.v : d[w.f] > w.v))) continue; if (end !== null && !(d.id <= end)) continue; delete c[p]; cut = true; } if (cut) try { localStorage.setItem(CK, JSON.stringify(c)); } catch (e) { /* quota */ } };
+export const getDocsFromServer = async q => { const r = await getDocsServer(q); limbo(q, r.docs); cputMany(r.docs.map(d => [q.path + '/' + d.id, d.data()])); return r; };
+const getDocsServer = async q => { await authReady(); window.__fsCalls.push('docs ' + q.path); await sleep(LAT); await away(); const name = q.path.split('/').pop(); const inn = q.cons.find(c => c.t === 'where' && c.op === 'in'); if (inn) { window.__fsCalls.push('docs ' + q.path + ' in ' + inn.v.length); const pp = q.path.split('/'); const got = await Promise.all(inn.v.map(id => lookup([...pp, id]))); billed(got.filter(Boolean).length); return { docs: got.map((d, i) => [String(inn.v[i]), d]).filter(([, d]) => d).map(([id, d]) => ({ id, data: () => JSON.parse(JSON.stringify(d)) })), metadata: { fromCache: false } }; } await need(name); let docs = Object.entries(DB[name] || {}); for (const c of q.cons) if (c.t === 'where') docs = docs.filter(([, d]) => (c.op === '==' ? d[c.f] === c.v : c.op === '>=' ? d[c.f] >= c.v : d[c.f] > c.v)); if (q.cons.some(c => c.t === 'ob')) docs = docs.filter(([, d]) => d.id !== undefined); /* (a real orderBy leaves out documents without the field) */ docs.sort(([, a], [, b]) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)); for (const c of q.cons) if (c.t === 'lim') docs = docs.slice(0, c.n); billed(docs.length); return { docs: docs.map(([id, d]) => ({ id, data: () => JSON.parse(JSON.stringify(d)) })), metadata: { fromCache: false } }; };
 export const getDocs = getDocsFromServer;
-const keep = async (op, p, body) => { for (let i = 0; i < 100; i++) { try { return await fetch(FSURL + '/__' + op + '/' + (p.length === 4 ? (/^(cloud|coach)-/.test(p[3]) ? p[3] : 'meta') : p[4] + '/' + p[5]), { method: 'POST', body: JSON.stringify(body || null) }); } catch (e) { await sleep(300); } } }; // (a write that fails is sent again, as the real SDK does: the network may be back a moment after the page is told so) // (the test's server keeps the writes: a reload reads them)
+export const getCountFromServer = async q => { await authReady(); window.__fsCalls.push('count ' + q.path); await sleep(LAT); await away(); const name = q.path.split('/').pop(); await need(name); const n = Object.keys(DB[name] || {}).length; return { data: () => ({ count: n }) }; };
+const keep = async (op, p, body) => { for (let i = 0; i < 100; i++) { try { return await fetch(FSURL + '/__' + op + '/' + (p.length === 4 ? (/^(cloud|coach)-|~\\d+$/.test(p[3]) ? p[3] : 'meta') : p[4] + '/' + p[5]), { method: 'POST', body: JSON.stringify(body || null) }); } catch (e) { await sleep(300); } } }; // (a write that fails is sent again, as the real SDK does: the network may be back a moment after the page is told so) // (the test's server keeps the writes: a reload reads them)
 // the persistent cache also keeps the writes not yet sent: with ?fscache=1 a write is in the copy at once, outlives a reload and is sent when the network is back
 const PK = 'fakefs:pending';
 const pget = () => { try { return JSON.parse(localStorage.getItem(PK) || '{}'); } catch (e) { return {}; } };
 let pseq = 0;
 const pend = (path, body) => { if (!CACHE) return ''; const c = pget(), n = Date.now() + ':' + (++pseq); c[path] = { n, body }; try { localStorage.setItem(PK, JSON.stringify(c)); } catch (e) { /* quota */ } return n; };
 const sent = (path, n) => { if (!CACHE) return; const c = pget(); if (!c[path] || c[path].n !== n) return; delete c[path]; try { localStorage.setItem(PK, JSON.stringify(c)); } catch (e) { /* quota */ } };
-const send = async (path, body, n) => { while (window.__fsOffline) await sleep(50); const p = path.split('/'); if (body == null) { if (p.length > 4 && DB[p[4]]) delete DB[p[4]][p[5]]; window.__fsCalls.push('delete ' + path); await keep('del', p); } else { if (p.length === 4) { if (!/^coach-/.test(p[3])) DB.meta = body; } else (DB[p[4]] ||= {})[p[5]] = body; window.__fsCalls.push('set ' + path); await keep('set', p, body); } if (window.__fsAckLat) await sleep(window.__fsAckLat); sent(path, n); };
+const send = async (path, body, n) => { while (window.__fsOffline) await sleep(50); const p = path.split('/'); if (body == null) { if (p.length > 4 && DB[p[4]]) delete DB[p[4]][p[5]]; window.__fsCalls.push('delete ' + path); await keep('del', p); } else { if (p.length === 4) { if (!/^coach-|~\\d+$/.test(p[3])) DB.meta = body; } else (DB[p[4]] ||= {})[p[5]] = body; window.__fsCalls.push('set ' + path); await keep('set', p, body); } if (window.__fsAckLat) await sleep(window.__fsAckLat); sent(path, n); };
 // what the real SDK refuses, at once and on every try (checked against 10.12.2, 2026-12-23): undefined, a list in a list, an empty or __x__ field name
 const refuse = (x, at) => { const bad = m => { const e = new Error('Function setDoc() called with invalid data. ' + m + ' (found in ' + at + ')'); e.code = 'invalid-argument'; window.__fsRefused = [...(window.__fsRefused || []), e.message]; console.error('fake Firestore: ' + e.message); throw e; };
   if (x === undefined) bad('Unsupported field value: undefined'); if (Array.isArray(x)) { for (const y of x) { if (Array.isArray(y)) bad('Nested arrays are not supported'); refuse(y, at); } return; }
@@ -66,7 +70,7 @@ export const waitForPendingWrites = async () => { await authReady(); await Promi
 // window.__fsDeaf (a test sets it): no news from the server reaches the listener (a machine just woken, a poor link). __fsCalls: 'heard path' = one billed read
 const WATCH = new Set(), inflight = {};
 export const onSnapshot = (ref, options, next) => {
-  const p = ref.path.split('/'), at = FSURL + '/' + (p.length === 4 ? (/^coach-/.test(p[3]) ? p[3] : 'meta') : p[4] + '/' + encodeURIComponent(p[5])) + '.json';
+  const p = ref.path.split('/'), at = FSURL + '/' + (p.length === 4 ? (/^coach-|~\\d+$/.test(p[3]) ? p[3] : 'meta') : p[4] + '/' + encodeURIComponent(p[5])) + '.json';
   const w = { path: ref.path, on: true, view: undefined, emit: (d, fromCache, pending) => { if (!fromCache && !pending) w.view = d; if (w.on) next({ ...snap(d), metadata: { fromCache, hasPendingWrites: pending } }); } };
   WATCH.add(w);
   (async () => {
@@ -78,7 +82,7 @@ export const onSnapshot = (ref, options, next) => {
       else if (!window.__fsDeaf && !inflight[ref.path]) {
         try {
           const r = await fetch(at), t = r.ok ? await r.text() : 'null';
-          if (w.on && !window.__fsDeaf && !inflight[ref.path] && (!synced || t !== last)) { if (t !== last) { window.__fsCalls.push('heard ' + ref.path); last = t; const d = JSON.parse(t); if (d != null) cput(ref.path, d); } synced = true; w.emit(JSON.parse(t), false, false); }
+          if (w.on && !window.__fsDeaf && !inflight[ref.path] && (!synced || t !== last)) { if (t !== last) { window.__fsCalls.push('heard ' + ref.path); billed(1); last = t; const d = JSON.parse(t); if (d != null) cput(ref.path, d); } synced = true; w.emit(JSON.parse(t), false, false); }
         } catch (e) { /* asked again */ }
       }
       await sleep(150);
@@ -92,20 +96,20 @@ if (CACHE) { const left = Object.entries(pget()); if (left.length) track(authRea
 // A transaction, as the real one: it reads the server itself (never the listener's view or the local copy), commits only if what it read is still
 // there (else the function runs again), and leaves the local copy as it was. It fails offline.
 // window.__fsTxLost (a number, a test sets it): the next commits are made on the server, and their answer does not come back
-const server = async p => { const own = p.length === 6, meta = p.length === 4 && !/^(profiles$|(cloud|coach)-)/.test(p[3]); if (!own && !meta) return lookup(p); const r = await fetch(FSURL + '/' + (meta ? 'meta' : p[4] + '/' + encodeURIComponent(p[5])) + '.json'); return r.ok ? r.json() : null; };
+const server = async p => { const own = p.length === 6, meta = p.length === 4 && !/^(profiles$|(cloud|coach)-)|~\\d+$/.test(p[3]); if (!own && !meta) return lookup(p); const r = await fetch(FSURL + '/' + (meta ? 'meta' : p[4] + '/' + encodeURIComponent(p[5])) + '.json'); return r.ok ? r.json() : null; };
 const unavailable = () => Object.assign(new Error('Failed to commit: the client is offline.'), { code: 'unavailable' });
 export const runTransaction = async (fs, fn) => {
   await authReady();
   for (let i = 0; i < 5; i++) {
     await away(); const tx = [], read = {};
-    const r = await fn({ get: async ref => { window.__fsCalls.push('tget ' + ref.path); await sleep(LAT); const d = await server(ref.path.split('/')); read[ref.path] = JSON.stringify(d ?? null); return snap(d); }, set: (ref, body) => { refuse(body, ref.path); tx.push([ref, body]); } });
+    const r = await fn({ get: async ref => { window.__fsCalls.push('tget ' + ref.path); billed(1); await sleep(LAT); const d = await server(ref.path.split('/')); read[ref.path] = JSON.stringify(d ?? null); return snap(d); }, set: (ref, body) => { refuse(body, ref.path); tx.push([ref, body]); } });
     await away();
     let done = true;
     for (const [ref, body] of tx) {
-      const p = ref.path.split('/'), key = p.length === 4 ? (/^(cloud|coach)-/.test(p[3]) ? p[3] : 'meta') : p[4] + '/' + p[5];
+      const p = ref.path.split('/'), key = p.length === 4 ? (/^(cloud|coach)-|~\\d+$/.test(p[3]) ? p[3] : 'meta') : p[4] + '/' + p[5];
       const res = await fetch(FSURL + '/__cas/' + key, { method: 'POST', body: JSON.stringify({ was: read[ref.path] ?? null, body }) });
       if (res.status === 409) { done = false; break; }
-      if (p.length === 4) { if (!/^coach-/.test(p[3])) DB.meta = body; } else (DB[p[4]] ||= {})[p[5]] = body;
+      if (p.length === 4) { if (!/^coach-|~\\d+$/.test(p[3])) DB.meta = body; } else (DB[p[4]] ||= {})[p[5]] = body;
       window.__fsCalls.push('set ' + ref.path);
     }
     if (!done) continue;
@@ -133,7 +137,7 @@ export async function dbServer(n, db = null) {
   const data = db || buildDb(n);
   const srv = http.createServer((req, res) => {
     const h = { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' };
-    if (req.method === 'POST') { let t = ''; req.on('data', c => { t += c; }); req.on('end', () => { const [, op, a, b] = req.url.split('/'); const body = JSON.parse(t || 'null'), own = /^coach-/.test(a); // (own: a document by itself, like meta)
+    if (req.method === 'POST') { let t = ''; req.on('data', c => { t += c; }); req.on('end', () => { const [, op, a, b] = req.url.split('/').map(decodeURIComponent); const body = JSON.parse(t || 'null'), own = /^coach-|~\d+$/.test(a); // (own: a document by itself, like meta)
       // (__cas: a transaction's commit, made only if the document is still what it read)
       if (op === '__cas') { const now = JSON.stringify((a === 'meta' || own ? data[a] : (data[a] || {})[b]) ?? null); if (body.was !== null && now !== body.was) { res.writeHead(409, h); res.end('{}'); return; } if (a === 'meta' || own) data[a] = body.body; else (data[a] ||= {})[b] = body.body; }
       else if (op === '__set') { if (a === 'meta' || own) data[a] = body; else (data[a] ||= {})[b] = body; } else if (op === '__del' && data[a]) { if (b === undefined) delete data[a]; else delete data[a][b]; }

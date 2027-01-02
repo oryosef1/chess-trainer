@@ -147,7 +147,7 @@ test('the proofs of delivery stay small, and a device left alone keeps its lates
 });
 
 test('a backup brings no proofs of delivery with it: they speak of writes to the database it came from', async () => {
-  const data = () => ({ meta: { goal: 2, acks: { 'd.a': 5 }, dels: { gone: 6 } }, deck: { a: { id: 'a', due: 1, wt: 7 } } });
+  const data = () => ({ meta: { goal: 2, acks: { 'd.a': 5 }, dels: { gone: 6 } }, deck: { a: { id: 'a', due: '2027-01-01', wt: 7 } } });
   const proofs = d => ['acks', 'dels', 'wt'].filter(k => k in d);
   const S = await import(pathToFileURL(file).href + '?backup=memory');
   const got = S.importBackupMemory(data());

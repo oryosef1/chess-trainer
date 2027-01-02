@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const MG = await import('../js/merge.js'), PS = await import('../js/pagesize.js');
+const MG = await import('../js/merge.js'), PS = await import('../js/pagesize.js'), SH = await import('../js/shape.js');
 const names = [];
 const code = readFileSync(new URL('../js/store.js', import.meta.url), 'utf8')
   .replace("import * as fb from './fb.js';", '')
@@ -17,10 +17,11 @@ const make = new Function('__deps', 'fb', 'localStorage', 'performance', 'Messag
 const clone = x => structuredClone(x);
 const APP = 'users/u1/data/app';
 const card = { id: 'cards-t', kind: 'cards', tree: 't', __json: JSON.stringify({ id: 'cards-t', kind: 'cards', tree: 't', cards: { c1: { step: 2, line: [['e2e4', 'e7e5']] } } }), wt: 7, v: 1 };
+const game = { end: 1, color: 'w', san: [], ev: [] }; // (what a stored game cannot be without, js/shape.js)
 const DOCS = () => new Map(Object.entries({
   [APP]: { v: 1, hist: { day: { n: 3 } } },
-  [`${APP}/games/g1`]: { id: 'g1', san: ['e4', 'e5'], cls: { w: [{ best: 'd4' }] } }, // (no v: written before there was one)
-  [`${APP}/games/g2`]: { id: 'g2', v: 1, __json: JSON.stringify({ id: 'g2', evs: [[1, 2], [3]] }) },
+  [`${APP}/games/g1`]: { ...game, id: 'g1', san: ['e4', 'e5'], cls: { events: [], w: [{ best: 'd4' }] } }, // (no v: written before there was one)
+  [`${APP}/games/g2`]: { id: 'g2', v: 1, __json: JSON.stringify({ ...game, id: 'g2', evs: [[1, 2], [3]] }) },
   [`${APP}/reviews/g1`]: { id: 'g1', v: 1, seen: [1, 5] },
   [`${APP}/deck/cards-t`]: card,
   [`${APP}/deck/x`]: { id: 'x', v: 1, wt: 3, line: ['e2e4'] },
@@ -36,7 +37,7 @@ function world({ data = clone, perf = performance, channel = MessageChannel } = 
     return { doc: id => ref(`${path}/${id}`), where: (f, op, v) => coll(path, op === '>' ? v : after, size), orderBy: () => coll(path, after, size), limit: n => coll(path, after, n), get: get(false), getCached: get(true) };
   };
   const localStorage = { getItem: k => (local.has(k) ? local.get(k) : null), setItem: (k, v) => local.set(k, String(v)), removeItem: k => local.delete(k) };
-  const page = async () => { const s = make({ ...MG, ...PS }, { currentUser: async () => ({ uid: 'u1' }), db: { doc: ref } }, localStorage, perf, channel, later); assert.equal(await s.open(), 'db'); return s; };
+  const page = async () => { const s = make({ ...MG, ...PS, ...SH }, { currentUser: async () => ({ uid: 'u1' }), db: { doc: ref } }, localStorage, perf, channel, later); assert.equal(await s.open(), 'db'); return s; };
   return { docs, page, reads };
 }
 const byId = list => Object.fromEntries(list.map(d => [d.id, d]));
@@ -45,8 +46,8 @@ const spoil = x => { if (x && typeof x === 'object') { for (const k of Object.ke
 
 const check = all => {
   const games = byId(all.games), deck = byId(all.deck);
-  assert.deepEqual(games.g1, { id: 'g1', san: ['e4', 'e5'], cls: { w: [{ best: 'd4' }] }, v: 1 }); // a plain document, v filled in
-  assert.deepEqual(games.g2, { id: 'g2', evs: [[1, 2], [3]], v: 1 }); // kept as text (a list in a list), no v inside
+  assert.deepEqual(games.g1, { ...game, id: 'g1', san: ['e4', 'e5'], cls: { events: [], w: [{ best: 'd4' }] }, v: 1 }); // a plain document, v filled in
+  assert.deepEqual(games.g2, { ...game, id: 'g2', evs: [[1, 2], [3]], v: 1 }); // kept as text (a list in a list), no v inside
   assert.deepEqual(deck['cards-t'], { id: 'cards-t', kind: 'cards', tree: 't', cards: { c1: { step: 2, line: [['e2e4', 'e7e5']] } }, v: 1, wt: 7 }); // wt stands beside the text
   assert.equal(deck.x.wt, 3);
   assert.deepEqual(all.meta, { v: 1, hist: { day: { n: 3 } } });
@@ -96,7 +97,7 @@ test('a long collection is unpacked in slices, and every document arrives once, 
   let t = 0, turns = 0;
   class Channel extends MessageChannel { constructor() { super(); turns++; } }
   const w = world({ perf: { now: () => (t += 10) }, channel: Channel });
-  for (let i = 0; i < 100; i++) w.docs.set(`${APP}/games/h${String(i).padStart(3, '0')}`, { id: 'h' + String(i).padStart(3, '0'), v: 1 });
+  for (let i = 0; i < 100; i++) w.docs.set(`${APP}/games/h${String(i).padStart(3, '0')}`, { ...game, id: 'h' + String(i).padStart(3, '0'), v: 1 });
   const all = await (await w.page()).loadAll();
   assert.deepEqual(all.games.map(g => g.id), ['g1', 'g2', ...Array.from({ length: 100 }, (_, i) => 'h' + String(i).padStart(3, '0'))]);
   assert.ok(turns >= 20, `the page got ${turns} turns`);

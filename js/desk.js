@@ -15,10 +15,11 @@ export const ME_SUBS = ['spots', 'weeks', 'ratings', 'level', 'lines'];
 export const LISTS = { games: ['games'], me: ['me'] };
 
 // The list and the detail a route shows on a computer: { list: 'games' | 'me', detail: [route, ...args] | null } (null: the list's own default),
-// or null when the route is not one of them. A game's start and its full summary (game-<rid>-full) are details; a deep link into its step-through (game-<rid>-<ply>) is a board screen.
+// or null when the route is not one of them. An opening's page of Games (games-opening-<colour>-<name>), a game's start and its full summary (game-<rid>-full) are details; a deep link into its step-through (game-<rid>-<ply>) is a board screen.
 export function splitOf(hash) {
   const [name, ...args] = String(hash || '').replace(/^#/, '').split('-');
   if (name === 'games' && !args.length) return { list: 'games', detail: null };
+  if (name === 'games' && args.length === 3 && args[0] === 'opening' && args[1] && args[2]) return { list: 'games', detail: ['games', ...args] }; // an opening's page
   if (name === 'game' && args.length === 1 && args[0]) return { list: 'games', detail: ['game', args[0]] };
   if (name === 'game' && args.length === 2 && args[0] && args[1] === 'full') return { list: 'games', detail: ['game', args[0], 'full'] };
   if ((name === 'me' || name === 'progress') && !args.length) return { list: 'me', detail: null };
