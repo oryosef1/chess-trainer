@@ -179,7 +179,9 @@ export async function fixb({ url, browser }) {
     const heads = [];
     for (const lesson of ['openfiles', 'outposts', 'seventh', 'chains', 'breaks', 'isolated', 'storms']) {   // until a master position with a year has been seen and photographed
       if (heads.length >= 8 && await page.$('[data-shot-master]')) break;
-      await go(page, 'lesson-' + lesson, 900); await (await page.$('#start')).click(); await page.waitForTimeout(800);
+      // at most 2 new lessons a day (js/app.js vLesson), and a walk through one can finish it: this check reads headers, so the day's count starts again
+      await page.evaluate(() => { const d = window.__ct.S.meta.daily; if (d) d.lessonNew = 0; });
+      await go(page, 'lesson-' + lesson, 900); await page.click('#start'); await page.waitForTimeout(800);
       for (let k = 0; k < 8; k++) {
         const h = await page.evaluate(() => ({ sub: document.querySelector('.topbar small')?.textContent || '', prompt: document.querySelector('.panel .prompt + .note')?.textContent || '' }));
         heads.push(h);
