@@ -16,7 +16,7 @@ const play = (c, u) => { try { return c.move({ from: u.slice(0, 2), to: u.slice(
 const localDay = t => { const x = new Date(t); return `${x.getFullYear()}-${x.getMonth() + 1}-${x.getDate()}`; };
 
 export function makeFixer(d) {
-  let positions = null, book = null, sig = '', pending = null, running = false, version = 0;
+  let positions = null, book = null, sig = '', pending = null, running = false, version = 0, looked = 0; // (looked: positions checked in this visit)
   const tried = new Set(); // positions the engine could not answer for in this visit
   let memo = null; // the view, until something it reads changes
   const log = () => d.S.deck[LOG_ID] || { id: LOG_ID, kind: 'fixlog', last: 0, fixes: {}, said: {} };
@@ -149,8 +149,7 @@ export function makeFixer(d) {
     running = true;
     const before = tried.size;
     try {
-      let n = 0;
-      while (n < PER_VISIT) {
+      while (looked < PER_VISIT) {
         if (d.busy()) break;
         const next = F.candidates(positions, { book, checks: checks(), now: Date.now() }).find(c => !tried.has(c.key));
         if (!next) break;
@@ -160,7 +159,7 @@ export function makeFixer(d) {
         if (rec) {
           const doc = d.S.deck[CHECKS_ID] || { id: CHECKS_ID, kind: 'fixchk', last: 0, checks: {} };
           save(CHECKS_ID, { ...doc, last: Date.now(), checks: capChecks({ ...doc.checks, [next.key]: rec }) });
-          n++; d.changed();
+          looked++; d.changed();
         }
         await idleWait(400);
       }

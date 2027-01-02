@@ -63,7 +63,7 @@ devices entry by entry), so nothing is searched twice; a new move in a known pos
 ## Did it help
 
 The fix is noted (`fix-log`: the position, the move, the day). Later games that reach the position are counted: "Since you learned it:
-right 3 of 3 times". A costly move after the fix puts the card back to due and the fix back on the list.
+right 3 of 3 times". A move that loses 4 points or more after the fix puts the card back to due (once for that game) and the fix back on the list.
 
 ## Proof
 
