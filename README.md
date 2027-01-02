@@ -306,6 +306,19 @@ in the background (cache `tools/.ends-cache/`):
 Hebrew for a tree lives in `js/i18n-he-<tree>.js`, wired in `js/i18n-he.js`. New files also go in the `SHELL` list of `sw.js` (every release bumps `V` and is stamped: "The service worker" below).
 The Hebrew words are one list, `docs/he-glossary.md` (its banned words are code in `tests/he-glossary.mjs`, tested by `tests/he-glossary.test.mjs`). `js/i18n.js` isolates every move left-to-right (`isolateMoves`, with its `?` and `!`), keeps player names untouched (`nm()` in app.js: `<bdi data-notr>`) and makes the queen's predicate feminine (`queenFix`). A Hebrew string for an English singular that exists only for 1 ("⟦0⟧ new move") has no number: "מסע חדש אחד". `e2e/he.mjs` reads the phone screens in Hebrew with the private backup (`CT_HE_DUMP=<file>` writes every line for reading); every other e2e file's Hebrew sessions are watched too (`HE_WATCH`, printed by run.mjs).
 
+## The opening fixer
+
+What your games get wrong in the first 15 moves, and the right move (spec: `docs/specs/2027-01-02-opening-fixer.md`). Every position with you to move
+is joined across your games; a move is judged only after a search from that same position (the best move and the played one, never two
+neighbouring positions: most of what the stored evaluations suspect is not a fault). A fault is your own line forgotten, a position you keep
+getting wrong with no line there (a line is then added, as "Play X from now on" does), or a first choice you learned and do not play. Recent
+games weigh strongly, and a way you stopped playing is not taught. It shows as one card on top of Openings, the list (`#fixes`), one fix a day in
+Today, a line in the game review and on an opening's page in By opening, and "Since you learned it" afterwards (also in the week).
+`js/openfix.js` (the rules, pure; 3,000 games: read in slices, then a few ms), `js/openfixcheck.js` (the check, in the background), `js/fixer.js`
+(what is kept, the lesson), `js/fixui.js` (the screens), Hebrew `js/i18n-he-openfix.js`. Kept in the deck as `fix-checks` (at most 400 positions)
+and `fix-log`, merged between devices entry by entry. Tests: `tests/openfix*.test.mjs`, `e2e/openfix.mjs` (`CT_E2E=openfix`, `CT_ONLY=phone-he`
+for one variant). On `?dev` the background check runs only when a stand-in engine is given (`window.__ctFixSearch`).
+
 ## The day plan
 
 Today is four steps: Learn 1, rated games each reviewed straight after, Learn 2, one more game (specs: `docs/specs/2026-12-22-ui-plan.md`,
