@@ -496,6 +496,7 @@ const OPEN = makeOpenGames({ uid: uidNow, key: (uid = uidNow(), p = store.curren
 let coachPause = null; // the coach game on the screen: its clock as it stands now is kept (the page is hidden or left)
 store.onLeave(() => { if (coachPause) coachPause(); return OPEN.send(); });
 window.addEventListener('online', () => OPEN.send());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') OPEN.send(); });
 function forgetAccount() { PACE = null; try { for (const k of Object.keys(localStorage)) if (/^(ctCfg|ccUser|ctAt|ctOpp|ctKeep|ctPace):/.test(k)) localStorage.removeItem(k); localStorage.removeItem('ctUid'); } catch (e) { /* no storage */ } }
 // The one unfinished coach game kept for older versions: before another account is used here, it goes to its own account's record. No account known here
 // (an older version's sign-out left the game): it stays on this device alone until he goes on with it
@@ -994,22 +995,26 @@ function syncShow(t) {
 function holdAndSync(baseMeta, first, read) {
   S.metaBase = baseMeta; S.syncing = true;
   store.holdWrites(S.metaBase); // (the documents a stale copy could overwrite are written once the server's are merged in)
+  let next = null, askedAgain = false; // (askedAgain: back online or in front while a try was running)
   const done = srv => {
     try { if (srv) mergeServer(srv); else store.releaseWrites((coll, id, body) => body); } catch (e) { console.error('merge', e); return again({ code: 'merge', message: String(e && e.message) }); } // (the writes stay held, and on the device)
     if (srv) { S.behind = S.deckBehind = false; wholeAt = Date.now(); } // (all of it was read)
-    S.syncing = false; refreshTries = 0; refreshing = false; if (syncNote) syncShow(''); const noted = routed && noteCredit(); if (srv || noted) routeIdle();
+    clearTimeout(next); S.syncing = false; refreshTries = 0; refreshing = false; if (syncNote) syncShow(''); const noted = routed && noteCredit(); if (srv || noted) routeIdle();
     if (S.queue.some(x => x.otb)) pumpQueue(); // (a typed game still waiting that only the server had: no site's fetch would start it)
+    OPEN.send(); // (an unfinished game that could not go while the writes were held: else it waits a minute, js/coachopen.js RETRY_MS)
   };
   const again = e => {
     refreshing = false; refreshTries++;
     if (e && (e.code === 'permission-denied' || e.code === 'unauthenticated')) { syncShow(''); return; }
     syncShow('Not synced yet: using the copy on this device');
-    setTimeout(() => retryRefresh(), Math.min(30000, 3000 * 2 ** Math.min(refreshTries, 4)));
+    clearTimeout(next);
+    if (askedAgain) { askedAgain = false; retryRefresh(); return; }
+    next = setTimeout(() => retryRefresh(), Math.min(30000, 3000 * 2 ** Math.min(refreshTries, 4)));
   };
   refreshing = true;
   first().then(done, again);
-  S.refreshNow = () => { if (S.syncing && !refreshing) retryRefresh(); };
-  function retryRefresh() { if (!S.syncing || refreshing) return; refreshing = true; read().then(done, again); }
+  S.refreshNow = () => { if (refreshing) askedAgain = true; else retryRefresh(); };
+  function retryRefresh() { if (!S.syncing || refreshing) return; refreshing = true; askedAgain = false; read().then(done, again); }
 }
 // the start from this device's copy: the server's is already on its way
 function startRefresh(all, baseMeta) {

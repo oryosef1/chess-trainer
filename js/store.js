@@ -810,7 +810,7 @@ async function pump(key) {
   const wait = key === 'meta' && onDevice(key) && !q.now ? idleWait() : 0;
   q.paced = wait > 0;
   if (wait) { clearTimeout(q.timer); q.timer = setTimeout(() => pump(key), wait); wakeMeta(); return; }
-  q.running = true; q.now = false; clearTimeout(q.timer);
+  q.running = true; q.now = false; q.back = false; clearTimeout(q.timer);
   const body = q.body; q.body = null; emit();
   const inTx = key === 'meta' && !body.__delete && !!q.ref.transact && onDevice(key);
   if (key === 'meta' && !inTx) for (const h of hist) if (h.raw === body) h.sent = true;
@@ -846,10 +846,11 @@ async function pump(key) {
     if (!(inTx || q.ref.quiet || (e && e.quiet)) || !e || !e.code || fatal(e)) lastError = q.err = e;
     keep(key, q, body);
     q.tries++;
-    if (!fatal(e)) q.timer = setTimeout(() => pump(key), Math.min(60000, 2000 * 2 ** q.tries));
+    if (q.back) q.now = true; // (back online or in front while this try ran: the next one is now)
+    if (!fatal(e)) q.timer = setTimeout(() => pump(key), q.back ? 0 : Math.min(60000, 2000 * 2 ** q.tries));
   }
   q.running = false;
-  if (q.body && q.tries === 0) pump(key);
+  if (q.body && q.tries === 0) { if (q.back) q.now = true; pump(key); }
   if (!q.body && !q.running) queue.delete(key);
   if (key === 'meta') { wakeMeta(); for (const [k, o] of queue) if (k !== 'meta' && o.paced && o.body) pump(k); }
   emit();
@@ -874,9 +875,17 @@ function enqueue(key, ref, body, jr, n) {
   return Promise.resolve();
 }
 export function retryAll() { for (const [k, q] of queue) if (q.body && !q.running) { if (q.tries) q.now = true; q.tries = 0; pump(k); } } // (one that failed does not wait under the limit)
+// Back online, or back to the front: what is not in the account is tried at once, also what waits under the limit on writes nobody asked for, and a try
+// that is running now and fails is followed by another
+function cameBack() {
+  for (const q of queue.values()) if (q.running) q.back = true;
+  const m = queue.get('meta');
+  if (m && m.body) { m.now = true; clearTimeout(m.timer); }
+  retryAll();
+}
 if (typeof window !== 'undefined') {
-  window.addEventListener('online', retryAll);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') retryAll(); });
+  window.addEventListener('online', cameBack);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') cameBack(); });
 }
 // called at every write of a deck document to the database: the app stamps the settings, so that reading them alone tells another device that the
 // deck changed
