@@ -221,6 +221,32 @@ export async function showLine(root, { demo, start, moves, me, done = ['nx', 'Ne
   };
   await step(ucis.length ? 1 : 0);
 }
+// A line told at its stops (the opening fixer): the board plays the moves between two stops by itself, one each STOP_MS (with reduced motion it
+// jumps), and next and back go by stops. stops: [{ at (moves played), box (html under the board), draw() (arrows and marks) }], in order.
+export const STOP_MS = 700;
+export async function showStops(root, { demo, start, moves, me, stops, begin = 0, done, onDone, head = '', tail = '', state = 'show' }) { // state: the sheet's look (right, wrong, show)
+  const host = document.createElement('div'); host.id = 'sd'; host.hidden = true; q(root, '.bsay').appendChild(host);
+  const draw = demo(host, { start, moves, me, quiet: true });
+  const still = () => !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  let at = 0, turn = 0;
+  const go = async i => {
+    const s = stops[i], from = stops[at].at, mine = ++turn, more = i < stops.length - 1;
+    at = i;
+    const on = more ? ['shownext', 'Next'] : done;
+    // (a count only where there is more than one stop to go to)
+    bsSet(root, state, { msg: head, say: '', why: '', small: [stops.length > 2 ? `<span dir="ltr" data-notr>${i} / ${stops.length - 1}</span>` : '', tail].filter(Boolean).join(' · '), act: btns(['showback', 'Back', 'alt', i ? '' : ' disabled'], on) });
+    const why = q(root, '#why'); why.appendChild(host);
+    q(root, '#showback').onclick = () => i && go(i - 1);
+    q(root, `#${on[0]}`).onclick = () => (more ? go(i + 1) : onDone && onDone());
+    for (let k = from + 1; k < s.at && !still(); k++) { const t = Date.now(); await draw(k); await wait(Math.max(0, STOP_MS - (Date.now() - t))); if (turn !== mine || !host.isConnected) return; }
+    await draw(s.at);
+    if (turn !== mine || !host.isConnected) return;
+    why.insertAdjacentHTML('afterbegin', s.box); s.draw();
+  };
+  await draw(0);
+  await go(begin);
+}
 // the step back as a "..." row, beside the screen's own rows; null takes it away
 function backRow(root, label) {
   const sheet = q(root, '.tsheet'); if (!sheet) return;

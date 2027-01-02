@@ -78,6 +78,8 @@ import { openShare, closeShare, download, toast as shToast } from './pgnshare.js
 import { endCode, analysed, gameAna, boardAna } from './shareana.js';
 import * as OR from './openreset.js'; // starting an opening over (Openings, More)
 import * as OWN from './own.js'; // his own openings: changes and lines of his own, laid over a tree's lines
+import { makeFixer } from './fixer.js'; // the opening fixer (docs/specs/2027-01-02-opening-fixer.md)
+import * as FIXUI from './fixui.js';
 import * as LO from './learnown.js'; // learning them: the order, his notes, the engine on his moves
 import * as KM from './keepmove.js'; // a move he keeps playing becomes his line
 import { openingPgn } from './ownpgn.js'; // an opening's lines and notes as a PGN file
@@ -1873,7 +1875,7 @@ function route(nav, stay) {
   cleanup();
   if (nav) wantNames(); // (a page he went to, not a redraw)
   const h = location.hash.replace('#', '') || (S.meta.introDone || !configured() || !introReady() ? 'today' : 'intro-1');
-  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', rcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', weekly: 'today', rush: 'train', roast: 'me', rookend: 'train', rookc: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', evans: 'openings', evansline: 'openings', vienna: 'openings', viennaline: 'openings', qg: 'openings', qgline: 'openings', kid: 'openings', kidline: 'openings', choose: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today', first: 'today', addgame: 'games', dayplay: 'today', daydone: 'today', extras: 'me', puzzles: 'train', learn: 'train', structure: 'train', slow: 'train' };
+  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', rcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', weekly: 'today', rush: 'train', roast: 'me', rookend: 'train', rookc: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', evans: 'openings', evansline: 'openings', vienna: 'openings', viennaline: 'openings', qg: 'openings', qgline: 'openings', kid: 'openings', kidline: 'openings', choose: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', fixes: 'openings', fixer: 'openings', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today', first: 'today', addgame: 'games', dayplay: 'today', daydone: 'today', extras: 'me', puzzles: 'train', learn: 'train', structure: 'train', slow: 'train' };
   Object.assign(TAB, PERS_TABS);
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
   // Inside a step of Today's plan (S.fromPlan: its end says "Next in plan") is kept for the day, so a reload, or a phone that closed the app,
@@ -1892,7 +1894,7 @@ function route(nav, stay) {
   if (name !== 'fix' && name !== 'intro') S.introNext = null;   // the intro's "find better" detour ends when the intro or the fix screen is left
   if (HOLD_ROUTES.includes(name)) holdEngine();
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
-  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, weekly: vWeekly, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, qg: () => vTree(TREES.qg), qgline: vWhiteLine, kid: () => vTree(TREES.kid), kidline: vWhiteLine, choose: vChoose, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: vNajdorf, najline: vWhiteLine, evans: vEvans, vienna: vVienna, evansline: vWhiteLine, viennaline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: () => vPuzzles('tactics'), tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, first: vFirst, addgame: vAddGame, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => swapTo('#train'), structure: (a, b) => structUI().route(startsStruct(a, b), b), slow: () => SLOW.run() };
+  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, weekly: vWeekly, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, qg: () => vTree(TREES.qg), qgline: vWhiteLine, kid: () => vTree(TREES.kid), kidline: vWhiteLine, choose: vChoose, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: vNajdorf, najline: vWhiteLine, evans: vEvans, vienna: vVienna, evansline: vWhiteLine, viennaline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: () => vPuzzles('tactics'), tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, fixes: () => fixer.listScreen(), fixer: key => fixer.fixScreen(key), train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, first: vFirst, addgame: vAddGame, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => swapTo('#train'), structure: (a, b) => structUI().route(startsStruct(a, b), b), slow: () => SLOW.run() };
   Object.assign(views, PERSON.views);
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'evans', 'evansline', 'vienna', 'viennaline', 'qg', 'qgline', 'kid', 'kidline', 'choose', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
   else if ((name === 'evans' || name === 'vienna') ? !mayGambit() || TREES[name].notHis : (name === 'evansline' || name === 'viennaline') && TREES[name.slice(0, -4)].off) swapTo('#openings'); // (a gambit not started has its own page with the Start button, and no line pages)
@@ -2321,7 +2323,7 @@ function dayState() {
       // "Finishing a won game" is a long course: it belongs to Learn 2, never to the warm-up
       { id: 'convlesson', kind: 'convlesson', n: convLessonOpen() && !dl.convDone ? 1 : 0, href: '#lesson-finish-day' },
       ...(lsNext ? [{ id: 'lessonnew', kind: PL.lessonKind(lsNext), n: lsNewN, href: `#lesson-${lsNext.id}` }] : [])],
-    openings: [...(prepT && !prepReview ? [{ id: 'prepnew', kind: 'newmove', n: prepB.left, act: 'learn', tree: prepT.key }] : []),
+    openings: [...(hasRep() && fixer.todayKey() ? [{ id: 'fix', kind: 'fix', n: 1, act: 'fix' }] : []), ...(prepT && !prepReview ? [{ id: 'prepnew', kind: 'newmove', n: prepB.left, act: 'learn', tree: prepT.key }] : []),
       ...(prepReview && !dl.prepSpar ? [{ id: 'prepspar', kind: 'prepspar', n: 1, act: 'pspar' }] : []),
       ...(hasRep() ? [{ id: 'cards', kind: 'card', n: oD, act: 'cards' }] : []), ...(sparSc ? [{ id: 'spar', kind: 'spar', n: 3, act: 'spar' }] : []),
       ...(hasRep() ? [{ id: 'new', kind: 'newmove', n: newT ? treeBudget(newT).left : 0, act: 'learn', tree: newT ? newT.key : '' }] : [])],
@@ -2378,6 +2380,7 @@ function startEntry(e, X) {
   if (a.startsWith('fz:')) { const x = X.must.find(m => 'fz:' + m.key === a); if (x) x.task.start(); return; }
   if (a === 'skill') return skillStart(e.skill, true);
   if (a === 'cards') return reviewMoves();
+  if (a === 'fix') return go(`fixer-${fixer.todayKey()}`);
   if (a === 'learn') { const Tr = TREES[e.tree]; if (!Tr) return; if (treeDue(Tr).length) return reviewMoves({ treeKeys: [Tr.key] }); const P0 = treeNext(Tr); return P0 ? startLearn(P0) : go(Tr.route); }   // its due moves first, then its next line
   if (a === 'pspar') { if (X.prepRec) { dl.prepSpar = true; saveMeta(); prepSparStart(X.prepRec); } return; }
   if (a === 'spar') return sparStart(sparScope(X.sparSc.id) || X.sparSc, 'spar', { remember: false });
@@ -2950,8 +2953,9 @@ function vGamesOpening(color, slug, { waited = false } = {}) {
   };
   const shownNow = () => (S.opShown && S.opShown.page === page ? S.opShown.n : GU.PAGE);
   const list = () => gameList(games, shownNow(), lastGameUnreviewed() || oldGameToReview(), 'opmoregames');
+  const fx = fixer.openingFaults(games); // (checked faults say more than the plain repeated mistake)
   view.innerHTML = GU.openingPageHtml({ color, name: info.name, backLabel: trNow('Back'), sum, few: sum.counted < BO.SURE_N, sure: BO.SURE_N,
-    out: out && { state: BO.outState(out.cp), pawns: BO.pawns(out.cp), n: out.n }, slip: GU.slipHtml(slipView(slips)),
+    out: out && { state: BO.outState(out.cp), pawns: BO.pawns(out.cp), n: out.n }, slip: fx ? fx.html : GU.slipHtml(slipView(slips)),
     link: openingLink(color, info.key), variations: BO.variationsOf(games, tallyOpts()), otherOpen: S.opFold.has('vars'), games: list() });
   const root = view.querySelector('[data-page="gamesopening"]'), $r = sel => root.querySelector(sel);
   wireBackTo('games'); wireOpFolds(root);
@@ -2966,6 +2970,7 @@ function vGamesOpening(color, slug, { waited = false } = {}) {
     $r('#opboard').onclick = see; $r('#opsee').onclick = see;
     const p = $r('#p5go'); if (p) p.onclick = () => go(`games-practise-${page}`);
   };
+  if (fx) { const b = $r('#fxgo'); if (b) b.onclick = () => go(`fixer-${fx.first}`); return; }
   if (slips) return wireSlip(slips);
   const sid = SID;
   (async () => {
@@ -3378,6 +3383,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     // (a story cut short on the face stands whole under More, and so does what a Miss allows)
     const rest = [...(allowed ? [allowed] : []), ...lines.filter(l => l !== head && l !== under && l !== RT.deepNote && l !== d.mate), ...more.filter(l => l !== under && l !== d.mate)];
     el.innerHTML = oneP(head) + (under ? `<p class="rvbest">${esc(under)}</p>` : '') + (d.lines.includes(RT.deepNote) ? `<p class="note rvdeep">${esc(RT.deepNote)}</p>` : '')
+      + (L.color === me ? fixer.reviewNote(g, p) : '')
       + moreFold(`<div class="rvhead">${L.label ? lbIcon(L.label, '', p) : ''}<b>${esc(d.head)}</b></div>${vb.open}${rest.map(rvLine).join('')}${vb.sign}${d.swap ? `<p><button type="button" class="alt" id="swapprac">${esc(ST.practise)}</button></p>` : ''}${d.pun ? `<p><button type="button" class="alt" id="punprac">${esc(CT.practise)}</button></p>` : ''}${d.bc && d.bc.length ? `<p class="bcfinds">${d.bc.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : ''}${d.prep ? `<p class="thrprep">${esc(d.prep)}</p>` : ''}${d.thr ? `<p class="thrfinds">${esc(TT.revFinds)}</p><p><button type="button" class="alt" id="thrprac">${esc(TT.practise)}</button></p>` : ''}`);
     wireMoreFold(el);
     coachFig(el, PICS.faceOf(L.label, L.color === me)); // the face follows the moment, from his side (his opponent's blunder is his chance)
@@ -3874,6 +3880,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     dropBoard: () => { if (board) { board.destroy(); board = null; } }, board: () => board, demo: boardDemo,
     anaHere: fn => anaHere(() => { const a = fn(); return a && { ...a, src: rid }; }), // (the game's own moves keep its labels there)
     leftLine: () => (track ? leftOwnLine(g) : null), ownAsk,
+    fixNote: ply => { if (ply != null) return fixer.reviewNote(g, ply); for (let p = me === 'w' ? 0 : 1; p < Math.min(30, g.san.length); p += 2) { const t = fixer.reviewNote(g, p); if (t) return t; } return ''; },
     // Full game: the board at once, at the move on screen (its own address, so Back is the screen he left). Not analysed yet: the summary says so
     full: (at = 1, end = false) => {
       if (g.pending) return go(`game-${rid}-full`);
@@ -4762,8 +4769,11 @@ function vOpenings() {
   const ask = asked ? { id: asked.id, name: asked.name, date: shortDateL(new Date(asked.date + 'T12:00').getTime()) } : null;
   const away = prepsAll().filter(PR.isAway).map(p => ({ id: p.id, name: p.name }));
   const dueN = allDueN(), nl = nextLine(planTrees(), !!TREES.white.parked), next = nl && nl.P;
-  const main = dueN ? { id: 'opgo', label: reviewLabel(dueN) } : next ? { id: 'opgo', label: 'Learn the next line' } : null;
-  const quiet = dueN && next ? { id: 'oplearn', label: 'Learn the next line' } : null;
+  let main = dueN ? { id: 'opgo', label: reviewLabel(dueN) } : next ? { id: 'opgo', label: 'Learn the next line' } : null;
+  let quiet = dueN && next ? { id: 'oplearn', label: 'Learn the next line' } : null;
+  // things to fix from his games stand on top, with the page's main button (the review becomes the quiet one)
+  const fixes = fixer.cardHtml(), toFix = /id="fxgo"/.test(fixes);
+  if (toFix) { quiet = main; main = null; }
   const reason = dueN ? '' : next ? nextReason(next.name, nl.T.name, goalOf(next)) : textReason('Nothing to review today.'); // (with moves due the footer is the two buttons alone)
   const X = preps.length ? dayState().X : null, plines = X ? [X.prepNote, X.prepFull].filter(Boolean) : [];
   const mine = ownChanges().length;
@@ -4772,8 +4782,9 @@ function vOpenings() {
     ${resetRow(allTrees())}
     ${preps.length ? `<div class="list" id="prepcards">${preps.map(T => `<div data-prep="${T.key}"><a class="item" href="#${T.route}"><span class="optext"><b>${esc(T.name)}</b></span></a>${planSwitch(prepOn(T), `data-prep="${T.key}"`)}</div>`).join('')}</div>` : ''}
     <div class="list">${trRow({ href: '#spar', icon: 'swords', t: SPT.title, sub: SPT.entrySub }, GC.openings)}${spared('surprise') ? '' : trRow({ href: '#surprise', icon: 'spark', t: 'Opening surprises', sub: 'Moves outside your lines' }, GC.openings)}</div>`;
-  view.innerHTML = openingsHtml({ choose: SR.useStarter(S.meta), profileLabel: trNow('Profile'), notices: resetNotice(allTrees()) + plines.map(t => `<p class="note pnote">${esc(t)}</p>`).join(''), ask, away, awayOpen: opOpen().has('tab:away'), rows, gambits, gambitsLater: weakCoach(knownLevel() ?? myLevel()), preps: coming, main, quiet, reason, more, moreOpen: opOpen().has('tab:more'), scout: !spared('scout'), find: !spared('find') });
+  view.innerHTML = openingsHtml({ choose: SR.useStarter(S.meta), profileLabel: trNow('Profile'), notices: fixes + resetNotice(allTrees()) + plines.map(t => `<p class="note pnote">${esc(t)}</p>`).join(''), ask, away, awayOpen: opOpen().has('tab:away'), rows, gambits, gambitsLater: weakCoach(knownLevel() ?? myLevel()), preps: coming, main, quiet, reason, more, moreOpen: opOpen().has('tab:more'), scout: !spared('scout'), find: !spared('find') });
   keepOpen('tab');
+  fixer.wireCard(view); fixKick();
   if ($('#opreset')) $('#opreset').onclick = () => resetSheet(allTrees().map(T => T.key));
   if ($('#opundo')) $('#opundo').onclick = () => bringBack(S.opJust.keys);
   if ($('#ownlist')) $('#ownlist').onclick = () => ownList(() => { if (location.hash === '#openings') vOpenings(); });
@@ -5517,6 +5528,63 @@ function allLinesOf(T) {
   return [...base, ...Object.entries(doc.lines || {}).filter(([, e]) => e && e.m).map(([h, e]) => ({ id: `own-${T.key}-${h}`, moves: e.m })).filter(P => !have.has(P.id))];
 }
 /* ---- changing his own lines (js/own.js, js/ownui.js) ---- */
+/* ---- the opening fixer (js/fixer.js): what it needs of the app ---- */
+const DEV_PAGE = typeof location !== 'undefined' && location.hostname === 'localhost' && /[?&]dev\b/.test(location.search); // (no searches of its own in the e2e, unless one asks)
+const fixer = makeFixer({
+  get S() { return S; }, store, esc, tr: s => trNow(s), go, sid: () => SID, sfx, isAt: h => location.hash === '#' + h,
+  openings: () => loadOpenings(), games: () => S.games.filter(g => !g.coach && !g.pending), scoreOf: g => scoreG(g), isVoid: g => voidRes(g),
+  trees: () => activeTrees(), tree: k => TREES[k], learned: (key, id) => !!pieceItem({ id }),
+  show: html => { view.innerHTML = html; }, on: (sel, f) => { const b = $(sel); if (b) b.onclick = f; }, wireBack: home => wireBackTo(home),
+  // the background check waits while games are analysed, the page is hidden, the engine is out, or a board is open (a game against the
+  // computer, a lesson or a drill, a review, the analysis board)
+  busy: () => !!S.sync.running || !!S.queue.length || document.hidden || engine.crashed() || engine.holds() > 0 || !!inSession || !!ANA || ['play', 'analysis', 'game'].includes(curHash().split('-')[0]),
+  blocked: () => engine.crashed() || (!!S.sync.err && !S.sync.running && !!S.queue.length), // (no check in this visit)
+  engineUp: () => (typeof window.__ctFixSearch === 'function' ? null : engine.startBackground()),
+  search: (fen, o) => (typeof window.__ctFixSearch === 'function' ? window.__ctFixSearch(fen, o) : engine.search(fen, o)),
+  changed: () => { if (listPage(['today', 'openings', 'fixes'])) routeIdle(); },
+  ownOffer: (path, color) => ownOffer(path, color),
+  ownWrite: offer => { ownWrite(TREES[offer.key], d => OWN.record(d, offer, Date.now())); return { T: TREES[offer.key] }; },
+  demo: (el, o) => boardDemo(el, o),
+  // the moves of line P from ply `from` on are due today again
+  putDue: (T, P, from) => {
+    const reg = regOf(T), cards = cardsOf(T), today = localDate(), { pos } = CD.walkPiece(P);
+    let changed = false;
+    P.moves.split(' ').forEach((san, i) => { const id = i >= from && CD.cardIdAt(reg, pos[i], san), c = id && cards[id]; if (c && c.due > today) { c.due = today; changed = true; } });
+    if (changed) saveCards(T);
+  },
+  // one move missed again in a game after its fix
+  dueAt: (color, pos, san) => {
+    for (const T of activeTrees()) {
+      if (T.side !== color) continue;
+      const id = CD.cardIdAt(regOf(T), pos, san), c = id && cardsOf(T)[id];
+      if (c && c.due > localDate()) { c.due = localDate(); saveCards(T); }
+    }
+  },
+  lesson: (P, onDone) => runPieces([{ ...joinLesson(P), mode: 'learn' }], { onDone }),
+  board: (opening, color, fen, onMove) => {
+    enterSession();
+    view.innerHTML = bsHtml(topbar('Fix a move', { subHtml: opening ? `<bdi data-notr>${esc(opening)}</bdi>` : '', close: 'openings' }));
+    board = new Board($('#b'), { fen, orientation: color, onMove });
+    return { board, root: view, set: (state, o) => bsSet(view, state, o), btns };
+  },
+  result: (...a) => resultScreen(...a),
+  hook: x => { if (window.__ct) window.__ct.fixOne = x; },
+});
+let fixKicked = null;
+// games came in, or the app started: find again, put a move missed again back to due, then check in the background
+function fixKick() {
+  fixKicked ||= (async () => {
+    try {
+      await idleWait(1500);
+      if (await fixer.refresh() && listPage(['today', 'openings', 'fixes'])) routeIdle();
+      fixer.afterGames();
+    } finally { fixKicked = null; }
+    if (!DEV_PAGE || window.__ctFixSearch) await fixer.run(); // (one run at a time; the e2e ask for it, with a stand-in engine or `true`)
+  })();
+  return fixKicked;
+}
+// back on screen, or out of a board: a check that had to wait goes on
+for (const [at, e] of [[document, 'visibilitychange'], [window, 'hashchange'], [window, 'popstate']]) at.addEventListener(e, () => { idleWait(1500).then(() => fixer.resume()); });
 // what keeping the moves `path` (SAN from the start), looked at from `color`, would change in his lines: OWN.propose, or null
 function ownOffer(path, color) {
   if (!hasRep() || !path.length) return null;
@@ -6270,6 +6338,7 @@ function dropCoachNotes() {
 }
 function caroCheckGames() {
   if (dropCoachNotes()) saveMeta();
+  fixKick(); // (the opening fixer reads the games too)
   if (!hasRep()) return;
   const flagged = new Set(S.meta.caroFlag || []); let changed = false;
   // once: notes for his games of the last 14 days that were already imported (nothing is graded again, the flag is ignored)
@@ -8566,7 +8635,7 @@ function vWeek() {
     <section class="card" id="wk-blunders"><h2>Blunders</h2><div class="stat"><div><b class="num" data-st="week-bpg">${f(a.perGame)}</b>a game this week</div><div><b class="num" data-st="prev-bpg">${f(b.perGame)}</b>a game last week</div></div>
       <p class="note wkfacts"><span>losses reviewed</span> <b data-st="week-reviewed">${a.losses ? `${a.reviewed}/${a.losses}` : '–'}</b> · <span>blunder-free games</span> <b data-st="week-clean">${a.clean}</b></p>
       ${better ? `<p class="note vsrow up">Better: <b>${esc(better.name)}</b> (${better.rate.toFixed(2)} a game, usually ${better.base.toFixed(2)}).</p>` : ''}${worse ? `<p class="note vsrow down">Worse: <b>${esc(worse.name)}</b> (${worse.rate.toFixed(2)} a game, usually ${worse.base.toFixed(2)}).</p>` : ''}</section>
-    <section class="card" id="wk-training"><h2>Training this week</h2><div class="stat"><div><b class="num">${days.filter(([, x]) => Object.entries(x).some(([k2, v]) => k2 !== 'date' && typeof v === 'number' && v > 0)).length + trainedToday}</b>days trained</div><div><b class="num">${sum('puzzles')}</b>puzzles</div></div><div class="stat"><div><b class="num">${learned}</b>new lines and lessons</div><div><b class="num">${sum('lesson')}</b>lessons played</div></div></section>
+    <section class="card" id="wk-training"><h2>Training this week</h2><div class="stat"><div><b class="num">${days.filter(([, x]) => Object.entries(x).some(([k2, v]) => k2 !== 'date' && typeof v === 'number' && v > 0)).length + trainedToday}</b>days trained</div><div><b class="num">${sum('puzzles')}</b>puzzles</div></div><div class="stat"><div><b class="num">${learned}</b>new lines and lessons</div><div><b class="num">${sum('lesson')}</b>lessons played</div></div>${(x => (x ? `<p class="note" id="wk-fixes">${FIXUI.sinceText(x)}</p>` : ''))(fixer.since(a.from))}</section>
     ${m.length ? focusCard(m, 'wk-focus') : `<section class="card" id="wk-focus"><h2>${esc(SX.FOCUS_TITLE)}</h2><p>Keep the routine: Today's plan every day, and review every loss before the next game.</p></section>`}`;
   wireFocus(m);
 }
@@ -14867,7 +14936,7 @@ async function bootWarm(rep, url) {
   warmStop = true; route();
   window.dispatchEvent(new Event('ct-ready')); // the first screen is up: index.html registers the service worker once the page is idle
   warmSoon(() => coreFiles(offlineNeeds())); // once it controls the page: what the core pages need offline (js/warm.js)
-  idleWait(3000).then(() => engine.allowBackground()); // background work may start the engine now (a full engine not yet downloaded still waits for a screen)
+  idleWait(3000).then(() => { engine.allowBackground(); fixKick(); }); // background work may start the engine now (a full engine not yet downloaded still waits for a screen)
   // the puzzles (4 MB; Today's plan, drill A and the tactics use them every day) are read once the page is idle, in slices, so the first
   // drill that needs them finds them ready (on the database; memory mode, localhost ?dev, keeps its tests as they were)
   if (store.storageMode() === 'db') setTimeout(() => idleWait(5000).then(() => PZ.load(null, { background: true })).catch(() => {}), 5000);

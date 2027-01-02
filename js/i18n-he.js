@@ -31,6 +31,7 @@ import { HE_FXLEARN } from './i18n-he-fxlearn.js';
 import { HE_FXHE } from './i18n-he-fxhe.js';
 import { HE_BINI } from './i18n-he-bini.js';
 import { HE_OPENING } from './i18n-he-opening.js';
+import { HE_OPENFIX } from './i18n-he-openfix.js';
 import { HE_TRUTH } from './i18n-he-truth.js';
 import { HE_LOOKS } from './i18n-he-looks.js';
 import { HE_RANK } from './i18n-he-rank.js';
@@ -156,7 +157,7 @@ S['Key moments'] = 'רגעים חשובים';
 S['Start position'] = 'עמדת פתיחה';
 S['Open the line'] = 'פתח את הווריאנט';
 S['You left your line with ⟦0⟧. The line goes ⟦1⟧.'] = 'יצאת מהווריאנט שלך עם ⟦0⟧. הווריאנט ממשיך ⟦1⟧.';
-Object.assign(S, HE_BSCREEN, HE_LESSONS, HE_CARO, HE_DTREE, HE_WHITE, HE_DRAGON, HE_CARO2, HE_GRUNFELD, HE_DTREE2, HE_WHITE2, HE_UI, HE_CARDS, HE_FIXA, HE_FIXB, HE_EXPLAIN, HE_PLAN, HE_CALC, HE_SWAP, HE_CONV, HE_SYNC, HE_REVIEW, HE_RVLINES, HE_PGN, HE_ROAST, HE_FXLEARN, HE_FXHE, HE_BINI, HE_ROAST, HE_LOOKS, HE_RANK, HE_OPENING, HE_SPAR, HE_BLIND, HE_SLOWPZ, HE_SETUP, HE_OTB);
+Object.assign(S, HE_BSCREEN, HE_LESSONS, HE_CARO, HE_DTREE, HE_WHITE, HE_DRAGON, HE_CARO2, HE_GRUNFELD, HE_DTREE2, HE_WHITE2, HE_UI, HE_CARDS, HE_FIXA, HE_FIXB, HE_EXPLAIN, HE_PLAN, HE_CALC, HE_SWAP, HE_CONV, HE_SYNC, HE_REVIEW, HE_RVLINES, HE_PGN, HE_ROAST, HE_FXLEARN, HE_FXHE, HE_BINI, HE_ROAST, HE_LOOKS, HE_RANK, HE_OPENING, HE_SPAR, HE_BLIND, HE_SLOWPZ, HE_SETUP, HE_OTB, HE_OPENFIX);
 Object.assign(S, HE_TRUTH);
 Object.assign(S, HE_FIXUX); // the UX fixes of 2026-12-17 (the break banner on Today)
 Object.assign(S, HE_FACTS); // the content review fixes (js/trade.js and the coach's absolute words): after the older files, so a corrected sentence wins

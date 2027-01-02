@@ -17,9 +17,10 @@ import { dress, namesVersion } from './ownname.js';
 export { setOpenings } from './ownname.js';
 
 export const ownId = key => 'own-' + key;
-// the documents of his own openings: the changes and lines, the notes of his files and the moves the engine has looked at (js/learnown.js).
-// All are merged entry by entry and written as one text
-export const isOwnDoc = d => !!d && (d.kind === 'own' || d.kind === 'ownnote' || d.kind === 'ownseen');
+// the documents of his own openings: the changes and lines, the notes of his files and the moves the engine has looked at (js/learnown.js), and
+// the opening fixer's checks and fixes (js/fixer.js). All are merged entry by entry and written as one text
+const MAPS = { own: ['lines', 'ans', 'acc', 'keep', 'picks'], ownnote: [], ownseen: ['checks'], fixchk: ['checks'], fixlog: ['fixes', 'said'] };
+export const isOwnDoc = d => !!d && Object.hasOwn(MAPS, d.kind);
 export const emptyDoc = id => ({ id, kind: 'own', last: 0, lines: {}, ans: {} });
 export const lineKey = m => `${fnv(m)}-${m.split(' ').length.toString(36)}`;
 const num = x => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
@@ -635,17 +636,23 @@ function canon(x) { return JSON.stringify(sorted(x)); }
 const later = (x, y) => (!x ? y : !y ? x : num(x.at) !== num(y.at) ? (num(x.at) > num(y.at) ? x : y) : canon(x) >= canon(y) ? x : y);
 // what a document says, apart from its write's number and the schema's (js/store.js)
 const said = x => canon({ ...x, wt: undefined, v: undefined });
+const CHECKS_CAP = 400; // the opening fixer's checks that are kept, the newest ones (js/fixer.js; also after two devices' are joined)
+export function capChecks(checks, cap = CHECKS_CAP) {
+  const e = Object.entries(checks);
+  return e.length <= cap ? checks : Object.fromEntries(e.sort((a, b) => (b[1].at || 0) - (a[1].at || 0) || (a[0] < b[0] ? -1 : 1)).slice(0, cap));
+}
 // Entry by entry. -> `a` or `b` itself when that side already has everything, else a new document
 export function mergeOwn(a, b) {
   if (!a) return b;
   if (!b) return a;
   const top = num(a.last) !== num(b.last) ? (num(a.last) > num(b.last) ? a : b) : said(a) >= said(b) ? a : b;
   const out = { ...(top === a ? b : a), ...top, last: Math.max(num(a.last), num(b.last)) };
-  for (const f of top.kind === 'ownnote' ? [] : top.kind === 'ownseen' ? ['checks'] : ['lines', 'ans', 'acc', 'keep', 'picks']) {
+  for (const f of MAPS[top.kind] || MAPS.own) {
     if ((f === 'acc' || f === 'keep' || f === 'picks') && !a[f] && !b[f]) continue;
     out[f] = {};
     for (const k of new Set([...Object.keys(a[f] || {}), ...Object.keys(b[f] || {})])) out[f][k] = later((a[f] || {})[k], (b[f] || {})[k]);
   }
+  if (top.kind === 'fixchk') out.checks = capChecks(out.checks);
   if (top.kind === 'ownnote') { // (notes keep every import that brought them, and a size a database takes: js/learnown.js)
     const n = mergeNotes(a, b);
     out.notes = n.notes;

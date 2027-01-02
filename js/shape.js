@@ -80,7 +80,7 @@ function cards(d, name) {
 }
 // his own openings are merged entry by entry in a transaction that keeps what the server has (js/own.js mergeOwn): a bad entry is left out of what
 // is used, and what was there is handed back (`kept`) for the write to keep beside the rest
-const OWN_MAPS = { own: 'lines ans acc keep picks', ownnote: 'notes', ownseen: 'checks' };
+const OWN_MAPS = { own: 'lines ans acc keep picks', ownnote: 'notes', ownseen: 'checks', fixchk: 'checks', fixlog: 'fixes said' };
 function own(d, name) {
   if (d.id !== name) return NOTHING;
   const kept = {};
