@@ -220,6 +220,8 @@ test('not worth teaching: right the last two times, or one slip in four visits o
   assert.equal(run([at('Bc4', 1), at('Bc4', 2), at('Qe2', 3), at('Qe2', 4)], { checks: c }).length, 0);
   // right only the last time: still taught
   assert.equal(run([at('Bc4', 1), at('Qe2', 2), at('Qe2', 3)], { checks: c }).length, 1);
+  // a near miss the last two times does not show that the move is known
+  assert.equal(run([at('d3', 1), at('d3', 2), at('Qe2', 3), at('Qe2', 4)], { checks: checks([AT, { ...BADCP, d3: 0 }]) }).length, 1);
   // one slip in four visits (his line's move forgotten once)
   assert.equal(run([at('Qe2', 1), at('Bc4', 2), at('Bc4', 3), at('Bc4', 4)], { trees, checks: c }).length, 0);
   assert.equal(run([at('Qe2', 1), at('Bc4', 2), at('Bc4', 3)], { trees, checks: c }).length, 1, 'one in three is no slip yet');
