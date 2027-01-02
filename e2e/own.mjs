@@ -255,6 +255,8 @@ export async function own({ url, browser }) {
       try {
         A = await open(url); B = await open(url);
         const T0 = await A.tree('white'), sans = T0.lines[0].moves.split(' '), all = T0.lines.map(x => x.moves);
+        // "Play ... from now on" is offered on the board only for a line of his (docs/specs/2027-01-01-first-run.md): he has learned this one
+        await A.page.evaluate(id => { const c = window.__ct, item = { id: 'k-' + id, kind: 'caro2', piece: id, due: '2030-01-01', step: 1, reps: 1, lapses: 0, learnedAt: Date.now(), last: Date.now() }; c.S.deck[item.id] = item; return c.store.put('deck', item.id, item); }, T0.lines[0].id);
         const changed = [...sans.slice(0, 4), freeMove(sans.slice(0, 4), all)];
         const reply = freeMove(sans.slice(0, 3), all), addedPath = [...sans.slice(0, 3), reply, freeMove([...sans.slice(0, 3), reply], all)];
         await board(A, changed);

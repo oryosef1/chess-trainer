@@ -104,6 +104,10 @@ export async function uirules({ url, browser: given } = {}) {
     const play = u => u[4] ? page.evaluate(([f, t, pr]) => { const tb = window.__tb, m = tb.chess.move({ from: f, to: t, promotion: pr }); tb.onMove(m.lan, m.san, m); }, [u.slice(0, 2), u.slice(2, 4), u[4]]) : tap(u);
     // a quiet legal move that is none of these, and no promotion (a tap on one opens the piece picker and waits there: puzzle 9lPLL, 2026-12-22)
     const other = not => page.evaluate(not => { const ms = window.__tb.chess.moves({ verbose: true }).filter(m => !m.promotion); return (ms.find(m => !not.includes(m.lan) && !m.captured && !/[+#]/.test(m.san)) || ms.find(m => !not.includes(m.lan))).lan; }, not);
+    // a move the opening screens cannot call good: it leaves a piece or pawn to be taken for nothing (a quiet move may be as good as the line's, e.g. 1...Nc6)
+    const blunder = async not => (await page.evaluate(not => { const c = window.__tb.chess, me = c.turn(), him = me === 'w' ? 'b' : 'w';
+      const hung = c.moves({ verbose: true }).find(m => { if (m.promotion || m.captured || /[+#]/.test(m.san) || not.includes(m.lan)) return false; c.move(m.san); const yes = c.isAttacked(m.to, him) && !c.isAttacked(m.to, me); c.undo(); return yes; });
+      return hung ? hung.lan : null; }, not)) || other(not);
     const run = async (label, fn) => {
       screen = label; boards = null;
       try { await fn(); } catch (e) { const id = await page.evaluate(() => document.body.dataset.puzzle || '').catch(() => ''); fail(label, 'did not run: ' + e.message.split('\n')[0] + (id ? ` (puzzle ${id})` : '')); if (process.env.CT_SHOTS) await page.screenshot({ path: `${process.env.CT_SHOTS}/${dev}-${label}-fail.png` }); }
@@ -296,8 +300,8 @@ export async function uirules({ url, browser: given } = {}) {
       await run('line', async () => {
         await go('caro'); await page.click('#rev'); await ready('#hint'); await state('ask', false);
         const good = await lineMove('run');
-        await tap(await other([good])); await has('#retry'); await ready(); await state('wrong');
-        await tap(await other([good])); await has('#say'); await sleep(900); await state('shown');
+        await tap(await blunder([good])); await has('#retry'); await ready(); await state('wrong');
+        await tap(await blunder([good])); await has('#say'); await sleep(900); await state('shown');
         await tap(good); await sleep(1500); if (await page.$('#nx')) await state('right');
       });
 
