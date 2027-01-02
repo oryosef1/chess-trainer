@@ -69,13 +69,23 @@ export function shapeLine(fenAfter, uci, me) {
   return '';
 }
 
+// The better line's own answer is the same move: what it threatens there (threatFact), or null. Where it threatens the same, the move made
+// did not give it to him. `best`: the best line before the move (uci), `reply`: his answer after the move made.
+export function afterBestToo(fenBefore, best, reply, me) {
+  if (!best || !reply || !best[1] || !sameMove(best[1], reply)) return null;
+  const c = new Chess(fenBefore); if (!play(c, best[0])) return null;
+  const now = c.fen(), d = new Chess(now), m = play(d, reply);
+  return m && seeGain(d.fen(), m.to) < 1 ? threatFact(now, reply, me) : null; // (where his man would be taken there, it is not the same answer)
+}
+
 // A sentence about what a move does is said of the move on the board. Said of the move that was NOT played, it has to say so first,
 // else "d6 attacks his knight" is read with the pawn still on d5. Same words as js/keyrev.js betterSay (translated in js/i18n.js).
 export const betterWas = (san, say) => (say.startsWith(san + ' ') ? `Better was ${san}: it${say.slice(san.length)}` : say);
 
 // What the better move `best` does that can be seen on the board (beyond what it takes, checks, hits and pins: explainBetter says those).
-// `played`: the move made instead (uci, or null): a fact it shares is not why the other one is better. -> one sentence that names `best`, or ''.
-export function betterFact(fen, best, played = null) {
+// `played`: the move made instead (uci, or null): a fact it shares is not why the other one is better. `line`: his best line after that move:
+// with it, a piece of mine is said to be saved or defended only when he takes it there. -> one sentence that names `best`, or ''.
+export function betterFact(fen, best, played = null, line = null) {
   const c = new Chess(fen), me = c.turn(), mv = play(c, best);
   if (!mv || c.isCheckmate()) return '';
   const after = c.fen(), d = new Chess(fen), other = played ? play(d, played) : null, otherFen = other ? d.fen() : null;
@@ -83,6 +93,18 @@ export function betterFact(fen, best, played = null) {
   const trap = trapped(fen, best); // (proved with every answer played out, so also when the moving piece can be taken)
   if (trap && !(other && trapped(fen, played)?.square === trap.square)) return trap.pinned ? `${mv.san} pins his ${PIECE_NAME[trap.piece]} on ${trap.square} to his king.` : `${mv.san} traps his ${PIECE_NAME[trap.piece]} on ${trap.square}.`;
   if (mv.piece !== 'k' && seeGain(after, mv.to) >= 1) return ''; // it can be taken: what else it does is not the point
+  // it wins a man that was simply there: that is the point, not what else it does
+  if (mv.captured && VAL[mv.captured] > 1 && !mv.promotion && seeGain(fen, mv.to) >= VAL[mv.captured] && !(other && other.to === mv.to)) return `${mv.san} takes his ${PIECE_NAME[mv.captured]}.`;
+  // does he take the piece of mine on `sq` early in his line after the move made? (it may move on before he does)
+  const lost = sq => {
+    if (!line || !otherFen) return true;
+    const b = new Chess(otherFen); let at = sq;
+    for (let i = 0; i < Math.min(line.length, 5); i++) {
+      const m = play(b, line[i]); if (!m) return false;
+      if (m.color === me) { if (m.from === at) at = m.to; } else if (m.captured && m.to === at) return true;
+    }
+    return false;
+  };
   // a piece of mine that was about to be lost, safe after the better move and still not after the other one
   const start = new Chess(fen);
   const loose = pieces(start).filter(p => p.color === me && p.type !== 'k' && seeGain(fen, p.square) >= (p.type === 'p' ? 1 : 2))
@@ -91,12 +113,13 @@ export function betterFact(fen, best, played = null) {
     const at = m => (m && m.from === p.square ? m.to : p.square), now = at(mv), then = at(other);
     if (seeGain(after, now) >= 1) continue;
     if (otherFen) { const q = new Chess(otherFen).get(then); if (!q || q.color !== me || seeGain(otherFen, then) < 1) continue; }
+    if (!lost(then)) continue;
     return mv.from === p.square ? `${mv.san} moves your ${PIECE_NAME[p.type]} out of danger.` : `${mv.san} keeps your ${PIECE_NAME[p.type]} on ${p.square} safe.`;
   }
   const him = me === 'w' ? 'b' : 'w';
   // what the move made leaves for him to win (a piece neither move touched) and this one does not, though he hits it here too
   const kept = !other ? null : pieces(c).filter(p => p.color === me && p.type !== 'k' && ![mv.to, other.from, other.to].includes(p.square)
-    && d.get(p.square)?.type === p.type && d.get(p.square).color === me && c.attackers(p.square, him).length && seeGain(after, p.square) < 1 && seeGain(otherFen, p.square) >= 1)
+    && d.get(p.square)?.type === p.type && d.get(p.square).color === me && c.attackers(p.square, him).length && seeGain(after, p.square) < 1 && seeGain(otherFen, p.square) >= 1 && lost(p.square))
     .sort((a, b) => VAL[b.type] - VAL[a.type])[0];
   if (kept) return `${mv.san} keeps your ${PIECE_NAME[kept.type]} on ${kept.square} defended.`;
   if (castles(mv)) return other && castles(other) ? '' : `${mv.san} takes your king out of the centre.`;
@@ -124,7 +147,7 @@ export function betterFact(fen, best, played = null) {
   const before = 'nbrq'.includes(mv.piece) && !start.inCheck() && !c.attackers(mv.to, him).length && nullMoveFen(fen);
   const hunter = !before || (other && (other.from === mv.from || !d.attackers(mv.from, him).length)) ? null
     : new Chess(before).moves({ verbose: true }).filter(m => m.to === mv.from && m.captured).sort((a, b) => VAL[a.piece] - VAL[b.piece])[0];
-  if (hunter) return `${mv.san} moves your ${PIECE_NAME[mv.piece]} away from his ${PIECE_NAME[hunter.piece]}.`;
+  if (hunter && lost(mv.from)) return `${mv.san} moves your ${PIECE_NAME[mv.piece]} away from his ${PIECE_NAME[hunter.piece]}.`;
   const weak = threat(true);
   if (weak) return `${mv.san} attacks his pawn on ${weak.square}.`;
   // a piece of mine he attacks, with no more defenders than attackers, gets one more: proved by taking back after his capture
@@ -134,7 +157,7 @@ export function betterFact(fen, best, played = null) {
     .sort((a, b) => VAL[b.type] - VAL[a.type])
     .find(p => { const e = new Chess(after), take = e.moves({ verbose: true }).filter(m => m.to === p.square && m.captured).sort((a, b) => VAL[a.piece] - VAL[b.piece])[0];
       return !!take && !!e.move(take.san) && e.moves({ verbose: true }).some(m => m.from === mv.to && m.to === p.square); });
-  if (held) return `${mv.san} adds a defender to your ${PIECE_NAME[held.type]} on ${held.square}.`;
+  if (held && lost(other && other.from === held.square ? other.to : held.square)) return `${mv.san} adds a defender to your ${PIECE_NAME[held.type]} on ${held.square}.`;
   // the king on its own back rank with nowhere to step forward, and he still has a rook or a queen: the move opens a square
   const boxed = b => { const k = pieces(b).find(p => p.type === 'k' && p.color === me).square; return relRank(k, me) === 1 && ![-1, 0, 1].some(x => {
     const f = String.fromCharCode(k.charCodeAt(0) + x), sq = f + (me === 'w' ? 2 : 7); return f >= 'a' && f <= 'h' && b.get(sq)?.color !== me && !b.attackers(sq, him).length; }); };

@@ -21,6 +21,10 @@ export const BANNED = [
   [/מהספר|מספר הפתיחות|מסע הספר|נשאר בהכנה/, 'in book is בתיאוריה / מהתיאוריה (הכנה is Prep only)'],
   [/אמנים/, 'master games are משחקי מאסטרים'],
   [/לא מדויק(?! מ)/, 'the label is אי־דיוק'],
+  // "מפגר" said of a person is an insult ("retarded"): it is only ever the backward pawn ("רגלי מפגר")
+  [/(?<![א-ת])(?<!רגלי |⟦\d⟧ )[והש]{0,2}מפגר/, 'behind in development is "נשאר מאחור בפיתוח" / "הפיתוח מתעכב"; מפגר is only the backward pawn'],
+  [/(?<![א-ת])[ובלכשמ]{0,2}הוריאנט/, 'after ה the word is written with two vavs: הווריאנט'],
+  [/החלקה (?:עמדתית|מוקדמת|בסיום|בלחץ)/, 'a slip in play is טעות, not החלקה'],
   [/ב־\u2066?(?:⟦\d⟧|[a-h][1-8])\u2069? של[וך](?![א-ת])/, 'whose piece comes before the square: "ה... שלך ב־e4", never "ב־e4 שלך"'],
 ];
 // a number written as a digit next to a noun that must be plural / singular: "1 טעויות", "3 טעות", "2 שעה"

@@ -183,3 +183,21 @@ test('a button name inside a Hebrew sentence stands in quotes, as the button is 
   }
   assert.equal(bad.length, 0, `${bad.length} strings:\n${bad.join('\n')}`);
 });
+
+// ---- the release audit of the words, 2027-01-01 ----
+test('no file of the app calls the reader "מפגר" (an insult): only the backward pawn keeps the word', () => {
+  const INSULT = /אתה מפגר|הוא מפגר|את מפגרת|מפגר(?:ים)? (?:בהתפתחות|בפיתוח)|הפיתוח \S+ מפגר/;
+  const files = ['index.html', 'view.html', ...fs.readdirSync(root + 'js').filter(f => f.endsWith('.js')).map(f => 'js/' + f)];
+  assert.deepEqual(files.filter(f => INSULT.test(read(f))), []);
+});
+
+test('a pawn named by its file is "רגלי ה־h", and a forced mate against the reader is not a "danger of mate"', () => {
+  const wrong = [], danger = [];
+  for (const [k, v] of Object.entries(HE)) {
+    for (const [, f, n] of k.matchAll(/\b([a-h])-⟦(\d+)⟧/g)) if (new RegExp(`(?<![א-ת])[ושמכ]{0,2}ה⟦${n}⟧ ב־${f}(?![1-8a-z0-9])`).test(v)) wrong.push(`${k} => ${v}`);
+    if (/getting mated in/.test(k) && !(v.includes('מט') && !v.includes('בסכנת מט'))) danger.push(`${k} => ${v}`);
+  }
+  assert.deepEqual(wrong.slice(0, 5), []);
+  assert.deepEqual(danger.slice(0, 5), []);
+  assert.equal(HE['You were winning. After ⟦0⟧ you are getting mated in ⟦1⟧.'], 'היית בעמדה מנצחת. אחרי ⟦0⟧ אתה בעמדה מפסידה, עם מט כפוי נגדך ב־⟦1⟧.');
+});

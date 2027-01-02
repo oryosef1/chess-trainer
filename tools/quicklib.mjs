@@ -14,7 +14,7 @@ const DIR = new URL('./.quick-cache/', import.meta.url), CACHE = new URL(`lite-d
 export const S2_NODES = 2000000;
 const CACHE2 = new URL(`s2-n${S2_NODES}.jsonl`, DIR);
 // -> { move(fen) -> uci, quit(), made: searches made now, cached: the cache's size }
-export async function quickEngine() {
+export async function quickEngine({ limit } = {}) {
   mkdirSync(DIR, { recursive: true });
   const cache = new Map();
   if (existsSync(CACHE)) for (const l of readFileSync(CACHE, 'utf8').split('\n')) { if (!l.trim()) continue; try { const x = JSON.parse(l); cache.set(x.fen, x.m); } catch (e) { /* a cut line */ } }
@@ -26,7 +26,7 @@ export async function quickEngine() {
     made: 0, made2: 0, get cached() { return cache.size; },
     async move(fen) {
       if (cache.has(fen)) return cache.get(fen);
-      if (!eng) eng = await uci('lite', { hash: 16, threads: 1 });
+      if (!eng) eng = await uci('lite', { hash: 16, threads: 1, limit });
       const r = await eng.go(fen, 0, 1, { fresh: true, depth: QUICK_DEPTH });
       cache.set(fen, r.bestmove); appendFileSync(CACHE, JSON.stringify({ fen, m: r.bestmove }) + '\n'); qe.made++;
       return r.bestmove;
@@ -34,7 +34,7 @@ export async function quickEngine() {
     // -> ev.s2 for the position: { b: the deep best move, t: its line, l: the second line } (what js/app.js secondLine stores)
     async second(fen) {
       if (cache2.has(fen)) return cache2.get(fen);
-      if (!deep) deep = await uci('native', { hash: 128 });
+      if (!deep) deep = await uci('native', { hash: 128, limit });
       const r = await deep.go(fen, S2_NODES, 2, { fresh: true }), ls = pickLines(r.infos, fen, 2);
       if (ls.length < 2) throw new Error('no second line for ' + fen);
       const s2 = s2Of({ l: ls });

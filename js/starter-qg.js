@@ -441,8 +441,8 @@ export const SQ_PIECES = [
     },
   }),
   P({
-    id: 'sq-d6', group: G_OTH, name: 'Black plays 1...d6 2.c4 e5 3.d5', req: ['sq-trunk'],
-    moves: 'd4 d6 c4 e5 d5 Nf6 Nc3 Be7 e4 O-O Nf3 Nbd7 Be2 Nc5 Qc2 a5 O-O', from: 2,
+    id: 'sq-d6-be3', group: G_OTH, name: 'Black plays 1...d6 2.c4 e5 3.d5', req: ['sq-trunk'],
+    moves: 'd4 d6 c4 e5 d5 Nf6 Nc3 Be7 e4 O-O Nf3 Nbd7 Be2 Nc5 Qc2 a5 Be3 Na6 h3', from: 2,
     why: {
       c4: 'Take space, as always.',
       d5: 'Push past the pawn. The centre is closed and you have more space.',
@@ -451,7 +451,8 @@ export const SQ_PIECES = [
       Nf3: 'Develop and attack the pawn on e5.',
       Be2: 'Develop and get ready to castle.',
       Qc2: 'Guard the pawn on e4: the knight on c5 and the knight on f6 both attack it.',
-      'O-O': 'Castle. Your king is safe and you can start your plan.',
+      Be3: 'Develop, and attack the knight on c5.',
+      h3: 'Keep Black\'s knight and bishop off g4.',
     },
     quiz: {
       before: 'd5', q: 'Black plays ...e5 and attacks your pawn on d4. What do you do?', mark: ['d4', 'e5'],
@@ -460,7 +461,7 @@ export const SQ_PIECES = [
         ['f4', 'f4, attacking e5', 'It weakens your own king. After ...exd4 Qxd4 Nc6 Black attacks your queen and wins time.']],
     },
     plan: {
-      text: 'You have pawns on c4, d5 and e4. The plan is the same as against ...g6: play b3 and a3, then b4 and later c5 on the queenside. The typical mistake is to let the knight on c5 take on e4: count the guards of e4 every move.',
+      text: 'You have pawns on c4, d5 and e4, and Black\'s knight has gone back to a6. Next play a3, so that it cannot come to b4. Your play is on the queenside: later b4 and c5. But if Black\'s knight jumps to b4 first, move the queen to b1, and then a3 sends the knight back. The typical mistake is to forget the e4 pawn: if a knight comes back to c5, count the guards of e4.',
       q: 'Which pawn must you watch in this position?', a: ['The pawn on e4', 'The pawn on a2', 'The pawn on h2'],
     },
   }),

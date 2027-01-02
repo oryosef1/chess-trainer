@@ -281,3 +281,41 @@ test('the sentences about only moves say what they measure', () => {
   assert.equal(RT.greatLine, 'The only good move: any other was clearly worse.');
   assert.ok(!/\bpoints or more\b/.test(RT.accuracyHelp), RT.accuracyHelp);
 });
+
+/* ---- 2027-01-01: the engine's own move is never a Miss (or worse); stored counts made before are put right when read ---- */
+import { engineMove } from '../js/review.js';
+import { mendMiss, compactLabels, labelsOf } from '../js/roast.js';
+// white lost 12, black answers with the engine's move, and the search of the next position says black has 17 less
+const onBest = () => mk({ san: ['e4', 'e5'], wps: [50, 38, 55], color: 'b', best: { 0: 'd2d4' } });
+
+test('the engine\'s own move is never a Miss: it is Best, whatever the next position\'s search says', () => {
+  const g = onBest();
+  assert.equal(g.ev[1].b, 'e7e5');
+  assert.deepEqual(label(g), ['mistake', 'best']);
+  assert.ok(labelGame(g)[1].loss >= 10, 'the case a Miss was given in');
+  // the same move named only by the first line, and only by ev.b
+  for (const ev1 of [{ b: 'a7a6', l: g.ev[1].l }, { b: 'e7e5', l: [{ ...g.ev[1].l[0], pv: ['a7a6'] }] }]) assert.equal(label({ ...g, ev: [g.ev[0], ev1, g.ev[2]] })[1], 'best');
+});
+
+test('counts stored with the Miss are put right on read: nothing else changes, and a right document is left alone', () => {
+  const g = onBest(), now = labelCounts(g), code = compactLabels(labelsOf(g));
+  const old = { ...now, miss: 1, best: 0, blunders: 0 };
+  assert.deepEqual(mendMiss(g, old, 'mx'), { lab: now, code });
+  assert.equal(mendMiss(g, now, code), null);
+  assert.equal(old.miss, 1, 'the stored object is not touched');
+  // counts without their codes
+  assert.deepEqual(mendMiss({ ...g, ev: g.ev }, old, undefined), { lab: now, code });
+  assert.equal(mendMiss(g, now, undefined), null);
+  // a Miss on another move stays one
+  const real = mk({ san: ['e4', 'e5'], wps: [50, 38, 55], color: 'b', best: { 0: 'd2d4', 1: 'd7d5' } });
+  assert.equal(mendMiss(real, labelCounts(real), compactLabels(labelsOf(real))), null);
+});
+
+test('real data: in the seed games no Mistake, Miss, Blunder or Inaccuracy is on the engine\'s move, so the coach always has a better move to name', () => {
+  const bad = [];
+  for (const f of ['../data/games-seed.json', '../data/games-seed-bi-p.json']) for (const g of read(f)) {
+    if (!g.labm) continue;
+    for (let i = 0; i < g.san.length; i++) if ('imx?'.includes(g.labm[i]) && engineMove(g.ev[i], g.uci[i])) bad.push(`${g.id} ${i}`);
+  }
+  assert.deepEqual(bad, []);
+});

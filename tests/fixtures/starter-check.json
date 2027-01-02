@@ -736,19 +736,6 @@
     "verdict": "ok"
    }
   },
-  "sw-qe7": {
-   "errors": [],
-   "warns": [],
-   "moves": "e4 e5 Nf3 Qe7 Bc4 Nf6 d3 Nc6 O-O",
-   "end": 0.68,
-   "ends": {
-    "best": "d6",
-    "e0": 0.69,
-    "flags": [],
-    "shown": [],
-    "verdict": "ok"
-   }
-  },
   "sw-qf6": {
    "errors": [],
    "warns": [],
@@ -830,6 +817,19 @@
     ],
     "shown": [],
     "verdict": "extend"
+   }
+  },
+  "sw-qe7-nc3": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Qe7 Bc4 Nf6 Nc3 Nc6 O-O",
+   "end": 1.08,
+   "ends": {
+    "best": "d6",
+    "e0": 1.06,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
    }
   }
  }

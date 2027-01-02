@@ -76,7 +76,7 @@ export const HE_SPAR = {
   'He checkmated you.': 'הוא נתן לך מט.',
   'The game ended in a draw.': 'המשחק נגמר בתיקו.',
   'You stopped here.': 'עצרת כאן.',
-  "Couldn't review this line.": 'לא הצלחתי לסקור את הוריאנט הזה.',
+  "Couldn't review this line.": 'לא הצלחתי לסקור את הווריאנט הזה.',
   'Its moves did not replay cleanly, so nothing is counted. Analyse opens at the last good move.': 'לא הצלחנו לשחזר את המסעים של הווריאנט הזה, אז הוא לא נספר. הניתוח נפתח במסע התקין האחרון.',
   '⟦0⟧ of ⟦1⟧ lines clean': '⟦0⟧ מתוך ⟦1⟧ וריאנטים נקיים',
   'One clean line': 'וריאנט אחד נקי',

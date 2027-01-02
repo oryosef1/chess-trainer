@@ -40,7 +40,10 @@ function child(kind, mt = false) {
   const script = kind === 'native' ? null : kind === 'full' ? fullScript(mt) : liteScript(mt);
   const p = script ? spawn(process.execPath, [script], { cwd: dirname(script), stdio: ['pipe', 'pipe', 'ignore'] }) : spawn(NATIVE, [], { stdio: ['pipe', 'pipe', 'ignore'] });
   let buf = '';
-  const out = { p, onLine: null };
+  const out = { p, onLine: null, onGone: null, gone: null };
+  const end = why => { if (out.gone) return; out.gone = why; if (out.onGone) out.onGone(); };
+  p.on('error', e => end('the engine did not start (' + e.code + ')')); p.on('exit', () => end('the engine stopped'));
+  p.stdin.on('error', () => {}); // (a write to an engine that has gone: `end` says so)
   p.stdout.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (l && out.onLine) out.onLine(l); } });
   return out;
 }
@@ -56,24 +59,49 @@ export class LiteWorker {
 }
 LiteWorker.all = new Set();
 
+// What may go to an engine: a position written in FEN characters and moves in UCI. Anything else (a line break starts a second command,
+// and UCI has commands that write files) is refused before it is sent.
+const FEN = /^[1-8pnbrqkPNBRQK]{1,8}(\/[1-8pnbrqkPNBRQK]{1,8}){7} [wb] (-|[KQkqA-Ha-h]{1,4}) (-|[a-h][36]) \d{1,4} \d{1,5}$/, MOVE = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
+const count = n => Number.isInteger(n) && n >= 0;
+export const SEARCH_MS = 600000; // the most one search (or the start of an engine) may take, unless the caller says less
+
 // A UCI engine with one call: go(fen, nodes, multipv) -> { infos (every info line with a PV, in order), bestmove }. { fresh: true } clears the
-// hash first (ucinewgame); { depth: n } searches to that depth instead of a node count, { only: [uci] } only those moves.
-export async function uci(kind = 'native', { hash = 64, threads = 1 } = {}) {
-  const c = child(kind, threads > 1); let waiters = [];
+// hash first (ucinewgame); { depth: n } searches to that depth instead of a node count, { only: [uci] } only those moves. A search that is not
+// done in `limit` ms, or an engine that stops, rejects; the engine is then killed and every later call rejects too.
+export async function uci(kind = 'native', { hash = 64, threads = 1, limit = SEARCH_MS } = {}) {
+  const c = child(kind, threads > 1); let waiters = [], dead = null, fail = null;
   c.onLine = l => { for (const w of [...waiters]) w(l); };
+  const die = why => { dead ||= why; try { c.p.kill('SIGKILL'); } catch (e) { /* gone */ } if (fail) fail(new Error(dead)); };
+  c.onGone = () => die(c.gone);
   const send = s => c.p.stdin.write(s + '\n');
   const until = pred => new Promise(res => { const f = l => { if (pred(l)) { waiters = waiters.filter(x => x !== f); res(l); } }; waiters.push(f); });
-  send('uci'); await until(l => l === 'uciok');
-  if (threads > 1) send('setoption name Threads value ' + threads);
-  send('setoption name Hash value ' + hash); send('isready'); await until(l => l === 'readyok');
+  // `work` raced against the clock and the engine's death (one at a time)
+  const timed = async work => {
+    if (dead) throw new Error(dead);
+    let t;
+    try { return await new Promise((res, rej) => { fail = rej; t = setTimeout(() => die('the engine did not answer in time'), limit); work().then(res, rej); }); }
+    finally { clearTimeout(t); fail = null; }
+  };
+  await timed(async () => {
+    send('uci'); await until(l => l === 'uciok');
+    if (threads > 1) send('setoption name Threads value ' + threads);
+    send('setoption name Hash value ' + hash); send('isready'); await until(l => l === 'readyok');
+  });
   return {
     async go(fen, nodes, multipv = 1, { fresh = false, depth = 0, only = null } = {}) {
-      const infos = []; const f = l => { if (l.startsWith('info') && l.includes(' pv ')) infos.push(l); }; waiters.push(f);
-      if (fresh) { send('ucinewgame'); send('isready'); await until(l => l === 'readyok'); }
-      const done = until(l => l.startsWith('bestmove'));
-      send('setoption name MultiPV value ' + multipv); send('position fen ' + fen); send((depth ? 'go depth ' + depth : 'go nodes ' + nodes) + (only ? ' searchmoves ' + only.join(' ') : ''));
-      const bm = await done; waiters = waiters.filter(x => x !== f);
-      return { infos, bestmove: bm.split(' ')[1] };
+      if (typeof fen !== 'string' || !FEN.test(fen)) throw new Error('not a position');
+      if (!count(nodes) || !count(depth) || !count(multipv) || (only && !only.every(m => typeof m === 'string' && MOVE.test(m)))) throw new Error('not a search');
+      const infos = []; const f = l => { if (l.startsWith('info') && l.includes(' pv ')) infos.push(l); };
+      try {
+        const bm = await timed(async () => {
+          waiters.push(f);
+          if (fresh) { send('ucinewgame'); send('isready'); await until(l => l === 'readyok'); }
+          const done = until(l => l.startsWith('bestmove'));
+          send('setoption name MultiPV value ' + multipv); send('position fen ' + fen); send((depth ? 'go depth ' + depth : 'go nodes ' + nodes) + (only ? ' searchmoves ' + only.join(' ') : ''));
+          return done;
+        });
+        return { infos, bestmove: bm.split(' ')[1] };
+      } finally { waiters = waiters.filter(x => x !== f); }
     },
     quit() { try { send('quit'); } catch (e) { /* gone */ } setTimeout(() => { try { c.p.kill(); } catch (e) { /* gone */ } }, 500).unref(); },
   };

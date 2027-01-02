@@ -14,7 +14,7 @@ const EVAL = [['winning', 'בעמדה מנצחת'], ['clearly better', 'בעמד
   ['a bit worse', 'בעמדה נחותה מעט'], ['clearly worse', 'בעמדה נחותה בבירור'], ['losing', 'בעמדה מפסידה']];
 const LINE_STATES = [...EVAL.map(([en, he]) => () => [en, he, 0]),
   i => [`winning, with a forced mate in ${ph(i)}`, `בעמדה מנצחת, עם מט כפוי ב־${ph(i)}`, 1],
-  i => [`getting mated in ${ph(i)}`, `בסכנת מט ב־${ph(i)}`, 1]];
+  i => [`getting mated in ${ph(i)}`, `בעמדה מפסידה, עם מט כפוי נגדך ב־${ph(i)}`, 1]];
 const NO_LINE_STATES = [() => ['in stalemate (a draw)', 'בפט (תיקו)', 0], () => ['checkmated', 'מומט', 0], () => ['in a drawn position', 'בעמדת תיקו', 0], () => ['unclear', 'בעמדה לא ברורה', 0]];
 const ALL_STATES = [...LINE_STATES, ...NO_LINE_STATES];
 
@@ -161,9 +161,6 @@ add(`His ${ph(0)} walks towards the centre. In an endgame an active ${ph(1)} is 
 add(`His ${ph(0)} moves forward, deep into your half.`, `ה${ph(0)} שלו מתקדם עמוק לחצי שלך.`);
 add(`His ${ph(0)} moves forward with check, deep into your half.`, `ה${ph(0)} שלו מתקדם עם שח, עמוק לחצי שלך.`);
 add(`His ${ph(0)} becomes active. In ${ph(1)} endings an active ${ph(2)} is often worth a ${ph(3)}.`, `הוא מפעיל את ה${ph(0)} שלו. בסיום שבו לכל צד נשאר ${ph(1)}, ${ph(2)} פעיל שווה הרבה פעמים ${ph(3)}.`);
-add(`The better move was a capture. Before you move, look at what each ${ph(0)} push, check and capture does.`, `המסע הטוב יותר היה לקיחה. לפני שאתה משחק, תבדוק כל דחיפת ${ph(0)}, כל שח וכל לקיחה.`);
-add(`The better move was a check. Before you move, look at what each ${ph(0)} push, check and capture does.`, `המסע הטוב יותר היה שח. לפני שאתה משחק, תבדוק כל דחיפת ${ph(0)}, כל שח וכל לקיחה.`);
-add(`The better move was a ${ph(0)} move. Before you move, look at what each ${ph(1)} push, check and capture does.`, `המסע הטוב יותר היה מסע של ה${ph(0)}. לפני שאתה משחק, תבדוק כל דחיפת ${ph(1)}, כל שח וכל לקיחה.`);
 add(`${ph(0)} kept the advantage: ${ph(1)}.`, `${ph(0)} היה שומר על היתרון: ${ph(1)}.`);
 add(`${ph(0)} kept the balance: ${ph(1)}.`, `${ph(0)} היה שומר על האיזון: ${ph(1)}.`);
 add(`${ph(0)} held on best: ${ph(1)}.`, `${ph(0)} היה מחזיק הכי טוב: ${ph(1)}.`);

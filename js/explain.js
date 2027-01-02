@@ -2,7 +2,7 @@
 import { Chess } from '../lib/chess.js';
 import { PIECE_NAME, takenOf, nullMoveFen, goodMoves, fensOf, sameMove, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain, winFor, visibleLoss, captureNet, cpDropOf, cpFor, classifyGame } from './core.js';
 import { tradeOf, heldTrade, settledTrade, surer, lower, wonWords, lineWords, inLine, endWords, isEven, amountWords, worthWords } from './trade.js';
-import { threatLine, betterFact, betterWas, missedFact, winsSurely, shapeLine, trapsMine, pinnedAlready } from './facts.js';
+import { threatLine, threatFact, afterBestToo, betterFact, betterWas, missedFact, winsSurely, shapeLine, trapsMine, pinnedAlready } from './facts.js';
 import { shownLater, costLine, bestWins } from './reason.js';
 import { swapOf } from './see.js';
 import { verify } from './swap.js';
@@ -36,12 +36,12 @@ export function worseWords(bestLine, afterLine, me, fenBefore, fenAfter) {
   return isUp(a) ? `still ${a}` : a;
 }
 
-// Plain-words reasons in an endgame: what his reply does, and what kind of move the better one was (without naming it).
+// Plain-words reasons in an endgame: what his reply does, when the board shows it.
 const FILES = 'abcdefgh';
 const centreDist = sq => Math.max(Math.abs(FILES.indexOf(sq[0]) - 3.5), Math.abs(+sq[1] - 4.5));
 const relOf = (sq, col) => (col === 'w' ? +sq[1] : 9 - +sq[1]);
 function kingSq(c, col) { for (const row of c.board()) for (const p of row) if (p && p.type === 'k' && p.color === col) return p.square; return null; }
-export function endgameWhy(fenBefore, fenAfter, reply, bestPv, me, isEnd) {
+export function endgameWhy(fenBefore, fenAfter, reply, bestPv, me, isEnd) { // (the better move is not used: "The better move was a rook move" said nothing)
   const out = [];
   try {
     const him = me === 'w' ? 'b' : 'w';
@@ -54,13 +54,6 @@ export function endgameWhy(fenBefore, fenAfter, reply, bestPv, me, isEnd) {
       else if (p && p.type === 'p' && rm && !rm.captured && (him === 'w' ? +to[1] >= 5 : +to[1] <= 4)) out.push(`His pawn moves forward${c2.inCheck() ? ' with check' : ''}, deep into your half.`);
       else if (p && p.type === 'r' && onlyRooks && isEnd && relOf(from, him) <= 4 && relOf(to, him) >= 5) out.push('His rook becomes active. In rook endings an active rook is often worth a pawn.');
     }
-    if (bestPv && bestPv[0]) {
-      const c = new Chess(fenBefore), bp = c.get(bestPv[0].slice(0, 2));
-      const mv = c.move({ from: bestPv[0].slice(0, 2), to: bestPv[0].slice(2, 4), promotion: bestPv[0][4] || 'q' });
-      const kind = mv.captured ? 'a capture' : c.inCheck() ? 'a check' : bp.type === 'p' ? 'a pawn move' : bp.type === 'k' ? 'a king move' : `a ${({ r: 'rook', q: 'queen', b: 'bishop', n: 'knight' })[bp.type]} move`;
-      out.push(`The better move was ${kind}. Before you move, look at what each pawn push, check and capture does.`);
-    }
-    void him;
   } catch (err) { /* no extra words */ }
   return out;
 }
@@ -112,9 +105,18 @@ function answerLine(fenAfter, reply, me, pv = [reply], credit = '') {
   const trap = trapsMine(fenAfter, reply, credit);
   if (trap) return trap.pinned ? `He answers ${mv.san}, pinning your ${PIECE_NAME[trap.piece]} on ${trap.square} to your king.` : `He answers ${mv.san}, trapping your ${PIECE_NAME[trap.piece]} on ${trap.square}.`;
   if (mv.captured && target && heldTrade(fenAfter, pv, me, 6, credit).net >= 1 && winsSurely(fenAfter, reply, 1 + (VAL[credit] || 0))) return `He answers ${mv.san}, taking your ${PIECE_NAME[target.type]} on ${mv.to}${c.inCheck() ? ' with check' : ''}.`;
-  if (c.inCheck()) return `He answers ${mv.san} with check.`;
+  // (taken for good: I cannot take back, or it is worth more than the piece that takes it)
+  const keeps = mv.captured && (VAL[mv.captured] > VAL[mv.piece] || !c.moves({ verbose: true }).some(m => m.to === mv.to));
+  const taking = keeps && target && VAL[mv.captured] > (VAL[credit] || 0) ? `He answers ${mv.san}, taking your ${PIECE_NAME[target.type]} on ${mv.to}` : '';
+  // (with check, a man taken is named even where you could take back, unless the line does take it back at once for no loss: an even trade is
+  // not "taking your knight")
+  const evened = mv.captured && VAL[mv.captured] <= VAL[mv.piece] && !!pv[1] && pv[1].slice(2, 4) === mv.to;
+  if (c.inCheck()) return taking || (mv.captured && target && mv.captured !== 'p' && !evened && VAL[mv.captured] > (VAL[credit] || 0)) ? `He answers ${mv.san}, taking your ${PIECE_NAME[target.type]} on ${mv.to} with check.` : `He answers ${mv.san} with check.`;
   // a mate threat, or a piece it newly hits and can win; a queen offered for a queen, or a defended rook, is not a reason
-  return threatLine(fenAfter, reply, me) || `His best answer is ${mv.san}.`;
+  const threat = threatLine(fenAfter, reply, me);
+  // (an answer that takes a piece is never told as one that only attacks)
+  if (threat && mv.captured && /attacking your /.test(threat)) return taking ? `${taking}.` : `His best answer is ${mv.san}.`;
+  return threat || `His best answer is ${mv.san}.`;
 }
 
 
@@ -159,7 +161,7 @@ export function narrate(fen, pv, me, maxPlies = 16, credit = '') {
       if (c.inCheck() && hit.length) bits.push(`gives check and also hits your ${names}`);
       else if (c.inCheck()) bits.push('gives check');
       else if (fresh) bits.push(`attacks your ${names}`);
-      parts.push(bits.length ? `${mv.san} ${bits.join(' and ')}.` : `Then ${mv.san}.`);
+      parts.push(bits.length ? `${mv.san} ${bits.join(' and ')}.` : i === 0 ? `He plays ${mv.san}.` : `Then ${mv.san}.`);
       // the key blow: a check that also hits something, a double attack, or a piece taken. The rest is collecting.
       // His first move taking back no more than my move took (Bxc3 dxc3 after my capture of a knight) only completes a fair trade: not the blow.
       const fairRetake = i === 0 && credit && mv.captured && VAL[mv.captured] <= (VAL[credit] || 0);
@@ -264,8 +266,83 @@ export function replyCount(fenAfter, reply, me, credit, cpDrop) {
   }
   return { vis, trade, loss, words: loss >= 1 ? lineWords(trade, fenAfter, reply, me, credit) || 'material' : '' };
 }
+// What a bad move allows, in one sentence the stored line proves: "Qf3 allows Nxe6, and he wins a knight.", or, where his first answer only
+// starts it, "After Qf3, his line starting with Rd2 wins him a pawn." The amount is the one the story under More ends on. '' unless the material
+// falls within eight half-moves of the line and is still gone two and four half-moves further on, the evaluation agrees that much is lost, and
+// the best line neither loses it as well nor is answered the same way.
+export function allowsLine(fenBefore, uci, best, reply, me) {
+  if (!best || !best.pv || !best.pv[0] || !reply || !reply.pv || !reply.pv.length || best.pv[0] === uci || best.pv[1] === reply.pv[0] || best.t === 'm' || reply.t === 'm') return '';
+  const c = new Chess(fenBefore);
+  let mine; try { mine = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return ''; }
+  const fenAfter = c.fen(), d = new Chess(fenAfter), u = reply.pv[0];
+  let y; try { y = d.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { return ''; }
+  const credit = takenOf(fenBefore, uci), cpDrop = cpDropOf(best, reply, me), N = tellLoss(fenAfter, reply.pv, me, credit, cpDrop);
+  const at = N.vis ? 0 : N.at1 ?? N.at;
+  if (N.loss < 1 || !N.words || /^material/.test(N.words) || at < 0 || at > 7 || cpDrop < Math.max(60, 50 * Math.min(N.loss, 4))) return '';
+  const plies = Math.max(7, at + 3), net = (pv, n) => settledTrade(fenBefore, pv, me, n).net;
+  if ([plies, plies + 2, plies + 4].some(n => net([uci, ...reply.pv], n) - net(best.pv, n) < 1)) return '';
+  const atOnce = at <= 2 && (!!y.captured || d.inCheck() || !!threatFact(fenAfter, u, me));
+  return atOnce ? `${mine.san} allows ${y.san}, and he wins ${N.words}.` : `After ${mine.san}, his line starting with ${y.san} wins him ${N.words}.`;
+}
+// Does a sentence of the coach say what is wrong (what is taken, hit, trapped, lost), not only that the move is worse or which one was better?
+const CAUSE = /\btakes (your|his)\b|\btaking your\b|\bwins\b|\bloses\b|did not stop it|didn't deal|\bmate\b|checkmate|can be taken|captures it|\btraps|\bpin|\bfork|skewer|double attack|discovered|cannot take back|\battack(s|ing) (your|his)\b|guarding|standing in the way|under attack|\bloose\b|\ballows\b|\bqueen(s|ing)\b|new queen/;
+// ("Better was X: it attacks his pawn" tells what the other move does: only a win, a mate or a trap there says what was wrong)
+export const namesCause = l => { const s = [].concat(l).join(' '); return (/^Better was /.test(s) ? /\bwins\b|\btakes his\b|mate|\btraps|\bpins/ : CAUSE).test(s); };
+// A mate in one or two that the move lets him give: said whatever else there is to say about the move. '' otherwise.
+export function allowedMate(fenBefore, uci, best, reply, me) {
+  const c = new Chess(fenBefore);
+  try { c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return ''; }
+  const one = !c.isGameOver() && c.moves().some(m => m.endsWith('#'));
+  const two = !!reply && reply.t === 'm' && Math.abs(reply.v) === 2 && (reply.v > 0) === (me !== 'w');
+  const m = (one || two) && mateWords({ fenBefore, fenAfter: c.fen(), uci, me, best, reply });
+  return (m && m.allows) || '';
+}
+// What a Miss missed, as the words for what the best line wins ("a bishop for a pawn"), or ''. Proved: missedText's proof, or the count of the
+// best line once its captures are over (after 6 and after 8 half-moves, the smaller), more than the played line gets, with the evaluation agreeing.
+export function missedGain(fen, uci, best, reply, me, prev = '') {
+  if (!best || !best.pv || !best.pv.length || !reply || !reply.pv || !reply.pv.length || best.pv[0] === uci || best.t === 'm' || reply.t === 'm') return '';
+  const c = new Chess(fen);
+  let mine; try { mine = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return ''; }
+  const sure = / misses a move that wins (.+)\.$/.exec(missedText(fen, uci, mine.san, me, reply, best, prev));
+  if (sure) return sure[1];
+  const him = me === 'w' ? 'b' : 'w', count = (pv, n) => settledTrade(fen, pv, him, n, prev); // (what he is down is what I get)
+  const t = [count(best.pv, 6), count(best.pv, 8)].sort((a, b) => a.net - b.net)[0];
+  // (a counted gain must leave me ahead, and the evaluation must have dropped by all of it: a pawn for each pawn, three at most)
+  if (t.net < 1 || t.promo || t.net - count([uci, ...reply.pv], 6).net < 1 || cpFor(best, me) < 50 || cpFor(best, me) - cpFor(reply, me) < 100 * Math.min(t.net, 3)) return '';
+  const words = lineWords(t, fen, best.pv, him, prev);
+  return !words || /^material/.test(words) ? '' : words;
+}
+// The story ("Here is what happens: ...") on the face of the coach, in two sentences: the blow (his last move that takes, checks or attacks)
+// and how it ends; without a closing sentence, his first move and the blow. The whole story stays under "More".
+function storyFace(story) {
+  const steps = story.slice(1), end = /^In the end /.test(steps[steps.length - 1]) ? steps.pop() : '';
+  const blow = [...steps].reverse().find(t => !/^(You|He|Then) /.test(t) && / (takes|attacks|gives|makes) | is checkmate\.$/.test(t)) || steps[steps.length - 1];
+  return [...new Set(end ? [blow, end] : [steps[0], blow])];
+}
+// The face of the coach: [the sentence, the line under it], and for a Miss a third, what the move allows, which goes under "More". `one`: the
+// sentence chosen from the coach's lines, `told`: "Best was X." where it may be said, `allows`: allowsLine's, `mate`: allowedMate's, `gain`:
+// missedGain's. A mate comes before everything. On a Miss the missed gain comes first. Else, where `one` names no cause, what the move allows
+// takes its place. `secret`: a retry is open, so the better move is not named.
+export function coachFace({ one, told = '', best = '', san = '', allows = '', secret = false, mate = '', miss = false, gain = '' }) {
+  const short = Array.isArray(one) ? storyFace(one) : one, under = t => (t && t !== short ? t : '');
+  if (mate) return [mate, told && told !== mate ? told : ''];
+  if (miss) {
+    const head = gain ? (secret ? `${san} misses a move that wins ${gain}.` : `Better was ${best}: it wins ${gain}.`) : short;
+    return [head, gain ? '' : under(told), ...(allows ? [allows] : [])];
+  }
+  if (!allows || namesCause(short)) return [short, under(told)];
+  return [allows, told || (!secret && best && [].concat(one).join(' ').includes(`Better was ${best}`) ? short : '')];
+}
 // `ownOnly`: the review without the coach's reason, for a caller that only asks whether the move counts (js/spar.js, once a move)
 export function explain(g, e, ownOnly = false) {
+  const x = explainWhy(g, e, ownOnly), after = g.ev[e.ply + 1], reply = after && after.l.length && after.l[0].pv[0];
+  const there = !ownOnly && reply ? afterBestToo(fensOf(g)[e.ply], g.ev[e.ply].l[0].pv, reply, g.color) : null;
+  if (!there) return x;
+  // (he has that attack after the best move too: it is not why this move is bad)
+  const drop = l => { const m = /^He answers \S+, attacking your (\w+) on /.exec(l); return !!m && (!!there.mate || PIECE_NAME[there.piece] === m[1]); }, cut = x.storyAt != null ? x.lines.slice(0, x.storyAt).filter(drop).length : 0;
+  return { ...x, lines: x.lines.filter(l => !drop(l)), ...(x.storyAt != null ? { storyAt: x.storyAt - cut } : {}) };
+}
+function explainWhy(g, e, ownOnly) {
   const own = explainOwn(g, e);
   if (ownOnly || own.mate || own.swap) return own; // (mateWords is the coach's too; a swap counted out is the reason, at more length)
   const before = g.ev[e.ply], after = g.ev[e.ply + 1];
@@ -275,7 +352,7 @@ export function explain(g, e, ownOnly = false) {
 // The review's lines that only say how much worse the position got: the coach's reason takes their place.
 const VERDICT = /^(After \S+ you are |You were |With \S+ you are |His best answer is \S+\.$|Both moves |I found no single )/;
 // Beside those: where the better move goes, a lesson for next time, and that the move is not counted. None says why this move was bad.
-const ASIDE = /^(This one is beyond |The better move was |Better was |\S+ kept the |\S+ held on best)/;
+const ASIDE = /^(This one is beyond |Better was |\S+ kept the |\S+ held on best)/;
 // Does the review give a reason itself? Any other line, or a story of his line that ends in a count.
 function saysWhy(x) {
   const story = x.storyAt != null ? x.lines.slice(x.storyAt, x.storyAt + x.storyLen) : [];
@@ -329,7 +406,7 @@ function explainOwn(g, e) {
     const lo = looseOf(fenBefore, g.uci[e.ply - 1], e.best);
     // only when the capture is the best move or an accepted one: else the line would point away from the answer
     const acc = [e.best, ...goodMoves(before, me)].filter(Boolean);
-    if (lo && acc.some(a => sameMove(a, lo.uci))) { out.lines.push((looseFree(lo) ? CT.looseLine : CT.looseLineHalf)(lo.piece, lo.square, lo.san, lo.net)); out.punD = true; looseLine = true; }
+    if (lo && (e.uci || g.uci[e.ply]).slice(2, 4) !== lo.uci.slice(2, 4) && acc.some(a => sameMove(a, lo.uci))) { out.lines.push((looseFree(lo) ? CT.looseLine : CT.looseLineHalf)(lo.piece, lo.square, lo.san, lo.net)); out.punD = true; looseLine = true; }
   }
   // Count the swap (docs/specs/2026-12-16-safe-captures.md): his own capture and the retake. A miscount or an even trade says the swap, never "hung a piece".
   let kind = e.kind, swapS = null;
@@ -392,7 +469,7 @@ function explainOwn(g, e) {
     const what = e.oppJustBlundered && e.ply > 0 ? 'answer' : 'move';
     const limits = !gainWords && isDown(kept) ? (kept === lost ? `${bestSan} was the best ${what}, but you stay ${kept}.` : `${bestSan} was the best ${what}: it leaves you ${kept} instead of ${lost}.`) : '';
     if (e.oppJustBlundered && e.ply > 0) { if (!looseLine) out.lines.push(limits ? `His last move, ${g.san[e.ply - 1]}, was a mistake.` : `His last move, ${g.san[e.ply - 1]}, was a mistake, and ${bestSan} punishes it.`); if (limits && !looseLine) out.lines.push(limits); }
-    else out.lines.push(limits || betterWas(bestSan, betterFact(fenBefore, e.best, e.uci || g.uci[e.ply])) || `${bestSan} was there for you.`);
+    else out.lines.push(limits || betterWas(bestSan, betterFact(fenBefore, e.best, e.uci || g.uci[e.ply], reply)) || `${bestSan} was there for you.`);
     out.lines.push(gainWords ? `The line ${pvToSan(fenBefore, before.l[0].pv, 8).join(' ')} wins ${gainWords}.` : `After the line ${out.better.slice(0, 4).join(' ')} you are ${stands(before.l[0], me, fenBefore)}.`);
   } else if (e.kind === 'slip' || e.kind === 'endgame') {
     const w0 = stands(before.l[0], me, fenBefore), w1 = stands(after && after.l[0], me, fenAfter);
@@ -401,7 +478,7 @@ function explainOwn(g, e) {
     const N = tellLoss(fenAfter, reply, me, credit, cpDrop); // (the line below already says where the move leaves him: only what he gives back)
     // something the board shows goes first: what his answer does, else what the better move does
     let shown = '';
-    if (N.loss < 1) { const a = answerLine(fenAfter, reply[0], me, reply, credit); shown = (tellsWhy(a) && a) || betterWas(bestSan, betterFact(fenBefore, e.best, e.uci || g.uci[e.ply])); if (shown) out.lines.push(shown); }
+    if (N.loss < 1) { const a = answerLine(fenAfter, reply[0], me, reply, credit); shown = (tellsWhy(a) && a) || betterWas(bestSan, betterFact(fenBefore, e.best, e.uci || g.uci[e.ply], reply)); if (shown) out.lines.push(shown); }
     out.lines.push(where);
     if (N.loss >= 1) { pushStory(out, N); if (N.vis) { gbDone = true; out.lines.push(...giveBackLines(N.vis)); } }
     else {
@@ -416,7 +493,7 @@ function explainOwn(g, e) {
     const N = tellLoss(fenAfter, reply, me, credit, cpDrop);
     // (a story whose first loss he sees at once, confirmed by the evaluation, is not "beyond" either, even when the line wins more later)
     if (N.loss >= 1) { pushStory(out, N); if (N.vis) out.lines.push(...laterLine(N.vis)); else if (N.at > 2 && !visibleLoss(fenAfter, reply, me, credit, cpDrop, 0, { more: true, floor: 1 })) out.lines.push(BEYOND); return finishOut(); }
-    const ans = answerLine(fenAfter, reply[0], me, reply, credit), mine = e.uci || g.uci[e.ply], fact = tellsWhy(ans) ? '' : betterFact(fenBefore, e.best, mine);
+    const ans = answerLine(fenAfter, reply[0], me, reply, credit), mine = e.uci || g.uci[e.ply], fact = tellsWhy(ans) ? '' : betterFact(fenBefore, e.best, mine, reply);
     if (fact) out.lines.push(betterWas(bestSan, fact));
     if (tellsWhy(ans)) out.lines.push(ans); // (a bare "His best answer is X." says nothing)
     const pl = loss < 1 ? { loss: 0, at: -1 } : vis ? { loss: vis.loss, at: 0 } : reply.length ? pvLoss(fenAfter, reply, me, 6, VAL[credit] || 0) : { loss: 0, at: -1 };
@@ -510,7 +587,7 @@ export function explainBetter({ fenBefore, best, betterLine, betterEval, me, aft
   did.push(...pins);
   const other = played ? { from: played.slice(0, 2), to: played.slice(2, 4), promotion: played[4] } : moveBetween(fenBefore, fenAfterBad);
   if (did.length) out.push(`${mv.san} ${did.join(' and ')}.`);
-  else { const fact = betterFact(fenBefore, best, other && other.from + other.to + (other.promotion || '')); if (fact) out.push(fact); }
+  else { const fact = betterFact(fenBefore, best, other && other.from + other.to + (other.promotion || ''), afterBadLine && afterBadLine.pv); if (fact) out.push(fact); }
   // 2. does it stop the idea that punished the other move?
   // only a forcing reply (capture or check) counts as "his idea". Not his idea: taking back on the square your move just went to (his
   // recapture, or the capture of the piece you just moved there): any other move "stops" it, and calling it his idea teaches the wrong thing.
@@ -608,7 +685,7 @@ function missedText(fen, uci, san, me, line, best, prev = '') {
 }
 // Is this line of explain() a reason on its own? It must point at the board ("an active king is worth a lot" says nothing about his move) and
 // say what happens: a bare move ("His best answer is h6.", "Then f6.") or a row of moves ("The problem only shows a few moves later: ...") does not.
-export const tellsWhy = s => /\b[a-h][1-8]\b|O-O/.test(s) && !/^(His best answer is|I found no single|The problem only shows|Then|You play|After \S+ you are) /.test(s);
+export const tellsWhy = s => /\b[a-h][1-8]\b|O-O/.test(s) && !/^(His best answer is|I found no single|The problem only shows|Then|He plays|You play|After \S+ you are) /.test(s);
 // what his line wins off me: the loss (pawns) and how it is named
 function replyCost(after, line, me, taken, bestW) {
   const loss6 = pvLoss(after, line.pv, me, 6, VAL[taken] || 0).loss;

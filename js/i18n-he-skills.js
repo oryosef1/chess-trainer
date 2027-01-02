@@ -89,7 +89,7 @@ export const HE_SKILLS = {
   'Puzzle rating': 'דירוג החידות', 'Is it safe? rating': 'הדירוג ב"האם זה בטוח?"', 'Calculation rating': 'דירוג החישוב', 'Punish his mistake rating': 'הדירוג ב"להעניש את הטעות שלו"',
   // how a thrown win went
   'a tactic against you': 'טקטיקה נגדך', 'a loose piece': 'כלי תלוי', 'an ignored threat': 'איום שהתעלמת ממנו', 'a missed win': 'ניצחון שפספסת', 'a miscount': 'טעות בספירה',
-  'a slip': 'החלקה', 'a positional mistake': 'טעות עמדתית', 'an endgame mistake': 'טעות בסיום', 'no single move': 'בלי מסע אחד בולט',
+  'a slip': 'טעות קטנה', 'a positional mistake': 'טעות עמדתית', 'an endgame mistake': 'טעות בסיום', 'no single move': 'בלי מסע אחד בולט',
   // the insights without a name in them
   '⟦0⟧ of your ⟦1⟧ thrown wins in the last ⟦2⟧ weeks went at one tactical moment (a tactic, a loose piece, an ignored threat, a missed win or a miscount); ⟦3⟧ at a quiet move.':
     '⟦0⟧ מתוך ⟦1⟧ הניצחונות שהלכו לך ב־⟦2⟧ השבועות האחרונים הלכו ברגע טקטי אחד (טקטיקה, כלי תלוי, איום שהתעלמת ממנו, ניצחון שפספסת או טעות בספירה); ⟦3⟧ במסע שקט.',
@@ -121,7 +121,7 @@ export const HE_SKILLS = {
   'Seeing what he is up to and keeping your pieces safe.': 'לראות מה הוא זומם ולשמור על הכלים שלך.', 'Whether your captures and trades work out.': 'האם הלקיחות וההחלפות שלך מצליחות.',
   'The quiet moves: plans and pawns.': 'המסעים השקטים: תוכניות ורגלים.', 'How you play once most pieces are off.': 'איך אתה משחק כשרוב הכלים כבר ירדו מהלוח.',
   'Winning the games where you were clearly winning.': 'לנצח את המשחקים שבהם היית בבירור מנצח.', 'How you play when the clock is low.': 'איך אתה משחק כשהשעון נמוך.',
-  'an early slip': 'החלקה מוקדמת', 'a tactic': 'טקטיקה', 'a threat': 'איום', 'a positional slip': 'החלקה עמדתית', 'an endgame slip': 'החלקה בסיום', 'a slip on the clock': 'החלקה בלחץ זמן', 'a thrown win': 'ניצחון שהלך',
+  'an early slip': 'טעות קטנה מוקדמת', 'a tactic': 'טקטיקה', 'a threat': 'איום', 'a positional slip': 'טעות עמדתית קטנה', 'an endgame slip': 'טעות קטנה בסיום', 'a slip on the clock': 'טעות בלחץ זמן', 'a thrown win': 'ניצחון שהלך',
 };
 // the sentences with a skill's name in them: fell / rose (the two halves, each below or above), low, high; colour; the book of each tree
 for (const [id, he] of Object.entries(HE_SKILL_NAMES)) {
@@ -129,8 +129,8 @@ for (const [id, he] of Object.entries(HE_SKILL_NAMES)) {
   if (id === 'all' || id === 'converting') continue;
   for (const a of ['b', 'a']) for (const b of ['b', 'a'])
     HE_SKILLS[`${en}: ${lvlEn(a, '⟦0⟧')} in the last ⟦1⟧ weeks; in the ⟦2⟧ weeks before, ${lvlEn(b, '⟦3⟧')}.`] = `${he}: ${lvl(a, '⟦0⟧')} ב־⟦1⟧ השבועות האחרונים; ב־⟦2⟧ השבועות שלפני כן, ${lvl(b, '⟦3⟧')}.`;
-  HE_SKILLS[`${en} is below your level: ⟦0⟧ below (±⟦1⟧) over ⟦2⟧ games in the last ⟦3⟧ weeks, and it was low the week before too.`] = `${he}: מתחת לרמה שלך, ⟦0⟧ מתחת (±⟦1⟧) ב־⟦2⟧ משחקים ב־⟦3⟧ השבועות האחרונים, וגם בשבוע שלפני כן זה היה נמוך.`;
-  HE_SKILLS[`${en} is above your level: ⟦0⟧ above (±⟦1⟧) over ⟦2⟧ games in the last ⟦3⟧ weeks, and it was high the week before too.`] = `${he}: מעל הרמה שלך, ⟦0⟧ מעל (±⟦1⟧) ב־⟦2⟧ משחקים ב־⟦3⟧ השבועות האחרונים, וגם בשבוע שלפני כן זה היה גבוה.`;
+  HE_SKILLS[`${en}: you are below your level here, ⟦0⟧ below (±⟦1⟧) over ⟦2⟧ games in the last ⟦3⟧ weeks, and it was low the week before too.`] = `${he}: כאן אתה מתחת לרמה שלך, ⟦0⟧ מתחת (±⟦1⟧) ב־⟦2⟧ משחקים ב־⟦3⟧ השבועות האחרונים, וגם בשבוע שלפני כן זה היה נמוך.`;
+  HE_SKILLS[`${en}: you are above your level here, ⟦0⟧ above (±⟦1⟧) over ⟦2⟧ games in the last ⟦3⟧ weeks, and it was high the week before too.`] = `${he}: כאן אתה מעל הרמה שלך, ⟦0⟧ מעל (±⟦1⟧) ב־⟦2⟧ משחקים ב־⟦3⟧ השבועות האחרונים, וגם בשבוע שלפני כן זה היה גבוה.`;
 }
 for (const a of ['b', 'a']) for (const b of ['b', 'a'])
   HE_SKILLS[`As Black you played about ${lvlEn(a, '⟦0⟧')}, as White about ${lvlEn(b, '⟦1⟧')} (last ⟦2⟧ weeks).`] = `בשחור שיחקת בערך ${lvl(a, '⟦0⟧')}, בלבן בערך ${lvl(b, '⟦1⟧')} (⟦2⟧ השבועות האחרונים).`;

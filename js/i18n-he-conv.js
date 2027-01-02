@@ -61,7 +61,7 @@ export const HE_CONV = {
   'Punish mistakes, stop him hitting back, win safely': 'להעניש טעויות, לא לתת לו להחזיר מכה, לנצח בבטחה',
   'Converting': 'מימוש יתרון',
   'Lesson: Finishing a won game': 'שיעור: לסיים משחק מנצח',
-  'Punish his mistake finds it.': 'את זה מתרגלים בתרגיל "להעניש את הטעות שלו".',
+  'The "Punish his mistake" drill trains this.': 'את זה מתרגלים בתרגיל "להעניש את הטעות שלו".',
   // the hold goal
   'Hold the won position': 'שמור על העמדה המנצחת',
   'Each position is from your games: you were clearly better, then the game slipped away. Keep your advantage for ⟦0⟧ moves: your winning chances must not drop too low.': 'כל עמדה היא מהמשחקים שלך: היית טוב יותר בבירור, ואז המשחק חמק. תשמור על היתרון ⟦0⟧ מסעים, בלי שסיכויי הניצחון שלך ירדו יותר מדי.',

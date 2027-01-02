@@ -57,12 +57,12 @@ export const T = {
   best: n => ends(n, 'The best was'),
   // the game review
   missHead: (san, n) => up(n, `Miscounted capture: ${san} loses 1 point.`, k => `Miscounted capture: ${san} loses ${k} points.`),
-  tradeHeadEdge: 'Even trade that gave up your edge', tradeHead: 'Even trade that cost you chances',
+  tradeHeadEdge: 'An even trade, but it gave up your edge.', tradeHead: 'An even trade, but it made your position worse.',
   swapIs: sans => `The swap: ${sans}.`,
-  youTake: n => `You take material worth ${n}.`, heTakes: n => `He takes material worth ${n}.`, heNothing: 'He takes nothing back.',
+  youTake: n => (n === 1 ? 'You win 1 point of material.' : `You win ${n} points of material.`), heTakes: n => (n === 1 ? 'He wins 1 point back.' : `He wins ${n} points back.`), heNothing: 'He takes nothing back.',
   chances: (a, b) => `Your chances went from ${a}% to ${b}%.`,
   edgeAdvice: 'With an edge, trade only if it keeps it.',
-  finds: 'Count the swap finds it.', practise: 'Practise: Count the swap',
+  finds: 'The "Count the swap" drill trains this.', practise: 'Practise: Count the swap',
   // the lesson
   lesson: 'Count the swap', lessonSub: 'Count a trade before you make it', lessonTrack: 'Calculation', lessonRow: 'Lesson: Count the swap',
   newRow: n => `Count the swap: ${n} new`, dueRow: n => `Count the swap: ${n} due`,
@@ -129,7 +129,7 @@ export function allSamples() {
       case 'defGuard': add(v('Nxd5', 'e7')); break;
       case 'defThen': add(v('Qxe7')); break;
       case 'swapIs': add(v('Rxc5 dxc5 Bxc5')); break;
-      case 'youTake': case 'heTakes': add(v(4)); break;
+      case 'youTake': case 'heTakes': add(v(4), v(1)); break;
       case 'keepEven': case 'keepAhead': case 'takeFine': case 'chances': case 'exTradeWhy': add(v(78, 61)); break;
       case 'exTitle': add(v(1, 3)); break;
       case 'weakWhy': add(v(5, 40)); break;

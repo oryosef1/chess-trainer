@@ -64,7 +64,7 @@ export const T = {
   villain: "doesn't see the threat on the board", villainYou: "You don't see the threat on the board",
   // the game review (explain)
   revMissed: t => `A threat was on the board: ${t}. Your move did not stop it.`,
-  revFinds: 'His threats finds it: ask what his last move wants.',
+  revFinds: 'The "His threats" drill trains this: ask what his last move wants.',
   revPrep: (last, reply) => `His last move, ${last}, set this up: before it, ${reply} did not work.`,
   practise: 'Practise: His threats',
   // the lesson

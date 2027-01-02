@@ -120,8 +120,8 @@ export function insightText(c) {
     : `${p.a} of your ${p.n} thrown wins in the last 4 weeks went at a quiet move; ${p.b} at one tactical moment.`;
   if (id === 'clock') return `You blunder ${p.x} times as often ${a === 'min' ? 'with under a minute on your clock' : 'with little time on your clock'}: ${p.n} blunders in ${p.m} moves from ${p.k} games, against ${p.r} per 100 moves with more time (last 4 weeks).`;
   if (id === 'fell' || id === 'rose') return `${nm}: ${below(b[0], p.a)} in the last 2 weeks; in the 2 weeks before, ${below(b[1], p.b)}.`;
-  if (id === 'low') return `${nm} is below your level: ${p.d} below (±${p.se}) over ${p.n} games in the last 4 weeks, and it was low the week before too.`;
-  if (id === 'high') return `${nm} is above your level: ${p.d} above (±${p.se}) over ${p.n} games in the last 4 weeks, and it was high the week before too.`;
+  if (id === 'low') return `${nm}: you are below your level here, ${p.d} below (±${p.se}) over ${p.n} games in the last 4 weeks, and it was low the week before too.`;
+  if (id === 'high') return `${nm}: you are above your level here, ${p.d} above (±${p.se}) over ${p.n} games in the last 4 weeks, and it was high the week before too.`;
   if (id === 'color') return `As Black you played about ${below(a[0], p.b)}, as White about ${below(a[1], p.w)} (last 4 weeks).`;
   if (id === 'book') return `In ${p.k} of your last ${p.n} ${BOOK_NAMES[a] || 'opening'} games you left the moves you have learned before he left them, on move ${p.mv} on average.`;
   return '';

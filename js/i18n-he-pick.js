@@ -1,7 +1,7 @@
 // Hebrew for Choose your openings and the starter's other sets (js/i18n-he.js merges it; docs/specs/2026-12-28-choose-openings.md).
 export const HE_PICK = {
   'Choose your openings': 'בחר את הפתיחות שלך',
-  'An opening you switch off keeps its lines and progress.': 'פתיחה שתכבה שומרת על הוריאנטים ועל ההתקדמות שלה.',
+  'An opening you switch off keeps its lines and progress.': 'פתיחה שתכבה שומרת על הווריאנטים ועל ההתקדמות שלה.',
   'At least one stays on.': 'לפחות אחת נשארת דלוקה.',
   'The Italian and ⟦0⟧': 'האיטלקית ו־⟦0⟧',
   "The Queen's Gambit": 'גמביט המלכה',

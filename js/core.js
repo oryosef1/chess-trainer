@@ -416,6 +416,20 @@ function prepared(g, fens, i, me, refPv) {
   return r.n === 0 || !(r.loss >= 2 || r.mate);
 }
 
+// Said on screen as "His last move set this up: before it, Y did not work" (e.prep only says the line won little without his move, and it was
+// wrong in about 1 of 14). True on the board: before his move no man of the same kind could play Y there, or Y took nothing it could win then
+// and does now. fens: the game's positions, i: my move, reply: his best answer (uci). -> true | false (also when it cannot be told)
+export function setUpClaim(g, fens, i, reply) {
+  if (i < 1 || !reply) return false;
+  const nm = nullMoveFen(fens[i - 1]); if (!nm) return false;
+  const then = new Chess(nm); if (!moveFromUci(then, g.uci[i])) return false;
+  const now = new Chess(fens[i + 1]), y = moveFromUci(now, reply); if (!y) return false;
+  const same = then.moves({ verbose: true }).filter(m => m.piece === y.piece && m.to === y.to && (m.promotion || '') === (y.promotion || ''));
+  if (!same.length) return true;
+  const before = then.fen();
+  return !!y.captured && captureNet(fens[i + 1], reply) >= 1 && same.every(m => captureNet(before, m.from + m.to + (m.promotion || '')) < 1);
+}
+
 /* ---------- classification ---------- */
 export const KINDS = {
   hung: 'Hung a piece',

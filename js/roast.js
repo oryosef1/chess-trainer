@@ -3,7 +3,7 @@
 // are in roasttext.js. Every claim a line makes comes from a fact of a card: the situation of a line is chosen by those facts.
 import { Chess } from '../lib/chess.js';
 import { fensOf, winFor, resultScore } from './core.js';
-import { labelGame, labelGameAsync, labelCounts, accuracy, openingName, sigOf } from './review.js';
+import { labelGame, labelGameAsync, labelCounts, accuracy, openingName, sigOf, engineMove } from './review.js';
 import { openingGroup } from './byopening.js';
 export { openingGroup }; // (the openings' groups, shared with Games by opening)
 import { say, stat } from './roasttext.js';
@@ -78,6 +78,29 @@ export function primeLabels(g, code) {
   if (labelsReady(g)) return true;
   const L = expandLabels(g, code); if (!L) return false;
   LCACHE.set(g, { L, sig: sigOf(g) }); return true;
+}
+// Stored counts and codes made while the engine's own move could still be a Miss (before 2027-01-01) are put right when the game is read. Nothing is
+// written and LABV stays: a new version would label and save every stored game again. -> { lab, code } to use instead, or null when nothing is wrong.
+export function mendMiss(g, lab, code) {
+  if (!lab || !(lab.miss || (lab.opp && lab.opp.miss)) || !g.ev || !g.uci) return null;
+  const at = i => engineMove(g.ev[i], g.uci[i]);
+  if (typeof code !== 'string') { // (counts without their codes: labelled again here, when a Miss could have been one of the engine's moves)
+    const drop = i => { const a = g.ev[i], b = g.ev[i + 1]; return a && a.l.length && b && b.l.length ? Math.abs(winFor(a.l[0], 'w') - winFor(b.l[0], 'w')) : 0; };
+    if (!g.uci.some((u, i) => i > 0 && at(i) && drop(i) >= 10 && drop(i - 1) >= 10)) return null;
+    const L = labelsOf(g), c = labelCounts(g, { labels: L });
+    return { lab: c, code: compactLabels(L) };
+  }
+  const wrong = [];
+  for (let i = code.indexOf(LCODE.miss); i >= 0; i = code.indexOf(LCODE.miss, i + 1)) if (at(i)) wrong.push(i);
+  const E = wrong.length ? expandLabels(g, code) : null;
+  if (!E) return null;
+  const out = { ...lab, opp: { ...lab.opp } };
+  for (const i of wrong) {
+    const e = E[i]; if (!e.label) continue;
+    const t = e.color === g.color ? out : out.opp;
+    t.miss--; t.best++; if (e.loss >= 20) t.blunders--;
+  }
+  return { lab: out, code: [...code].map((c, i) => (wrong.includes(i) ? LCODE.best : c)).join('') };
 }
 const fensCache = new WeakMap();
 const fensOfG = g => { let f = fensCache.get(g); if (!f) { f = fensOf(g); fensCache.set(g, f); } return f; };

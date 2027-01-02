@@ -10,7 +10,7 @@ const BANDS = [['winning', 'בעמדה מנצחת'], ['clearly better', 'בעמ�
   ['a bit worse', 'בעמדה נחותה מעט'], ['clearly worse', 'בעמדה נחותה בבירור'], ['losing', 'בעמדה מפסידה']];
 const STATES = [...BANDS.map(([en, he]) => () => [en, he, 0]),
   i => [`winning, with a forced mate in ${ph(i)}`, `בעמדה מנצחת, עם מט כפוי ב־${ph(i)}`, 1],
-  i => [`getting mated in ${ph(i)}`, `בסכנת מט ב־${ph(i)}`, 1]];
+  i => [`getting mated in ${ph(i)}`, `בעמדה מפסידה, עם מט כפוי נגדך ב־${ph(i)}`, 1]];
 const NO_LINE = [() => ['in stalemate (a draw)', 'בפט (תיקו)', 0], () => ['checkmated', 'מומט', 0], () => ['in a drawn position', 'בעמדת תיקו', 0], () => ['unclear', 'בעמדה לא ברורה', 0]];
 const isUp = en => /^(winning|clearly better|a bit better)/.test(en), isDown = en => /^(a bit worse|clearly worse|losing|getting mated)/.test(en);
 
@@ -58,6 +58,9 @@ const WIN_FRAMES = [
   // His threats: what the threat wins, named by its pieces (js/threat.js thrFacts; the value-word forms are in js/i18n-he-thr.js)
   [`${ph(0)} gives check, and then he wins `, `${ph(0)} נותן שח, ואחר כך הוא זוכה ב`, '.', '.', 1, 1, true],
   [`${ph(0)} is not a capture or a check, but after it he wins `, `${ph(0)} הוא לא לקיחה ולא שח, אבל אחריו הוא זוכה ב`, '.', '.', 1, 1, true],
+  // what a bad move allows, on the face of the coach (js/explain.js allowsLine)
+  [`${ph(0)} allows ${ph(1)}, and he wins `, `אחרי ${ph(0)} יש לו ${ph(1)}, והוא מרוויח `, '.', '.', 2, 2, true],
+  [`After ${ph(0)}, his line starting with ${ph(1)} wins him `, `אחרי ${ph(0)}, הווריאנט שלו שמתחיל ב־${ph(1)} מרוויח לו `, '.', '.', 2, 2, true],
   // the coach's two-sentence words (js/coachwords.js)
   [`His best answer is ${ph(0)}, and the line that follows wins him `, `התשובה הכי טובה שלו היא ${ph(0)}, וההמשך מרוויח לו `, '.', '.', 1, 1, true],
   [`After ${ph(0)}, his line wins him `, `אחרי ${ph(0)} הווריאנט שלו מרוויח לו `, '.', '.', 1, 1, true],

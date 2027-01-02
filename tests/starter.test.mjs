@@ -25,7 +25,7 @@ const split = s => String(s).trim().split(/\s+/).filter(Boolean);
 const mine = (side, ply) => (side === 'w' ? ply % 2 === 0 : ply % 2 === 1);
 
 // The short lines (docs/specs/2026-12-22-starter-repertoire.md, "Breadth before depth"): one answer to a common reply, 5 to 7 moves
-const SHORT = ['sw-al-nc6', 'sw-tk-bc5', 'sw-phil-nxd4', 'sw-sc-qd8', 'sw-fr-c5', 'sw-gp-d4', 'sw-it-h6', 'sw-sc-check', 'sw-al-d6', 'sw-ck-bf5', 'sw-d6-nf6', 'sw-nc6-nf6', 'sw-nf6-nd5', 'sw-phil-bg4', 'sw-g6', 'sw-qf6', 'sw-bc5', 'sw-f6', 'sw-d5', 'sw-qe7', 'sw-bb4', 'sbd-e3', 'sbd-nc3'];
+const SHORT = ['sw-al-nc6', 'sw-tk-bc5', 'sw-phil-nxd4', 'sw-sc-qd8', 'sw-fr-c5', 'sw-gp-d4', 'sw-it-h6', 'sw-sc-check', 'sw-al-d6', 'sw-ck-bf5', 'sw-d6-nf6', 'sw-nc6-nf6', 'sw-nf6-nd5', 'sw-phil-bg4', 'sw-g6', 'sw-qf6', 'sw-bc5', 'sw-f6', 'sw-d5', 'sw-qe7-nc3', 'sw-bb4', 'sbd-e3', 'sbd-nc3'];
 // The 21 lines of the first release: [id, from, requires, moves]. A player's progress hangs on them ('k-<id>' in the deck, the cards of their moves), so they never change.
 const FIRST = [
   ['sw-trunk', 0, '', 'e4 e5 Nf3 Nc6 Bc4'],

@@ -10,6 +10,7 @@
 //   CT_CLOUD_MAX_GAMES (150)    games analysed per run          CT_CLOUD_MAX_MIN (17)   no new game is started after this many minutes
 //   CT_CLOUD_RETRY_MS (6 h)     how long a game that failed 3 times waits before it is tried again (after 6 failures it is never tried again)
 //   CT_CLOUD_PARALLEL (3)       games analysed at once          CT_CLOUD_NODES / CT_CLOUD_DEEP_NODES (100000 / 2000000)  the app's budgets
+//   CT_CLOUD_SEARCH_MS (2 min)  the most one search may take: then the engine is stopped and the game counts as failed
 //   CT_CLOUD_CC_BASE, CT_CLOUD_NOW, CT_CLOUD_BACKOFF_MS, CT_CLOUD_PAUSE_MS   tests: a local Chess.com, a fixed date, the 429 wait, the pause between requests
 // Logs are public: they say counts, never a uid, an email, a username, a game id or the key. Errors go through redact().
 import { fileURLToPath } from 'node:url';
@@ -74,6 +75,7 @@ export async function run(env = process.env, log = console.log) {
   const nodes = num('CT_CLOUD_NODES', 100000), deepNodes = num('CT_CLOUD_DEEP_NODES', 2000000);
   const base = (env.CT_CLOUD_CC_BASE || 'https://api.chess.com').replace(/\/$/, ''), backoff = num('CT_CLOUD_BACKOFF_MS', 5000), pause = env.CT_CLOUD_PAUSE_MS != null ? +env.CT_CLOUD_PAUSE_MS : 400, retryWait = num('CT_CLOUD_RETRY_MS', 6 * 3600e3);
   const now = env.CT_CLOUD_NOW ? new Date(env.CT_CLOUD_NOW) : new Date();
+  const searchMs = num('CT_CLOUD_SEARCH_MS', 120000);
   const t0 = Date.now(), stat = { profiles: 0, chesscom: 0, fetched: 0, fresh: 0, queued: 0, analysed: 0, written: 0, doneElsewhere: 0, deleted: 0, failed: 0, waiting: 0, gaveUp: 0, profileErrors: 0 };
 
   // 1. what each profile is missing
@@ -136,7 +138,7 @@ export async function run(env = process.env, log = console.log) {
         while (next < todo.length && Date.now() < deadline) {
           const job = todo[next++];
           try {
-            E ||= await makeEngines();
+            E ||= await makeEngines({ limit: searchMs });
             const g = await finishedGame(job.g, E, { deep: job.deep, nodes, deepNodes });
             stat.analysed++;
             const ref = job.P.base.collection('games').doc(String(g.id)), doc = toDoc(g);

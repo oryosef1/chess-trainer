@@ -19,6 +19,7 @@ export const pack = b => nested(b) ? { ...(b.id === undefined ? {} : { id: b.id 
 export function unpack(doc) {
   if (!doc) return doc;
   const d = doc.__json ? JSON.parse(doc.__json) : JSON.parse(JSON.stringify(doc));
+  delete d._fens; // the positions are never read from a stored document: fensOf makes them from the moves (js/core.js)
   if (!d.v) d.v = 1;
   return d;
 }
@@ -26,14 +27,15 @@ export function unpack(doc) {
 export const toDoc = g => pack(JSON.parse(JSON.stringify({ ...g, v: SCHEMA })));
 
 // -> { lite, native, qe, quit() }: the engines one worker uses (the lite build as the app's first pass, native for the deep checks and second lines)
-export async function makeEngines({ hash = 64 } = {}) {
-  const lite = await uci('lite', { hash: 32, threads: 1 }), native = await uci('native', { hash, threads: 1 }), qe = await quickEngine();
+export async function makeEngines({ hash = 64, limit } = {}) { // limit: the most one search may take, ms (tools/sfnode.mjs)
+  const lite = await uci('lite', { hash: 32, threads: 1, limit }), native = await uci('native', { hash, threads: 1, limit }), qe = await quickEngine({ limit });
   return { lite, native, qe, quit() { lite.quit(); native.quit(); qe.quit(); } };
 }
 
 // The game as the app's analysis leaves it. `g`: a game as the import reads it (ev: []), or a queued game saved part way (its ev goes on from
 // where it ends). deep: the key moments are checked (the app does it for the newest games, js/sync.js deepAuto). -> the finished game (g itself).
 export async function finishedGame(g, E, { deep = true, nodes = 100000, deepNodes = 2000000 } = {}) {
+  delete g._fens; // (as unpack: whatever a caller was handed, the positions come from the moves)
   g.ev ||= [];
   await quickPass(g, E.lite, { nodes });
   if (deep) {
