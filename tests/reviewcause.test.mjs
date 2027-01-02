@@ -23,9 +23,9 @@ const QUEEN = { fen: '2rq1rk1/pp1bppbp/2np1np1/8/2BNP3/2N1B2P/PPPQ1PP1/R4RK1 w -
 test('what a bad move allows is one sentence the stored line proves, in English and Hebrew', () => {
   const pawn = allowsLine(PAWN.fen, PAWN.uci, PAWN.best, PAWN.reply, 'b');
   assert.equal(pawn, 'b4 allows axb4, and he wins a pawn.');
-  const queen = allowsLine(QUEEN.fen, QUEEN.uci, QUEEN.best, QUEEN.reply, 'w');
-  assert.match(queen, /wins (him )?a queen for a knight\.$/);
-  for (const s of [pawn, queen]) assert.ok(HE[mask(s).t], `no Hebrew for: ${mask(s).t}`);
+  // (an answer that wins nothing at once says nothing: the stored line may win it later only because I play badly in it)
+  assert.equal(allowsLine(QUEEN.fen, QUEEN.uci, QUEEN.best, QUEEN.reply, 'w'), '');
+  for (const s of [pawn]) assert.ok(HE[mask(s).t], `no Hebrew for: ${mask(s).t}`);
 });
 
 test('nothing is "allowed" when the best move loses the same, or the evaluation does not agree', () => {

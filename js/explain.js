@@ -275,8 +275,7 @@ export function replyCount(fenAfter, reply, me, credit, cpDrop) {
   }
   return { vis, trade, loss, words: loss >= 1 ? lineWords(trade, fenAfter, reply, me, credit) || 'material' : '' };
 }
-// What a bad move allows, in one sentence the stored line proves: "Qf3 allows Nxe6, and he wins a knight.", or, where his first answer only
-// starts it, "After Qf3, his line starting with Rd2 wins him a pawn." The amount is the one the story under More ends on. '' unless the material
+// What a bad move allows, in one sentence the stored line proves: "Qf3 allows Nxe6, and he wins a knight." The amount is the one the story under More ends on. '' unless the material
 // falls within eight half-moves of the line and is still gone two and four half-moves further on, the evaluation agrees that much is lost, and
 // the best line neither loses it as well nor is answered the same way.
 export function allowsLine(fenBefore, uci, best, reply, me) {
@@ -292,7 +291,8 @@ export function allowsLine(fenBefore, uci, best, reply, me) {
   const plies = Math.max(7, at + 3), net = (pv, n) => settledTrade(fenBefore, pv, me, n).net;
   if ([plies, plies + 2, plies + 4].some(n => net([uci, ...reply.pv], n) - net(best.pv, n) < 1)) return '';
   const atOnce = at <= 2 && (!!y.captured || d.inCheck() || !!threatFact(fenAfter, u, me));
-  return atOnce ? `${mine.san} allows ${y.san}, and he wins ${N.words}.` : `After ${mine.san}, his line starting with ${y.san} wins him ${N.words}.`;
+  // (only an answer that wins it at once: what a stored line wins later often rests on a poor move of mine in it. A reader found 11 of 30 false)
+  return atOnce ? `${mine.san} allows ${y.san}, and he wins ${N.words}.` : '';
 }
 // Does a sentence of the coach say what is wrong (what is taken, hit, trapped, lost), not only that the move is worse or which one was better?
 const CAUSE = /^Take the .*, not with |\btakes (your|his)\b|\btaking your\b|\bwins\b|\bloses\b|did not stop it|didn't deal|\bmate\b|checkmate|can be taken|captures it|\btraps|\bpin|\bfork|skewer|double attack|discovered|cannot take back|\battack(s|ing) (your|his)\b|guarding|standing in the way|under attack|\bloose\b|\ballows\b|\bqueen(s|ing)\b|new queen/;

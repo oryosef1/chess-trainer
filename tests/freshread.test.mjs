@@ -51,7 +51,7 @@ const TAKE = { fen: 'r2q1rk1/pp3p2/4pn1p/2b3p1/2Bn3B/2N1Q2P/PP3PP1/3R1RK1 w - - 
 
 test('on a Miss the missed gain comes first, named, and what the move allows goes under More', () => {
   assert.equal(missedGain(TAKE.fen, TAKE.uci, TAKE.best, TAKE.reply, 'w'), 'a pawn');
-  const allows = 'After Be3, his line starting with Nxf3+ wins him a pawn.', gain = 'a pawn';
+  const allows = 'Be3 allows Nxf3+, and he wins a pawn.', gain = 'a pawn';
   const open = coachFace({ one: 'Best was g4.', told: 'Best was g4.', best: 'g4', san: 'Be3', allows, miss: true, gain });
   assert.deepEqual(open, ['Better was g4: it wins a pawn.', '', allows]);
   // while the move is a question, the better move is not named
