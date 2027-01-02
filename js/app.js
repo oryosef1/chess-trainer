@@ -690,7 +690,7 @@ function welcomeKeep() {
   if (!view.querySelector('#welcome')) return null;
   const at = document.activeElement, typed = id => { const el = view.querySelector(id); return el && el.value !== el.defaultValue ? el.value : null; };
   const on = (id, k) => { const b = view.querySelector(`${id} button.on`); return b ? b.dataset[k] : null; };
-  return { ccu: typed('#ccu'), ccr: typed('#ccr'), site: on('#wsite', 'site'), hours: on('#whours', 'h'), form: view.querySelector('#whoform')?.hidden === false,
+  return { ccu: typed('#ccu'), ccr: typed('#ccr'), site: on('#wsite', 'site'), hours: on('#whours', 'h'), form: view.querySelector('#whoask')?.hidden === true,
     focus: at && (at.id === 'ccu' || at.id === 'ccr') ? { id: at.id, from: at.selectionStart, to: at.selectionEnd } : null };
 }
 function welcomeBack(k) {
