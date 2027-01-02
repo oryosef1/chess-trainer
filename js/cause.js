@@ -216,7 +216,7 @@ function already(x) {
   }
   const sq = ahead ? same.find(s => taken(x, s)) : same[0]; // (a line that wins him something: the man named is one that falls in it)
   const lost = sq && taken(x, sq);
-  if (sq && was.attackers(sq, me).includes(X.from) && !P2.attackers(sq, me).includes(X.to)) return null; // (it was defending the piece he hits)
+  if (sq && VAL[P2.get(sq).type] <= VAL[Y.piece] && was.attackers(sq, me).includes(X.from) && !P2.attackers(sq, me).includes(X.to)) return null; // (it was defending the piece he hits; a man worth more than the one that hits it falls guarded or not)
   if (!sq || (!ahead && VAL[P2.get(sq).type] < 3 && !lost)) return null; // (what the line wins is something else, or a pawn that stays)
   if (!lost && same.filter(s => VAL[P2.get(s).type] >= 3).length > 1) return null; // (it hits two pieces and neither one falls: one name would be half the story)
   return { kind: 'already', text: [`He could already play ${Y.san} before your move, attacking your ${name(P2, sq)} on ${sq}.`, rest],

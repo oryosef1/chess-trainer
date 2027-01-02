@@ -60,7 +60,6 @@ const WIN_FRAMES = [
   [`${ph(0)} is not a capture or a check, but after it he wins `, `${ph(0)} הוא לא לקיחה ולא שח, אבל אחריו הוא זוכה ב`, '.', '.', 1, 1, true],
   // what a bad move allows, on the face of the coach (js/explain.js allowsLine)
   [`${ph(0)} allows ${ph(1)}, and he wins `, `אחרי ${ph(0)} יש לו ${ph(1)}, והוא מרוויח `, '.', '.', 2, 2, true],
-  [`After ${ph(0)}, his line starting with ${ph(1)} wins him `, `אחרי ${ph(0)}, הווריאנט שלו שמתחיל ב־${ph(1)} מרוויח לו `, '.', '.', 2, 2, true],
   // the coach's two-sentence words (js/coachwords.js)
   [`His best answer is ${ph(0)}, and the line that follows wins him `, `התשובה הכי טובה שלו היא ${ph(0)}, וההמשך מרוויח לו `, '.', '.', 1, 1, true],
   [`After ${ph(0)}, his line wins him `, `אחרי ${ph(0)} הווריאנט שלו מרוויח לו `, '.', '.', 1, 1, true],
