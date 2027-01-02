@@ -426,21 +426,23 @@ export async function conv({ url, browser }) {
 
       /* the game review: the loose-piece line on a missed and a hung event */
       const evs = await page.evaluate(async () => { const { looseOf } = await import('/js/conv.js'), { fensOf } = await import('/js/core.js'), S = window.__ct.S, out = {};
-        for (const g of S.games) for (const e of S.cls[g.id].events) { if (!e.oppJustBlundered || !(e.ply > 0)) continue; const lo = looseOf(fensOf(g)[e.ply], g.uci[e.ply - 1], e.best); if (!lo) continue; if (lo.uci.slice(0, 4) === e.best.slice(0, 4)) { if (!out[e.kind]) out[e.kind] = { rid: g.rid || g.id, ply: e.ply, san: lo.san }; } else if (!out.skip) out.skip = { rid: g.rid || g.id, ply: e.ply, san: lo.san }; }
+        for (const g of S.games) for (const e of S.cls[g.id].events) { if (!e.oppJustBlundered || !(e.ply > 0)) continue; const lo = looseOf(fensOf(g)[e.ply], g.uci[e.ply - 1], e.best); if (!lo) continue; if (lo.uci.slice(0, 4) === e.best.slice(0, 4)) { if (!out[e.kind]) out[e.kind] = { rid: g.rid || g.id, ply: e.ply, san: lo.san, sq: lo.square, mine: e.san, took: (e.uci || g.uci[e.ply]).slice(2, 4) === lo.uci.slice(2, 4) }; } else if (!out.skip) out.skip = { rid: g.rid || g.id, ply: e.ply, san: lo.san }; }
         return out; });
       row.review = JSON.stringify(Object.keys(evs));
       check(!!evs.missed, tag('a missed event with a loose piece exists')); check(!!evs.skip, tag('an event whose loose capture is not the answer exists: ' + Object.keys(evs)));
       if (evs.skip) { // the loose-piece line is left out when its capture is not the answer (it would point away from it)
         await openReviewAt(page, evs.skip.rid, evs.skip.ply);
         check(!!(await page.$('#rv-coach .rvhead')), tag('the review coach box opens for the skipped event'));
-        { const t = await text(page); check(!/His last move (left the .* on [a-h][1-8] loose: |lets you win material on)/.test(t), tag('no loose-piece line when its capture is not the answer: ' + t.slice(0, 200).replace(/\n/g, ' '))); }
+        { const t = await text(page); check(!/His last move (left the .* on [a-h][1-8] loose: |lets you win material on)|Take the [a-z]+ on [a-h][1-8] with \S+, not with /.test(t), tag('no loose-piece line when its capture is not the answer: ' + t.slice(0, 200).replace(/\n/g, ' '))); }
       }
       for (const kind of ['missed', ...Object.keys(evs).filter(k => k !== 'missed' && k !== 'skip').slice(0, 1)]) {
         const w = evs[kind]; if (!w) continue;
         await openReviewAt(page, w.rid, w.ply);
         if (await page.$('#rv-coach .rvhead')) {
           const t = await text(page);
-          if (full) check(/His last move (left the .* on [a-h][1-8] loose: |lets you win material on [a-h][1-8]: )/.test(t) && /The "Punish his mistake" drill trains this/.test(t), tag(`the review of a ${kind} event shows the loose-piece line: ` + t.slice(0, 260).replace(/\n/g, ' ')));
+          // where his own move took on that very square with another man, "left loose" would say he did not see it: the line names the right taker (js/explain.js)
+          const line = w.took ? t.replace(/\s+/g, ' ').includes(`on ${w.sq} with ${w.san}, not with ${w.mine}.`) : /His last move (left the .* on [a-h][1-8] loose: |lets you win material on [a-h][1-8]: )/.test(t);
+          if (full) check(line && /The "Punish his mistake" drill trains this/.test(t), tag(`the review of a ${kind} event shows the loose-piece line: ` + t.slice(0, 260).replace(/\n/g, ' ')));
           if (full && kind === 'missed') check(!/was a mistake, and .* punishes it/.test(t), tag('the old missed sentence is skipped when the loose line is there'));
           check(!!(await page.$('#punprac')), tag('the review has the practise button'));
           await he(`review ${kind}`); await scroll(`review ${kind}`); if (full && kind === 'missed') { await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `conv-review-${sfx}`); }
