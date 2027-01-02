@@ -14,12 +14,14 @@ const openChapters = page => page.evaluate(() => document.querySelectorAll('#vie
 
 // every due card now, per tree key
 const dueNow = page => ct(page, () => { const o = {}; for (const T of __ct.activeTrees()) o[T.key] = __ct.treeDue(T); return o; });
-// make all but the first `keep` due cards of a tree not due (keeps the walk through a screen short)
-const trimDue = (page, key, keep) => ct(page, ({ key, keep }) => {
-  const T = __ct.TREES[key], ids = __ct.treeDue(T), tomorrow = __ct.CD.addDays(__ct.nowCtx().today, 1);
-  for (const id of ids.slice(keep)) __ct.S.cards[key][id].due = tomorrow;
-  return ids.slice(0, keep);
-}, { key, keep });
+// make all but the first `keep` due cards of a tree not due (keeps the walk through a screen short). minPly: only cards that deep in their lines
+// (a run starts four half-moves before its first card: when that one is deeper than four, the run starts after move 1 and offers the replay)
+const trimDue = (page, key, keep, minPly = 0) => ct(page, ({ key, keep, minPly }) => {
+  const T = __ct.TREES[key], all = __ct.treeDue(T), reg = __ct.regOf(T), tomorrow = __ct.CD.addDays(__ct.nowCtx().today, 1);
+  const ids = all.filter(id => reg.cards.get(id).pieces.every(p => p.ply >= minPly)).slice(0, keep);
+  for (const id of all) if (!ids.includes(id)) __ct.S.cards[key][id].due = tomorrow;
+  return ids;
+}, { key, keep, minPly });
 
 // what the screen is waiting for: an ask, the end screen, or nothing yet
 async function state(page) {
@@ -449,7 +451,7 @@ export async function cards({ url, browser }) {
       const errs = errors(page), ign = opponentNames();
       try {
         await openApp(page, 'today', { caro: true }); await loadBackup(page, backup);
-        const kept = await trimDue(page, 'caro', 3);
+        const kept = await trimDue(page, 'caro', 3, 5);
         await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1200);
         const before = await ct(page, () => JSON.parse(JSON.stringify(__ct.S.cards.caro)));
         await page.click('#rev');
@@ -524,7 +526,7 @@ export async function cards({ url, browser }) {
         check(JSON.stringify(await on()) === '["s"]', 'Slow is still chosen after a reload');
         const waits = {};
         for (const sp of ['f', 's']) {
-          await openApp(page, 'today', { caro: true }); await loadBackup(page, backup); await trimDue(page, 'caro', 3);
+          await openApp(page, 'today', { caro: true }); await loadBackup(page, backup); await trimDue(page, 'caro', 3, 5);
           await page.evaluate(() => { location.hash = 'settings-training'; }); await page.waitForTimeout(700); await page.click(`[data-k="speed"][data-v="${sp}"]`);
           await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1000); await page.click('#rev');
           let s = await until(page, ['ask']), g = 0;
