@@ -18,11 +18,11 @@ const posOf = moves => { const c = new Chess(); for (const m of moves ? moves.sp
 const uciOf = (moves, san) => { const c = new Chess(); for (const m of moves ? moves.split(' ') : []) c.move(m); const m = c.move(san); return m.from + m.to + (m.promotion || ''); };
 const A6 = 'e4 a6', ITALIAN = 'e4 e5 Nf3 Nc6 Bc4 Bc5';
 // what the stand-in engine says (White's view), by position: [move, centipawns] in the order of its lines
-const SAYS = [[A6, { d4: 60, Nf3: 50, Nc3: 40, Qg4: -900 }], [`${A6} d4 b5`, { Bd3: 50 }], [`${A6} d4 b5 Bd3`, { Bb7: 40 }], [`${A6} d4 b5 Bd3 Bb7`, { Nf3: 50 }],
+const SAYS = [[A6, { d4: 60, Nf3: 50, Nc3: 40, Bxa6: -900 }], [`${A6} d4 b5`, { Bd3: 50 }], [`${A6} d4 b5 Bd3`, { Bb7: 40 }], [`${A6} d4 b5 Bd3 Bb7`, { Nf3: 50 }],
   [ITALIAN, { 'O-O': 30, c3: 25, b4: 10, d3: -150 }]].map(([m, says]) => [posOf(m), Object.entries(says).map(([san, v]) => [uciOf(m, san), v])]);
 
-// the line after a move, where the stand-in engine has one: 2.Qg4 loses the queen to d5 and the bishop
-const THEN = [[A6, 'Qg4', 'd5 exd5 Bxg4 Nc3 Nf6 h3 Bf5'], [A6, 'd4', 'b5 Bd3 Bb7 Nf3 e6'], [ITALIAN, 'd3', 'Nf6 Nc3 d6'], [ITALIAN, 'O-O', 'Nf6 d3 d6']].map(([m, first, rest]) => {
+// the line after a move, where the stand-in engine has one: 2.Bxa6 gives the bishop for a pawn
+const THEN = [[A6, 'Bxa6', 'Nxa6 d4 Nf6 Nc3 e6 Nf3'], [A6, 'd4', 'b5 Bd3 Bb7 Nf3 e6'], [ITALIAN, 'd3', 'Nf6 Nc3 d6'], [ITALIAN, 'O-O', 'Nf6 d3 d6']].map(([m, first, rest]) => {
   const c = new Chess(); for (const x of `${m} ${first}`.split(' ')) c.move(x);
   return [`${posOf(m)} ${uciOf(m, first)}`, rest.split(' ').map(san => { const y = c.move(san); return y.from + y.to + (y.promotion || ''); })];
 });
@@ -45,7 +45,7 @@ const game = (moves, { color = 'w', daysAgo = 1, result = 'loss', bad = -1 } = {
 const GAMES = () => {
   n = 0;
   return [
-    ...[1, 2, 3].map(d => game(`${A6} Qg4 d5 exd5 Bxg4`, { daysAgo: d, bad: 2 })),
+    ...[1, 2, 3].map(d => game(`${A6} Bxa6 Nxa6 d4 Nf6`, { daysAgo: d, bad: 2 })),
     game(`${A6} d4 b5 Bd3 Bb7 Nf3 e6`, { daysAgo: 4, result: 'win' }),
     game(`${ITALIAN} d3 Nf6 Nc3 d6`, { daysAgo: 5, bad: 6 }),
   ];
@@ -120,7 +120,17 @@ export async function openfix({ url, browser: given } = {}) {
         const m = new Chess(await page.evaluate(() => window.__tb.fen())).move(san);
         await page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t }), [m.from, m.to]);
       };
-      return { go, text, pic, rules, move };
+      // a lesson's line, stepped to its end: the sentence under each step ([0]: before the first move)
+      const through = async id => {
+        const says = [];
+        for (let i = 0; i < 12; i++) {
+          says.push(await page.evaluate(() => [...document.querySelectorAll('#view #why > p')].map(p => p.innerText.replace(/[\u2066-\u2069\u200e\u200f]/g, '').trim()).join(' ')));
+          if (await page.$(`#view #${id}`)) return says;
+          await page.click('#view #shownext'); await sleep(900);
+        }
+        return says;
+      };
+      return { go, text, pic, rules, move, through };
     };
     const playLesson = async (page, move) => {
       for (let i = 0; i < 160; i++) {
@@ -141,13 +151,13 @@ export async function openfix({ url, browser: given } = {}) {
     /* the fixes */
     let l = await open(GAMES());
     try {
-      const { page } = l, { go, text, pic, rules, move } = tools(page);
+      const { page } = l, { go, text, pic, rules, move, through } = tools(page);
       await openApp(page, 'today');
       await page.evaluate(() => Object.assign(window.__ct.S.meta, { introDone: true, noMove: true, rankSeen: 99 }));
       await page.waitForFunction(() => Object.keys(window.__ct.S.deck['fix-checks']?.checks || {}).length >= 2, null, { timeout: 30000 });
       await go('openings', 1500);
       let card = await text('#fxcard');
-      check(en ? /From your games: 2 things to fix/.test(card) && /After 1\.\.\.a6\. You played Qg4 here 3 times\./.test(card) : /מהמשחקים שלך: 2 דברים לתקן/.test(card), `the card names the dearest first (${card})`);
+      check(en ? /From your games: 2 things to fix/.test(card) && /After 1\.\.\.a6\. You played Bxa6 here 3 times\./.test(card) : /מהמשחקים שלך: 2 דברים לתקן/.test(card), `the card names the dearest first (${card})`);
       check(await page.evaluate(() => { const b = document.querySelector('#fxgo'); return !!b && document.querySelectorAll('#view .t2main').length === 1; }), 'the card has the one main button');
       await rules('openings', '#view .t2'); await pic('openings');
 
@@ -169,33 +179,41 @@ export async function openfix({ url, browser: given } = {}) {
       check(!!sec, `the opening's page lists its faults (${slug}: ${sec})`);
       await rules('opening', '#view .p5[data-page="gamesopening"]', { actions: 25 }); await pic('opening');
 
-      // the lesson: first the move he keeps playing, and what punishes it
+      // the lesson: first the move they keep playing, and what punishes it, a sentence a step with no move named
       await go('openings', 1500);
       await page.click('#fxgo'); await sleep(1800);
+      const NOTATION = /\b(?:O-O|[KQRBN]?[a-h]?x?[a-h][1-8])\b/;
       const head = await text('#view .bs');
-      check(en ? /You play Qg4 here: 3 of 4 games\./.test(head) && /wins/.test(head) && /2\. ?Qg4 · 1 \//.test(head) : /אתה משחק כאן Qg4: ב־3 מתוך 4/.test(head), `the move he plays, and why not (${head})`);
-      check(/St\. George/.test(head), `the opening is named (${head})`);
+      check(en ? /You play this here: 3 of 4 games\./.test(head) && /0 \/ \d/.test(head) : /אתה משחק כאן את זה: ב־3 מתוך 4/.test(head), `the move they play (${head})`);
+      check(/St\. George/.test(head) && !/Bxa6/.test(head), `the opening is named, the move is not (${head})`);
       const onBoard = () => page.evaluate(() => window.__tb.fen().split(' ')[0]);
-      const one = await onBoard();
+      const start = await onBoard();
+      await rules('punish-start', '#view'); await pic('punish-start');
       await page.click('#shownext'); await sleep(900);
-      const two = await onBoard();
-      check(one !== two && /2 \/ /.test(await text('#view .bs')), 'the answer is stepped through');
+      const one = await onBoard();
+      check(start !== one && /1 \/ /.test(await text('#view .bs')), 'the board plays the move');
       await page.keyboard.press('ArrowLeft'); await sleep(900);
-      check(await onBoard() === one, 'and back');
-      await page.click('#shownext'); await sleep(700); await page.click('#shownext'); await sleep(900);
+      check(await onBoard() === start, 'and back');
+      await page.click('#shownext'); await sleep(900);
+      await page.click('#shownext'); await sleep(900);
       await rules('punish', '#view'); await pic('punish');
-      // now his turn; the same wrong move gets its answer again
+      const says = await through('fxfind');
+      check(says.every(x => x && !NOTATION.test(x)), `a sentence a step, no move names (${says.join(' | ')})`);
+      check(en ? /bishop/.test(says[says.length - 1]) : /רץ/.test(says[says.length - 1]), `the last one says what is lost (${says[says.length - 1]})`);
+      await rules('punish-end', '#view'); await pic('punish-end');
+      // now their turn; the same wrong move gets its answer again
       await page.click('#fxfind'); await sleep(1500);
       const ask = await text('#view .bs');
       check(en ? /Find a better move\./.test(ask) : /תמצא מסע טוב יותר/.test(ask), `the question (${ask})`);
       await rules('ask', '#view'); await pic('ask');
-      await move('Qg4'); await sleep(1800);
+      await move('Bxa6'); await sleep(1800);
       const again1 = await text('#view .bs');
-      check(en ? /Not this\. You played Qg4 here 3 times\./.test(again1) : /לא זה/.test(again1), `the wrong move again (${again1})`);
+      check(en ? /Not this\. You have played this here 3 times\./.test(again1) : /לא זה/.test(again1), `the wrong move again (${again1})`);
       await rules('wrong-line', '#view'); await pic('wrong-line');
+      await through('fxmove');
       await page.click('#fxmove'); await sleep(1800);
       const ans = await text('#view .bs');
-      check(en ? /Not this/.test(ans) && /The move is d4\./.test(ans) && /You played Qg4 here 3 times\./.test(ans) : /המסע הוא d4/.test(ans), `the answer (${ans})`);
+      check((en ? /Not this/ : /לא זה/).test(ans) && ans.split('d4').length === 2 && !/Bxa6/.test(ans), `the answer: the move named once (${ans})`);
       check(!await page.$('#view .tsheet #showback'), 'no step-back row is left behind');
       await rules('answer', '#view'); await pic('answer');
       const linesBefore = await page.evaluate(() => Object.keys(window.__ct.S.deck['own-white']?.lines || {}).length);
@@ -237,7 +255,7 @@ export async function openfix({ url, browser: given } = {}) {
         return null;
       }, [posOf(A6), set]);
       check(!!await cardAt('2099-01-01'), 'the added move has a card');
-      await later('later-2', 120, game(`${A6} Qg4 d5`, { daysAgo: 0, bad: 2 }));
+      await later('later-2', 120, game(`${A6} Bxa6 Nxa6`, { daysAgo: 0, bad: 2 }));
       await go('openings', 3500);
       const due = await cardAt();
       check(due && due.due <= due.today, `missed again: due today (${JSON.stringify(due)})`);
@@ -252,7 +270,7 @@ export async function openfix({ url, browser: given } = {}) {
       check(draws === 0, `Openings stays still (${draws} redraws in 5 s)`);
       await go('fixes', 1500);
       const again = await text('#view .p5[data-page="fixes"]');
-      check(en ? !/Fixed/.test(again) && /After 1\.\.\.a6 You played Qg4 here 4 times\./.test(again) : /שיחקת כאן Qg4 4 פעמים/.test(again), `back on the list (${again})`);
+      check(en ? !/Fixed/.test(again) && /After 1\.\.\.a6 You played Bxa6 here 4 times\./.test(again) : /שיחקת כאן Bxa6 4 פעמים/.test(again), `back on the list (${again})`);
 
       await page.click('#view .t2back'); await sleep(1200);
       check(await page.evaluate(() => location.hash === '#openings'), 'the list\'s back button goes back');
@@ -261,7 +279,9 @@ export async function openfix({ url, browser: given } = {}) {
       // the other one is his own line forgotten: the line itself is the lesson
       await page.click('#view [data-key-fix]:has-text("3...Bc5")'); await sleep(1800);
       const why = await text('#view .bs');
-      check(en ? /You played d3 the one time you were here\./.test(why) && /The material stays even/.test(why) : /בפעם היחידה/.test(why), `where nothing is proved, the line and how it stands (${why})`);
+      check(en ? /You played this the one time you were here\./.test(why) : /בפעם היחידה/.test(why), `the line they forgot (${why})`);
+      const plain = await through('fxfind');
+      check(en ? /Nothing is lost|After these moves/.test(plain[plain.length - 1]) : /שום דבר לא אבוד|אחרי המסעים/.test(plain[plain.length - 1]), `where nothing is proved, how it stands (${plain.join(' | ')})`);
       await pic('punish-plain');
       await page.click('#fxfind'); await sleep(1500);
       await move('O-O'); await sleep(1800);

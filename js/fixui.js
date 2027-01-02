@@ -18,7 +18,9 @@ export const countText = f => {
   return m.n > 1 || f.bad < 2 ? playedText(m.n, m.san) : `The wrong move in ${f.bad} of ${f.n} games, such as ${m.san}.`;
 };
 // the head of the lesson: the wrong move he plays most, and how often
-export const usualText = f => (f.n === 1 ? `You played ${f.usual.san} the one time you were here.` : `You play ${f.usual.san} here: ${f.usual.n} of ${f.n} games.`);
+export const usualText = f => (f.n === 1 ? 'You played this the one time you were here.' : `You play this here: ${f.usual.n} of ${f.n} games.`);
+// the lesson names no move: the board has just played it
+export const againText = n => (n === 1 ? 'You have played this here once.' : `You have played this here ${n} times.`);
 export const sinceText = s => (!s || !s.total ? 'Learned. No game since.'
   : s.total === 1 ? (s.right ? 'Since you learned it: right the one time you got there.' : 'Since you learned it: wrong the one time you got there.')
     : `Since you learned it: right ${s.right} of ${s.total} times.`);
@@ -53,14 +55,14 @@ export const reviewHtml = (key, times) => `<p class="fxrev" id="fxrev"><span>The
 
 // the lesson's head
 export const headText = f => {
-  if (f.n === 1) return `You had this position once and played ${f.played[0].san}.`;
-  if (f.distinct === 1) return `You have been here ${f.n} times and played ${f.played[0].san} every time.`;
+  if (f.n === 1) return 'You had this position once before.';
+  if (f.distinct === 1) return `You have been here ${f.n} times and played the same move every time.`;
   return `You have been here ${f.n} times and played ${f.distinct} different moves.`;
 };
 export const playedText = (n, san) => (n === 1 ? `You played ${san} here once.` : `You played ${san} here ${n} times.`);
 export const FIND = 'Find a better move.';
 export const NOT_THIS = 'Not this.';
-export const moveIsText = san => `The move is ${san}.`;
-export const fineText = san => `That is fine too. The move to learn here is ${san}.`;
+export const FINE = 'That is fine too.';
+export const TO_LEARN = 'The move to learn is the one on the board.';
 export const NO_LINE = 'Your lines go another way before this, so no line is added. Remember the move.';
 export const NEXT_TIME = 'I will watch for it in your next games.';

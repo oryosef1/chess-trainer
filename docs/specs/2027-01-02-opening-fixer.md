@@ -47,25 +47,35 @@ points: 11 moves at most, about 230 bytes a position); a record without lines is
 
 ## Teaching (one screen, then the lesson)
 
-A. **The move you keep playing**: of your wrong moves there, the most played. "You play Nc6 here: 4 of 5 games." It is played on the
-   board, then the answer that punishes it, a move a tap (Next move, Previous move, the arrow keys), 2 to 5 moves of the answer (up to 7
-   when the fifth leaves a trade half made), and why, in a sentence or two (the cause, then what is gone).
-B. **"Find a better move."** Your try, or "Show me". Another wrong move of yours gets its own answer first ("Not this. You played dxc4
-   here once.", the moves, the sentence), then "See the right move". A move as good: "That is fine too."
-C. **Why the move is better**, one sentence, the first of: it stops the very answer of A ("Re1 stops Nxe5."); the words your line has for it
-   (3 words or more); it keeps the piece the wrong move lost ("d4 keeps your queen."); what it does on the board. Nothing rather than an
-   empty sentence.
+Text full of move names is hard to learn from, so **the board plays the moves and the words give only the idea**: one short sentence a step,
+naming pieces ("your queen"), never moves or squares, with an arrow or a marked square.
+
+A. **The move you keep playing**: of your wrong moves there, the most played, drawn as an arrow. "You play this here: 4 of 5 games." Then it
+   is played, and the answer that punishes it, a move a tap (Next move, Previous move, the arrow keys), 2 to 5 moves of the answer (up to 7
+   when the fifth leaves a trade half made). Each step says what is on the board ("Your opponent takes your pawn.", "Your knight is
+   attacked."), the first one or two name the reason when there is one ("Your knight was guarding the pawn on the marked square.", "Now your
+   bishop has no safe square."), and the last says what it cost or how the game stands.
+B. **"Find a better move."** Your try, or "Show me". Another wrong move of yours gets its own answer first ("Not this. You have played this
+   here once.", the moves), then "See the right move". A move as good: "That is fine too."
+C. **Why the move is better**, one sentence, the first of: "This stops what you just saw."; "This keeps your queen."; the first sentence of
+   your line's own words, when it is about something on the board and names no move, square or "he"; what it does ("This attacks your
+   opponent's knight.", "This brings out your bishop."). Nothing rather than an empty sentence. Then **one rule** at most, only where a
+   mistake of that kind was proved ("Before you move, ask what can take it."). The move's name is shown once, small.
 D. "Now the line": the line lesson (learn it, then from memory). Kind a: your line through this position, its moves from there put back
    to due. Kind b: a short line of your own is added with the replies your opponents played (as "Play X from now on" does: it is a normal
    line, listed under Your changes, removable, known to the review). Then the move cards bring it back.
 
-### Where the reasons come from (`js/openfixwhy.js`)
+### What a sentence may claim (`js/openfixwhy.js`)
 
-Only what is proved on the line the check kept: the review's causes (`js/coachwords.js`), else what the answer wins or the win that was
-missed (`js/explain.js` wrongWhy). A hint ("there was something to win here") is no reason of its own. Where nothing names a cause, the
-material that is gone ("You are a pawn down."), else the line is shown and one plain sentence says how the game stands after it against
-how it stood with the right move ("The material stays even, but your opponent comes out with the better game."), never a bare "you are
-worse".
+A sentence is one of three things, and no other:
+- **on the board**: a capture, a check, a piece that can now be won, a guard that left, what stands where at the end;
+- **proved against every reply**, not only the engine's line: material lost (`winsSurely`: every answer is played out), a trapped piece
+  (every square it can go to is tried), "this stops/keeps" (no reply of your opponent surely wins anything after the right move);
+- **about the shown moves, and saying so**, from the engine's search: "Nothing is lost in these moves, but your opponent comes out
+  better.", "After these moves your opponent has the better game.", never a bare "you are worse".
+
+A loss the line shows but that a better defence could avoid is therefore not claimed. Lasting harms (doubled pawns, no castling, a knight
+no pawn can chase) come from the review (`js/coachwords.js`) and are said only if the last board has them.
 
 ## Where
 
@@ -86,6 +96,6 @@ right 3 of 3 times". A move that loses 4 points or more after the fix puts the c
 ## Proof
 
 Unit tests (`tests/openfix*.test.mjs`) for every rule above: a good move never blamed, transposition, three different wrong moves, your
-line forgotten, a gambit's price, old faults fading, the order, the first three moves, the reasons and the standing sentence, two devices
-merged. `e2e/openfix.mjs`: phone and computer, English and Hebrew. A
+line forgotten, a gambit's price, old faults fading, the order, the first three moves, the sentences (one a step, no move named, material
+claimed only when proved), two devices merged. `e2e/openfix.mjs`: phone and computer, English and Hebrew. A
 private run over real games (outside the repo): every fault shown confirmed at depth 22.

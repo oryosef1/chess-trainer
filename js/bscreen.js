@@ -197,20 +197,23 @@ export function bsSet(root, state, { msg, say, small, act, why, prompt } = {}) {
 // leave: [id, label, tap], the way on that is the main button on every step of the line. The quiet button then goes forward (the next move,
 // then done), on the last step back; mid-line the step back is a "..." row (and the left arrow key).
 // head, box: one note and a block (HTML) that stay for the whole line, in place of the sentences a move.
-export async function showLine(root, { demo, start, moves, me, done = ['nx', 'Next'], onDone, onBack = null, tail = '', first = '', says = null, leave = null, head = '', box = '' }) {
+export async function showLine(root, { demo, start, moves, me, done = ['nx', 'Next'], onDone, onBack = null, tail = '', first = '', says = null, leave = null, head = '', each = null, begin = 1 }) { // each(k) -> { box, draw }: the words and marks of step k, no move names
   const c = new Chess(start), fens = [start], ucis = [];
   for (const u of moves) { if (!play(c, u)) break; fens.push(c.fen()); ucis.push(u); }
   const sans = pvToSan(start, ucis, ucis.length);
   const host = document.createElement('div'); host.id = 'sd'; host.hidden = true; q(root, '.bsay').appendChild(host);
   const draw = demo(host, { start, moves: ucis, me, quiet: true });
+  let at = 0;
   const step = async k => {
+    at = k;
+    const own = each && each(k);
     const mine = k ? fens[k - 1].split(' ')[1] === me : false, more = k < ucis.length;
     const back = ['showback', k === 0 && onBack ? 'Back to the answer' : 'Previous move', 'alt', k === 0 && !onBack ? ' disabled' : '']; // (named for where it goes: the top arrow leaves the session)
     const on = more ? ['shownext', 'Next move'] : done;
     // the quiet button of a line that can be left at any step: forward while there is a forward, then back
     const quiet = leave && (more || done[0] !== leave[0]) ? [on[0], on[1], 'alt'] : back;
     bsSet(root, 'show', {
-      msg: head, say: !k || box ? '' : says ? says[k - 1] || '' : moveSay(fens[k - 1], ucis[k - 1], mine) || (k === 1 ? first : ''), why: box, small: `<span dir="ltr" data-notr>${k ? `${moveNo(fens[k - 1])}${sans[k - 1]} · ` : ''}${k} / ${ucis.length}</span>${tail ? ` · ${tail}` : ''}`,
+      msg: head, say: !k || own ? '' : says ? says[k - 1] || '' : moveSay(fens[k - 1], ucis[k - 1], mine) || (k === 1 ? first : ''), why: own ? own.box : '', small: `<span dir="ltr" data-notr>${k && !own ? `${moveNo(fens[k - 1])}${sans[k - 1]} · ` : ''}${k} / ${ucis.length}</span>${tail ? ` · ${tail}` : ''}`,
       act: leave ? btns(quiet, [leave[0], leave[1]]) : btns(back, on),
     });
     q(root, '#why').appendChild(host);
@@ -219,8 +222,9 @@ export async function showLine(root, { demo, start, moves, me, done = ['nx', 'Ne
     const n = q(root, `#${on[0]}`); if (n) n.onclick = () => (more ? step(k + 1) : onDone && onDone());
     if (leave && (more || done[0] !== leave[0])) q(root, `#act #${leave[0]}`).onclick = leave[2];
     await draw(k);
+    if (own && at === k && host.isConnected) own.draw();
   };
-  await step(ucis.length ? 1 : 0);
+  await step(ucis.length ? begin : 0);
 }
 // the step back as a "..." row, beside the screen's own rows; null takes it away
 function backRow(root, label) {

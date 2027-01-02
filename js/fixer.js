@@ -249,20 +249,25 @@ export function makeFixer(d) {
     const where = item.opening ? `<bdi data-notr>${d.esc(item.opening)}</bdi>` : '';
     const newest = f.visits[0], rec = F.checkOf(checks(), f.pos), usual = f.usual;
     const prev = f.ply > 0 && newest.g.uci ? newest.g.uci[f.ply - 1] : null;
-    const why = usual && rec ? whyWrong(f, rec, usual.uci) : null, better = rec ? whyRight(f, rec, usual && usual.uci, authored(f)) : authored(f);
+    const why = usual && rec ? whyWrong(f, rec, usual.uci) : null, better = rec ? whyRight(f, rec, usual && usual.uci, authored(f)) : { say: '', arrows: [], marks: [] };
     const p = list => list.filter(Boolean).map(t => `<p>${d.esc(t)}</p>`).join('');
+    const clear = () => { ui.board.clearArrows(); ui.board.clearMarks(); ui.board.clearMarks('zone'); };
+    const show = s => { for (const [u, kind] of s.arrows) ui.board.arrow(u, kind); for (const sq of s.marks) ui.board.mark(sq, 'zone'); };
     let over = true;
-    // the wrong move and what punishes it, a move a tap; `next`: [id, label] of the main button, there on every step
-    const punish = (w, head, next, go2) => {
-      over = true; ui.board.disable(); ui.board.clearMarks();
-      return showLine(ui.root, { demo: d.demo, start: f.fen, moves: w.moves, me: f.color, head, box: p(w.says), tail: where, done: next, leave: [next[0], next[1], go2], onDone: go2 });
+    // the wrong move and what punishes it, a move a tap, one sentence a step; `count` opens it, `next`: [id, label] of the button at its end
+    const punish = (w, count, next, go2) => {
+      over = true; ui.board.disable(); clear();
+      const step = k => {
+        const s = k ? w.steps[k - 1] : { say: count, arrows: [[w.moves[0], 'bad']], marks: [] };
+        return { box: p([s.say]), draw: () => show(s) };
+      };
+      return showLine(ui.root, { demo: d.demo, start: f.fen, moves: w.moves, me: f.color, each: step, begin: 0, tail: where, done: next, onDone: go2 });
     };
-    // his turn to find the move
+    // their turn to find the move
     async function ask() {
-      ui.root.querySelector('.tsheet #showback')?.remove();
       ui.set('ask', { prompt: why ? UI.FIND : UI.headText(f), msg: why ? '' : 'Find the move.', say: '', why: '', small, act: ui.btns(['fxshow', 'Show me', 'alt']) });
       d.on('#fxshow', () => reveal('shown', null));
-      ui.board.clearMarks();
+      clear();
       await ui.board.set(f.fen, true);
       if (sid !== d.sid()) return;
       if (prev) ui.board.lastMove(prev);
@@ -279,20 +284,20 @@ export function makeFixer(d) {
       over = true; ui.board.disable(); d.sfx.bad();
       const w = rec ? whyWrong(f, rec, uci) : null, times = f.played.find(x => x.uci === uci);
       if (!w) return reveal('wrong', uci, true);
-      // (another wrong move of his has its own answer: first that, then the move)
-      punish(w, [UI.NOT_THIS, times ? UI.playedText(times.n, times.san) : ''].filter(Boolean).join(' '), ['fxmove', 'See the right move'], () => reveal('wrong', uci, true));
+      // (another wrong move of theirs has its own answer: first that, then the move)
+      punish(w, [UI.NOT_THIS, times ? UI.againText(times.n) : ''].filter(Boolean).join(' '), ['fxmove', 'See the right move'], () => reveal('wrong', uci, true));
     }
     async function reveal(kind, uci, heard = false) {
-      over = true; ui.board.disable(); ui.board.clearMarks();
-      ui.root.querySelector('.tsheet #showback')?.remove();
+      over = true; ui.board.disable(); clear();
       const times = f.played.find(m => m.uci === uci);
       if (kind === 'right') d.sfx.good(); else if (kind === 'wrong' && !heard) d.sfx.bad();
       const noLine = !go && f.kind === 'b';
       ui.set(kind === 'right' || kind === 'fine' ? 'right' : kind === 'wrong' ? 'wrong' : 'show', {
         msg: kind === 'right' ? 'Right' : kind === 'fine' ? 'Good' : kind === 'wrong' ? 'Not this' : 'The move',
         // (a paragraph a sentence, and not in the prompt: it is not shown after an answer, css/bscreen.css)
-        say: '', why: p([kind === 'fine' ? UI.fineText(right.san) : kind !== 'right' ? UI.moveIsText(right.san) : '', kind === 'wrong' && times && times.uci !== right.uci ? UI.playedText(times.n, times.san) : '', better, noLine ? UI.NO_LINE : '']),
-        small, act: ui.btns(['fxline', go ? 'Now the line' : 'Done']),
+        say: '', why: p([kind === 'fine' ? UI.FINE : '', kind === 'fine' ? UI.TO_LEARN : '', kind === 'wrong' && times && times.uci !== right.uci ? UI.againText(times.n) : '', better.say, noLine ? UI.NO_LINE : '', why ? why.rule : '']),
+        // (the one place the lesson names the move to learn, small)
+        small: `${small}<i data-notr> · </i><bdi dir="ltr" data-notr>${d.esc(right.san)}</bdi>`, act: ui.btns(['fxline', go ? 'Now the line' : 'Done']),
       });
       d.on('#fxline', () => { if (go) go(); else finish(item); });
       await ui.board.set(f.fen, false);
@@ -300,6 +305,7 @@ export function makeFixer(d) {
       await ui.board.play(right.uci, true);
       if (sid !== d.sid()) return;
       ui.board.arrow(right.uci, 'good');
+      show(better);
     }
     d.hook({ item, right, go: !!go, why, better, usual });
     if (why) punish(why, UI.usualText(f), ['fxfind', 'Find a better move'], ask); else ask();
