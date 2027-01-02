@@ -3369,12 +3369,14 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     if (cur === 0) { el.className = 'helpbox rvcoach'; el.innerHTML = `<p class="rvone">${esc(RT.stepIntro)}</p>${moreFold('')}`; wireMoreFold(el); coachFig(el, 'neutral'); return; }
     const p = cur - 1, L = LB[p], d = coachData(p);
     el.className = `helpbox rvcoach ${d.warn ? 'warn' : ''}`;
-    const vb = voiceBits(L.label, L.color === me, g.san[p], `${g.id}:${p}`), one = oneOf(d.lines, d.bw);
+    // while Retry is open the better move is not named: a sentence that only tells it waits for the try or the line
+    const waits = l => secret(p) && (l === d.bw || /^Better was /.test([].concat(l)[0])), lines = d.lines.filter(l => !waits(l)), more = d.more.filter(l => !waits(l));
+    const vb = voiceBits(L.label, L.color === me, g.san[p], `${g.id}:${p}`), one = oneOf(lines.length ? lines : [d.head], d.bw);
     // his mistake, its answer no secret any more: "Best was X." stands under the sentence, unless that sentence already says so
     const told = L.color === me && RV_RETRY.includes(L.label) && !secret(p) && !d.lines.includes(RT.deepNote) && ![].concat(one).some(t => t.includes(`Better was ${d.best}.`)) ? d.bw : '';
     const [head, under, allowed] = coachFace({ one, told, best: d.best, san: g.san[p], allows: d.allows, secret: secret(p), mate: d.mate, miss: d.miss, gain: d.gain });
     // (a story cut short on the face stands whole under More, and so does what a Miss allows)
-    const rest = [...(allowed ? [allowed] : []), ...d.lines.filter(l => l !== head && l !== under && l !== RT.deepNote && l !== d.mate), ...d.more.filter(l => l !== under && l !== d.mate)];
+    const rest = [...(allowed ? [allowed] : []), ...lines.filter(l => l !== head && l !== under && l !== RT.deepNote && l !== d.mate), ...more.filter(l => l !== under && l !== d.mate)];
     el.innerHTML = oneP(head) + (under ? `<p class="rvbest">${esc(under)}</p>` : '') + (d.lines.includes(RT.deepNote) ? `<p class="note rvdeep">${esc(RT.deepNote)}</p>` : '')
       + moreFold(`<div class="rvhead">${L.label ? lbIcon(L.label, '', p) : ''}<b>${esc(d.head)}</b></div>${vb.open}${rest.map(rvLine).join('')}${vb.sign}${d.swap ? `<p><button type="button" class="alt" id="swapprac">${esc(ST.practise)}</button></p>` : ''}${d.pun ? `<p><button type="button" class="alt" id="punprac">${esc(CT.practise)}</button></p>` : ''}${d.bc && d.bc.length ? `<p class="bcfinds">${d.bc.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : ''}${d.prep ? `<p class="thrprep">${esc(d.prep)}</p>` : ''}${d.thr ? `<p class="thrfinds">${esc(TT.revFinds)}</p><p><button type="button" class="alt" id="thrprac">${esc(TT.practise)}</button></p>` : ''}`);
     wireMoreFold(el);
