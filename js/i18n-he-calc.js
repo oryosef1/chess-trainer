@@ -18,7 +18,7 @@ export const HE_CALC = {
   'It is a capture.': 'זו לקיחה.',
   'It is not a check or a capture.': 'זה לא שח ולא לקיחה.',
   'Checking his replies would catch this: ⟦0⟧ is a check.': 'בדיקה של התשובות שלו הייתה תופסת את זה: ⟦0⟧ הוא שח.',
-  'Checking his replies would catch this: ⟦0⟧ is a capture.': 'בדיקה של התשובות שלו הייתה תופסת את זה: ⟦0⟧ הוא לקיחה.',
+  'Checking his replies would catch this: ⟦0⟧ is a capture.': 'בדיקה של התשובות שלו הייתה תופסת את זה: ⟦0⟧ היא לקיחה.',
   "This is the engine's best line for him. Step through it with the arrows.": 'זה הווריאנט הטוב ביותר שלו לפי המנוע. עבור עליו מסע אחר מסע עם החצים.',
   'His line: ⟦0⟧.': 'הווריאנט שלו: ⟦0⟧.',
   // before a step of his line said alone (bc.js bcLead): 1 to 5 moves come first

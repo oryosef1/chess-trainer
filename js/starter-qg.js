@@ -461,7 +461,7 @@ export const SQ_PIECES = [
         ['f4', 'f4, attacking e5', 'It weakens your own king. After ...exd4 Qxd4 Nc6 Black attacks your queen and wins time.']],
     },
     plan: {
-      text: 'You have pawns on c4, d5 and e4, and Black\'s knight has gone back to a6. Next castle on the king\'s side. Then play a3 and b4, and later c5 on the queenside. But if Black\'s knight jumps to b4, move the queen to b1 first, and then a3 sends the knight back. The typical mistake is to forget the e4 pawn: if a knight comes back to c5, count the guards of e4.',
+      text: 'You have pawns on c4, d5 and e4, and Black\'s knight has gone back to a6. Next play a3, so that it cannot come to b4. Your play is on the queenside: later b4 and c5. But if Black\'s knight jumps to b4 first, move the queen to b1, and then a3 sends the knight back. The typical mistake is to forget the e4 pawn: if a knight comes back to c5, count the guards of e4.',
       q: 'Which pawn must you watch in this position?', a: ['The pawn on e4', 'The pawn on a2', 'The pawn on h2'],
     },
   }),

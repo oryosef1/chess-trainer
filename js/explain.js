@@ -108,8 +108,10 @@ function answerLine(fenAfter, reply, me, pv = [reply], credit = '') {
   // (taken for good: I cannot take back, or it is worth more than the piece that takes it)
   const keeps = mv.captured && (VAL[mv.captured] > VAL[mv.piece] || !c.moves({ verbose: true }).some(m => m.to === mv.to));
   const taking = keeps && target && VAL[mv.captured] > (VAL[credit] || 0) ? `He answers ${mv.san}, taking your ${PIECE_NAME[target.type]} on ${mv.to}` : '';
-  // (with check, a man taken is named even where you take back: "with check" alone left it out)
-  if (c.inCheck()) return taking || (mv.captured && target && mv.captured !== 'p' && VAL[mv.captured] > (VAL[credit] || 0)) ? `He answers ${mv.san}, taking your ${PIECE_NAME[target.type]} on ${mv.to} with check.` : `He answers ${mv.san} with check.`;
+  // (with check, a man taken is named even where you could take back, unless the line does take it back at once for no loss: an even trade is
+  // not "taking your knight")
+  const evened = mv.captured && VAL[mv.captured] <= VAL[mv.piece] && !!pv[1] && pv[1].slice(2, 4) === mv.to;
+  if (c.inCheck()) return taking || (mv.captured && target && mv.captured !== 'p' && !evened && VAL[mv.captured] > (VAL[credit] || 0)) ? `He answers ${mv.san}, taking your ${PIECE_NAME[target.type]} on ${mv.to} with check.` : `He answers ${mv.san} with check.`;
   // a mate threat, or a piece it newly hits and can win; a queen offered for a queen, or a defended rook, is not a reason
   const threat = threatLine(fenAfter, reply, me);
   // (an answer that takes a piece is never told as one that only attacks)
@@ -266,9 +268,10 @@ export function replyCount(fenAfter, reply, me, credit, cpDrop) {
 }
 // What a bad move allows, in one sentence the stored line proves: "Qf3 allows Nxe6, and he wins a knight.", or, where his first answer only
 // starts it, "After Qf3, his line starting with Rd2 wins him a pawn." The amount is the one the story under More ends on. '' unless the material
-// falls within eight half-moves of the line, the evaluation agrees that much is lost, and the best line does not lose it as well.
+// falls within eight half-moves of the line and is still gone two and four half-moves further on, the evaluation agrees that much is lost, and
+// the best line neither loses it as well nor is answered the same way.
 export function allowsLine(fenBefore, uci, best, reply, me) {
-  if (!best || !best.pv || !best.pv[0] || !reply || !reply.pv || !reply.pv.length || best.pv[0] === uci || best.t === 'm' || reply.t === 'm') return '';
+  if (!best || !best.pv || !best.pv[0] || !reply || !reply.pv || !reply.pv.length || best.pv[0] === uci || best.pv[1] === reply.pv[0] || best.t === 'm' || reply.t === 'm') return '';
   const c = new Chess(fenBefore);
   let mine; try { mine = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return ''; }
   const fenAfter = c.fen(), d = new Chess(fenAfter), u = reply.pv[0];
@@ -276,8 +279,8 @@ export function allowsLine(fenBefore, uci, best, reply, me) {
   const credit = takenOf(fenBefore, uci), cpDrop = cpDropOf(best, reply, me), N = tellLoss(fenAfter, reply.pv, me, credit, cpDrop);
   const at = N.vis ? 0 : N.at1 ?? N.at;
   if (N.loss < 1 || !N.words || /^material/.test(N.words) || at < 0 || at > 7 || cpDrop < Math.max(60, 50 * Math.min(N.loss, 4))) return '';
-  const plies = Math.max(7, at + 3), net = pv => settledTrade(fenBefore, pv, me, plies).net;
-  if (net([uci, ...reply.pv]) - net(best.pv) < 1) return '';
+  const plies = Math.max(7, at + 3), net = (pv, n) => settledTrade(fenBefore, pv, me, n).net;
+  if ([plies, plies + 2, plies + 4].some(n => net([uci, ...reply.pv], n) - net(best.pv, n) < 1)) return '';
   const atOnce = at <= 2 && (!!y.captured || d.inCheck() || !!threatFact(fenAfter, u, me));
   return atOnce ? `${mine.san} allows ${y.san}, and he wins ${N.words}.` : `After ${mine.san}, his line starting with ${y.san} wins him ${N.words}.`;
 }
@@ -285,11 +288,50 @@ export function allowsLine(fenBefore, uci, best, reply, me) {
 const CAUSE = /\btakes (your|his)\b|\btaking your\b|\bwins\b|\bloses\b|did not stop it|didn't deal|\bmate\b|checkmate|can be taken|captures it|\btraps|\bpin|\bfork|skewer|double attack|discovered|cannot take back|\battack(s|ing) (your|his)\b|guarding|standing in the way|under attack|\bloose\b|\ballows\b|\bqueen(s|ing)\b|new queen/;
 // ("Better was X: it attacks his pawn" tells what the other move does: only a win, a mate or a trap there says what was wrong)
 export const namesCause = l => { const s = [].concat(l).join(' '); return (/^Better was /.test(s) ? /\bwins\b|\btakes his\b|mate|\btraps|\bpins/ : CAUSE).test(s); };
-// The two lines on the face of the coach: [the sentence, the line under it]. `one`: the sentence chosen from the coach's lines, `told`: "Best was
-// X." where it may be said, `allows`: allowsLine's. Where `one` names no cause, what the move allows takes its place. `secret`: a retry is open.
-export function coachFace({ one, told = '', best = '', allows = '', secret = false }) {
-  if (!allows || namesCause(one)) return [one, told && told !== one ? told : ''];
-  return [allows, told || (!secret && best && [].concat(one).join(' ').includes(`Better was ${best}`) ? one : '')];
+// A mate in one or two that the move lets him give: said whatever else there is to say about the move. '' otherwise.
+export function allowedMate(fenBefore, uci, best, reply, me) {
+  const c = new Chess(fenBefore);
+  try { c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return ''; }
+  const one = !c.isGameOver() && c.moves().some(m => m.endsWith('#'));
+  const two = !!reply && reply.t === 'm' && Math.abs(reply.v) === 2 && (reply.v > 0) === (me !== 'w');
+  const m = (one || two) && mateWords({ fenBefore, fenAfter: c.fen(), uci, me, best, reply });
+  return (m && m.allows) || '';
+}
+// What a Miss missed, as the words for what the best line wins ("a bishop for a pawn"), or ''. Proved: missedText's proof, or the count of the
+// best line once its captures are over (after 6 and after 8 half-moves, the smaller), more than the played line gets, with the evaluation agreeing.
+export function missedGain(fen, uci, best, reply, me, prev = '') {
+  if (!best || !best.pv || !best.pv.length || !reply || !reply.pv || !reply.pv.length || best.pv[0] === uci || best.t === 'm' || reply.t === 'm') return '';
+  const c = new Chess(fen);
+  let mine; try { mine = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return ''; }
+  const sure = / misses a move that wins (.+)\.$/.exec(missedText(fen, uci, mine.san, me, reply, best, prev));
+  if (sure) return sure[1];
+  const him = me === 'w' ? 'b' : 'w', count = (pv, n) => settledTrade(fen, pv, him, n, prev); // (what he is down is what I get)
+  const t = [count(best.pv, 6), count(best.pv, 8)].sort((a, b) => a.net - b.net)[0];
+  // (a counted gain must leave me ahead, and the evaluation must have dropped by all of it: a pawn for each pawn, three at most)
+  if (t.net < 1 || t.promo || t.net - count([uci, ...reply.pv], 6).net < 1 || cpFor(best, me) < 50 || cpFor(best, me) - cpFor(reply, me) < 100 * Math.min(t.net, 3)) return '';
+  const words = lineWords(t, fen, best.pv, him, prev);
+  return !words || /^material/.test(words) ? '' : words;
+}
+// The story ("Here is what happens: ...") on the face of the coach, in two sentences: the blow (his last move that takes, checks or attacks)
+// and how it ends; without a closing sentence, his first move and the blow. The whole story stays under "More".
+function storyFace(story) {
+  const steps = story.slice(1), end = /^In the end /.test(steps[steps.length - 1]) ? steps.pop() : '';
+  const blow = [...steps].reverse().find(t => !/^(You|He|Then) /.test(t) && / (takes|attacks|gives|makes) | is checkmate\.$/.test(t)) || steps[steps.length - 1];
+  return [...new Set(end ? [blow, end] : [steps[0], blow])];
+}
+// The face of the coach: [the sentence, the line under it], and for a Miss a third, what the move allows, which goes under "More". `one`: the
+// sentence chosen from the coach's lines, `told`: "Best was X." where it may be said, `allows`: allowsLine's, `mate`: allowedMate's, `gain`:
+// missedGain's. A mate comes before everything. On a Miss the missed gain comes first. Else, where `one` names no cause, what the move allows
+// takes its place. `secret`: a retry is open, so the better move is not named.
+export function coachFace({ one, told = '', best = '', san = '', allows = '', secret = false, mate = '', miss = false, gain = '' }) {
+  const short = Array.isArray(one) ? storyFace(one) : one, under = t => (t && t !== short ? t : '');
+  if (mate) return [mate, told && told !== mate ? told : ''];
+  if (miss) {
+    const head = gain ? (secret ? `${san} misses a move that wins ${gain}.` : `Better was ${best}: it wins ${gain}.`) : short;
+    return [head, gain ? '' : under(told), ...(allows ? [allows] : [])];
+  }
+  if (!allows || namesCause(short)) return [short, under(told)];
+  return [allows, told || (!secret && best && [].concat(one).join(' ').includes(`Better was ${best}`) ? short : '')];
 }
 // `ownOnly`: the review without the coach's reason, for a caller that only asks whether the move counts (js/spar.js, once a move)
 export function explain(g, e, ownOnly = false) {

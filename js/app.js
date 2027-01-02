@@ -21,7 +21,7 @@ import { keyReview } from './keyrevui.js'; // the game review's start, key momen
 import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, onMore, oneLine, words, puzzleWhy, barGuard, hintNext, SLOW_AFTER, slowCheck, offerShow, clearOffer } from './bscreen.js';
 import { dropLine, dangerOf, refuteOk, stillAGame, warmList, replyLine, gameMoveFine, surpriseFine, quizPly, otherLineWith, otherOpening, askMarks, directThreat } from './truth.js';
 import { ANAV, repairGame } from './pv.js';
-import { narrate, explain, explainBetter, lessBest, whyNotText, evalWords, moveWhy, wrongWhy, stands, allowsLine, coachFace } from './explain.js';
+import { narrate, explain, explainBetter, lessBest, whyNotText, evalWords, moveWhy, wrongWhy, stands, allowsLine, allowedMate, missedGain, coachFace } from './explain.js';
 import { stepNotes, demoEnd, closeLine } from './stepnotes.js';
 import { coachWhy, coachBetter } from './coachwords.js';
 import { PIECES } from './caro.js';
@@ -3006,7 +3006,12 @@ function vGame(rid, plyArg, { preview = false } = {}) {
         if (bcIt) d.bc = [T.finds(uciToSan(fens[e.ply + 1], bcIt.answer), bcIt.label), ...(told ? [] : bcCons(g, bcIt))];
       } else if (bestSan && differs) d.lines = [RT.bestWas(bestSan)];
       if (!d.lines.length && bestSan) d.lines = [differs ? RT.bestWas(bestSan) : RT.topLine]; // (never an empty coach beside a label)
-      if (!d.swap && !d.thr) d.allows = allowsLine(fens[p], g.uci[p], g.ev[p]?.l[0], g.ev[p + 1]?.l[0], me); // (what the move allows, where the sentence names no cause)
+      // what leads the face whatever the coach's lines say: a mate the move allows, the gain a Miss let slip, and what the move allows
+      const at0 = g.ev[p]?.l[0], at1 = g.ev[p + 1]?.l[0];
+      d.mate = allowedMate(fens[p], g.uci[p], at0, at1, me);
+      d.miss = label === 'miss';
+      if (d.miss) d.gain = missedGain(fens[p], g.uci[p], at0, at1, me, p > 0 ? takenOf(fens[p - 1], g.uci[p - 1]) : '');
+      if (!d.swap && !d.thr) d.allows = allowsLine(fens[p], g.uci[p], at0, at1, me); // (where the sentence names no cause)
     } else { // his move: what it allows, and whether he took it
       d.warn = false;
       const nx = LB[p + 1], ans = g.ev[p + 1] && g.ev[p + 1].l.length ? g.ev[p + 1].l[0].pv[0] : null;
@@ -3052,8 +3057,9 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const vb = voiceBits(L.label, L.color === me, g.san[p], `${g.id}:${p}`), one = oneOf(d.lines, d.bw);
     // his mistake, its answer no secret any more: "Best was X." stands under the sentence, unless that sentence already says so
     const told = L.color === me && RV_RETRY.includes(L.label) && !secret(p) && !d.lines.includes(RT.deepNote) && ![].concat(one).some(t => t.includes(`Better was ${d.best}.`)) ? d.bw : '';
-    const [head, under] = coachFace({ one, told, best: d.best, allows: d.allows, secret: secret(p) });
-    const rest = [...d.lines.filter(l => l !== head && l !== under && l !== RT.deepNote), ...d.more.filter(l => l !== under)];
+    const [head, under, allowed] = coachFace({ one, told, best: d.best, san: g.san[p], allows: d.allows, secret: secret(p), mate: d.mate, miss: d.miss, gain: d.gain });
+    // (a story cut short on the face stands whole under More, and so does what a Miss allows)
+    const rest = [...(allowed ? [allowed] : []), ...d.lines.filter(l => l !== head && l !== under && l !== RT.deepNote && l !== d.mate), ...d.more.filter(l => l !== under && l !== d.mate)];
     el.innerHTML = oneP(head) + (under ? `<p class="rvbest">${esc(under)}</p>` : '') + (d.lines.includes(RT.deepNote) ? `<p class="note rvdeep">${esc(RT.deepNote)}</p>` : '')
       + moreFold(`<div class="rvhead">${L.label ? lbIcon(L.label, '', p) : ''}<b>${esc(d.head)}</b></div>${vb.open}${rest.map(rvLine).join('')}${vb.sign}${d.swap ? `<p><button type="button" class="alt" id="swapprac">${esc(ST.practise)}</button></p>` : ''}${d.pun ? `<p><button type="button" class="alt" id="punprac">${esc(CT.practise)}</button></p>` : ''}${d.bc && d.bc.length ? `<p class="bcfinds">${d.bc.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : ''}${d.prep ? `<p class="thrprep">${esc(d.prep)}</p>` : ''}${d.thr ? `<p class="thrfinds">${esc(TT.revFinds)}</p><p><button type="button" class="alt" id="thrprac">${esc(TT.practise)}</button></p>` : ''}`);
     wireMoreFold(el);

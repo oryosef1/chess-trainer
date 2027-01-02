@@ -424,7 +424,7 @@ export const SK_PIECES = [
       before: 'd5', q: 'White plays 2.f3 and wants to push e4 next. What do you do?', mark: ['f3', 'e4'],
       ok: ['...d5, stopping that plan', 'Right. If White pushes e4 anyway, you take the pawn and come out ahead.'],
       bad: [['g6', '...g6, starting the set-up', 'You can play it, but then White gets e4 and a big centre, with the pawn on f3 holding it up.'],
-        ['e5', '...e5, hitting d4 at once', 'dxe5 takes the pawn and attacks your knight. You do not get the pawn back.']],
+        ['e5', '...e5, hitting d4 at once', 'dxe5 takes the pawn and attacks your knight. The knight has to move, and White gets much the better game.']],
     },
     plan: {
       text: 'You are a pawn up. Next bring your bishop out to g4 and trade pieces when you can: with fewer pieces on the board the extra pawn counts for more. If White does not push e4 on move 3, hit the centre with ...c5. The typical mistake is to go after more pawns while your own pieces are not guarded.',

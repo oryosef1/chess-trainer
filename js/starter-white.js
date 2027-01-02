@@ -826,7 +826,7 @@ export const SW_PIECES = [
         ['Ng5', 'Ng5, aiming at f7', 'Black\'s queen sees g5 along the diagonal: ...Qxg5 wins your knight.']],
     },
     plan: {
-      text: 'Next come d3, h3 and Re1. If Black attacks your bishop with ...Na5, pull it back to e2. Against 3...d6, 3...h6 or 3...c6 develop the same way. The typical mistake is to take on e5 while Black still guards it twice: count the guards first.',
+      text: 'Next come h3, d3 and Re1. If Black attacks your bishop with ...Na5, pull it back to e2, or to b3 if your pawn is already on d3. Against 3...d6, 3...h6 or 3...c6 develop the same way. The typical mistake is to take on e5 while Black still guards it twice: count the guards first.',
       q: 'What does the queen on e7 do to Black\'s own pieces?', a: ['It shuts in the bishop on f8', 'It opens a way for the bishop on f8', 'It guards Black\'s king from every check'],
     },
   }),
