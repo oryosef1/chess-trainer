@@ -157,7 +157,8 @@ export async function fixlearn({ url, browser }) {
       fens.push(await page.evaluate(() => window.__tb.fen()));
       // give up on every one: a wrong move, then another, then the answer is shown
       const mv = await page.evaluate(async () => { const { Chess } = await import('/lib/chess.js'); const c = new Chess(window.__tb.fen()); const m = c.moves({ verbose: true }); return m.map(x => x.from + x.to); });
-      for (let t = 0; t < 2; t++) { await playUci(page, mv[t * 7 % mv.length]); await sleep(1500); }
+      // (a good move that is not the lesson's gets "is good too" and does not use a try: then it takes a third move)
+      for (let t = 0; t < 3 && !(await page.$('#nx')); t++) { await playUci(page, mv[t * 7 % mv.length]); await sleep(1500); }
       if (!await waitFor(page, () => !!document.querySelector('#nx'), 30000)) break;
       // the second wrong move keeps its own reason beside the move that was right (a move the lesson accepts ends it at once)
       const end = await page.textContent('#msg'); if (/The move was/.test(end)) told.push(end);
