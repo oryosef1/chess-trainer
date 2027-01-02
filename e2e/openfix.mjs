@@ -18,8 +18,8 @@ const posOf = moves => { const c = new Chess(); for (const m of moves ? moves.sp
 const uciOf = (moves, san) => { const c = new Chess(); for (const m of moves ? moves.split(' ') : []) c.move(m); const m = c.move(san); return m.from + m.to + (m.promotion || ''); };
 const A6 = 'e4 a6', ITALIAN = 'e4 e5 Nf3 Nc6 Bc4 Bc5';
 // what the stand-in engine says (White's view), by position: [move, centipawns] in the order of its lines
-const SAYS = [[A6, { d4: 60, Nf3: 50, Nc3: 40, Bxa6: -900 }], [`${A6} d4 b5`, { Bd3: 50 }], [`${A6} d4 b5 Bd3`, { Bb7: 40 }], [`${A6} d4 b5 Bd3 Bb7`, { Nf3: 50 }],
-  [ITALIAN, { 'O-O': 30, c3: 25, b4: 10, d3: -150 }]].map(([m, says]) => [posOf(m), Object.entries(says).map(([san, v]) => [uciOf(m, san), v])]);
+const SAYS = [[A6, { d4: 60, Nf3: 50, Nc3: 40, Bxa6: -200 }], [`${A6} d4 b5`, { Bd3: 50 }], [`${A6} d4 b5 Bd3`, { Bb7: 40 }], [`${A6} d4 b5 Bd3 Bb7`, { Nf3: 50 }],
+  [ITALIAN, { 'O-O': 150, c3: 140, b4: 120, d3: 10 }]].map(([m, says]) => [posOf(m), Object.entries(says).map(([san, v]) => [uciOf(m, san), v])]);
 
 // the line after a move, where the stand-in engine has one: 2.Bxa6 gives the bishop for a pawn
 const THEN = [[A6, 'Bxa6', 'Nxa6 d4 Nf6 Nc3 e6 Nf3'], [A6, 'd4', 'b5 Bd3 Bb7 Nf3 e6'], [ITALIAN, 'd3', 'Nf6 Nc3 d6'], [ITALIAN, 'O-O', 'Nf6 d3 d6']].map(([m, first, rest]) => {
@@ -120,13 +120,15 @@ export async function openfix({ url, browser: given } = {}) {
         const m = new Chess(await page.evaluate(() => window.__tb.fen())).move(san);
         await page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t }), [m.from, m.to]);
       };
-      // a lesson's line, stepped to its end: the sentence under each step ([0]: before the first move)
+      // a lesson's line, stop by stop to its end: the sentence at each stop (the board plays the moves between two stops by itself)
+      const said = () => page.waitForSelector('#view #why > p', { timeout: 15000 });
       const through = async id => {
         const says = [];
-        for (let i = 0; i < 12; i++) {
+        for (let i = 0; i < 8; i++) {
+          await said();
           says.push(await page.evaluate(() => [...document.querySelectorAll('#view #why > p')].map(p => p.innerText.replace(/[\u2066-\u2069\u200e\u200f]/g, '').trim()).join(' ')));
           if (await page.$(`#view #${id}`)) return says;
-          await page.click('#view #shownext'); await sleep(900);
+          await page.click('#view #shownext');
         }
         return says;
       };
@@ -191,16 +193,25 @@ export async function openfix({ url, browser: given } = {}) {
       await rules('punish-start', '#view'); await pic('punish-start');
       await page.click('#shownext'); await sleep(900);
       const one = await onBoard();
-      check(start !== one && /1 \/ /.test(await text('#view .bs')), 'the board plays the move');
+      check(start !== one && /1 \/ 2/.test(await text('#view .bs')), `the board plays up to the next thing worth saying (${await text('#view .bs')})`);
+      await rules('punish', '#view'); await pic('punish');
       await page.keyboard.press('ArrowLeft'); await sleep(900);
       check(await onBoard() === start, 'and back');
       await page.click('#shownext'); await sleep(900);
       await page.click('#shownext'); await sleep(900);
-      await rules('punish', '#view'); await pic('punish');
-      const says = await through('fxfind');
-      check(says.every(x => x && !NOTATION.test(x)), `a sentence a step, no move names (${says.join(' | ')})`);
+      const midway = await onBoard();
+      check(!await page.$('#view #why > p') && midway !== one, 'the moves between are played one by one, with no words');
+      const says = [await text('#view #why'), ...(await through('fxfind'))].filter(Boolean);
+      check(says.every(x => !NOTATION.test(x)), `no move names (${says.join(' | ')})`);
       check(en ? /bishop/.test(says[says.length - 1]) : /רץ/.test(says[says.length - 1]), `the last one says what is lost (${says[says.length - 1]})`);
+      const end = await onBoard();
       await rules('punish-end', '#view'); await pic('punish-end');
+      // with reduced motion the board jumps to the stop
+      await page.click('#showback'); await sleep(900);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.click('#shownext'); await sleep(500);
+      check(await onBoard() === end && !!await page.$('#view #why > p'), 'reduced motion: a jump');
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
       // now their turn; the same wrong move gets its answer again
       await page.click('#fxfind'); await sleep(1500);
       const ask = await text('#view .bs');
@@ -278,15 +289,18 @@ export async function openfix({ url, browser: given } = {}) {
 
       // the other one is his own line forgotten: the line itself is the lesson
       await page.click('#view [data-key-fix]:has-text("3...Bc5")'); await sleep(1800);
+      // (it lost nothing: the wrong move is not played)
       const why = await text('#view .bs');
-      check(en ? /You played this the one time you were here\./.test(why) : /בפעם היחידה/.test(why), `the line they forgot (${why})`);
-      const plain = await through('fxfind');
-      check(en ? /Nothing is lost|After these moves/.test(plain[plain.length - 1]) : /שום דבר לא אבוד|אחרי המסעים/.test(plain[plain.length - 1]), `where nothing is proved, how it stands (${plain.join(' | ')})`);
-      await pic('punish-plain');
+      check(en ? /You played this\. There was something better\./.test(why) : /היה משהו טוב יותר/.test(why), `a move that lost nothing (${why})`);
+      check(!await page.$('#view #shownext') && !/d3/.test(why), 'no wrong line, no move named');
+      await rules('missed', '#view'); await pic('missed');
       await page.click('#fxfind'); await sleep(1500);
+      check(en ? /Find it\./.test(await text('#view .bs')) : /תמצא את זה/.test(await text('#view .bs')), 'find it');
       await move('O-O'); await sleep(1800);
+      const won = await through('fxline');
+      check(en ? /better game/.test(won[won.length - 1]) : /עמדה טובה/.test(won[won.length - 1]), `the right move's line is played and says how it ends (${won.join(' | ')})`);
       check(en ? /Right/.test(await text('#view .bs')) : /נכון|טוב/.test(await text('#view .bs')), 'his own line: the right move');
-      await pic('right');
+      await rules('right', '#view'); await pic('right');
       const before = await page.evaluate(() => Object.keys(window.__ct.S.deck['own-white']?.lines || {}).length);
       await page.click('#fxline'); await sleep(1500);
       const done = await playLesson(page, move);

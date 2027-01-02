@@ -10,7 +10,8 @@ export const PLIES = 30;          // his first 15 moves
 export const COSTLY = 7;          // points of winning chances
 export const SMALLER = 4;         // a smaller loss, a fault only when it keeps coming back
 export const SMALL_N = 5;
-export const LAST_N = 10;         // no bad move in the last this many games that reached the position: gone
+export const SLIP_VISITS = 4;    // one wrong move in this many visits or more is a slip
+export const LAST_N = 10;         // a way not chosen in this many last games is one they stopped playing
 export const NEAR_CP = 30;        // a move he already plays is preferred when within this of the best
 export const MIN_DEPTH = 14;
 export const CAP_COST = 12;       // one game counts for at most this much in a fault's rank
@@ -168,7 +169,9 @@ export function faultOf(x, { book, checks, now, positions }) {
   const big = all.filter(v => v.cost >= COSTLY), small = all.filter(v => v.cost >= SMALLER);
   const lines = !!lineMoves(book, x.color, x.pos);
   if (!(big.length >= 2 || (lines && big.length >= 1) || small.length >= SMALL_N)) return null;
-  if (!all.slice(0, LAST_N).some(v => v.cost >= SMALLER)) return null;
+  // not worth teaching: the two newest visits were right, or it is one slip in SLIP_VISITS or more
+  const right2 = all.length >= 2 && all.slice(0, 2).every(v => v.cost !== null && v.cost < SMALLER);
+  if (right2 || (small.length === 1 && all.length >= SLIP_VISITS)) return null;
   const moves = new Map();
   for (const v of all) { const m = moves.get(v.uci) || moves.set(v.uci, { uci: v.uci, san: v.san, n: 0, cost: v.cost }).get(v.uci); m.n++; m.cost = Math.max(m.cost, v.cost); }
   const newest = small[0], played = [...moves.values()].sort((a, b) => b.n - a.n);

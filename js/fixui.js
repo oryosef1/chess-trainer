@@ -18,7 +18,10 @@ export const countText = f => {
   return m.n > 1 || f.bad < 2 ? playedText(m.n, m.san) : `The wrong move in ${f.bad} of ${f.n} games, such as ${m.san}.`;
 };
 // the head of the lesson: the wrong move he plays most, and how often
-export const usualText = f => (f.n === 1 ? 'You played this the one time you were here.' : `You play this here: ${f.usual.n} of ${f.n} games.`);
+export const usualText = f => (f.n === 1 ? 'You played this the one time you were here.' : f.usual.n === 1 ? 'You played this here once.' : `You play this here: ${f.usual.n} of ${f.n} games.`);
+// a move that loses nothing: the wrong line is not played at all
+export const missedText = wins => (wins ? 'You played this. There was something better: something to win.' : 'You played this. There was something better.');
+export const FIND_IT = 'Find it.';
 // the lesson names no move: the board has just played it
 export const againText = n => (n === 1 ? 'You have played this here once.' : `You have played this here ${n} times.`);
 export const sinceText = s => (!s || !s.total ? 'Learned. No game since.'

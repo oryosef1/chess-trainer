@@ -312,9 +312,10 @@ What your games get wrong in the first 15 moves, and the right move (spec: `docs
 is joined across your games; a move is judged only after a search from that same position (the best move and the played one, never two
 neighbouring positions: most of what the stored evaluations suspect is not a fault). A fault is your own line forgotten, a position you keep
 getting wrong with no line there (a line is then added, as "Play X from now on" does), or a first choice you learned and do not play. Recent
-games weigh strongly, and a way you stopped playing is not taught. The lesson starts from the wrong move you play most: the board plays it and the answer
-that punishes it, one short sentence a step and no move named (`js/openfixwhy.js`: only what is on the board or proved against every reply), then
-"Find a better move", why that one is better, and at most one rule. It shows as one card on top of Openings, the list (`#fixes`), one fix a day in
+games weigh strongly, and a way you stopped playing is not taught. The lesson starts from the wrong move you play most: the board plays it and the answer, stopping only where there is something to say, one short
+sentence a stop and no move named (`js/openfixwhy.js`: only what is on the board or proved against every reply); a move that lost nothing is not
+played, the right move's line is. Then why the right move is better, and at most one rule. A fault right the last two times, or a single slip
+in 4 visits, is not taught. It shows as one card on top of Openings, the list (`#fixes`), one fix a day in
 Today, a line in the game review and on an opening's page in By opening, and "Since you learned it" afterwards (also in the week).
 `js/openfix.js` (the rules, pure; 3,000 games: read in slices, then a few ms), `js/openfixcheck.js` (the check, in the background), `js/openfixwhy.js` (the reasons), `js/fixer.js`
 (what is kept, the lesson), `js/fixui.js` (the screens), Hebrew `js/i18n-he-openfix.js`. Kept in the deck as `fix-checks` (at most 400 positions)

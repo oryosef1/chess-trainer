@@ -98,15 +98,15 @@ test('the move he plays most of the wrong ones is the one the lesson starts from
   assert.deepEqual([f.usual.san, f.usual.n], ['Qe2', 2], 'Nc3 is played more, but it is good');
 });
 
-test('old games weigh less, and a fault not repeated in the last 10 visits is gone', () => {
+test('old games weigh less, and a fault is gone once the two newest visits were right', () => {
   assert.equal(F.weightOf(NOW / 1000, NOW), 1);
   assert.equal(F.weightOf((NOW - 21 * DAY) / 1000, NOW), 0.5);
   assert.equal(F.weightOf((NOW - 42 * DAY) / 1000, NOW), 0.25);
   assert.equal(F.weightOf((NOW - 500 * DAY) / 1000, NOW), 0.02);
   const c = checks([AT, BADCP]);
   const bad = [game(`${AT} Qe2`, { days: 60 }), game(`${AT} Qe2`, { days: 61 })];
-  assert.equal(run([...bad, ...Array.from({ length: 10 }, (_, i) => game(`${AT} Bc4`, { days: 2 + i }))], { checks: c }).length, 0);
-  assert.equal(run([...bad, ...Array.from({ length: 9 }, (_, i) => game(`${AT} Bc4`, { days: 2 + i }))], { checks: c }).length, 1);
+  assert.equal(run([...bad, game(`${AT} Bc4`, { days: 2 }), game(`${AT} Bc4`, { days: 3 })], { checks: c }).length, 0);
+  assert.equal(run([...bad, game(`${AT} Bc4`, { days: 2 })], { checks: c }).length, 1);
   const fresh = run(bad.map(g => ({ ...g, end: (NOW - DAY) / 1000 })), { checks: c })[0], old = run(bad.map(g => ({ ...g, end: (NOW - 200 * DAY) / 1000 })), { checks: c })[0];
   assert.ok(fresh.score > old.score * 1.9);
 });
@@ -211,4 +211,16 @@ test('a first choice that is not the learned one: said from 15 games, when it sc
 
 test('a game from another start is not read', () => {
   assert.equal(F.visitsOf({ color: 'w', san: ['Kd2'], startFen: '4k3/8/8/8/8/8/8/4K3 w - - 0 1' }).length, 0);
+});
+
+test('not worth teaching: right the last two times, or one slip in four visits or more', () => {
+  const c = checks([AT, BADCP]), trees = [tree('w', `${AT} Bc4`)];
+  const at = (san, days) => game(`${AT} ${san}`, { days });
+  // wrong twice, then right twice: learned
+  assert.equal(run([at('Bc4', 1), at('Bc4', 2), at('Qe2', 3), at('Qe2', 4)], { checks: c }).length, 0);
+  // right only the last time: still taught
+  assert.equal(run([at('Bc4', 1), at('Qe2', 2), at('Qe2', 3)], { checks: c }).length, 1);
+  // one slip in four visits (his line's move forgotten once)
+  assert.equal(run([at('Qe2', 1), at('Bc4', 2), at('Bc4', 3), at('Bc4', 4)], { trees, checks: c }).length, 0);
+  assert.equal(run([at('Qe2', 1), at('Bc4', 2), at('Bc4', 3)], { trees, checks: c }).length, 1, 'one in three is no slip yet');
 });

@@ -196,24 +196,20 @@ export function bsSet(root, state, { msg, say, small, act, why, prompt } = {}) {
 // first: the sentence of the first move, when the board alone proves none. says: the sentences, one a move, when the caller has its own.
 // leave: [id, label, tap], the way on that is the main button on every step of the line. The quiet button then goes forward (the next move,
 // then done), on the last step back; mid-line the step back is a "..." row (and the left arrow key).
-// head, box: one note and a block (HTML) that stay for the whole line, in place of the sentences a move.
-export async function showLine(root, { demo, start, moves, me, done = ['nx', 'Next'], onDone, onBack = null, tail = '', first = '', says = null, leave = null, head = '', each = null, begin = 1 }) { // each(k) -> { box, draw }: the words and marks of step k, no move names
+export async function showLine(root, { demo, start, moves, me, done = ['nx', 'Next'], onDone, onBack = null, tail = '', first = '', says = null, leave = null }) {
   const c = new Chess(start), fens = [start], ucis = [];
   for (const u of moves) { if (!play(c, u)) break; fens.push(c.fen()); ucis.push(u); }
   const sans = pvToSan(start, ucis, ucis.length);
   const host = document.createElement('div'); host.id = 'sd'; host.hidden = true; q(root, '.bsay').appendChild(host);
   const draw = demo(host, { start, moves: ucis, me, quiet: true });
-  let at = 0;
   const step = async k => {
-    at = k;
-    const own = each && each(k);
     const mine = k ? fens[k - 1].split(' ')[1] === me : false, more = k < ucis.length;
     const back = ['showback', k === 0 && onBack ? 'Back to the answer' : 'Previous move', 'alt', k === 0 && !onBack ? ' disabled' : '']; // (named for where it goes: the top arrow leaves the session)
     const on = more ? ['shownext', 'Next move'] : done;
     // the quiet button of a line that can be left at any step: forward while there is a forward, then back
     const quiet = leave && (more || done[0] !== leave[0]) ? [on[0], on[1], 'alt'] : back;
     bsSet(root, 'show', {
-      msg: head, say: !k || own ? '' : says ? says[k - 1] || '' : moveSay(fens[k - 1], ucis[k - 1], mine) || (k === 1 ? first : ''), why: own ? own.box : '', small: `<span dir="ltr" data-notr>${k && !own ? `${moveNo(fens[k - 1])}${sans[k - 1]} · ` : ''}${k} / ${ucis.length}</span>${tail ? ` · ${tail}` : ''}`,
+      msg: '', say: !k ? '' : says ? says[k - 1] || '' : moveSay(fens[k - 1], ucis[k - 1], mine) || (k === 1 ? first : ''), why: '', small: `<span dir="ltr" data-notr>${k ? `${moveNo(fens[k - 1])}${sans[k - 1]} · ` : ''}${k} / ${ucis.length}</span>${tail ? ` · ${tail}` : ''}`,
       act: leave ? btns(quiet, [leave[0], leave[1]]) : btns(back, on),
     });
     q(root, '#why').appendChild(host);
@@ -222,9 +218,34 @@ export async function showLine(root, { demo, start, moves, me, done = ['nx', 'Ne
     const n = q(root, `#${on[0]}`); if (n) n.onclick = () => (more ? step(k + 1) : onDone && onDone());
     if (leave && (more || done[0] !== leave[0])) q(root, `#act #${leave[0]}`).onclick = leave[2];
     await draw(k);
-    if (own && at === k && host.isConnected) own.draw();
   };
-  await step(ucis.length ? begin : 0);
+  await step(ucis.length ? 1 : 0);
+}
+// A line told at its stops (the opening fixer): the board plays the moves between two stops by itself, one each STOP_MS (with reduced motion it
+// jumps), and next and back go by stops. stops: [{ at (moves played), box (html under the board), draw() (arrows and marks) }], in order.
+export const STOP_MS = 700;
+export async function showStops(root, { demo, start, moves, me, stops, begin = 0, done, onDone, head = '', tail = '', state = 'show' }) { // state: the sheet's look (right, wrong, show)
+  const host = document.createElement('div'); host.id = 'sd'; host.hidden = true; q(root, '.bsay').appendChild(host);
+  const draw = demo(host, { start, moves, me, quiet: true });
+  const still = () => !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  let at = 0, turn = 0;
+  const go = async i => {
+    const s = stops[i], from = stops[at].at, mine = ++turn, more = i < stops.length - 1;
+    at = i;
+    const on = more ? ['shownext', 'Next'] : done;
+    // (a count only where there is more than one stop to go to)
+    bsSet(root, state, { msg: head, say: '', why: '', small: [stops.length > 2 ? `<span dir="ltr" data-notr>${i} / ${stops.length - 1}</span>` : '', tail].filter(Boolean).join(' · '), act: btns(['showback', 'Back', 'alt', i ? '' : ' disabled'], on) });
+    const why = q(root, '#why'); why.appendChild(host);
+    q(root, '#showback').onclick = () => i && go(i - 1);
+    q(root, `#${on[0]}`).onclick = () => (more ? go(i + 1) : onDone && onDone());
+    for (let k = from + 1; k < s.at && !still(); k++) { const t = Date.now(); await draw(k); await wait(Math.max(0, STOP_MS - (Date.now() - t))); if (turn !== mine || !host.isConnected) return; }
+    await draw(s.at);
+    if (turn !== mine || !host.isConnected) return;
+    why.insertAdjacentHTML('afterbegin', s.box); s.draw();
+  };
+  await draw(0);
+  await go(begin);
 }
 // the step back as a "..." row, beside the screen's own rows; null takes it away
 function backRow(root, label) {

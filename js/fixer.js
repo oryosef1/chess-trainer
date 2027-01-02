@@ -3,8 +3,8 @@
 import * as F from './openfix.js';
 import { checkPosition, capChecks, DEPTH } from './openfixcheck.js';
 import * as UI from './fixui.js';
-import { whyWrong, whyRight } from './openfixwhy.js';
-import { showLine } from './bscreen.js';
+import { whyWrong, whyRight, rightLine } from './openfixwhy.js';
+import { showStops } from './bscreen.js';
 import { Chess } from '../lib/chess.js';
 import { posKey } from './cards.js';
 import { openingGroup } from './byopening.js';
@@ -254,18 +254,29 @@ export function makeFixer(d) {
     const clear = () => { ui.board.clearArrows(); ui.board.clearMarks(); ui.board.clearMarks('zone'); };
     const show = s => { for (const [u, kind] of s.arrows) ui.board.arrow(u, kind); for (const sq of s.marks) ui.board.mark(sq, 'zone'); };
     let over = true;
-    // the wrong move and what punishes it, a move a tap, one sentence a step; `count` opens it, `next`: [id, label] of the button at its end
+    const line = why && why.missed ? rightLine(f, rec, authored(f)) : null; // (nothing was lost: the right move's line is the lesson)
+    // the wrong move and what punishes it: the board plays, and stops only where there is something to say; `count` opens it, `next`: [id,
+    // label] of the button at its end
     const punish = (w, count, next, go2) => {
       over = true; ui.board.disable(); clear();
-      const step = k => {
-        const s = k ? w.steps[k - 1] : { say: count, arrows: [[w.moves[0], 'bad']], marks: [] };
-        return { box: p([s.say]), draw: () => show(s) };
-      };
-      return showLine(ui.root, { demo: d.demo, start: f.fen, moves: w.moves, me: f.color, each: step, begin: 0, tail: where, done: next, onDone: go2 });
+      const stops = w.stops.map((s, i) => {
+        const step = i ? s : { arrows: [[w.moves[0], 'bad']], marks: [] };
+        return { at: s.at, box: p([i ? s.say : count]), draw: () => show(step) };
+      });
+      return showStops(ui.root, { demo: d.demo, start: f.fen, moves: w.moves, me: f.color, stops, done: next, onDone: go2, tail: where });
     };
+    // a move that lost nothing: it is shown, not played
+    async function missed(w) {
+      over = true; ui.board.disable(); clear();
+      ui.set('show', { msg: '', say: '', why: p([UI.missedText(!!line && line.wins)]), small: where, act: ui.btns(['fxfind', 'Find it']) });
+      d.on('#fxfind', ask);
+      await ui.board.set(f.fen, false);
+      if (sid !== d.sid()) return;
+      ui.board.arrow(w.moves[0], 'bad');
+    }
     // their turn to find the move
     async function ask() {
-      ui.set('ask', { prompt: why ? UI.FIND : UI.headText(f), msg: why ? '' : 'Find the move.', say: '', why: '', small, act: ui.btns(['fxshow', 'Show me', 'alt']) });
+      ui.set('ask', { prompt: why ? (why.missed ? UI.FIND_IT : UI.FIND) : UI.headText(f), msg: why ? '' : 'Find the move.', say: '', why: '', small, act: ui.btns(['fxshow', 'Show me', 'alt']) });
       d.on('#fxshow', () => reveal('shown', null));
       clear();
       await ui.board.set(f.fen, true);
@@ -283,7 +294,7 @@ export function makeFixer(d) {
       if (cp !== undefined && cp !== null && !F.isWrong(F.winCp(rec.w[right.uci]) - F.winCp(cp), f.ply)) return reveal('fine', uci);
       over = true; ui.board.disable(); d.sfx.bad();
       const w = rec ? whyWrong(f, rec, uci) : null, times = f.played.find(x => x.uci === uci);
-      if (!w) return reveal('wrong', uci, true);
+      if (!w || w.missed) return reveal('wrong', uci);
       // (another wrong move of theirs has its own answer: first that, then the move)
       punish(w, [UI.NOT_THIS, times ? UI.againText(times.n) : ''].filter(Boolean).join(' '), ['fxmove', 'See the right move'], () => reveal('wrong', uci, true));
     }
@@ -292,14 +303,20 @@ export function makeFixer(d) {
       const times = f.played.find(m => m.uci === uci);
       if (kind === 'right') d.sfx.good(); else if (kind === 'wrong' && !heard) d.sfx.bad();
       const noLine = !go && f.kind === 'b';
+      const title = kind === 'right' ? 'Right' : kind === 'fine' ? 'Good' : kind === 'wrong' ? 'Not this' : 'The move';
+      const before = [kind === 'fine' ? UI.FINE : '', kind === 'fine' ? UI.TO_LEARN : '', kind === 'wrong' && times && times.uci !== right.uci ? UI.againText(times.n) : ''];
+      // (the one place the lesson names the move to learn, small)
+      const named = `${small}<i data-notr> · </i><bdi dir="ltr" data-notr>${d.esc(right.san)}</bdi>`, done = ['fxline', go ? 'Now the line' : 'Done'], on = () => (go ? go() : finish(item));
+      if (line) { // what there was to win: the right move's line, played on
+        const stops = line.stops.map((s, i) => ({ at: s.at, box: p([...(i === 1 ? before : []), s.say, i === line.stops.length - 1 && noLine ? UI.NO_LINE : '']), draw: () => { if (s.at === 1) ui.board.arrow(right.uci, 'good'); show(s); } }));
+        return showStops(ui.root, { demo: d.demo, start: f.fen, moves: line.moves, me: f.color, stops, begin: 1, done, onDone: on, head: title, tail: named, state: kind === 'right' || kind === 'fine' ? 'right' : kind === 'wrong' ? 'wrong' : 'show' });
+      }
       ui.set(kind === 'right' || kind === 'fine' ? 'right' : kind === 'wrong' ? 'wrong' : 'show', {
-        msg: kind === 'right' ? 'Right' : kind === 'fine' ? 'Good' : kind === 'wrong' ? 'Not this' : 'The move',
+        msg: title,
         // (a paragraph a sentence, and not in the prompt: it is not shown after an answer, css/bscreen.css)
-        say: '', why: p([kind === 'fine' ? UI.FINE : '', kind === 'fine' ? UI.TO_LEARN : '', kind === 'wrong' && times && times.uci !== right.uci ? UI.againText(times.n) : '', better.say, noLine ? UI.NO_LINE : '', why ? why.rule : '']),
-        // (the one place the lesson names the move to learn, small)
-        small: `${small}<i data-notr> · </i><bdi dir="ltr" data-notr>${d.esc(right.san)}</bdi>`, act: ui.btns(['fxline', go ? 'Now the line' : 'Done']),
+        say: '', why: p([...before, better.say, noLine ? UI.NO_LINE : '', why ? why.rule : '']), small: named, act: ui.btns(done),
       });
-      d.on('#fxline', () => { if (go) go(); else finish(item); });
+      d.on('#fxline', on);
       await ui.board.set(f.fen, false);
       if (sid !== d.sid()) return;
       await ui.board.play(right.uci, true);
@@ -308,7 +325,7 @@ export function makeFixer(d) {
       show(better);
     }
     d.hook({ item, right, go: !!go, why, better, usual });
-    if (why) punish(why, UI.usualText(f), ['fxfind', 'Find a better move'], ask); else ask();
+    if (line) missed(why); else if (why && !why.missed) punish(why, UI.usualText(f), ['fxfind', 'Find a better move'], ask); else ask();
   }
 
   return { refresh, view, run, cardHtml, wireCard, todayKey, reviewNote, openingFaults, since, afterGames, listScreen, fixScreen, checks, log, firstKey };
