@@ -1143,7 +1143,8 @@ const waitChange = change => dbUpdate([waitKey()], ([r]) => { const m = r || {};
 export const keepWaiting = g => waitChange(m => { const e = epochOf(journalBase); if (m[g.id]?.e === e && coachBeats(m[g.id].g, g)) return; m[g.id] = { e, g: JSON.parse(JSON.stringify(g)) }; });
 export const dropWaiting = (id, sent = null) => waitChange(m => { if (!(sent && coachBeats(m[id]?.g, sent))) delete m[id]; });
 export async function waitingGames() {
-  try { const [r] = await dbRead([waitKey()]); return Object.values(r || {}).filter(x => x.e === epochOf(journalBase)).map(x => x.g); } catch (e) { return []; }
+  // (the start waits for this: a database that does not answer in IDB_MS counts as none this time. They stay on the device for a later start)
+  try { const [r] = (await within(dbRead([waitKey()]), IDB_MS, null)) || []; return Object.values(r || {}).filter(x => x.e === epochOf(journalBase)).map(x => x.g); } catch (e) { return []; }
 }
 export function put(coll, id, body) {
   if (!ready || refuses(coll, id) || protectedDoc(coll, id)) return Promise.resolve();

@@ -166,9 +166,12 @@ async function whenCases({ url, browser, lang, data, known, tpl, user }) {
   const newest = data.games.reduce((a, g) => (g.end > a.end ? g : a), data.games[0]); // his newest game ended 10 minutes ago: the app opens soon after a game
   writeFileSync(file, JSON.stringify({ ...data, games: data.games.map(g => (g === newest ? { ...g, end: Math.round(Date.now() / 1000) - 600 } : g)), meta: { ...data.meta, lastFetch: planted } }));
   const { page, close } = await launch({ phone: true, lang, baseURL: url, browser });
-  const errs = errors(page); let hits = 0, mode = 'ok';
+  const errs = errors(page); let hits = 0, mode = 'ok'; const months = [];
+  // one ask reads this month's file, and last month's before it in a month's first 3 days (docs/specs/2026-12-16-game-review.md)
+  const WANT = (now => (now.getDate() <= 3 ? [new Date(now.getFullYear(), now.getMonth() - 1, 15), now] : [now]).map(d => `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}`))(new Date());
+  const askedOnce = from => months.slice(from).join() === WANT.join(), said = from => `${hits - from} requests: ${months.slice(from).join()}`;
   await page.route('https://api.chess.com/**', r => {
-    hits++;
+    hits++; months.push((/\/games\/(\d{4}\/\d{2})\//.exec(r.request().url()) || [])[1] || r.request().url());
     if (mode === 'hang') return; // (never answered: the app gives up by itself)
     if (mode === 'offline') return r.abort('failed');
     if (mode === 'fail') return r.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' }, body: 'down' });
@@ -203,17 +206,17 @@ async function whenCases({ url, browser, lang, data, known, tpl, user }) {
     let h0 = hits; await back(120000); await vis('hidden'); await page.evaluate(() => __ct.fetchNew()); await page.evaluate(() => __ct.chkTick()); await sleep(1200);
     check(hits === h0, `nothing is fetched while hidden (${hits - h0} requests)`);
     await vis('visible'); await sleep(300); await settle(); // it was due: coming back asks (the same event, back to the front)
-    check(hits === h0 + 1, `coming back to the front after 2 minutes fetches again (${hits - h0} requests)`);
+    check(askedOnce(h0), `coming back to the front after 2 minutes fetches again (${said(h0)})`);
     h0 = hits; await back(30000); await vis('hidden'); await vis('visible'); await sleep(1200);
     check(hits === h0, `coming back after 30 seconds does not (${hits - h0} requests)`);
     await back(4 * 60000); await page.evaluate(() => __ct.chkTick()); await settle();
-    check(hits === h0 + 1, `the 3-minute tick asks while open and in front (${hits - h0} requests)`);
+    check(askedOnce(h0), `the 3-minute tick asks while open and in front (${said(h0)})`);
     h0 = hits; await back(100000); await page.evaluate(() => __ct.chkTick()); await sleep(1000);
     check(hits === h0, 'the tick does not ask before 3 minutes');
 
     /* Check now: at once */
     h0 = hits; await press('#chknow'); await settle();
-    check(hits === h0 + 1, `Check now asks at once (${hits - h0} requests)`);
+    check(askedOnce(h0), `Check now asks at once (${said(h0)})`);
 
     /* Chess.com's list lags: nothing new says so, and asks again at 1, 3 and 6 minutes while in front, then stops */
     await page.evaluate(() => { __ct.S.sync.retry = null; });
@@ -224,9 +227,9 @@ async function whenCases({ url, browser, lang, data, known, tpl, user }) {
     const step = async ms => { await page.evaluate(ms => { __ct.S.sync.retry.t0 -= ms; }, ms); await page.evaluate(() => __ct.chkTick()); await settle(); };
     let h1 = hits; await step(30000); check(hits === h1, 'no retry before 1 minute');
     await vis('hidden'); await step(40000); check(hits === h1, 'no retry while hidden'); await vis('visible');
-    await page.evaluate(() => __ct.chkTick()); await settle(); check(hits === h1 + 1, `retry at 1 minute (${hits - h1})`); h1 = hits;
-    await step(120000); check(hits === h1 + 1, `retry at 3 minutes (${hits - h1})`); h1 = hits;
-    await step(180000); check(hits === h1 + 1, `retry at 6 minutes (${hits - h1})`); h1 = hits;
+    await page.evaluate(() => __ct.chkTick()); await settle(); check(askedOnce(h1), `retry at 1 minute (${said(h1)})`); h1 = hits;
+    await step(120000); check(askedOnce(h1), `retry at 3 minutes (${said(h1)})`); h1 = hits;
+    await step(180000); check(askedOnce(h1), `retry at 6 minutes (${said(h1)})`); h1 = hits;
     check(await page.evaluate(() => !__ct.S.sync.retry), 'then the retries stop');
     await page.evaluate(() => __ct.chkTick()); await sleep(800); check(hits === h1, 'nothing more is asked');
     /* Paste a game: the Import screen with its paste box open */
@@ -260,7 +263,7 @@ async function whenCases({ url, browser, lang, data, known, tpl, user }) {
     check(hits === h0, 'fetchNew waits while the seed is held');
     check(await waitFor(page, () => __ct.seedHeld() === 0, 8000), 'the hold is let go after its time-out');
     await settle();
-    check(hits === h0 + 1, `fetchNew goes on once the hold is let go (${hits - h0} requests)`);
+    check(askedOnce(h0), `fetchNew goes on once the hold is let go (${said(h0)})`);
     const own = errs.list.filter(m => !/Failed to load resource/.test(m)); // (the mocked failures are logged by the browser itself)
     check(own.length === 0, 'console errors: ' + [...new Set(own)].slice(0, 3).join(' | '));
   } catch (e) { failures.push(tag('crashed: ' + e.message.split('\n').slice(0, 3).join(' / '))); try { await shot(page, `sync-when-crash-${lang}`); } catch (e2) { /* none */ } }

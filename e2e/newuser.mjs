@@ -150,11 +150,14 @@ export async function newuser({ url, browser }) {
     check('a long month: Today has a start button before any game is ready', await d.page.evaluate(() => !!document.querySelector('#view .t2 button, #view .t2 a.btn')), await view());
     await d.go('games', 600); await shot('games-first');
     check('a long month: Games says the first game is on its way', await d.page.evaluate(() => window.__ct.S.games.length > 0 || !!document.querySelector('#firstana')), await view());
-    await d.page.waitForFunction(() => window.__ct.S.games.length === 10, null, { timeout: 180000 }).catch(() => {});
+    await d.page.waitForFunction(() => window.__ct.S.games.length >= 10, null, { timeout: 180000 }).catch(() => {});
+    // (looked at as soon as they are in: the older games go on joining one by one, about one every 7 seconds here, so there may be more than ten by
+    // now. What holds: the games that are in are the newest ones, and the line counts them and those still waiting)
+    await d.go('today', 300); await d.go('games', 600); // (opened afresh: a list left open is not redrawn for every older game that joins)
+    const g = await d.page.evaluate(() => { const S = window.__ct.S; return { games: S.games.length, waiting: S.queue.length, rows: document.querySelectorAll('#view .p5game').length, oldestIn: Math.min(...S.games.map(x => x.end)), newestWaiting: Math.max(...S.queue.map(x => x.end)), pill: document.querySelector('#syncslot')?.innerText.replace(/\s+/g, ' ') || '' }; });
+    const said = (g.pill.match(/\d+/g) || []).map(Number);
+    check('a long month: the newest ten are in Games, and the line says he can start', g.games >= 10 && g.rows === g.games && g.games + g.waiting === 365 && g.oldestIn >= g.newestWaiting && said.includes(g.games) && said.includes(g.waiting), JSON.stringify(g));
     for (const p of ['today', 'games', 'me', 'import', 'train']) { await d.go(p, 1500); await shot(p); }
-    await d.go('games', 600);
-    const g = await d.page.evaluate(() => ({ games: window.__ct.S.games.length, waiting: window.__ct.S.queue.length, rows: document.querySelectorAll('#view .p5game').length, pill: document.querySelector('#syncslot')?.innerText || '' }));
-    check('a long month: the newest ten are in Games, and the line says he can start', g.games === 10 && g.rows >= 10 && g.waiting > 300 && !!g.pill, JSON.stringify(g));
     // every step of the day opens something, and no step asks for a big pile
     await d.go('today', 1500);
     const steps = await d.page.evaluate(() => window.__ct.lastPlan.blocks.flatMap(b => b.entries.filter(e => e.n > 0 && !['slow', 'skill'].includes(e.id)).map(e => ({ id: e.id, n: e.n, planned: e.planned ?? null }))));
