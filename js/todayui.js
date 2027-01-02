@@ -35,19 +35,23 @@ function learnRows(step, D, week) {
 // the row in hand: the game the button reviews, else the first row of the open step that is not done
 const current = body => (body.includes('<li class="cur">') ? body : body.replace('<li class="">', '<li class="cur">'));
 // off: over for today without being done (no tick)
-const stepBox = ({ id, n, title, side, body, done, now, off }) => `<li class="t2step${now ? ' now' : ''}${done ? ' done' : ''}${off ? ' off' : ''}" data-step="${id}"${now ? ' aria-current="step"' : ''}>
-  <span class="t2n" data-notr>${done ? TICK : n}</span><div class="t2b"><div class="t2t"><h2>${title}</h2>${done ? '<span class="t2side">done</span>' : off ? '<span class="t2side">stopped for today</span>' : now && side ? side : ''}</div>${now && body ? `<ul class="t2parts">${current(body)}</ul>` : ''}</div></li>`;
+const stepBox = ({ id, n, title, side, body, done, now, off, sub = '' }) => `<li class="t2step${now ? ' now' : ''}${done ? ' done' : ''}${off ? ' off' : ''}" data-step="${id}"${now ? ' aria-current="step"' : ''}>
+  <span class="t2n" data-notr>${done ? TICK : n}</span><div class="t2b"><div class="t2t"><h2>${title}</h2>${done ? '<span class="t2side">done</span>' : off ? '<span class="t2side">stopped for today</span>' : now && side ? side : ''}</div>${now && body ? `<ul class="t2parts">${current(body)}</ul>` : sub}</div></li>`;
 
 // a learning step before it is started: its length. After: the parts done, or (one part) the minutes left.
 const progress = s => (!s.started ? `${s.min} min` : s.parts.length > 1 ? `${s.parts.filter(p => p.done).length} of ${s.parts.length} done` : `${s.left} min left`);
 
-function stepsHtml(D, { tc, week }) {
+// a newcomer's closed "Learn 1" says the first two things in it, as the open one lists them
+const firstTwo = body => { const names = [...body.matchAll(/<li class="[^"]*"><span>([^<]*)<\/span>/g)].slice(0, 2).map(m => `<span>${m[1]}</span>`); return names.length ? `<p class="t2first">${names.join(' · ')}</p>` : ''; };
+
+function stepsHtml(D, { tc, week, newcomer }) {
   let learn = 0;
   return D.steps.map((s, i) => {
     const now = !loose(D) && D.next.step === s.id && !s.done, base = { id: s.id, n: i + 1, done: s.done && !s.stopped, off: !!s.stopped, now };
-    if (s.kind === 'games') return stepBox({ ...base, title: esc(s.count === 1 ? '1 game' : `${s.count} games`), side: `<span class="t2side" data-notr>${esc(tc)}</span>`,
+    if (s.kind === 'games') return stepBox({ ...base, title: esc(newcomer ? (s.count === 1 ? 'Play 1 game' : `Play ${s.count} games`) : s.count === 1 ? '1 game' : `${s.count} games`), side: `<span class="t2side" data-notr>${esc(tc)}</span>`,
       body: s.slots.map((g, k) => { const n = (s.id === 'games2' ? D.shape.games1 : 0) + k + 1; return row(`Game ${n}`, g.state === 'reviewed', STATE[g.state] || '', D.next.kind === 'review' && D.next.slot === n); }).join('') });
-    return stepBox({ ...base, title: esc(`Learn ${++learn}`), side: `<span class="t2side">${esc(progress(s))}</span>`, body: learnRows(s, D, week) });
+    const body = learnRows(s, D, week);
+    return stepBox({ ...base, title: esc(`Learn ${++learn}`), side: `<span class="t2side">${esc(progress(s))}</span>`, body, sub: newcomer && s.id === 'learn1' && !now && !base.done && !base.off ? firstTwo(body) : '' });
   }).join('');
 }
 
@@ -55,7 +59,7 @@ function stepsHtml(D, { tc, week }) {
 // then, as the button is its
 const loose = D => D.next.kind === 'review' && (!D.next.card || D.five.on);
 const LOOK = svg('<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>');
-const reviewRow = D => (!loose(D) ? '' : `<li class="t2step now t2review" data-step="review" aria-current="step"><span class="t2n" data-notr>${LOOK}</span><div class="t2b"><div class="t2t"><h2>${esc(D.next.label)}</h2></div></div></li>`);
+const reviewRow = D => (!loose(D) ? '' : `<li class="t2step now t2review" data-step="review" aria-current="step"><span class="t2n" data-notr>${LOOK}</span><div class="t2b"><div class="t2t"><h2>${esc(D.next.head || D.next.label)}</h2></div></div></li>`);
 
 /* ---------- Today ---------- */
 const streakLine = o => (o.learned > 0 ? `<p class="t2streak"><span>${esc(o.learned === 1 ? (o.alone ? 'Trained: 1 day' : 'Learned first: 1 day') : o.alone ? `Trained: ${o.learned} days in a row` : `Learned first: ${o.learned} days in a row`)}</span></p>` : '');

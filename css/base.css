@@ -191,6 +191,8 @@ svg.cm-chessboard .promotion-dialog-group .promotion-dialog-button-group:focus r
 
 /* explanations and controls in the panel */
 .helpbox{background:var(--surface);border-radius:var(--r);padding:12px 14px;margin:8px 0;box-shadow:inset 3px 0 0 var(--ok)}
+/* "Is this you?" (js/whois.js): the name large, one fact a line; a form's row steps aside while it is asked */
+.isyou{margin:12px 0}.isyou p{margin:4px 0}.isyou .isname{font-size:calc(28px*var(--desk-scale,1));font-weight:800;overflow-wrap:anywhere}.isyou .row{margin-top:12px}.row[hidden]{display:none}#wrongask p{margin:6px 0}html.rtl .isyou p{text-align:right}
 .helpbox p{margin:4px 0}.helpbox.warn{box-shadow:inset 3px 0 0 var(--bad)}
 /* a question that waits for an answer: a tinted box with its label, and a frame round the board that takes no room (the doubled class outranks
    the looks' own helpbox rules). No scrolling by a drag on the board then: a drag is told it is not an answer */

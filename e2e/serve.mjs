@@ -8,12 +8,12 @@ const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.wasm': 'application/wasm', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json' , '.wav': 'audio/wav' };
 
 // rewrite(path, body) -> the body to send instead: a test's stand-in for another release (no file of the repo changes)
-export function serve({ rewrite } = {}) {
+export function serve({ rewrite, root = ROOT } = {}) { // (root: another checkout, for a comparison with it)
   const server = http.createServer(async (req, res) => {
     try {
       let p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
-      let file = join(ROOT, p);
-      if (!file.startsWith(ROOT)) { res.writeHead(403).end(); return; }
+      let file = join(root, p);
+      if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
       if ((await stat(file).catch(() => null))?.isDirectory()) file = join(file, 'index.html');
       let body = await readFile(file);
       if (rewrite) body = rewrite(p, body);

@@ -122,7 +122,7 @@ test('5 a profile that is not a legacy one gets the defaults once it has a usern
   const fresh = {}; assert.equal(PF.configure(fresh, ''), false); assert.deepEqual(fresh, {}, 'the welcome asks first');
   const named = { ccUser: 'bob123', games: 'blitz' };
   assert.equal(PF.configure(named, 'bob123', { now: 5000 }), true);
-  assert.deepEqual(named, { ccUser: 'bob123', games: 'blitz', rep: {}, rules: false, cfg: LEG.CFG_V, madeAt: 5000, dayHours: 1 }, 'no trees, no rules, no seed; his own choice of games kept; a new profile: its day is 1 hour');
+  assert.deepEqual(named, { ccUser: 'bob123', games: 'blitz', rep: {}, rules: false, cfg: LEG.CFG_V, madeAt: 5000, dayHours: 1, simple: 1 }, 'no trees, no rules, no seed; his own choice of games kept; a new profile: its day is 1 hour and its screens are a newcomer\'s (js/lite.js)');
   assert.equal(PF.configure(named, 'bob123'), false, 'once');
   const alone = { noSite: true, selfRating: 1000 }; assert.equal(PF.configure(alone, '', { now: 9 }), true, 'no name, and he says he plays none');
   assert.deepEqual([alone.madeAt, alone.dayHours, alone.games, alone.rules], [9, 1, 'rapid', false]);

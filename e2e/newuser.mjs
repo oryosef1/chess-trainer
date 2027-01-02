@@ -12,9 +12,16 @@ export async function newuser({ url, browser }) {
     const { page, ctx, close } = await launch({ phone: true, lang, baseURL: url, browser });
     if (clock) await page.clock.install({ time: clock });
     const errs = errors(page), api = [];
+    // "Is this you?" (js/whois.js) is answered "That's me" at once here; the card itself is e2e/firstrun.mjs
+    // ...and the first game's screen is left for Today at once: these parts are about what stands there
+    await ctx.addInitScript(() => { let left = false; new MutationObserver(() => {
+      document.querySelector('#isyes:not([disabled])')?.click();
+      if (!left && document.querySelector('[data-page="first"]')) { left = true; setTimeout(() => { location.hash = 'today'; }, 0); }
+    }).observe(document, { childList: true, subtree: true }); });
     await ctx.route('https://api.chess.com/**', r => {
       const u = r.request().url(); api.push(u);
-      const a = chess(u);
+      let a = chess(u);
+      if (a.status === 404 && /\/games\/\d+\/\d+$/.test(u)) a = { status: 200, body: '{"games":[]}' }; // ("Is this you?" counts the months)
       return r.fulfill({ status: a.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: a.body || '' });
     });
     await ctx.route('https://lichess.org/**', r => {
@@ -412,7 +419,11 @@ export async function newuser({ url, browser }) {
     await d.page.evaluate(() => { window.__ct.S.meta.madeAt -= 2 * 86400000; });
     await d.go('train', 300); await d.go('today', 900);
     got = await shown();
-    check('first day: from the next day the rank card shows as before', got.sheet, JSON.stringify(got));
+    check('first day: a new account meets no rank card on later days either (js/lite.js)', !got.sheet, JSON.stringify(got));
+    await d.page.evaluate(() => { window.__ct.S.meta.showAll = true; });
+    await d.go('train', 300); await d.go('today', 900);
+    got = await shown();
+    check('first day: with "Show everything" the rank card shows as before', got.sheet, JSON.stringify(got));
     check('first day: no errors', d.errs.list.length === 0, d.errs.list.join(' | '));
     await d.close();
   });

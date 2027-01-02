@@ -150,6 +150,18 @@ backups' player), `?dev&fresh` as a stranger, `?dev&loadfail` as a start whose s
 A release has its own steps (below, "The service worker"); after it, `node tools/live.mjs [backup.json]` checks the published files against
 `shell.json` and plays them as a new visitor and as a returning player.
 
+## The first run: what a newcomer meets
+
+Spec: `docs/specs/2027-01-01-first-run.md`; `tests/firstrun.test.mjs`, `e2e/firstrun.mjs`.
+
+- **Is this you?** (`js/whois.js`) A typed Chess.com or Lichess name shows the public name, rating and number of recent games before anything is imported. Each entry is kept (`meta.entries`, with the device) and each game it brings is stamped (`g.via`), so that correcting a name on the same device can remove what the wrong one brought: never a game reviewed, typed by hand or brought by another device. It asks first; removals are marks in the synced settings (`wrongDel`, merged like `otbDel`).
+- **Straight to the newest game** (`js/firstrunui.js`, `#first`): a puzzle at the newcomer's level while the first game is read, then "Your last game is ready" with the button "Review your last game". Today leads with it until a first review (3 days at most); a newcomer's games step reads "Play 1 game".
+- **"Your line"** (`js/starter.js isYourLine`): said only of an opening he chose, learned a move of, or added; a starter set he was only given is not his (reviews, the opening panel, surprises, the coached game).
+- **Over the board** (`js/addgameui.js`, `#addgame`): from the welcome and from Games, both sides' moves on a plain board, "Review this game" from 10 moves each.
+- **A newcomer** is a profile whose config was made with nothing saved (`meta.simple`, `js/profile.js`). Their level is the games', else the rating given, else the site's, else 600; lessons are one list with a level on every row (`js/lessonlevel.js`).
+- **Less to meet** (`js/lite.js`, the one list): newcomers are not shown the drills and pages listed there; Settings has "Show everything". Nothing is deleted, every address works, and older profiles see every screen as before.
+- The shared game page (`game.html` / `view.html`) has one quiet link to the app.
+
 ## Move cards
 
 Opening moves are remembered one position at a time (spec: `docs/specs/2026-12-16-move-cards.md`). `js/cards.js` is pure (no DOM, no store) and holds the card ids, the registry of each tree, FSRS-4.5 (the next look comes when a move's recall has fallen to 0.95: a move always right is asked on days 1, 4, 11, 26, 56), the due rule, the run builder, the daily budget, "ensure cards" (moves old line progress over) and the game grader; `js/app.js` wires it to the tree page, review runs (`reviewMoves`, `pieceRun`), learning (`piece`), Today, sparring and games. A forgotten lead-in move counts (spec: `docs/specs/2026-12-24-remembering-openings.md`): in a review, the first wrong move on a lead-in move that has a card is a slip of that card (due tomorrow, once a day per move, asked again at the end of the session); a right one is not graded. A piece is "taught" when its `k-<id>` marker exists (unlocking, due work, sparring and surprises go by that); the schedule is in the cards, saved one document per tree in the `cards` collection (`store.putCards`, also in the backup). Hebrew for the new screens: `js/i18n-he-cards.js`. On `?dev` on localhost, `window.__ct` gives the e2e tests the state and card functions.
