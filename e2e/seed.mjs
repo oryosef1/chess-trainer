@@ -21,6 +21,8 @@ const PGN = readFileSync(new URL('../tests/fixtures/bini-dec-games.pgn', import.
 const LINKS = [...PGN.matchAll(/\[Link "[^"]*\/([^"/]+)"\]/g)].map(m => m[1]);
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
 
+// (the fixture is one month of games: the other month the app asks for in a month's first 3 days, js/sync.js monthUrls, has none)
+const thisMonth = r => r.request().url().includes(`/games/${new Date().getFullYear()}/${String(new Date().getMonth() + 1).padStart(2, '0')}/pgn`);
 const SEED = JSON.parse(readFileSync(new URL('../data/games-seed-bi-p.json', import.meta.url), 'utf8'));
 const ready = page => page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0 && !document.querySelector('#view .skel'), null, { timeout: 90000 });
 // a game as the import leaves it in the queue: its moves, no analysis (`part`: the evaluations of its first plies, a game cut short)
@@ -36,7 +38,7 @@ export async function queueCase({ url, browser, lang }) {
   const { page, ctx, close } = await launch({ phone: true, lang, baseURL: url, browser });
   await installFake(ctx);
   let asked = 0;
-  await page.route('https://api.chess.com/**', r => { asked++; r.fulfill({ status: 200, contentType: 'application/x-chess-pgn', headers: { 'access-control-allow-origin': '*' }, body: PGN }); });
+  await page.route('https://api.chess.com/**', r => { asked++; r.fulfill({ status: 200, contentType: 'application/x-chess-pgn', headers: { 'access-control-allow-origin': '*' }, body: thisMonth(r) ? PGN : '' }); });
   await page.route('**/data/games-seed-bi-p.json', async r => { await sleep(2500); r.continue(); }); // the seed arrives late
   await page.addInitScript(ids => { // what the engine and the queue did, from the first moment: the app "comes back to the front" every 20 ms while it loads
     window.__workers = []; const W = window.Worker; window.Worker = function (u, o) { window.__workers.push(String(u)); return new W(u, o); }; window.Worker.prototype = W.prototype;
@@ -93,7 +95,7 @@ export async function seed({ url, browser }) {
     const errs = errors(page), tag = s => `${lang}: ${s}`;
     let month = PGN, asked = 0;
     await page.addInitScript(() => { window.__workers = []; const W = window.Worker; window.Worker = function (u, o) { window.__workers.push(String(u)); return new W(u, o); }; window.Worker.prototype = W.prototype; });
-    await page.route('https://api.chess.com/**', r => { asked++; r.fulfill({ status: 200, contentType: 'application/x-chess-pgn', headers: { 'access-control-allow-origin': '*' }, body: month }); });
+    await page.route('https://api.chess.com/**', r => { asked++; r.fulfill({ status: 200, contentType: 'application/x-chess-pgn', headers: { 'access-control-allow-origin': '*' }, body: thisMonth(r) ? month : '' }); });
     try {
       await page.goto(`${url}/?dev#today`); // (no ?sync: the app opens with the owner's seed in this memory mode, and a month of the second player's games would be new to it. A real start loads its own seed first, then asks Chess.com)
       await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 });

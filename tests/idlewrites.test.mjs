@@ -107,6 +107,7 @@ async function page() {
   await run(S.journalLoad());
   S.setBase(p.meta);
   p.tap = () => { for (const [e, f] of heard) if (e === 'pointerdown') f(); };
+  p.online = () => { for (const [e, f] of heard) if (e === 'online') f(); };
   return p;
 }
 const save = p => { p.meta.xp.total++; return p.S.saveMeta(p.meta); };
@@ -261,4 +262,24 @@ test('a write that failed still shows as saving, and goes as soon as the network
   await advance(1000);
   assert.equal(stored(a), 6);
   assert.equal(a.S.unsaved(), 0);
+});
+
+test('back online: what waits under the limit goes at once', async () => {
+  const a = await held();
+  a.online();
+  await advance(1000);
+  assert.equal(stored(a), 6);
+  assert.equal(writes, 6);
+});
+
+test('a try that is running as the network returns, and fails, is followed at once', async () => {
+  const a = await held();
+  down = true;
+  a.tap();
+  await advance(5); // (on its way: a transaction here takes 30 ms)
+  a.online();
+  await advance(30); // (that one has failed, and the next is on its way)
+  down = false;
+  await advance(500); // (the back-off alone would be 4 s)
+  assert.equal(stored(a), 6);
 });
