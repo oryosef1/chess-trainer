@@ -136,6 +136,10 @@ export async function firstrun({ url, browser }) {
       await d.page.waitForSelector('#cont', { timeout: 60000 }); await d.page.waitForTimeout(600); await d.page.click('#cont'); await d.page.waitForTimeout(700);
     }
   };
+  // "your line" in any of its forms, English and Hebrew
+  const YOUR_LINE = /left your line|your line:|from now on|left your [A-Z]|your line plays|הווריאנט שלך|מעכשיו|יצאת מהעץ שלך|הקו שלך משחק/i;
+  const reviewText = d => d.ct(() => document.querySelector('#view').textContent.replace(/[\u2066-\u2069\u200e\u200f]/g, '').replace(/\s+/g, ' '));
+  const READY = d => (d.he ? 'המשחק האחרון שלך מוכן' : 'Your last game is ready'), REVIEW = d => (d.he ? 'סקור את המשחק האחרון שלך' : 'Review your last game');
   const onePrimary = async (d, what) => { const n = await d.ct(() => [...document.querySelectorAll('#view .t2main')].filter(b => b.offsetParent || b.getClientRects().length).length); check(`${d.tag}: ${what}: at most one main button`, n <= 1, String(n)); };
   // after "That's me": a puzzle while the newest game is read, then one button to it, from this screen and from Today
   const firstGame = async d => {
@@ -143,17 +147,32 @@ export async function firstrun({ url, browser }) {
     check(`${d.tag}: a puzzle while it is read`, await d.has('#fr-b svg', 30000));
     await d.page.waitForTimeout(900); await d.screen('first-reading'); await onePrimary(d, 'reading');
     check(`${d.tag}: "Your last game is ready"`, await d.has('#fr-go', 240000), await d.text('#view'));
+    check(`${d.tag}: ready, the button says what it does and the puzzle is his to finish`, (await d.text('#fr-go')) === REVIEW(d) && (await d.text('#fr-h')) === (d.he ? 'או שתסיים את החידה הזאת' : 'Or finish this puzzle'), await d.text('#view'));
     await d.screen('first-ready'); await onePrimary(d, 'ready');
     await d.go('today', 1500);
-    check(`${d.tag}: Today leads with it too`, (await d.text('#daygo')) === (d.he ? 'המשחק האחרון שלך מוכן' : 'Your last game is ready'), await d.text('#daygo'));
+    check(`${d.tag}: Today leads with it too`, (await d.text('#daygo')) === REVIEW(d) && (await d.text('.t2review h2')) === READY(d), await d.text('#view'));
+    check(`${d.tag}: the games step says to play, and the closed Learn 1 names its first two things`, (await d.text('[data-step="games1"] h2')) === (d.he ? 'תשחק משחק אחד' : 'Play 1 game') && await d.page.isVisible('[data-step="learn1"] .t2first'), await d.text('.t2steps'));
     await d.screen('today-ready'); await onePrimary(d, 'Today');
     await d.page.click('#daygo');
     await walk(d);
     await d.page.waitForTimeout(800); await d.screen('review-end', { names: ['demo_opp'] });
+    const end = await reviewText(d);
+    check(`${d.tag}: no "your line" at the review's end (no opening was chosen or learned)`, !YOUR_LINE.test(end), (end.match(YOUR_LINE) || [''])[0]);
+    const game = await d.ct(() => location.hash);
     await d.page.click('#krdone'); await d.page.waitForTimeout(1500);
     check(`${d.tag}: Done after the first review leads to Today`, (await d.ct(() => location.hash)) === '#today', await d.ct(() => location.hash));
-    check(`${d.tag}: Today no longer pushes the game`, (await d.text('#daygo')) !== (d.he ? 'המשחק האחרון שלך מוכן' : 'Your last game is ready'), await d.text('#daygo'));
+    check(`${d.tag}: Today no longer pushes the game`, (await d.text('#daygo')) !== REVIEW(d) && !(await d.page.$('.t2review')), await d.text('#daygo'));
     await d.screen('today-after');
+    // the whole review, then the same once he chose those openings: the words are there for who they are true for
+    const whole = async () => { await d.go(game.split('-').slice(0, 2).join('-') + '-full', 2000); check(`${d.tag}: the whole review opens`, await d.page.waitForSelector('#rv-about', { state: 'attached', timeout: 60000 }).then(() => true, () => false), await d.ct(() => location.hash)); await d.page.waitForTimeout(600); };
+    await whole(); await d.screen('review-full', { names: ['demo_opp'] });
+    const again = await reviewText(d);
+    check(`${d.tag}: nor in the review opened again`, !YOUR_LINE.test(again), (again.match(YOUR_LINE) || [''])[0]);
+    await d.ct(() => { const m = window.__ct.S.meta; m.gambits = { ...m.gambits, 'starter-w': { on: true, at: 1 }, 'starter-e4': { on: true, at: 1 }, 'starter-d': { on: true, at: 1 } }; });
+    await d.go('today', 900); await whole();
+    check(`${d.tag}: with the openings chosen the review says where he left the line`, YOUR_LINE.test(await reviewText(d)), (await reviewText(d)).slice(0, 200));
+    await d.ct(() => { delete window.__ct.S.meta.gambits; });
+    await d.go('today', 900);
   };
 
   // the level a newcomer is met at: coach, lessons list, rook ending
@@ -162,6 +181,7 @@ export async function firstrun({ url, browser }) {
     const elo = Number((c.says.match(/\d{3,4}/) || [0])[0]); // ("about 1900")
     check(`${d.tag}: the coach meets a ${level}`, level < 1000 ? c.weak != null && c.weak <= level : c.weak == null && elo >= level - 100 && elo <= level + 250, JSON.stringify(c));
     check(`${d.tag}: ${level < 1500 ? 'no' : 'a'} master rook ending in the day`, level < 1500 ? c.rook === 0 : c.rook === 1, JSON.stringify(c));
+    check(`${d.tag}: ${level < 1200 ? 'no' : 'a'} structure of the week in the day`, level < 1200 ? c.week === null : !!c.week, JSON.stringify(c));
     await d.go('lessons', 1800); await d.screen('lessons'); await onePrimary(d, 'lessons');
     const L = await d.ct(() => ({ links: [...document.querySelectorAll('#view a[href^="#lesson-"]')].map(a => a.getAttribute('href').slice(8)), subs: [...document.querySelectorAll('#view a[href^="#lesson-"]')].every(a => /\d{3,4}/.test(a.textContent)),
       actions: [...document.querySelectorAll('#view a, #view button, #view summary')].filter(e => e.getClientRects().length && !e.closest('details:not([open]) > :not(summary)')).length }));
@@ -250,6 +270,9 @@ export async function firstrun({ url, browser }) {
     await d.go('settings-games', 1200);
     await d.page.fill('#ccn', PLAYERS.maple.name); await d.page.click('#ccnsave');
     await d.has('#isyes'); await d.screen('settings-is-this-you'); await d.page.click('#isyes');
+    await d.page.waitForTimeout(900);
+    check(`${d.tag}: answered, the name block folds to one line`, await d.page.isVisible('#namecard .nameline') && !(await d.page.isVisible('#ccn')) && !(await d.page.isVisible('#ccnsave')), await d.text('#namecard'));
+    check(`${d.tag}: the line says the name`, (await d.text('#namecard .nameline')).includes('maple-demo'), await d.text('#namecard .nameline'));
     check(`${d.tag}: it asks before removing`, await d.has('#wrongyes') && (await d.text('#wrongn')) === '2', await d.text('#wrongask'));
     await d.screen('remove-ask');
     check(`${d.tag}: one main button while it asks`, !(await d.page.isVisible('#ccnsave')));
@@ -258,6 +281,8 @@ export async function firstrun({ url, browser }) {
     const got = await d.ct(() => ({ elos: window.__ct.S.games.map(g => g.myElo), rating: window.__ct.S.meta.selfRating, ask: window.__ct.S.meta.askRemove }));
     check(`${d.tag}: the rating follows the new name`, got.rating === 600 && got.elos.every(e => e === 600), JSON.stringify(got));
     await d.screen('after-remove');
+    await d.page.click('#namecard .nameline button');
+    check(`${d.tag}: "Change" brings the field back`, await d.page.isVisible('#ccn') && await d.page.isVisible('#ccnsave') && !(await d.page.$('#namecard .nameline')));
   });
 
   // a profile that was there before: nothing of what it sees changes. CT_BACKUP: its backup file, read into memory only (never copied,

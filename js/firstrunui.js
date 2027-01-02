@@ -2,14 +2,17 @@
 // read, and one main button to its review when it is ready. js/app.js says what the state is; nothing here keeps a score or a history.
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// over the puzzle: something to do while the game is read; once it is ready, the puzzle in hand is only his to finish
+export const puzzleHead = kind => (kind === 'ready' ? 'Or finish this puzzle' : 'While you wait: a puzzle');
+
 const pageHtml = () => `<div class="t2" data-page="first"><div class="t2head"><h1>Your first game</h1></div>
   <div class="t2one"><section class="t2card fr-state" id="fr-state" role="status"></section>
-    <section id="fr-pz" hidden><p class="fr-h"><b>While you wait: a puzzle</b></p><p id="fr-task"></p><div dir="ltr"><div class="board" id="fr-b"></div></div><p class="msg" id="fr-msg" role="status"></p></section>
+    <section id="fr-pz" hidden><p class="fr-h"><b id="fr-h">${puzzleHead('getting')}</b></p><p id="fr-task"></p><div dir="ltr"><div class="board" id="fr-b"></div></div><p class="msg" id="fr-msg" role="status"></p></section>
     <div class="t2act" id="fr-act"></div></div></div>`;
 
 // s: { kind: 'getting' | 'analysing' | 'ready' | 'short' | 'none' | 'failed', site, names, move, of, pct, error }
 export function stateHtml(s) {
-  if (s.kind === 'ready') return '<h2>Your newest game is analysed.</h2><p>Find where it turned, one move at a time.</p>';
+  if (s.kind === 'ready') return '<h2>Your last game is ready</h2><p>Find where it turned, one move at a time.</p>';
   if (s.kind === 'short') return '<h2>Nothing to review yet</h2><p>Your newest games are very short.</p>';
   if (s.kind === 'none') return `<h2>No games yet</h2><p>No recent rapid or blitz games found under this name:</p><p><b data-notr dir="ltr">${esc(s.names)}</b></p><p>Bullet games are not used.</p>`;
   if (s.kind === 'failed') return `<h2>Your games could not be loaded.</h2><p>${esc(s.error)}</p>`;
@@ -18,7 +21,7 @@ export function stateHtml(s) {
 }
 // the one main button and at most one quiet button of each state -> [[id, label] | null, [id, label] | null]
 export const buttonsOf = kind => ({
-  ready: [['fr-go', 'Your last game is ready'], null],
+  ready: [['fr-go', 'Review your last game'], null],
   short: [['fr-on', 'Continue'], null],
   none: [['fr-on', 'Continue'], ['fr-name', 'Change the name']],
   failed: [['fr-retry', 'Try again'], ['fr-today', 'Go to Today']],
@@ -69,7 +72,7 @@ export function mountFirst({ view, state, pz, go, review, retry }) {
     const s = state(), html = stateHtml(s);
     if (html !== was) { was = html; $('#fr-state').innerHTML = html; }
     if (s.kind !== kind) {
-      kind = s.kind; $('#fr-act').innerHTML = actHtml(kind);
+      kind = s.kind; $('#fr-act').innerHTML = actHtml(kind); $('#fr-h').textContent = puzzleHead(kind);
       const on = (id, f) => { const b = $('#' + id); if (b) b.onclick = f; };
       on('fr-go', review); on('fr-on', () => go('today')); on('fr-today', () => go('today')); on('fr-name', () => go('settings-games')); on('fr-retry', retry);
       // nothing to wait for: the puzzle steps aside

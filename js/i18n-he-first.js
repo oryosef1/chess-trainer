@@ -25,7 +25,9 @@ export const HE_FIRST = {
   // the first game (js/firstrunui.js)
   'Your first game': 'המשחק הראשון שלך',
   'While you wait: a puzzle': 'בינתיים: חידה',
-  'Your newest game is analysed.': 'המשחק האחרון שלך נותח.',
+  'Change': 'לתקן',
+  'Or finish this puzzle': 'או שתסיים את החידה הזאת',
+  'Play ⟦0⟧ game': 'תשחק משחק אחד', 'Play ⟦0⟧ games': 'תשחק ⟦0⟧ משחקים',
   'Find where it turned, one move at a time.': 'תמצא איפה המשחק התהפך, מסע אחר מסע.',
   'No games yet': 'אין עדיין משחקים',
   'Nothing to review yet': 'אין עדיין מה לסקור',

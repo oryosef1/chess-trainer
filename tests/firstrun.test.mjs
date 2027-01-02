@@ -152,3 +152,49 @@ test('what a newcomer is spared is one list; "Show everything" and an older prof
   assert.ok(!LITE.spares({ ...young, showAll: true }, true, '#rush'));
   assert.ok(hasHebrew('Show everything') && hasHebrew('Every drill, page and option'));
 });
+
+// "your line" is said only of an opening that is his
+const SR = await import('../js/starter.js');
+const FR = await import('../js/firstrunui.js');
+const { todayHtml } = await import('../js/todayui.js');
+
+test('"your line" is never said of a set he was only given', () => {
+  const young = { simple: 1, cfg: {}, rep: {} }, line = { id: 'x' };
+  for (const tree of ['white', 'caro', 'd']) assert.ok(!SR.isYourLine(young, tree, line), tree);
+  assert.ok(SR.isYourLine(young, 'white', line, { learned: true }), 'the line is learned');
+  assert.ok(SR.isYourLine(young, 'white', line, { cardIds: ['a', 'b'], cards: { b: {} } }), 'a move of it is learned');
+  assert.ok(!SR.isYourLine(young, 'white', line, { cardIds: ['a'], cards: { z: {} } }));
+  assert.ok(SR.isYourLine(young, 'white', { id: 'y', own: 'add' }), 'a line he added');
+  const picked = { ...young, gambits: SR.choose({}, 'starter-qg', true, 5) };
+  assert.ok(SR.isYourLine(picked, 'white', line) && SR.isYourLine(picked, 'qg', line), 'the White openings he chose');
+  assert.ok(!SR.isYourLine(picked, 'caro', line), 'the other groups he did not touch');
+  assert.ok(SR.isYourLine(young, 'evans', line), 'a gambit is only there once he starts it');
+  const own = { cfg: {}, rep: { w: 'white', e4: 'dragon', d: 'gr' } };
+  for (const tree of ['white', 'dragon', 'gr']) assert.ok(SR.isYourLine(own, tree, line), tree);
+});
+
+test('the ready game: the heading says it is ready, the button says what it does', () => {
+  assert.deepEqual(FR.buttonsOf('ready')[0], ['fr-go', 'Review your last game']);
+  assert.match(FR.stateHtml({ kind: 'ready' }), /<h2>Your last game is ready<\/h2>/);
+  assert.equal(FR.puzzleHead('analysing'), 'While you wait: a puzzle');
+  assert.equal(FR.puzzleHead('ready'), 'Or finish this puzzle');
+  for (const s of ['Review your last game', 'Your last game is ready', 'Or finish this puzzle', 'Play 1 game']) assert.ok(hasHebrew(s), s);
+});
+
+const DAY_D = next => ({ shape: { games1: 1 }, parts: {}, five: {}, note: '', next,
+  steps: [{ id: 'learn1', kind: 'learn', min: 20, parts: [{ id: 'warm' }, { id: 'tactics' }, { id: 'openings' }] }, { id: 'games1', kind: 'games', count: 1, slots: [{ state: 'open' }] }] });
+const text = h => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+test('Today for a newcomer: "Play 1 game", and a closed Learn 1 says its first two things', () => {
+  const d = DAY_D({ kind: 'review', label: 'Review your last game', head: 'Your last game is ready', card: false });
+  const fresh = todayHtml(d, { newcomer: true, tc: '10+0', learned: 0, focus: '' });
+  assert.match(text(fresh), /Play 1 game/);
+  assert.match(text(fresh), /Warm-up, tactics · Openings/);
+  assert.match(fresh, /<h2>Your last game is ready<\/h2>/);
+  assert.match(fresh, /id="daygo"[^>]*>\s*(<[^>]+>)?Review your last game/);
+  const old = todayHtml(d, { tc: '10+0', learned: 0, focus: '' });
+  assert.ok(!/Play 1 game/.test(text(old)) && /1 game/.test(text(old)));
+  assert.ok(!/Warm-up, tactics · /.test(text(old)));
+  const open = todayHtml(DAY_D({ kind: 'learn', step: 'learn1', label: 'Start warm-up' }), { newcomer: true, tc: '10+0', learned: 0, focus: '' });
+  assert.equal(text(open).split('Warm-up, tactics').length, 2, 'the open row lists them once, as before');
+});

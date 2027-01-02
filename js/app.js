@@ -770,6 +770,13 @@ function askWho({ info, name, after, hide, yes, no }) {
   n.onclick = () => { back(); if (no) no(); };
   box.scrollIntoView({ block: 'nearest' });
 }
+// After "That's me" the field is not asked again: its block folds to one line, which has the way back to it
+function foldName(block, site, name) {
+  if (!block) return;
+  block.querySelector('.nameline')?.remove(); block.classList.add('namefold');
+  block.insertAdjacentHTML('afterbegin', `<p class="nameline"><span><span data-notr>${site}</span>: <b data-notr><bdi>${esc(name)}</bdi></b></span><button type="button" class="alt">Change</button></p>`);
+  block.querySelector('.nameline button').onclick = () => { block.querySelector('.nameline').remove(); block.classList.remove('namefold'); const f = block.querySelector('input'); f.focus(); f.select(); };
+}
 const noCcHtml = u => `<span>No Chess.com player called</span> <b data-notr>${esc(u)}</b>.`;
 // the same sentence for Lichess
 const noLiHtml = li => `<span>No Lichess player called</span> <b data-notr>${esc(li)}</b>.`;
@@ -2471,11 +2478,11 @@ function vToday() {
   const { D, X } = dayState();
   const first = firstToShow();
   if (first && D.next.kind === 'learn') D.five.offer = false; // (one quiet button: "Learn first")
-  if (first) D.next = { kind: 'review', label: 'Your last game is ready', why: 'find where it turned while you remember it.', game: { rid: ridOf(first.id) }, card: false, later: D.next.kind === 'learn' ? D.next : D.next.later };
+  if (first) D.next = { kind: 'review', label: 'Review your last game', head: 'Your last game is ready', why: 'find where it turned while you remember it.', game: { rid: ridOf(first.id) }, card: false, later: D.next.kind === 'learn' ? D.next : D.next.later };
   if (firstDay() && (D.five.done || D.steps.some(s => s.done))) rankCheck(true);
   const notices = todayNotices();
   const wk = weekNow();
-  view.innerHTML = todayHtml(D, { notices, alone: noOnline(), learned: learnedDays(), yesterday: yesterdayLine(), week: wk, focus: wk ? wk.title : X.must[0] ? X.must[0].title : '', stopped: X.gate.why === 'stop', until: X.gate.why === 'break' ? new Date(X.breakUntil).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }) : '', tc: fmtTc(myTc()), profileLabel: trNow('Profile') });
+  view.innerHTML = todayHtml(D, { newcomer: !!S.meta.simple, notices, alone: noOnline(), learned: learnedDays(), yesterday: yesterdayLine(), week: wk, focus: wk ? wk.title : X.must[0] ? X.must[0].title : '', stopped: X.gate.why === 'stop', until: X.gate.why === 'break' ? new Date(X.breakUntil).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }) : '', tc: fmtTc(myTc()), profileLabel: trNow('Profile') });
   wireNotices();
   // "Learn first" is kept for the day, across a reload (two stamps: daily counters merge by max); the main button, the game, ends it
   $('#daygo').onclick = () => { if (first) S.firstReview = ridOf(first.id); if (D.next.later && daily().learnFirst) { daily().playFirst = Date.now(); saveMeta(); } dayAct(D.next, X); };
@@ -2933,7 +2940,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const kmRow = e => `<button type="button" class="item" data-p="${e.ply}"><span>${lbIcon(e.label, '', e.ply)} <b>${esc(moveLabel(e.ply))}</b> <small>${esc(LABEL_EN[e.label])}</small><br><small>${Math.round(e.wb)}% → ${Math.round(e.wa)}%</small></span></button>`;
     const kmHtml = !km.length ? '<p id="rv-key">No mistakes worth flagging in this game.</p>'
       : `<div id="rv-key"><div class="list">${(ko.top.length ? ko.top : ko.rest).map(kmRow).join('')}</div>${ko.top.length && ko.rest.length ? `<p class="note rvkrest">${esc(RT.kmRest)}</p><div class="list">${ko.rest.map(kmRow).join('')}</div>` : ''}</div>`;
-    const cr = caroMatch(g);
+    const cm = caroMatch(g), cr = cm && yourLine(cm.T, cm.P) ? cm : null;
     const op = cr ? `<div class="helpbox ${cr.who === 'me' ? 'warn' : ''}"><p><b><span>${esc(cr.T.name)}</span>: <span>${esc(cr.who === 'end' ? cr.P.name : (cr.P.group || cr.P.name).replace('The start, and the', 'the'))}</span></b></p><p>${cr.who === 'end' ? (cr.short ? 'The game ended while you were still inside your line.' : 'You followed your line to its end.') : cr.who === 'me' ? `You left your line here: ${esc(plyLabel(cr.L, cr.played))} (your line: ${esc(plyLabel(cr.L, cr.book))}).${pieceItem(cr.P) ? " That move is back in your reviews today." : ''}` : `He left your line with ${esc(plyLabel(cr.L, cr.played))}: a move your tree doesn't cover yet.`}</p><p><a href="#${cr.T.line}-${cr.P.id}">Open the line</a></p></div>` : '';
     const turn = c.score < 1 && ev.length ? ev.slice().sort((a, b) => b.drop - a.drop)[0] : null;
     const first = km.find(stopsAt) || km[0];
@@ -5527,6 +5534,12 @@ function savePgn(T, trees) {
   shToast('PGN saved.', trNow);
 }
 const pieceItem = P => CD.learnedMark(S.deck, P); // the marker that a piece is learned; the schedule lives in the move cards
+// "your line" is said only of an opening that is his (js/starter.js isYourLine): the set chosen, a move of the line learned, or the line added
+function yourLine(T, P) {
+  if (!T || !P) return false;
+  const t = T.P.includes(P) ? T : treeOf(P);
+  return SR.isYourLine(S.meta, t.key, P, { learned: !!pieceItem(P), cardIds: CD.pieceCardIds(regOf(t), P), cards: cardsOf(t) });
+}
 // a line his changes cut short, learned: how much of it was taught (js/cards.js learnedMark), unless he had learned the whole line before
 const halfMoves = P => P.moves.split(' ').length;
 const fullyLearned = P => { const it = S.deck['k-' + P.id]; return !!it && !it.n; };
@@ -5915,7 +5928,7 @@ const plyLabel = (L, san) => `${Math.floor(L / 2) + 1}${L % 2 ? '...' : '.'}${sa
 // left first, when the line ran to its end, or when he never played the opening (it parts at his first move).
 function leftOwnLine(g) {
   const r = g.startFen ? null : caroMatch(g);
-  if (!r || r.who !== 'me' || r.L < 2 || !r.P) return null;
+  if (!r || r.who !== 'me' || r.L < 2 || !r.P || !yourLine(r.T, r.P)) return null;
   const book = r.book.split(' or '), mv = r.P.moves.split(' ')[r.L];
   // "Play 8.h3 from now on": the game's move there, when it can be kept as his
   const path = (g.san || []).slice(0, r.L + 1), p = path.length === r.L + 1 ? ownOffer(path, g.color) : null;
@@ -5932,7 +5945,8 @@ function openingPanel(el, { moves, startFen, color, exclude = null, fen, leftCol
   const cur = moves.length, O = S.openings, trees = hasRep() ? activeTrees() : [];
   // a prep tree (of the side he looks from) is asked apart: where it answers a position his repertoire answers too, both are shown, the prep one labelled
   const preps = hasRep() ? prepTrees().filter(T => !color || T.side === color) : [];
-  const onm = nameOf(moves, O, startFen), rep = repAt(trees, moves, startFen, color), left = leftAt([...trees, ...preps], moves, leftColor, startFen);
+  const onm = nameOf(moves, O, startFen), at = repAt(trees, moves, startFen, color), out = leftAt([...trees, ...preps], moves, leftColor, startFen);
+  const rep = at && yourLine(at.tree, at.piece) ? at : null, left = out && yourLine(out.tree, out.piece) ? out : null;
   const prep0 = preps.length ? repAt(preps, moves, startFen, color) : null;
   const prepRep = prep0 && (!rep || rep.tree.side !== prep0.tree.side || (prep0.mine && prep0.ourMove !== rep.ourMove)) ? prep0 : null;
   const near = !!left && cur - left.ply <= 2; // the move that leaves it, and the one after: the panel stays open
@@ -5940,7 +5954,9 @@ function openingPanel(el, { moves, startFen, color, exclude = null, fen, leftCol
   const full = cur > 0 && (cur <= onm.bookPly + 2 || rep || prepRep || near);
   const name = onm.name ? `<p class="opnname"><b data-notr>${esc(onm.name)}</b>${onm.eco ? ` <small data-notr>${esc(onm.eco)}</small>` : ''}</p>` : '';
   // (the analysis board: "Play 8.h3 from now on" / "Add this line", also past the known openings; an opening line ends by move 30)
-  const offer = own && !startFen && cur <= 60 ? ownOffer(moves, color) : null;
+  const asked = own && !startFen && cur <= 60 ? ownOffer(moves, color) : null;
+  // ("Change a move" was his own tap: there "from now on" is offered for any opening)
+  const offer = asked && (asked.kind !== 'change' || own.hint || TREES[asked.key].P.some(P => asked.stop.includes(P.id) && yourLine(TREES[asked.key], P))) ? asked : null;
   const ownRow = offer ? `<p class="opnown"><button type="button" class="alt" id="ownoffer">${esc(ownLabel(offer))}</button></p>` : own && own.hint ? '<p class="opnown"><small class="soft">Play another move to change it.</small></p>' : '';
   const wireOwn = () => { const b = el.querySelector('#ownoffer'); if (b) b.onclick = () => ownAsk(moves, color, own.redraw); };
   if (!full) { el.innerHTML = name || ownRow ? `<div class="opn opn1" id="opening-panel">${name}${ownRow}</div>` : ''; wireOwn(); return; }
@@ -5952,7 +5968,7 @@ function openingPanel(el, { moves, startFen, color, exclude = null, fen, leftCol
     let x = `<p class="opnrep${prep ? ' opnprep' : ''}">${prep ? '<span class="tag acc">Prep</span> ' : ''}<span>In your</span> ${cr ? PICS.img('crest', cr, { size: 26, lang: getLang(), cls: 'crest' }) : ''}<b>${esc(T.name)}</b> · <bdi>${esc(P.name)}</bdi></p>`;
     if (r.ourMove) x += `<p><span>Your move here:</span> ${sans([r.ourMove])}${r.why ? `<br><small class="soft">${esc(r.why)}</small>` : ''}</p>`;
     else if (r.replies.length) x += `<p><span>He usually plays</span> ${sans(r.replies)}</p>`;
-    for (const a of r.also || []) x += `<p class="opnalso"><span>Also yours, in the</span> <b>${esc(a.tree.name)}</b><span>:</span> ${sans([a.ourMove])}</p>`;
+    for (const a of (r.also || []).filter(a => yourLine(a.tree, a.piece))) x += `<p class="opnalso"><span>Also yours, in the</span> <b>${esc(a.tree.name)}</b><span>:</span> ${sans([a.ourMove])}</p>`;
     return x + `<p><a class="tag opngo${prep ? ' opnprepgo' : ''}" href="#${T.line}-${P.id}">Practise this line</a></p>`;
   };
   if (rep) h += repHtml(rep, false);
@@ -6041,7 +6057,7 @@ function treeReport(T) {
   return `<section class="card"><h2>Your games · ${pts} of ${rrows.length} points</h2>${byGroup}
     <div class="list">${rows.slice(0, T.side === 'w' ? 6 : 12).map(({ g, r }) => {
       const c = S.cls[g.id], res = c.score === 1 ? 'win' : c.score === 0 ? 'loss' : '';
-      const what = r.who === 'end' ? (r.short ? `The game ended after ${plyLabel(r.L - 1, g.san[r.L - 1])}, still inside your lines` : ['Played your line to the end', r.P.name]) : r.who === 'me' ? `You played ${plyLabel(r.L, r.played)}. Your line: ${plyLabel(r.L, r.book)}` : `He played ${plyLabel(r.L, r.played)}, which your tree doesn't cover yet`;
+      const what = r.who === 'end' ? (r.short ? `The game ended after ${plyLabel(r.L - 1, g.san[r.L - 1])}, still inside your lines` : ['Played your line to the end', r.P.name]) : r.who === 'me' ? (yourLine(T, r.P) ? `You played ${plyLabel(r.L, r.played)}. Your line: ${plyLabel(r.L, r.book)}` : r.P.name) : `He played ${plyLabel(r.L, r.played)}, which your tree doesn't cover yet`;
       return `<div class="item nochev"><a href="#game-${g.rid}" style="display:flex;align-items:center;gap:12px;flex:1;min-width:0;color:inherit;text-decoration:none"><span class="${resCls(g, res)}">${wld(res)}</span><span><b>${nm(oppName(g.opp))}</b><br><small>${(Array.isArray(what) ? what : [what]).map(x => `<span>${esc(x)}</span>`).join(' · ')} · <span data-notr>${esc(shortDateL(g.end * 1000))}</span></small>${fpBadge(g) ? `<br>${fpBadge(g)}` : ''}</span></a><a class="tag" href="#${T.line}-${r.P.id}">Line</a></div>`;
     }).join('')}</div>
     ${nl.length ? `<p class="note" style="margin-top:10px">Lines your opponents play that aren't in your tree yet: ${nl.map(([k, n]) => `${esc(k)}${n > 1 ? `, ${n} games` : ''}`).join('; ')}.</p>` : ''}</section>`;
@@ -7276,7 +7292,7 @@ function surpriseScan() {
   if (!hasRep()) return 0;
   for (const g of S.games.slice(0, 150)) {
     if (Date.now() - g.end * 1000 > 30 * DAY || added >= 12) break;
-    const r = caroMatch(g); if (g.early || !r || r.who !== 'him') continue;
+    const r = caroMatch(g); if (g.early || !r || r.who !== 'him' || !yourLine(r.T, r.P)) continue;
     let c;
     if (g.startFen) { c = new Chess(); for (let i = 0; i <= r.L; i++) c.move(g.san[i]); } else c = new Chess(fensOf(g)[r.L + 1]);
     const id = 'sur-' + strHash(posKey(c));
@@ -7924,7 +7940,7 @@ const weekStruct = () => {
   return { s, task, id: !task && !s.done ? s.ids.find(x => SW.stateOf(S.meta, x).last === today) || s.id : s.id };
 };
 // A new profile under 1200 gets no structure in its day until he starts a day of one himself (it stays open under Learn).
-const structQuiet = () => !!S.meta.madeAt && !S.meta.structOn && !Object.keys(S.meta.struct || {}).length && (myLevel() ?? 1000) < 1200;
+const structQuiet = () => !!S.meta.madeAt && !S.meta.structOn && !Object.keys(S.meta.struct || {}).length && ((S.meta.simple ? knownLevel() : myLevel()) ?? 1000) < 1200;
 const weekNow = () => { if (structQuiet()) return null; const { s, task, id } = weekStruct(); return weekFocus({ on: true, title: SWP[id].name, task, left: s.left }); };
 // for the order of the reviews (js/day.js reviewPick): which waiting game had this week's structure. Asked only when several wait.
 const weekReview = () => {
@@ -11646,7 +11662,7 @@ function coachGame({ color, mode, asks: picked = null, clock = null, resume = nu
       else if (!mated && mine.l.length > 1 && w >= 20 && w - winFor(mine.l[1], color) >= 20) { say('Critical moment: before you move, check his checks, captures and threats at the end of your line.', 'warn'); news = true; }
       if (mated || hist.length >= 8) await threatQuestion(top.fen, news); // (js/level.js askThreat decides)
     }
-    prompt(bookHere ? (bookHere.teach && bookHere.teach.some(P => pieceItem(P)) ? 'Your move: you know this line.' : 'Your move: this is in your repertoire.') : 'Your move.');
+    prompt(bookHere && (bookHere.teach || []).some(P => yourLine(treeOf(P), P)) ? (bookHere.teach.some(P => pieceItem(P)) ? 'Your move: you know this line.' : 'Your move: this is in your repertoire.') : 'Your move.');
     if (teach) showTeach();
     hintRow(teaching && !bookHere && myMoves() < 15);
     busy = false; retryUsed = false;
@@ -11814,6 +11830,8 @@ function coachGame({ color, mode, asks: picked = null, clock = null, resume = nu
     if (!reply.l.length) { await board.set(before, false); board.lastMove(hist[hist.length - 1].uci); return stalled(() => { busy = false; prompt('Your move.'); if (teach) showTeach(); board.enable(color); }); }
     // in your repertoire: a book move gets its reason; leaving the book gets corrected
     const wasBook = !!(bookHere && bookHere.next.has(san));
+    // (a set he was only given is not "your line": leaving it closes the book without a word)
+    if (bookHere && !bookHere.next.has(san) && !teaching && !bookLeft) { const { P } = bookWhy(bookHere, hist.length - 1, [...bookHere.next][0]); if (P && !yourLine(treeOf(P), P)) { bookTree = null; bookHere = null; } }
     if (bookHere) {
       const ply = hist.length - 1, books = [...bookHere.next];
       if (!coached && !bookHere.next.has(san) && !bookLeft) { const { P } = bookWhy(bookHere, ply, books[0]); bookLeft = { ply, san, bk: books[0], P }; if (P) metLines.add(P.id); }
@@ -11929,7 +11947,7 @@ function coachGame({ color, mode, asks: picked = null, clock = null, resume = nu
     say(score === 1 ? 'Won' : score === 0 ? 'Lost' : 'Draw', score === 1 ? 'ok' : score === 0 ? 'bad' : '');
     const done = learned.map(pieceById).filter(Boolean);
     const row = usual && usualRow(mistakes, usual); if (row) practice = null; // (the row opens the drill Profile opens: no second offer to practise)
-    const opening = bookTree || bookLeft || done.length ? `<div class="helpbox ${bookLeft ? 'warn' : ''}"><p><b>Opening</b></p><p>${bookLeft ? `You left your repertoire at move ${Math.floor(bookLeft.ply / 2) + 1} with ${esc(bookLeft.san)}. Your line is ${esc(bookLeft.bk)}.` : 'You stayed in your repertoire as long as it went.'}</p>
+    const opening = (bookTree && bookTree.P.some(P => yourLine(treeOf(P), P))) || bookLeft || done.length ? `<div class="helpbox ${bookLeft ? 'warn' : ''}"><p><b>Opening</b></p><p>${bookLeft ? `You left your repertoire at move ${Math.floor(bookLeft.ply / 2) + 1} with ${esc(bookLeft.san)}. Your line is ${esc(bookLeft.bk)}.` : 'You stayed in your repertoire as long as it went.'}</p>
       ${done.length ? `<p id="learnedhere"><span>Lines learned in this game:</span> ${done.map(P => `<bdi>${esc(P.name)}</bdi>`).join('; ')}.</p>` : ''}
       ${toLearn.length ? `<p><span>Lines you met that you haven't learned yet:</span> ${toLearn.map(P => `<bdi>${esc(P.name)}</bdi>`).join('; ')}. <span>They are now first in your openings plan.</span></p><div class="row"><button type="button" class="alt" id="learnmet"><span>Learn</span> <bdi>${esc(toLearn[0].name)}</bdi></button></div>` : ''}</div>` : '';
     $('#exp').innerHTML = `${opening}${asked ? `<p>Threats spotted: <b>${spotted} of ${asked}</b>.</p>` : ''}${checks ? `<p>Blunder checks right: <b>${checksRight} of ${checks}</b>.</p>` : ''}
@@ -13142,7 +13160,7 @@ function lessonSkill(L) { return L.id === 'bcheck' || L.id === 'histhreats' ? 't
 // The entry's tasks (js/skills.js ENTRY): whether each has material now, and how it starts (each screen starts its own pace kind, the entry's)
 const POS_TRACKS = ['Positional play', 'Pawn structure'];
 function skillLesson() { // the positional or pawn-structure lesson he has not done, else the one he did worst on
-  const ls = LESSONS.filter(L => POS_TRACKS.includes(L.track)), it = L => lessonItem(L) || {};
+  const ls = LESSONS.filter(L => POS_TRACKS.includes(L.track) && (!newcomer() || lessonItem(L) || LL.levelOf(L.id) <= lessonLv())), it = L => lessonItem(L) || {};
   return ls.find(L => !lessonItem(L)) || ls.slice().sort((a, b) => (it(b).lapses || 0) - (it(a).lapses || 0) || (it(a).step || 0) - (it(b).step || 0))[0] || null;
 }
 function skillCardTree() { // of the trees with cards due, the one whose games of the last 4 weeks have the worst Openings record
@@ -13522,7 +13540,7 @@ function srcWire() {
       if (info.missing) { msg.className = 'msg bad'; msg.innerHTML = noLiHtml(li); return; }
       if (info.closed) return bad('That Lichess account is closed.');
       if (info.unchecked) unchecked = info.unchecked === 'offline' ? NO_NET : info.unchecked === 'busy' ? busyText('lichess') : '';
-      return askWho({ info, name: li, after: msg, hide: bt.closest('.row'), no: () => { $('#liname').focus(); $('#liname').select(); }, yes: () => { if (my === turn) keepSrc(); } });
+      return askWho({ info, name: li, after: msg, hide: bt.closest('.row'), no: () => { $('#liname').focus(); $('#liname').select(); }, yes: () => { if (my === turn) { keepSrc(); foldName($('#liname')?.closest('.srcname'), 'Lichess', li); } } });
     }
     keepSrc();
     function keepSrc() {
@@ -13711,7 +13729,7 @@ function vSettings(arg) {
     if (!msg.isConnected) return;
     msg.textContent = '';
     if (info.missing) { msg.className = 'msg bad'; msg.innerHTML = noCcHtml(u); return; }
-    askWho({ info, name: u, after: msg, hide: $('#ccnsave').parentElement, no: () => { $('#ccn').focus(); $('#ccn').select(); }, yes: async () => { await apply(); saved(); } });
+    askWho({ info, name: u, after: msg, hide: $('#ccnsave').parentElement, no: () => { $('#ccn').focus(); $('#ccn').select(); }, yes: async () => { await apply(); saved(); foldName($('#ccn')?.closest('section'), 'Chess.com', u); } });
   });
   // Enter in a username field saves it, like the button (js/keys.js leaves Enter alone while he types)
   for (const [field, save] of [['ccn', 'ccnsave'], ['liname', 'srcsave']]) {
@@ -14512,7 +14530,7 @@ async function bootWarm(rep, url) {
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { store, addXP, setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, gradeCard, treeDue, nowCtx, daily, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, leftOwnLine, bossCandidates, reviewMoves, PREF, engineRequests: () => engine.requests(), ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, startOver, bringBack, resetOf, oldLeft, dayLimit, mergeServer, startLearn, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), ingest: ingestGames, thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { RC: RCD, resultScreen, lessonList: () => LESSONS, coachNow: () => ({ weak: weakElo(), window: coachWindow(), level: knownLevel(), rook: rookToday(), says: coachStrength() }), navState: () => ({ inSession, guard: !!S.guard, ana: !!ANA, depth: S.navDepth || 0 }) }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { RC: RCD, resultScreen, lessonList: () => LESSONS, coachNow: () => ({ weak: weakElo(), window: coachWindow(), level: knownLevel(), rook: rookToday(), says: coachStrength(), week: weekNow()?.title ?? null }), navState: () => ({ inSession, guard: !!S.guard, ana: !!ANA, depth: S.navDepth || 0 }) }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
   // dev only (e2e/todaywork.mjs): Today counted again from nothing: every game at once, as before the slices, or all of it in slices; keep: the page shown stays
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { weakSpots, todayAgain: ({ sliced = false, keep = false } = {}) => { punCache = swapCache = todayJob = null; matchCache.clear(); for (const g of S.games) thrKept.delete((S.cls[g.id] || {}).events); if (!sliced) { swapPoolNow(); convPoolNow(); } else todayBudget = 0; if (!keep) view.innerHTML = ''; route(); todayBudget = TODAY_MS; } });
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { ensureCardFiles, dueCounts: () => ({ swap: swapDueCount(), thr: thrDueCount(), pun: punDueCount() }), thrDue: () => thrDue() }); // dev only: cards of dropped positions (e2e/easy.mjs)

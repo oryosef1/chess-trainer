@@ -31,6 +31,9 @@ main:has(> .t2){padding:8px 16px calc(var(--tabs-h) + env(safe-area-inset-bottom
 .t2b{flex:1}
 .t2t{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:28px}
 .t2side{font-size:calc(14px*var(--desk-scale,1));color:var(--soft);white-space:nowrap}
+.namefold>:not(.nameline):not(.warn){display:none}
+.nameline{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0}
+.t2first{margin:0;font-size:calc(14px*var(--desk-scale,1));color:var(--soft)}
 .t2step.done h2,.t2step.off h2{color:var(--soft)}
 .t2step.now{background:var(--surface);box-shadow:inset 0 0 0 2px var(--brand),0 14px 30px -22px var(--shadow);padding:16px 14px}
 .t2step.now .t2n{background:var(--brand);box-shadow:none;color:var(--brand-ink)}
