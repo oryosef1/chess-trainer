@@ -227,9 +227,10 @@ export function checkStored(ids) {
 // a finished game's whole write. Not read (offline, no answer): it waits and is tried again, since what this device worked out can be worked out again,
 // and another device's deeper check may be under it. A coach game goes at once: its moves may be nowhere else.
 const gameRef = (ref, id) => ({
-  delete: () => ref.delete(),
+  delete: () => { dropWaiting(id); return ref.delete(); },
   async set(body) {
     if (unseen(id)) {
+      if (!unpackDoc(body).coach) keepWaiting(unpackDoc(body)); // (kept on the device until written: closing the app before it is read must not lose it)
       await checkStored([id]);
       if (unseen(id) && !unpackDoc(body).coach) throw { code: 'unavailable', quiet: true, message: 'the saved game could not be read first' };
       if (leaving || shut) throw { code: 'unavailable', quiet: true, message: 'the profile is being erased or restored' };
@@ -237,7 +238,8 @@ const gameRef = (ref, id) => ({
     }
     const theirs = deeperCopies.get(id);
     if (theirs) { const mine = unpackDoc(body), out = withDeeper(mine, theirs); if (out !== mine) body = packDoc(out); }
-    return ref.set(body);
+    await ref.set(body);
+    if (copied.has(id)) dropWaiting(id);
   },
 });
 const at = st => { try { (globalThis.__stage ||= []).push([Math.round(performance.now()), st]); } catch (e) { /* none */ } }; // the stuck screen says where it waits (index.html)
