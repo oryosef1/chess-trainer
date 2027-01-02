@@ -100,6 +100,7 @@ for (const [en, he, first] of [['a ⟦2⟧ fork', 'מזלג של ⟦2⟧', 3], [
 add(`He answers ${ph(0)}, checkmate.`, `הוא עונה ${ph(0)}, מט.`);
 add(`He answers ${ph(0)} with check.`, `הוא עונה ${ph(0)} עם שח.`);
 add(`His best answer is ${ph(0)}.`, `התשובה הכי טובה שלו היא ${ph(0)}.`);
+add(`Take the ${ph(0)} on ${ph(1)} with ${ph(2)}, not with ${ph(3)}.`, `צריך היה לקחת את ה${ph(0)} ב־${ph(1)} עם ${ph(2)}, ולא עם ${ph(3)}.`);
 add(`He answers ${ph(0)}, taking your ${ph(1)} on ${ph(2)}.`, `הוא עונה ${ph(0)} ולוקח את ה${ph(1)} שלך ב־${ph(2)}.`);
 add(`He answers ${ph(0)}, taking your ${ph(1)} on ${ph(2)} with check.`, `הוא עונה ${ph(0)}, לוקח את ה${ph(1)} שלך ב־${ph(2)} ונותן שח.`);
 for (const [chk, hchk] of [['', ''], [' with check', ' עם שח']]) {

@@ -74,12 +74,13 @@ test('a piece is "kept" or "moved away" only when his line takes it', () => {
   assert.doesNotMatch(betterFact(f2, 'b5e2', 'd1f3', 'g8e7 c1b2 e8g8 c3d4 d6b4 d4d5'.split(' ')), /away from/);
 });
 
-test('an answer that takes a piece is not told as one that only attacks', () => {
+test('an answer that takes a piece for good says so', () => {
   // 49...Ke6 Rxe5+ takes the rook; 14.Nd6+ Bxd6 takes the knight
   const rook = after('8/3k1p2/8/4rRKP/8/7P/8/8 b - - 6 49', 'd7e6');
   assert.equal(_answerLine(rook, 'f5e5', 'b', ['f5e5', 'e6d6', 'h5h6', 'd6e5']), 'He answers Rxe5+, taking your rook on e5 with check.');
   const knight = after('r3kbnr/p4ppp/1pp5/2pqPN2/8/5Q2/PPP2PPP/R1B2RK1 w kq - 2 14', 'f5d6');
-  assert.doesNotMatch(_answerLine(knight, 'f8d6', 'w', 'f8d6 e5d6 d5f3 f1e1'.split(' ')), /attacking/);
+  // (a piece I take back at once is no loss: what it then attacks is the answer)
+  assert.doesNotMatch(_answerLine(knight, 'f8d6', 'w', 'f8d6 e5d6 d5f3 f1e1'.split(' ')), /taking your/);
 });
 
 test('his piece is not "left loose" when your move is the one that took there', async () => {
