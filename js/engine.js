@@ -50,9 +50,15 @@ function waitFor(pred) {
   return new Promise(res => { const f = l => { if (pred(l)) { listeners = listeners.filter(x => x !== f); res(l); } }; listeners.push(f); });
 }
 export const isPhone = () => /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');
-// which engine this device should use: the user's choice, else full on a computer and lite on a phone with less than 6 GB
-// (tools/engine_quality.mjs measures how the two differ at the app's budgets: docs/notes/2026-12-18-perf.md)
-export function wanted() { const p = ls.get('engineKind'); return p === 'full' || p === 'lite' ? p : isPhone() && !((navigator.deviceMemory || 0) >= 6) ? 'lite' : 'full'; }
+// A phone or a tablet, as far as a 100 MB download goes. The browser's name is not enough: an iPad calls itself a Mac (no Mac has a touch screen),
+// and an Android tablet asks for the computer's pages (its main pointer is still a finger; a laptop with a touch screen has a mouse or a pad).
+export function handheld() {
+  const n = navigator, touch = (n.maxTouchPoints || 0) > 1;
+  return isPhone() || (touch && (/Macintosh/.test(n.userAgent || '') || (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches)));
+}
+// which engine this device should use: the user's choice, else full on a computer and lite on a phone or tablet, however much memory it has: the
+// full engine's 100 MB never comes to one unasked (tools/engine_quality.mjs measures how the two differ at the app's budgets: docs/notes/2026-12-18-perf.md)
+export function wanted() { const p = ls.get('engineKind'); return p === 'full' || p === 'lite' ? p : handheld() ? 'lite' : 'full'; }
 export function choose(k) { ls.set('engineKind', k); ls.set('engineFail:full', ''); ls.set('engineNoMT', ''); ls.set('engineCrash', ''); if (kindNow && kindNow !== k) reset(new Error('Switching engine')); }
 export const kind = () => kindNow || (ls.get('engineFail:full') ? 'lite' : wanted() === 'full' && !fullBuild() ? 'lite' : wanted());
 // this start runs the lite engine only until the full one can be downloaded (the first visit): Settings says so
@@ -282,7 +288,7 @@ export function allowBackground() { bgAllowed = true; checkBg(); }
 // Save-Data, waits for a screen)
 function mayFetchFull() {
   const c = typeof navigator !== 'undefined' && navigator.connection;
-  return !isPhone() && !(c && (c.saveData || c.type === 'cellular'));
+  return !handheld() && !(c && (c.saveData || c.type === 'cellular'));
 }
 // -> a promise that is done when background work may start the engine (or it is up)
 export const backgroundReady = () => (bgReady || started ? Promise.resolve() : new Promise(r => bgWaiters.push(r)));

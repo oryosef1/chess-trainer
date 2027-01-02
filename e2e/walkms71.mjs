@@ -232,6 +232,7 @@ export async function walkms71({ url, browser }) {
       await page.goto(`${url}/?dev&fresh&sync#today`);
       await waitFor(page, () => !!document.querySelector('#ccu'), 30000); errs.clear();
       await page.fill('#ccu', `chess.com/member/${NAME}/`); await page.click('#ccgo');
+      await waitFor(page, () => !!document.querySelector('#isyes'), 20000); await english(page, 'Is this you?', '#isyou'); await page.click('#isyes');
       await waitFor(page, () => !document.querySelector('#ccu') || document.querySelector('#ccmsg')?.textContent, 20000);
       await sleep(page, 1500);
       await go(page, 'today', 1500);

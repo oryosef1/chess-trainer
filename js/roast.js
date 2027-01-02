@@ -4,6 +4,8 @@
 import { Chess } from '../lib/chess.js';
 import { fensOf, winFor, resultScore } from './core.js';
 import { labelGame, labelGameAsync, labelCounts, accuracy, openingName, sigOf, engineMove } from './review.js';
+import { openingGroup } from './byopening.js';
+export { openingGroup }; // (the openings' groups, shared with Games by opening)
 import { say, stat } from './roasttext.js';
 import { oppName } from './i18n.js';
 import { weekOf, weekAt, keyOf, argOfKey, keyOfArg, weekGames, FIX_KEY, dateText, ratingSpan, calWeeks } from './stats.js';
@@ -114,15 +116,6 @@ function moveInfo(g, e, extra = {}) {
 }
 const secs = s => (s == null ? null : Math.round(s));
 const PIECE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
-
-/* ---------- opening groups ---------- */
-// The name cut after its first Defense / Game / Opening / Attack / Gambit / System word.
-export function openingGroup(name) {
-  if (!name) return '';
-  if (/^Ruy Lopez/.test(name)) return 'Ruy Lopez';
-  const w = name.split(' '), i = w.findIndex(x => /^(Defen[cs]e|Game|Opening|Attack|Gambit|System)$/.test(x));
-  return i < 0 ? name : w.slice(0, i + 1).join(' ');
-}
 
 /* ---------- the roast ---------- */
 const MATE = ['mate', 'back-rank mate', 'mating attack'];

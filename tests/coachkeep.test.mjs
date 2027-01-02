@@ -130,7 +130,7 @@ test('only these read the coach games', () => {
     if (/S\.coachGames/.test(line)) readers.add(fn);
   }
   assert.deepEqual([...readers].sort(), [
-    'addGame', 'anaBoard', 'backupJson', 'forgetTyped', 'gameList', // (keeping, the file, delete, the Games list)
+    'addGame', 'anaBoard', 'backupJson', 'dropBroken', 'forgetTyped', 'gameList', // (keeping, taking a damaged one out, the file, delete, the Games list)
     'loadBackupMemory', 'mergeServer', 'restResume', 'reviewTyped', // (loading, the check left half done, "already kept")
     'forgetCopy', 'thrCatchUp', 'vGames', // (forgetCopy: a game another tab or device ended takes this page's copy's place)
   ].sort());

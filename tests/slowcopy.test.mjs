@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const MG = await import('../js/merge.js'), PS = await import('../js/pagesize.js');
+const MG = await import('../js/merge.js'), PS = await import('../js/pagesize.js'), SH = await import('../js/shape.js');
 const names = [];
 const code = readFileSync(new URL('../js/store.js', import.meta.url), 'utf8')
   .replace("import * as fb from './fb.js';", '')
@@ -19,7 +19,7 @@ const HOUR = 3600 * 1000;
 const cards = map => ({ id: 'cards-t', kind: 'cards', tree: 't', __json: JSON.stringify({ id: 'cards-t', kind: 'cards', tree: 't', cards: map }), v: 1, wt: 1 });
 const DOCS = () => new Map(Object.entries({
   [APP]: { v: 1, xp: { total: 5 } },
-  [`${GAMES}g1`]: { id: 'g1', v: 1 },
+  [`${GAMES}g1`]: { id: 'g1', v: 1, end: 1, color: 'w', san: [], ev: [] },
   [`${APP}/reviews/g1`]: { id: 'g1', v: 1 },
   [CARDS]: cards({ c1: { step: 2, last: 100 } }),
 }));
@@ -78,7 +78,7 @@ function world() {
   w.age = ms => { const r = w.record(); r.at -= ms; w.put(r); };
   // a page of the app, opened
   w.page = async () => {
-    const s = make({ ...MG, ...PS }, { currentUser: async () => ({ uid: 'u1' }), db: { doc: ref } }, localStorage, { now: () => 5000 }, time.set, time.clear);
+    const s = make({ ...MG, ...PS, ...SH }, { currentUser: async () => ({ uid: 'u1' }), db: { doc: ref } }, localStorage, { now: () => 5000 }, time.set, time.clear);
     assert.equal(await s.open(), 'db');
     return s;
   };

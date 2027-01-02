@@ -4,7 +4,7 @@
 // Which openings he learns from it (docs/specs/2026-12-28-choose-openings.md): per group, saved as S.meta.gambits = { [catalogue id]: { on, at } }.
 // S.meta.repMode: 'starter' | 'own' | undefined. Undefined follows the profile: its own trees when it has any (the two legacy profiles),
 // else the starter ones. The profile's own picks (S.meta.rep) are never changed by the switch, and their progress is kept.
-import { hasRep, setGambit } from './repcat.js';
+import { hasRep, setGambit, repTrees } from './repcat.js';
 
 export const STARTER_REP = { w: 'starter-w', e4: 'starter-e4', d: 'starter-d' };
 // what he can choose from, per group, the default first. White: either or both. Against 1.e4 and against 1.d4: one of the two.
@@ -47,3 +47,15 @@ export function effRep(meta) {
   const off = STARTER_IDS.filter(id => g[id] && !on.includes(id));
   return { w: c.w[0], ...(c.w.length > 1 ? { also: c.w.slice(1) } : {}), e4: c.e4, d: c.d, prep: own.prep || [], kept: [...new Set([...off, ...picks, ...(own.kept || [])])] };
 }
+
+// Did he choose the set in this tree himself? His own openings and a gambit he started: yes. A starter set is only given to him until he
+// touches its group in "Choose your openings" (or switches a profile that has openings of its own over to Starter).
+export function pickedSet(meta, treeKey) {
+  const id = repTrees(effRep(meta))[treeKey]?.id, group = Object.keys(CHOICES).find(k => CHOICES[k].includes(id));
+  if (!group || (meta.repMode === 'starter' && hasOwn(meta))) return true;
+  return CHOICES[group].some(x => (meta.gambits || {})[x]);
+}
+// May the app call this line "your line" to him (docs/specs/2027-01-01-first-run.md)? Only when he chose its set, learned it or a move of it
+// (cardIds: the line's move cards, cards: the ones his deck has), or added it himself.
+export const isYourLine = (meta, treeKey, P, { learned = false, cardIds = [], cards = {} } = {}) =>
+  !!P.own || learned || cardIds.some(id => cards[id]) || pickedSet(meta, treeKey);

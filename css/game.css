@@ -16,8 +16,9 @@ main.gview,main.gbad{padding:12px 16px 24px}
 .gmove{display:flex;align-items:center;justify-content:flex-start;gap:6px;background:none;color:var(--ink);min-height:40px;padding:0 10px;border-radius:8px;box-shadow:none;text-align:start;font:600 calc(16px*var(--desk-scale,1))/1 var(--f-move)}
 .gmove.on{background:var(--brand);color:var(--brand-ink)}
 .gskip{color:var(--soft);padding:0 10px}
-.gfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+.gfoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
 .glink{color:var(--acc-text);font-weight:600;min-height:44px;display:flex;align-items:center}
+.glink.gown{flex:1 0 100%;justify-content:center;color:var(--soft);font-weight:400;text-decoration:underline}
 .glab[data-label=brilliant]{background-image:url(../img/marks/brilliant.webp)}.glab[data-label=great]{background-image:url(../img/marks/great.webp)}
 .glab[data-label=best]{background-image:url(../img/marks/best.webp)}.glab[data-label=excellent]{background-image:url(../img/marks/excellent.webp)}
 .glab[data-label=good]{background-image:url(../img/marks/good.webp)}.glab[data-label=book]{background-image:url(../img/marks/book.webp)}

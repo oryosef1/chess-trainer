@@ -44,6 +44,8 @@ export async function gamelink({ url, browser }) {
     for (let i = 0; i < 6; i++) await page.click('#prev'); await page.waitForTimeout(500); s = await st();
     check(`${tag}: fast taps end on the right position, on the board too`, s.cur === SAN.length - 7 && await page.evaluate(f => { const n = f.split(' ')[0].replace(/[\d/]/g, '').length; return document.querySelectorAll('.board svg [data-piece]').length === n; }, G.fens[SAN.length - 7]), JSON.stringify(s));
     check(`${tag}: Analyze on Lichess carries the moves`, decodeURIComponent(await page.getAttribute('#li', 'href')).includes('1. e4 e5 2. Nf3'));
+    const own = await page.evaluate(() => { const a = document.querySelectorAll('#own'), r = a[0] && a[0].getBoundingClientRect(); return a[0] && [a.length, a[0].getAttribute('href'), a[0].textContent, Math.round(r.height)]; });
+    check(`${tag}: one quiet link to the app, 44 px`, !!own && own[0] === 1 && own[1] === './' && own[2] === (he ? 'סקור את המשחקים שלך' : 'Review your own games') && own[3] >= 44, JSON.stringify(own));
     await page.evaluate(h => { location.hash = h; }, 'g=' + pack(GAME).slice(0, 60)); await page.waitForTimeout(300);
     check(`${tag}: a cut link says it does not open`, (he ? /הקישור לא נפתח/ : /does not open/).test(await page.innerText('#game')) && !(await page.$('.board')));
     await page.evaluate(h => { location.hash = h; }, 'g=' + pack({ ...GAME, white: '<img src=x onerror=window.__bad=1>', opening: '<b>x</b>', labels: null })); await page.waitForTimeout(500);

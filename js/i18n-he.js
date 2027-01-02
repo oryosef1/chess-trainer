@@ -50,6 +50,7 @@ import { HE_GAMBITS } from './i18n-he-gambits.js';
 import { HE_SCANDI } from './i18n-he-scandi.js';
 import { HE_THR } from './i18n-he-thr.js';
 import { HE_LEVEL } from './i18n-he-level.js';
+import { HE_FIRST } from './i18n-he-first.js';
 import { HE_REPLY } from './i18n-he-reply.js';
 import { HE_STRUCT } from './i18n-he-struct.js';
 import { HE_FP } from './i18n-he-fp.js';
@@ -191,6 +192,7 @@ Object.assign(S, HE_POLISH); // the short captions of the UI polish pass (js/i18
 Object.assign(S, HE_ROOKC); // the rook-endgame course (js/rookc*.js, js/i18n-he-rookc.js)
 Object.assign(S, HE_PERSBOT); // Play a person (js/persbottext.js)
 Object.assign(S, HE_LEVEL); // a beginner's level (js/level.js)
+Object.assign(S, HE_FIRST); // what a newcomer meets (js/whois.js, js/firstrunui.js)
 Object.assign(S, HE_EXPLORER); // the opening explorer panel (js/explorer.js)
 Object.assign(S, HE_READY); // the calendar reminder and Delete my data (2026-12-19)
 Object.assign(S, HE_WEEKLY); // Your week (docs/specs/2026-12-22-weekly.md)

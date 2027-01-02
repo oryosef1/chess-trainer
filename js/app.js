@@ -9,6 +9,11 @@ import { lookUp, nameAll, ownName, asStored } from './oppnames.js';
 import * as LI from './sites.js'; // games from Lichess (docs/specs/2026-12-19-new-users.md D2)
 import { canReview, certainEnd, makeGame, ridOf, findSame as sameTyped, isDeleted, markDeleted, playedAt, makeCoachGame, withCoach, isCoachId } from './otb.js'; // a game typed on the analysis board
 import { sideSheet, deleteSheet } from './otbui.js';
+import * as LITE from './lite.js'; // who is a newcomer, and what a newcomer is spared
+import * as LL from './lessonlevel.js'; // the lessons' levels and their one order, for a newcomer
+import { mountFirst, mountBoardStart } from './firstrunui.js'; // a newcomer's first game
+import { mountAddGame, forget as forgetAdded } from './addgameui.js'; // a game played on a board, typed in move by move
+import { lookUp as whoIs, whoHtml, enterName, stamp, dropped, removable, isWrong, markWrong, inForce } from './whois.js'; // "Is this you?" and a wrong name put right
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { tone as VT, opener as VO, signoff as VS, VOICES, NAME as VNAME, BLURB as VBLURB, PREVIEW as VPREV } from './voice.js'; // the coach's voice (docs/specs/2026-12-19-coach-voices.md)
 import { hasClocks, clockAt, spentAt, timeStats, clockText, spentText, spentTone, TROUBLE } from './rvtime.js'; // the review's clocks (js/rvtime.js)
@@ -93,6 +98,7 @@ import { day as planDay, followOn, shapeOf, beginnerDay, weekFocus, learnedFirst
 import { todayHtml, todayWaitHtml, playHtml, doneHtml, profileButton, backButton } from './todayui.js';
 import { poolSteps } from './todaywork.js';
 import * as GU from './gamesui.js';
+import * as BO from './byopening.js';
 import * as LU from './learnui.js';
 import * as PU from './profileui.js';
 import * as SG from './settingsui.js';
@@ -120,11 +126,11 @@ import { judgeWin, mayWin, ownProof, provenWin, proofSays, creditFor, CLEAR_WIN 
 import { convLessonSteps } from './convlesson.js';
 import { threatStands, punSay, extendLine, betterWas } from './facts.js';
 import { moveWords, threatWords } from './anacoach.js';
-import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, stopClaim, smallerThreat, ownerOf, thrQueue, refMoves, thrSearchGame, THR_V, THR_DAY, THR_PLAN, EZ, isEasyGame, easyThrGame, easyThrItem } from './threat.js';
+import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, stopClaim, smallerThreat, ownerOf, DECK_IDS, thrQueue, refMoves, thrSearchGame, THR_V, THR_DAY, THR_PLAN, EZ, isEasyGame, easyThrGame, easyThrItem } from './threat.js';
 import { T as TT, typeSays } from './thrtext.js';
 import { makeReplyUI } from './replyui.js';
 import { makeSlowUI } from './slowpzui.js'; // Slow puzzles (#slow): 5 a day, no clock (docs/specs/2026-12-22-slow-puzzles.md)
-import { slowStatus, siteRating, NEW_LEVEL } from './slowpz.js';
+import { slowStatus, NEW_LEVEL } from './slowpz.js';
 import { ratedLevel, playerLevel, isLow, weakCoach, weakStart, weakNext, drillStart, nextDrillRating, nearEnough, askThreat, sayMate, missRun, easyDrill } from './level.js';
 import { atOnce, matesInOne, weakMove } from './weakbot.js';
 import { T as RCT } from './replytext.js';
@@ -236,6 +242,7 @@ function mainSite() {
 const acctHtml = (tag = 'b') => LI.sitesOf(S.meta).map(k => `<span data-notr>${k === 'lichess' ? 'Lichess' : 'Chess.com'}: </span><${tag} data-notr>${esc(k === 'lichess' ? liUser() : USER)}</${tag}>`).join('<span data-notr> · </span>');
 const hasRep = () => RC.hasRep(S.meta && SR.effRep(S.meta));
 const DAY = 86400000;
+const DEVICE_ID = store.SESSION.split('.')[0]; // (this device: where a name was typed, js/whois.js)
 const $ = s => document.querySelector(s);
 const view = $('#view');
 // a paragraph of a helpbox; a list is one sentence a span, so each has its Hebrew
@@ -297,7 +304,7 @@ const ic = (name, color = 'var(--soft)', cls = '') => `<span class="ic ${cls}" s
 const qm = html => `<details class="qm"><summary aria-label="What is this?">?</summary><div class="qmb">${html}</div></details>`;
 
 /* ---------------- state ---------------- */
-const S = { games: [], coachGames: [], queue: [], byId: {}, byRid: {}, cls: {}, clsStale: new Set(), labels: {}, labm: {}, skf: {}, openings: null, reviews: {}, deck: {}, cards: {}, meta: {}, imported: new Set(), seedCount: 0,
+const S = { opFold: new Set(), games: [], coachGames: [], queue: [], byId: {}, byRid: {}, cls: {}, clsStale: new Set(), labels: {}, labm: {}, skf: {}, openings: null, reviews: {}, deck: {}, cards: {}, meta: {}, imported: new Set(), seedCount: 0,
   roast: { sync: false, popped: false }, // the weekly roast: has the first sync of this session finished, was the pop-up shown
   sync: { running: null, cur: null, pct: 0, line: null, err: null, errAt: 0, ready: null, fetching: false, fetchErr: null, chkMem: {}, skip: new Map(), hand: null } };
 
@@ -637,7 +644,7 @@ function backupPicker(el, after) {
       return;
     }
     try {
-      await store.importBackup(data, (k, n) => { say.textContent = `Bringing over your progress: ${k} of ${n}…`; });
+      await store.importBackup(data, (k, n) => { say.textContent = `Bringing over your progress: ${k} of ${n}…`; }, playable);
       say.className = 'msg ok'; say.textContent = 'Done. Opening your progress…';
       setTimeout(() => { if (after) after(); location.reload(); }, 900);
     } catch (e) { inp.disabled = false; say.className = 'msg bad'; say.innerHTML = `<span>It did not work:</span> <bdi data-notr>${esc(e.code || e.message)}</bdi>`; }
@@ -645,7 +652,7 @@ function backupPicker(el, after) {
 }
 // Memory mode (localhost ?dev): load a backup into the store's memory and the app state S, as loadSaved + decideUser would after a real import.
 async function loadBackupMemory(data) {
-  const all = store.importBackupMemory(data);
+  const all = store.importBackupMemory(data, playable);
   S.meta = all.meta;
   for (const g of [...S.games.filter(x => S.imported.has(x.id)), ...S.coachGames]) { delete S.byId[g.id]; delete S.byRid[g.rid]; delete S.cls[g.id]; delete S.labels[g.id]; }
   S.games = S.games.filter(x => !S.imported.has(x.id)); S.coachGames = []; S.imported = new Set(); S.queue = []; S.gamesV = (S.gamesV || 0) + 1;
@@ -654,7 +661,8 @@ async function loadBackupMemory(data) {
   for (const g of sp0.finished) {
     const have = S.byId[g.id] || (g.coach ? null : findSame(keys0, g)); if (have) { giveName(have, g); continue; } // the same game stored twice under two ids shows once
     if (!g.coach) addKey(keys0, g);
-    addGame(g, g.clsv === CLSV ? g.cls : undefined); if (!g.coach) S.imported.add(g.id);
+    try { addGame(g, g.clsv === CLSV ? g.cls : undefined); } catch (e) { dropBroken(g); continue; }
+    if (!g.coach) S.imported.add(g.id);
   }
   S.reviews = {}; for (const r of all.reviews) S.reviews[r.id] = r;
   { const sp = store.splitCards(all.deck); S.deck = {}; for (const d of sp.deck) S.deck[d.id] = d; S.cards = sp.cards; }
@@ -675,8 +683,25 @@ async function loadBackupMemory(data) {
 // Today for a fresh profile (no username, nothing saved): the first run (docs/specs/2026-12-19-new-users.md D1-D5) is not built yet, so a
 // welcome card with the username form, which imports need to pick his side of each game, and the backup file of an earlier save. The
 // first-run lane replaces it. Once the name is saved the profile has its config (the defaults) and Today is its plan.
+// What he has put into the welcome card, before it is drawn again (the Hebrew dictionary that came late, data from the server): put back by the
+// new card, so a redraw never wipes what he typed or chose.
+function welcomeKeep() {
+  if (!view.querySelector('#welcome')) return null;
+  const at = document.activeElement, typed = id => { const el = view.querySelector(id); return el && el.value !== el.defaultValue ? el.value : null; };
+  const on = (id, k) => { const b = view.querySelector(`${id} button.on`); return b ? b.dataset[k] : null; };
+  return { ccu: typed('#ccu'), ccr: typed('#ccr'), site: on('#wsite', 'site'), hours: on('#whours', 'h'), form: view.querySelector('#whoform')?.hidden === false,
+    focus: at && (at.id === 'ccu' || at.id === 'ccr') ? { id: at.id, from: at.selectionStart, to: at.selectionEnd } : null };
+}
+function welcomeBack(k) {
+  if (!k) return;
+  if (k.site === 'lichess') view.querySelector('#wsite button[data-site="lichess"]')?.click();
+  if (k.hours) view.querySelector(`#whours button[data-h="${k.hours}"]`)?.click();
+  if (k.form && $('#whoask')) { $('#whoask').hidden = true; $('#whoform').hidden = false; }
+  for (const id of ['ccu', 'ccr']) if (k[id] !== null) $('#' + id).value = k[id];
+  if (k.focus) { const el = $('#' + k.focus.id); el.focus(); try { el.setSelectionRange(k.focus.from, k.focus.to); } catch (e) { /* none */ } }
+}
 function vWelcome() {
-  const ask = S.inferred, fresh = !hasProgress(); // (the day's length is asked of a new profile only: one with progress keeps its own)
+  const ask = S.inferred, fresh = !hasProgress(), kept = welcomeKeep(); // (the day's length is asked of a new profile only: one with progress keeps its own)
   view.innerHTML = `${pageHead('Today', profileButton(trNow('Profile')))}<section class="card" id="welcome"><h2>Welcome to Chess trainer</h2>
       <p>It trains you on your own games.</p>
       ${ask ? `<div class="helpbox" id="whoask"><p><b>Is this your Chess.com username?</b></p><p class="big" data-notr>${esc(ask)}</p>
@@ -686,14 +711,14 @@ function vWelcome() {
       <label for="ccu"><b id="ccul">Your Chess.com username</b></label>
       <input id="ccu" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(USER || ask || '')}">
       <p class="soft">Your rapid games come in by themselves, or your blitz games if you have no rapid ones.</p>
-      <label for="ccr"><b>Your rapid rating, roughly</b></label>
+      <label for="ccr"><b>Your rating, any kind</b></label>
       <input id="ccr" inputmode="numeric" placeholder="${esc(trNow('for example 1200'))}" autocomplete="off" class="field" value="${S.meta.selfRating || ''}">
       <p class="soft">Puzzles and the engine start at your level. If you don't know, leave it empty.</p>
       ${fresh ? `<p><b>How long do you want to train a day?</b></p>
       <div class="chips" id="whours" role="group" aria-label="How long do you want to train a day?">${[[0.5, '30 min'], [1, '1 hour'], [2, '2 hours or more']].map(([h, t]) => `<button type="button" data-h="${h}" class="${h === 1 ? 'on' : ''}" aria-pressed="${h === 1}">${t}</button>`).join('')}</div>` : ''}
-      <div class="row"><button type="button" id="ccgo">Start</button><button type="button" class="ghost" id="ccno">I don't play online</button></div><p class="msg" id="ccmsg" role="status"></p>
+      <div class="row"><button type="button" id="ccgo">Start</button><button type="button" class="ghost" id="ccno">I play over the board</button></div><p class="msg" id="ccmsg" role="status"></p>
       <details class="helpbox" style="margin-top:12px"><summary><b>Bring over progress from a backup file</b></summary><p>Replaces this profile's progress with the backup's.</p><div id="bkin"></div></details></div></section>`;
-  const done = () => { const h = introReady() && !S.meta.introDone ? '#intro-1' : '#today'; if (location.hash === h) route(); else location.hash = h; };
+  const done = () => { const h = fresh && syncOn() && !noOnline() ? '#first' : introReady() && !S.meta.introDone ? '#intro-1' : '#today'; if (location.hash === h) route(); else location.hash = h; };
   let hours = 1;
   for (const b of view.querySelectorAll('#whours button')) b.onclick = () => {
     hours = Number(b.dataset.h);
@@ -708,7 +733,7 @@ function vWelcome() {
   };
   // what both ways in keep: the rating he typed, and the length of his day
   const keep = () => {
-    const rr = +($('#ccr').value || '').replace(/\D/g, ''); if (rr >= 300 && rr <= 3200) S.meta.selfRating = rr;
+    const rr = +($('#ccr').value || '').replace(/\D/g, ''); if (rr >= 300 && rr <= 3200) { S.meta.selfRating = rr; delete S.meta.rateFrom; }
     if (fresh) S.meta.dayHours ??= hours;
   };
   // no rating from him or from a site: 1000, and a new person gets a beginner's start (js/slowpz.js NEW_LEVEL)
@@ -716,31 +741,34 @@ function vWelcome() {
   const go1 = async () => {
     const li = site === 'lichess', u = (li ? $('#ccu').value.trim() : LI.ccName($('#ccu').value)).toLowerCase(); // (a pasted profile link is the name in it)
     if (!(li ? LI.LI_NAME : /^[a-z0-9_-]{3,25}$/).test(u)) return say(li ? 'Type your username as it shows on Lichess.' : 'Type your username as it shows on Chess.com.');
+    const enter = async () => { keep(); await (li ? setLiName(u) : setUsername(u)); done(); };
+    if (!syncOn()) return enter(); // (a test run in memory asks nothing outside)
+    // "Is this you?": what the site shows under the name, before anything is imported (js/whois.js)
     $('#ccgo').disabled = true; say(li ? 'Checking Lichess…' : 'Checking Chess.com…', false);
-    const no = li ? syncOn() && await noLiPlayer(u) : await noCcPlayer(u) && 'missing'; // (a test run in memory asks nothing outside: noCcPlayer)
+    const info = await whoIs(li, u);
     if (!$('#ccgo')) return; // he left the page meanwhile
-    if (no) {
-      $('#ccgo').disabled = false;
-      if (no === 'closed') return say('That Lichess account is closed.');
-      const m = $('#ccmsg'); m.className = 'msg bad'; m.innerHTML = li ? noLiHtml(u) : noCcHtml(u); return;
-    }
-    keep();
-    if (!S.meta.selfRating && syncOn()) { // he typed none: the site's own, else none given (no answer: nothing is stored, his games will say)
-      const r = await askRating(li, u);
-      if (!$('#ccgo')) return;
-      if (r) S.meta.selfRating = r; else if (r === 0) noRating();
-    }
-    await (li ? setLiName(u) : setUsername(u)); done();
+    $('#ccgo').disabled = false; say('');
+    if (info.closed) return say('That Lichess account is closed.');
+    if (info.missing) { const m = $('#ccmsg'); m.className = 'msg bad'; m.innerHTML = li ? noLiHtml(u) : noCcHtml(u); return; }
+    askWho({ info, name: u, after: $('#whoform'), hide: $('#whoform'), no: () => { $('#ccu').focus(); $('#ccu').select(); },
+      yes: () => {
+        keep();
+        // he typed no rating: the site's own, or none (rating null: the site did not answer, so nothing is stored and his games will say)
+        if (!S.meta.selfRating) { if (info.rating) { S.meta.selfRating = info.rating; S.meta.rateFrom = 'site'; } else if (info.rating === 0) { noRating(); S.meta.rateFrom = 'site'; } }
+        return enter();
+      } });
   };
   // no name at all: the profile is made from his rating (1000 when he gives none), and nothing asks him for games (noOnline)
   $('#ccno').onclick = () => {
     keep(); S.meta.noSite = true; noRating();
     if (!S.loadError) saveMeta();
-    applyConfig(); ensureCards(); done();
+    applyConfig(); ensureCards();
+    if (fresh) location.hash = '#first'; else done();
   };
   $('#ccgo').onclick = go1; $('#ccu').onkeydown = e => { if (e.key === 'Enter') go1(); };
   if (ask) { $('#whoyes').onclick = async () => { $('#whoyes').disabled = true; await setUsername(ask); done(); }; $('#whochange').onclick = () => { $('#whoask').hidden = true; $('#whoform').hidden = false; $('#ccu').focus(); }; }
   backupPicker($('#bkin'));
+  welcomeBack(kept);
 }
 // A mistyped Chess.com name brings no games and nothing ever says why, so it is asked before it is kept. true only when Chess.com answers
 // that there is no such player: offline, slow or busy, the name is kept. (The app itself only: a test run in memory asks nothing outside.)
@@ -752,29 +780,29 @@ async function noCcPlayer(u, why = null) { // why(sentence): the name could not 
   catch (e) { not(e); return false; }
   finally { clearTimeout(t); }
 }
-// the site's own rating of a name just given -> a number | 0 (the site has none) | null (it did not answer)
-async function askRating(li, u) {
-  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 6000);
-  const json = r => (r.ok ? r.json() : null);
-  try {
-    const d = li ? await LI.LIQ.run(LI.userUrl(u), { headers: { Accept: 'application/json' }, signal: ac.signal }, json) : await fetch(`${FP.playerUrl(u)}/stats`, { signal: ac.signal }).then(json);
-    return d ? siteRating(d, li) : null;
-  } catch (e) { return null; }
-  finally { clearTimeout(t); }
+// "Is this you?" under a form: the form's part steps aside meanwhile (one main button), and comes back with what was typed on "No"
+function askWho({ info, name, after, hide, yes, no }) {
+  $('#isyou')?.remove(); hide.hidden = true;
+  after.insertAdjacentHTML('afterend', whoHtml(info, name));
+  const box = $('#isyou'), y = $('#isyes'), n = $('#isno');
+  const back = () => { box.remove(); hide.hidden = false; }; // (before yes: it may hide the row again for a question of its own)
+  y.onclick = () => { y.disabled = n.disabled = true; back(); yes(); };
+  n.onclick = () => { back(); if (no) no(); };
+  box.scrollIntoView({ block: 'nearest' });
+}
+// After "That's me" the field is not asked again: its block folds to one line, which has the way back to it
+function foldName(block, site, name) {
+  if (!block) return;
+  block.querySelector('.nameline')?.remove(); block.classList.add('namefold');
+  block.insertAdjacentHTML('afterbegin', `<p class="nameline"><span><span data-notr>${site}</span>: <b data-notr><bdi>${esc(name)}</bdi></b></span><button type="button" class="alt">Change</button></p>`);
+  block.querySelector('.nameline button').onclick = () => { block.querySelector('.nameline').remove(); block.classList.remove('namefold'); const f = block.querySelector('input'); f.focus(); f.select(); };
 }
 const noCcHtml = u => `<span>No Chess.com player called</span> <b data-notr>${esc(u)}</b>.`;
-// the same for Lichess (the welcome, Settings) -> 'missing' | 'closed' | null (there, or it cannot be told)
-async function noLiPlayer(li, why = null) {
-  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 6000);
-  let u = null;
-  const not = e => { const k = failKind(e, navigator.onLine); if (why && (k === 'offline' || k === 'busy')) why(k === 'offline' ? NO_NET : busyText('lichess')); };
-  try { u = await LI.LIQ.run(LI.userUrl(li), { headers: { Accept: 'application/json' }, signal: ac.signal }, async r => { if (r.status === 404) return { missing: true }; if (r.ok) return r.json(); not({ status: r.status }); return null; }); } catch (e) { not(e); u = null; }
-  finally { clearTimeout(t); }
-  return u && u.missing ? 'missing' : u && (u.disabled || u.closed) ? 'closed' : null;
-}
+// the same sentence for Lichess
 const noLiHtml = li => `<span>No Lichess player called</span> <b data-notr>${esc(li)}</b>.`;
 // A Lichess name given at the welcome: that site is where his games come from (Settings has both)
 async function setLiName(li) {
+  enterName(S.meta, 'lichess', li, DEVICE_ID);
   S.meta.source = 'lichess'; S.meta.liUser = li; S.meta.liCur = { u: li, t: null }; S.inferred = '';
   chkSet({ tried: 0 }); if (!S.loadError) saveMeta(); applyConfig(); ensureCards();
   if (syncOn()) fetchNew({ force: true }).then(() => pumpQueue()).catch(() => {});
@@ -783,6 +811,7 @@ async function setLiName(li) {
 // one that has a config keeps it, unless the new name is a legacy one and the profile has no trees or seed of its own yet: then it takes that
 // legacy config (a typo of a legacy name fixed in Settings; js/legacy.js adopt).
 async function setUsername(u) {
+  enterName(S.meta, 'chesscom', u, DEVICE_ID);
   USER = u; S.meta.ccUser = u; S.inferred = '';
   if (uidNow()) try { localStorage.setItem(devKey('ccUser'), u); } catch (e) { /* no storage */ }
   if (S.meta.cfg && !RC.hasRep(S.meta.rep) && !S.meta.seed) LEG.adopt(S.meta, u);
@@ -802,13 +831,42 @@ function ingestGames(finished) {
     const have = S.byId[g.id] || (g.coach ? null : findSame(keys0, g)); if (have) { giveName(have, g); continue; } // the same game stored twice under two ids shows once
     if (!g.coach) addKey(keys0, g); // (a coach game never stands for a game a site gave)
     const fresh = g.clsv === CLSV ? g.cls : null, needLab = g.labv !== LABV, stale = !fresh && g.cls && Array.isArray(g.cls.events) ? g.cls : null;
-    addGame(g, fresh || stale || undefined, { lazy: needLab }); if (!g.coach) S.imported.add(g.id);
+    try { addGame(g, fresh || stale || undefined, { lazy: needLab }); } // (a game whose moves cannot be played is left aside, the rest are shown)
+    catch (e) { dropBroken(g); continue; }
+    if (!g.coach) S.imported.add(g.id);
     if (stale) reclass.push(g); // an older classification: shown until it is classified again, after the first screen (clsLater)
-    if (needLab) relabel.push(g); else if (!fresh && !stale) store.put('games', g.id, gameDoc(g)).catch(() => {}); // keep the result for next time
+    if (needLab) relabel.push(g); else if (!fresh && !stale) upkeepPut(g); // keep the result for next time
   }
   nameGames();
   relabelLater(relabel); clsLater(reclass);
   return { relabel, reclass };
+}
+// ---- a deeper analysis made on another device (js/merge.js deeperThan) ----
+// The game this page has takes it; the one being looked at (S.onGame: its review, or a find-better screen) once that is left. Until then the store
+// puts it into whatever is saved of the game (store.keepDeeper).
+const LATER = new Map();
+function takeDeeper(st) {
+  const g = S.byId[st.id]; if (!g || !MG.deeperThan(st, g)) return;
+  store.keepDeeper(st);
+  if (S.onGame === g.id) return void LATER.set(g.id, st);
+  const next = MG.withDeeper(g, st);
+  let c; try { c = next.clsv === CLSV && next.cls ? jcopy(next.cls) : classifyGame(next); } catch (e) { return console.warn('deeper', e); }
+  for (const k of [...MG.ANALYSIS, 'thr']) if (next[k] !== undefined) g[k] = next[k]; else delete g[k];
+  for (const k of ['cls', 'clsv', 'lab', 'labv', 'labm', 'skf', 'skfv']) delete g[k]; // (held beside the game, as addGame does)
+  S.cls[g.id] = c; S.clsStale.delete(g.id); setLabels(g);
+  S.gamesV = (S.gamesV || 0) + 1;
+}
+function holdGame(id) {
+  S.onGame = id;
+  LEAVERS.add(() => { S.onGame = null; const st = LATER.get(id); if (st) { LATER.delete(id); takeDeeper(st); } });
+}
+store.onDeeper(takeDeeper);
+// a stored game the app cannot build on: out of every list again, and not written over (store.setAside)
+function dropBroken(g) {
+  const list = g.coach ? S.coachGames : S.games, i = list.indexOf(g); if (i >= 0) list.splice(i, 1);
+  for (const o of [S.cls, S.labels, S.labm, S.skf]) delete o[g.id];
+  delete S.byId[g.id]; delete S.byRid[g.rid];
+  store.setAside('games', g.id);
 }
 // progress of the saved data's download, shown under the loading skeleton (and on the stuck screen)
 const bootNote = t => { try { const el = document.getElementById('bootnote'); if (el) el.textContent = t; } catch (e) { /* no page */ } };
@@ -840,7 +898,7 @@ function keepInPlace(target, src) {
 function applyJournal(all, prior) {
   const rewrite = [], deck = new Map(all.deck.map(d => [d.id, d]));
   const put = d => { all.deck = all.deck.filter(x => x.id !== d.id); all.deck.push(d); deck.set(d.id, d); };
-  for (const j of prior.docs) {
+  for (const j of prior.docs) try { // (an entry that cannot be merged leaves the others)
     const del = !!(j.body && j.body.__delete);
     if (j.key === 'meta') {
       if (del) continue;
@@ -867,7 +925,7 @@ function applyJournal(all, prior) {
       if (/^cards-/.test(j.id)) {
         const ours = store.unpackCards(j.body), th = theirs ? store.unpackCards(theirs) : null, a = ours.cards || {}, b = th ? th.cards : {};
         const map = later ? MG.mergeCards(b, a) : MG.mergeCards(a, b);
-        put({ ...store.unpackDoc({ ...store.packCards(ours.tree || j.id.slice(6), map), v: store.SCHEMA }), wt: Math.max(at, j.n || 0) });
+        put({ ...store.unpackDoc({ ...store.packCards(ours.tree || j.id.slice(6).replace(/~\d+$/, ''), map), v: store.SCHEMA }), wt: Math.max(at, j.n || 0) });
         if (!th || !MG.same(map, th.cards)) rewrite.push(j);
       } else {
         const ours = store.unpackDoc(j.body), t = theirs && store.unpackDoc(theirs);
@@ -883,7 +941,7 @@ function applyJournal(all, prior) {
         put(ours); rewrite.push(j);
       }
     }
-  }
+  } catch (e) { console.error('journal', e); (prior.bad ||= []).push(j); } // (kept beside the journal: store.journalTaken)
   return rewrite;
 }
 // the merged documents go to the store again (held while the start still syncs), replacing the journal's older copies
@@ -892,7 +950,7 @@ function rewriteJournal(rewrite) {
   for (const j of rewrite) {
     if (j.key === 'meta') saveMeta();
     else if (j.body && j.body.__delete) store.remove(j.coll, j.id).catch(() => {});
-    else if (/^cards-/.test(j.id)) { const k = j.id.slice(6); if (S.cards[k]) store.putCards(k, S.cards[k]).catch(() => {}); }
+    else if (/^cards-/.test(j.id)) { const k = j.id.slice(6).replace(/~\d+$/, ''); if (S.cards[k]) store.putCards(k, S.cards[k]).catch(() => {}); }
     else if (S.deck[j.id]) store.put('deck', j.id, S.deck[j.id]).catch(() => {});
   }
 }
@@ -906,7 +964,7 @@ async function loadSaved() {
     const baseMeta = jcopy(all.meta || {}); // (what the server or this device's copy had: the settings' changes since are measured against it)
     store.setBase(baseMeta);
     const rewrite = (prior || []).slice().reverse().flatMap(layer => applyJournal(all, layer)); // (a layer per page that left changes, the newest first: what an older one holds is measured against it)
-    S.meta = all.meta || {};
+    S.meta = store.cleanMeta(all.meta); // (a journal an older version left can bring back what was damaged)
     const sp0 = splitSaved(all.games.filter(g => !typedGone(g.id)), { queue: S.queue, cur: S.sync.cur, byId: S.byId }); // a game still being analysed waits in the queue, never in the games list
     S.queue = sp0.queue;
     ingestGames(sp0.finished);
@@ -1058,6 +1116,7 @@ function mergeServer(srv) {
   const sp = splitSaved(srv.games.filter(g => !gone(g)), { queue: S.queue, cur: S.sync.cur, byId: S.byId });
   S.queue = sp.queue;
   const n0 = S.games.length + S.coachGames.length;
+  for (const g of sp.finished) takeDeeper(g); // (a game this page has, checked deeper on the other device)
   ingestGames(sp.finished);
   if (S.games.length + S.coachGames.length !== n0) { S.games.sort((a, b) => b.end - a.end); S.gamesV = (S.gamesV || 0) + 1; }
   // reviews: both devices' steps (in place: an open review keeps the live one); saved when the server's lacks some of them
@@ -1243,13 +1302,30 @@ function addGame(g, cls, { lazy = false } = {}) {
 }
 // The one-time labelling of games stored before js/review.js (about 15-50 ms each): in idle slices after the first screen, each saved with its
 // labels; then the lists on screen are drawn again with the real counts. A game labelled meanwhile (opened, deepened) is left alone.
-function relabelLater(list) {
+function relabelLater(found) {
+  const list = [...found].sort((a, b) => b.end - a.end); // (the newest are written first: upkeepPut)
   for (const g of list) BGW.lab.add(g.id);
+  upkeepCheck(list);
   bgAll(list, g => { const l = S.labels[g.id]; return S.byId[g.id] === g && !!l && l.lazy ? { lab: true } : null; }, g => {
     const l = S.labels[g.id]; BGW.lab.delete(g.id);
     if (S.byId[g.id] === g && l && l.lazy) { setLabels(g); BGW.due.add(g.id); }
     keepWhenDone(g.id);
   }, () => { if (list.length && listPage(['today', 'games', 'me', 'progress'])) routeIdle(); quickKick(); });
+}
+// A release that changes how games are read (CLSV, LABV, the skill facts) has every stored game worked out again. Writing them all back at once
+// costs a write a game from the day's allowance of the whole app, so a device writes at most UPKEEP_PER_DAY of these a day, the newest games first.
+// The others are worked out again at the next start and written on a later day: nothing in them is the player's own.
+const UPKEEP_PER_DAY = 100;
+const upkeepDone = () => { let r = null; try { r = JSON.parse(localStorage.getItem('ctUpkeep')); } catch (e) { /* none */ } return r && r.d === new Date().toDateString() && r.n > 0 ? r.n : 0; };
+// those of a list that will be written are looked up in the database first, together (store.checkStored)
+const upkeepCheck = list => { store.checkStored(list.slice(0, Math.max(0, UPKEEP_PER_DAY - upkeepDone())).map(g => g.id)); };
+function upkeepPut(g) {
+  if (store.storageMode() === 'db') {
+    const n = upkeepDone();
+    if (n >= UPKEEP_PER_DAY) return;
+    try { localStorage.setItem('ctUpkeep', JSON.stringify({ d: new Date().toDateString(), n: n + 1 })); } catch (e) { /* no storage */ }
+  }
+  store.put('games', g.id, gameDoc(g)).catch(() => {});
 }
 // After a start up to three background jobs change a stored game (relabelLater, clsLater, its skill facts): it is written once, by the one
 // that finishes with it last, and not at all when nothing came out different.
@@ -1257,7 +1333,7 @@ const BGW = { lab: new Set(), cls: new Set(), due: new Set() };
 function keepWhenDone(id) {
   if (!BGW.due.has(id) || BGW.lab.has(id) || BGW.cls.has(id) || SKQ.cur === id || SKQ.q.includes(id)) return;
   BGW.due.delete(id);
-  const g = S.byId[id]; if (g) store.put('games', id, gameDoc(g)).catch(() => {});
+  const g = S.byId[id]; if (g) upkeepPut(g);
 }
 // ---- the background classifications and labels, in slices (docs/notes/2026-12-18-perf.md) ----
 // One queue, one game at a time, after the page is idle: the game is copied (its moves, lines and threat searches as they are now), classified
@@ -1342,9 +1418,11 @@ const gameDoc = g => ({ ...asStored(g), cls: S.cls[g.id], clsv: S.clsStale.has(g
 // Games whose classification is older than CLSV, or that just took the seed's threat searches: classified again one game per idle slice after the
 // first screen (about 17 ms a game on a computer, 70 ms at a quarter of the speed), and stored. Until then they show what they had. Then the pools
 // (S.thrVer) and the list screens are drawn again.
-function clsLater(list) {
-  if (!list.length) return;
+function clsLater(found) {
+  if (!found.length) return;
+  const list = [...found].sort((a, b) => b.end - a.end);
   for (const g of list) { S.clsStale.add(g.id); BGW.cls.add(g.id); }
+  upkeepCheck(list);
   bgAll(list, g => (S.byId[g.id] === g ? { cls: true } : null), (g, r) => {
     BGW.cls.delete(g.id);
     if (S.byId[g.id] !== g) S.clsStale.delete(g.id); else { if (r.ok) S.clsStale.delete(g.id); BGW.due.add(g.id); }
@@ -1462,6 +1540,7 @@ function rankCheck(stepEnded = false) {
   if (firstDay() && !stepEnded) return;
   if (S.meta.rankSeen === undefined && !S.meta.madeAt) { S.meta.rankSeen = rankOf(xpLevel(xp().total)).index; saveMeta(); return; }
   const rk = rankOf(xpLevel(xp().total));
+  if (spared('me-level')) return;
   if (rk.index > (S.meta.rankSeen ?? 0)) { S.meta.rankSeen = rk.index; saveMeta(); showRankUp(rk); }
 }
 function showRankUp(rk) {
@@ -1785,7 +1864,7 @@ function route(nav, stay) {
   cleanup();
   if (nav) wantNames(); // (a page he went to, not a redraw)
   const h = location.hash.replace('#', '') || (S.meta.introDone || !configured() || !introReady() ? 'today' : 'intro-1');
-  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', rcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', weekly: 'today', rush: 'train', roast: 'me', rookend: 'train', rookc: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', evans: 'openings', evansline: 'openings', vienna: 'openings', viennaline: 'openings', qg: 'openings', qgline: 'openings', kid: 'openings', kidline: 'openings', choose: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today', dayplay: 'today', daydone: 'today', extras: 'me', puzzles: 'train', learn: 'train', structure: 'train', slow: 'train' };
+  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', rcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', weekly: 'today', rush: 'train', roast: 'me', rookend: 'train', rookc: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', evans: 'openings', evansline: 'openings', vienna: 'openings', viennaline: 'openings', qg: 'openings', qgline: 'openings', kid: 'openings', kidline: 'openings', choose: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today', first: 'today', addgame: 'games', dayplay: 'today', daydone: 'today', extras: 'me', puzzles: 'train', learn: 'train', structure: 'train', slow: 'train' };
   Object.assign(TAB, PERS_TABS);
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
   // Inside a step of Today's plan (S.fromPlan: its end says "Next in plan") is kept for the day, so a reload, or a phone that closed the app,
@@ -1804,7 +1883,7 @@ function route(nav, stay) {
   if (name !== 'fix' && name !== 'intro') S.introNext = null;   // the intro's "find better" detour ends when the intro or the fix screen is left
   if (HOLD_ROUTES.includes(name)) holdEngine();
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
-  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, weekly: vWeekly, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, qg: () => vTree(TREES.qg), qgline: vWhiteLine, kid: () => vTree(TREES.kid), kidline: vWhiteLine, choose: vChoose, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: vNajdorf, najline: vWhiteLine, evans: vEvans, vienna: vVienna, evansline: vWhiteLine, viennaline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: () => vPuzzles('tactics'), tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => swapTo('#train'), structure: (a, b) => structUI().route(startsStruct(a, b), b), slow: () => SLOW.run() };
+  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, weekly: vWeekly, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, qg: () => vTree(TREES.qg), qgline: vWhiteLine, kid: () => vTree(TREES.kid), kidline: vWhiteLine, choose: vChoose, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: vNajdorf, najline: vWhiteLine, evans: vEvans, vienna: vVienna, evansline: vWhiteLine, viennaline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: () => vPuzzles('tactics'), tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, first: vFirst, addgame: vAddGame, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => swapTo('#train'), structure: (a, b) => structUI().route(startsStruct(a, b), b), slow: () => SLOW.run() };
   Object.assign(views, PERSON.views);
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'evans', 'evansline', 'vienna', 'viennaline', 'qg', 'qgline', 'kid', 'kidline', 'choose', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
   else if ((name === 'evans' || name === 'vienna') ? !mayGambit() || TREES[name].notHis : (name === 'evansline' || name === 'viennaline') && TREES[name.slice(0, -4)].off) swapTo('#openings'); // (a gambit not started has its own page with the Start button, and no line pages)
@@ -1838,7 +1917,7 @@ function routeIdle() {
   if (!routed || inSession || S.guard) return; // (not before the start draws the first screen: it has the data then)
   if (SPLIT && SPLIT.hash === curHash()) return deskRefreshSoon(); // a computer's list beside its detail: the list alone, in place
   // (nor the roast: a redraw starts its cards over and counts another opening)
-  if (view.querySelector('.roast, .topbar, .t2[data-page="opening"], .t2[data-page^="settings"], .t2[data-page="import"]')) return; // (nor a page he types in, or an opening's: a redraw would lose his place)
+  if (view.querySelector('.roast, .topbar, .t2[data-page="opening"], .t2[data-page^="settings"], .t2[data-page="import"], .t2[data-page="first"]')) return; // (nor a page he types in, or an opening's: a redraw would lose his place)
   // (he may be reading down the list: the same place and the same folds, not the top of a page shut again)
   route(undefined, { y: window.scrollY, folds: foldsNow() });
 }
@@ -2167,9 +2246,9 @@ function oldGameToReview() {
   return g && beforeProfile(g) && S.imported.has(g.id) && !g.pending && S.cls[g.id] && !PL.reviewsItself(g) && !(S.reviews[g.id] && S.reviews[g.id].done) ? g : null;
 }
 // one real rook ending a day in the Endgames block (learning review, finding 11): while one is left that he has not passed
-const rookToday = () => (daily().rookend || daily().rookSkip || (ROOKEND && rookNext(ROOKEND, new Set(S.meta.rookDone || [])) < 0) ? 0 : 1);
+const rookToday = () => (daily().rookend || daily().rookSkip || (newcomer() && lessonLv() < 1500) || (ROOKEND && rookNext(ROOKEND, new Set(S.meta.rookDone || [])) < 0) ? 0 : 1);
 // the placement test (docs/specs/2026-12-19-today-plan.md D3 (8)): once, while 5 or more lessons of puzzles are untouched
-const placeNow = () => (S.meta.placeDone || !S.games.length ? [] : PL.placeLessons(LESSONS, lessonItem));
+const placeNow = () => (S.meta.placeDone || !S.games.length ? [] : PL.placeLessons(newcomer() ? LESSONS.filter(L => LL.listed(L.id, lessonLv())) : LESSONS, lessonItem));
 const newLessonsN = () => LESSONS.filter(L => !lessonItem(L) && !L.calc).length;
 const prepLine = (n, d) => (n === 1 ? (d == null ? 'Prep: one new move today' : `Prep: one new move today (game in ${d} days)`)
   : d == null ? `Prep: ${n} new today` : `Prep: ${n} new today (game in ${d} days)`);
@@ -2238,6 +2317,7 @@ function dayState() {
       ...(hasRep() ? [{ id: 'cards', kind: 'card', n: oD, act: 'cards' }] : []), ...(sparSc ? [{ id: 'spar', kind: 'spar', n: 3, act: 'spar' }] : []),
       ...(hasRep() ? [{ id: 'new', kind: 'newmove', n: newT ? treeBudget(newT).left : 0, act: 'learn', tree: newT ? newT.key : '' }] : [])],
   };
+  for (const k in queues) queues[k] = queues[k].filter(x => x.id === 'rookend' || !spared(x.id)); // (a newcomer's day holds none of the drills spared; its rook ending goes by level, rookToday)
   const wk = weekNow(); if (wk && wk.entry) queues.lesson.unshift(wk.entry);
   goalFirst(queues, S.meta.weekGoal, weekKey()); // Your week's focus (js/weekly.js)
   const mustAll = must.map(x => { const [block, kind, mult] = MUST_AT[x.task.spar ? 'opspar' : x.key.startsWith('op:') ? 'op' : x.key] || ['tactics', 'puzzle', 1], todo = Math.max(0, x.task.target - focusDone(x)); return { x, id: 'must:' + x.key, block, kind, mult, n: todo * mult, todo, act: 'fz:' + x.key, label: x.task.label }; });
@@ -2394,11 +2474,57 @@ async function todaySlices(run, sid, waiting = '.t2[data-page=today]', draw = vT
   await turn(); if (left()) return; // (the last slice and the drawing: two tasks)
   const y = window.scrollY; draw(); window.scrollTo(0, y);
 }
+/* ---------- a newcomer's first game (docs/specs/2027-01-01-first-run.md) ---------- */
+const spared = name => LITE.spares(S.meta, hasProgress(), name); // what a newcomer does not meet (js/lite.js: the one list)
+const newcomer = () => LITE.isNew(S.meta, hasProgress());
+const myOwnGames = () => S.games.filter(g => !g.coach && !g.otb && !g.pending);
+// the newest game of his that can be reviewed, once no newer one is still being read
+function firstGame() {
+  const g = myOwnGames().filter(x => !PL.reviewsItself(x)).sort((a, b) => b.end - a.end)[0];
+  if (!g) return null;
+  const newer = x => !!x && !x.coach && x.end > g.end;
+  return S.queue.some(newer) || newer(S.sync.cur) ? null : g;
+}
+// Today leads with it until a first game is reviewed, for three days at most
+function firstToShow() {
+  if (!newcomer() || !S.meta.madeAt || Date.now() - S.meta.madeAt > 3 * DAY || Object.values(S.reviews).some(r => r.done || r.km)) return null;
+  return firstGame();
+}
+function openFirst(g) { S.firstReview = ridOf(g.id); go('game-' + ridOf(g.id)); }
+function firstState() {
+  const Y = S.sync;
+  if (firstGame()) return { kind: 'ready' };
+  if (Y.err && S.queue.length && !Y.running) return { kind: 'failed', error: 'The analysis stopped.' };
+  if (Y.cur || S.queue.length) return { kind: 'analysing', pct: Y.pct, move: Y.line && Y.line.move, of: Y.line && Y.line.of };
+  if (Y.fetching) return { kind: 'getting', site: SITE_NAME[chkSite()] };
+  if (myOwnGames().length) return { kind: 'short' };
+  if (Y.fetchErr) return { kind: 'failed', error: failText(Y.fetchErr) };
+  if (chkGet().at) return { kind: 'none', names: [fromSite('chesscom') && USER, fromSite('lichess') && liUser()].filter(Boolean).join(', ') };
+  return { kind: 'getting', site: SITE_NAME[chkSite()] };
+}
+function vFirst() {
+  if (!configured()) return vWelcome();
+  if (noOnline()) return mountBoardStart({ view, ask: !!S.meta.unrated, go,
+    pick: lv => { S.meta.selfRating = lv; delete S.meta.unrated; delete S.meta.coachWeak; delete S.meta.coachWindow; saveMeta(); } });
+  const seen = new Set(), sid = SID;
+  const next = async () => {
+    try {
+      await PZ.load(); const lv = myLevel() || NEW_LEVEL; if (lv <= 1150) await PZ.loadExtra('low'); // (the easier puzzles, as a drill at this level takes them)
+      const [p] = PZ.pick({ list: PZ.allPuzzles().filter(x => x.moves.length <= 4), n: 1, target: lv, spread: 100, seen }); if (p) seen.add(p.id);
+      return sid === SID ? p || null : null;
+    } catch (e) { return null; } // (no puzzle file: the screen does without)
+  };
+  mountFirst({ view, state: firstState, pz: { Board, next, sfx }, go,
+    review: () => { const g = firstGame(); if (g) openFirst(g); },
+    retry: () => { S.sync.err = null; chkSet({ tried: 0 }); fetchNew({ force: true }).then(() => pumpQueue()).catch(() => {}); pumpQueue(); } });
+  pumpQueue();
+}
 const todayNotices = () => {
+  const first = !!firstToShow(); // (one thing at a time: the banners wait for the first review)
   const legacy = S.meta.legacy && !S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size;
   return `${syncPill()}${chkLine()}${firstGetLine()}${legacy ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
-    ${!S.meta.introDone && introReady() ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
-    ${offerWeek({ games: weekPool(), seen: S.meta.weekSeen, now: Date.now(), since: S.meta.madeAt }) ? weekOffer() : ''}
+    ${!first && !S.meta.introDone && introReady() ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
+    ${!first && offerWeek({ games: weekPool(), seen: S.meta.weekSeen, now: Date.now(), since: S.meta.madeAt }) ? weekOffer() : ''}
     ${needsPicker(PREF) && !firstDay() ? '<a class="t2week" id="lookoffer" href="#today"><span>Pick your look</span><span data-notr aria-hidden="true">›</span></a>' : ''}`;
 };
 const wireNotices = () => { if ($('#lookoffer')) $('#lookoffer').onclick = e => { e.preventDefault(); showLookPicker(); }; if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; } };
@@ -2419,13 +2545,16 @@ function vToday() {
   }
   caroCheckGames(); surScanOnce(); if (!ROOKEND) loadRookEnd().catch(() => {});
   const { D, X } = dayState();
+  const first = firstToShow();
+  if (first && D.next.kind === 'learn') D.five.offer = false; // (one quiet button: "Learn first")
+  if (first) D.next = { kind: 'review', label: 'Review your last game', head: 'Your last game is ready', why: 'find where it turned while you remember it.', game: { rid: ridOf(first.id) }, card: false, later: D.next.kind === 'learn' ? D.next : D.next.later };
   if (firstDay() && (D.five.done || D.steps.some(s => s.done))) rankCheck(true);
   const notices = todayNotices();
   const wk = weekNow();
-  view.innerHTML = todayHtml(D, { notices, alone: noOnline(), learned: learnedDays(), yesterday: yesterdayLine(), week: wk, focus: wk ? wk.title : X.must[0] ? X.must[0].title : '', stopped: X.gate.why === 'stop', until: X.gate.why === 'break' ? new Date(X.breakUntil).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }) : '', tc: fmtTc(myTc()), profileLabel: trNow('Profile') });
+  view.innerHTML = todayHtml(D, { newcomer: !!S.meta.simple, notices, alone: noOnline(), learned: learnedDays(), yesterday: yesterdayLine(), week: wk, focus: wk ? wk.title : X.must[0] ? X.must[0].title : '', stopped: X.gate.why === 'stop', until: X.gate.why === 'break' ? new Date(X.breakUntil).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }) : '', tc: fmtTc(myTc()), profileLabel: trNow('Profile') });
   wireNotices();
   // "Learn first" is kept for the day, across a reload (two stamps: daily counters merge by max); the main button, the game, ends it
-  $('#daygo').onclick = () => { if (D.next.later && daily().learnFirst) { daily().playFirst = Date.now(); saveMeta(); } dayAct(D.next, X); };
+  $('#daygo').onclick = () => { if (first) S.firstReview = ridOf(first.id); if (D.next.later && daily().learnFirst) { daily().playFirst = Date.now(); saveMeta(); } dayAct(D.next, X); };
   if ($('#dayfive')) $('#dayfive').onclick = () => { const dl = daily(); dl.five = Date.now(); dl.fiveFrom = itemsToday(dl); saveMeta(); vToday(); };
   if ($('#daylater')) $('#daylater').onclick = () => { daily().learnFirst = Date.now(); saveMeta(); dayAct(D.next.later, X); };
   if ($('#dayfull')) $('#dayfull').onclick = () => { daily().full = Date.now(); saveMeta(); vToday(); };
@@ -2593,19 +2722,30 @@ const speedsHtml = () => (S.meta.gamesPick ? rapidOnlyHtml() : '<p class="note" 
 const rapidGame = g => (LI.isLi(g) ? ['rapid', 'classical'].includes(LI.speedOf(...String(g.tc).split('+'))) : wantGame(g.tc));
 const siteGames = () => [...S.games, ...S.queue].filter(g => !g.otb); // the games a site brought (not the ones typed by hand)
 const blitzUsedHtml = () => (S.meta.autoBlitz && isBlitz() && siteGames().length && !siteGames().some(rapidGame) ? '<p class="note" id="blitzused">No recent rapid games found, so your blitz games are used.</p>' : '');
-function vGames() {
+function vGames(sub, color, slug) {
+  if (sub === 'opening') return vGamesOpening(color, slug);
+  if (sub === 'practise') return vGamesPractise(color, slug);
   const F = S.gameFilter || 'all', q = S.gameQ || '', panel = !!S.gamePanel || F !== 'all' || !!q;
   const wait = lastGameUnreviewed() || oldGameToReview();
   const keep = g => { const f = S.gameFilter || 'all', score = S.cls[g.id].score; return f === 'all' || (f === 'loss' && score === 0) || (f === 'unrev' && score === 0 && S.imported.has(g.id) && asksReview(g, wait)) || (f === 'bl' && nBl(g) > 0); };
   const opening = g => openingName(g, S.openings);
-  const list = () => gameList(GU.searchGames(withCoach(S.games, S.coachGames).filter(keep), S.gameQ, opening), S.gameShown || GU.PAGE, wait);
-  view.innerHTML = GU.gamesHtml({ notices: `${otbGoneHtml()}${syncPill()}${chkLine()}${blitzUsedHtml()}${fpTodayHtml()}`, review: wait && { rid: wait.rid, opp: oppName(wait.opp) }, f: F, q, qLabel: trNow('Opponent or opening'), panel, list: list(), empty: !S.games.length, alone: noOnline(), analysing: !!S.queue.length && !S.sync.err,
+  const list = () => (gamesView() === 'opening' ? openingsList(GU.searchGames(S.games.filter(keep), S.gameQ, opening))
+    : gameList(GU.searchGames(withCoach(S.games, S.coachGames).filter(keep), S.gameQ, opening), S.gameShown || GU.PAGE, wait));
+  view.innerHTML = GU.gamesHtml({ view: gamesView(), notices: `${otbGoneHtml()}${syncPill()}${chkLine()}${blitzUsedHtml()}${fpTodayHtml()}`, review: wait && { rid: wait.rid, opp: oppName(wait.opp) }, f: F, q, qLabel: trNow('Opponent or opening'), panel, list: list(), empty: !S.games.length, alone: noOnline(), analysing: !!S.queue.length && !S.sync.err,
     hint: !isBlitz() && LI.sitesOf(S.meta).some(k => (k === 'lichess' ? liUser() : USER)) ? speedsHtml() : '', profileLabel: trNow('Profile') });
   // (the handlers hold the page's own element: on a computer the list is moved beside a game)
   const root = view.querySelector('[data-page="games"]'), $r = sel => root.querySelector(sel);
-  const redraw = () => { $r('#glist').innerHTML = list(); wireMore(); if (SPLIT && SPLIT.aside.contains(root)) deskMark(SPLIT.aside); };
+  addGameEntry(root);
+  const redraw = () => { $r('#glist').innerHTML = list(); wireMore(); wireOpFolds($r('#glist')); if (SPLIT && SPLIT.aside.contains(root)) deskMark(SPLIT.aside); };
   const wireMore = () => { const m = $r('#gmore'); if (m) m.onclick = () => { S.gameShown = (S.gameShown || GU.PAGE) + GU.PAGE; redraw(); }; };
-  wireMore();
+  wireMore(); wireOpFolds($r('#glist'));
+  for (const b of root.querySelectorAll('#gview [data-v]')) b.onclick = () => {
+    sharePref.set('gamesView', b.dataset.v);
+    for (const c of root.querySelectorAll('#gview [data-v]')) { c.classList.toggle('on', c === b); c.setAttribute('aria-pressed', String(c === b)); }
+    redraw();
+  };
+  // a game with no opening name of its own is named from data/openings.json: the list again when it has come
+  if (gamesView() === 'opening' && !S.openings && BO.needsOpenings(S.games)) loadOpenings().then(() => { if (S.openings && root.isConnected) redraw(); });
   // (on a computer the list sits beside a game: both again, the focus back on the chip so Enter stays the chip's, never the summary's primary)
   fpTodayWire();
   { const b = $r('#otbundo'); if (b) b.onclick = undoDelete; }
@@ -2620,12 +2760,26 @@ function vGames() {
   for (const b of root.querySelectorAll('#gf [data-f]')) b.onclick = () => { S.gameFilter = b.dataset.f; S.gameShown = 0; if (!SPLIT) return vGames(); route(); const c = document.querySelector(`.dsk-list #gf [data-f="${CSS.escape(b.dataset.f)}"]`); if (c) c.focus({ preventScroll: true }); };
 }
 
+// "Add a game you played" (js/addgameui.js), on Games for a newcomer and for whoever plays no games online
+function addGameEntry(root) {
+  if (!(newcomer() || noOnline())) return;
+  const main = noOnline() && !root.querySelector('.t2main');
+  root.querySelector('.t2head').insertAdjacentHTML('afterend', main ? '<div class="p5act"><button type="button" class="t2main" id="gadd" data-key="enter">Add a game you played</button></div>'
+    : GU.listHtml([GU.rowHtml({ href: '#addgame', attrs: 'id="gadd"', title: 'Add a game you played', sub: '<span>Played on a real board</span>' })]));
+  if (main) root.querySelector('#gadd').onclick = () => go('addgame');
+}
+function vAddGame() {
+  if (!configured()) return vWelcome();
+  board = mountAddGame({ view, bar: topbar('Add a game you played', { close: 'games' }), Board, sfx,
+    review: ucis => sideSheet(view, { color: 'w', end: certainEnd(ucis), onReview: o => { forgetAdded(); S.firstReview = ridOf(makeGame({ ucis, color: o.color, outcome: o.outcome, now: 0 }).id); reviewTyped(ucis, o.color, o.outcome, o.opp, o.day, newcomer() ? '' : '-full'); } }) }); // (a newcomer goes through it: the review's own questions)
+}
+
 /* ---- games typed on the analysis board (js/otb.js): made into one of his games, and removed again (only these can be) ---- */
 // A typed game he deleted, on this device or another (the mark is in the settings, js/otb.js): not shown, and not written again
-const typedGone = id => isDeleted(S.meta, id);
+const typedGone = id => isDeleted(S.meta, id) || isWrong(S.meta, id); // (or brought by a wrong name and removed, js/whois.js)
 store.refuseWrites((coll, id) => (coll === 'games' || coll === 'reviews') && typedGone(id));
 function markTyped(id, off) { markDeleted(S.meta, id, off); saveMeta(); }
-function reviewTyped(ucis, color, outcome, opp, day) {
+function reviewTyped(ucis, color, outcome, opp, day, page = '-full') {
   const same = sameTyped([...S.games, ...S.coachGames, ...S.queue], ucis, color);
   if (same) return go(`game-${ridOf(same.id)}-full`);
   const g = makeGame({ ucis, color, outcome, opp, now: playedAt(day, Date.now()) });
@@ -2635,7 +2789,7 @@ function reviewTyped(ucis, color, outcome, opp, day) {
   // No site can bring it again, so this device keeps it until it is analysed, through a reload too. It goes to the database the way any waiting game
   // does (enqueue: savePending), which never replaces a finished copy: another device may have typed and analysed it already
   store.keepWaiting(g);
-  enqueue([g]); go(`game-${ridOf(g.id)}-full`);
+  enqueue([g]); go(`game-${ridOf(g.id)}${page}`);
 }
 // the review's address while the game is still being analysed: how far it is (pumpQueue draws the review here when it is in)
 function vGameWait(q) {
@@ -2656,7 +2810,7 @@ function forgetTyped(id) {
 }
 // what another device deleted meanwhile
 function dropDeleted() {
-  for (const id of Object.keys(S.meta.otbDel || {})) if (typedGone(id) && (S.byId[id] || S.queue.some(x => x.id === id))) forgetTyped(id);
+  for (const id of Object.keys({ ...S.meta.otbDel, ...S.meta.wrongDel })) if (typedGone(id) && (S.byId[id] || S.queue.some(x => x.id === id))) forgetTyped(id);
 }
 // Removed here and marked, so that a device that still holds it does not bring it back. Kept until the next delete or reload, for Undo.
 function deleteTyped(g) {
@@ -2690,7 +2844,7 @@ const coachNote = c => `<span>${coachKind(c)}</span>${c.full ? ' · <span>Full s
 const coachSub = g => (g.coach.clock ? `<span data-notr>${esc(fmtTc(g.coach.clock))}</span>` : `<span>${coachKind(g.coach)}</span>`);
 
 // A list of games by day, `shown` of them (Games; a structure's "Your games with it"). `wait`: the game that waits for review.
-function gameList(games, shown, wait = lastGameUnreviewed()) {
+function gameList(games, shown, wait = lastGameUnreviewed(), moreId = 'gmore') {
   const today = localDate(), yest = addDays(today, -1);
   const dayName = d => d === today ? '<span>Today</span>' : d === yest ? '<span>Yesterday</span>' : `<span data-notr>${shortDateL(new Date(d + 'T12:00').getTime())}</span>`; // the date stays as the phone writes it
   const row = g => {
@@ -2699,7 +2853,158 @@ function gameList(games, shown, wait = lastGameUnreviewed()) {
     return GU.gameRow({ rid: g.rid, res: r + (voidRes(g) ? ' void' : ''), letter: wld(r), opp: gameOpp(g), elo: g.oppElo, color: g.color, otb: g.otb && !g.coach, note: g.coach ? coachNote(g.coach) : '', tc: blitzOf(g) ? fmtTc(g.tc) : '', opening: GU.shortOpening(openingName(g, S.openings)), status, badge: fpBadge(g) });
   };
   const { groups, more } = GU.byDay(games, shown, g => localDate(g.end * 1000));
-  return GU.daysHtml({ empty: !S.games.length && !S.coachGames.length, more, days: groups.map(G => { const t = FP.tally(G.all.filter(g => !g.coach), scoreG, voidRes); return { name: dayName(G.d), n: t.n, pts: t.pts, rows: G.gs.map(row) }; }) }); // (a day's score is of real games only)
+  return GU.daysHtml({ empty: !S.games.length && !S.coachGames.length, more, moreId, days: groups.map(G => { const t = FP.tally(G.all.filter(g => !g.coach), scoreG, voidRes); return { name: dayName(G.d), n: t.n, pts: t.pts, rows: G.gs.map(row) }; }) }); // (a day's score is of real games only)
+}
+
+/* ---- Games by opening (docs/specs/2027-01-01-games-by-opening.md; the numbers: js/byopening.js, the HTML: js/gamesui.js) ---- */
+const gamesView = () => (PREF.gamesView === 'opening' ? 'opening' : 'day'); // the last one he chose on this device
+const tallyOpts = () => ({ openings: S.openings, scoreOf: scoreG, isVoid: voidRes });
+const opHref = r => `#games-opening-${r.color}-${r.slug}`;
+// the list's rows. With a result filter on ("Losses") a score would say nothing: the counts alone. The one sentence is of all his games only.
+function openingsList(games) {
+  const filtered = !!S.gameFilter && S.gameFilter !== 'all', rows = BO.rowsOf(games, tallyOpts());
+  const row = r => ({ href: opHref(r), name: r.name, n: r.n, w: r.w, d: r.d, l: r.l, counted: r.counted, pct: filtered ? null : r.pct, few: r.counted < BO.SURE_N });
+  const v = !filtered && !S.gameQ && BO.verdict(rows), said = r => ({ name: r.name, color: r.color, pct: r.pct, n: r.counted });
+  const sides = ['w', 'b'].map(color => {
+    const mine = rows.filter(r => r.color === color), { shown, other } = BO.splitRows(mine);
+    return { color, n: mine.reduce((a, r) => a + r.n, 0), rows: shown.map(row), other: other.map(row), open: S.opFold.has(color) };
+  }).filter(s => s.n);
+  return GU.openingsListHtml({ empty: !S.games.length, say: v ? { best: said(v.best), worst: said(v.worst) } : null, sides });
+}
+// a fold he opened stays open when the page is drawn again (Back from an opening's page)
+const wireOpFolds = el => { for (const d of el.querySelectorAll('details.p5fold')) d.addEventListener('toggle', () => { if (d.isConnected) S.opFold[d.open ? 'add' : 'delete'](d.dataset.k); }); };
+// an active tree of that colour whose lines end in this opening (the one with the most such lines), else what the app can start him on
+const LINE_OPENINGS = new WeakMap(); // by a tree's list of lines: the openings its lines end in
+function treeOpenings(T) {
+  let m = LINE_OPENINGS.get(T.P);
+  if (!m) {
+    m = new Map();
+    for (const L of T.P) { let k = null; try { k = BO.infoOfName(openingName({ san: L.moves.split(' '), uci: [] }, S.openings)).key; } catch (e) { continue; } m.set(k, (m.get(k) || 0) + 1); }
+    if (S.openings) LINE_OPENINGS.set(T.P, m);
+  }
+  return m;
+}
+// a starter player's choices by the opening they teach (js/starter.js CHOICES, PICKS)
+const PICK_OPENINGS = { w: { 'italian game': 'starter-w', 'queens gambit': 'starter-qg' }, b: { 'sicilian defense': 'starter-sic', 'kings indian defense': 'starter-kid', 'queens gambit declined': 'starter-d' } };
+function openingLink(color, key) {
+  if (!hasRep() || !S.openings) return null;
+  const has = T => T.side === color && (treeOpenings(T).get(key) || 0);
+  const T = activeTrees().filter(has).sort((a, b) => has(b) - has(a))[0];
+  if (T) return { href: '#' + T.route, title: 'Study this opening', name: T.name };
+  const G = mayGambit() && RC.GAMBITS.map(k => TREES[k]).find(t => t.off && !t.notHis && RC.gambitListed(S.meta.gambits, t.key) && has(t));
+  if (G) return { href: '#' + G.route, title: 'Learn it', name: G.name };
+  if (!SR.useStarter(S.meta)) return null;
+  const id = PICK_OPENINGS[color][key === 'queens gambit' && color === 'b' ? 'queens gambit declined' : key];
+  const c = SR.chosen(S.meta.gambits), pick = id && ![...c.w, c.e4, c.d].includes(id) && PICKS.flatMap(g => g.choices).find(x => x[0] === id);
+  return pick ? { href: '#choose', title: 'Learn it', name: pick[1] } : null;
+}
+// the label codes of a game for the slip: the ones kept with it, else made now (about 15-50 ms, once)
+const codeOf = g => (labmOk(g) ? S.labm[g.id].c : compactLabels(labelsOf(g)));
+const openingGames = (color, slug) => S.games.filter(g => g.color === color && BO.infoOf(g, S.openings).slug === slug).sort((a, b) => b.end - a.end);
+const SLIPS = new Map(); // by opening: { sig, list } (the repeated slips; a Back to the page is at once)
+const slipsSig = games => games.map(g => `${g.id}:${g.ev.filter(Boolean).length}:${labmOk(g) ? S.labm[g.id].c.slice(0, BO.SLIP_PLIES) : ''}`).join();
+const slipsKept = (page, sig) => { const k = SLIPS.get(page); return k && k.sig === sig ? k.list : null; };
+// A repeated slip as an exercise of Missed positions (the deck): the game and move that carry it, by the deck's own rule for its positions (a
+// costly move that shows on the board, positionCandidates). One card a moment (ownerOf): a moment another drill already holds is asked here
+// and left to that drill's schedule. -> { g, e, card (the deck id, or null) } or null
+function practiceOf(slip) {
+  const eventAt = h => !h.g.early && S.cls[h.g.id].events.find(x => x.ply === h.p);
+  const id = h => DECK_IDS.pos(h.g.id, h.p);
+  const carded = slip.hits.find(h => S.deck[id(h)] && eventAt(h));
+  if (carded) return { g: carded.g, e: eventAt(carded), card: id(carded) };
+  const h = slip.hits.find(x => { const e = eventAt(x); return e && counted(e) && e.visible; });
+  if (!h) return null;
+  const held = slip.hits.some(x => ['thr', 'bc', 'pun', 'ref'].some(k => deckHas(DECK_IDS[k](x.g.id, x.p))));
+  return { g: h.g, e: eventAt(h), card: held ? null : id(h) };
+}
+// what of the slips can be practised: 'this' (the one on the page is among them), 'others', or null
+const practiseKind = slips => (practiceOf(slips[0]) ? 'this' : slips.some(practiceOf) ? 'others' : null);
+function vGamesOpening(color, slug, { waited = false } = {}) {
+  // names for the games that have none, and the lines' openings for the link: data/openings.json first (once: without it the page still draws)
+  if (!S.openings && !waited) {
+    view.innerHTML = motion.skeleton('lesson');
+    const sid = SID;
+    return loadOpenings().then(() => { if (sid === SID) vGamesOpening(color, slug, { waited: true }); });
+  }
+  const games = openingGames(color, slug);
+  if (!games.length) return swapTo('#games');
+  const info = BO.infoOf(games[0], S.openings), sum = BO.tally(games, scoreG, voidRes), out = BO.outOfOpening(games);
+  const page = `${color}-${slug}`, sig = slipsSig(games);
+  let slips = slipsKept(page, sig);
+  // worked out here and now while that takes no time to speak of, else in slices with the rest of the page drawn
+  if (!slips && games.length <= 300 && games.every(labmOk)) SLIPS.set(page, { sig, list: slips = BO.repeatedSlips(games, codeOf) });
+  const numbered = (p, san) => `${Math.floor(p / 2) + 1}${p % 2 ? '...' : '.'}${san}`;
+  const slipView = list => {
+    if (!list) return 'wait';
+    const s = list[0];
+    return s ? { count: s.count, move: numbered(s.ply, s.san), best: numbered(s.ply, s.bestSan), practise: practiseKind(list) } : null;
+  };
+  const shownNow = () => (S.opShown && S.opShown.page === page ? S.opShown.n : GU.PAGE);
+  const list = () => gameList(games, shownNow(), lastGameUnreviewed() || oldGameToReview(), 'opmoregames');
+  view.innerHTML = GU.openingPageHtml({ color, name: info.name, backLabel: trNow('Back'), sum, few: sum.counted < BO.SURE_N, sure: BO.SURE_N,
+    out: out && { state: BO.outState(out.cp), pawns: BO.pawns(out.cp), n: out.n }, slip: GU.slipHtml(slipView(slips)),
+    link: openingLink(color, info.key), variations: BO.variationsOf(games, tallyOpts()), otherOpen: S.opFold.has('vars'), games: list() });
+  const root = view.querySelector('[data-page="gamesopening"]'), $r = sel => root.querySelector(sel);
+  wireBackTo('games'); wireOpFolds(root);
+  const wireMore = () => { const m = $r('#opmoregames'); if (m) m.onclick = () => { S.opShown = { page, n: shownNow() + GU.PAGE }; $r('#opglist').innerHTML = list(); wireMore(); }; };
+  wireMore();
+  const wireSlip = found => {
+    const s = found[0];
+    if (!s) return;
+    const see = () => openAnalysis(s.game.startFen || ANA_START, color, `games-opening-${page}`, { moves: s.game.uci, ply: s.ply, src: s.game.rid });
+    board = new Board($r('#opboard'), { fen: s.fen, orientation: color });
+    board.arrow(s.uci, 'bad'); board.arrow(s.best, 'good');
+    $r('#opboard').onclick = see; $r('#opsee').onclick = see;
+    const p = $r('#p5go'); if (p) p.onclick = () => go(`games-practise-${page}`);
+  };
+  if (slips) return wireSlip(slips);
+  const sid = SID;
+  (async () => {
+    const found = await BO.repeatedSlipsAsync(games, codeOf, slicer());
+    SLIPS.set(page, { sig, list: found });
+    if (sid !== SID || !root.isConnected) return;
+    $r('#opslip').innerHTML = GU.slipHtml(slipView(found)); wireSlip(found);
+  })();
+}
+// "Practise this": the opening's repeated slips, the most frequent first, on the screen of Missed positions (fixScreen). A position comes back
+// for review as the deck's do: its card is made at the first answer.
+function vGamesPractise(color, slug, { waited = false } = {}) {
+  if (!S.openings && !waited && BO.needsOpenings(S.games)) { const sid = SID; return loadOpenings().then(() => { if (sid === SID) vGamesPractise(color, slug, { waited: true }); }); }
+  const back = `games-opening-${color}-${slug}`;
+  const games = openingGames(color, slug), page = `${color}-${slug}`, sig = slipsSig(games);
+  const found = slipsKept(page, sig) || BO.repeatedSlips(games, codeOf);
+  SLIPS.set(page, { sig, list: found });
+  const queue = found.map(practiceOf).filter(Boolean);
+  if (!queue.length) return swapTo('#' + back); // (a reload, or nothing left to ask)
+  paceStart('position', queue.length);
+  let i = 0, right = 0, answered = 0;
+  paceCount(() => answered);
+  const leave = () => (S.navDepth > 0 ? history.back() : swapTo('#' + back));
+  const next = () => {
+    cleanup();
+    if (i >= queue.length) {
+      resultScreen('Practise', back, `${right} of ${queue.length} found first time`,
+        queue.some(x => x.card) ? '<p>These positions come back for review in Missed positions.</p>' : '', '<button type="button" id="opdone">Done</button>');
+      $('#opdone').onclick = leave;
+      return;
+    }
+    const { g, e, card } = queue[i];
+    const grd = ok => {
+      answered++; if (ok) { right++; addXP(10); }
+      if (card) {
+        const had = S.deck[card], item = had || { id: card, kind: 'pos', gameId: g.id, ply: e.ply, due: localDate(), step: -1, reps: 0, lapses: 0 };
+        S.deck[card] = item;
+        // (a card not due yet: a right answer ahead of its day does not push it further off; a wrong one starts it over)
+        if (!had || !ok || item.due <= localDate()) grade(item, ok);
+      }
+      paceTick();
+    };
+    fixScreen(g, e, fensOf(g), {
+      mode: 'deck', head: topbar('Practise', { sub: `From your game against ${oppName(g.opp)}`, cnt: `${i + 1} / ${queue.length}`, pct: i / queue.length * 100, close: back }),
+      onGraded: grd, onDone: () => { i++; next(); },
+    });
+  };
+  next();
 }
 
 /* ---- the review (docs/specs/2026-12-16-game-review.md, lane R): the summary of a game, then the game move by move ---- */
@@ -2763,6 +3068,7 @@ function rvGraphHook(el, N, { down: onDown, move: onMove, up: onUp, cancel: onCa
 function vGame(rid, plyArg, { preview = false } = {}) {
   const g = S.byRid[rid]; if (!g) { const q = S.queue.find(x => x.otb && ridOf(x.id) === rid); return q ? vGameWait(q) : go('games'); }
   const id = g.id; S.lastGame = rid;
+  holdGame(id);
   const sid = SID, fens = fensOf(g), N = g.san.length, me = g.color;
   let c = S.cls[id];
   const rev = S.reviews[id] || { id, flags: {}, done: false };
@@ -2865,7 +3171,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const kmRow = e => `<button type="button" class="item" data-p="${e.ply}"><span>${lbIcon(e.label, '', e.ply)} <b>${esc(moveLabel(e.ply))}</b> <small>${esc(LABEL_EN[e.label])}</small><br><small>${Math.round(e.wb)}% → ${Math.round(e.wa)}%</small></span></button>`;
     const kmHtml = !km.length ? '<p id="rv-key">No mistakes worth flagging in this game.</p>'
       : `<div id="rv-key"><div class="list">${(ko.top.length ? ko.top : ko.rest).map(kmRow).join('')}</div>${ko.top.length && ko.rest.length ? `<p class="note rvkrest">${esc(RT.kmRest)}</p><div class="list">${ko.rest.map(kmRow).join('')}</div>` : ''}</div>`;
-    const cr = caroMatch(g);
+    const cm = caroMatch(g), cr = cm && yourLine(cm.T, cm.P) ? cm : null;
     const op = cr ? `<div class="helpbox ${cr.who === 'me' ? 'warn' : ''}"><p><b><span>${esc(cr.T.name)}</span>: <span>${esc(cr.who === 'end' ? cr.P.name : (cr.P.group || cr.P.name).replace('The start, and the', 'the'))}</span></b></p><p>${cr.who === 'end' ? (cr.short ? 'The game ended while you were still inside your line.' : 'You followed your line to its end.') : cr.who === 'me' ? `You left your line here: ${esc(plyLabel(cr.L, cr.played))} (your line: ${esc(plyLabel(cr.L, cr.book))}).${pieceItem(cr.P) ? " That move is back in your reviews today." : ''}` : `He left your line with ${esc(plyLabel(cr.L, cr.played))}: a move your tree doesn't cover yet.`}</p><p><a href="#${cr.T.line}-${cr.P.id}">Open the line</a></p></div>` : '';
     const turn = c.score < 1 && ev.length ? ev.slice().sort((a, b) => b.drop - a.drop)[0] : null;
     const first = km.find(stopsAt) || km[0];
@@ -3568,6 +3874,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     // the key moments are a session on the start's own address: Back from one is the start (or Games, where its preview stands beside the list)
     enter: enterSession, sicilian: hasSicilian, go,
     leave: () => {
+      if (S.firstReview === rid) { S.firstReview = null; return go('today'); } // (a newcomer's first review: Done leads to Today)
       const sess = inSession === location.hash, on = location.hash.startsWith('#game-');
       if (sess && on && S.navDepth > 1) { inSession = null; return history.go(-2); } // (the session and the start under it)
       if (sess || !(S.navDepth > 0)) return go('games');
@@ -3638,6 +3945,7 @@ function vFix(rid, plyStr, mode = 'review') {
   const ply = +plyStr, fens = fensOf(g);
   const e = S.cls[id].events.find(x => x.ply === ply);
   if (!e) return go('game-' + rid);
+  holdGame(id);
   fixScreen(g, e, fens, { mode, head: topbar(`Move ${e.moveNo}: find better`, { sub: `Against ${oppName(g.opp)}`, close: S.introNext ? 'intro-4' : 'game-' + rid }),
     onDone: () => { if (S.introNext) { S.introNext = null; return go('intro-4'); } if (S.lastGame === rid) history.back(); else swapTo('#game-' + rid); } });
 }
@@ -4316,7 +4624,7 @@ function trainGroups() {
       { href: '#person', icon: 'swords', t: PBT.title, sub: PBT.rowSub },
       { href: '#analysis', icon: 'search', t: 'Analysis board', sub: 'Move freely, the coach explains' },
     ] },
-  ].map(g => ({ ...g, rows: g.rows.filter(Boolean) }));
+  ].map(g => ({ ...g, rows: g.rows.filter(r => r && !spared(r.href || r.act)) })).filter(g => g.rows.length);
 }
 const trRow = (x, color) => {
   const inner = `${ic(x.icon, color)}<span><b>${esc(x.t)}</b><br><small>${esc(x.sub)}</small></span>${x.right ? `<span class="tag">${esc(x.right)}</span>` : ''}`;
@@ -4347,7 +4655,7 @@ function vTrain() {
     { href: '#puzzles', t: 'Puzzles', sub: `Puzzle rating ${puzState().rating}` },
     { href: '#structure', t: 'Structures', sub: `${structNow().done} of ${SW.DAYS} done` },
     { href: '#endgames', t: 'Endgames', sub: `${ENDGAMES.filter(egItem).length} of ${ENDGAMES.length} lessons` },
-    { href: '#lessons', t: 'Lessons', sub: `${LESSONS.filter(lessonItem).length} of ${LESSONS.length} done` },
+    { href: '#lessons', t: 'Lessons', sub: `${LESSONS.filter(lessonItem).length} of ${newcomer() ? LESSONS.filter(L => lessonItem(L) || LL.listed(L.id, lessonLv())).length : LESSONS.length} done` },
     { href: '#play', t: 'Play the coach', sub: 'A full game that stops to explain your mistakes' },
   ] });
   if (wait) { S.autoNext = false; todaySlices(run, SID, '.p5[data-page=learn] [data-pending]', vTrain); return; }
@@ -4356,7 +4664,7 @@ function vTrain() {
 // Puzzles: the day's puzzle item when it is next, else puzzles; the drills in four folded groups (open: the one an old #tr- address asks for)
 function vPuzzles(open = '') {
   const G = trainGroups(), { X } = dayState(), n = LU.nextLearn(X.input()), mine = n && (n.part === 'warm' || n.part === 'tactics') ? n : null;
-  const folds = PUZZLE_GROUPS.map(k => G.find(g => g.k === k)).map(g => LU.foldHtml({ k: g.k, title: g.name, side: g.status, open: g.k === open || foldOpen(g.k, !open && g.k === 'tactics'), body: GU.listHtml(g.rows.map(LU.plainRow)) })).join('');
+  const folds = PUZZLE_GROUPS.map(k => G.find(g => g.k === k)).filter(Boolean).map(g => LU.foldHtml({ k: g.k, title: g.name, side: g.status, open: g.k === open || foldOpen(g.k, !open && g.k === 'tactics'), body: GU.listHtml(g.rows.map(LU.plainRow)) })).join('');
   underLearn({ page: 'puzzles', title: 'Puzzles', main: mine ? { label: mine.label, why: LU.reason(mine.why) } : { label: 'Start puzzles' }, body: folds });
   wireMain(mine ? () => dayAct(mine, X) : () => trainAct('mix'));
   for (const b of view.querySelectorAll('[data-act]')) b.onclick = () => trainAct(b.dataset.act);
@@ -4452,15 +4760,15 @@ function vOpenings() {
     <div class="list"><button type="button" class="item" id="ownimport"><span class="optext"><b>Bring your own lines</b><small>From a PGN file</small></span></button>${mine ? `<button type="button" class="item" id="ownlist"><span class="optext"><b>Your changes</b><small>${changesText(mine)}</small></span></button>` : ''}</div>
     ${resetRow(allTrees())}
     ${preps.length ? `<div class="list" id="prepcards">${preps.map(T => `<div data-prep="${T.key}"><a class="item" href="#${T.route}"><span class="optext"><b>${esc(T.name)}</b></span></a>${planSwitch(prepOn(T), `data-prep="${T.key}"`)}</div>`).join('')}</div>` : ''}
-    <div class="list">${trRow({ href: '#spar', icon: 'swords', t: SPT.title, sub: SPT.entrySub }, GC.openings)}${trRow({ href: '#surprise', icon: 'spark', t: 'Opening surprises', sub: 'Moves outside your lines' }, GC.openings)}</div>`;
-  view.innerHTML = openingsHtml({ choose: SR.useStarter(S.meta), profileLabel: trNow('Profile'), notices: resetNotice(allTrees()) + plines.map(t => `<p class="note pnote">${esc(t)}</p>`).join(''), ask, away, awayOpen: opOpen().has('tab:away'), rows, gambits, gambitsLater: weakCoach(knownLevel() ?? myLevel()), preps: coming, main, quiet, reason, more, moreOpen: opOpen().has('tab:more') });
+    <div class="list">${trRow({ href: '#spar', icon: 'swords', t: SPT.title, sub: SPT.entrySub }, GC.openings)}${spared('surprise') ? '' : trRow({ href: '#surprise', icon: 'spark', t: 'Opening surprises', sub: 'Moves outside your lines' }, GC.openings)}</div>`;
+  view.innerHTML = openingsHtml({ choose: SR.useStarter(S.meta), profileLabel: trNow('Profile'), notices: resetNotice(allTrees()) + plines.map(t => `<p class="note pnote">${esc(t)}</p>`).join(''), ask, away, awayOpen: opOpen().has('tab:away'), rows, gambits, gambitsLater: weakCoach(knownLevel() ?? myLevel()), preps: coming, main, quiet, reason, more, moreOpen: opOpen().has('tab:more'), scout: !spared('scout'), find: !spared('find') });
   keepOpen('tab');
   if ($('#opreset')) $('#opreset').onclick = () => resetSheet(allTrees().map(T => T.key));
   if ($('#opundo')) $('#opundo').onclick = () => bringBack(S.opJust.keys);
   if ($('#ownlist')) $('#ownlist').onclick = () => ownList(() => { if (location.hash === '#openings') vOpenings(); });
   $('#ownimport').onclick = () => ownImport(() => { if (location.hash === '#openings') vOpenings(); });
   if ($('#opgo')) $('#opgo').onclick = () => (dueN ? reviewMoves() : startLearn(next));
-  $('#opfind').onclick = () => openAnalysis(ANA_START, 'w', 'openings');
+  if ($('#opfind')) $('#opfind').onclick = () => openAnalysis(ANA_START, 'w', 'openings');
   if ($('#oplearn')) $('#oplearn').onclick = () => startLearn(next);
   for (const b of view.querySelectorAll('[data-ans]')) b.onclick = () => { prepAnswer(asked.id, b.dataset.ans); vOpenings(); };
   for (const b of view.querySelectorAll('[data-back]')) b.onclick = () => { prepAnswer(b.dataset.back, 'keep'); vOpenings(); };
@@ -4994,7 +5302,7 @@ function prepSparSummary(sess) {
 
 function vPatterns() {
   view.innerHTML = `${topbar('One pattern', { sub: '10 puzzles, pattern named', close: 'tr-tactics' })}
-    <div class="list" style="margin-top:8px">${PZ.DRILL_THEMES.map(t => `<button type="button" class="item" data-t="${t}" style="min-height:54px"><span><b>${esc(PZ.THEME_NAMES[t])}</b></span></button>`).join('')}</div>`;
+    <div class="list" style="margin-top:8px">${PZ.DRILL_THEMES.filter(t => !(newcomer() && lessonLv() < 1600 && (t === 'defensiveMove' || t === 'quietMove'))).map(t => `<button type="button" class="item" data-t="${t}" style="min-height:54px"><span><b>${esc(PZ.THEME_NAMES[t])}</b></span></button>`).join('')}</div>`;
   for (const b of view.querySelectorAll('[data-t]')) b.onclick = () => drill({ title: PZ.THEME_NAMES[b.dataset.t], themes: [b.dataset.t], n: 10, showTheme: true });
 }
 
@@ -5467,6 +5775,12 @@ function savePgn(T, trees) {
   shToast('PGN saved.', trNow);
 }
 const pieceItem = P => CD.learnedMark(S.deck, P); // the marker that a piece is learned; the schedule lives in the move cards
+// "your line" is said only of an opening that is his (js/starter.js isYourLine): the set chosen, a move of the line learned, or the line added
+function yourLine(T, P) {
+  if (!T || !P) return false;
+  const t = T.P.includes(P) ? T : treeOf(P);
+  return SR.isYourLine(S.meta, t.key, P, { learned: !!pieceItem(P), cardIds: CD.pieceCardIds(regOf(t), P), cards: cardsOf(t) });
+}
 // a line his changes cut short, learned: how much of it was taught (js/cards.js learnedMark), unless he had learned the whole line before
 const halfMoves = P => P.moves.split(' ').length;
 const fullyLearned = P => { const it = S.deck['k-' + P.id]; return !!it && !it.n; };
@@ -5855,7 +6169,7 @@ const plyLabel = (L, san) => `${Math.floor(L / 2) + 1}${L % 2 ? '...' : '.'}${sa
 // left first, when the line ran to its end, or when he never played the opening (it parts at his first move).
 function leftOwnLine(g) {
   const r = g.startFen ? null : caroMatch(g);
-  if (!r || r.who !== 'me' || r.L < 2 || !r.P) return null;
+  if (!r || r.who !== 'me' || r.L < 2 || !r.P || !yourLine(r.T, r.P)) return null;
   const book = r.book.split(' or '), mv = r.P.moves.split(' ')[r.L];
   // "Play 8.h3 from now on": the game's move there, when it can be kept as his
   const path = (g.san || []).slice(0, r.L + 1), p = path.length === r.L + 1 ? ownOffer(path, g.color) : null;
@@ -5872,7 +6186,8 @@ function openingPanel(el, { moves, startFen, color, exclude = null, fen, leftCol
   const cur = moves.length, O = S.openings, trees = hasRep() ? activeTrees() : [];
   // a prep tree (of the side he looks from) is asked apart: where it answers a position his repertoire answers too, both are shown, the prep one labelled
   const preps = hasRep() ? prepTrees().filter(T => !color || T.side === color) : [];
-  const onm = nameOf(moves, O, startFen), rep = repAt(trees, moves, startFen, color), left = leftAt([...trees, ...preps], moves, leftColor, startFen);
+  const onm = nameOf(moves, O, startFen), at = repAt(trees, moves, startFen, color), out = leftAt([...trees, ...preps], moves, leftColor, startFen);
+  const rep = at && yourLine(at.tree, at.piece) ? at : null, left = out && yourLine(out.tree, out.piece) ? out : null;
   const prep0 = preps.length ? repAt(preps, moves, startFen, color) : null;
   const prepRep = prep0 && (!rep || rep.tree.side !== prep0.tree.side || (prep0.mine && prep0.ourMove !== rep.ourMove)) ? prep0 : null;
   const near = !!left && cur - left.ply <= 2; // the move that leaves it, and the one after: the panel stays open
@@ -5880,7 +6195,9 @@ function openingPanel(el, { moves, startFen, color, exclude = null, fen, leftCol
   const full = cur > 0 && (cur <= onm.bookPly + 2 || rep || prepRep || near);
   const name = onm.name ? `<p class="opnname"><b data-notr>${esc(onm.name)}</b>${onm.eco ? ` <small data-notr>${esc(onm.eco)}</small>` : ''}</p>` : '';
   // (the analysis board: "Play 8.h3 from now on" / "Add this line", also past the known openings; an opening line ends by move 30)
-  const offer = own && !startFen && cur <= 60 ? ownOffer(moves, color) : null;
+  const asked = own && !startFen && cur <= 60 ? ownOffer(moves, color) : null;
+  // ("Change a move" was his own tap: there "from now on" is offered for any opening)
+  const offer = asked && (asked.kind !== 'change' || own.hint || TREES[asked.key].P.some(P => asked.stop.includes(P.id) && yourLine(TREES[asked.key], P))) ? asked : null;
   const ownRow = offer ? `<p class="opnown"><button type="button" class="alt" id="ownoffer">${esc(ownLabel(offer))}</button></p>` : own && own.hint ? '<p class="opnown"><small class="soft">Play another move to change it.</small></p>' : '';
   const wireOwn = () => { const b = el.querySelector('#ownoffer'); if (b) b.onclick = () => ownAsk(moves, color, own.redraw); };
   if (!full) { el.innerHTML = name || ownRow ? `<div class="opn opn1" id="opening-panel">${name}${ownRow}</div>` : ''; wireOwn(); return; }
@@ -5892,7 +6209,7 @@ function openingPanel(el, { moves, startFen, color, exclude = null, fen, leftCol
     let x = `<p class="opnrep${prep ? ' opnprep' : ''}">${prep ? '<span class="tag acc">Prep</span> ' : ''}<span>In your</span> ${cr ? PICS.img('crest', cr, { size: 26, lang: getLang(), cls: 'crest' }) : ''}<b>${esc(T.name)}</b> · <bdi>${esc(P.name)}</bdi></p>`;
     if (r.ourMove) x += `<p><span>Your move here:</span> ${sans([r.ourMove])}${r.why ? `<br><small class="soft">${esc(r.why)}</small>` : ''}</p>`;
     else if (r.replies.length) x += `<p><span>He usually plays</span> ${sans(r.replies)}</p>`;
-    for (const a of r.also || []) x += `<p class="opnalso"><span>Also yours, in the</span> <b>${esc(a.tree.name)}</b><span>:</span> ${sans([a.ourMove])}</p>`;
+    for (const a of (r.also || []).filter(a => yourLine(a.tree, a.piece))) x += `<p class="opnalso"><span>Also yours, in the</span> <b>${esc(a.tree.name)}</b><span>:</span> ${sans([a.ourMove])}</p>`;
     return x + `<p><a class="tag opngo${prep ? ' opnprepgo' : ''}" href="#${T.line}-${P.id}">Practise this line</a></p>`;
   };
   if (rep) h += repHtml(rep, false);
@@ -5981,7 +6298,7 @@ function treeReport(T) {
   return `<section class="card"><h2>Your games · ${pts} of ${rrows.length} points</h2>${byGroup}
     <div class="list">${rows.slice(0, T.side === 'w' ? 6 : 12).map(({ g, r }) => {
       const c = S.cls[g.id], res = c.score === 1 ? 'win' : c.score === 0 ? 'loss' : '';
-      const what = r.who === 'end' ? (r.short ? `The game ended after ${plyLabel(r.L - 1, g.san[r.L - 1])}, still inside your lines` : ['Played your line to the end', r.P.name]) : r.who === 'me' ? `You played ${plyLabel(r.L, r.played)}. Your line: ${plyLabel(r.L, r.book)}` : `He played ${plyLabel(r.L, r.played)}, which your tree doesn't cover yet`;
+      const what = r.who === 'end' ? (r.short ? `The game ended after ${plyLabel(r.L - 1, g.san[r.L - 1])}, still inside your lines` : ['Played your line to the end', r.P.name]) : r.who === 'me' ? (yourLine(T, r.P) ? `You played ${plyLabel(r.L, r.played)}. Your line: ${plyLabel(r.L, r.book)}` : r.P.name) : `He played ${plyLabel(r.L, r.played)}, which your tree doesn't cover yet`;
       return `<div class="item nochev"><a href="#game-${g.rid}" style="display:flex;align-items:center;gap:12px;flex:1;min-width:0;color:inherit;text-decoration:none"><span class="${resCls(g, res)}">${wld(res)}</span><span><b>${nm(oppName(g.opp))}</b><br><small>${(Array.isArray(what) ? what : [what]).map(x => `<span>${esc(x)}</span>`).join(' · ')} · <span data-notr>${esc(shortDateL(g.end * 1000))}</span></small>${fpBadge(g) ? `<br>${fpBadge(g)}` : ''}</span></a><a class="tag" href="#${T.line}-${r.P.id}">Line</a></div>`;
     }).join('')}</div>
     ${nl.length ? `<p class="note" style="margin-top:10px">Lines your opponents play that aren't in your tree yet: ${nl.map(([k, n]) => `${esc(k)}${n > 1 ? `, ${n} games` : ''}`).join('; ')}.</p>` : ''}</section>`;
@@ -7216,7 +7533,7 @@ function surpriseScan() {
   if (!hasRep()) return 0;
   for (const g of S.games.slice(0, 150)) {
     if (Date.now() - g.end * 1000 > 30 * DAY || added >= 12) break;
-    const r = caroMatch(g); if (g.early || !r || r.who !== 'him') continue;
+    const r = caroMatch(g); if (g.early || !r || r.who !== 'him' || !yourLine(r.T, r.P)) continue;
     let c;
     if (g.startFen) { c = new Chess(); for (let i = 0; i <= r.L; i++) c.move(g.san[i]); } else c = new Chess(fensOf(g)[r.L + 1]);
     const id = 'sur-' + strHash(posKey(c));
@@ -7864,7 +8181,7 @@ const weekStruct = () => {
   return { s, task, id: !task && !s.done ? s.ids.find(x => SW.stateOf(S.meta, x).last === today) || s.id : s.id };
 };
 // A new profile under 1200 gets no structure in its day until he starts a day of one himself (it stays open under Learn).
-const structQuiet = () => !!S.meta.madeAt && !S.meta.structOn && !Object.keys(S.meta.struct || {}).length && (myLevel() ?? 1000) < 1200;
+const structQuiet = () => !!S.meta.madeAt && !S.meta.structOn && !Object.keys(S.meta.struct || {}).length && ((S.meta.simple ? knownLevel() : myLevel()) ?? 1000) < 1200;
 const weekNow = () => { if (structQuiet()) return null; const { s, task, id } = weekStruct(); return weekFocus({ on: true, title: SWP[id].name, task, left: s.left }); };
 // for the order of the reviews (js/day.js reviewPick): which waiting game had this week's structure. Asked only when several wait.
 const weekReview = () => {
@@ -8798,7 +9115,7 @@ function clockCard() {
 /* ---- tactics and calculation ---- */
 function puzState() {
   // a new player starts near his game rating, not at 1600
-  const start = () => { const m = myLevel(); return m ? Math.max(S.meta.unrated ? NEW_LEVEL : 700, Math.min(2700, Math.round(m / 50) * 50)) : NEW_LEVEL; };
+  const start = () => { const m = myLevel(); return m ? Math.max(S.meta.unrated || newcomer() ? NEW_LEVEL : 700, Math.min(2700, Math.round(m / 50) * 50)) : NEW_LEVEL; };
   S.meta.puz ||= { rating: start(), games: 0, solved: 0, seen: [] };
   S.meta.calc ||= { rating: start(), games: 0, solved: 0 };
   // a rating no answer has moved yet follows his games: the first visit may come before they are in; with nothing to go on, a beginner's
@@ -11280,9 +11597,9 @@ const eloForWin = w => lerp(-w, WIN_ELO.map(([e, x]) => [-x, e]));
 // your own level: the middle of your recent game ratings, else what you said at setup
 const myLevel = (self = S.meta.selfRating) => ratedLevel(SX.onSite(resGames(S.games).filter(g => !g.otb), mainSite()).slice(0, 30).map(g => g.myElo), self);
 // the coach starts a little above your level, then moves with your results
-const coachWindow = () => S.meta.coachWindow ?? (myLevel() ? winForElo(myLevel() + 100) : 60);
+const coachWindow = () => S.meta.coachWindow ?? (myLevel() || newcomer() ? winForElo((myLevel() || NEW_LEVEL) + 100) : 60); // (a newcomer with no rating anywhere: NEW_LEVEL, never a strong coach)
 // his level where it is known (js/level.js), and the weak coach's rating when he is under 1000 (else null): it follows his games
-const knownLevel = () => playerLevel({ elos: [myLevel(null)], self: S.meta.selfRating, unrated: S.meta.unrated, puz: S.meta.puz });   // (myLevel(null): what his games alone say)
+const knownLevel = () => playerLevel({ elos: [myLevel(null)], self: S.meta.selfRating, unrated: S.meta.unrated, puz: S.meta.puz }) ?? (S.meta.simple ? S.meta.selfRating || NEW_LEVEL : null); // (a new account that has been through the welcome is never "level unknown")   // (myLevel(null): what his games alone say)
 const weakElo = () => { const l = knownLevel(); return weakCoach(l) ? S.meta.coachWeak || weakStart(l) : null; };
 const coachStrength = (e = weakElo(), w = coachWindow()) => { if (e) return `about ${e}`; return w <= 3 ? 'near full strength' : `about ${Math.round(eloForWin(w) / 50) * 50}`; };
 // The rows of unfinished games: the newest one's text, and the others below it with their own two buttons. Two copies of one game that went different
@@ -11586,7 +11903,7 @@ function coachGame({ color, mode, asks: picked = null, clock = null, resume = nu
       else if (!mated && mine.l.length > 1 && w >= 20 && w - winFor(mine.l[1], color) >= 20) { say('Critical moment: before you move, check his checks, captures and threats at the end of your line.', 'warn'); news = true; }
       if (mated || hist.length >= 8) await threatQuestion(top.fen, news); // (js/level.js askThreat decides)
     }
-    prompt(bookHere ? (bookHere.teach && bookHere.teach.some(P => pieceItem(P)) ? 'Your move: you know this line.' : 'Your move: this is in your repertoire.') : 'Your move.');
+    prompt(bookHere && (bookHere.teach || []).some(P => yourLine(treeOf(P), P)) ? (bookHere.teach.some(P => pieceItem(P)) ? 'Your move: you know this line.' : 'Your move: this is in your repertoire.') : 'Your move.');
     if (teach) showTeach();
     hintRow(teaching && !bookHere && myMoves() < 15);
     busy = false; retryUsed = false;
@@ -11754,6 +12071,8 @@ function coachGame({ color, mode, asks: picked = null, clock = null, resume = nu
     if (!reply.l.length) { await board.set(before, false); board.lastMove(hist[hist.length - 1].uci); return stalled(() => { busy = false; prompt('Your move.'); if (teach) showTeach(); board.enable(color); }); }
     // in your repertoire: a book move gets its reason; leaving the book gets corrected
     const wasBook = !!(bookHere && bookHere.next.has(san));
+    // (a set he was only given is not "your line": leaving it closes the book without a word)
+    if (bookHere && !bookHere.next.has(san) && !teaching && !bookLeft) { const { P } = bookWhy(bookHere, hist.length - 1, [...bookHere.next][0]); if (P && !yourLine(treeOf(P), P)) { bookTree = null; bookHere = null; } }
     if (bookHere) {
       const ply = hist.length - 1, books = [...bookHere.next];
       if (!coached && !bookHere.next.has(san) && !bookLeft) { const { P } = bookWhy(bookHere, ply, books[0]); bookLeft = { ply, san, bk: books[0], P }; if (P) metLines.add(P.id); }
@@ -11869,7 +12188,7 @@ function coachGame({ color, mode, asks: picked = null, clock = null, resume = nu
     say(score === 1 ? 'Won' : score === 0 ? 'Lost' : 'Draw', score === 1 ? 'ok' : score === 0 ? 'bad' : '');
     const done = learned.map(pieceById).filter(Boolean);
     const row = usual && usualRow(mistakes, usual); if (row) practice = null; // (the row opens the drill Profile opens: no second offer to practise)
-    const opening = bookTree || bookLeft || done.length ? `<div class="helpbox ${bookLeft ? 'warn' : ''}"><p><b>Opening</b></p><p>${bookLeft ? `You left your repertoire at move ${Math.floor(bookLeft.ply / 2) + 1} with ${esc(bookLeft.san)}. Your line is ${esc(bookLeft.bk)}.` : 'You stayed in your repertoire as long as it went.'}</p>
+    const opening = (bookTree && bookTree.P.some(P => yourLine(treeOf(P), P))) || bookLeft || done.length ? `<div class="helpbox ${bookLeft ? 'warn' : ''}"><p><b>Opening</b></p><p>${bookLeft ? `You left your repertoire at move ${Math.floor(bookLeft.ply / 2) + 1} with ${esc(bookLeft.san)}. Your line is ${esc(bookLeft.bk)}.` : 'You stayed in your repertoire as long as it went.'}</p>
       ${done.length ? `<p id="learnedhere"><span>Lines learned in this game:</span> ${done.map(P => `<bdi>${esc(P.name)}</bdi>`).join('; ')}.</p>` : ''}
       ${toLearn.length ? `<p><span>Lines you met that you haven't learned yet:</span> ${toLearn.map(P => `<bdi>${esc(P.name)}</bdi>`).join('; ')}. <span>They are now first in your openings plan.</span></p><div class="row"><button type="button" class="alt" id="learnmet"><span>Learn</span> <bdi>${esc(toLearn[0].name)}</bdi></button></div>` : ''}</div>` : '';
     $('#exp').innerHTML = `${opening}${asked ? `<p>Threats spotted: <b>${spotted} of ${asked}</b>.</p>` : ''}${checks ? `<p>Blunder checks right: <b>${checksRight} of ${checks}</b>.</p>` : ''}
@@ -11955,9 +12274,25 @@ const lessonTag = L => { const it = lessonItem(L); if (!it) return ''; const d =
 const lessonDue = () => LESSONS.filter(L => lessonItem(L) && !lessonItem(L).retired && lessonItem(L).due <= localDate());
 // the next lesson: at 1500 and above the Fundamentals are skipped, and the blunder check too unless his games ask for it (they stay in the list to
 // open any time)
-const lessonNext = () => { const lv = myLevel() || 1500; return LESSONS.find(L => !lessonItem(L) && !L.calc && !(lv >= 1500 && L.track === 'Fundamentals') && !(L.id === 'bcheck' && !bcWanted())) || LESSONS.find(L => !lessonItem(L) && !L.calc); };
+const lessonLv = () => knownLevel() || NEW_LEVEL; // a newcomer's level for lessons (js/lessonlevel.js)
+const lessonNext = () => { if (newcomer()) return LL.offer(LESSONS.filter(L => !lessonItem(L) && !L.calc && !(L.id === 'bcheck' && !bcWanted())), lessonLv())[0] || null; const lv = myLevel() || 1500; return LESSONS.find(L => !lessonItem(L) && !L.calc && !(lv >= 1500 && L.track === 'Fundamentals') && !(L.id === 'bcheck' && !bcWanted())) || LESSONS.find(L => !lessonItem(L) && !L.calc); };
+// A newcomer's lessons: one ordered list with a level on every row, the next three, then the rest by level
+function vLessonsNew() {
+  const lv = lessonLv(), due = lessonDue(), newOk = PL.newLessonsLeft(daily().lessonNew) > 0, next = newOk ? lessonNext() : null, pick = due[0] || next;
+  const row = L => GU.rowHtml({ href: `#lesson-${L.id}`, title: esc(L.name), sub: `<span>${LL.levelWords(LL.levelOf(L.id))}</span>`, side: lessonTag(L) });
+  const dueList = due.length > 1 ? due : [], listed = new Set(dueList.map(L => L.id));
+  const done = LESSONS.filter(L => lessonItem(L) && !listed.has(L.id)), open = LESSONS.filter(L => !lessonItem(L) && LL.listed(L.id, lv));
+  const up = LL.offer(open.filter(L => L !== pick && !L.calc), lv).slice(0, 3);
+  const fold = (k, title, of, body = GU.listHtml(of.map(row))) => (of.length ? LU.foldHtml({ k, title, side: String(of.length), open: foldOpen(k), body }) : '');
+  underLearn({ page: 'lessons', title: 'Lessons',
+    main: pick ? { label: due.length ? 'Review the lesson' : 'Start the lesson', why: `<span>${esc(pick.name)}</span>` } : null,
+    top: !pick && !newOk && lessonNext() ? '<p class="note">2 new lessons today. More tomorrow.</p><p class="note">Ideas stick better spaced out. Your lesson reviews are open any time.</p>' : '',
+    body: `${fold('ls-due', 'Due for review', dueList)}${up.length ? `<h2>Next</h2>${GU.listHtml(up.map(row))}` : ''}${LL.BANDS.map(b => fold('ls-lv' + b, LL.levelWords(b), LL.inOrder(open.filter(L => LL.levelOf(L.id) === b)))).join('')}${fold('ls-done', 'Finished', done)}` });
+  wireMain(pick && (() => go('lesson-' + pick.id)));
+}
 // Lessons: the next one first, the ones to do by track, the finished ones folded
 async function vLessons() {
+  if (newcomer()) return vLessonsNew();
   const tracks = [...new Set(LESSONS.map(L => L.track))];
   const due = lessonDue(), newOk = PL.newLessonsLeft(daily().lessonNew) > 0, next = newOk ? lessonNext() : null, pick = due[0] || next;
   const row = L => GU.rowHtml({ href: `#lesson-${L.id}`, title: esc(L.name), side: lessonTag(L) });
@@ -12190,7 +12525,7 @@ function lessonSession(L, skipId) {
     title: L.name, themes: [L.theme], showTheme: PZ.lessonThemeName(L.theme), lessonPz: L.theme, // (the lesson's pattern, not the puzzle's first tag)
     // eight puzzles from easy to hard, around your puzzle rating: from 100 under it to 150 over it (js/puzzles.js pickLesson;
     // learning review 2026-12-17: they started 400 under it, far too easy)
-    preset: () => PZ.pickLesson(PZ.lessonList(L.theme), P.rating, 8, new Set([...P.seen, skipId]), Math.random, PZ.lessonLater(L.theme)),
+    preset: () => PZ.pickLesson(PZ.lessonList(L.theme), P.rating, 8, new Set([...P.seen, skipId]), Math.random, PZ.lessonLater(L.theme), newcomer() ? NEW_LEVEL : undefined),
     onFinish: (right, total, delta) => lessonFinish(L, right, total, `Puzzle rating ${delta >= 0 ? '+' : ''}${delta}.`),
   });
 }
@@ -12525,7 +12860,7 @@ function vEndgames() {
   const row = L => GU.rowHtml({ href: `#eg-${L.id}`, title: esc(L.name), sub: `${L.positions.length} position${L.positions.length === 1 ? '' : 's'} against the engine`, side: egTag(L) });
   const rc = RK.doneCount(RK_LESSONS, S.meta.rookc || {}), trd = dueItems('trd').length;
   const rows = `<div id="rookc-card">${GU.listHtml([GU.rowHtml({ href: '#rookc', title: 'Rook endgame course', sub: `<span>${esc(RKT.cardSub)}</span>`, side: `${rc}/${RK_LESSONS.length}` })])}</div>
-    ${GU.listHtml([GU.rowHtml({ href: '#rookend', title: 'Real rook endings', sub: '<span>Win or hold rook endings from master games and yours</span>' }),
+    ${GU.listHtml([spared('rookend') ? '' : GU.rowHtml({ href: '#rookend', title: 'Real rook endings', sub: '<span>Win or hold rook endings from master games and yours</span>' }),
       GU.rowHtml({ href: '#trades', title: 'Trade or keep?', sub: '<span>Go into the pawn ending, or keep the pieces?</span>', side: trd ? `${trd} due` : '' }),
       GU.rowHtml({ attrs: 'id="mine"', title: 'Your endgames', sub: `<span>${egMoments().length === 1 ? 'One endgame position you misplayed: win or hold it now' : `${egMoments().length} endgame positions you misplayed: win or hold them now`}</span>` })])}`;
   const puz = LU.foldHtml({ k: 'eg-puz', title: 'Endgame puzzles', open: foldOpen('eg-puz'), body: GU.listHtml(EG_PUZ.map(([t, n]) => GU.rowHtml({ attrs: `data-t="${t}"`, title: n, side: '10' }))) });
@@ -12694,7 +13029,7 @@ function otherRating() {
 // Profile's first line: rating now, +N in your last 40 games, and Lv (it opens Level and rank)
 function meTop(sn) {
   const R = sn.recent, lv = xpLevel(xp().total);
-  return PU.ratingHtml({ now: R.now, kind: isBlitz() ? 'rapid and blitz' : 'rapid', other: otherRating(), diff: R.diff, n: R.n, lv: `<a class="tag lvtag" href="#me-level" data-st="lv" data-v="${lv}">${esc(SX.lvText(lv))}</a>` });
+  return PU.ratingHtml({ now: R.now, kind: isBlitz() ? 'rapid and blitz' : 'rapid', other: otherRating(), diff: R.diff, n: R.n, lv: spared('me-level') ? '' : `<a class="tag lvtag" href="#me-level" data-st="lv" data-v="${lv}">${esc(SX.lvText(lv))}</a>` });
 }
 // your focus (D4): the 3 focus spots, one tap to each drill (Me and the report); Must explained once, from js/stats.js
 function focusCard(m, id = 'me-focus') {
@@ -12722,7 +13057,7 @@ function detailsRows() {
     ...(hasRep() ? [row('me-lines', 'Lines', '<span>The opening lines you remember</span>')] : []),
     row('extras', 'Extras', '<span>Play the coach, the boss, rush, trophies and more</span>'),
     row('settings', 'Settings', '<span>Training, board, look, account and your data</span>'),
-  ];
+  ].filter(x => !spared(x.href));
 }
 // Past weeks: the calendar weeks, named by their dates (js/stats.js calWeeks): the bars and the rows read the same weeks, and each row opens its roast
 function weeksBars(weeks) {
@@ -12813,8 +13148,9 @@ async function vRoast(arg) {
     const todo = [];
     for (const g of list) { if (labelsReady(g)) continue; const m = S.labm[g.id]; if (labmOk(g) && primeLabels(g, m.c)) continue; todo.push(g); }
     let k = 0; onN && onN(0, todo.length);
+    upkeepCheck(todo.filter(g => S.imported.has(g.id)));
     await new Promise(done => relabelInChunks(todo, g => {
-      setLabels(g); if (S.imported.has(g.id)) store.put('games', g.id, gameDoc(g)).catch(() => {});
+      setLabels(g); if (S.imported.has(g.id)) upkeepPut(g);
       onN && onN(++k, todo.length);
     }, { onDone: done }));
   };
@@ -13066,7 +13402,7 @@ function lessonSkill(L) { return L.id === 'bcheck' || L.id === 'histhreats' ? 't
 // The entry's tasks (js/skills.js ENTRY): whether each has material now, and how it starts (each screen starts its own pace kind, the entry's)
 const POS_TRACKS = ['Positional play', 'Pawn structure'];
 function skillLesson() { // the positional or pawn-structure lesson he has not done, else the one he did worst on
-  const ls = LESSONS.filter(L => POS_TRACKS.includes(L.track)), it = L => lessonItem(L) || {};
+  const ls = LESSONS.filter(L => POS_TRACKS.includes(L.track) && (!newcomer() || lessonItem(L) || LL.levelOf(L.id) <= lessonLv())), it = L => lessonItem(L) || {};
   return ls.find(L => !lessonItem(L)) || ls.slice().sort((a, b) => (it(b).lapses || 0) - (it(a).lapses || 0) || (it(a).step || 0) - (it(b).step || 0))[0] || null;
 }
 function skillCardTree() { // of the trees with cards due, the one whose games of the last 4 weeks have the worst Openings record
@@ -13082,13 +13418,13 @@ function skillTasks() {
     cards: { has: () => !!skillCardTree(), start: () => reviewMoves({ treeKeys: [skillCardTree().key] }) },
     tactic: { has: () => true, start: () => { const x = weakSpots().find(y => y.key === 'tactic'); if (x) return x.task.start(); return drill({ title: 'Tactics', themes: PZ.VILLAIN_THEMES.tactic, n: 10, showTheme: true }); } },
     thrpos: { has: () => !!thrKind(), start: () => focusMoments(thrKind()) },
-    rc: { has: () => S.games.length > 0 && (RCD.dueCount() > 0 || RCD.newLeft() > 0), start: () => go(RCD.dueCount() ? 'rcdrill-due' : 'rcdrill-new') },
+    rc: { has: () => !spared('rcdrill') && S.games.length > 0 && (RCD.dueCount() > 0 || RCD.newLeft() > 0), start: () => go(RCD.dueCount() ? 'rcdrill-due' : 'rcdrill-new') },
     bc: { has: () => S.games.length > 0, start: () => go('bcdrill-new') },
     swap: { has: () => swapDueCount() + swapNewCount() > 0, start: () => go(swapDueCount() ? 'swapdrill-due' : 'swapdrill-new') },
     calc: { has: () => true, start: () => calcSession(2) },
     lesson: { has: () => !!skillLesson(), start: () => go('lesson-' + skillLesson().id) },
     egmine: { has: () => egMoments().some(x => !x.done), start: () => egMine(egMoments().filter(x => !x.done).slice(0, 2), 0, 0) },
-    rush: { has: () => true, start: () => go('rush') },
+    rush: { has: () => !spared('rush'), start: () => go('rush') },
     rookc: { has: () => !!rookcNext(), start: () => go('rookc-' + rookcNext().id) },
   };
 }
@@ -13436,23 +13772,33 @@ function srcWire() {
     if (waiting) { const c = $('#ccn'); if (c && byButton) c.focus(); return need('Type your username as it shows on Chess.com.'); } // (the Chess.com username has its own card: setUsername)
     if (needLi && !LI.LI_NAME.test(li)) return need('Type your username as it shows on Lichess.');
     const liNew = needLi && li !== liUser();
-    if (liNew) { // is there such a player? (offline or busy: kept; the import says it if the name is wrong)
+    let info = null;
+    $('#isyou')?.remove(); bt.closest('.row').hidden = false;
+    if (liNew && syncOn()) { // is there such a player, and is it him? (offline or busy: said on the card)
       msg.className = 'msg'; msg.textContent = 'Checking Lichess…'; bt.disabled = true;
-      const no = await noLiPlayer(li, t => { unchecked = t; });
-      if (my !== turn) return;
-      bt.disabled = false;
-      if (no === 'missing') { msg.className = 'msg bad'; msg.innerHTML = noLiHtml(li); return; }
-      if (no === 'closed') return bad('That Lichess account is closed.');
+      info = await whoIs(true, li);
+      if (my !== turn || !msg.isConnected) return;
+      bt.disabled = false; msg.textContent = '';
+      if (info.missing) { msg.className = 'msg bad'; msg.innerHTML = noLiHtml(li); return; }
+      if (info.closed) return bad('That Lichess account is closed.');
+      if (info.unchecked) unchecked = info.unchecked === 'offline' ? NO_NET : info.unchecked === 'busy' ? busyText('lichess') : '';
+      return askWho({ info, name: li, after: msg, hide: bt.closest('.row'), no: () => { $('#liname').focus(); $('#liname').select(); }, yes: () => { if (my === turn) { keepSrc(); foldName($('#liname')?.closest('.srcname'), 'Lichess', li); } } });
     }
-    // the profile's config (js/profile.js CFG_FIELDS: source, liUser, mainSite): a profile with only a Lichess name gets the defaults now
-    S.meta.source = s; if (s === 'both') S.meta.mainSite = m; // (the series his rating numbers read: js/stats.js)
-    if (needLi) S.meta.liUser = li;
-    if (liNew) S.meta.liCur = { u: li, t: null }; // a new account: its last 90 days, as a first import
-    chkSet({ tried: 0 }); saveMeta(); applyConfig(); ensureCards();
-    msg.className = 'msg ok'; msg.textContent = 'Saved. Your new games come in by themselves.';
-    if (unchecked) { msg.className = 'msg warn'; msg.innerHTML = `<span>Saved. The name was not checked.</span> <span>${unchecked}</span>`; }
-    const note = $('#gmnote'); if (note) note.textContent = s === 'chesscom' ? 'Which of your Chess.com games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.' : 'Which of your games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.';
-    if (syncOn()) fetchNew({ force: true }).then(() => pumpQueue()).catch(() => {});
+    keepSrc();
+    function keepSrc() {
+      const before = { ...S.meta.entries };
+      if (needLi) enterName(S.meta, 'lichess', li, DEVICE_ID);
+      // the profile's config (js/profile.js CFG_FIELDS: source, liUser, mainSite): a profile with only a Lichess name gets the defaults now
+      S.meta.source = s; if (s === 'both') S.meta.mainSite = m; // (the series his rating numbers read: js/stats.js)
+      if (needLi) S.meta.liUser = li;
+      if (liNew) S.meta.liCur = { u: li, t: null }; // a new account: its last 90 days, as a first import
+      chkSet({ tried: 0 }); saveMeta(); applyConfig(); ensureCards();
+      msg.className = 'msg ok'; msg.textContent = 'Saved. Your new games come in by themselves.';
+      if (unchecked) { msg.className = 'msg warn'; msg.innerHTML = `<span>Saved. The name was not checked.</span> <span>${unchecked}</span>`; }
+      const note = $('#gmnote'); if (note) note.textContent = s === 'chesscom' ? 'Which of your Chess.com games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.' : 'Which of your games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.';
+      noteDropped(before); if (liNew) rateAgain(info); askRemoval();
+      if (syncOn()) fetchNew({ force: true }).then(() => pumpQueue()).catch(() => {});
+    }
   }
   $('#srcsave').onclick = () => save(true);
   return () => { if (waiting) save(false); };
@@ -13539,23 +13885,25 @@ function settingsData(sub) {
   if (sub === 'board') o.setCard = setCard();
   if (sub === 'look') { loadPreviewFonts(); o.looks = LOOK_IDS.map(lookOpt).join(''); }
   if (sub === 'sound') Object.assign(o, { sounds: soundsCard(), voices: coachCard() });
-  if (sub === 'games') Object.assign(o, { username: USER, src: srcCard(), gamesMode: gamesMode(), fp: { on: fpCountThem(), label: FP.T.setting, sub: FP.T.settingSub },
+  if (sub === 'games') Object.assign(o, { username: USER, src: srcCard(), gamesMode: gamesMode(), fp: spared('cheaters') ? null : { on: fpCountThem(), label: FP.T.setting, sub: FP.T.settingSub },
     gmNote: LI.sourceOf(S.meta) === 'chesscom' ? 'Which of your Chess.com games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.' : 'Which of your games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.' });
   if (sub === 'language') o.lang = getLang();
   if (sub === 'data') {
     const cur = store.currentProfile(), plist = S.profiles && S.profiles.length ? S.profiles : [{ id: '', name: 'Me' }], signedIn = store.storageMode() === 'db';
-    Object.assign(o, { acct: `<bdi dir="ltr">${acctHtml()}</bdi>`, gameCount: S.games.length, importedCount: S.imported.size, email: (store.user && store.user.email) || '', delData: DELDATA,
+    Object.assign(o, { aside: store.asideCount(S.meta), acct: `<bdi dir="ltr">${acctHtml()}</bdi>`, gameCount: S.games.length, importedCount: S.imported.size, email: (store.user && store.user.email) || '', delData: DELDATA,
       online: navigator.onLine !== false, synced: navigator.onLine !== false && !S.syncing && !store.unsaved(),
       profiles: { signedIn, on: signedIn && !!S.profilesOk, addIcon: pi('wq'), acct: acctHtml('span'), list: plist.map(p => ({ id: p.id, name: p.name, active: p.id === cur, icon: pi(p.id === cur ? 'wk' : 'wp') })) } });
   }
-  if (sub === 'engine') Object.assign(o, { wanted: engine.wanted(), credits: creditsCard() });
+  if (sub === 'engine') Object.assign(o, { wanted: engine.wanted(), credits: creditsCard(), spare: spared('engine') });
   return o;
 }
 function vSettings(arg) {
   const sub = SG.subOf(arg);
   if (!sub) {
-    view.innerHTML = SG.mainHtml({ values: settingsValues(), backLabel: trNow('Back') });
+    view.innerHTML = SG.mainHtml({ values: settingsValues(), backLabel: trNow('Back'), all: S.meta.simple ? { on: !!S.meta.showAll } : null });
     wireUp(SG.parentOf(sub));
+    const every = view.querySelector('#showall');
+    if (every) every.onclick = () => { S.meta.showAll = !S.meta.showAll; saveMeta(); vSettings(); };
     if (!setList().length) setsReady.then(() => { if (location.hash === '#settings') vSettings(); }); // the set's name, once sets.json is here
     return;
   }
@@ -13604,17 +13952,26 @@ function vSettings(arg) {
   one('ccnsave', async () => {
     const u = LI.ccName($('#ccn').value).toLowerCase(), msg = $('#ccnmsg');
     if (!/^[a-z0-9_-]{3,25}$/.test(u)) { msg.className = 'msg bad'; msg.textContent = trNow('Type your username as it shows on Chess.com.'); return; }
-    let unchecked = '';
-    if (u !== USER) {
-      msg.className = 'msg'; msg.textContent = '';
-      if (await noCcPlayer(u, t => { unchecked = t; })) { msg.className = 'msg bad'; msg.innerHTML = noCcHtml(u); return; }
-      await setUsername(u);
-    }
-    document.body.classList.toggle('norep', !hasRep());
-    if ($('#ccn')) $('#ccn').value = u; // a pasted link: the box shows the name that was saved
-    msg.className = 'msg ok'; msg.textContent = trNow('Saved.');
-    if (unchecked) { msg.className = 'msg warn'; msg.innerHTML = `<span>Saved. The name was not checked.</span> <span>${unchecked}</span>`; }
-    if (srcAgain) srcAgain();
+    let info = null;
+    const saved = () => {
+      document.body.classList.toggle('norep', !hasRep());
+      if ($('#ccn')) $('#ccn').value = u; // a pasted link: the box shows the name that was saved
+      if (!msg.isConnected) return;
+      msg.className = 'msg ok'; msg.textContent = trNow('Saved.');
+      if (info && info.unchecked) { msg.className = 'msg warn'; msg.innerHTML = `<span>Saved. The name was not checked.</span> <span>${info.unchecked === 'offline' ? NO_NET : info.unchecked === 'busy' ? busyText('chesscom') : ''}</span>`; }
+      if (srcAgain) srcAgain();
+      askRemoval();
+    };
+    const apply = async () => { const before = { ...S.meta.entries }; await setUsername(u); noteDropped(before); rateAgain(info); };
+    if (u === USER) return saved();
+    msg.className = 'msg'; msg.textContent = '';
+    if (!syncOn()) { await apply(); return saved(); }
+    msg.textContent = trNow('Checking Chess.com…');
+    info = await whoIs(false, u);
+    if (!msg.isConnected) return;
+    msg.textContent = '';
+    if (info.missing) { msg.className = 'msg bad'; msg.innerHTML = noCcHtml(u); return; }
+    askWho({ info, name: u, after: msg, hide: $('#ccnsave').parentElement, no: () => { $('#ccn').focus(); $('#ccn').select(); }, yes: async () => { await apply(); saved(); foldName($('#ccn')?.closest('section'), 'Chess.com', u); } });
   });
   // Enter in a username field saves it, like the button (js/keys.js leaves Enter alone while he types)
   for (const [field, save] of [['ccn', 'ccnsave'], ['liname', 'srcsave']]) {
@@ -13636,6 +13993,7 @@ function vSettings(arg) {
   if (view.querySelector('#engstat')) engStat();
   all('[data-nm]', b => { S.meta.newMoves = +b.dataset.nm; saveMeta(); mark('[data-nm]', b); });
   if (view.querySelector('#srcsave')) srcAgain = srcWire();
+  askRemoval();
   all('[data-gm]', b => {
     if (S.meta.games !== b.dataset.gm && fromSite('lichess')) { S.meta.liCur = { u: liUser(), t: null }; chkSet({ tried: 0 }); } // Lichess is asked again from the start (the speeds it left out)
     S.meta.games = b.dataset.gm; S.meta.gamesPick = true; delete S.meta.autoBlitz; saveMeta(); mark('[data-gm]', b);
@@ -13848,6 +14206,56 @@ async function takeStored(fresh) {
   if (took) { caroCheckGames(); surpriseScan(); quickKick(); fpKick(); if (listPage(['today', 'games', 'dayplay'])) routeIdle(); } // (as when a game of the queue is finished here)
   return todo;
 }
+// Games a site gave under `user`: marked with that name's entry (js/whois.js), and a game removed once as a wrong name's is his after all
+function claim(site, user, list) {
+  const back = list.filter(g => isWrong(S.meta, g.id)).map(g => g.id);
+  if (back.length) { markWrong(S.meta, back, true); saveMeta(); }
+  return stamp(S.meta, site, user, list);
+}
+// The games a wrong name brought leave, with their reviews and cards, and are marked so that no device writes them back
+function removeBrought(list) {
+  markWrong(S.meta, list.map(g => g.id), false);
+  for (const g of list) {
+    const id = g.id;
+    if (S.sync.cur && S.sync.cur.id === id) S.sync.skip.set(id, null); // (being analysed now: the analysis stops)
+    store.remove('games', id).catch(() => {});
+    if (S.reviews[id]) store.remove('reviews', id).catch(() => {});
+    for (const d of Object.values(S.deck)) if (d.gameId === id) store.remove('deck', d.id).catch(() => {});
+    forgetTyped(id);
+  }
+  saveMeta();
+}
+// the names a correction left behind that still have games to take away (kept in the settings until answered)
+const wrongNames = () => (S.meta.askRemove || []).map(x => ({ ...x, games: removable([...new Map([...S.games, ...S.queue].map(g => [g.id, g])).values()], S.reviews, x.e) }))
+  .filter(x => x.games.length && inForce(S.meta)[x.site] !== x.u);
+// after a change of names on this device (before: the entries as they were)
+function noteDropped(before) {
+  const gone = dropped(before, S.meta, DEVICE_ID);
+  if (!gone.length) return;
+  S.meta.askRemove = [...(S.meta.askRemove || []).filter(x => !gone.some(y => y.e === x.e)), ...gone].slice(-6);
+  saveMeta();
+}
+// "Remove the games of <name>?" at the top of Settings, Your chess accounts: one main and one quiet button, the page's Save steps aside
+function askRemoval() {
+  const page = view.querySelector('[data-page="settings-games"]'); if (!page) return;
+  view.querySelector('#wrongask')?.remove();
+  const x = wrongNames()[0], save = view.querySelector('#ccnsave')?.parentElement;
+  if (save) save.hidden = !!x;
+  if (!x) return;
+  view.querySelector('#namecard').insertAdjacentHTML('beforebegin', `<section class="card" id="wrongask" role="group" aria-labelledby="wrongask-h"><h2 id="wrongask-h"><span>Remove the games of</span> <bdi data-notr>${esc(x.u)}</bdi>?</h2>
+    <p><span>Games from that name</span>: <b data-notr id="wrongn">${x.games.length}</b></p><p class="note">Games you reviewed or added by hand stay.</p>
+    <div class="row"><button type="button" id="wrongyes">Remove them</button><button type="button" class="alt" id="wrongno">Keep them</button></div></section>`);
+  const done = () => { S.meta.askRemove = (S.meta.askRemove || []).filter(y => y.e !== x.e); saveMeta(); askRemoval(); };
+  view.querySelector('#wrongyes').onclick = () => { removeBrought(x.games); done(); };
+  view.querySelector('#wrongno').onclick = done;
+}
+// a name changed in Settings: a rating that came from the site follows the new name's, and a coach strength no game has moved starts again
+function rateAgain(info) {
+  if (S.meta.rateFrom !== 'site' || !info || info.rating == null) return;
+  S.meta.selfRating = info.rating || NEW_LEVEL; if (info.rating) delete S.meta.unrated; else S.meta.unrated = true;
+  if (!((S.meta.coach || {}).games > 0)) { delete S.meta.coachWeak; delete S.meta.coachWindow; }
+  saveMeta();
+}
 function enqueue(fresh) {
   let added = 0;
   for (const g of fresh) { if (S.byId[g.id] || S.queue.some(x => x.id === g.id) || seedCovers(g) || typedGone(g.id)) continue; g.pending = true; S.queue.push(g); savePending(g); added++; }
@@ -13870,9 +14278,11 @@ async function fetchNew({ force = false, why = 'open' } = {}) {
     await seedIdle();
     chkSet({ tried: Date.now() });
     let n = 0, err = null, ok = false;
-    if (cc) try { const fresh = await takeStored(await fetchChessCom()); enqueue(fresh); n += fresh.length; ok = true; } catch (e) { err = failInfo('Chess.com', e); }
-    if (li) try { const r = await fetchLichess(), fresh = await takeStored(r.fresh); enqueue(LI.queueOrder(fresh)); n += fresh.length; ok = true; } catch (e) { err = err || failInfo('Lichess', e); }
-    if (!n && !err) try { const b = await blitzInstead(), fresh = b ? await takeStored([...b.cc, ...b.li]) : []; enqueue(LI.queueOrder(fresh)); n += fresh.length; } catch (e) { err = failInfo('Lichess', e); }
+    const names = [USER, liUser()].join('|'), same = () => names === [USER, liUser()].join('|'); // (a name corrected while the site answers: what came is dropped)
+    if (cc) try { const u = USER, got = await fetchChessCom(), fresh = same() ? await takeStored(claim('chesscom', u, got)) : []; enqueue(fresh); n += fresh.length; ok = true; } catch (e) { err = failInfo('Chess.com', e); }
+    if (li) try { const u = liUser(), r = await fetchLichess(), fresh = same() ? await takeStored(claim('lichess', u, r.fresh)) : []; enqueue(LI.queueOrder(fresh)); n += fresh.length; ok = true; } catch (e) { err = err || failInfo('Lichess', e); }
+    if (!n && !err) try { const b = await blitzInstead(), fresh = b && same() ? await takeStored([...claim('chesscom', USER, b.cc), ...claim('lichess', liUser(), b.li)]) : []; enqueue(LI.queueOrder(fresh)); n += fresh.length; } catch (e) { err = failInfo('Lichess', e); }
+    if (!same()) setTimeout(() => { chkSet({ tried: 0 }); fetchNew({ force: true }).then(() => pumpQueue()).catch(() => {}); }, 0); // (the new name's games, at once)
     if (ok) chkSet({ at: Date.now() });
     Y.lastN = n; if (n) Y.retry = null; // (a game came in: no more asking again)
     if (err) { Y.fetchErr = err; throw new Error(failText(err)); }
@@ -14120,7 +14530,7 @@ function pumpQueue() {
         if (thrAuto() && threatsFirst(g, S.games, S.queue, Y.owed)) { await thrFirst(); if (S.queue[0] !== g) continue; }
         setProg(g, 0, null);
         const ok = await analyseGame(g);
-        if (typedGone(g.id)) { dropFromQueue(g); showTyped(g); continue; } // (deleted on another device meanwhile)
+        if (typedGone(g.id)) { dropFromQueue(g); Y.skip.delete(g.id); showTyped(g); continue; } // (deleted on another device meanwhile, or a wrong name's game removed)
         if (!ok && !Y.skip.has(g.id)) { Y.err = 'the analysis was cut short'; Y.errAt = Date.now(); break; }
         if (ok) { // the last look at the stored copy: another device may have finished it meanwhile
           try { const st = await store.getDoc('games', g.id); const other = otherGame(g, st); if (other) { partGame(g, other); if (!st.pending) adoptStored(st); } else if (st && !st.pending && !coachBeats(g, st)) Y.skip.set(g.id, st); } catch (e) { /* offline */ }
@@ -14237,6 +14647,7 @@ async function runImport2(text, li = null, own = false) {
   const broken = own ? unread.map(b => badMove(b)).filter(Boolean) : [];
   const brokenNote = others => (!broken.length ? '' : `<p class="msg ${others ? 'warn' : 'bad'}" id="broken">${others || broken.length > 1 ? `<span>${broken.length === 1 ? '1 game' : `${broken.length} games`} could not be read.</span> ` : ''}<span>Move ${esc(broken[0])} cannot be played there.</span></p>`);
   const l = li ? pickFresh(li, S.games, [...S.queue, ...c.fresh]) : { fresh: [], dups: [] };
+  if (!own) { claim('chesscom', USER, c.fresh); claim('lichess', liUser(), l.fresh); } // (what he pasted or chose as a file carries no entry)
   const fresh = [...c.fresh, ...l.fresh].sort((a, b) => a.end - b.end), dups = [...c.dups, ...l.dups], skipped = c.skipped;
   if (!fresh.length) {
     if (dups.length) prog.innerHTML = `<p class="msg ok">${dups.length === 1 ? 'This game is already in your games.' : `All ${dups.length} games are already in your games.`}</p>
@@ -14361,7 +14772,7 @@ async function bootWarm(rep, url) {
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { store, addXP, setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, gradeCard, treeDue, nowCtx, daily, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, leftOwnLine, bossCandidates, reviewMoves, PREF, engineRequests: () => engine.requests(), ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, startOver, bringBack, resetOf, oldLeft, dayLimit, mergeServer, startLearn, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), ingest: ingestGames, thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { RC: RCD, resultScreen, lessonList: () => LESSONS, navState: () => ({ inSession, guard: !!S.guard, ana: !!ANA, depth: S.navDepth || 0 }) }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { RC: RCD, resultScreen, lessonList: () => LESSONS, coachNow: () => ({ weak: weakElo(), window: coachWindow(), level: knownLevel(), rook: rookToday(), says: coachStrength(), week: weekNow()?.title ?? null }), navState: () => ({ inSession, guard: !!S.guard, ana: !!ANA, depth: S.navDepth || 0 }) }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
   // dev only (e2e/todaywork.mjs): Today counted again from nothing: every game at once, as before the slices, or all of it in slices; keep: the page shown stays
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { weakSpots, todayAgain: ({ sliced = false, keep = false } = {}) => { punCache = swapCache = todayJob = null; matchCache.clear(); for (const g of S.games) thrKept.delete((S.cls[g.id] || {}).events); if (!sliced) { swapPoolNow(); convPoolNow(); } else todayBudget = 0; if (!keep) view.innerHTML = ''; route(); todayBudget = TODAY_MS; } });
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { ensureCardFiles, dueCounts: () => ({ swap: swapDueCount(), thr: thrDueCount(), pun: punDueCount() }), thrDue: () => thrDue() }); // dev only: cards of dropped positions (e2e/easy.mjs)

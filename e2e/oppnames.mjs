@@ -23,7 +23,8 @@ async function fakeChess(ctx) {
   api.hold = () => { api.held = new Promise(r => { api.release = () => { api.held = null; r(); }; }); };
   await ctx.route('https://api.chess.com/**', async route => {
     const u = route.request().url(), m = /\/games\/(\d{4}\/\d\d)\/pgn$/.exec(u), head = { 'access-control-allow-origin': '*' };
-    if (!m) { api.others.push(u.replace(/^.*\/pub\//, '')); return route.fulfill({ status: /\/pub\/player\/[^/]+(\/stats)?$/.test(u) ? 200 : 404, contentType: 'application/json', headers: head, body: '{}' }); }
+    const month = /\/games\/\d{4}\/\d\d$/.test(u); // ("Is this you?" counts his own months, js/whois.js)
+    if (!m) { api.others.push(u.replace(/^.*\/pub\//, '')); return route.fulfill({ status: month || /\/pub\/player\/[^/]+(\/stats)?$/.test(u) ? 200 : 404, contentType: 'application/json', headers: head, body: month ? '{"games":[]}' : '{}' }); }
     api.asked.push(m[1]);
     if (api.held) await api.held;
     if (!api.up) return route.abort('internetdisconnected').catch(() => {});
@@ -38,6 +39,7 @@ const go = async (page, h, wait = 900) => { await page.evaluate(x => { location.
 async function signUp(page) {
   await page.waitForSelector('#ccu', { timeout: 30000 });
   await page.fill('#ccu', USER); await page.click('#ccgo');
+  await page.click('#isyes'); // "Is this you?" (js/whois.js)
   await page.waitForFunction(n => window.__ct.S.games.length >= n, SEED.length, { timeout: 90000 });
   await page.waitForTimeout(800);
 }
@@ -92,7 +94,7 @@ export async function oppnames({ url, browser }) {
       check(dev, 'after: the open Games list redrew itself with the names', list.length > 5 && list.every(n => /^Rival_\d+$/.test(n)), list.slice(0, 4).join(', '));
       check(dev, 'after: kept on this device for this account and profile', (await keptKeys(page)).join() === 'ctOpp:dev:', (await keptKeys(page)).join());
       await screens('after', rid, true);
-      check(dev, 'Chess.com was asked about him only, never about an opponent or the placeholder', api.others.every(u => u === `player/${USER}` || u === `player/${USER}/stats`), api.others.join(' '));
+      check(dev, 'Chess.com was asked about him only, never about an opponent or the placeholder', api.others.every(u => u === `player/${USER}` || u === `player/${USER}/stats` || new RegExp(`^player/${USER}/games/\\d{4}/\\d\\d$`).test(u)), api.others.join(' '));
       const firstAsked = [...api.asked];
 
       // a reload: the names are on the device, so only the new-games check asks

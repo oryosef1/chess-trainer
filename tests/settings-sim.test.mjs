@@ -13,6 +13,7 @@ const ROOT = process.env.CT_SIM_TREE ? pathToFileURL(resolve(process.env.CT_SIM_
 const read = f => readFileSync(new URL(f, ROOT), 'utf8');
 const MG = await import(new URL('js/merge.js', ROOT));
 const PS = await import(new URL('js/pagesize.js', ROOT));
+const SH = await import(new URL('js/shape.js', ROOT)).catch(() => null);
 const { mergeOwn } = await import(new URL('js/own.js', ROOT));
 const { keepDays } = await import(new URL('js/day.js', ROOT));
 
@@ -23,7 +24,7 @@ const makeStore = (() => { // (as in tests/journal-proof.test.mjs)
     .replace(/^import \{([^}]*)\} from '[^']+';/gm, 'const {$1} = __deps;')
     .replace(/^export (async function|function|const|let) ([A-Za-z0-9_]+)/gm, (m, kind, name) => { names.push(name); return `${kind} ${name}`; });
   const f = new Function('__deps', 'fb', 'setTimeout', 'clearTimeout', 'Date', 'indexedDB', 'localStorage', 'window', 'document', `${code}\nreturn { ${names.join(', ')} };`);
-  return env => f({ ...MG, ...PS, mergeOwn }, env.fb, env.setTimeout, env.clearTimeout, env.Date, env.indexedDB, env.localStorage, undefined, undefined);
+  return env => f({ ...MG, ...PS, ...SH, mergeOwn }, env.fb, env.setTimeout, env.clearTimeout, env.Date, env.indexedDB, env.localStorage, undefined, undefined);
 })();
 const appCode = (() => {
   const app = read('js/app.js');

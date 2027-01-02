@@ -49,6 +49,26 @@ export function mergeReview(ours, theirs) {
 }
 export const mergeItem = (ours, theirs) => (isOwnDoc(ours) || isOwnDoc(theirs) ? mergeOwn(ours, theirs) : itemWins(theirs, ours) ? theirs : ours);
 
+// ---- one finished game analysed on two devices ----
+// The deeper of two checks of the same moves: the full engine's over the lite one's, then the later rule (g.deep.r), then the later check.
+const movesOf = g => g.uci || g.san;
+const rankOf = d => [d.engine === 'lite' ? 0 : 1, d.r || 1, d.at || 0];
+export function deeperThan(a, b) { // -> true: `a`'s analysis is to be kept over `b`'s
+  if (!a || !a.deep || a.pending || !b || !same(movesOf(a), movesOf(b))) return false;
+  if (!b.deep) return true;
+  const x = rankOf(a.deep), y = rankOf(b.deep), i = x.findIndex((v, n) => v !== y[n]);
+  return i >= 0 && x[i] > y[i];
+}
+// what a check leaves in a game: the evaluations and what was worked out from them (the threats found are put together)
+export const ANALYSIS = ['ev', 'deep', 'anav', 'cls', 'clsv', 'lab', 'labv', 'labm', 'qp', 'skf', 'skfv', 'half', 'early'];
+export function withDeeper(mine, theirs) { // `mine` itself, unless theirs is the deeper: then a copy of mine with their analysis
+  if (!deeperThan(theirs, mine)) return mine;
+  const out = { ...mine };
+  for (const k of ANALYSIS) if (theirs[k] !== undefined) out[k] = theirs[k]; else delete out[k];
+  if (theirs.thr) out.thr = { ...theirs.thr, p: { ...(mine.thr && mine.thr.v === theirs.thr.v ? mine.thr.p : {}), ...theirs.thr.p } };
+  return out;
+}
+
 // ---- one coach game ended twice (two tabs on one unfinished game, docs/specs/2026-12-30-coach-games-kept.md) ----
 // Both endings have the game's id. The longer one is the game; two of one length with other moves: the later. -> true when `a` takes `b`'s place
 export const coachBeats = (a, b) => !!(a && b && a.coach && b.coach && a.san && b.san) && (a.san.length !== b.san.length ? a.san.length > b.san.length : a.end > b.end && a.san.join(' ') !== b.san.join(' '));
@@ -115,7 +135,7 @@ function mg(path, b, o, t, apart, zero) {
   // proofs of delivery (js/store.js): the highest number of each page, and of each deletion, whatever the other side or the base say
   if (path === 'acks' || path === 'dels') { const out = { ...t }; for (const [k, n] of Object.entries(o || {})) out[k] = Math.max(num(out[k]), num(n)); return out; }
   if (path === 'preps') return mergePreps(b, o, t);
-  if (path === 'otbDel') return mergeMarks(o, t);
+  if (path === 'otbDel' || path === 'wrongDel') return mergeMarks(o, t); // (wrongDel: games a wrong name brought, js/whois.js)
   if (same(o, b)) return t;
   if (same(t, b)) return o;
   if (path === 'xp' && isObj(o) && isObj(t)) {

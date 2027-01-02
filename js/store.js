@@ -16,9 +16,10 @@ export const currentProfile = () => { try { return localStorage.getItem('profile
 export function switchProfile(id) { try { localStorage.setItem('profile1', id); } catch (e) { /* no storage */ } }
 import * as fb from './fb.js';
 import { PAGE_START, nextPageSize } from './pagesize.js';
-import { apartFrom, coachBeats, equalDoc, mergeCards, mergeMeta, same } from './merge.js';
+import { ANALYSIS, apartFrom, coachBeats, deeperThan, equalDoc, mergeCards, mergeMeta, same, withDeeper } from './merge.js';
 import { mergeOwn, isOwnDoc } from './own.js';
 import { otherGame } from './coachopen.js';
+import { addAside, checkDoc, checkMeta, checkProfiles, goodCard } from './shape.js';
 export let user = null;
 // Signed in with Google: progress lives in Firestore under users/<uid>/data/...
 // Not signed in: nothing is saved (the sign-in screen comes first, so this is only a fallback).
@@ -52,6 +53,7 @@ export async function open(hint = '') {
       db = fb.db;
       const pid = currentProfile(), root = 'users/' + user.uid + '/data/';
       base = db.doc(root + (pid ? 'p-' + pid : 'app'));
+      metaRef = base;
       profDoc = db.doc(root + 'profiles');
       cloudDoc = db.doc(root + 'cloud-' + (pid ? 'p-' + pid : 'app')); // (what the cloud job keeps beside this profile)
       openDoc = db.doc(root + 'coach-' + (pid ? 'p-' + pid : 'app')); // (its unfinished games, js/coachopen.js)
@@ -62,23 +64,62 @@ export async function open(hint = '') {
   return mode;
 }
 export const storageMode = () => mode;
+// ---- damaged documents (js/shape.js) ----
+// What is wrong in the database is not lost: a document noted here as `true` is never written or deleted from this page; one noted otherwise is written
+// in a way that keeps what was wrong ('part': moved to its setAside; 'own', 'settings': by a transaction or a spare document). coll/id -> how
+const aside = new Map();
+export const asideList = () => [...aside.keys()];
+export const setAside = (coll, id, how = true) => {
+  const key = coll + '/' + id; aside.set(key, how);
+  // (a write of it that still waits would go over the damaged one; cards are written in a transaction, which looks for itself)
+  if (how === true && !/^deck\/cards-/.test(key)) { const q = queue.get(key); if (q && !q.running) { q.body = null; journal.delete(key); } }
+};
+const protectedDoc = (coll, id) => aside.get(coll + '/' + id) === true;
+// a stored document, checked: `raw` as the database has it -> { doc (null: nothing of it can be used), bad }. Never throws.
+const look = (coll, id, raw) => { try { return checkDoc(coll, id, adopt(raw)); } catch (e) { return { doc: null, bad: true }; } };
+// the same, and noted
+function take(coll, id, raw) {
+  const r = look(coll, id, raw);
+  if (r.bad) setAside(coll, id, !r.doc || r.protect ? true : r.kept ? 'own' : 'part'); else aside.delete(coll + '/' + id);
+  return r.doc;
+}
+// The settings are one document, `base`. When the one there cannot be read at all, it stays and a spare beside it ('app~2', then '~3') takes its
+// place: `metaRef` is the document the settings are read from and written to (the games, reviews and deck stay under `base`).
+let metaRef = null;
+const SPARES = 9;
+// the settings of a stored document, every field of a kind the app can use (the others in setAside, js/shape.js); null: nothing can be read
+const readable = raw => { try { return checkMeta(migrate(raw)).doc; } catch (e) { return null; } };
+const spare = n => { setAside('settings', base.path.split('/').pop(), 'settings'); metaRef = db.doc(base.path + '~' + n); };
+// `read(ref)` -> the snapshot of the settings: of the document that can be read (or of the first that is not there)
+async function settingsSnap(read) {
+  for (let n = 2; ; n++) {
+    const m = await read(metaRef);
+    if (!m.exists || readable(m.data()) || n > SPARES) return m;
+    spare(n);
+  }
+}
+const MOVED = { code: 'moved' }; // a write found the document it goes to damaged: it goes to another
+export const cleanMeta = m => readable(m || {}) || {};
+// how many saved things were left aside: documents, and fields of the settings
+export const asideCount = meta => aside.size + Object.keys((meta && meta.setAside) || {}).length;
 // one stored document, read now (null when there is none): to see whether another device already finished a game
 export async function getDoc(coll, id) {
   if (mode !== 'db') return peek(coll, id);
   const s = await withTimeout(base.collection(coll).doc(id).get(), 15000, 'Reading ' + id);
-  return s.exists ? adopt(s.data()) : null;
+  return s.exists ? take(coll, id, s.data()) : null;
 }
 // Many stored documents of one collection, read together in queries of 30 ids (`in`). -> { found: Map id -> doc, complete }. It never throws and
 // never waits long: at the first query that fails or takes more than 15 s it stops (complete: false, found has what came before), so a big first
 // import is not held up by a slow link and the caller goes on as if the rest were not stored.
 export const MANY = 30;
-export async function getMany(coll, ids) {
+export async function getMany(coll, ids, { server = false } = {}) {
   const found = new Map(), want = [...new Set(ids.map(String))];
   if (mode !== 'db') { for (const id of want) { const d = peek(coll, id); if (d) found.set(id, d); } return { found, complete: true }; }
   for (let i = 0; i < want.length; i += MANY) {
     try {
       const snap = await withTimeout(base.collection(coll).where('__name__', 'in', want.slice(i, i + MANY)).get(), 15000, 'Reading games');
-      for (const d of snap.docs) found.set(String(d.id), adopt(d.data()));
+      if (server && snap.metadata && snap.metadata.fromCache) return { found, complete: false }; // (offline: the SDK answers with its copy)
+      for (const d of snap.docs) { const doc = take(coll, d.id, d.data()); if (doc) found.set(String(d.id), doc); }
     } catch (e) { return { found, complete: false }; }
   }
   return { found, complete: true };
@@ -114,11 +155,11 @@ const migrate = doc => adopt(doc && !doc.__json ? JSON.parse(JSON.stringify(doc)
 // hidden tab's timers run once a second.
 export const SLICE_MS = 30;
 export const turn = () => new Promise(res => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); res(); }; c.port2.postMessage(0); });
-async function unpackAll(snaps) {
+async function unpackAll(coll, snaps) {
   const out = []; let t0 = performance.now();
   for (const s of snaps) {
     if (performance.now() - t0 >= SLICE_MS) { await turn(); t0 = performance.now(); }
-    out.push(adopt(s.data()));
+    const d = take(coll, s.id, s.data()); if (d) out.push(d);
   }
   return out;
 }
@@ -128,7 +169,7 @@ const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => se
 // of the collection (a second of a frozen screen on a phone, 2026-12-24): the size starts at 40, then grows to what the link brings in about 10 s
 // and halves after a timeout (js/pagesize.js). A page that fails or times out is tried again (PAGE_TRIES); onProgress(name, docs so far) says how far it is.
 export const PAGE_TRIES = 3, PAGE_MS = 45000;
-async function readColl(name, onProgress) {
+async function readColl(name, onProgress, names = false) { // (names: the documents' names, damaged ones too; the erase)
   if (mode !== 'db') return Object.values(mem[name]);
   const out = []; let last = null, size = PAGE_START;
   if (onProgress) try { onProgress(name, 0); } catch (e) { /* only a display */ }
@@ -142,15 +183,63 @@ async function readColl(name, onProgress) {
       catch (e) { if (t >= PAGE_TRIES || fatal(e) || (e && e.code === 'permission-denied')) throw e; size = nextPageSize(size, 0, !!(e && e.code === 'timeout')); await delay(500 * t); }
     }
     if (snap.metadata && snap.metadata.fromCache) throw { code: 'unavailable', message: 'only an old copy of ' + name + ' was available' };
-    const docs = await unpackAll(snap.docs);
-    out.push(...docs);
+    out.push(...(names ? snap.docs.map(d => d.id) : await unpackAll(name, snap.docs)));
     if (onProgress) try { onProgress(name, out.length); } catch (e) { /* only a display */ }
-    if (docs.length < got) break;
-    last = docs[docs.length - 1].id;
-    if (last === undefined) break;
+    if (snap.docs.length < got) break;
+    last = snap.docs[snap.docs.length - 1].data().id;
+    // (a damaged one's id is no text, and `>` compares only values of one kind: numbers sort before every text, lists and maps after)
+    if (typeof last !== 'string') { if (last !== null && typeof last === 'object') break; last = ''; }
   }
   return out;
 }
+// ---- a deeper analysis made elsewhere is never written over (js/merge.js deeperThan) ----
+// A finished game given from this device's copy (`copied`) may be older than the server's: before its first whole write of this session that one
+// document is read, unless the start read it already (`readNow`). The games written in one turn, or listed by the app before it writes them, are asked
+// for in queries of 30. `deeperCopies`: id -> a stored copy's analysis, deeper than what the page may hold: it goes into every later write of the game.
+const copied = new Set(), readNow = new Set(), deeperCopies = new Map(), checking = new Map();
+const unseen = id => copied.has(id) && !readNow.has(id);
+let deeperHook = () => {};
+export const onDeeper = f => { deeperHook = f; }; // f(the stored game): a read found it analysed; the app takes that if its own is less
+export function keepDeeper(g) {
+  if (!g || !g.deep || (deeperCopies.has(g.id) && !deeperThan(g, deeperCopies.get(g.id)))) return;
+  deeperCopies.set(g.id, JSON.parse(JSON.stringify(Object.fromEntries(['id', 'uci', 'san', 'thr', ...ANALYSIS].map(k => [k, g[k]])))));
+}
+async function readStored(ids) {
+  const { found, complete } = await getMany('games', ids, { server: true });
+  for (const id of ids) {
+    const g = found.get(String(id));
+    if (!g && !complete) continue; // (not answered: still unseen)
+    readNow.add(id);
+    if (g && g.deep) { keepDeeper(g); try { deeperHook(g); } catch (e) { console.error('deeper', e); } }
+  }
+}
+let batch = null;
+export function checkStored(ids) {
+  return Promise.all(ids.filter(unseen).map(id => {
+    if (!checking.has(id)) {
+      if (!batch) { const b = batch = { ids: [] }; b.done = Promise.resolve().then(() => { batch = null; return readStored(b.ids); }); }
+      batch.ids.push(id);
+      checking.set(id, batch.done.finally(() => checking.delete(id)));
+    }
+    return checking.get(id);
+  }));
+}
+// a finished game's whole write. Not read (offline, no answer): it waits and is tried again, since what this device worked out can be worked out again,
+// and another device's deeper check may be under it. A coach game goes at once: its moves may be nowhere else.
+const gameRef = (ref, id) => ({
+  delete: () => ref.delete(),
+  async set(body) {
+    if (unseen(id)) {
+      await checkStored([id]);
+      if (unseen(id) && !unpackDoc(body).coach) throw { code: 'unavailable', quiet: true, message: 'the saved game could not be read first' };
+      if (leaving || shut) throw { code: 'unavailable', quiet: true, message: 'the profile is being erased or restored' };
+      if (removed.has('games/' + id) || protectedDoc('games', id)) return;
+    }
+    const theirs = deeperCopies.get(id);
+    if (theirs) { const mine = unpackDoc(body), out = withDeeper(mine, theirs); if (out !== mine) body = packDoc(out); }
+    return ref.set(body);
+  },
+});
 const at = st => { try { (globalThis.__stage ||= []).push([Math.round(performance.now()), st]); } catch (e) { /* none */ } }; // the stuck screen says where it waits (index.html)
 // the whole saved profile from the server: meta (`meta`, when it was just read), then games, reviews and deck read together
 async function fromServer(onMeta, onProgress, asked) {
@@ -164,7 +253,8 @@ async function fromServer(onMeta, onProgress, asked) {
   // this device now holds every document: the next start may begin from them. The counts say how many (fromDevice: a copy with fewer is not one)
   // (another tab that asked for the settings after this one did has not read the rest yet: its mark stays)
   const p = (fullRec() || {}).part;
-  putRec({ r: FULL_REC, at: Date.now(), n: { games: games.length, reviews: reviews.length, deck: deck.length }, del: {}, ...(p && p !== mark ? { part: p } : {}) });
+  for (const g of games) readNow.add(g.id);
+  putRec({ r: FULL_REC, at: Date.now(), n: { games: games.length, reviews: reviews.length, deck: deck.length }, del: {}, s: stampsOf(meta), ...(p && p !== mark ? { part: p } : {}) });
   return { meta, games, reviews, deck };
 }
 // The settings alone, from the server: { meta (null: none saved), own, mark, was }. Reading them also puts them in this device's copy, beside games and
@@ -175,10 +265,13 @@ async function readMeta() {
   const was = (fullRec() || {}).part, mark = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   setPart(mark);
   // (while the settings are listened to, a plain read is answered by the listener, also by one that hears nothing: a transaction asks the server)
-  const ask = live && live.off && base.transact ? base.transact(() => null).then(r => ({ exists: r.data !== null, data: () => r.data })) : base.get();
-  const m = await withTimeout(ask, 30000, 'Loading your progress');
-  if (m.metadata && m.metadata.fromCache) throw { code: 'unavailable', message: 'only an old copy of your progress was available' };
-  return { meta: m.exists ? adopt(m.data()) : null, own: !!(m.metadata && m.metadata.pending), mark, was };
+  const ask = async ref => {
+    const m = await withTimeout(live && live.off && ref.transact ? ref.transact(() => null).then(r => ({ exists: r.data !== null, data: () => r.data })) : ref.get(), 30000, 'Loading your progress');
+    if (m.metadata && m.metadata.fromCache) throw { code: 'unavailable', message: 'only an old copy of your progress was available' };
+    return m;
+  };
+  const m = await settingsSnap(ask);
+  return { meta: m.exists ? readable(m.data()) : null, own: !!(m.metadata && m.metadata.pending), mark, was };
 }
 const setPart = v => { const r = fullRec(); if (!r) return; if (v) r.part = v; else delete r.part; putRec(r); };
 const unmark = a => { if ((fullRec() || {}).part === a.mark) setPart(a.was); };
@@ -187,10 +280,11 @@ const unmark = a => { if ((fullRec() || {}).part === a.mark) setPart(a.was); };
 // whole, so one stale map would take the other device's reviews with it.
 async function holdsCards(mine) {
   const all = await Promise.all([...mine].map(async ([k, cards]) => {
-    const s = await withTimeout(base.collection('deck').doc(cardsDocId(k)).get(), 30000, 'Loading your cards');
+    const id = cardsDocId(k), s = await withTimeout(base.collection('deck').doc(id).get(), 30000, 'Loading your cards');
     if (s.metadata && (s.metadata.fromCache || s.metadata.pending)) return false;
     if (!s.exists) return true;
-    const o = cards || {}; return same(mergeCards(o, unpackCards(adopt(s.data())).cards || {}), o);
+    const d = take('deck', id, s.data()); if (!d || protectedDoc('deck', id)) return false; // (damaged since: a full read sorts it out)
+    const o = cards || {}; return same(mergeCards(o, d.cards || {}), o);
   }));
   return all.every(Boolean);
 }
@@ -205,8 +299,17 @@ export async function nothingNew(known, mine) {
 // begins from that copy when the server is slow to answer, then looks at the server in the background (loadAll's `refresh`). When the settings there
 // are the copy's own, the card maps hold nothing later (holdsCards) and the last full read is not older than FULL_MS, nothing more is read.
 export const FULL_MS = 6 * 3600 * 1000;
+// Older than that, or with other settings on the server, a start reads what changed (changedSince) instead of everything, until the last full read
+// is FULL_MAX_MS old. RECENT_S: how far behind the newest game it keeps the games are asked for again.
+export const FULL_MAX_MS = 7 * 864e5, RECENT_S = 3 * 86400;
+// what of the settings says that another device wrote: the stamps of reviews, deck items and card maps (every version stamps deckAt), the writes
+// each page has had taken (acks: a stamp can be older than one already there, and then changes nothing), and the epoch
+const stampsOf = m => ({ d: (m && m.deckAt) || 0, i: (m && m.itemsAt) || 0, c: (m && m.cardsAt) || {}, a: (m && m.acks) || {}, e: epochOf(m) });
 const FULL_REC = 2; // (a record an older version wrote may stand beside settings newer than its games and cards: `part` was not kept then)
-const recent = r => !!r && r.r === FULL_REC && !r.part && Date.now() - r.at >= 0 && Date.now() - r.at < FULL_MS;
+const young = (t, ms) => Date.now() - t >= 0 && Date.now() - t < ms;
+const recent = r => !!r && r.r === FULL_REC && !r.part && (young(r.at, FULL_MS) || (young(r.seen, FULL_MS) && young(r.at, FULL_MAX_MS)));
+// may this start read only what changed since `r`? (not over settings that are this device's own unsent write, nor after an erase or a restore)
+const lightFrom = (r, a) => !!r && r.r === FULL_REC && !!r.s && young(r.at, FULL_MAX_MS) && !!a.meta && !a.own && epochOf(a.meta) === r.s.e;
 const fullKey = () => `ctFull:${user ? user.uid : ''}:${currentProfile()}`;
 export const returning = () => hasFull();
 const fullRec = () => { try { const r = JSON.parse(localStorage.getItem(fullKey()) || 'null'); return r && typeof r === 'object' && r.n ? r : null; } catch (e) { return null; } };
@@ -218,18 +321,59 @@ function noteDeleted(coll) { const r = fullRec(); if (!r) return; r.del = r.del 
 async function fromDevice(meta) {
   try {
     if (!meta) return null;
-    const rd = async n => unpackAll((await withTimeout(base.collection(n).getCached(), COPY_MAX_MS, 'Reading this device')).docs);
+    const names = {};
+    const rd = async n => { const { docs } = await withTimeout(base.collection(n).getCached(), COPY_MAX_MS, 'Reading this device'); names[n] = docs.map(d => d.id); return unpackAll(n, docs); };
     const [games, reviews, deck] = await Promise.all([rd('games'), rd('reviews'), rd('deck')]);
     at('copy read');
     // Firestore's cache may have dropped documents (its size limit, a cleared store): the copy must hold as many as the full read found, less what this
     // device deleted since. Fewer: it is no copy (the start waits for the server as a new device does).
     const r = fullRec(), got = { games: games.length, reviews: reviews.length, deck: deck.length };
     for (const k of ['games', 'reviews', 'deck']) if (!r || got[k] < ((r.n || {})[k] || 0) - ((r.del || {})[k] || 0)) return null;
-    return { meta, games, reviews, deck };
+    for (const g of games) if (!g.pending) copied.add(g.id);
+    return { meta, games, reviews, deck, names };
   } catch (e) { return null; }
 }
+// ---- what changed since the last read, not everything ----
+// The settings say whether another device wrote (their stamps against the ones this copy goes with): then reviews and deck are read whole. Games carry
+// no stamp, and the cloud job writes them without touching the settings: so the games still waiting and the newest ones are asked for, and then each
+// collection is counted (a count costs one read per 1000 documents). A count that is not what the copy and the answers add up to (a game added
+// earlier, one deleted) reads that collection whole. What this cannot see, until the full read: a finished game written again by another device
+// (its analysis and labels, which each device works out itself), and a review or item whose stamp never arrived.
+// -> { meta, games, reviews, deck } (null: the copy and the settings are what the server has); undefined: it cannot tell, read everything
+async function changedSince(a, copy, known, trees) {
+  const now = stampsOf(a.meta), foreign = !equalDoc(now, fullRec().s), col = n => base.collection(n);
+  if (!col('games').count) return undefined;
+  const ask = p => withTimeout(p, 30000, 'Looking for changes');
+  const live = snap => { if (snap.metadata && snap.metadata.fromCache) throw { code: 'unavailable', message: 'only an old copy was available' }; return snap.docs; };
+  const newest = copy.games.reduce((m, g) => (!g.pending && g.end > m ? g.end : m), 0);
+  if (!newest) return undefined;
+  const [counts, waiting, late, deepened] = await Promise.all([Promise.all(['games', 'reviews', 'deck'].map(n => ask(col(n).count()))),
+    ask(col('games').where('pending', '==', true).get()).then(live), ask(col('games').where('end', '>=', newest - RECENT_S).get()).then(live),
+    ask(col('games').where('deep.at', '>=', fullRec().at - 864e5).get()).then(live)]);
+  const got = new Map([...waiting, ...late, ...deepened].map(d => [d.id, d])), gone = new Set();
+  for (const g of copy.games) { // one this device has as waiting that is not any more: finished elsewhere (read by its name), or deleted
+    if (!g.pending || got.has(g.id)) continue;
+    const s = await ask(col('games').doc(g.id).get());
+    if (s.metadata && s.metadata.fromCache) return undefined;
+    if (s.exists) got.set(g.id, { id: g.id, data: () => s.data() }); else gone.add(g.id);
+  }
+  const names = new Set(copy.names.games.filter(id => !gone.has(id))); for (const id of got.keys()) names.add(id);
+  let changed = gone.size > 0, games, reviews = copy.reviews, deck = copy.deck;
+  if (names.size !== counts[0]) { games = await readColl('games'); changed = true; }
+  else {
+    const byId = new Map(copy.games.map(g => [g.id, g]));
+    for (const g of await unpackAll('games', [...got.values()])) { if (!byId.has(g.id) || !equalDoc(byId.get(g.id), g)) changed = true; byId.set(g.id, g); }
+    games = [...byId.values()].filter(g => !gone.has(g.id));
+  }
+  if (foreign || counts[1] !== copy.names.reviews.length) { reviews = await readColl('reviews'); changed = true; }
+  if (foreign || counts[2] !== copy.names.deck.length || !await holdsCards(everyTree(trees, copyCards(copy)))) { deck = await readColl('deck'); changed = true; }
+  for (const id of names.size !== counts[0] ? games.map(g => g.id) : got.keys()) readNow.add(id);
+  const r = fullRec(), p = r.part;
+  putRec({ r: FULL_REC, at: r.at, seen: Date.now(), n: { games: games.length, reviews: reviews.length, deck: deck.length }, del: {}, s: now, ...(p && p !== a.mark ? { part: p } : {}) });
+  return !changed && known && equalDoc(a.meta, known) ? null : { meta: a.meta, games, reviews, deck };
+}
 // -> { meta, own } (own: with a write of this device that the server has not acknowledged)
-const keptMeta = async () => { try { const m = await withTimeout(base.getCached(), COPY_MS, 'Reading this device'); return m.exists ? { meta: adopt(m.data()), own: !!(m.metadata && m.metadata.pending) } : null; } catch (e) { return null; } };
+const keptMeta = async () => { try { const m = await settingsSnap(ref => withTimeout(ref.getCached(), COPY_MS, 'Reading this device')), meta = m.exists && readable(m.data()); return meta ? { meta, own: !!(m.metadata && m.metadata.pending) } : null; } catch (e) { return null; } };
 // How long the server may take before the start goes on from this device's copy: until 1.6 s after the page began (at least 0.25 s from now), so
 // the first screen is up in about 3 s on any link (the app's other waits at the start end at about the same moments: app.js bootLeft)
 export const LOCAL_WAIT_AT = 1600;
@@ -259,16 +403,26 @@ export async function loadAll(onMeta, onProgress, trees = () => []) {
   }
   const kept = await keptMeta(), known = kept && !kept.own && JSON.parse(JSON.stringify(kept.meta)); // (before the server's are asked for: its answer replaces them in the copy)
   const copy = fromDevice(kept && kept.meta), soon = Promise.race([copy, delay(COPY_MS).then(() => null)]);
+  // (as the copy is before the app takes its documents and works on them: what a read of the changes is laid over. A start within FULL_MS mostly
+  // reads nothing and makes no second copy; if the settings turn out to differ, the device's copy is read again)
+  const pristine = recent(fullRec()) ? null : copy.then(l => { try { return l && structuredClone(l); } catch (e) { return null; } });
   const server = (async () => {
     const usable = recent(fullRec());
     at('settings');
     const own = m => usable && !!known && !m.own && equalDoc(m.meta || {}, known);
     let a = await readMeta(), equal = own(a), local = await soon;
+    const light = () => !!base.collection('games').count && lightFrom(fullRec(), a);
     // a slow copy: waited for, then the settings are asked for again (one document), since another device may have saved while it was being read
     // (also when the copy turns out to be none: the read that follows goes by these. A mark another tab set meanwhile stays: only our own is passed over)
-    if (equal && !local) { local = await copy; const b = await readMeta(); a = { ...b, was: b.was === a.mark ? a.was : b.was }; equal = own(a); }
+    if ((equal || light()) && !local) { local = await copy; const b = await readMeta(); a = { ...b, was: b.was === a.mark ? a.was : b.was }; equal = own(a); }
     // (what the app has meanwhile changed in these cards is later still, and held until this is known)
     if (local && equal && await holdsCards(everyTree(trees(), copyCards(local)))) { unmark(a); return null; }
+    // (with the settings equal within FULL_MS it is a card map that is behind, a stamp was lost: everything is read)
+    const base0 = local && !equal && light() ? await (pristine || fromDevice(kept && kept.meta)) : null;
+    if (base0) {
+      let r; try { r = await changedSince(a, base0, known, trees()); } catch (e) { console.warn('reading the changes', e); }
+      if (r !== undefined) { if (r) once(migrate(r.meta)); return r; }
+    }
     return fromServer(once, onProgress, a);
   })();
   server.catch(() => {});
@@ -514,20 +668,27 @@ export const journalFlush = (ms = IDB_MS) => within(jTimer ? persistNow() : writ
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && jTimer) persistNow(); });
 // what other pages of this device kept, as layers [{ base, docs, sent }], oldest first (null when none). The database's are missing when it has not
 // answered within `ms`: they then stay on the device and a later start merges them. All stay until journalTaken says the app has merged and written them.
+// An entry that cannot be read, or that the app's merge threw on (applyJournal: layer.bad), is not tried at every start and is not thrown away: it is
+// kept beside the journal on this device (the last 20).
+let unread = [], given = [];
+const badKey = () => `ctJbad:${jKeys()[0]}`;
+const readableEntry = d => { try { return !!(d && d.body && unpackDoc(d.body)); } catch (e) { return false; } };
+const readableOnes = docs => docs.filter(d => { if (readableEntry(d)) return true; unread.push(d); return false; });
 export async function journalLoad(ms = IDB_MS) {
   const got = await within(dbRead(jKeys()).catch(() => null), ms, null);
   const [rec, old, both] = got || [], found = [], layers = [];
-  claims = []; claimed = false; taken = [];
+  claims = []; claimed = false; taken = []; unread = []; given = found;
   if (old) {
-    for (const l of [...(old.older || []), old]) if (l.docs && l.docs.length) found.push({ base: l.base, docs: l.docs });
+    for (const l of [...(old.older || []), old]) if (l.docs && l.docs.length) found.push({ base: l.base, docs: readableOnes(l.docs) });
     claims.push({ old: JSON.stringify(old) });
   }
-  for (const [sid, l] of Object.entries((rec && rec.layers) || {})) if (sid !== SESSION && l.docs && l.docs.length) layers.push({ sid, l });
+  for (const [sid, l] of Object.entries((rec && rec.layers) || {})) if (sid !== SESSION && l.docs && l.docs.length) layers.push({ sid, l: { ...l, docs: readableOnes(l.docs) } });
   const prefix = keptPrefix();
   for (const sid of new Set([...keptKeys().map(k => k.slice(prefix.length)), ...Object.keys(both || {})])) {
     if (sid === SESSION) continue;
     const key = prefix + sid, a = keptGet(key), b = both && both[sid], e = bothKept(sid, a, b);
-    if (e.body) layers.push({ sid, key, l: { n: e.n, base: e.base, docs: [{ key: 'meta', coll: null, id: 'meta', body: e.body, sid, n: e.n }], sent: e.sent, taken: e.taken } });
+    if (e.body && !readableEntry(e)) { unread.push({ key: 'meta', sid, n: e.n, body: e.body }); claims.push({ key, sid, n: e.n, base: null, from: null }); }
+    else if (e.body) layers.push({ sid, key, l: { n: e.n, base: e.base, docs: [{ key: 'meta', coll: null, id: 'meta', body: e.body, sid, n: e.n }], sent: e.sent, taken: e.taken } });
     else if ((a && a.body) || (b && b.body)) claims.push({ key, sid, n: e.n, base: null, from: null }); // (the other of the two still says unsent: put right)
   }
   const inOthers = layers.flatMap(x => x.l.taken || []);
@@ -549,7 +710,15 @@ export function newestMeta(meta, layers) {
   return out;
 }
 // called by the app right after it has merged the layers and written the result (the same turn)
-export function journalTaken() { if (claims.length) { claimed = true; persistNow(); } }
+export function journalTaken() {
+  const bad = [...unread, ...given.flatMap(l => l.bad || [])];
+  if (bad.length) {
+    const all = [...new Map([...(keptGet(badKey()) || []), ...bad].map(x => [JSON.stringify(x), x])).values()].slice(-20);
+    if (!keptPut(badKey(), all)) return; // (nowhere to keep it: the journal stays as it is)
+    for (const x of bad) aside.set(`journal/${x && x.sid}/${x && x.key}`, 'part'); // (counted in the note that says something was set aside)
+  }
+  if (claims.length) { claimed = true; persistNow(); }
+}
 // ---- the settings are saved in a transaction ----
 // They are one document, written whole, so a write made without seeing what another device saved would replace it. Every save therefore reads the
 // server's settings T in the same transaction: T the version this page last had (`journalBase`) -> ours are written as they are; else ours are merged
@@ -568,11 +737,20 @@ async function sdkFlushed() {
 // -> null: not now (a merge holds the writes). Else { n: this page's latest write the server has, doc: the server's settings as read or written }
 async function commitMeta(ref) {
   await sdkFlushed();
-  let wrote = null, there = null;
+  let wrote = null, there = null, over = null;
   const r = await withTimeout(ref.transact(cur => { // (runs again when the document was written meanwhile)
-    wrote = there = null;
+    wrote = there = over = null;
     if (!ready || holding) return null;
-    const mine = hist[hist.length - 1], t = cur ? unpackDoc(cur) : null;
+    const t = cur ? readable(cur) : null;
+    if (cur && !t) { // (damaged since it was read: it stays. The next number; after the last, not saved, and said so)
+      if (ref.path === metaRef.path) {
+        const next = Number((/~(\d+)$/.exec(metaRef.path) || [0, 1])[1]) + 1;
+        if (next > SPARES) throw { code: 'invalid-argument', message: 'no copy of the settings can be read' };
+        spare(next);
+      }
+      throw MOVED;
+    }
+    const mine = hist[hist.length - 1];
     if (!mine) { there = { n: lastN, doc: t }; return null; } // (nothing of ours is left to send)
     if (t && (epochOf(t) > epochOf(journalBase) || (acksOf(t)[SESSION] || 0) >= mine.n)) { there = { n: acksOf(t)[SESSION] || 0, doc: t }; return null; }
     let out = unpackDoc(mine.raw);
@@ -581,9 +759,12 @@ async function commitMeta(ref) {
     if (out.acks) out.acks = pruneAcks(out.acks);
     if (out.dels) out.dels = Object.fromEntries(latest(out.dels, DELS_KEPT));
     mine.sent = true; persistNow();
+    over = stampsOf(t);
     wrote = { n: mine.n, doc: json(out) };
     return pack(wrote.doc);
   }), TX_MS, 'Saving your progress');
+  // this device's own stamps are no news to its next start; ones another device had put there meanwhile stay news
+  if (r.wrote && wrote) { const rec = fullRec(); if (rec && rec.s && equalDoc(rec.s, over)) putRec({ ...rec, s: stampsOf(wrote.doc) }); }
   return r.wrote && wrote ? { ...wrote, sent: true } : there; // (sent: it cost a write)
 }
 // ---- a limit on settings writes nobody asked for ----
@@ -660,8 +841,9 @@ async function pump(key) {
   } catch (e) {
     // (tree cards whose settings are waiting for their turn: they wait with them, and are sent after them)
     if (e === HELD) { keep(key, q, body); q.paced = true; q.running = false; emit(); return; }
+    if (e === MOVED) { keep(key, q, body); q.ref = metaRef; q.running = false; pump(key); return; }
     // a transaction that found no server is tried again and says nothing: the screen shows Saving, as for a plain write that has not arrived
-    if (!(inTx || q.ref.quiet) || !e || !e.code || fatal(e)) lastError = q.err = e;
+    if (!(inTx || q.ref.quiet || (e && e.quiet)) || !e || !e.code || fatal(e)) lastError = q.err = e;
     keep(key, q, body);
     q.tries++;
     if (!fatal(e)) q.timer = setTimeout(() => pump(key), Math.min(60000, 2000 * 2 ** q.tries));
@@ -710,7 +892,7 @@ export function saveMeta(meta) {
   if (meta.dels || Object.keys(dels).length) meta.dels = Object.fromEntries(latest({ ...meta.dels, ...dels }, DELS_KEPT));
   const raw = pack(JSON.parse(JSON.stringify({ ...meta, v: SCHEMA })));
   remember(n, raw);
-  return enqueue('meta', base, raw, [null, 'meta'], n);
+  return enqueue('meta', metaRef, raw, [null, 'meta'], n);
 }
 // ---- what the server has, and ours on top of it ----
 // `journalBase` is the server version that everything of ours (the app's settings, the queued write, the journal's, the saves not yet answered) stands
@@ -817,11 +999,11 @@ let shut = false; // unlisten: an erase or a restore is under way, and the page 
 const fresh = s => !(s.metadata && (s.metadata.fromCache || s.metadata.pending));
 function hear(data) {
   if (holding) { live.skipped = true; return; } // (a merge is on its way and reads the server itself)
-  meet(unpackDoc(data));
+  const t = readable(data); if (t) meet(t);
 }
 function watchOn() {
   if (!live || live.off || !base.watch || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
-  live.off = base.watch(s => { if (live && fresh(s) && s.exists) try { hear(s.data()); } catch (e) { console.error('heard', e); } },
+  live.off = metaRef.watch(s => { if (live && fresh(s) && s.exists) try { hear(s.data()); } catch (e) { console.error('heard', e); } },
     () => { if (live) live.off = null; }); // (the listener ended: asked again when the page is shown)
 }
 function watchOff() { if (live && live.off) { live.off(); live.off = null; } }
@@ -836,12 +1018,13 @@ if (typeof document !== 'undefined') document.addEventListener('visibilitychange
 // One document beside the profile, `coach-<app|p-id>`, written only in a transaction that joins what the server has. It carries the settings' epoch: one
 // of an older epoch is of a profile erased since, and counts for nothing (after a restored backup, `movedIn`, the games go on).
 const openMin = () => (journalBase && !journalBase.movedIn ? epochOf(journalBase) : 0);
-const openData = d => (d && epochOf(d) >= openMin() ? JSON.parse(d.__json || '{}') : null);
+const openText = d => { try { const v = JSON.parse(d.__json || '{}'); return v && typeof v === 'object' ? v : null; } catch (e) { setAside('coach', 'open', 'settings'); return null; } };
+const openData = d => (d && epochOf(d) >= openMin() ? openText(d) : null);
 export const openGames = {
   ready: () => (mode === 'db' ? ready && !holding && !shut && !leaving : null),
   epoch: () => (journalBase ? { now: epochOf(journalBase), min: openMin() } : null),
   // (a page still on an erased profile writes nothing over the new one's games: its own stay on this device, and its next start drops them)
-  transact: decide => withTimeout(openDoc.transact(cur => { if (cur && epochOf(cur) > epochOf(journalBase)) throw Object.assign(new Error('the profile was erased since'), { code: 'erased' }); const next = decide(openData(cur)); return next && { v: SCHEMA, epoch: epochOf(journalBase), __json: JSON.stringify(next) }; }), 15000, 'Saving the open game'),
+  transact: decide => withTimeout(openDoc.transact(cur => { if (cur && epochOf(cur) > epochOf(journalBase)) throw Object.assign(new Error('the profile was erased since'), { code: 'erased' }); if (cur && epochOf(cur) >= openMin() && !openText(cur)) return null; const next = decide(openData(cur)); return next && { v: SCHEMA, epoch: epochOf(journalBase), __json: JSON.stringify(next) }; }), 15000, 'Saving the open game'),
   // heard while a page shows them and is itself shown
   watch(next) {
     if (mode !== 'db' || !openDoc.watch) return () => {};
@@ -863,9 +1046,13 @@ const ownRef = (ref, id, quiet = false) => ({ // (quiet: a restore, which writes
     const mine = unpackDoc(body);
     let merged = mine;
     const r = await ref.transact(cur => {
-      const theirs = cur ? unpackDoc(cur) : null;
+      const c = cur ? look('deck', id, JSON.parse(JSON.stringify(cur))) : null;
+      if (c && !c.doc) { merged = mine; setAside('deck', id); return null; } // (the whole of it is damaged: it stays)
+      const theirs = c && c.doc;
       merged = mergeOwn(theirs, mine);
-      return theirs && merged === theirs ? null : packDoc(JSON.parse(JSON.stringify({ ...merged, wt: mine.wt })));
+      // (what of the server's could not be used is kept beside what is written)
+      const kept = addAside(addAside(theirs && theirs.setAside, merged.setAside), c && c.kept); // (what was set aside, on either side and now)
+      return theirs && merged === theirs ? null : packDoc(JSON.parse(JSON.stringify({ ...merged, wt: mine.wt, ...(Object.keys(kept).length ? { setAside: kept } : {}) })));
     });
     try { await ref.get(); } catch (e) { /* the device's copy catches up at its next read */ } // (a transaction leaves the SDK's local copy as it was)
     if (quiet) return;
@@ -909,15 +1096,25 @@ const cardsRef = (ref, key) => ({
     const gone = () => { if (leaving || shut) throw { code: 'unavailable', message: 'the profile is being erased or restored' }; }; // (kept until the page loads again, where the new epoch drops it)
     await settingsFirst(mine.wt);
     gone();
-    let merged = mine.cards || {};
-    const r = await withTimeout(ref.transact(cur => {
-      gone();
-      const theirs = cur ? unpackDoc(cur).cards || {} : null;
-      merged = mergeCards(cardHooks.prune(tree, mine.cards || {}), cardHooks.prune(tree, theirs || {}));
-      return theirs && equalDoc(merged, theirs) ? null : { ...packCards(tree, merged), v: SCHEMA, wt: mine.wt };
-    }), TX_MS, 'Saving your cards');
+    let merged = mine.cards || {}, ours = merged, doc = ref, id = cardsDocId(tree), r;
+    if (id !== mine.id) doc = base.collection('deck').doc(id); // (the one it was meant for is damaged)
+    for (let tries = 0; !r; tries++) {
+      try {
+        r = await withTimeout(doc.transact(cur => {
+          gone();
+          const c = cur ? look('deck', id, JSON.parse(JSON.stringify(cur))) : null;
+          if (c && c.bad) { setAside('deck', id); ours = mergeCards(ours, (c.doc && c.doc.cards) || {}); throw MOVED; }
+          const theirs = c ? c.doc.cards || {} : null;
+          merged = mergeCards(cardHooks.prune(tree, ours), cardHooks.prune(tree, theirs || {}));
+          return theirs && equalDoc(merged, theirs) ? null : { ...packCards(tree, merged), v: SCHEMA, wt: mine.wt };
+        }), TX_MS, 'Saving your cards');
+      } catch (e) {
+        if (e !== MOVED || tries >= SPARES) throw e;
+        id = cardsDocId(tree); doc = base.collection('deck').doc(id);
+      }
+    }
     // (a transaction leaves the SDK's local copy as it was, and the next start would take the server to be ahead and read everything)
-    if (!(queue.get(key) || {}).body) try { await ref.get?.(); } catch (e) { /* the next read brings it */ }
+    if (!(queue.get(key) || {}).body) try { await doc.get?.(); } catch (e) { /* the next read brings it */ }
     if (leaving || shut) return;
     if (r.wrote && Date.now() - mine.wt > LATE_MS) cardHooks.late(tree);
     if (!equalDoc(merged, mine.cards || {})) cardHooks.merged(tree, merged);
@@ -926,9 +1123,13 @@ const cardsRef = (ref, key) => ({
 // one tree's cards as the server has them now (null: none, or no answer): another device said it saved them
 export async function readCards(tree) {
   if (!ready || mode !== 'db') return null;
-  const s = await withTimeout(base.collection('deck').doc(cardsDocId(tree)).get(), 30000, 'Loading your cards');
-  if (!s.exists || (s.metadata && s.metadata.fromCache)) return null;
-  return unpackCards(adopt(s.data())).cards || {};
+  for (let tries = 0; tries < SPARES; tries++) {
+    const id = cardsDocId(tree), s = await withTimeout(base.collection('deck').doc(id).get(), 30000, 'Loading your cards');
+    if (!s.exists || (s.metadata && s.metadata.fromCache)) return null;
+    const d = take('deck', id, s.data());
+    if (!protectedDoc('deck', id)) return d ? d.cards || {} : null;
+  }
+  return null;
 }
 // ---- typed games (js/otb.js) ----
 // The app's say on what must not be written again (a typed game he deleted, on this device or another): true -> the write is dropped.
@@ -945,15 +1146,17 @@ export async function waitingGames() {
   try { const [r] = await dbRead([waitKey()]); return Object.values(r || {}).filter(x => x.e === epochOf(journalBase)).map(x => x.g); } catch (e) { return []; }
 }
 export function put(coll, id, body) {
-  if (!ready || refuses(coll, id)) return Promise.resolve();
-  const b = JSON.parse(JSON.stringify({ ...body, v: SCHEMA }));
+  if (!ready || refuses(coll, id) || protectedDoc(coll, id)) return Promise.resolve();
+  let b = JSON.parse(JSON.stringify({ ...body, v: SCHEMA }));
   if (mode !== 'db') { if (!(coll === 'games' && coachBeats(mem[coll][id], b))) mem[coll][id] = b; return Promise.resolve(); }
   removed.delete(coll + '/' + id);
+  const finished = coll === 'games' && !b.pending;
+  if (finished && deeperCopies.has(id)) b = withDeeper(b, deeperCopies.get(id));
   if (coll === 'games' && b.otb && !b.pending) return hold(coll + '/' + id, id, b);
   if (!b.pending) deferred.delete(coll + '/' + id); // (a checkpoint kept here is older than this)
   const n = writeNo(); if (coll === 'deck') b.wt = n;
   const key = coll + '/' + id, ref = base.collection(coll).doc(id);
-  const p = enqueue(key, isOwnDoc(b) ? ownRef(ref, id) : b.kind === 'cards' ? cardsRef(ref, key) : ref, packDoc(b), [coll, id], n);
+  const p = enqueue(key, finished ? gameRef(ref, id) : isOwnDoc(b) ? ownRef(ref, id) : b.kind === 'cards' ? cardsRef(ref, key) : ref, packDoc(b), [coll, id], n);
   if (STAMPED.includes(coll)) deckSaved(b.kind === 'cards'); // (after the document: a stamp that came first would tell another device it has everything)
   return p;
 }
@@ -980,8 +1183,12 @@ async function transactPending(coll, id, body) {
   if (body.otb && fb.waitForPendingWrites) await withTimeout(fb.waitForPendingWrites(), 15000, 'Saving ' + id);
   const own = d => !body.pending && body.otb && ['color', 'result', 'opp', 'end'].every(k => unpackDoc(d)[k] === body[k]);
   const keeps = d => { if (body.coach) { const o = unpackDoc(d); if (coachBeats(body, o)) return false; if (coachBeats(o, body)) return true; } return !isPend(d) && !own(d); };
-  let apart = null;
-  const r = await withTimeout(base.collection(coll).doc(id).transact(d => { apart = d && body.coach ? otherGame(body, unpackDoc(d)) : null; return apart || refuses(coll, id) || (d && keeps(d)) ? null : packDoc(body); }), 15000, 'Saving ' + id);
+  let apart = null, broken = false;
+  const r = await withTimeout(base.collection(coll).doc(id).transact(d => {
+    broken = !!d && !look(coll, id, JSON.parse(JSON.stringify(d))).doc; if (broken) return null; // (one that cannot be used stays as it is)
+    apart = d && body.coach ? otherGame(body, unpackDoc(d)) : null; return apart || refuses(coll, id) || (d && keeps(d)) ? null : packDoc(d && !body.pending ? withDeeper(body, unpackDoc(d)) : body);
+  }), 15000, 'Saving ' + id);
+  if (broken) { setAside(coll, id); return { gone: true }; }
   if (apart) return { apart, stored: adopt(r.data) };
   if (r.wrote) return { saved: true };
   if (refuses(coll, id)) return { gone: true };
@@ -1014,7 +1221,7 @@ if (typeof window !== 'undefined') {
 }
 export async function putPending(coll, id, body) {
   if (!ready) return { saved: false };
-  if (refuses(coll, id)) return { gone: true };
+  if (refuses(coll, id) || protectedDoc(coll, id)) return { gone: true };
   removed.delete(coll + '/' + id);
   const b = JSON.parse(JSON.stringify({ ...body, v: SCHEMA, pending: true }));
   if (mode !== 'db') { const d = mem[coll][id]; if (d && !isPend(d) && !coachBeats(b, d)) return { finished: JSON.parse(JSON.stringify(d)) }; mem[coll][id] = b; return { saved: true }; }
@@ -1033,7 +1240,7 @@ export async function putPending(coll, id, body) {
 }
 // remove a document (queued like a write, so a later put of the same id still wins)
 export function remove(coll, id) {
-  if (!ready) return Promise.resolve();
+  if (!ready || protectedDoc(coll, id)) return Promise.resolve();
   if (mode !== 'db') { delete mem[coll][id]; return Promise.resolve(); }
   deferred.delete(coll + '/' + id); removed.add(coll + '/' + id); noteDeleted(coll);
   const n = writeNo(); if (coll === 'deck') dels[id] = n;
@@ -1043,33 +1250,52 @@ export function remove(coll, id) {
 }
 // The move cards of one tree live in the deck collection as one document, id 'cards-<tree>', kind 'cards', the map packed as JSON text.
 // The app splits them off the deck on load (splitCards), so they are never review items.
-export const cardsDocId = key => 'cards-' + key;
+// (a damaged one is passed over: 'cards-<tree>~2' stands beside it, and the two are read as one)
+export const cardsDocId = key => { let id = 'cards-' + key; for (let n = 2; n <= SPARES && protectedDoc('deck', id); n++) id = `cards-${key}~${n}`; return id; };
 export const packCards = (key, map) => ({ id: cardsDocId(key), kind: 'cards', tree: key, __json: JSON.stringify({ id: cardsDocId(key), kind: 'cards', tree: key, cards: map }) });
 export const unpackCards = doc => (doc && doc.__json ? JSON.parse(doc.__json) : doc);
 export function putCards(key, map) { return put('deck', cardsDocId(key), packCards(key, map)); }
 // a list of deck documents -> { deck: the review items, cards: { treeKey: map } }
 export function splitCards(docs) {
   const deck = [], cards = {};
-  for (const d of docs) { if (d && d.kind === 'cards') { const u = unpackCards(d); cards[u.tree || String(u.id).slice(6)] = u.cards || {}; } else deck.push(d); }
+  for (const d of docs) {
+    if (d && d.kind === 'cards') { const u = unpackCards(d), k = u.tree || String(u.id).slice(6).replace(/~\d+$/, ''); cards[k] = cards[k] ? mergeCards(cards[k], u.cards || {}) : u.cards || {}; }
+    else deck.push(d);
+  }
   return { deck, cards };
 }
+// ---- a backup file, checked: what is damaged in it is not brought over (it stays in the file) ----
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const values = v => (v && typeof v === 'object' ? Object.values(v) : []);
+const named = id => typeof id === 'string' && !!id && !id.includes('/') && !/^(\.\.?|__.*__)$/.test(id);
+const opened = d => { try { const u = unpackCards(d); return isObj(u) ? u : null; } catch (e) { return null; } };
+// -> the documents of a list of the file that can be used, each unpacked
+const usable = (coll, list) => values(list).map(d => (isObj(d) && named(d.id) ? look(coll, d.id, JSON.parse(JSON.stringify(d))).doc : null)).filter(Boolean);
+// (`playable` (js/sync.js), passed in by the app: a finished game whose moves cannot be played is not brought over either)
+const usableGames = (list, playable) => usable('games', list).filter(g => g.pending || playable({ ...g }));
+// -> the file's settings (null: they cannot be used)
+const backupMeta = m => (isObj(m) ? readable(m) : null);
 // the card documents of a backup file: kind 'cards' deck documents, plus the top-level `cards` field of the first version ({ tree: map } or a list of { id: tree, cards })
 function backupCardDocs(data) {
-  const out = new Map();
-  for (const d of Object.values(data.deck || {})) if (d && d.kind === 'cards') { const u = unpackCards(d); out.set(u.tree, packCards(u.tree, u.cards || {})); }
-  const old = Array.isArray(data.cards) ? data.cards.map(d => { const u = unpackCards(d); return [u.id, u.cards || {}]; }) : Object.entries(data.cards || {});
-  for (const [k, m] of old) if (!out.has(k)) out.set(k, packCards(k, m));
-  return [...out.values()];
+  const out = new Map(), seen = new Set();
+  const add = (tree, map) => { if (named(tree) && isObj(map)) out.set(tree, mergeCards(out.get(tree) || {}, Object.fromEntries(Object.entries(map).filter(([, c]) => goodCard(c))))); };
+  for (const d of values(data.deck)) if (d && d.kind === 'cards') { const u = opened(d); if (u) { add(u.tree, u.cards || {}); seen.add(u.tree); } }
+  const old = (Array.isArray(data.cards) ? data.cards.map(opened).filter(Boolean).map(u => [u.id, u.cards || {}]) : Object.entries(data.cards || {})).filter(([k]) => !seen.has(k));
+  for (const [k, m] of old) add(k, m);
+  return [...out].map(([k, m]) => packCards(k, m));
 }
+const backupDeck = data => usable('deck', values(data.deck).filter(d => d && d.kind !== 'cards'));
 export const unsaved = () => pendingCount();
 // the list of profiles on this account: [{ id, name }]; the first profile has id ''
+let profAside = null; // what of the stored list could not be used: kept beside it
+const profiles = (list, had) => { const c = checkProfiles(list); profAside = c.aside || had || null; if (c.aside) setAside('profiles', 'list', 'settings'); return c.list; };
 export async function loadProfiles() {
   // null means "couldn't read it" (not "no profiles"), so nobody saves a short list over the real one
-  if (mode === 'db' && profDoc) { try { const s = await withTimeout(profDoc.get(), 15000, 'Loading profiles'); if (s.metadata && s.metadata.fromCache) return null; if (s.exists) return JSON.parse(JSON.stringify(s.data().list || [])); } catch (e) { return null; } return []; }
-  try { return JSON.parse(localStorage.getItem('profiles1') || '[]'); } catch (e) { return []; }
+  if (mode === 'db' && profDoc) { try { const s = await withTimeout(profDoc.get(), 15000, 'Loading profiles'); if (s.metadata && s.metadata.fromCache) return null; if (s.exists) return profiles(JSON.parse(JSON.stringify(s.data().list || [])), s.data().aside); } catch (e) { return null; } return []; }
+  try { return profiles(JSON.parse(localStorage.getItem('profiles1') || '[]')); } catch (e) { return []; }
 }
 export async function saveProfiles(list) {
-  const body = { list: JSON.parse(JSON.stringify(list)), v: SCHEMA };
+  const body = { list: JSON.parse(JSON.stringify(list)), v: SCHEMA, ...(profAside ? { aside: JSON.parse(JSON.stringify(profAside)) } : {}) };
   if (mode === 'db' && profDoc) return profDoc.set(body);
   try { localStorage.setItem('profiles1', JSON.stringify(list)); } catch (e) { /* no storage */ }
 }
@@ -1083,7 +1309,7 @@ export async function eraseProfile(onStep) {
   ready = false; unlisten(); // (what is erased here is not heard as another device's)
   for (const q of queue.values()) { q.body = null; clearTimeout(q.timer); }
   for (let i = 0; i < 100 && [...queue.values()].some(q => q.running); i++) await new Promise(r => setTimeout(r, 50));
-  dropWrites(); keptKeys().forEach(drop);
+  dropWrites(); keptKeys().forEach(drop); drop(badKey());
   written = dbUpdate(jKeys(), () => jKeys().map(k => [k, null])).catch(() => false);
   if (mode !== 'db') {
     const n = Object.fromEntries(COLLS.map(c => [c, Object.keys((mem && mem[c]) || {}).length])); n.meta = mem && mem.meta ? 1 : 0;
@@ -1091,16 +1317,21 @@ export async function eraseProfile(onStep) {
     return n;
   }
   // the settings stay, empty, with a new epoch: written first, so that other open pages let go, and again at the end for one that loaded meanwhile
-  const cur = await base.get(), had = cur.exists;
-  let at = had ? epochOf(unpackDoc(cur.data())) : 0;
+  const cur = await base.get(), spared = await settingsSnap(ref => ref.get()), had = cur.exists || spared.exists;
+  let at = Math.max(...[cur, spared].map(m => epochOf(m.exists ? readable(m.data()) : null)));
   const stamp = () => base.set(packDoc({ v: SCHEMA, epoch: (at = newEpochAfter(at)) }));
   if (had) await stamp();
   const n = { meta: 0 };
   for (const c of COLLS) {
-    const ids = (await readColl(c)).map(d => d.id).filter(id => id !== undefined && id !== null);
-    n[c] = ids.length;
-    for (let i = 0; i < ids.length; i += 10) { await Promise.all(ids.slice(i, i + 10).map(id => base.collection(c).doc(String(id)).delete())); if (onStep) onStep(c, Math.min(ids.length, i + 10), ids.length); }
+    const drop = async ids => { for (let i = 0; i < ids.length; i += 10) { await Promise.all(ids.slice(i, i + 10).map(id => base.collection(c).doc(id).delete())); if (onStep) onStep(c, Math.min(ids.length, i + 10), ids.length); } };
+    const ids = await readColl(c, undefined, true);
+    await drop(ids);
+    const left = (await base.collection(c).get()).docs.map(d => d.id); // (a damaged one without an id is in no page)
+    await drop(left);
+    n[c] = ids.length + left.length;
   }
+  if (metaRef !== base) { await metaRef.delete(); metaRef = base; } // (the spare of settings that could not be read)
+  aside.clear();
   if (had) { await stamp(); n.meta = 1; }
   // what the cloud job keeps beside the profile (tools/cloud/analyze.mjs seenOf): the month's game ids and its failure counts
   if (cloudDoc) { const c = await cloudDoc.get(); if (c.exists) { await cloudDoc.delete(); n.cloud = 1; } }
@@ -1111,15 +1342,15 @@ export async function eraseProfile(onStep) {
 // bring over a whole backup (from the Claude version): meta, then every game, review and deck item
 // (the proofs of delivery belong to the writes of the account the backup was made from, not to these)
 const unproven = d => { const { acks, dels: gone, wt, ...rest } = d; return rest; };
-export async function importBackup(data, onStep) {
+export async function importBackup(data, onStep, playable = () => true) {
   if (mode !== 'db') throw new Error('Sign in first');
   unlisten(); // (the page reloads after: the restored settings are not merged with this page's)
   const root = base.path;
   const clean = o => packDoc(JSON.parse(JSON.stringify({ ...o, v: SCHEMA })));
-  const games = (data.games || []).map(g => [g.id, clean(g)]);
-  const reviews = Object.values(data.reviews || {}).map(r => [r.id, clean(r)]);
-  const own = Object.values(data.deck || {}).filter(isOwnDoc).map(unpackDoc);
-  const deck = [...Object.values(data.deck || {}).filter(d => d.kind !== 'cards' && !isOwnDoc(d)), ...backupCardDocs(data)].map(d => [d.id, clean(unproven(d))]);
+  const games = usableGames(data.games, playable).map(g => [g.id, clean(g)]);
+  const reviews = usable('reviews', data.reviews).map(r => [r.id, clean(r)]);
+  const items = backupDeck(data), own = items.filter(isOwnDoc);
+  const deck = [...items.filter(d => !isOwnDoc(d)), ...backupCardDocs(data)].map(d => [d.id, clean(unproven(d))]);
   const total = games.length + reviews.length + deck.length + own.length; let done = 0;
   const step = n => { if (onStep) onStep(done + n, total); };
   // (opening changes made since the backup stay: merged entry by entry. First, so that a failure leaves nothing half done)
@@ -1127,18 +1358,19 @@ export async function importBackup(data, onStep) {
   await fb.bulkSet(root + '/games', games, n => step(n)); done += games.length;
   await fb.bulkSet(root + '/reviews', reviews, n => step(n)); done += reviews.length;
   await fb.bulkSet(root + '/deck', deck, n => step(n)); done += deck.length;
-  const cur = await base.get(), at = cur.exists ? epochOf(unpackDoc(cur.data())) : 0;
-  await base.set(clean({ ...unproven(data.meta || {}), movedIn: Date.now(), epoch: newEpochAfter(at) })); // (a new epoch: open pages load again, unmerged)
+  const cur = await settingsSnap(ref => ref.get()), had = cur.exists ? readable(cur.data()) : null, meta = backupMeta(data.meta);
+  // (a file whose settings cannot be read leaves the account's)
+  await metaRef.set(clean({ ...unproven(meta || had || {}), movedIn: Date.now(), epoch: newEpochAfter(epochOf(had)) })); // (a new epoch: open pages load again, unmerged)
 }
 // dev only (localhost ?dev, memory mode): put a backup into the in-memory store, so a page can load it without Firestore
-export function importBackupMemory(data) {
+export function importBackupMemory(data, playable = () => true) {
   if (mode === 'db') throw new Error('Memory mode only');
   const clean = o => JSON.parse(JSON.stringify({ ...o, v: SCHEMA }));
   const had = Object.values((mem && mem.deck) || {}).filter(isOwnDoc);
-  mem = { meta: clean({ ...unproven(data.meta || {}), movedIn: Date.now() }), games: {}, reviews: {}, deck: {} };
-  for (const g of data.games || []) mem.games[g.id] = clean(g);
-  for (const r of Object.values(data.reviews || {})) mem.reviews[r.id] = clean(r);
-  for (const d of Object.values(data.deck || {})) if (d.kind !== 'cards') mem.deck[d.id] = clean(unproven(isOwnDoc(d) ? unpackDoc(d) : d));
+  mem = { meta: clean({ ...unproven(backupMeta(data.meta) || {}), movedIn: Date.now() }), games: {}, reviews: {}, deck: {} };
+  for (const g of usableGames(data.games, playable)) mem.games[g.id] = clean(g);
+  for (const r of usable('reviews', data.reviews)) mem.reviews[r.id] = clean(r);
+  for (const d of backupDeck(data)) mem.deck[d.id] = clean(unproven(d));
   for (const d of backupCardDocs(data)) mem.deck[d.id] = clean(d);
   for (const d of had) mem.deck[d.id] = clean(mergeOwn(mem.deck[d.id], d));
   ready = true;
@@ -1217,7 +1449,7 @@ async function dbUpdate(keys, change) {
 export async function eraseLocal() {
   const prefix = `${currentProfile() || 'app'}:`;
   for (const k of [...cmem.keys()]) if (k.startsWith(prefix)) cmem.delete(k);
-  keptKeys(`ctJ:${prefix}`).forEach(drop);
+  keptKeys(`ctJ:${prefix}`).forEach(drop); keptKeys(`ctJbad:${prefix}`).forEach(drop);
   // (a database that answers late still gets the delete)
   const gone = cacheDb().then(db => db && new Promise(res => { try { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(IDBKeyRange.bound(prefix, prefix + '￿')); tx.oncomplete = tx.onerror = tx.onabort = () => res(); } catch (e) { res(); } }));
   await within(gone.catch(() => {}), IDB_MS);

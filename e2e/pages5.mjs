@@ -49,7 +49,8 @@ export async function pages5({ url, browser: given } = {}) {
       // a new profile is a stranger's (?dev&fresh: no username, no games, nothing saved)
       if (who === 'new') { await page.goto(`${url}/?dev&fresh#today`); await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 }); await sleep(900); }
       else { await openApp(page, 'today'); await loadBackup(page, backup); }
-      await page.evaluate(() => Object.assign(window.__ct.S.meta, { introDone: true, noMove: true, rankSeen: 99 }));
+      // (a new account is spared some drills and pages, js/lite.js: e2e/firstrun.mjs checks that. This sweep is about every row, so the new profile shows everything)
+      await page.evaluate(all => Object.assign(window.__ct.S.meta, { introDone: true, noMove: true, rankSeen: 99 }, all ? { showAll: true } : {}), who === 'new');
       const go = async (h, wait = 700) => { await page.evaluate(h => { location.hash = h; }, h); await sleep(wait); };
       const pageName = () => page.evaluate(() => document.querySelector('#view [data-page]')?.dataset.page || '');
       const ignore = who === 'his' ? opponentNames() : [];

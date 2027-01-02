@@ -12,21 +12,23 @@ import { fileURLToPath } from 'node:url';
 import { launch } from './helpers.mjs';
 import { installFake, dbServer } from './fakefb.mjs';
 import { serve } from './serve.mjs';
+import { gzipSync } from 'node:zlib';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const drawn = page => page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0 && !document.querySelector('#view .skel'), null, { timeout: 120000 });
 // the data the page asks for outside the app's code, and the one shared link they cross
 const DATA = [/\/data\/[^/]+\.json$/];
-function link(ctx, db, { kbit = 400, rtt = 400, drop = 0, stall = false }) {
+function link(ctx, db, { kbit = 400, rtt = 400, drop = 0, stall = false, all = false, gzip = false }) {
   const st = { free: 0, n: 0, held: [], stall, kbit, rtt, drop, bytes: 0, due: 0 }; let up; st.up = new Promise(res => { up = res; });
   const go = async route => {
     const u = route.request().url();
-    if (!u.startsWith(db.url) && !DATA.some(r => r.test(u))) return route.fallback();
+    if (!all && !u.startsWith(db.url) && !DATA.some(r => r.test(u))) return route.fallback();
     if (st.stall && u.startsWith(db.url)) return new Promise(res => st.held.push(() => { res(); go(route).catch(() => {}); })); // (held until the stall is lifted)
     if (st.drop && u.startsWith(db.url) && ++st.n % st.drop === 0) { await sleep(st.rtt); return route.abort('connectionreset'); }
     let r; try { r = await route.fetch(); } catch (e) { return route.abort().catch(() => {}); }
     let body; try { body = await r.body(); } catch (e) { return route.abort().catch(() => {}); } const now = Date.now();
-    st.free = Math.max(st.free, now) + (body.length / (st.kbit * 125)) * 1000; st.bytes += body.length; // (kbit/s -> bytes/ms: 125 per kbit)
+    const size = gzip && /javascript|json|css|html|svg/.test(r.headers()['content-type'] || '') ? gzipSync(body).length : body.length; // (the host sends text compressed)
+    st.free = Math.max(st.free, now) + (size / (st.kbit * 125)) * 1000; st.bytes += size; // (kbit/s -> bytes/ms: 125 per kbit)
     const due = st.free + st.rtt; st.due = Math.max(st.due, due);
     await Promise.race([sleep(due - now), st.up]); // (a link that comes back good brings what it had begun at once: puzzles.json alone is 225 s at 150 kbit/s, and everything asked after it waits behind it)
     await route.fulfill({ response: r, body }).catch(() => {});
@@ -159,7 +161,7 @@ async function readsLittle({ url, browser, check }) {
     await ctx.unroute(hang, hold);
     r = await start(); check(colls(r.calls) >= 3 && await has(r.pg, 't-far2'), `closed half way: the next start reads everything (${colls(r.calls)} reads)`); await r.pg.close();
 
-    await rec('r.at -= 7 * 3600e3'); r = await start(); check(colls(r.calls) >= 3, `the last full read is 7 hours old: everything is read (${colls(r.calls)} reads)`); await r.pg.close();
+    await rec('r.at -= 8 * 864e5; delete r.seen'); r = await start(); check(colls(r.calls) >= 3, `the last full read is 8 days old: everything is read (${colls(r.calls)} reads)`); await r.pg.close();
     await rec('delete r.r'); r = await start(); check(colls(r.calls) >= 3, `the record of an older version: everything is read (${colls(r.calls)} reads)`); await r.pg.close();
 
     // a copy that takes long to read is waited for when the network gives nothing
@@ -264,9 +266,52 @@ async function staleMerge({ url, browser, check }) {
   }
 }
 
+// A slow phone as the release audit measured it (4x slower CPU, 1.6 Mbit/s, 150 ms; every file over the link, compressed as the host sends it): the card
+// came at 9.6 s while files were still arriving. And starts where nothing arrives: there it must come.
+async function stuckOnlyWhenQuiet({ url, browser, check }) {
+  const watch = async (page, ms, done) => {
+    const t0 = Date.now(); let at = 0, card = '';
+    while (Date.now() - t0 < ms) {
+      const n = await note(page).catch(() => null);
+      if (n && n.stuck && !at) { at = Date.now() - t0; card = n.card; break; }
+      if (done && await done().catch(() => false)) break;
+      await sleep(250);
+    }
+    return { at, card, ms: Date.now() - t0 };
+  };
+  { // the slow phone, a fresh device
+    const db = await dbServer(30);
+    const { page, ctx, close } = await launch({ phone: true, baseURL: url, browser });
+    await installFake(ctx);
+    const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    const lk = link(ctx, db, { kbit: 1600, rtt: 150, all: true, gzip: true });
+    try {
+      await page.goto(`${url}${QS(db)}`, { waitUntil: 'commit' });
+      const r = await watch(page, 90000, () => page.evaluate(() => window.__boot === '' && !document.querySelector('#view .skel')));
+      check(!r.at, `slow phone: no stuck screen while files arrive (at ${r.at} ms: ${r.card.slice(0, 160)})`);
+      check(await page.evaluate(() => window.__boot === '' && !document.querySelector('#view .skel')), `slow phone: the app draws (${r.ms} ms)`);
+      console.log(`  slow phone (4x CPU, 1.6 Mbit/s): Today in ${r.ms} ms, ${Math.round(lk.st.bytes / 1024)} KB over the link`);
+    } catch (e) { check(false, 'slow phone: ' + e.message); }
+    await close(); db.close();
+  }
+  for (const [name, dead] of [['the app code never arrives', u => /\/js\/app\.js/.test(u)], ['a module it imports never arrives', u => /\/js\/store\.js/.test(u)]]) {
+    const db = await dbServer(5);
+    const { page, ctx, close } = await launch({ phone: true, baseURL: url, browser });
+    await installFake(ctx);
+    await ctx.route(u => dead(u.href), () => {}); // (asked, never answered)
+    try {
+      await page.goto(`${url}${QS(db)}`, { waitUntil: 'commit' });
+      const r = await watch(page, 40000);
+      check(r.at >= 7000 && r.at <= 16000 && /Try again/.test(r.card), `dead start, ${name}: the card comes after about 8 s without anything arriving (${r.at} ms)`);
+      console.log(`  dead start, ${name}: the card at ${r.at} ms`);
+    } catch (e) { check(false, 'dead start: ' + e.message); }
+    await close(); db.close();
+  }
+}
 export async function slownet({ url, browser }) {
   const failures = [], check = (c, m) => { if (!c) failures.push(m); return c; };
   const only = process.env.SLOWNET_ONLY || '';
+  if (only === 'stuck') { await stuckOnlyWhenQuiet({ url, browser, check }); for (const f of failures) console.log('  FAIL ' + f); console.log(failures.length ? `slownet(stuck): ${failures.length} failures` : 'slownet(stuck): ok'); return failures.length; }
   if (only === 'reads') { await readsLittle({ url, browser, check }); for (const f of failures) console.log('  FAIL ' + f); console.log(failures.length ? `slownet(reads): ${failures.length} failures` : 'slownet(reads): ok'); return failures.length; }
   if (only === 'merge') { await staleMerge({ url, browser, check }); await copyAndAuth({ url, browser, check }); for (const f of failures) console.log('  FAIL ' + f); console.log(failures.length ? `slownet(merge): ${failures.length} failures` : 'slownet(merge): ok'); return failures.length; }
 
@@ -338,13 +383,15 @@ export async function slownet({ url, browser }) {
       }
       const ms = Date.now() - t0, fin = await S(page);
       check(fin && fin.games >= 30, `fresh device: his games came in on the slow link (${JSON.stringify(fin)}, ${ms} ms)`);
-      check(stuckAt >= 7500 && stuckAt <= 12000, `fresh device: the way out shows after about 8 s (${stuckAt} ms)`);
-      check(/Open offline/.test(card) && /Waiting at/.test(card), `fresh device: it offers Open offline and names the stage (${card.slice(0, 120)})`);
+      check(!stuckAt, `fresh device: no stuck screen while files and pages keep arriving (at ${stuckAt} ms: ${card.slice(0, 160)})`);
       check(seen.size >= 1, `fresh device: the loading line shows how many games are in so far (${[...seen].join(' | ')})`);
-      console.log(`  fresh device on slow 4G: Today in ${ms} ms; the way out at ${stuckAt} ms; progress lines ${seen.size}; link ${Math.round(lk.st.bytes / 1024)} KB`);
+      console.log(`  fresh device on slow 4G: Today in ${ms} ms; progress lines ${seen.size}; link ${Math.round(lk.st.bytes / 1024)} KB`);
     } catch (e) { check(false, 'fresh device: ' + e.message); }
     await close(); db.close();
   }
+
+  // ---- the "stuck" card comes when nothing arrives, not after a fixed time ----
+  if (!pick.length) await stuckOnlyWhenQuiet({ url, browser, check });
 
   // ---- a fresh device with the stall: Open offline says there is nothing here yet, and Train without saving works ----
   if (!pick.length) {

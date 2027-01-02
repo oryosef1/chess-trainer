@@ -141,15 +141,15 @@ export const themeWords = p => p.themes.filter(t => THEME_NAMES[t] && !['long', 
 // A theme lesson's puzzles (learning review 2026-12-17: they ran far below the solver's rating): from 100 under his puzzle rating
 // to 150 over it, easy to hard. -> the n target ratings
 export const LESSON_WINDOW = [-100, 150];
-export function lessonTargets(rating, n = 8) {
-  const lo = Math.max(900, rating + LESSON_WINDOW[0]), hi = Math.max(lo, rating + LESSON_WINDOW[1]);
+export function lessonTargets(rating, n = 8, floor = 900) { // (floor: a newcomer's is lower, js/lite.js)
+  const lo = Math.max(floor, rating + LESSON_WINDOW[0]), hi = Math.max(lo, rating + LESSON_WINDOW[1]);
   return Array.from({ length: n }, (_, k) => Math.round(lo + (hi - lo) * k / Math.max(1, n - 1)));
 }
 // n puzzles of a lesson's `pool` (lessonList), one per target: a random unseen one within 40 of the target, else the closest unseen one
 // inside the window, else the closest unseen one at all (a theme with nothing near his rating). No very long lines. Those in `later` (the
 // motif comes at the second move) only when no other is that near, and they stand last. Easy to hard.
-export function pickLesson(pool, rating, n = 8, seen = new Set(), rnd = Math.random, later = new Set()) {
-  const ts = lessonTargets(rating, n), lo = ts[0], hi = ts[ts.length - 1], used = new Set(seen), out = [];
+export function pickLesson(pool, rating, n = 8, seen = new Set(), rnd = Math.random, later = new Set(), floor = 900) {
+  const ts = lessonTargets(rating, n, floor), lo = ts[0], hi = ts[ts.length - 1], used = new Set(seen), out = [];
   const ok = p => !used.has(p.id) && !p.themes.includes('veryLong');
   for (const t of ts) {
     let near = pool.filter(p => ok(p) && Math.abs(p.rating - t) <= 40);

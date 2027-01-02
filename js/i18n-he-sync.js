@@ -326,3 +326,8 @@ Object.assign(HE_SYNC, {
   "Lines you met that you haven't learned yet:": 'וריאנטים שפגשת ועוד לא למדת:',
   'They are now first in your openings plan.': 'הם עכשיו ראשונים בתוכנית הפתיחות שלך.',
 });
+// saved documents that cannot be read (js/shape.js): Settings, Your data
+Object.assign(HE_SYNC, {
+  '⟦0⟧ saved item is damaged and was left aside. It is still in your account.': 'פריט שמור אחד פגום ונשאר בצד. הוא עדיין בחשבון שלך.',
+  '⟦0⟧ saved items are damaged and were left aside. They are still in your account.': '⟦0⟧ פריטים שמורים פגומים ונשארו בצד. הם עדיין בחשבון שלך.',
+});

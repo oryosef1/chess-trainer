@@ -70,7 +70,7 @@ function games(o) {
       <div class="p5act"><button type="button" class="t2main" id="ccnsave" data-key="enter">Save</button></div><p class="msg" id="ccnmsg"></p>`, 'id="namecard"')
     + card(`<h2>Games to bring in</h2>${o.src}<div class="opts two" id="gmopts">${[['rapid', 'Rapid only', 'Ten minutes and up'], ['blitz', 'Rapid and blitz', 'From three minutes']].map(([k, t, sub]) => pick(o.gamesMode === k, `data-gm="${k}"`, `<b class="aa">${t}</b><span>${sub}</span>`)).join('')}</div>
       <p class="note" style="margin-top:8px" id="gmnote">${o.gmNote}</p>
-      <div class="p5list" style="margin-top:10px">${switchRow('id="fpcount"', o.fp.on, esc(o.fp.label), esc(o.fp.sub))}</div>`, 'id="gamescard"');
+      ${o.fp ? `<div class="p5list" style="margin-top:10px">${switchRow('id="fpcount"', o.fp.on, esc(o.fp.label), esc(o.fp.sub))}</div>` : ''}`, 'id="gamescard"');
 }
 
 function language(o) {
@@ -89,6 +89,7 @@ function data(o) {
     <div id="profform"></div>
     ${under("Each profile has its own games, progress and settings for openings. Anyone signed in with this account can open every profile. Someone with their own account doesn't need a profile: they sign in with their own.")}`, 'id="profcard"');
   const yours = card(`<h2>Your data</h2>${note(`${o.acct}. ${o.gameCount} games, ${o.importedCount} imported here. ${!p.signedIn ? 'Progress is saved only until you close this page.' : o.synced === false ? 'The latest progress is on this device and goes to your account once it syncs.' : 'Progress is saved to your account.'}`)}
+    ${o.aside ? note(o.aside === 1 ? '1 saved item is damaged and was left aside. It is still in your account.' : `${o.aside} saved items are damaged and were left aside. They are still in your account.`, ' id="asidenote"') : ''}
     ${listHtml([
       actionRow('exp', 'Save backup file', 'Everything here, in one file'),
       actionRow('cp', 'Copy backup', 'The same, to paste somewhere safe'),
@@ -103,6 +104,7 @@ function data(o) {
 }
 
 function engine(o) {
+  if (o.spare) return o.credits; // (a newcomer cannot choose between engines: the credits alone, js/lite.js)
   return card(`<h2>Engine</h2>
       <div class="opts two">${['full', 'lite'].map(k => pick(o.wanted === k, `data-eng="${k}"`, `<b class="aa">${k === 'full' ? 'Full' : 'Lite'}</b><span>${k === 'full' ? 'Strongest · 100 MB once' : 'Small · fast'}</span>`)).join('')}</div>
       <p class="note" id="engstat" style="margin-top:8px"></p>
@@ -114,6 +116,7 @@ const BODIES = { training, board, look, sound, games, language, data, engine };
 
 // the first page: o = { values: { <sub>: HTML } , backLabel }
 export const mainHtml = o => pageHtml({ page: 'settings', title: 'Settings', back: true, backLabel: o.backLabel,
-  body: listHtml(SUBS.map(([k, title]) => rowHtml({ href: hrefOf(k), title, sub: o.values[k] || '' }))) });
+  body: listHtml(SUBS.map(([k, title]) => rowHtml({ href: hrefOf(k), title, sub: o.values[k] || '' })))
+    + (o.all ? switches([switchRow('id="showall"', o.all.on, 'Show everything', 'Every drill, page and option')]) : '') }); // (o.all: a newcomer's profile)
 // one page of settings
 export const subHtml = (sub, o) => pageHtml({ page: `settings-${sub}`, title: SUBS.find(([k]) => k === sub)[1], back: true, backLabel: o.backLabel, body: BODIES[sub](o) });

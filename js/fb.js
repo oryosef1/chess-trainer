@@ -2,7 +2,7 @@
 // (db.doc(path).get/set/delete, doc.collection(name).where().orderBy().limit().get()).
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut as fbSignOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc as fdoc, collection as fcoll, getDoc, getDocFromServer, getDocFromCache, getDocsFromCache, setDoc, deleteDoc, query, where, orderBy, limit, getDocs, getDocsFromServer, runTransaction, onSnapshot, waitForPendingWrites as fwait } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc as fdoc, collection as fcoll, getDoc, getDocFromServer, getDocFromCache, getDocsFromCache, setDoc, deleteDoc, query, where, orderBy, limit, getCountFromServer, getDocs, getDocsFromServer, runTransaction, onSnapshot, waitForPendingWrites as fwait } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 import { guardFirstLookup } from './startfetch.js';
 
@@ -84,6 +84,8 @@ function Coll(path, cons = []) {
       let s; try { s = await getDocsFromServer(q()); } catch (e) { s = await getDocs(q()); }
       return { docs: s.docs.map(d => ({ data: () => d.data(), id: d.id })), metadata: { fromCache: s.metadata.fromCache } };
     },
+    // how many documents the server has here (one read for each 1000)
+    async count() { return (await getCountFromServer(q())).data().count; },
     // the documents this device kept (no network; empty when it has none)
     async getCached() { const s = await getDocsFromCache(q()); return { docs: s.docs.map(d => ({ data: () => d.data(), id: d.id })), metadata: { fromCache: true } }; },
   };
