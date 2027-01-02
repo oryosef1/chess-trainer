@@ -13,6 +13,8 @@ export const SMALL_N = 5;
 export const LAST_N = 10;         // no bad move in the last this many games that reached the position: gone
 export const NEAR_CP = 30;        // a move he already plays is preferred when within this of the best
 export const MIN_DEPTH = 14;
+export const CAP_COST = 12;       // one game counts for at most this much in a fault's rank
+export const EARLY = 6;           // his first 3 moves (plies 0-5): a loss under COSTLY there is a choice of opening, not a mistake
 export const CHOICE_WIN = 20, CHOICE_MIN = 15, CHOICE_SHARE = 0.3; // kind c
 const DAY = 86400000;
 export const HALF_LIFE = 21;      // days: recent games weigh strongly (openings change within weeks)
@@ -88,8 +90,19 @@ export function bookOf(trees) {
 export const lineMoves = (book, color, pos) => (book && book.moves.get(`${color} ${pos}`)) || null;
 
 /* ---------- the check of one position (kept by position) ---------- */
-// record: { at, d (depth reached), b (the best move, uci), w: { uci: centipawns for him }, ln (a line to learn: 'uci uci ..') }
-export const checkOf = (checks, pos, key = posHash(pos)) => { const r = checks && checks[key]; return r && r.d >= MIN_DEPTH && r.w ? r : null; };
+// record: { at, d (depth reached), b (the best move, uci), w: { uci: centipawns for him }, pv: { uci: 'uci uci ..' (the engine's line after
+// that move) }, mt: { uci: mate in n, minus when it is against him }, ln (a line to learn: 'uci uci ..') }. A record without lines (`pv`) is
+// not a check: it is made again.
+export const checkOf = (checks, pos, key = posHash(pos)) => { const r = checks && checks[key]; return r && r.d >= MIN_DEPTH && r.w && r.pv ? r : null; };
+// one checked move as the review reads lines (White's view): { mine: the line that starts with it, reply: the line after it } or null
+export function lineOf(rec, color, uci) {
+  if (!rec || rec.w[uci] === undefined || typeof rec.pv[uci] !== 'string') return null;
+  const sign = color === 'w' ? 1 : -1, mate = rec.mt && rec.mt[uci], after = rec.pv[uci] ? rec.pv[uci].split(' ') : [];
+  const t = mate ? 'm' : 'c', v = (mate || rec.w[uci]) * sign;
+  return { mine: { t, v, pv: [uci, ...after] }, reply: { t, v, pv: after } };
+}
+// a loss of `cost` points at ply `p` counts as a wrong move
+export const isWrong = (cost, p) => cost >= (p < EARLY ? COSTLY : SMALLER);
 const uniq = list => [...new Set(list)];
 // the moves to ask about in a position: what his lines play there and what he played (the most often first, five at most)
 export function movesToCheck(x, book, cap = 5) {
@@ -128,7 +141,10 @@ export function rightMove(x, rec, book) {
 // every visit with its loss after the check: a move of his lines is never a mistake
 const judged = (x, rec, book, right) => {
   const lines = lineMoves(book, x.color, x.pos);
-  return x.visits.map(v => ({ ...v, cost: lines && lines.has(v.san) ? 0 : lossOf(rec, right.yard, v.uci) }));
+  return x.visits.map(v => {
+    const cost = lines && lines.has(v.san) ? 0 : lossOf(rec, right.yard, v.uci);
+    return { ...v, cost: cost !== null && cost >= SMALLER && !isWrong(cost, v.p) ? 0 : cost };
+  });
 };
 const movesBefore = v => v.g.san.slice(0, v.p);
 
@@ -154,20 +170,21 @@ export function faultOf(x, { book, checks, now, positions }) {
   if (!(big.length >= 2 || (lines && big.length >= 1) || small.length >= SMALL_N)) return null;
   if (!all.slice(0, LAST_N).some(v => v.cost >= SMALLER)) return null;
   const moves = new Map();
-  for (const v of all) { const m = moves.get(v.uci) || moves.set(v.uci, { uci: v.uci, san: v.san, n: 0, cost: v.cost }).get(v.uci); m.n++; }
-  const newest = small[0];
+  for (const v of all) { const m = moves.get(v.uci) || moves.set(v.uci, { uci: v.uci, san: v.san, n: 0, cost: v.cost }).get(v.uci); m.n++; m.cost = Math.max(m.cost, v.cost); }
+  const newest = small[0], played = [...moves.values()].sort((a, b) => b.n - a.n);
+  const usual = played.filter(m => m.cost >= SMALLER).sort((a, b) => b.n - a.n || b.cost - a.cost)[0] || null; // (the wrong move he plays most)
   return {
     key: x.key, pos: x.pos, fen: x.fen, color: x.color, ply: newest.p, path: movesBefore(newest), right: { uci: right.uci, san: right.san },
-    kind: lines ? 'a' : 'b', line: right.line, n: all.length, bad: small.length, distinct: moves.size, played: [...moves.values()].sort((a, b) => b.n - a.n),
-    score: small.reduce((a, v) => a + v.cost * weightOf(v.end, now), 0), last: newest.end, ln: rec.ln && rec.ln.split(' ')[0] === right.uci ? rec.ln.split(' ') : null,
+    kind: lines ? 'a' : 'b', line: right.line, n: all.length, bad: small.length, distinct: moves.size, played, usual,
+    score: small.reduce((a, v) => a + Math.min(v.cost, CAP_COST) * weightOf(v.end, now), 0), last: newest.end, ln: rec.ln && rec.ln.split(' ')[0] === right.uci ? rec.ln.split(' ') : null,
     wrongGames: small.map(v => v.g.id), visits: all,
   };
 }
-// -> the faults, the dearest first
+// -> the faults: the ones gone wrong in 2 or more games before the single ones, then the dearest (recent games weigh most)
 export function faults(positions, opts) {
   const out = [];
   for (const x of positions.values()) { const f = faultOf(x, { ...opts, positions }); if (f) out.push(f); }
-  return out.sort((a, b) => b.score - a.score || b.n - a.n || a.ply - b.ply || (a.key < b.key ? -1 : 1));
+  return out.sort((a, b) => (b.bad >= 2) - (a.bad >= 2) || b.score - a.score || b.n - a.n || a.ply - b.ply || (a.key < b.key ? -1 : 1));
 }
 
 /* ---------- what to check next ---------- */
@@ -236,7 +253,7 @@ export function since(fix, x, { book, checks }) {
     if (v.end * 1000 <= fix.at) continue;
     let ok = null;
     if (v.san === fix.san || (lines && lines.has(v.san))) ok = true;
-    else if (rec) { const c = lossOf(rec, yard, v.uci); if (c !== null) ok = c < SMALLER; }
+    else if (rec) { const c = lossOf(rec, yard, v.uci); if (c !== null) ok = !isWrong(c, v.p); }
     if (ok === null) continue;
     if (!out.total) out.lastWrong = !ok;
     out.total++;

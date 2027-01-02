@@ -18,8 +18,14 @@ const posOf = moves => { const c = new Chess(); for (const m of moves ? moves.sp
 const uciOf = (moves, san) => { const c = new Chess(); for (const m of moves ? moves.split(' ') : []) c.move(m); const m = c.move(san); return m.from + m.to + (m.promotion || ''); };
 const A6 = 'e4 a6', ITALIAN = 'e4 e5 Nf3 Nc6 Bc4 Bc5';
 // what the stand-in engine says (White's view), by position: [move, centipawns] in the order of its lines
-const SAYS = [[A6, { d4: 60, Nf3: 50, Nc3: 40, Qh5: -150 }], [`${A6} d4 b5`, { Bd3: 50 }], [`${A6} d4 b5 Bd3`, { Bb7: 40 }], [`${A6} d4 b5 Bd3 Bb7`, { Nf3: 50 }],
+const SAYS = [[A6, { d4: 60, Nf3: 50, Nc3: 40, Qg4: -900 }], [`${A6} d4 b5`, { Bd3: 50 }], [`${A6} d4 b5 Bd3`, { Bb7: 40 }], [`${A6} d4 b5 Bd3 Bb7`, { Nf3: 50 }],
   [ITALIAN, { 'O-O': 30, c3: 25, b4: 10, d3: -150 }]].map(([m, says]) => [posOf(m), Object.entries(says).map(([san, v]) => [uciOf(m, san), v])]);
+
+// the line after a move, where the stand-in engine has one: 2.Qg4 loses the queen to d5 and the bishop
+const THEN = [[A6, 'Qg4', 'd5 exd5 Bxg4 Nc3 Nf6 h3 Bf5'], [A6, 'd4', 'b5 Bd3 Bb7 Nf3 e6'], [ITALIAN, 'd3', 'Nf6 Nc3 d6'], [ITALIAN, 'O-O', 'Nf6 d3 d6']].map(([m, first, rest]) => {
+  const c = new Chess(); for (const x of `${m} ${first}`.split(' ')) c.move(x);
+  return [`${posOf(m)} ${uciOf(m, first)}`, rest.split(' ').map(san => { const y = c.move(san); return y.from + y.to + (y.promotion || ''); })];
+});
 
 // one made-up game; `bad`: the ply (of his) whose move loses
 let n = 0; // (the ids of the fixes' games start at made-1 in every variant: GAMES)
@@ -39,17 +45,17 @@ const game = (moves, { color = 'w', daysAgo = 1, result = 'loss', bad = -1 } = {
 const GAMES = () => {
   n = 0;
   return [
-    ...[1, 2, 3].map(d => game(`${A6} Qh5 Nf6 Qe5 d6 Qg3 g6`, { daysAgo: d, bad: 2 })),
+    ...[1, 2, 3].map(d => game(`${A6} Qg4 d5 exd5 Bxg4`, { daysAgo: d, bad: 2 })),
     game(`${A6} d4 b5 Bd3 Bb7 Nf3 e6`, { daysAgo: 4, result: 'win' }),
     game(`${ITALIAN} d3 Nf6 Nc3 d6`, { daysAgo: 5, bad: 6 }),
   ];
 };
 
-const stub = table => {
-  const by = new Map(table);
+const stub = ([table, then]) => {
+  const by = new Map(table), after = new Map(then);
   window.__ctFixSearch = async (fen, o = {}) => {
     const key = fen.split(' ').slice(0, 3).join(' '), says = by.get(key) || [];
-    const line = (uci, v) => ({ t: 'c', v, pv: [uci], dp: 20 });
+    const line = (uci, v) => ({ t: 'c', v, pv: [uci, ...(after.get(`${key} ${uci}`) || [])], dp: 20 });
     if (o.only) return { l: o.only.map(u => line(u, (says.find(x => x[0] === u) || [u, 0])[1])) };
     const l = says.slice(0, o.multipv || 1).map(([u, v]) => line(u, v));
     return { l };
@@ -84,7 +90,7 @@ export async function openfix({ url, browser: given } = {}) {
       const l = await launch({ phone, lang, baseURL: url, browser });
       await offline(l.ctx);
       if (real) await l.ctx.addInitScript(() => { window.__ctFixSearch = true; });
-      else await l.ctx.addInitScript(stub, SAYS);
+      else await l.ctx.addInitScript(stub, [SAYS, THEN]);
       await l.page.route(/\/data\/games-seed\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(games) }));
       return { ...l, errs: errors(l.page) };
     };
@@ -141,7 +147,7 @@ export async function openfix({ url, browser: given } = {}) {
       await page.waitForFunction(() => Object.keys(window.__ct.S.deck['fix-checks']?.checks || {}).length >= 2, null, { timeout: 30000 });
       await go('openings', 1500);
       let card = await text('#fxcard');
-      check(en ? /From your games: 2 things to fix/.test(card) && /After 1\.\.\.a6: the wrong move in 3 of 4 games/.test(card) : /מהמשחקים שלך: 2 דברים לתקן/.test(card), `the card names the dearest first (${card})`);
+      check(en ? /From your games: 2 things to fix/.test(card) && /After 1\.\.\.a6\. You played Qg4 here 3 times\./.test(card) : /מהמשחקים שלך: 2 דברים לתקן/.test(card), `the card names the dearest first (${card})`);
       check(await page.evaluate(() => { const b = document.querySelector('#fxgo'); return !!b && document.querySelectorAll('#view .t2main').length === 1; }), 'the card has the one main button');
       await rules('openings', '#view .t2'); await pic('openings');
 
@@ -163,16 +169,34 @@ export async function openfix({ url, browser: given } = {}) {
       check(!!sec, `the opening's page lists its faults (${slug}: ${sec})`);
       await rules('opening', '#view .p5[data-page="gamesopening"]', { actions: 25 }); await pic('opening');
 
-      // the lesson
+      // the lesson: first the move he keeps playing, and what punishes it
       await go('openings', 1500);
-      await page.click('#fxgo'); await sleep(1500);
+      await page.click('#fxgo'); await sleep(1800);
       const head = await text('#view .bs');
-      check(en ? /You have been here 4 times and played 2 different moves\./.test(head) && /Find the move\./.test(head) : /היית כאן 4 פעמים/.test(head), `the question (${head})`);
+      check(en ? /You play Qg4 here: 3 of 4 games\./.test(head) && /wins/.test(head) && /2\. ?Qg4 · 1 \//.test(head) : /אתה משחק כאן Qg4: ב־3 מתוך 4/.test(head), `the move he plays, and why not (${head})`);
       check(/St\. George/.test(head), `the opening is named (${head})`);
+      const onBoard = () => page.evaluate(() => window.__tb.fen().split(' ')[0]);
+      const one = await onBoard();
+      await page.click('#shownext'); await sleep(900);
+      const two = await onBoard();
+      check(one !== two && /2 \/ /.test(await text('#view .bs')), 'the answer is stepped through');
+      await page.keyboard.press('ArrowLeft'); await sleep(900);
+      check(await onBoard() === one, 'and back');
+      await page.click('#shownext'); await sleep(700); await page.click('#shownext'); await sleep(900);
+      await rules('punish', '#view'); await pic('punish');
+      // now his turn; the same wrong move gets its answer again
+      await page.click('#fxfind'); await sleep(1500);
+      const ask = await text('#view .bs');
+      check(en ? /Find a better move\./.test(ask) : /תמצא מסע טוב יותר/.test(ask), `the question (${ask})`);
       await rules('ask', '#view'); await pic('ask');
-      await move('Qh5'); await sleep(1800);
+      await move('Qg4'); await sleep(1800);
+      const again1 = await text('#view .bs');
+      check(en ? /Not this\. You played Qg4 here 3 times\./.test(again1) : /לא זה/.test(again1), `the wrong move again (${again1})`);
+      await rules('wrong-line', '#view'); await pic('wrong-line');
+      await page.click('#fxmove'); await sleep(1800);
       const ans = await text('#view .bs');
-      check(en ? /Not this/.test(ans) && /The move is d4\./.test(ans) && /You played that here 3 times\./.test(ans) : /המסע הוא d4/.test(ans), `the answer (${ans})`);
+      check(en ? /Not this/.test(ans) && /The move is d4\./.test(ans) && /You played Qg4 here 3 times\./.test(ans) : /המסע הוא d4/.test(ans), `the answer (${ans})`);
+      check(!await page.$('#view .tsheet #showback'), 'no step-back row is left behind');
       await rules('answer', '#view'); await pic('answer');
       const linesBefore = await page.evaluate(() => Object.keys(window.__ct.S.deck['own-white']?.lines || {}).length);
       await page.click('#fxline'); await sleep(2000);
@@ -213,7 +237,7 @@ export async function openfix({ url, browser: given } = {}) {
         return null;
       }, [posOf(A6), set]);
       check(!!await cardAt('2099-01-01'), 'the added move has a card');
-      await later('later-2', 120, game(`${A6} Qh5 Nf6`, { daysAgo: 0, bad: 2 }));
+      await later('later-2', 120, game(`${A6} Qg4 d5`, { daysAgo: 0, bad: 2 }));
       await go('openings', 3500);
       const due = await cardAt();
       check(due && due.due <= due.today, `missed again: due today (${JSON.stringify(due)})`);
@@ -228,16 +252,21 @@ export async function openfix({ url, browser: given } = {}) {
       check(draws === 0, `Openings stays still (${draws} redraws in 5 s)`);
       await go('fixes', 1500);
       const again = await text('#view .p5[data-page="fixes"]');
-      check(en ? !/Fixed/.test(again) && /After 1\.\.\.a6 The wrong move in 4 of 6 games\./.test(again) : /מסע שגוי ב־4 מתוך 6/.test(again), `back on the list (${again})`);
+      check(en ? !/Fixed/.test(again) && /After 1\.\.\.a6 You played Qg4 here 4 times\./.test(again) : /שיחקת כאן Qg4 4 פעמים/.test(again), `back on the list (${again})`);
 
       await page.click('#view .t2back'); await sleep(1200);
       check(await page.evaluate(() => location.hash === '#openings'), 'the list\'s back button goes back');
       await go('fixes', 1200);
 
       // the other one is his own line forgotten: the line itself is the lesson
-      await page.click('#view [data-key-fix]:has-text("3...Bc5")'); await sleep(1500);
+      await page.click('#view [data-key-fix]:has-text("3...Bc5")'); await sleep(1800);
+      const why = await text('#view .bs');
+      check(en ? /You played d3 the one time you were here\./.test(why) && /The material stays even/.test(why) : /בפעם היחידה/.test(why), `where nothing is proved, the line and how it stands (${why})`);
+      await pic('punish-plain');
+      await page.click('#fxfind'); await sleep(1500);
       await move('O-O'); await sleep(1800);
       check(en ? /Right/.test(await text('#view .bs')) : /נכון|טוב/.test(await text('#view .bs')), 'his own line: the right move');
+      await pic('right');
       const before = await page.evaluate(() => Object.keys(window.__ct.S.deck['own-white']?.lines || {}).length);
       await page.click('#fxline'); await sleep(1500);
       const done = await playLesson(page, move);

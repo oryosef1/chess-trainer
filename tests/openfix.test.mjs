@@ -12,7 +12,7 @@ const chessAt = moves => { const c = new Chess(); for (const m of moves ? moves.
 const uci = (moves, san) => { const m = chessAt(moves).move(san); return m.from + m.to + (m.promotion || ''); };
 const pos = moves => posKey(chessAt(moves).fen());
 // a check of the position after `moves`: centipawns for the player, by SAN; best: the first
-const checks = (...list) => Object.fromEntries(list.map(([moves, cp, d = 18, ln]) => [F.posHash(pos(moves)), { at: 1, d, b: uci(moves, Object.keys(cp)[0]), w: Object.fromEntries(Object.entries(cp).map(([s, v]) => [uci(moves, s), v])), ...(ln ? { ln } : {}) }]));
+const checks = (...list) => Object.fromEntries(list.map(([moves, cp, d = 18, ln]) => [F.posHash(pos(moves)), { at: 1, d, b: uci(moves, Object.keys(cp)[0]), w: Object.fromEntries(Object.entries(cp).map(([s, v]) => [uci(moves, s), v])), pv: {}, ...(ln ? { ln } : {}) }]));
 const tree = (side, ...lines) => ({ key: side, side, P: lines.map((moves, i) => ({ id: `${side}${i}`, moves })) });
 const run = (games, opts = {}) => F.faults(F.collect(games), { book: F.bookOf(opts.trees || []), checks: opts.checks || {}, now: NOW });
 
@@ -76,11 +76,26 @@ test('a gambit he chose is not blamed for its price, and a better move than it i
   assert.equal(f[0].right.san, 'b4');
 });
 
+const LATER = 'e4 e5 Nf3 Nc6 Bc4 Bc5'; // White's 4th move: past the first three
+
 test('a smaller loss counts only when it comes back five times', () => {
-  const c = checks([AT, { Bc4: 30, Nc3: 20, d3: -30 }]); // about 5.5 points
-  const games = k => Array.from({ length: k }, () => game(`${AT} d3`));
+  const c = checks([LATER, { c3: 30, d3: 20, Qe2: -30 }]); // about 5.5 points
+  const games = k => Array.from({ length: k }, () => game(`${LATER} Qe2`));
   assert.equal(run(games(4), { checks: c }).length, 0);
   assert.equal(run(games(5), { checks: c }).length, 1);
+});
+
+test('a small loss in the first three moves of a side is a choice of opening, never a mistake', () => {
+  const c = checks([AT, { Bc4: 30, Nc3: 20, d3: -30 }], ['e4', { e5: -30, g6: -80 }]); // about 5.5 and 4.6 points
+  assert.equal(run(Array.from({ length: 8 }, () => game(`${AT} d3`)), { checks: c }).length, 0, 'White, 3rd move');
+  assert.equal(run(Array.from({ length: 8 }, () => game('e4 g6', { color: 'b' })), { checks: c }).length, 0, 'Black, 1st move');
+  assert.equal(run([game(`${AT} Qe2`), game(`${AT} Qe2`)], { checks: checks([AT, BADCP]) }).length, 1, 'a loss of 7 or more is still one');
+});
+
+test('the move he plays most of the wrong ones is the one the lesson starts from', () => {
+  const c = checks([AT, { Bc4: 30, Nc3: 20, Qe2: -100, a3: -120 }]);
+  const f = run([...['Qe2', 'Qe2', 'a3'].map(m => game(`${AT} ${m}`)), ...Array.from({ length: 4 }, () => game(`${AT} Nc3`))], { checks: c })[0];
+  assert.deepEqual([f.usual.san, f.usual.n], ['Qe2', 2], 'Nc3 is played more, but it is good');
 });
 
 test('old games weigh less, and a fault not repeated in the last 10 visits is gone', () => {
@@ -104,6 +119,22 @@ test('a way he has stopped playing is not taught: the last 10 games never chose 
   assert.equal(run([...old, ...since(10)], { checks: c }).length, 0);
   assert.equal(run([...old, ...since(9)], { checks: c }).length, 1, 'nine games are too few to say so');
   assert.equal(run([...old, ...since(10), game(at, { color: 'b', days: 0 })], { checks: c }).length, 1, 'he plays it again');
+});
+
+test('one game counts for at most 12 points, and what went wrong in two games comes before a single one', () => {
+  const other = 'd4 d5';
+  const trees = [tree('w', `${AT} Bc4`, `${other} c4`)];
+  const c = checks([AT, { Bc4: 30, Nc3: 20, Qe2: -150 }], [other, { c4: 30, a3: -900 }]); // about 16 and 46 points
+  const f = run([game(`${other} a3`), game(`${AT} Qe2`, { days: 2 }), game(`${AT} Qe2`, { days: 3 })], { trees, checks: c });
+  assert.deepEqual(f.map(x => x.right.san), ['Bc4', 'c4']);
+  assert.ok(f[1].score <= 12 && f[0].score <= 24, String([f[0].score, f[1].score]));
+});
+
+test('a record without the lines is no check: it is made again', () => {
+  const c = checks([AT, BADCP]);
+  for (const r of Object.values(c)) delete r.pv;
+  assert.equal(run([game(`${AT} Qe2`), game(`${AT} Qe2`)], { checks: c }).length, 0);
+  assert.equal(F.checkOf(c, pos(AT)), null);
 });
 
 test('the dearest fault comes first', () => {

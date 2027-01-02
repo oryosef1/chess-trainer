@@ -4,10 +4,12 @@
 import { cpOf } from './core.js';
 import { Chess } from '../lib/chess.js';
 import { posKey } from './cards.js';
-import { MIN_DEPTH, checkOf, faultOf, posHash } from './openfix.js';
+import { MIN_DEPTH, checkOf, faultOf, lineMoves, posHash, winCp } from './openfix.js';
 
 export const DEPTH = 18, CAP = 400;
 export const MY_MOVES = 3; // a learned line: the move, and two more of his
+export const LINE_PLIES = 11; // of the engine's line after a move: what the reason why it is wrong is proved on
+const LINE_LOSS = 3; // a move's line is kept when it gives up this many points against the best (the lines' own moves and the best always)
 
 const toMove = (chess, uci) => { try { return chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return null; } };
 const uciOf = m => m.from + m.to + (m.promotion || '');
@@ -42,8 +44,13 @@ export async function buildLine(x, first, { search, positions }) {
 // candidate c (js/openfix.js candidates) -> the position's record with what was missing added, or null (no answer, or too shallow)
 export async function checkPosition(c, { book, search, checks, positions, now = Date.now() }) {
   const had = checkOf(checks, c.pos), x = c.x, sign = c.color === 'w' ? 1 : -1;
-  const rec = had ? { ...had, w: { ...had.w } } : { d: 99, b: null, w: {} };
-  const take = line => { rec.w[line.pv[0]] = cpOf(line) * sign; rec.d = Math.min(rec.d, line.dp ?? 0); };
+  const rec = had ? { ...had, w: { ...had.w }, pv: { ...had.pv }, mt: { ...had.mt } } : { d: 99, b: null, w: {}, pv: {}, mt: {} };
+  const take = line => {
+    const u = line.pv[0];
+    rec.w[u] = cpOf(line) * sign; rec.d = Math.min(rec.d, line.dp ?? 0);
+    rec.pv[u] = line.pv.slice(1, 1 + LINE_PLIES).join(' ');
+    if (line.t === 'm') rec.mt[u] = line.v * sign;
+  };
   if (!had) {
     const r = await search(c.fen, { multipv: 3 });
     if (!r.l.length || !r.l[0].pv?.[0]) return null;
@@ -57,10 +64,14 @@ export async function checkPosition(c, { book, search, checks, positions, now = 
     if (rec.w[uci] !== undefined) continue;
     const r = await search(c.fen, { only: [uci], multipv: 1 });
     if (!r.l.length) return null;
-    take({ ...r.l[0], pv: [uci] });
+    take(r.l[0].pv?.[0] === uci ? r.l[0] : { ...r.l[0], pv: [uci] });
   }
   if (rec.d < MIN_DEPTH) return null;
   rec.at = now;
+  // (only the lines that can be shown are kept: the store stays small)
+  const mine = lineMoves(book, x.color, x.pos), lined = new Set(mine ? [...mine.keys()].map(san => { try { const m = new Chess(x.fen).move(san); return uciOf(m); } catch (e) { return ''; } }) : []);
+  for (const u of Object.keys(rec.pv)) if (u !== rec.b && !lined.has(u) && winCp(rec.w[rec.b]) - winCp(rec.w[u]) < LINE_LOSS) { delete rec.pv[u]; delete rec.mt[u]; }
+  if (!Object.keys(rec.mt).length) delete rec.mt;
   // a line to learn, when this is a fault with no line of his
   const f = faultOf(x, { book, checks: { [posHash(c.pos)]: rec }, now });
   if (f && f.kind === 'b' && !(rec.ln && rec.ln.split(' ')[0] === f.right.uci)) {

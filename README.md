@@ -312,9 +312,10 @@ What your games get wrong in the first 15 moves, and the right move (spec: `docs
 is joined across your games; a move is judged only after a search from that same position (the best move and the played one, never two
 neighbouring positions: most of what the stored evaluations suspect is not a fault). A fault is your own line forgotten, a position you keep
 getting wrong with no line there (a line is then added, as "Play X from now on" does), or a first choice you learned and do not play. Recent
-games weigh strongly, and a way you stopped playing is not taught. It shows as one card on top of Openings, the list (`#fixes`), one fix a day in
+games weigh strongly, and a way you stopped playing is not taught. The lesson starts from the wrong move you play most: the answer that punishes it,
+move by move, with a reason proved on that line (the review's own causes, `js/openfixwhy.js`; else how the game stands), then "Find a better move". It shows as one card on top of Openings, the list (`#fixes`), one fix a day in
 Today, a line in the game review and on an opening's page in By opening, and "Since you learned it" afterwards (also in the week).
-`js/openfix.js` (the rules, pure; 3,000 games: read in slices, then a few ms), `js/openfixcheck.js` (the check, in the background), `js/fixer.js`
+`js/openfix.js` (the rules, pure; 3,000 games: read in slices, then a few ms), `js/openfixcheck.js` (the check, in the background), `js/openfixwhy.js` (the reasons), `js/fixer.js`
 (what is kept, the lesson), `js/fixui.js` (the screens), Hebrew `js/i18n-he-openfix.js`. Kept in the deck as `fix-checks` (at most 400 positions)
 and `fix-log`, merged between devices entry by entry. Tests: `tests/openfix*.test.mjs`, `e2e/openfix.mjs` (`CT_E2E=openfix`, `CT_ONLY=phone-he`
 for one variant). On `?dev` the background check runs only when a stand-in engine is given (`window.__ctFixSearch`).

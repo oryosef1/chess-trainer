@@ -11,11 +11,14 @@ const name = s => (s ? `<bdi data-notr>${esc(s)}</bdi><i data-notr> · </i>` : '
 // where a position is, by the move that leads to it: "After 3...Bc5"
 const lastMove = (ply, path) => (ply && path && path[ply - 1] ? `${Math.floor((ply - 1) / 2) + 1}${(ply - 1) % 2 ? '...' : '.'}${path[ply - 1]}` : '');
 export const whereText = (ply, path) => (lastMove(ply, path) ? `After ${lastMove(ply, path)}` : 'Your first move');
-export const countText = f => (f.n === 1 ? 'The one time you were here, it was not the right move.' : `The wrong move in ${f.bad} of ${f.n} games.`);
-export const faultText = f => {
-  const at = whereText(f.ply, f.path);
-  return f.n === 1 ? `${at}: the one time you were here, it was not the right move.` : `${at}: the wrong move in ${f.bad} of ${f.n} games.`;
+// how often, naming the wrong move
+export const countText = f => {
+  const m = f.usual;
+  if (f.n === 1) return `You played ${m.san} the one time you were here.`;
+  return m.n > 1 || f.bad < 2 ? playedText(m.n, m.san) : `The wrong move in ${f.bad} of ${f.n} games, such as ${m.san}.`;
 };
+// the head of the lesson: the wrong move he plays most, and how often
+export const usualText = f => (f.n === 1 ? `You played ${f.usual.san} the one time you were here.` : `You play ${f.usual.san} here: ${f.usual.n} of ${f.n} games.`);
 export const sinceText = s => (!s || !s.total ? 'Learned. No game since.'
   : s.total === 1 ? (s.right ? 'Since you learned it: right the one time you got there.' : 'Since you learned it: wrong the one time you got there.')
     : `Since you learned it: right ${s.right} of ${s.total} times.`);
@@ -29,7 +32,7 @@ export function cardHtml(m) {
     const line = m.choice || (m.empty ? `<p class="fxnote">${esc(m.empty)}</p>` : '');
     return line || m.done ? `<section class="fxcard" id="fxcard">${line}${m.done ? `<a class="fxall" href="#fixes" id="fxall">${esc(m.done === 1 ? '1 thing fixed' : `${m.done} things fixed`)}</a>` : ''}</section>` : '';
   }
-  return `<section class="fxcard" id="fxcard"><h2>${esc(thingsTitle(m.n))}</h2><p class="fxfirst">${name(m.first.opening)}<span>${esc(faultText(m.first.f))}</span></p>
+  return `<section class="fxcard" id="fxcard"><h2>${esc(thingsTitle(m.n))}</h2><p class="fxfirst">${name(m.first.opening)}<span>${esc(`${whereText(m.first.f.ply, m.first.f.path)}.`)}</span> <span>${esc(countText(m.first.f))}</span></p>
     ${mainBtn('Fix the first one', 'id="fxgo"')}${m.n > 1 || m.done ? `<a class="fxall" href="#fixes" id="fxall">${esc(m.n > 1 ? `All ${m.n}` : 'The list')}</a>` : ''}</section>`;
 }
 
@@ -54,7 +57,9 @@ export const headText = f => {
   if (f.distinct === 1) return `You have been here ${f.n} times and played ${f.played[0].san} every time.`;
   return `You have been here ${f.n} times and played ${f.distinct} different moves.`;
 };
-export const playedText = n => (n === 1 ? 'You played that here once.' : `You played that here ${n} times.`);
+export const playedText = (n, san) => (n === 1 ? `You played ${san} here once.` : `You played ${san} here ${n} times.`);
+export const FIND = 'Find a better move.';
+export const NOT_THIS = 'Not this.';
 export const moveIsText = san => `The move is ${san}.`;
 export const fineText = san => `That is fine too. The move to learn here is ${san}.`;
 export const NO_LINE = 'Your lines go another way before this, so no line is added. Remember the move.';

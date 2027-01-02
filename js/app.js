@@ -5530,6 +5530,7 @@ const fixer = makeFixer({
   changed: () => { if (listPage(['today', 'openings', 'fixes'])) routeIdle(); },
   ownOffer: (path, color) => ownOffer(path, color),
   ownWrite: offer => { ownWrite(TREES[offer.key], d => OWN.record(d, offer, Date.now())); return { T: TREES[offer.key] }; },
+  demo: (el, o) => boardDemo(el, o),
   // the moves of line P from ply `from` on are due today again
   putDue: (T, P, from) => {
     const reg = regOf(T), cards = cardsOf(T), today = localDate(), { pos } = CD.walkPiece(P);
@@ -5550,7 +5551,7 @@ const fixer = makeFixer({
     enterSession();
     view.innerHTML = bsHtml(topbar('Fix a move', { subHtml: opening ? `<bdi data-notr>${esc(opening)}</bdi>` : '', close: 'openings' }));
     board = new Board($('#b'), { fen, orientation: color, onMove });
-    return { board, set: (state, o) => bsSet(view, state, o), btns };
+    return { board, root: view, set: (state, o) => bsSet(view, state, o), btns };
   },
   result: (...a) => resultScreen(...a),
   hook: x => { if (window.__ct) window.__ct.fixOne = x; },
