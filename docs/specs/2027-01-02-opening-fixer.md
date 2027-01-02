@@ -37,13 +37,15 @@ Three kinds:
 ## The check
 
 In the background, on the device, once the analysis of your games is done: the engine's queue for background work, so any screen's search
-goes first. Depth 18 (a result under depth 14 is dropped), at most 50 positions a visit, the likeliest first (by the stored evaluations,
+goes first. Depth 18 (a result under depth 14 is dropped), at most 50 positions tried a visit, the likeliest first (by the stored evaluations,
 your lines and how often). The stored evaluations only point, they never judge. Measured on 430 games of one player, every possible
 position checked: the rule of suspicion (2 games losing 4 points by the stored evaluations, 1 where your lines had the move, or 5 losing
 2) names every real fault, and about half of what it names is no fault. For each: the three best moves, each move you played, your lines' moves; for a move to learn with no line, the
 best answers to the replies your opponents played, three moves of yours deep. Kept by position (`fix-checks`, at most 400, merged between
 devices entry by entry), with the engine's line after each move that can be shown (the best, your lines' moves, and any that gives up 3
-points: 11 moves at most, about 230 bytes a position); a record without lines is made again, so nothing is searched twice; a new move in a known position is searched alone. A stopped check goes on next time.
+points: 11 moves at most, about 230 bytes a position); a record without lines is made again, so nothing is searched twice; a new move in a known position is searched alone. A stopped check goes on next time. It waits while games are analysed, while the page is hidden and
+while a board is open (a game against the computer, a lesson, a review, the analysis board), asks nothing more after an engine error
+until the next visit, and does not try a position that came back too shallow again for 7 days.
 
 ## Teaching (one screen, then the lesson)
 
@@ -73,7 +75,8 @@ game stands.
 
 D. "Now the line": the line lesson (learn it, then from memory). Kind a: your line through this position, its moves from there put back
    to due. Kind b: a short line of your own is added with the replies your opponents played (as "Play X from now on" does: it is a normal
-   line, listed under Your changes, removable, known to the review). Then the move cards bring it back.
+   line, listed under Your changes, removable, known to the review). Your lines are changed at the fault's own move and nowhere else: where
+   the engine's line comes to a later move of yours, the new line stops before it. Then the move cards bring it back.
 
 ### What a sentence may claim (`js/openfixwhy.js`)
 

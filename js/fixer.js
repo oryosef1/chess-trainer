@@ -12,13 +12,17 @@ import { nameOf } from './opening.js';
 import { slicer, idleWait } from './idle.js';
 
 export const CHECKS_ID = 'fix-checks', LOG_ID = 'fix-log';
-export const PER_VISIT = 50; // positions checked in one visit of the app (on 430 real games: 48 suspects, all the real faults among them)
+export const PER_VISIT = 50; // positions tried in one visit of the app (on 430 real games: 48 suspects, all the real faults among them)
+const LOW_DAYS = 7; // a position the engine could not judge deeply enough waits this long before it is tried again
+const lowKey = key => `low-${key}`; // (its note, kept beside the checks: never over one of them)
+const PAUSE = Symbol('pause'); // thrown between two searches when the app is busy (the page hidden, a board open)
 const play = (c, u) => { try { return c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { return null; } };
 const localDay = t => { const x = new Date(t); return `${x.getFullYear()}-${x.getMonth() + 1}-${x.getDate()}`; };
 
 export function makeFixer(d) {
-  let positions = null, book = null, sig = '', pending = null, running = false, version = 0, looked = 0; // (looked: positions checked in this visit)
-  const tried = new Set(); // positions the engine could not answer for in this visit
+  let positions = null, book = null, sig = '', pending = null, running = false, version = 0, looked = 0; // (looked: positions tried in this visit)
+  let current = null, waiting = false, broken = false; // the position being searched; a run cut short by busy(); the engine failed
+  const tried = new Set(); // positions tried in this visit
   let memo = null; // the view, until something it reads changes
   const log = () => d.S.deck[LOG_ID] || { id: LOG_ID, kind: 'fixlog', last: 0, fixes: {}, said: {} };
   const checks = () => (d.S.deck[CHECKS_ID] || {}).checks || {};
@@ -40,6 +44,9 @@ export function makeFixer(d) {
   }
   // his lines changed (a line added): the book again, the positions stay
   const rebook = () => { book = F.bookOf(d.trees()); sig = signature(); version++; };
+
+  // what is left to ask the engine: not tried in this visit, and not lately too shallow
+  const untried = list => { const c = checks(), now = Date.now(); return list.filter(x => !tried.has(x.key) && !(c[lowKey(x.key)] && now - c[lowKey(x.key)].at < LOW_DAYS * 86400000)); };
 
   /* ---------- what to show ---------- */
   const nameAt = moves => openingGroup(nameOf(moves, d.S.openings).name) || '';
@@ -76,8 +83,10 @@ export function makeFixer(d) {
     }
     const said = log().said || {}, today = localDay(now);
     const choice = choiceList().find(x => !said[x.key] || localDay(said[x.key].at) === today) || null;
-    const checking = F.candidates(positions, { book, checks: c, now }).some(x => !tried.has(x.key));
-    const v = { open, done: fixed, choice, checking, byKey: new Map([...open, ...fixed].map(x => [x.key, x])), faults };
+    const suspects = F.candidates(positions, { book, checks: c, now });
+    const v = { open, done: fixed, choice, byKey: new Map([...open, ...fixed].map(x => [x.key, x])), faults,
+      // a check is running, or one will run in this visit (looked at when asked: the engine and the analysis change without a new view)
+      get checking() { return !broken && !d.blocked() && (current !== null || (looked < PER_VISIT && untried(suspects).length > 0)); } };
     memo = { stamp, view: v };
     return v;
   }
@@ -145,30 +154,40 @@ export function makeFixer(d) {
   }
 
   /* ---------- the engine, in the background ---------- */
+  // one search at a time, each position once a visit; the page is drawn again once, when the run ends
   async function run() {
-    if (running || !positions) return;
-    running = true;
+    if (running || broken || !positions) return;
+    running = true; waiting = false;
     const before = tried.size;
+    const search = (fen, o) => { if (d.busy()) throw PAUSE; return d.search(fen, { ...o, depth: DEPTH, movetime: 8000, bg: true, owner: 'fixchk' }); };
+    const keep = (key, rec) => {
+      const doc = d.S.deck[CHECKS_ID] || { id: CHECKS_ID, kind: 'fixchk', last: 0, checks: {} };
+      save(CHECKS_ID, { ...doc, last: Date.now(), checks: capChecks({ ...doc.checks, [key]: rec }) });
+    };
     try {
       while (looked < PER_VISIT) {
-        if (d.busy()) break;
-        const next = F.candidates(positions, { book, checks: checks(), now: Date.now() }).find(c => !tried.has(c.key));
+        if (d.busy()) { waiting = true; break; }
+        const next = untried(F.candidates(positions, { book, checks: checks(), now: Date.now() }))[0];
         if (!next) break;
-        tried.add(next.key);
+        current = next.key;
         await d.engineUp();
-        const rec = await checkPosition(next, { book, checks: checks(), positions, search: (fen, o) => d.search(fen, { ...o, depth: DEPTH, movetime: 8000, bg: true, owner: 'fixchk' }) });
-        if (rec) {
-          const doc = d.S.deck[CHECKS_ID] || { id: CHECKS_ID, kind: 'fixchk', last: 0, checks: {} };
-          save(CHECKS_ID, { ...doc, last: Date.now(), checks: capChecks({ ...doc.checks, [next.key]: rec }) });
-          looked++; d.changed();
-        }
+        let shallow = false;
+        const rec = await checkPosition(next, { book, checks: checks(), positions, search, low: () => { shallow = true; } });
+        tried.add(next.key); looked++; current = null;
+        if (rec) keep(next.key, rec);
+        else if (shallow) keep(lowKey(next.key), { at: Date.now() });
         await idleWait(400);
       }
-    } catch (e) { /* no engine: tried again next visit */ } finally {
-      running = false;
-      if (tried.size !== before) { version++; d.changed(); } // (nothing looked at: nothing to draw again, or every redraw would start another)
+    } catch (e) {
+      if (e === PAUSE) waiting = true; // (not counted: the position is asked whole next time)
+      else broken = true; // (no engine: nothing more until the next visit)
+    } finally {
+      running = false; current = null;
+      if (tried.size !== before || broken) { version++; d.changed(); } // (nothing looked at: nothing to draw again, or every redraw would start another)
     }
   }
+  // the app may be free again: go on with a run that was cut short
+  const resume = async () => { if (waiting) await run(); };
 
   /* ---------- the list ---------- */
   function listScreen() {
@@ -188,6 +207,12 @@ export function makeFixer(d) {
     save(LOG_ID, { ...doc, last: Date.now(), fixes: { ...doc.fixes, [item.key]: { at: Date.now(), pos: f.pos, color: f.color, ply: f.ply, m: f.path.join(' '), uci: rec.uci, san: rec.san, kind: f.kind } } });
     d.changed();
   }
+  // the moves `m` (from the start) reach the fault's position and play the right move there
+  function teaches(m, f) {
+    const c = new Chess();
+    for (const san of m.split(' ')) { if (san === f.right.san && posKey(c.fen()) === f.pos) return true; c.move(san); }
+    return false;
+  }
   // what the lesson will play for this fault: the line of his through it (kind a), or the new line to add (kind b) -> { P, write } or null
   function lineFor(f) {
     const right = f.right;
@@ -202,8 +227,12 @@ export function makeFixer(d) {
     }
     const c = new Chess(f.fen), sans = [];
     for (const u of f.ln || [right.uci]) { const m = play(c, u); if (!m) break; sans.push(m.san); }
-    const offer = d.ownOffer([...f.path, ...sans], f.color);
-    if (!offer || (offer.kind === 'change' && offer.ply < f.ply)) return null;
+    let offer = d.ownOffer([...f.path, ...sans], f.color);
+    // their lines are changed at the fault's own move and nowhere else: a later move of theirs that the engine's line meets stays, and the
+    // new line stops before it
+    const elsewhere = o => o && o.kind === 'change' && o.pos !== f.pos;
+    if (elsewhere(offer) && offer.ply > f.ply) offer = d.ownOffer(offer.m.split(' ').slice(0, offer.ply), f.color);
+    if (!offer || elsewhere(offer) || !teaches(offer.m, f)) return null;
     return { T: null, P: null, write: offer };
   }
   function lesson(item) {
@@ -302,7 +331,7 @@ export function makeFixer(d) {
       over = true; ui.board.disable(); clear();
       const times = f.played.find(m => m.uci === uci);
       if (kind === 'right') d.sfx.good(); else if (kind === 'wrong' && !heard) d.sfx.bad();
-      const noLine = !go && f.kind === 'b';
+      const noLine = !go && f.kind === 'b' && d.trees().some(T => T.side === f.color); // (with no lines there is no other way to speak of)
       const title = kind === 'right' ? 'Right' : kind === 'fine' ? 'Good' : kind === 'wrong' ? 'Not this' : 'The move';
       const before = [kind === 'fine' ? UI.FINE : '', kind === 'fine' ? UI.TO_LEARN : '', kind === 'wrong' && times && times.uci !== right.uci ? UI.againText(times.n) : ''];
       // (the one place the lesson names the move to learn, small)
@@ -328,5 +357,5 @@ export function makeFixer(d) {
     if (line) missed(why); else if (why && !why.missed) punish(why, UI.usualText(f), ['fxfind', 'Find a better move'], ask); else ask();
   }
 
-  return { refresh, view, run, cardHtml, wireCard, todayKey, reviewNote, openingFaults, since, afterGames, listScreen, fixScreen, checks, log, firstKey };
+  return { refresh, view, run, resume, cardHtml, wireCard, todayKey, reviewNote, openingFaults, since, afterGames, listScreen, fixScreen, checks, log, firstKey };
 }

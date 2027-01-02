@@ -636,6 +636,11 @@ function canon(x) { return JSON.stringify(sorted(x)); }
 const later = (x, y) => (!x ? y : !y ? x : num(x.at) !== num(y.at) ? (num(x.at) > num(y.at) ? x : y) : canon(x) >= canon(y) ? x : y);
 // what a document says, apart from its write's number and the schema's (js/store.js)
 const said = x => canon({ ...x, wt: undefined, v: undefined });
+const CHECKS_CAP = 400; // the opening fixer's checks that are kept, the newest ones (js/fixer.js; also after two devices' are joined)
+export function capChecks(checks, cap = CHECKS_CAP) {
+  const e = Object.entries(checks);
+  return e.length <= cap ? checks : Object.fromEntries(e.sort((a, b) => (b[1].at || 0) - (a[1].at || 0) || (a[0] < b[0] ? -1 : 1)).slice(0, cap));
+}
 // Entry by entry. -> `a` or `b` itself when that side already has everything, else a new document
 export function mergeOwn(a, b) {
   if (!a) return b;
@@ -647,6 +652,7 @@ export function mergeOwn(a, b) {
     out[f] = {};
     for (const k of new Set([...Object.keys(a[f] || {}), ...Object.keys(b[f] || {})])) out[f][k] = later((a[f] || {})[k], (b[f] || {})[k]);
   }
+  if (top.kind === 'fixchk') out.checks = capChecks(out.checks);
   if (top.kind === 'ownnote') { // (notes keep every import that brought them, and a size a database takes: js/learnown.js)
     const n = mergeNotes(a, b);
     out.notes = n.notes;

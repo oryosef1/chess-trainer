@@ -36,3 +36,12 @@ test('both are documents of the merged kind and pass the shape check; a bad entr
   assert.deepEqual(Object.keys(r.doc.checks), ['p']);
   assert.deepEqual(r.kept.checks, { q: 7 });
 });
+
+test('two devices with 300 checks each: the merge keeps the newest 400, whatever the order', () => {
+  const many = (name, odd) => checks(600 + odd, Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`${name}${i}`, { at: 2 * i + 1 + odd }])));
+  const a = many('a', 0), b = many('b', 1), out = mergeOwn(a, b);
+  assert.equal(Object.keys(out.checks).length, 400);
+  assert.equal(Math.min(...Object.values(out.checks).map(e => e.at)), 201);
+  assert.deepEqual(mergeOwn(b, a).checks, out.checks);
+  assert.equal(mergeOwn(out, b), out, 'nothing new: the same document, no write');
+});

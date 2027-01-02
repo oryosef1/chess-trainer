@@ -2,11 +2,13 @@
 // played and each move of his lines, all from this same position to the same depth; and where he has no line, a short one to learn, against
 // the replies his opponents played. The engine is handed in: search(fen, { multipv, only }) -> { l: [{ t, v, pv, dp }] } in White's view.
 import { cpOf } from './core.js';
+import { capChecks } from './own.js';
 import { Chess } from '../lib/chess.js';
 import { posKey } from './cards.js';
 import { MIN_DEPTH, checkOf, faultOf, lineMoves, posHash, winCp } from './openfix.js';
 
-export const DEPTH = 18, CAP = 400;
+export const DEPTH = 18;
+export { capChecks }; // (kept in js/own.js: a merge of two devices applies it too)
 export const MY_MOVES = 3; // a learned line: the move, and two more of his
 export const LINE_PLIES = 11; // of the engine's line after a move: what the reason why it is wrong is proved on
 const LINE_LOSS = 3; // a move's line is kept when it gives up this many points against the best (the lines' own moves and the best always)
@@ -42,7 +44,7 @@ export async function buildLine(x, first, { search, positions }) {
 }
 
 // candidate c (js/openfix.js candidates) -> the position's record with what was missing added, or null (no answer, or too shallow)
-export async function checkPosition(c, { book, search, checks, positions, now = Date.now() }) {
+export async function checkPosition(c, { book, search, checks, positions, now = Date.now(), low = () => {} }) { // low(): no verdict, the search was too shallow
   const had = checkOf(checks, c.pos), x = c.x, sign = c.color === 'w' ? 1 : -1;
   const rec = had ? { ...had, w: { ...had.w }, pv: { ...had.pv }, mt: { ...had.mt } } : { d: 99, b: null, w: {}, pv: {}, mt: {} };
   const take = line => {
@@ -58,7 +60,7 @@ export async function checkPosition(c, { book, search, checks, positions, now = 
     for (const line of r.l) if (line.pv?.[0]) take(line);
     // (the second and third line are often a depth or two short of the first; the first says how deep this was)
     rec.d = r.l[0].dp ?? 0;
-    if (rec.d < MIN_DEPTH) return null;
+    if (rec.d < MIN_DEPTH) return low(), null;
   }
   for (const uci of c.moves) {
     if (rec.w[uci] !== undefined) continue;
@@ -66,7 +68,7 @@ export async function checkPosition(c, { book, search, checks, positions, now = 
     if (!r.l.length) return null;
     take(r.l[0].pv?.[0] === uci ? r.l[0] : { ...r.l[0], pv: [uci] });
   }
-  if (rec.d < MIN_DEPTH) return null;
+  if (rec.d < MIN_DEPTH) return low(), null;
   rec.at = now;
   // (only the lines that can be shown are kept: the store stays small)
   const mine = lineMoves(book, x.color, x.pos), lined = new Set(mine ? [...mine.keys()].map(san => { try { const m = new Chess(x.fen).move(san); return uciOf(m); } catch (e) { return ''; } }) : []);
@@ -80,10 +82,4 @@ export async function checkPosition(c, { book, search, checks, positions, now = 
     rec.ln = line.join(' ');
   }
   return rec;
-}
-
-// the newest `CAP` records are kept
-export function capChecks(checks, cap = CAP) {
-  const e = Object.entries(checks);
-  return e.length <= cap ? checks : Object.fromEntries(e.sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, cap));
 }

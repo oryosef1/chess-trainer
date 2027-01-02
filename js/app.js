@@ -5533,7 +5533,10 @@ const fixer = makeFixer({
   openings: () => loadOpenings(), games: () => S.games.filter(g => !g.coach && !g.pending), scoreOf: g => scoreG(g), isVoid: g => voidRes(g),
   trees: () => activeTrees(), tree: k => TREES[k], learned: (key, id) => !!pieceItem({ id }),
   show: html => { view.innerHTML = html; }, on: (sel, f) => { const b = $(sel); if (b) b.onclick = f; }, wireBack: home => wireBackTo(home),
-  busy: () => !!S.sync.running || !!S.queue.length,
+  // the background check waits while games are analysed, the page is hidden, the engine is out, or a board is open (a game against the
+  // computer, a lesson or a drill, a review, the analysis board)
+  busy: () => !!S.sync.running || !!S.queue.length || document.hidden || engine.crashed() || engine.holds() > 0 || !!inSession || !!ANA || ['play', 'analysis', 'game'].includes(curHash().split('-')[0]),
+  blocked: () => engine.crashed() || (!!S.sync.err && !S.sync.running && !!S.queue.length), // (no check in this visit)
   engineUp: () => (typeof window.__ctFixSearch === 'function' ? null : engine.startBackground()),
   search: (fen, o) => (typeof window.__ctFixSearch === 'function' ? window.__ctFixSearch(fen, o) : engine.search(fen, o)),
   changed: () => { if (listPage(['today', 'openings', 'fixes'])) routeIdle(); },
@@ -5578,6 +5581,8 @@ function fixKick() {
   })();
   return fixKicked;
 }
+// back on screen, or out of a board: a check that had to wait goes on
+for (const [at, e] of [[document, 'visibilitychange'], [window, 'hashchange'], [window, 'popstate']]) at.addEventListener(e, () => { idleWait(1500).then(() => fixer.resume()); });
 // what keeping the moves `path` (SAN from the start), looked at from `color`, would change in his lines: OWN.propose, or null
 function ownOffer(path, color) {
   if (!hasRep() || !path.length) return null;

@@ -53,7 +53,9 @@ const GAMES = () => {
 
 const stub = ([table, then]) => {
   const by = new Map(table), after = new Map(then);
+  window.__ctFixAsked = [];
   window.__ctFixSearch = async (fen, o = {}) => {
+    window.__ctFixAsked.push(location.hash);
     const key = fen.split(' ').slice(0, 3).join(' '), says = by.get(key) || [];
     const line = (uci, v) => ({ t: 'c', v, pv: [uci, ...(after.get(`${key} ${uci}`) || [])], dp: 20 });
     if (o.only) return { l: o.only.map(u => line(u, (says.find(x => x[0] === u) || [u, 0])[1])) };
@@ -327,6 +329,27 @@ export async function openfix({ url, browser: given } = {}) {
         // the made-up evaluations call 4.d3 bad as well; 4.d3 is a good move, so the real check leaves one thing, not two
         check(/From your games: 1 thing to fix/.test(await text('#fxcard')), `real engine: a good move is not blamed, whatever the stored evaluations say (${await text('#fxcard')})`);
       } catch (e) { failures.push(`${name} real engine: ${e.message.split('\n').slice(0, 4).join(' / ')}`); }
+      await l.close();
+    }
+
+    /* the check waits while the page is hidden or a board is open, and goes on after (once) */
+    if (phone && en) {
+      l = await open(GAMES());
+      await l.ctx.addInitScript(() => { window.__hidden = true; Object.defineProperty(Document.prototype, 'hidden', { configurable: true, get: () => window.__hidden }); });
+      try {
+        const { page } = l, { go } = tools(page), asked = () => page.evaluate(() => window.__ctFixAsked.length);
+        await openApp(page, 'today');
+        await page.evaluate(() => Object.assign(window.__ct.S.meta, { introDone: true, noMove: true, rankSeen: 99 }));
+        await sleep(8000);
+        check(await asked() === 0, `hidden: nothing searched (${await asked()})`);
+        await page.evaluate(() => { location.hash = 'analysis'; });
+        await sleep(500);
+        await page.evaluate(() => { window.__hidden = false; document.dispatchEvent(new Event('visibilitychange')); });
+        await sleep(5000);
+        check(await asked() === 0, `analysis open: nothing searched (${await asked()})`);
+        await go('me', 500);
+        await page.waitForFunction(() => Object.keys(window.__ct.S.deck['fix-checks']?.checks || {}).length >= 2, null, { timeout: 20000 });
+      } catch (e) { failures.push(`${name} waiting: ${e.message.split('\n').slice(0, 4).join(' / ')}`); }
       await l.close();
     }
 
